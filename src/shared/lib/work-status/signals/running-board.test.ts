@@ -1,0 +1,351 @@
+import { describe, expect, it } from 'vitest';
+import type { AgentSessionRow, AgentStep, CommandLineRead, LoadRead, SessionLoad, StepLine, SubagentRun, WorktreeActivity, WorktreeRow } from '../tauri-work-status';
+import {
+  EMPTY_RUNNING_MEMORY,
+  RUNNING_GROUP_ORDER,
+  boardAgents,
+  plainPushRemote,
+  rememberLoad,
+  runningBoardOf,
+  stepStartsOf,
+  worktreeHolding,
+  type RunningAgent,
+  type RunningBoardInput,
+  type RunningMemory,
+  type RunningWait,
+} from './running-board';
+
+const NOW = 1_795_300_000_000;
+const S = 1000;
+const MIN = 60 * S;
+
+function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
+  return {
+    id,
+    path: `/repo/.claude/worktrees/${id}`,
+    branch: `feat/${id}`,
+    head: 'abc',
+    mainCheckout: false,
+    missing: false,
+    standing: 'ahead',
+    ahead: 1,
+    lastCommitAt: (NOW - 30 * MIN) / 1000,
+    lastCommitAuthor: null,
+    lock: null,
+    acpPid: null,
+    agentProcesses: [],
+    ...patch,
+  };
+}
+
+const claude = (pid: number, terminal: WorktreeRow['agentProcesses'][number]['terminal'] = null) => ({ pid, tool: 'claudeCode' as const, startedAt: (NOW - 60 * MIN) / 1000, terminal });
+
+const line = (words: string, patch: Partial<StepLine> = {}): StepLine => ({ words: words.split(' '), full: words, description: null, scriptLines: null, kind: null, ...patch });
+
+const step = (words: string, startedAtMs: number, endedAtMs: number | null = null, patch: Partial<AgentStep> = {}): AgentStep => ({
+  tool: 'Bash',
+  line: line(words),
+  startedAtMs,
+  endedAtMs,
+  failed: false,
+  ...patch,
+});
+
+function session(pid: number, worktreeId: string, recent: AgentStep[], patch: Partial<AgentSessionRow> = {}): AgentSessionRow {
+  return { worktreeId, pid, state: 'working', name: `session ${pid}`, steps: { recent, background: [], question: null, contextTokens: null }, ...patch };
+}
+
+function subagent(number: number, recent: AgentStep[], patch: Partial<SubagentRun> = {}): SubagentRun {
+  return { type: 'general', model: null, worktreeId: null, startedAtMs: NOW - 5 * MIN, lastRecordAtMs: recent.at(-1)?.endedAtMs ?? recent.at(-1)?.startedAtMs ?? null, toolUses: [], number, task: `task ${number}`, steps: { recent, background: [], question: null, contextTokens: null }, ...patch };
+}
+
+function input(patch: Partial<RunningBoardInput>): RunningBoardInput {
+  return { nowMs: NOW, worktrees: [], sessions: [], activity: new Map(), pulse: null, waits: [], commandReads: new Map(), seen: new Set(), ...patch };
+}
+
+const boardOf = (patch: Partial<RunningBoardInput>, memory: RunningMemory = EMPTY_RUNNING_MEMORY) => runningBoardOf(input(patch), memory);
+const only = (patch: Partial<RunningBoardInput>, memory?: RunningMemory): RunningAgent => {
+  const agents = boardAgents(boardOf(patch, memory).board);
+  expect(agents).toHaveLength(1);
+  return agents[0];
+};
+
+function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
+  return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, ...patch };
+}
+
+const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
+const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', worktrees: {}, outside: [], sessions, mac: null });
+
+describe('row lines', () => {
+  const tree = [worktree('a', { agentProcesses: [claude(10)] })];
+
+  it('keeps its line count when a new command replaces the step', () => {
+    const before = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test -p x', NOW - 20 * S)])] });
+    const after = only({ worktrees: tree, sessions: [session(10, 'a', [step('cargo test -p x', NOW - 20 * S, NOW - 3 * S), step('cat > pr.md', NOW - 2 * S)])] });
+    expect(before.lines).toBe(1);
+    expect(after.lines).toBe(before.lines);
+    expect(after.line).toMatchObject({ kind: 'step', step: { step: { line: { full: 'cat > pr.md' } }, running: true } });
+  });
+
+  it('gives five subagents five lines and folds a sixth into one line naming the longest step', () => {
+    const lead = step('Agent', NOW - 4 * MIN, null, { tool: 'Agent' });
+    const runs = (count: number) => Array.from({ length: count }, (_, index) => subagent(index + 1, [step(`pnpm test ${index + 1}`, NOW - (index + 1) * 10 * S)]));
+    const five = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(5), unknown: 0 } })] });
+    expect(five.subagents.map(sub => sub.number)).toEqual([1, 2, 3, 4, 5]);
+    expect(five.fold).toBeNull();
+    expect(five.lines).toBe(6);
+    expect(five.line).toMatchObject({ kind: 'waitsForSubagents', count: 5 });
+
+    const six = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(6), unknown: 0 } })] });
+    expect(six.subagents).toEqual([]);
+    expect(six.fold).toMatchObject({ count: 6, open: false, longest: { number: 6 } });
+    expect(six.lines).toBe(2);
+
+    const opened = only({ worktrees: tree, openFolds: new Set(['agent:10']), sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs(6), unknown: 0 } })] });
+    expect(opened.subagents).toHaveLength(6);
+    expect(opened.lines).toBe(8);
+  });
+
+  it('gives each background command its own line', () => {
+    const row = session(10, 'a', [step('pnpm build', NOW - 10 * S)]);
+    row.steps = { ...row.steps!, background: [step('pnpm dev', NOW - 5 * MIN)] };
+    expect(only({ worktrees: tree, sessions: [row] }).lines).toBe(2);
+  });
+});
+
+describe('activity', () => {
+  const tree = [worktree('a', { agentProcesses: [{ ...claude(10), startedAt: (NOW - 3 * 60 * MIN) / 1000 }] })];
+  const stalled = (age: number) => only({ worktrees: tree, sessions: [session(10, 'a', [step('sleep 900', NOW - age)])] });
+
+  it('is active within 60 s of a sign, then no new sign, then quiet at 10 min', () => {
+    expect(stalled(59 * S).activity).toBe('active');
+    expect(stalled(60 * S).activity).toBe('noSign');
+    expect(stalled(10 * MIN - 1).activity).toBe('noSign');
+    const quiet = stalled(10 * MIN);
+    expect(quiet.activity).toBe('quiet');
+    expect(quiet.group).toBe('trouble');
+    expect(quiet.line).toMatchObject({ kind: 'quiet', sinceMs: NOW - 10 * MIN });
+  });
+
+  it('says no CPU beside a running step with no new sign', () => {
+    expect(stalled(3 * MIN).line).toMatchObject({ kind: 'step', noCpuSinceMs: NOW - 3 * MIN });
+  });
+
+  it('counts the step programs\u2019 CPU as a sign, never the agent program\u2019s own', () => {
+    const sessions = [session(10, 'a', [step('cargo build', NOW - 25 * MIN)])];
+    const busy = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ cpuCores: 4, stepCpuCores: 0.2, groups: [{ tool: 'rust', count: 2, memoryBytes: 1, cpuCores: 0.2 }] }) }), pids: [10], atMs: NOW - 5 * S });
+    const kept = only({ worktrees: tree, sessions }, busy);
+    expect(kept.activity).toBe('active');
+    expect(kept.group).toBe('working');
+
+    const spinning = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ cpuCores: 8, stepCpuCores: 0 }) }), pids: [10], atMs: NOW - 5 * S });
+    expect(only({ worktrees: tree, sessions }, spinning).activity).toBe('quiet');
+  });
+
+  it('is quiet once a running command\u2019s programs have been gone for 2 min', () => {
+    const sessions = [session(10, 'a', [step('cargo test', NOW - 25 * MIN)])];
+    const child = sessionLoad({ stepCpuCores: 0, groups: [{ tool: 'other', count: 1, memoryBytes: 1, cpuCores: 0 }] });
+    let memory = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 0.3, groups: child.groups }) }), pids: [10], atMs: NOW - 3 * MIN });
+    memory = rememberLoad(memory, { read: loadRead({ '10': child }), pids: [10], atMs: NOW - 2 * MIN - 6 * S });
+    // Asleep: its program is still there, so it reads no CPU, not quiet.
+    expect(only({ worktrees: tree, sessions }, memory).activity).toBe('noSign');
+    // Killed just after that sample: the next one, 5 s later, finds it gone.
+    memory = rememberLoad(memory, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 0 }) }), pids: [10], atMs: NOW - 2 * MIN - S });
+    memory = rememberLoad(memory, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 0 }) }), pids: [10], atMs: NOW - S });
+    expect(only({ worktrees: tree, sessions, nowMs: NOW - 2 * S }, memory).activity).toBe('noSign');
+    // Quiet 2 min after the first sample that missed it: 2 min 5 s after the kill.
+    expect(only({ worktrees: tree, sessions, nowMs: NOW - S }, memory).activity).toBe('quiet');
+  });
+
+  it('never calls a subagent quiet on its records alone while its lead\u2019s programs are busy', () => {
+    const memory = rememberLoad(EMPTY_RUNNING_MEMORY, { read: loadRead({ '10': sessionLoad({ stepCpuCores: 1 }) }), pids: [10], atMs: NOW - 5 * S });
+    const runs = [subagent(1, [step('pnpm test', NOW - 20 * MIN)])];
+    const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('Agent', NOW - 30 * MIN, null, { tool: 'Agent' })], { subagents: { status: 'read', running: runs, unknown: 0 } })] }, memory);
+    expect(agent.allSubagents[0]).toMatchObject({ activity: 'noSign', state: 'working' });
+  });
+
+  it('gives a stand-in that spins, writes no record and holds an older dev server no sign, and quiet at 10 min', () => {
+    const devServer = sessionLoad({ cpuCores: 8, stepCpuCores: 0, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 7 }, { tool: 'node', count: 1, memoryBytes: 1, cpuCores: 1 }] });
+    const lastRecord = NOW - 10 * MIN;
+    let memory = EMPTY_RUNNING_MEMORY;
+    for (let at = lastRecord; at <= NOW; at += 5 * S) memory = rememberLoad(memory, { read: loadRead({ '10': devServer }), pids: [10], atMs: at });
+    const sessions = [session(10, 'a', [step('sleep 3600', lastRecord)])];
+    expect(only({ worktrees: tree, sessions, nowMs: NOW - 1 }, memory)).toMatchObject({ activity: 'noSign', group: 'working', lastSignAtMs: lastRecord });
+    expect(only({ worktrees: tree, sessions }, memory)).toMatchObject({ activity: 'quiet', group: 'trouble' });
+  });
+});
+
+describe('groups', () => {
+  it('orders Needs you, Failed or quiet, Working, Finished, Idle, and keeps arrival order inside one', () => {
+    const ids = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6'];
+    const worktrees = ids.map((id, index) => worktree(id, { agentProcesses: [claude(index + 1)] }));
+    const at = (pid: number, state: AgentSessionRow['state'], recent: AgentStep[]) => session(pid, `w${pid}`, recent, { state });
+    const sessions = [
+      at(1, 'replied', [step('git commit', NOW - 2 * MIN, NOW - MIN)]),
+      at(2, 'working', [step('pnpm test', NOW - 10 * S)]),
+      at(3, 'failed', [step('pnpm build', NOW - MIN, NOW - 30 * S, { failed: true })]),
+      at(4, 'waitingApproval', [step('rm -rf out', NOW - 20 * S)]),
+      at(5, 'replied', [step('git push', NOW - 3 * MIN, NOW - 2 * MIN)]),
+      at(6, 'working', [step('cargo test', NOW - 5 * S)]),
+    ];
+    const seen = new Set([`agent:5@${NOW - 2 * MIN}`]);
+    const { board, memory } = boardOf({ worktrees, sessions, seen });
+    expect(board.groups.map(group => group.key)).toEqual(RUNNING_GROUP_ORDER);
+    expect(board.groups.map(group => group.agents.map(agent => agent.pid))).toEqual([[4], [3], [2, 6], [1], [5]]);
+    expect(board.stateSaidBy).toBe('heading');
+
+    // A row keeps its place in its group when the others change.
+    const later = runningBoardOf(input({ worktrees, sessions: sessions.map(row => (row.pid === 2 ? { ...row, steps: { ...row.steps!, recent: [step('pnpm lint', NOW - S)] } } : row)), seen }), memory);
+    expect(later.board.groups.find(group => group.key === 'working')?.agents.map(agent => agent.pid)).toEqual([2, 6]);
+  });
+
+  it('draws no empty group and says the state by the word beside one agent', () => {
+    const { board } = boardOf({ worktrees: [worktree('a', { agentProcesses: [claude(1)] })], sessions: [session(1, 'a', [step('pnpm test', NOW - S)])] });
+    expect(board.groups.map(group => group.key)).toEqual(['working']);
+    expect(board.stateSaidBy).toBe('word');
+  });
+
+  it('moves a finished agent to Idle once seen, and shows a later finish again', () => {
+    const tree = [worktree('a', { agentProcesses: [claude(1)] })];
+    const finished = only({ worktrees: tree, sessions: [session(1, 'a', [step('git push', NOW - MIN, NOW - 30 * S)], { state: 'replied' })] });
+    expect(finished.group).toBe('finished');
+    const seen = new Set([finished.seenKey!]);
+    expect(only({ worktrees: tree, seen, sessions: [session(1, 'a', [step('git push', NOW - MIN, NOW - 30 * S)], { state: 'replied' })] }).group).toBe('idle');
+    expect(only({ worktrees: tree, seen, sessions: [session(1, 'a', [step('git push', NOW - 20 * S, NOW - 10 * S)], { state: 'replied' })] }).group).toBe('finished');
+  });
+
+  it('keeps a session that ended with files not committed in Failed or quiet until seen', () => {
+    const tree = [worktree('a', { agentProcesses: [claude(1)] })];
+    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null }] })]]);
+    const first = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [step('pnpm test', NOW - S)])] });
+    const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, nowMs: NOW + 5 * S }), first.memory);
+    const agent = boardAgents(ended.board)[0];
+    expect(agent).toMatchObject({ state: 'endedWithWork', group: 'trouble', line: { kind: 'ended', endedAtMs: NOW + 5 * S } });
+    expect(ended.board.counts.agents).toBe(0);
+    const seen = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, seen: new Set([agent.seenKey!]) }), ended.memory);
+    expect(boardAgents(seen.board)).toEqual([]);
+  });
+});
+
+describe('a session with 18 subagents', () => {
+  const lead = step('Agent', NOW - 8 * MIN, null, { tool: 'Agent' });
+  const runs = Array.from({ length: 18 }, (_, index) => {
+    const number = index + 1;
+    // The request stops the subagent that asked last: its open step is the newest.
+    if (number === 7) return subagent(number, [step('git push', NOW - 2 * S)]);
+    if (number === 12) return subagent(number, [step('pnpm test', NOW - 14 * MIN, NOW - 12 * MIN)], { startedAtMs: NOW - 15 * MIN, lastRecordAtMs: NOW - 12 * MIN });
+    return subagent(number, [step(`cargo test -p crate${number}`, NOW - 10 * S - number * 5 * S)]);
+  });
+  const tree = [worktree('a', { agentProcesses: [claude(10, 'ghostty')] })];
+  const agent = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { state: 'waitingApproval', subagents: { status: 'read', running: runs, unknown: 0 } })] });
+
+  it('gives the waiting and the quiet one their own lines without a press, and puts the lead in Needs you', () => {
+    expect(agent.group).toBe('needsYou');
+    expect(agent.liftedBy).toMatchObject({ number: 7, state: 'waiting' });
+    expect(agent.subagents.map(sub => [sub.number, sub.state])).toEqual([
+      [7, 'waiting'],
+      [12, 'quiet'],
+    ]);
+    expect(agent.fold).toMatchObject({ count: 16, open: false, longest: { number: 18 } });
+    expect(agent.lines).toBe(4);
+  });
+
+  it('asks where to answer, with the waiting subagent\u2019s command and no answer', () => {
+    expect(agent.ask).toMatchObject({ kind: 'outside', tool: 'claudeCode', terminal: 'ghostty', folder: '/repo/.claude/worktrees/a', step: { step: { line: { full: 'git push' } } } });
+    expect(agent.ask).not.toHaveProperty('choices');
+  });
+
+  it('counts every subagent', () => {
+    const { board } = boardOf({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs, unknown: 0 } })] });
+    expect(board.counts).toMatchObject({ agents: 1, subagents: 18 });
+  });
+
+  it('lifts a quiet subagent\u2019s lead into Failed or quiet', () => {
+    const working = only({ worktrees: tree, sessions: [session(10, 'a', [lead], { subagents: { status: 'read', running: runs.filter(run => run.number !== 7), unknown: 0 } })] });
+    expect(working).toMatchObject({ group: 'trouble', state: 'quiet', liftedBy: { number: 12 } });
+  });
+});
+
+describe('asks', () => {
+  const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] } };
+  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpPid: 50 })];
+  const wait = (patch: Partial<RunningWait> = {}): RunningWait => ({
+    key: 'session-1:request-1',
+    agent: 'Claude Code',
+    since: NOW - 40 * S,
+    folderRoot: '/repo',
+    answer: { kind: 'command', command: 'git push -u origin x', cwd: '/repo/.claude/worktrees/x/src' },
+    ...patch,
+  });
+  const files = new Map([['x', activity({ unpushed: 2, uncommitted: 3 })]]);
+
+  it('matches a wait to the worktree that is the deepest prefix of its folder', () => {
+    expect(worktreeHolding(tree, '/repo/.claude/worktrees/x/src')?.id).toBe('x');
+    expect(worktreeHolding(tree, '/repo/src')?.id).toBe('main');
+    expect(worktreeHolding(tree, '/repository')).toBeNull();
+  });
+
+  it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {
+    const agent = only({ worktrees: tree, waits: [wait()], commandReads: new Map([['git push -u origin x', push]]), activity: files });
+    expect(agent).toMatchObject({ key: 'atlas:50', group: 'needsYou', state: 'asks' });
+    expect(agent.ask).toMatchObject({ kind: 'atlas', waitKey: 'session-1:request-1', question: { kind: 'push', count: 2, remote: 'origin' }, notCommitted: 3, openThere: false });
+    expect(agent.ask?.kind === 'atlas' && agent.ask.choices).toEqual(['allow_once', 'reject_once']);
+  });
+
+  it('uses the card\u2019s own title, with no consequence, for any other command', () => {
+    const reads = new Map([['git push origin main:release', { line: line('git push origin main:release'), push: { remote: 'origin', refspecs: ['main:release'] } }]]);
+    const agent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'command', command: 'git push origin main:release', cwd: null }, folderRoot: '/repo/.claude/worktrees/x' })], commandReads: reads, activity: files });
+    expect(agent.ask).toMatchObject({ question: { kind: 'command' }, notCommitted: null, choices: ['allow_once', 'reject_once'] });
+  });
+
+  it('asks a push only with an explicit remote and the worktree\u2019s own commits', () => {
+    const read = (remote: string, refspecs: string[]): CommandLineRead => ({ line: line('git push'), push: { remote, refspecs } });
+    expect(plainPushRemote(read('origin', []), 'x')).toBe('origin');
+    expect(plainPushRemote(read('origin', ['HEAD']), 'x')).toBe('origin');
+    expect(plainPushRemote(read('origin', ['x']), 'x')).toBe('origin');
+    expect(plainPushRemote(read('origin', ['y']), 'x')).toBeNull();
+    expect(plainPushRemote(read('', []), 'x')).toBeNull();
+    expect(plainPushRemote({ line: line('git status'), push: null }, 'x')).toBeNull();
+  });
+
+  it('opens a write there with no answer', () => {
+    const agent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'openThere' }, ask: { action: 'edit', target: 'notes.md' }, folderRoot: '/repo/.claude/worktrees/x' })] });
+    expect(agent.ask).toMatchObject({ question: { kind: 'card', action: 'edit', target: 'notes.md' }, choices: [], openThere: true });
+  });
+
+  it('shows one request a conversation at a time, the oldest', () => {
+    const agent = only({ worktrees: tree, waits: [wait({ key: 'session-1:b', since: NOW - 5 * S }), wait({ key: 'session-1:a', since: NOW - 50 * S })] });
+    expect(agent.ask).toMatchObject({ waitKey: 'session-1:a' });
+  });
+
+  it('ignores a wait in a folder outside the repository', () => {
+    const { board } = boardOf({ worktrees: [worktree('x', { branch: 'x' })], waits: [wait({ folderRoot: '/elsewhere', answer: { kind: 'outsideAccess', path: '/etc/hosts' } })] });
+    expect(board.counts.agents).toBe(0);
+  });
+
+  it('tells an outside agent waiting where to answer, with no choice', () => {
+    const agent = only({ worktrees: [worktree('a', { agentProcesses: [claude(10, 'iterm')] })], sessions: [session(10, 'a', [step('AskUserQuestion', NOW - 20 * S, null, { tool: 'AskUserQuestion' })], { state: 'waitingAnswer', steps: { recent: [], background: [], question: 'Which branch?', contextTokens: null } })] });
+    expect(agent.ask).toEqual({ kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: 'iterm', folder: '/repo/.claude/worktrees/a', question: 'Which branch?', step: null, sinceMs: null });
+  });
+});
+
+describe('counts and folders', () => {
+  it('counts every worktree Git lists, the main checkout included', () => {
+    const worktrees = [worktree('main', { mainCheckout: true }), ...Array.from({ length: 39 }, (_, index) => worktree(`w${index}`))];
+    expect(boardOf({ worktrees }).board.counts).toEqual({ agents: 0, subagents: 0, worktrees: 40 });
+  });
+
+  it('credits files in a folder two agents share to neither', () => {
+    const worktrees = [worktree('a', { agentProcesses: [claude(1), { ...claude(2), tool: 'codex' as const }] })];
+    const files = new Map([['a', activity({ uncommitted: 1, files: [{ path: 'shared.ts', changedAt: null }] })]]);
+    const agents = boardAgents(boardOf({ worktrees, activity: files, sessions: [session(1, 'a', [step('git commit', NOW - MIN, NOW - 50 * S)], { state: 'replied' })] }).board);
+    const finished = agents.find(agent => agent.pid === 1)!;
+    expect(finished.sharesWith).toEqual(['agent:2']);
+    expect(finished.line).toMatchObject({ kind: 'finished', files: null });
+  });
+
+  it('gives the load read the start of each session\u2019s running step', () => {
+    expect(stepStartsOf([session(1, 'a', [step('pnpm test', NOW - 9 * S)]), session(2, 'a', [step('ls', NOW - 9 * S, NOW - 8 * S)])])).toEqual({ 1: NOW - 9 * S });
+  });
+});
