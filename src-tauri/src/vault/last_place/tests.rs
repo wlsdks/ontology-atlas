@@ -218,3 +218,24 @@ fn the_last_of_two_writes_wins() {
     ));
     assert_eq!(read.cameras, sample().cameras);
 }
+
+#[test]
+fn a_folder_taken_off_the_list_loses_its_record_even_once_it_is_gone_from_disk() {
+    let folder = tempfile::tempdir().unwrap();
+    let (store, path) = store_in(folder.path());
+    let gone = folder.path().join("moved-away");
+    std::fs::create_dir(&gone).unwrap();
+    let root = crate::verbatim::canonicalize(&gone).unwrap();
+    store.write(&root, sample(), 1).unwrap();
+    store.write(Path::new("/elsewhere"), sample(), 2).unwrap();
+    std::fs::remove_dir(&gone).unwrap();
+    // The launch's store, which `vault_index_forget` deletes through. A path no record was ever
+    // written for (only a granted folder gets one) deletes nothing.
+    super::initialize(path.clone());
+    let before = std::fs::read(&path).unwrap();
+    super::forget(Path::new("/never/listed"));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    super::forget(&root);
+    assert!(store.read(&root).is_none());
+    assert!(store.read(Path::new("/elsewhere")).is_some());
+}

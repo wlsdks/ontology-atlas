@@ -170,7 +170,7 @@ pub(crate) fn initialize(path: PathBuf) {
 fn store() -> Result<PlacesStore, String> {
     STORE
         .get()
-        .map(|path| PlacesStore { path: path.clone() })
+        .map(|path| PlacesStore::at(path.clone()))
         .ok_or_else(|| "last-place-store-unavailable".to_string())
 }
 
