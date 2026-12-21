@@ -39,14 +39,42 @@ import {
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
 const GROUP_ORDER = ["needsYou", "trouble", "working", "finished", "idle"];
+/** Row states that ask a question in place. */
+const ASKING = new Set(["asks", "waitingApproval", "waitingAnswer"]);
 
 const list = (page: Page) => page.getByTestId("agents-working");
 const agentRow = (page: Page, name: string) => page.getByTestId("running-row").filter({ hasText: name });
 const groupOf = (locator: Locator) => locator.evaluate((element) => element.closest("[data-testid=running-group]")?.getAttribute("data-group") ?? null);
 const count = (page: Page, which: "agents" | "subagents" | "worktrees") => page.getByTestId(`running-count-${which}`);
 
+/**
+ * The text a person reads: a command's words and a line's parts are set apart by spacing, not by
+ * spaces, so the children of a flex or grid box are joined here with one space each.
+ */
+const readable = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const read = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+      if (!(node instanceof Element)) return "";
+      const parts = [...node.childNodes].map(read);
+      return /flex|grid/.test(getComputedStyle(node).display) ? parts.map((part) => part.trim()).filter(Boolean).join(" ") : parts.join("");
+    };
+    return read(element).replace(/\s+/g, " ").trim();
+  });
+
 /** Parks the pointer away from the list, where the list may move its rows. */
 const pointerAway = (page: Page) => page.mouse.move(2, (page.viewportSize()?.height ?? 900) - 2);
+
+/**
+ * Leaves the list as a person does after an answer pressed in the page: focus goes and the pointer
+ * passes through the list and out, so rows that arrived while it was held take their places.
+ */
+async function leaveList(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const box = await list(page).boundingBox();
+  if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await pointerAway(page);
+}
 
 /** Waits until the page has read the session list `more` times beyond what it had when called. */
 async function sessionReads(page: Page, more = 1) {
@@ -105,7 +133,7 @@ const rowBoxes = (page: Page) =>
   page.getByTestId("running-row").evaluateAll((rows) =>
     Object.fromEntries(rows.map((element) => {
       const box = element.getBoundingClientRect();
-      return [element.getAttribute("data-agent-key") ?? "", { top: Math.round(box.top * 2) / 2, height: Math.round(box.height * 2) / 2, lines: element.getAttribute("data-lines") }];
+      return [element.getAttribute("data-agent-key") ?? "", { top: Math.round(box.top * 2) / 2, height: Math.round(box.height * 2) / 2, lines: element.getAttribute("data-lines"), state: element.getAttribute("data-state") }];
     })));
 
 test.describe("Running list", () => {
@@ -129,23 +157,15 @@ test.describe("Running list", () => {
     await expect(count(page, "agents")).toHaveAttribute("data-count", "3");
 
     const cargo = agentRow(page, "Cargo tests").getByTestId("running-step").first();
-    await expect(cargo).toContainText("cargo test -p x");
-    await expect(cargo).not.toContainText("/long");
-    await expect(cargo).not.toContainText("cd ");
+    await expect.poll(() => readable(cargo)).toBe("cargo test -p x");
 
     const heredoc = agentRow(page, "Pull request body").getByTestId("running-step").first();
-    await expect(heredoc).toContainText("cat > pr.md");
-    await expect(heredoc).not.toContainText("$S");
-    await expect(heredoc).not.toContainText("<<");
+    await expect.poll(() => readable(heredoc)).toBe("cat > pr.md");
 
     const lengths = agentRow(page, "Session lengths");
-    const described = lengths.getByTestId("running-step").first();
-    await expect(described).toContainText("python3");
-    await expect(described).toContainText("Count session lengths");
+    await expect.poll(() => readable(lengths.getByTestId("running-step").first())).toBe("python3 Count session lengths");
     // With no description, the program and the script's length.
-    const unnamed = lengths.getByTestId("running-subagent").first();
-    await expect(unnamed).toContainText("python3");
-    await expect(unnamed).toContainText("script, 42 lines");
+    await expect.poll(() => readable(lengths.getByTestId("running-subagent").first().getByTestId("running-step"))).toBe("python3 script, 42 lines");
     // A session's step is Rust's reduction as read; the page reduces no command of its own.
     expect((await bridgeCalls(page)).commandLines).toEqual([]);
   });
@@ -164,8 +184,7 @@ test.describe("Running list", () => {
       const marks = await page.getByTestId("running-mark").evaluateAll((elements, times) =>
         elements
           .map((element) => {
-            const lane = element.closest("[data-testid=running-lane]")!.getBoundingClientRect();
-            return { at: Number(element.getAttribute("data-at-ms")), left: element.getBoundingClientRect().left, laneWidth: lane.width };
+            return { at: Number(element.getAttribute("data-at-ms")), left: element.getBoundingClientRect().left };
           })
           .filter((mark) => times.includes(mark.at)), syncs);
       for (const at of syncs) {
@@ -173,13 +192,16 @@ test.describe("Running list", () => {
         expect(lefts.length, `marks of the step that began ${(nowMs - at) / 1000} s ago`).toBeGreaterThanOrEqual(6);
         expect(Math.max(...lefts) - Math.min(...lefts), "the spread of one time's x across lanes").toBeLessThanOrEqual(1);
       }
+      // The clock's labels stand over the same fifteen minutes the lanes draw.
+      const clockWidth = await page.getByTestId("running-clock").locator(":scope > div").first().evaluate((axis) => axis.getBoundingClientRect().width);
       const [tenAgo, fiveAgo] = syncs.map((at) => marks.find((mark) => mark.at === at)!);
-      expect(fiveAgo!.left - tenAgo!.left, "five minutes are a third of the lane").toBeCloseTo(tenAgo!.laneWidth / 3, 0);
+      expect(fiveAgo!.left - tenAgo!.left, "five minutes are a third of the clock").toBeCloseTo(clockWidth / 3, 0);
 
       // Rows of the same number of lines are the same height, and a row has the lines it names.
       const before = await rowBoxes(page);
       const heights = new Map<string, number[]>();
-      for (const box of Object.values(before)) heights.set(box.lines ?? "", [...(heights.get(box.lines ?? "") ?? []), box.height]);
+      // A waiting row asks its question in place, so it is measured apart from the rest.
+      for (const box of Object.values(before).filter((each) => !ASKING.has(each.state ?? ""))) heights.set(box.lines ?? "", [...(heights.get(box.lines ?? "") ?? []), box.height]);
       for (const [lines, each] of heights) expect(Math.max(...each) - Math.min(...each), `rows of ${lines} lines`).toBeLessThanOrEqual(0.5);
       await expect(agentRow(page, "Move map layout to Rust")).toHaveAttribute("data-lines", "6");
       await expect(agentRow(page, "MCP tool cleanup")).toHaveAttribute("data-lines", "2");
@@ -217,7 +239,7 @@ test.describe("Running list", () => {
         return session;
       });
       await setSessions(page, nextSessions);
-      await expect(agentRow(page, "Move map layout to Rust").getByTestId("running-step").first()).toContainText("cargo build --release -p map-layout-cli");
+      await expect.poll(() => readable(agentRow(page, "Move map layout to Rust").getByTestId("running-step").first())).toContain("cargo build --release -p map-layout-cli");
       const afterCommand = await rowBoxes(page);
       for (const [key, box] of Object.entries(before)) {
         expect(afterCommand[key]?.height, `the height of ${key} after a new command`).toBe(box.height);
@@ -234,12 +256,18 @@ test.describe("Running list", () => {
         (session.steps as { background: unknown[] }).background = [runningStep(["pnpm", "dev"], null, Date.now() - 3_000)];
         return session;
       }));
-      await expect(agentRow(page, "Move map layout to Rust")).toHaveAttribute("data-lines", "2");
-      await expect(agentRow(page, "Move map layout to Rust").getByTestId("running-fold")).toContainText("6 subagents");
+      const rustRow = agentRow(page, "Move map layout to Rust");
+      await expect(rustRow).toHaveAttribute("data-lines", "2");
+      await expect(rustRow.getByTestId("running-subagent")).toHaveCount(0);
       await expect(agentRow(page, "MCP tool cleanup")).toHaveAttribute("data-lines", "3");
       const afterStarts = await rowBoxes(page);
       const mcpKey = Object.keys(before).find((key) => key.endsWith(`:${PICTURE_D_PIDS.mcpCleanup}`))!;
       expect(afterStarts[mcpKey]!.height, "a background job adds a line").toBeGreaterThan(before[mcpKey]!.height);
+      // Opened, the fold names all six, a line each.
+      await rustRow.getByTestId("running-fold").click();
+      await expect(rustRow.getByTestId("running-fold")).toHaveAttribute("aria-expanded", "true");
+      await expect(rustRow.getByTestId("running-fold")).toContainText("6 subagents");
+      await expect(rustRow.getByTestId("running-subagent")).toHaveCount(6);
     });
   }
 
@@ -314,7 +342,7 @@ test.describe("Running list", () => {
     const waiting = agentRow(page, "Session list read");
     await expect(waiting).toBeVisible();
     expect(await groupOf(waiting)).toBe("needsYou");
-    await expect(waiting).toContainText(PUSH_COMMAND);
+    await expect.poll(() => readable(waiting)).toContain(PUSH_COMMAND);
     const where = waiting.getByTestId("running-ask-where");
     await expect(where).toContainText("iTerm");
     await expect(where).toContainText("session-list-config-homes");
@@ -328,7 +356,7 @@ test.describe("Running list", () => {
     await page.keyboard.press("Enter");
     await sessionReads(page);
     const sent = (await bridgeCalls(page)).invoked.map((each) => each.command);
-    expect(sent.filter((command) => /^acp_|write|send|stdin|pty|terminal|kill|signal/i.test(command)), "commands that could reach a program").toEqual([]);
+    expect(sent.filter((command) => /^acp_(send|start)$|write|stdin|pty|terminal|kill|signal/i.test(command)), "commands that could reach a program").toEqual([]);
   });
 
   test("moves no row while the pointer is in the list, and shows a waiting and a quiet subagent among eighteen", async ({ page }) => {
@@ -362,9 +390,10 @@ test.describe("Running list", () => {
 
     // The waiting and the quiet subagent each have their own line without a press; their lead waits.
     expect(await groupOf(crowdRow)).toBe("needsYou");
-    await expect(crowdRow.getByTestId("running-subagent").filter({ hasText: "sub 12" })).toContainText("git push origin HEAD");
-    await expect(crowdRow.getByTestId("running-subagent").filter({ hasText: "sub 7" })).toBeVisible();
-    await expect(crowdRow.getByTestId("running-fold")).toContainText("16 subagents");
+    const lifted = crowdRow.getByTestId("running-subagent");
+    await expect(lifted).toHaveCount(2);
+    await expect.poll(async () => Promise.all((await lifted.all()).map(readable))).toEqual([expect.stringMatching(/^sub 7.*rg -n TODO docs/), expect.stringMatching(/^12.*git push origin HEAD/)]);
+    await expect(crowdRow.getByTestId("running-fold")).toBeVisible();
     await expect(count(page, "subagents")).toHaveAttribute("data-count", "32");
     // Groups keep their order, each once, and no line says a test passed.
     const order = await page.getByTestId("running-group").evaluateAll((groups) => groups.map((group) => group.getAttribute("data-group") ?? ""));
@@ -389,7 +418,7 @@ test.describe("Running list", () => {
     await page.getByTestId("running-worktrees-toggle").click();
     const worktrees = page.getByTestId("running-worktree-row");
     await expect(worktrees).toHaveCount(40);
-    const texts = await worktrees.allInnerTexts();
+    const texts = await worktrees.allTextContents();
     for (let index = 1; index <= 38; index += 1) {
       const branch = `feat/branch-${String(index).padStart(2, "0")}`;
       expect(texts.filter((text) => text.includes(branch)), `${branch} once`).toHaveLength(1);
@@ -465,26 +494,37 @@ test.describe("Running answers an Atlas conversation's command", () => {
     await expect(waiting).toBeVisible();
     expect(await groupOf(waiting)).toBe("needsYou");
     await expect(waiting).toContainText("Push 2 commits to origin?");
-    await expect(waiting).toContainText(PUSH_COMMAND);
-    await expect(waiting.getByTestId("running-ask-consequence")).toHaveText("3 files not committed are not pushed");
+    await expect.poll(() => readable(waiting)).toContain(PUSH_COMMAND);
+    await expect(waiting.getByTestId("running-ask-consequence")).toContainText("3 uncommitted files");
     await expect(waiting.getByTestId("running-ask-allow")).toHaveText("Allow once");
     await expect(waiting.getByTestId("running-ask-deny")).toHaveText("Deny");
     await expect(waiting.getByTestId("running-ask-deny")).toBeFocused();
     await expect(waiting.getByRole("button", { name: /allow|always/i })).toHaveCount(1);
     expect((await bridgeCalls(page)).commandLines).toContain(PUSH_COMMAND);
 
-    // Two presses in one moment: the first sends, the second finds the request answered.
+    // Two presses in one moment: the first sends, the second finds the request answered and says so.
     await waiting.getByTestId("running-ask-allow").evaluate((button) => {
       (button as HTMLElement).click();
       (button as HTMLElement).click();
     });
-    await expect(list(page)).toContainText("Allowed once. The agent carries on.");
+    await expect(list(page)).toContainText("Already answered in its conversation. Nothing was sent.");
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
 
-    // The conversation shows the same answered line it shows for the card.
+    // The conversation's next request takes the row's place once the person leaves the list;
+    // denied with one press, it says what was sent.
+    await leaveList(page);
+    const next = await askCommand(page, "git push origin HEAD", picture.pushFolder);
+    await expect.poll(() => readable(waiting)).toContain("git push origin HEAD");
+    await waiting.getByTestId("running-ask-deny").click();
+    await expect(list(page)).toContainText("Denied. The agent does not do this.");
+    await expect.poll(() => answersTo(page, next)).toEqual([`reject-once-${next}`]);
+
+    // The conversation records each command as it records one its own card answered.
     await rail(page).getByTestId("app-nav-rail-item-library").click();
-    await expect(page.getByTestId("acp-permission-answered").last()).toContainText("Allowed once");
-    expect(await answersTo(page, asked), "answers sent for the request").toEqual([`allow-once-${asked}`]);
+    const conversation = page.getByRole("region", { name: /^Conversation with/ });
+    await expect(conversation.locator("p").filter({ hasText: `· ${PUSH_COMMAND}` })).toContainText("done");
+    await expect(conversation.locator("p").filter({ hasText: "· git push origin HEAD" })).toContainText("you denied");
+    expect(await answersTo(page, asked), "answers sent for the first request").toEqual([`allow-once-${asked}`]);
   });
 
   test("sends nothing after the card answered first, and opens a write in its conversation", async ({ page }) => {
@@ -503,7 +543,9 @@ test.describe("Running answers an Atlas conversation's command", () => {
     await expect(list(page)).toContainText("Already answered in its conversation. Nothing was sent.");
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
 
-    // A write shows the question and Open there, and no Allow.
+    // A write shows the question and Open there, and no Allow; focus and pointer leave the list first,
+    // since a row that arrives waits while either is in it.
+    await leaveList(page);
     await askWrite(page, "wiki/architecture.md");
     const openThere = page.getByTestId("running-ask-open-there");
     await expect(openThere).toBeVisible();

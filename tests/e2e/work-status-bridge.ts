@@ -103,8 +103,6 @@ export interface OpenOptions {
   load?: unknown;
   /** What the session list says from the first read. */
   sessions?: unknown[];
-  /** How many changes the base branch took in today; eleven by default. */
-  mergedToday?: number;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -123,7 +121,6 @@ interface InitArgs {
   pulse: unknown;
   load: unknown;
   sessions: unknown[];
-  mergedToday: number;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -141,12 +138,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     pulse: "pulse" in options ? options.pulse : { worktrees: {} },
     load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null },
     sessions: options.sessions ?? [],
-    mergedToday: options.mergedToday ?? 11,
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
   };
-  await page.addInitScript(({ initial, reads, pulse, load, sessions: firstSessions, mergedToday, root, commandLines, over }: InitArgs) => {
+  await page.addInitScript(({ initial, reads, pulse, load, sessions: firstSessions, root, commandLines, over }: InitArgs) => {
     type Args = Record<string, unknown> & { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null; command?: string };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read", pulse, load };
@@ -305,7 +301,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const read = state.activity[args.worktreeId ?? ""];
         return answer(read ? { stamp: `s${state.activityVersion}`, ...nothingToSay, ...structuredClone(read) } : null);
       }
-      if (command === "work_status_merged_count") return answer(mergedToday);
       if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
       if (command === "work_status_cleanup_run") {
         // Three removed, the fourth removing, and the run holds there for a look.
@@ -419,12 +414,9 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
   await page.goto(`/${options.locale ?? "en"}/work-status/`);
   await page.getByTestId("work-status-choose").click();
+  // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
+  await page.mouse.move(0, 0);
 }
-
-/** Opens the folded line so worktrees no agent is in draw as rooms beside the ones at work. */
-export const showWorktreesWithoutAgent = (page: Page) => page.getByTestId("agents-without-agent").click();
-
-export const room = (page: Page, branch: string) => page.getByTestId("work-room").filter({ hasText: branch });
 
 export const setRows = (page: Page, next: Row[]) =>
   page.evaluate((rows) => (window as unknown as { __workStatusRows: (rows: unknown[]) => void }).__workStatusRows(rows), next);
