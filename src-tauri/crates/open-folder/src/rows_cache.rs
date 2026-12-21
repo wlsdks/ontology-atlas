@@ -206,9 +206,16 @@ struct StoredRow {
     not_mapped_areas: Option<[u64; 4]>,
     links_out: Vec<String>,
     mtime: i64,
-    /// Whether a bound approval still holds, for a row whose approval carries a binding; the rest
-    /// is read off the frontmatter again.
-    review_current: Option<bool>,
+}
+
+/// Whether judging a person's approval needs the note's text: only one bound to the text by a
+/// digest does. The kept rows hold no verdict, so such a row is kept but never restored, and its
+/// file is read again on each open; the store is still asked once.
+fn review_needs_body(review: Currentness) -> bool {
+    matches!(
+        review,
+        Currentness::Current | Currentness::ChangedSinceReview
+    )
 }
 
 /// A number keeps its bits, so it comes back exactly whatever the JSON reader's float mode.
@@ -262,11 +269,6 @@ fn stored(row: &DocumentRow) -> Option<StoredRow> {
         }),
         links_out: row.links_out.iter().map(|link| link.to_string()).collect(),
         mtime: row.mtime,
-        review_current: match row.review {
-            Currentness::Current => Some(true),
-            Currentness::ChangedSinceReview => Some(false),
-            Currentness::NotConfirmed | Currentness::Unknown => None,
-        },
     })
 }
 
@@ -335,12 +337,11 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
         })
         .collect();
     let frontmatter = Frontmatter::from_entries(entries);
-    // Without a bound approval, the frontmatter alone says how the review stands.
-    let review = match row.review_current {
-        Some(true) => Currentness::Current,
-        Some(false) => Currentness::ChangedSinceReview,
-        None => review_currentness(&frontmatter, ""),
-    };
+    // Without an approval bound to the text, the frontmatter alone says how the review stands.
+    let review = review_currentness(&frontmatter, "");
+    if review_needs_body(review) {
+        return None;
+    }
     Some(DocumentRow {
         slug: row.slug.into(),
         path: row.path.into(),

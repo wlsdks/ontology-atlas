@@ -252,3 +252,25 @@ fn one_changed_byte_of_a_row_maker_gives_the_rows_another_producer() {
         "the build names the rows' producer"
     );
 }
+
+/// Whether a person's approval still describes its note is judged on the note's text, and neither
+/// the page nor the index file is given that verdict: the page's copy of a row has no field for it,
+/// the kept rows have none either, and a reopen reads a note whose approval is bound to its text
+/// again and judges it as a read from nothing does.
+#[test]
+fn a_review_verdict_reaches_neither_the_page_nor_the_index_file() {
+    let root = repository("samples/storefront");
+    let store = Store::new(&root);
+    let cold = opened(&root, None);
+    opened(&root, Some(&store));
+    for note in cold.notes() {
+        let page = serde_json::to_value(&**note).unwrap();
+        assert!(page.get("review").is_none(), "{}", note.path);
+    }
+    let kept = store.kept.lock().unwrap().clone();
+    for (_, value) in kept.values() {
+        assert!(!value.contains("review_current") && !value.contains("\"review\""));
+    }
+    let reopened = opened(&root, Some(&store));
+    assert_eq!(reopened.notes(), cold.notes());
+}
