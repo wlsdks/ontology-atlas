@@ -133,9 +133,10 @@ fn anchor_drive_relative(base: &Path, path: &Path) -> Option<PathBuf> {
     let drive_variable = std::env::vars_os()
         .find(|(name, _)| name.to_string_lossy().eq_ignore_ascii_case(&variable_name))
         .map(|(_, value)| value.to_string_lossy().into_owned());
-    let process_folder = std::env::current_dir()
-        .map(|folder| folder.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let process_folder = std::env::current_dir().map_or_else(
+        |_| String::new(),
+        |folder| folder.to_string_lossy().into_owned(),
+    );
     let folder = drive_directory(&device, drive_variable.as_deref(), &process_folder);
     Some(PathBuf::from(folder).join(rest))
 }

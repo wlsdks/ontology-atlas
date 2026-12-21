@@ -318,7 +318,7 @@ mod windows {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
                 FileBasicInfo,
-                (&mut info as *mut FILE_BASIC_INFO).cast(),
+                (&raw mut info).cast(),
                 size,
             )
         };
@@ -334,7 +334,7 @@ mod windows {
     pub(super) fn volume_serial(file: &File) -> Option<u64> {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         // SAFETY: the handle stays open for the call, and `info` is the structure it fills.
-        let read = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
+        let read = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) };
         (read != 0).then_some(u64::from(info.dwVolumeSerialNumber))
     }
 

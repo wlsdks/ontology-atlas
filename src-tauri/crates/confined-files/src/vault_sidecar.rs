@@ -680,7 +680,7 @@ mod tests {
         #[cfg(windows)]
         for name in ["a\\b", "C:x", "..\\x"] {
             assert_eq!(
-                unsafe_reason(sidecar.append_line(name, "x")),
+                unsafe_reason(&sidecar.append_line(name, "x")),
                 Some(Unsafe::NotOneName),
                 "{name:?}"
             );
@@ -910,7 +910,7 @@ mod tests {
             .status()
             .expect("cmd runs");
         assert!(status.success());
-        assert!(unsafe_reason(sidecar(&vault).append_line("activity.jsonl", "evil")).is_some());
+        assert!(unsafe_reason(&sidecar(&vault).append_line("activity.jsonl", "evil")).is_some());
         assert!(!outside.path().join("activity.jsonl").exists());
     }
     #[test]

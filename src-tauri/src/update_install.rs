@@ -336,6 +336,10 @@ fn confirm_linked(checked: &File, linked: PathBuf) -> Result<PathBuf, String> {
 }
 
 #[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Unix twin checks the link and can refuse; callers hold one signature"
+)]
 fn confirm_linked(_checked: &File, linked: PathBuf) -> Result<PathBuf, String> {
     Ok(linked)
 }
@@ -365,6 +369,10 @@ fn set_file_readable_by_everyone(file: &File) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the Unix twin sets the mode and can fail; callers hold one signature"
+)]
 fn set_file_readable_by_everyone(_file: &File) -> io::Result<()> {
     Ok(())
 }

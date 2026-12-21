@@ -38,7 +38,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "win-x64",
     filename: "node-v24.22.1-win-x64.zip",
     sha256: "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5",
-    bytes: 37748064,
+    bytes: 37_748_064,
 });
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]

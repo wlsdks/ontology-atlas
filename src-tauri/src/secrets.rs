@@ -782,11 +782,11 @@ mod real_key_store {
 
     #[test]
     fn a_key_saved_through_the_app_reads_back_and_deletes() {
+        const ACCOUNT: &str = "round-trip";
+        const SECRET: &str = "probe-secret-round-trip";
         if !may_write("a_key_saved_through_the_app_reads_back_and_deletes") {
             return;
         }
-        const ACCOUNT: &str = "round-trip";
-        const SECRET: &str = "probe-secret-round-trip";
         clear(&StoredKey::in_system_store(PROBE_SERVICE, ACCOUNT));
         // On a runtime worker, as Tauri runs a key command.
         let worker = tauri::async_runtime::spawn(async {
@@ -830,12 +830,12 @@ mod real_key_store {
 
     #[test]
     fn a_key_keyring_3_wrote_is_read_updated_in_place_and_deleted() {
-        if !may_write("a_key_keyring_3_wrote_is_read_updated_in_place_and_deleted") {
-            return;
-        }
         const ACCOUNT: &str = "continuity";
         const OLD_SECRET: &str = "probe-secret-written-by-keyring-3";
         const NEW_SECRET: &str = "probe-secret-updated-by-keyring-core";
+        if !may_write("a_key_keyring_3_wrote_is_read_updated_in_place_and_deleted") {
+            return;
+        }
         let key = StoredKey::in_system_store(PROBE_SERVICE, ACCOUNT);
         clear(&key);
         assert_eq!(

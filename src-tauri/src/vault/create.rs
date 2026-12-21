@@ -58,9 +58,9 @@ fn create_vault_text_file_after_validation(
     }
     #[cfg(not(unix))]
     {
-        let path = resolve_write_target_inside(&root_path, &relative_path)?;
+        let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
-        create_text_exclusively(&path, &content)
+        create_text_exclusively(&path, content)
     }
 }
 

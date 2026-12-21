@@ -459,11 +459,11 @@ fn write_noting_conflict(
     #[cfg(not(unix))]
     let written = {
         let _ = mode;
-        let path = resolve_write_target_inside(&root_path, &relative_path)?;
+        let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
         #[cfg(windows)]
         windows_checks::check_writable(&path)
-            .map_err(|error| read_only_refusal(&relative_path, error))?;
+            .map_err(|error| read_only_refusal(relative_path, &error))?;
         ::confined_files::write_file_durably_with(
             &path,
             |file| {
@@ -472,9 +472,9 @@ fn write_noting_conflict(
             },
             || {
                 #[cfg(test)]
-                super::another_writer::may_change(&root_path);
+                super::another_writer::may_change(root_path);
                 replacing = Some(one_at_a_time());
-                refuse_conflict(conflict_at(Entry { path: &path }, &relative_path, over)?)
+                refuse_conflict(conflict_at(Entry { path: &path }, relative_path, over)?)
             },
         )
         .map(|flush| log_failed_folder_flush(&path, flush))
@@ -651,10 +651,10 @@ fn ensure_vault_directory_after_validation(
 
     #[cfg(not(unix))]
     {
-        let path = resolve_directory_target_inside(&root_path, &relative_path)?;
+        let path = resolve_directory_target_inside(root_path, relative_path)?;
         after_validation();
         fs::create_dir_all(&path).map_err(|err| err.to_string())?;
-        ensure_inside_canonical(&root_path, &path)?;
+        ensure_inside_canonical(root_path, &path)?;
         Ok(())
     }
 }
@@ -1333,8 +1333,8 @@ mod atomic_write_tests {
         let planted = std::cell::Cell::new(false);
 
         let refused = write_vault_bytes_after_validation(
-            vault.to_string_lossy().into_owned(),
-            "note.md".into(),
+            &vault.to_string_lossy(),
+            "note.md",
             b"my save",
             None,
             Over::Bytes(b"as read"),

@@ -243,7 +243,7 @@ mod platform {
     };
     use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
-    use super::*;
+    use super::{File, FileFacts, Metadata, Path, PathBuf, io};
     use crate::literal_path::literal_path;
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.
@@ -303,7 +303,7 @@ mod platform {
                 0,
                 1,
                 0,
-                &mut range,
+                &raw mut range,
             )
         };
         if locked == 0 {
@@ -318,7 +318,7 @@ mod platform {
     pub(super) fn unlock_appends(file: &File) -> io::Result<()> {
         let mut range = append_lock_range();
         // SAFETY: the same handle and range the lock named.
-        let unlocked = unsafe { UnlockFileEx(file.as_raw_handle(), 0, 1, 0, &mut range) };
+        let unlocked = unsafe { UnlockFileEx(file.as_raw_handle(), 0, 1, 0, &raw mut range) };
         if unlocked == 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -402,7 +402,7 @@ mod platform {
     pub(super) fn facts(_: &Metadata, file: &File) -> io::Result<FileFacts> {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         // SAFETY: the handle stays open for the call, and `info` is the structure it fills.
-        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) } == 0 {
             return Err(io::Error::last_os_error());
         }
         let mut tag = FILE_ATTRIBUTE_TAG_INFO::default();
@@ -412,7 +412,7 @@ mod platform {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
                 FileAttributeTagInfo,
-                (&mut tag as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
+                (&raw mut tag).cast(),
                 std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
             )
         };
@@ -425,7 +425,7 @@ mod platform {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
                 FileBasicInfo,
-                (&mut basic as *mut FILE_BASIC_INFO).cast(),
+                (&raw mut basic).cast(),
                 std::mem::size_of::<FILE_BASIC_INFO>() as u32,
             )
         };

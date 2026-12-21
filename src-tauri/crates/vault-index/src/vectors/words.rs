@@ -130,18 +130,22 @@ mod imp {
     pub(super) struct Inner(Vec<u64>);
 
     impl Inner {
-        pub(super) fn with_capacity(words: usize) -> io::Result<Inner> {
+        pub(super) fn with_capacity(words: usize) -> io::Result<Self> {
             let mut words_held = Vec::new();
             words_held
                 .try_reserve_exact(words)
                 .map_err(|_| io::Error::new(io::ErrorKind::OutOfMemory, "too many vectors"))?;
-            Ok(Inner(words_held))
+            Ok(Self(words_held))
         }
 
         pub(super) fn as_slice(&self) -> &[u64] {
             &self.0
         }
 
+        #[expect(
+            clippy::unnecessary_wraps,
+            reason = "the Unix store grows a mapped file and can fail; callers hold one signature"
+        )]
         pub(super) fn push(&mut self, word: u64) -> io::Result<()> {
             self.0.push(word);
             Ok(())

@@ -177,9 +177,15 @@ fn append_after_open(
         return Err(format!("vault root is not eligible: {reason}"));
     }
     let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
-    ::confined_files::VaultSidecar::new(root.clone())
-        .create_folder()
-        .map_err(|error| error.to_string())?;
+    #[cfg_attr(
+        not(unix),
+        expect(
+            clippy::redundant_clone,
+            reason = "the Unix write below reads `root` again"
+        )
+    )]
+    let sidecar = ::confined_files::VaultSidecar::new(root.clone());
+    sidecar.create_folder().map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     let created = {
@@ -204,12 +210,12 @@ fn append_after_open(
 
     #[cfg(not(unix))]
     let created = {
-        let directory = super::resolve_directory_target_inside(&root_path, ARCHIVE_DIRECTORY)?;
+        let directory = super::resolve_directory_target_inside(root_path, ARCHIVE_DIRECTORY)?;
         fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-        super::ensure_inside_canonical(&root_path, &directory)?;
+        super::ensure_inside_canonical(root_path, &directory)?;
         after_open();
-        let target = super::resolve_write_target_inside(&root_path, &relative)?;
-        publish_portable(&target, &content)?
+        let target = super::resolve_write_target_inside(root_path, &relative)?;
+        publish_portable(&target, content)?
     };
 
     Ok(AppendResult { file_name, created })

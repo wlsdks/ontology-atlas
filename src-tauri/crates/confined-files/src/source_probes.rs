@@ -238,7 +238,7 @@ mod windows_look {
             GetFileInformationByHandleEx(
                 file.as_raw_handle(),
                 T::CLASS,
-                (&mut info as *mut T).cast(),
+                (&raw mut info).cast(),
                 size,
             )
         };

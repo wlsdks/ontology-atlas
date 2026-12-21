@@ -305,6 +305,10 @@ impl Reader {
 
     /// Elsewhere the list is never read, so no session joins.
     #[cfg(not(target_os = "macos"))]
+    #[expect(
+        clippy::unused_self,
+        reason = "the macOS twin reads its follower; callers hold one signature"
+    )]
     fn rows(&self, _: &[(&ListedSession, String)]) -> Vec<SessionRow> {
         Vec::new()
     }

@@ -257,7 +257,7 @@ fn a_path_in_other_letters_than_the_disk_holds_is_served_on_ntfs() {
     let (_base, root) = repository(&[("src/Order.ts", "export const order = 1;\n")]);
     let read = evidence(
         &root,
-        serde_json::json!([{ "path": "SRC/ORDER.TS", "startLine": 1, "maxLines": 1 }]),
+        &serde_json::json!([{ "path": "SRC/ORDER.TS", "startLine": 1, "maxLines": 1 }]),
     );
     assert!(
         matches!(read.rows.as_slice(), [SourceRow::Read(_)]),

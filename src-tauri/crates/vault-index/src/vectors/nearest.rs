@@ -420,8 +420,8 @@ impl FileIdentity {
     }
 
     #[cfg(not(unix))]
-    fn of(path: &Path) -> Option<FileIdentity> {
-        path.is_file().then_some(FileIdentity {
+    fn of(path: &Path) -> Option<Self> {
+        path.is_file().then_some(Self {
             device: 0,
             inode: 0,
         })

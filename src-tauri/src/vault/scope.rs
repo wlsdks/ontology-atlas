@@ -117,6 +117,20 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
         "/sbin",
         "/opt",
     ];
+    #[cfg(target_os = "linux")]
+    const SYSTEM_DIRS: &[&str] = &[
+        "/home", "/usr", "/bin", "/sbin", "/etc", "/var", "/opt", "/boot", "/proc", "/sys", "/dev",
+    ];
+    #[cfg(windows)]
+    const SYSTEM_DIRS: &[&str] = &[
+        "C:\\Windows",
+        "C:\\Program Files",
+        "C:\\Program Files (x86)",
+        "C:\\Users",
+        "C:\\ProgramData",
+    ];
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    const SYSTEM_DIRS: &[&str] = &[];
 
     // No parent means a filesystem root; callers canonicalize so a symlink cannot route around it.
     if root.parent().is_none() {
@@ -137,21 +151,6 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
     {
         return Some("home-directory");
     }
-
-    #[cfg(target_os = "linux")]
-    const SYSTEM_DIRS: &[&str] = &[
-        "/home", "/usr", "/bin", "/sbin", "/etc", "/var", "/opt", "/boot", "/proc", "/sys", "/dev",
-    ];
-    #[cfg(windows)]
-    const SYSTEM_DIRS: &[&str] = &[
-        "C:\\Windows",
-        "C:\\Program Files",
-        "C:\\Program Files (x86)",
-        "C:\\Users",
-        "C:\\ProgramData",
-    ];
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-    const SYSTEM_DIRS: &[&str] = &[];
 
     // Only that exact directory; places inside it can be valid.
     if SYSTEM_DIRS

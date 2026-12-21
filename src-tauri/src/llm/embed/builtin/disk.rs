@@ -40,6 +40,13 @@ pub(super) fn file_len(path: &Path) -> u64 {
 
 /// Makes the renames in `dir` survive a power loss; Windows has no directory handle
 /// to sync and journals the rename itself.
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the Unix sync can fail; one signature for both"
+    )
+)]
 pub(super) fn sync_dir(dir: &Path) -> Result<(), EmbedError> {
     #[cfg(unix)]
     fs::File::open(dir)

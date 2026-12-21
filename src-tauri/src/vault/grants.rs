@@ -690,7 +690,7 @@ mod tests {
         assert_eq!(restored, vec![kept.clone()], "the old record restores");
 
         let mut reg = Registry::default();
-        reg.grant(verbatim.clone(), None);
+        reg.grant(&verbatim, None);
         assert!(reg.is_vault_granted(&kept.join("x")), "the plain spelling");
         assert!(
             reg.is_vault_granted(&verbatim.join("x")),
@@ -714,7 +714,7 @@ mod tests {
         let plain_child = PathBuf::from(format!(r"C:\vaults\{}\notes\x", "a".repeat(300)));
 
         let mut reg = Registry::default();
-        reg.grant(long_root.clone(), None);
+        reg.grant(&long_root, None);
         assert!(reg.is_vault_granted(&plain_child), "a plain path below it");
         assert_eq!(reg.nearest_root(&plain_child), Some(long_root.clone()));
         assert!(!reg.is_vault_granted(&parent), "its parent is not granted");
