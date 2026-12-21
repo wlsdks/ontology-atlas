@@ -391,14 +391,16 @@ function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoard
     const read = input.commandReads.get(answer.command);
     const push = pushOf(answer.command, worktree, input);
     const notCommitted = activity?.uncommitted ?? null;
+    // Allowed here only what the row shows whole; a cut, masked or unread command is answered there.
+    const whole = read?.whole === true;
     return {
       ...base,
       question: push ? { kind: 'push', ...push } : { kind: 'command' },
       line: read?.line ?? null,
       command: answer.command,
       notCommitted: push && notCommitted !== null && notCommitted > 0 ? notCommitted : null,
-      choices: ANSWERS,
-      openThere: false,
+      choices: whole ? ANSWERS : [],
+      openThere: !whole,
     };
   }
   if (answer?.kind === 'outsideAccess') return { ...base, question: { kind: 'outsideAccess' }, path: answer.path, choices: ANSWERS, openThere: false };

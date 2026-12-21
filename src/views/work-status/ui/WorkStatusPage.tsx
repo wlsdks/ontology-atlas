@@ -48,6 +48,7 @@ import { useWorkStatus } from '../model/use-work-status';
 import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { useWorktreeLoad, type LoadSampleEvent } from '../model/use-worktree-load';
 import type { AskAnswer } from './ask/AskBlock';
+import { answersStillOpen } from '../model/answers-still-open';
 import { useRunFigure } from './clock/run-figure';
 import type { MapOfRepository } from './detail/FilesOnMap';
 import type { RowActions } from './list/AgentRow';
@@ -131,7 +132,7 @@ export function WorkStatusPage() {
   const loadOn = useLoadReadEnabled();
   const stepsOn = useStepsReadEnabled();
   useStepsReadSwitch(stepsOn);
-  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn);
+  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, undefined, stepsOn);
   const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
@@ -148,8 +149,9 @@ export function WorkStatusPage() {
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const waits = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
-  const commandsKey = commandsToRead(waits, sessionList.rows).join('\n');
-  const commands = useMemo(() => (commandsKey ? commandsKey.split('\n') : []), [commandsKey]);
+  // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
+  const commandsKey = commandsToRead(waits, sessionList.rows).join('\0');
+  const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
   const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(NO_KEYS);
@@ -162,7 +164,8 @@ export function WorkStatusPage() {
   const board = useRunningBoard(input, loadMemory.hands, held);
   const agents = useMemo(() => boardAgents(board), [board]);
   // An Atlas request on the board is answered here: the work card asking the same steps aside.
-  useWaitsStage(visible ? agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])) : NO_WAIT_KEYS);
+  const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
+  useWaitsStage(visible ? shownWaitKeys : NO_WAIT_KEYS);
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
   const pidsKey = pids.join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same pids in a new array ask nothing new
@@ -179,6 +182,9 @@ export function WorkStatusPage() {
   const [opened, setOpened] = useState<string | null>(null);
   const [worktreesOpen, setWorktreesOpen] = useState(false);
   const [answers, setAnswers] = useState<ReadonlyMap<string, AskAnswer>>(() => new Map());
+  // A press is kept while its request is open or its row still shows what came of it; then it leaves.
+  const openAnswers = answersStillOpen(answers, chatWaitMap, shownWaitKeys);
+  if (openAnswers !== answers) setAnswers(openAnswers);
   const claimed = useRef(new Set<string>());
   const claimFocus = useCallback((waitKey: string) => {
     if (claimed.current.has(waitKey)) return false;
