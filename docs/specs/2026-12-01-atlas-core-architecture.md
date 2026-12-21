@@ -2734,7 +2734,7 @@ named step.
   `hosted-agent-terminal` marker that 5.9 and 9.2 look for in `surface-exceptions.md` now lives
   there; a check of markers reads both files.
 - 2026-12-21: the app's TLS moved from `ring` to aws-lc-rs, so a normal build no longer compiles
-  `ring` (`Cargo.lock` still names it as an option of rustls). The keeper's authenticated cipher and
+  `ring` (`Cargo.lock` still names it as an option of rustls-webpki). The keeper's authenticated cipher and
   the allowance's keyed hash come from aws-lc-rs, whose `aead` and `hmac` modules follow `ring`'s;
   the per-MiB figures in the frame-locking section were taken with `ring` and are retaken when the
   keeper is built. The `ring` and `untrusted` rows of the library table stand as measured then.

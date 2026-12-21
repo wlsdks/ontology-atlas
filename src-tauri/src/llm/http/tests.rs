@@ -906,10 +906,9 @@ fn first_tls_record_sent_to(listener: TcpListener) -> mpsc::Receiver<Vec<u8>> {
 #[test]
 fn an_https_call_offers_a_post_quantum_key_exchange() {
     const HANDSHAKE_RECORD: u8 = 0x16;
-    /// The TLS group number of X25519MLKEM768.
-    const X25519_MLKEM768: [u8; 2] = [0x11, 0xEC];
-    /// An ML-KEM-768 public key alone; a hello without that key share is a few hundred bytes.
-    const ML_KEM_768_KEY_BYTES: usize = 1184;
+    /// The key share of X25519MLKEM768: its TLS group number, then the length of its 1,216 bytes
+    /// (an ML-KEM-768 key and an X25519 key).
+    const X25519_MLKEM768_SHARE: [u8; 4] = [0x11, 0xEC, 0x04, 0xC0];
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("https://{}/", listener.local_addr().unwrap());
     let record = first_tls_record_sent_to(listener);
@@ -926,8 +925,8 @@ fn an_https_call_offers_a_post_quantum_key_exchange() {
         hello.len()
     );
     assert!(
-        hello.windows(2).any(|pair| pair == X25519_MLKEM768),
-        "the hello names no post-quantum group"
+        hello.windows(4).any(|head| head == X25519_MLKEM768_SHARE),
+        "the hello carries no post-quantum key share ({} bytes)",
+        hello.len()
     );
-    assert!(hello.len() > ML_KEM_768_KEY_BYTES, "{} bytes", hello.len());
 }
