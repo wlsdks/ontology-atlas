@@ -86,8 +86,9 @@ const eslintForcingRamp = new ESLint({
   ],
 });
 
-function selectorsFor(config: { rules?: Record<string, unknown> }): string[] {
-  const entry = config.rules?.["no-restricted-syntax"];
+/** A path no config reaches (`undefined`) gets no selector, so it reads as uncovered. */
+function selectorsFor(config: { rules?: Record<string, unknown> } | undefined): string[] {
+  const entry = config?.rules?.["no-restricted-syntax"];
   if (!Array.isArray(entry)) return [];
   return entry
     .slice(1)
