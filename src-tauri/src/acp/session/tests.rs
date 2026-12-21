@@ -56,6 +56,7 @@ fn a_logged_line_is_trimmed_and_capped() {
 }
 
 use super::ending::PageGone;
+use super::permission_verdict::connected_code_folder;
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use std::io::Write;
