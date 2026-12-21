@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { installLinkAskedAtLaunch } from "@/shared/lib/desktop-shell/tauri-install-link";
-import { isBareMapAddress, lastPlaceApplies, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
+import { isBareMapAddress, withoutFolderKeys } from "@/shared/lib/navigation/last-place";
 import { arriveAtLastPlace, lastPlaceArrivedBefore, otherLastPlaceArrived, readLastPlace } from "@/shared/lib/navigation/last-place-store";
 import { stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 
@@ -42,13 +42,8 @@ export function useLastPlaceArrival(root: string | null): boolean {
       const switched = otherLastPlaceArrived(root);
       const own = (search: object) => (switched ? withoutFolderKeys(search as Record<string, string | undefined>) : search);
       const left = own(location.search) as Record<string, string | undefined>;
-      const applies = lastPlaceApplies({
-        recorded: record !== null,
-        folderVerified: true,
-        bareAddress: stripLocalePrefix(location.pathname).replace(/\/+$/, "") === "" && isBareMapAddress(left),
-        installLinkWaiting: false,
-        arrivedBefore: false,
-      });
+      // Once per folder per run (above), after the install link is answered, on a bare map address.
+      const applies = record !== null && stripLocalePrefix(location.pathname).replace(/\/+$/, "") === "" && isBareMapAddress(left);
       arriveAtLastPlace(root, applies ? record : null);
       if ((applies && record) || Object.keys(left).length !== Object.keys(location.search).length) {
         const place = applies && record ? record.place : {};

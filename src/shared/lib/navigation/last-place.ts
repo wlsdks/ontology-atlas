@@ -110,27 +110,3 @@ export function placeOfSearch(search: AddressSearch): LastPlace {
 export function samePlace(a: LastPlace, b: LastPlace): boolean {
   return LAST_PLACE_KEYS.every((key) => a[key] === b[key]);
 }
-
-export interface LastPlaceArrival {
-  /** A record exists for the folder. */
-  recorded: boolean;
-  /** The folder is the person's own, verified and open; the example never is. */
-  folderVerified: boolean;
-  /** The address names no map key. */
-  bareAddress: boolean;
-  /** An "Add to Atlas" link is waiting or still being asked for. */
-  installLinkWaiting: boolean;
-  /** This folder's place already applied, or was passed over, in this run. */
-  arrivedBefore: boolean;
-}
-
-/** Whether the stored place applies: once per folder per run, on a bare address, after verification. */
-export function lastPlaceApplies(arrival: LastPlaceArrival): boolean {
-  return (
-    arrival.recorded &&
-    arrival.folderVerified &&
-    arrival.bareAddress &&
-    !arrival.installLinkWaiting &&
-    !arrival.arrivedBefore
-  );
-}

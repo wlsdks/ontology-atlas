@@ -6,6 +6,7 @@ import {
   installDesktopRailRuntime,
   lastPlaceWrites,
   mountDesktopVault,
+  releaseDesktopReads,
   seedKnownDesktopFolders,
   type LastPlaceRecordShape,
 } from "../../desktop-rail-arrival-harness";
@@ -282,25 +283,27 @@ async function recordAddresses(page: Page): Promise<void> {
 }
 const committedAddresses = (page: Page) => page.evaluate(() => (window as unknown as { __committed: string[] }).__committed.slice());
 
-test("a missing folder commits no stored key and mounts no map, and keeps its record", async ({ page }) => {
-  test.setTimeout(120_000);
+test("a folder still being read commits no stored key, and its place applies once it is read", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1400, height: 860 });
-  const vanished = "/Users/probe/moved-away-folder";
-  await installDesktopRailRuntime(page, {}, undefined, {
+  const files = storefrontSampleFiles();
+  await installDesktopRailRuntime(page, files, undefined, {
     replaceFixture: true,
-    folders: {},
-    lastPlaces: { [vanished]: { v: 1, savedAt: Date.now(), place: { p: "capability:cart", open: "domain:order" }, cameras: {} } },
+    lastPlaces: stored({ p: "capability:cart", open: "domain:order" }),
   });
-  await seedKnownDesktopFolders(page, [{ path: vanished, hoursAgo: 1 }]);
+  await mountDesktopVault(page, "en");
+  // The relaunch: every note's read held, so the folder is open and granted but not yet read.
+  await page.addInitScript((paths: string[]) => (window as unknown as { __holdReads: (held: string[]) => void }).__holdReads(paths), Object.keys(files));
   await recordAddresses(page);
   await page.goto(BARE);
-  await expect(page.getByTestId("recent-vault-missing-group")).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator(MAP_CANVAS)).toHaveCount(0);
+  await expect(page.getByTestId("vault-route-identity-pending").or(page.getByTestId("root-entry-neutral-frame")).first()).toBeVisible({ timeout: 30_000 });
+  // measurement window: the held folder has had time to commit a stored key, were it to.
+  await page.waitForTimeout(1_500);
   const early = (await committedAddresses(page)).filter((href) => ["p", "open"].some((key) => new URL(href).searchParams.has(key)));
-  expect(early, "no address carried a stored key").toEqual([]);
-  expect(await lastPlaceWrites(page), "the record is neither read into the address nor written").toEqual([]);
-  const kept = await page.evaluate(() => JSON.parse(window.sessionStorage.getItem("__desktopFake:lastPlaces") ?? "null") as Record<string, unknown> | null);
-  expect(kept === null || vanished in kept, "the record remains").toBe(true);
+  expect(early, "no address carried a stored key while the folder was being read").toEqual([]);
+  await releaseDesktopReads(page);
+  await expect.poll(() => search(page).get("p"), { timeout: 60_000 }).toBe("capability:cart");
+  expect(search(page).get("open"), "the whole place applies once the folder is read").toBe("domain:order");
 });
 
 test("with two folders the launch asks first, and the chosen folder's place applies only after the choice", async ({ page }) => {
@@ -336,9 +339,11 @@ test("a stored selection opens framed, Escape returns to the stored free camera,
   await drag(page, await bareGround(page, "flat"), { x: 120, y: 60 });
   await expect.poll(async () => Boolean((await recordOf(page))?.cameras.flat), { timeout: 10_000 }).toBe(true);
   await waitForMapStill(page, { what: "camera" });
+  await expandOrder(page);
   const chosen = await clickADomain(page);
   await expect.poll(async () => (await recordOf(page))?.place.p ?? null, { timeout: 10_000 }).toBe(chosen);
   const record = (await recordOf(page))!;
+  expect(record.place.open ?? "", "the stored place holds an expanded parent for the explicit address to leave out").toContain("domain:order");
 
   await page.goto(BARE);
   await expect.poll(() => search(page).get("p"), { timeout: 60_000 }).toBe(chosen);

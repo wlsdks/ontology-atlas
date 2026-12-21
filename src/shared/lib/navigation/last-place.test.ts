@@ -1,31 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBareMapAddress, lastPlaceApplies, placeOfSearch, withoutFolderKeys, type LastPlaceArrival } from "./last-place";
-
-const arrival = (change: Partial<LastPlaceArrival> = {}): LastPlaceArrival => ({
-  recorded: true,
-  folderVerified: true,
-  bareAddress: true,
-  installLinkWaiting: false,
-  arrivedBefore: false,
-  ...change,
-});
-
-describe("lastPlaceApplies", () => {
-  it("applies to a verified folder with a record on a bare address, once", () => {
-    expect(lastPlaceApplies(arrival())).toBe(true);
-  });
-
-  it.each([
-    ["no record", { recorded: false }],
-    ["an unverified folder or the example", { folderVerified: false }],
-    ["any map key on the address", { bareAddress: false }],
-    ["a waiting install link", { installLinkWaiting: true }],
-    ["a second arrival in the run", { arrivedBefore: true }],
-  ])("does not apply with %s", (_case, change) => {
-    expect(lastPlaceApplies(arrival(change))).toBe(false);
-  });
-});
+import { isBareMapAddress, placeOfSearch, withoutFolderKeys } from "./last-place";
 
 describe("isBareMapAddress", () => {
   it("is bare with no map key, whatever keys the map does not read", () => {
