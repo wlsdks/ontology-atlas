@@ -58,7 +58,7 @@ mod tests {
     /// and a hyphen in the heading never doubles or ends the slug.
     #[test]
     fn a_slug_reads_a_decomposed_heading_composed_and_never_doubles_or_ends_on_a_hyphen() {
-        // `커밋 규칙`, each syllable written as its jamo.
+        // A two-word Korean heading, each syllable written as its jamo.
         let decomposed =
             "\u{110F}\u{1165}\u{1106}\u{1175}\u{11BA} \u{1100}\u{1172}\u{110E}\u{1175}\u{11A8}";
         assert_ne!(decomposed, "커밋 규칙");
