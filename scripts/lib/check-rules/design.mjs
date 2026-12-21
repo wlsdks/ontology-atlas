@@ -6,6 +6,8 @@ const UI_AUDIT_PATHS = [
   /^scripts\/lib\/design\/ui-audit-(?:probe|checks)\.mjs$/,
 ];
 
+const UI_COUNT_PATH = /^scripts\/design\/ui-count(?:\.test)?\.mjs$/;
+
 export const rules = [
   {
     order: 90,
@@ -34,14 +36,20 @@ export const rules = [
   {
     order: 110,
     command: 'pnpm test:ui:audit',
-    reason: 'the rendered audit collector or numerical judge changed',
-    matches: UI_AUDIT_PATHS,
+    reason: 'the rendered audit collector, its numerical judge or the screen count changed',
+    matches: [...UI_AUDIT_PATHS, UI_COUNT_PATH],
   },
   {
     order: 115,
     command: 'pnpm exec playwright test tests/e2e/design-audits/ui-audit-probe.spec.ts',
     reason: 'audit reachability and visibility need real DOM geometry with planted defects',
     matches: UI_AUDIT_PATHS,
+  },
+  {
+    order: 116,
+    command: 'pnpm exec playwright test tests/e2e/design-audits/ui-count.spec.ts',
+    reason: 'which text a screen shows is decided by a real browser',
+    matches: [UI_COUNT_PATH],
   },
   {
     order: 360,

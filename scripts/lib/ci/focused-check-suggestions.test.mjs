@@ -1501,6 +1501,17 @@ describe('rendered UI audit coverage', () => {
   });
 });
 
+describe('screen count coverage', () => {
+  it('runs its unit test and its browser probe when either changes', () => {
+    for (const path of ['scripts/design/ui-count.mjs', 'scripts/design/ui-count.test.mjs']) {
+      assert.ok(existsSync(path), path);
+      const commands = commandNames(suggestFocusedChecks([path]));
+      assert.ok(commands.includes('pnpm test:ui:audit'), path);
+      assert.ok(commands.includes('pnpm exec playwright test tests/e2e/design-audits/ui-count.spec.ts'), path);
+    }
+  });
+});
+
 describe('files moved into a subfolder keep their rules', () => {
   it('checks the committed MCP catalogue, and marks the site content security policy as a security surface', () => {
     const [catalogue, policy] = ['src/shared/config/mcp/mcp-catalogue.generated.ts', 'src/shared/config/site/web-content-security-policy.ts'];
