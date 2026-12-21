@@ -43,6 +43,14 @@ export type {
 export { permissionIntent } from "./model/permissions/permission-intent";
 export { permissionScope } from "./model/permissions/permission-scope";
 export { permissionLocality, widestPermissionLocality } from "./model/permissions/permission-locality";
+export {
+  chatWaitKeyOf,
+  permissionShapeOf,
+  runningAnswerOf,
+  runningResponder,
+  type PermissionShape,
+  type RunningChoice,
+} from "./model/permissions/running-answer";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { segmentsBelow } from "./model/permissions/path-below";
