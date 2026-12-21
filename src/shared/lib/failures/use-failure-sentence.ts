@@ -1,33 +1,23 @@
 import { useTranslations } from 'use-intl';
 import { useCallback } from 'react';
 
-import { failureCodeOf, failureDetailOf } from './failure-code';
+import { failureCopy, type FailureLookup, type FailureReading } from './failure-code';
+
+export type { FailureCopy } from './failure-code';
 
 /**
- * What a screen shows for a failure, and what it must not show.
- *
- * `sentence` is the reader's language and is the only half that may reach the page body.
- * `detail` is the machine's English and belongs in a `data-*` attribute, the console, or a
- * technical-information fold — the places a developer looks and a reader does not.
+ * The `failures` catalogue as a lookup. Only the catalogue's own sentences count: `t.has` answers
+ * true for `constructor` or `toString`, which every object inherits, and a code not yet in
+ * `messages/*.json` must read as unknown instead of as a key path.
  */
-export interface FailureCopy {
-  sentence: string;
-  detail: string | null;
+export function useFailureLookup(): FailureLookup {
+  const t = useTranslations('failures');
+  // An inherited name resolves to a function or an object, never to a string.
+  return useCallback((code: string) => (t.has(code) && typeof t.raw(code) === 'string' ? t(code) : undefined), [t]);
 }
 
-/**
- * Unlike `useNativeErrorLookup`, an unrecognised failure falls back to the caller's translated
- * sentence, never the English detail: here the English is the whole sentence. `t.has`, so a code
- * not yet in `messages/*.json` falls back instead of throwing on a missing key.
- */
-export function useFailureSentence(): (error: unknown, fallback: string) => FailureCopy {
-  const t = useTranslations('failures');
-  return useCallback(
-    (error: unknown, fallback: string): FailureCopy => {
-      const code = failureCodeOf(error);
-      const sentence = code && t.has(code) ? t(code) : fallback;
-      return { sentence, detail: failureDetailOf(error) };
-    },
-    [t],
-  );
+/** `failureCopy` in the reader's language: the screen passes its own sentence as the fallback. */
+export function useFailureSentence(): (error: unknown, fallback: string) => FailureReading {
+  const lookup = useFailureLookup();
+  return useCallback((error: unknown, fallback: string): FailureReading => failureCopy(error, fallback, lookup), [lookup]);
 }

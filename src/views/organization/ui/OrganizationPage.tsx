@@ -92,12 +92,12 @@ import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
-import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
@@ -158,6 +158,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
+  const revealFailure = useRevealFailure();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
@@ -614,10 +615,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
   const openSourcesFolder = (folderRoot: string) => {
     void revealTauriSourcesFolder(folderRoot).catch((error: unknown) => {
-      toast.show(tLibrary('sources.revealFailed', {
-        fileManagerName: tLibrary('start.fileManagerName', { fileManager: fileManager() }),
-        reason: error instanceof Error ? error.message : String(error),
-      }), 'error');
+      toast.show(revealFailure(error), 'error');
     });
   };
   /*

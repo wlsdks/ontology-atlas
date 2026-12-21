@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
-import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { gitErrorMessage, gitSnapshot, type GitSnapshotResult } from "@/shared/lib/git/tauri-git";
 import type { GitRemoteState } from "../lib/remote-state";
 import type { FollowedStep, WorkbenchSelection } from "./use-workbench-selection";
@@ -9,7 +9,7 @@ export function useGitSnapshot({
   vaultPath,
   remoteState,
   refresh,
-  nativeErrors,
+  failureLookup,
   setSelectionChoice,
   setSelectedPath,
   setFollowed,
@@ -17,7 +17,7 @@ export function useGitSnapshot({
   vaultPath: string | null;
   remoteState: GitRemoteState;
   refresh: () => Promise<void>;
-  nativeErrors: NativeErrorLookup;
+  failureLookup: FailureLookup;
   setSelectionChoice: (next: WorkbenchSelection | null) => void;
   setSelectedPath: (path: string | null) => void;
   setFollowed: (next: FollowedStep | null) => void;
@@ -38,8 +38,8 @@ export function useGitSnapshot({
   const snapshotPushFailure = useMemo(() => {
     const push = snapshotResult?.push;
     if (!push || push.pushed) return null;
-    return push.message ? gitErrorMessage(push.message, nativeErrors) : push.guidance;
-  }, [snapshotResult, nativeErrors]);
+    return push.message ? gitErrorMessage(push.message, failureLookup) : push.guidance;
+  }, [snapshotResult, failureLookup]);
 
   /**
    * A commit subject the user wrote, so history can say why; an empty string means the
@@ -69,7 +69,7 @@ export function useGitSnapshot({
       setFollowed(null);
       await refresh();
     } catch (error) {
-      setSnapshotError(gitErrorMessage(error, nativeErrors));
+      setSnapshotError(gitErrorMessage(error, failureLookup));
     } finally {
       setSnapshotting(false);
     }
@@ -79,7 +79,7 @@ export function useGitSnapshot({
     remoteState,
     snapshotMessage,
     refresh,
-    nativeErrors,
+    failureLookup,
     setConfirming,
     setSelectionChoice,
     setSelectedPath,

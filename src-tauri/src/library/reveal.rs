@@ -15,6 +15,10 @@ pub async fn reveal_sources_folder(root_path: String) -> Result<(), String> {
 }
 
 pub(crate) fn reveal_sources_folder_blocking(root_path: &str) -> Result<(), String> {
+    sources_folder(root_path).map_err(crate::app_shell::reveal_failure)
+}
+
+fn sources_folder(root_path: &str) -> Result<(), String> {
     let target = canonical_root(root_path)?.join(SOURCES_DIR);
     refuse_linked_folder(&target)?;
     fs::create_dir_all(&target).map_err(|err| err.to_string())?;
@@ -51,7 +55,11 @@ pub(crate) fn reveal_vault_file_blocking(
     root_path: String,
     relative_path: String,
 ) -> Result<(), String> {
-    let path = resolve_existing_inside(&root_path, &relative_path)?;
+    vault_file(&root_path, &relative_path).map_err(crate::app_shell::reveal_failure)
+}
+
+fn vault_file(root_path: &str, relative_path: &str) -> Result<(), String> {
+    let path = resolve_existing_inside(root_path, relative_path)?;
     if !path.is_file() {
         return Err("reveal target must be a file".into());
     }

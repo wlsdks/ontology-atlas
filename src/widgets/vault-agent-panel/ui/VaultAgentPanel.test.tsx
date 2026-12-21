@@ -622,6 +622,28 @@ describe('VaultAgentPanel', () => {
     });
   });
 
+  it.each(['agent-tool-approval-apply', 'agent-tool-approval-cancel'])('returns focus to the box when %s settles the card and its buttons go', async (button) => {
+    vi.mocked(runAgentTurn).mockReset().mockImplementation(async (args) => {
+      await args.onEvent({ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 });
+      await args.onEvent({
+        seq: 2, kind: 'writeHeld', heldId: 'h1', callId: 'c1', name: 'patch_concept', args: { slug: 'x' }, shown: '{}', shownKind: 'arguments',
+      });
+      await args.onEvent({ seq: 3, kind: 'done' });
+      return 'ended';
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '결제 처리의 정의를 채워 줘' } });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    const decide = await screen.findByTestId(button);
+    decide.focus();
+    fireEvent.click(decide);
+    await waitFor(() => expect(screen.getByTestId('agent-tool-approval')).not.toHaveAttribute('data-approval-status', 'applying'));
+    expect(screen.queryByTestId(button)).toBeNull();
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
   it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
     vi.mocked(runAgentTurn).mockClear();
     renderPanel();

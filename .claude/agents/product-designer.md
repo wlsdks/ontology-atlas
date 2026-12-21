@@ -107,7 +107,10 @@ A brief's list of facts is an inventory, not a layout, whoever wrote it.
    twice. Two text sizes and one code size; every gap a multiple of one unit.
    One system of named depth levels, each a lightness step of one hue with
    a faint border; never a border and a wide shadow on one thing. A clipped line that lost its
-   subject is noise.
+   subject is noise. A line reads by its order and wording, not its size: what
+   the person decides comes first, one idea a line, said once; a larger size
+   belongs outside a panel, card or table
+   (`docs/research/2026-12-21-readability-beyond-type-size.md`).
 4. **Tell things apart first.** Where one agent ends and the next begins must
    survive a blur before any detail goes in.
 5. **Remove until it breaks.** Take out a third of what is left and look again;

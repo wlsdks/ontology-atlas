@@ -37,6 +37,7 @@ const CODES: Array<[string, string, string]> = [
   ['organization-hand-when: 2099-01-01', 'map.hand.refusal.when', 'when'],
   ['organization-hand-sentence: line-break', 'map.hand.refusal.sentence', 'sentence'],
   ['organization-hand-changed-since: organization/goals/faster.md', 'map.hand.refusal.changedSince', 'general'],
+  ['organization-hand-half-written: organization/goals/faster.md', 'map.hand.refusal.halfWritten', 'general'],
   ['organization-file-changed: organization/_log.md', 'map.hand.refusal.fileChanged', 'general'],
 ];
 
@@ -50,7 +51,7 @@ describe('a value refused', () => {
   it('reads the judge and any unknown code as the general sentence with the raw code beside it', () => {
     const judged = 'organization-hand-judged: quote-not-in-source organization/goals/faster claim 4';
     expect(readValueRefusal(judged)).toEqual({ key: 'map.hand.refusal.general', field: 'general', code: judged });
-    expect(readValueRefusal('organization-hand-half-written', { undo: true })).toMatchObject({ key: 'map.hand.refusal.undoGeneral' });
+    expect(readValueRefusal('organization-hand-half-written', { undo: true })).toMatchObject({ key: 'map.hand.refusal.halfWritten' });
   });
 
   it('has every sentence it can show in all four languages', () => {

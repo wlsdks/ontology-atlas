@@ -19,6 +19,7 @@ import type { SourceCandidate, SourceDiscoveryReport } from "@/shared/lib/vault-
 import { discoverTauriSourceCandidates, revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
+import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 import { hostFileManager } from "./file-manager";
 
@@ -66,7 +67,6 @@ export function useLibrarySources({
   );
   const openRoot = nativeVaultRootPath ?? "";
   const fileManager = hostFileManager();
-  const fileManagerName = t("start.fileManagerName", { fileManager });
 
   const { state: sourceImportFeedback, begin: beginSourceImport } = useSourceImportFeedback(nativeVaultRootPath);
 
@@ -181,15 +181,10 @@ export function useLibrarySources({
     void runDiscovery();
   }, [runDiscovery, vaultScope]);
 
+  const revealFailure = useRevealFailure();
   const revealFailed = useCallback((error: unknown) => {
-    toast.show(
-      t("sources.revealFailed", {
-        fileManagerName,
-        reason: error instanceof Error ? error.message : String(error),
-      }),
-      "error",
-    );
-  }, [fileManagerName, t, toast]);
+    toast.show(revealFailure(error), "error");
+  }, [revealFailure, toast]);
 
   const handleRevealSourcesFolder = useCallback(() => {
     if (nativeVaultRootPath) void revealTauriSourcesFolder(nativeVaultRootPath).catch(revealFailed);

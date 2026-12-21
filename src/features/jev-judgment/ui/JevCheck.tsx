@@ -8,7 +8,7 @@ import {
   type JevJudgment,
 } from '@/shared/lib/llm-connection/tauri-jev';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { nativeErrorMessage } from '@/shared/lib/desktop-shell/native-error';
 import { Chip } from '@/shared/ui/controls/controls';
 import { Textarea } from '@/shared/ui/fields/input';
@@ -27,7 +27,7 @@ export function JevCheck({
   onSent: () => void;
 }) {
   const t = useTranslations('agents.models.jev');
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const previewId = useId();
   const [claim, setClaim] = useState('');
   const [evidence, setEvidence] = useState('');
@@ -47,7 +47,7 @@ export function JevCheck({
     try {
       setResult(await jevJudge(vaultPath, payload));
     } catch (reason) {
-      setError(nativeErrorMessage(reason, nativeErrors));
+      setError(nativeErrorMessage(reason, failureLookup));
     } finally {
       setSending(false);
       onSent();

@@ -11,6 +11,7 @@ import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import type {
@@ -96,6 +97,7 @@ export function DeliverablesPage() {
   const tConnect = useTranslations('agentConnect');
   const locale = useLocale();
   const toast = useToast();
+  const revealFailure = useRevealFailure();
   const navigate = useNavigate();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
@@ -393,7 +395,7 @@ export function DeliverablesPage() {
           <button
             type="button"
             data-testid="deliverable-reveal"
-            onClick={() => void revealTauriVaultFile(rootPath, deliverable.path)}
+            onClick={() => void revealTauriVaultFile(rootPath, deliverable.path).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
             className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong' })}
           >
             {t('reveal', { fileManager: fileManager() })}

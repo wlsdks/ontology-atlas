@@ -28,6 +28,8 @@ const SENTENCES = {
   'no-free-name': 'noFreeName',
   'changed-since': 'changedSince',
   'undo-linked': 'undoLinked',
+  // Some files are written and could not be taken back: never the general "nothing was written".
+  'half-written': 'halfWritten',
 } as const satisfies Record<string, string>;
 
 /**

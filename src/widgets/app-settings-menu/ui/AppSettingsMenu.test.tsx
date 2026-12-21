@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => ({
   vaultErrorCode: null as string | null,
   vaultErrorMessage: null as string | null,
   vaultHandleName: null as string | null,
-  revealInFinder: vi.fn(),
+  revealInFinder: vi.fn(async (..._args: unknown[]) => undefined),
   copyPath: vi.fn(),
   locale: 'en',
   rememberRouteFocusIntent: vi.fn(),

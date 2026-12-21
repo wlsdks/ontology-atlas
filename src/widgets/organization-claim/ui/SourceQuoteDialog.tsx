@@ -4,7 +4,8 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useSourceFailureReason } from '@/shared/lib/library/use-source-failure-reason';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
-import { CloseButton, controlClass, Dialog, DialogBody } from '@/shared/ui';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
+import { CloseButton, controlClass, Dialog, DialogBody, useToast } from '@/shared/ui';
 
 import type { SourceLine } from '../lib/quote-in-source';
 import { useSourceQuote } from '../model/use-source-quote';
@@ -43,6 +44,8 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   quote: string;
 }) {
   const t = useTranslations('organization');
+  const toast = useToast();
+  const revealFailure = useRevealFailure();
   const titleId = useId();
   const state = useSourceQuote(rootPath, source, quote, open);
   const failureReason = useSourceFailureReason()(state.phase === 'failed' ? state.error : null);
@@ -70,7 +73,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
             <button
               type="button"
               data-testid="organization-source-quote-reveal"
-              onClick={() => void revealTauriVaultFile(rootPath, source)}
+              onClick={() => void revealTauriVaultFile(rootPath, source).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
               className={cn(controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong' }), 'self-start')}
             >
               {t('reveal', { fileManager: fileManager() })}

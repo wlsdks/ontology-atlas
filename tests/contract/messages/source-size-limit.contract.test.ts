@@ -11,7 +11,7 @@ it('names the size limit Rust holds a source to, in every language', () => {
   const limit = /const SOURCE_MAX_BYTES: u64 = (\d+) \* 1024 \* 1024;/.exec(rust)?.[1];
   expect(limit).toBeDefined();
   for (const locale of ['en', 'ko', 'ja', 'zh']) {
-    const sentence = JSON.parse(read(`messages/${locale}/nativeErrors.json`))['source-file-too-large'];
+    const sentence = JSON.parse(read(`messages/${locale}/failures.json`))['source-file-too-large'];
     expect([...sentence.matchAll(/(\d+) ?MB/g)].map((figure) => figure[1]), locale).toEqual([limit]);
   }
 });
