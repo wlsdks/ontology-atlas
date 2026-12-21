@@ -57,6 +57,8 @@ const REFUSALS: Partial<Record<string, { key: string; field: ValueField }>> = {
   when: { key: 'map.hand.refusal.when', field: 'when' },
   sentence: { key: 'map.hand.refusal.sentence', field: 'sentence' },
   'changed-since': { key: 'map.hand.refusal.changedSince', field: 'general' },
+  // Some files are written and could not be taken back: never the general "nothing was written".
+  'half-written': { key: 'map.hand.refusal.halfWritten', field: 'general' },
 };
 
 /** The sentence and field a refusal of the value command, or of its Undo, shows. */

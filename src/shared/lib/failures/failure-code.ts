@@ -1,9 +1,28 @@
+import { parseNativeError } from '../desktop-shell/native-error';
+
 /**
  * A failure reaches a person as a code, never as the developer's English: a thrown string cannot be
- * translated, so the thrower mints a code and the screen owns the sentence (as `native-error.ts`
- * does for Tauri). OS text is matched against the signature tables below, which
+ * translated, so the thrower mints a code and the `failures` catalogue owns the sentence, whether
+ * Rust or TypeScript minted it. OS text is matched against the signature tables below, which
  * `classify-vault-access-error.ts` also reads. With no code the screen shows its own sentence.
  */
+
+/** A code's sentence in the reader's language, or nothing when the catalogue has none. */
+export type FailureLookup = (code: string) => string | undefined;
+
+/**
+ * What a screen shows for a failure. `sentence` is the only part that may reach the page body;
+ * `detail` (the machine's English) belongs in a `data-*` attribute, the console, or a Details fold.
+ */
+export interface FailureCopy {
+  sentence: string;
+  detail: string | null;
+}
+
+/** A read failure: also the code whose sentence it is, null when the screen's own sentence shows. */
+export interface FailureReading extends FailureCopy {
+  code: string | null;
+}
 
 /**
  * As `std::io::Error::to_string()` and the browser render them. `EPERM` (macOS TCC) and `EACCES`
@@ -66,6 +85,16 @@ function matches(text: string, signatures: readonly string[]): boolean {
   return signatures.some((signature) => lowered.includes(signature));
 }
 
+function signatureCodeOf(error: unknown): string | null {
+  const text = textOf(error);
+  if (!text) return null;
+  if (matches(text, PERMISSION_DENIED_SIGNATURES)) return 'permission-denied';
+  if (matches(text, MISSING_TARGET_SIGNATURES)) return 'target-missing';
+  if (matches(text, ALREADY_EXISTS_SIGNATURES)) return 'already-exists';
+  if (matches(text, NOT_UTF8_SIGNATURES)) return 'not-utf8';
+  return null;
+}
+
 /**
  * The code this failure should be translated by, or `null` when nothing recognised it.
  *
@@ -74,14 +103,30 @@ function matches(text: string, signatures: readonly string[]): boolean {
  */
 export function failureCodeOf(error: unknown): string | null {
   if (error instanceof CodedFailure) return error.code;
-  if (typeof error === 'string' && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(error)) return error;
-  const text = textOf(error);
-  if (!text) return null;
-  if (matches(text, PERMISSION_DENIED_SIGNATURES)) return 'permission-denied';
-  if (matches(text, MISSING_TARGET_SIGNATURES)) return 'target-missing';
-  if (matches(text, ALREADY_EXISTS_SIGNATURES)) return 'already-exists';
-  if (matches(text, NOT_UTF8_SIGNATURES)) return 'not-utf8';
-  return null;
+  if (typeof error === 'string') {
+    const { code, raw } = parseNativeError(error);
+    if (code !== null && code === raw) return code;
+  }
+  return signatureCodeOf(error);
+}
+
+/**
+ * The one reading of a failure: a code the catalogue knows wins over the OS wording its detail
+ * quotes; any other failure tries the OS signatures, then takes the screen's own sentence. The
+ * input never becomes the sentence.
+ */
+export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup): FailureReading {
+  // `String(null)` would read as the code `null`.
+  const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(error);
+  const known = parsed.code === null ? undefined : lookup(parsed.code);
+  if (parsed.code !== null && known !== undefined) {
+    return { sentence: known, code: parsed.code, detail: parsed.detail || null };
+  }
+  const signature = signatureCodeOf(error);
+  const matched = signature === null ? undefined : lookup(signature);
+  const detail = failureDetailOf(error);
+  if (signature !== null && matched !== undefined) return { sentence: matched, code: signature, detail };
+  return { sentence: fallback, code: null, detail };
 }
 
 /**

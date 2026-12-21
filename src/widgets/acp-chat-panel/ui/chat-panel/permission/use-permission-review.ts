@@ -40,16 +40,22 @@ export function usePermissionReview({
   const focusIntent = useFocusIntent();
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
   const requestComposerFocus = useCallback(() => setComposerFocusRequest((count) => count + 1), []);
-  const noteVerdict = useCallback(
+  /** The transcript marks a refused tool call the same way whichever screen answered it. */
+  const noteDeclined = useCallback(
     (request: { toolCallId?: string | null; options: ReadonlyArray<{ optionId: string; kind: string }> }, optionId: string | null) => {
       const chosen = request.options.find((option) => option.optionId === optionId);
       const declined = optionId === null || chosen?.kind === 'reject_once' || chosen?.kind === 'reject_always';
       const id = request.toolCallId;
       if (declined && id) setDeclinedToolIds((current) => (current.has(id) ? current : new Set(current).add(id)));
-
+    },
+    [],
+  );
+  const noteVerdict = useCallback(
+    (request: Parameters<typeof noteDeclined>[0], optionId: string | null) => {
+      noteDeclined(request, optionId);
       requestComposerFocus();
     },
-    [requestComposerFocus],
+    [noteDeclined, requestComposerFocus],
   );
   const [answerHold, setAnswerHold] = useState(0);
   useEffect(() => {
@@ -62,6 +68,8 @@ export function usePermissionReview({
       ? {
           ...pendingHeld,
           resolve: (optionId: string | null) => {
+            // Closed before the answer goes out: Running's press in the same frame finds nothing open.
+            if (livePendingRef.current === pendingHeld) livePendingRef.current = null;
             noteVerdict(pendingHeld.request, optionId);
             pendingHeld.resolve(optionId);
             setAnswerHold((count) => count + 1);
@@ -86,6 +94,19 @@ export function usePermissionReview({
     setDraft((existing) => existing.trim() ? `${existing}\n\n${correction}` : correction);
     focusIntent.focus(inputRef);
   };
+  /**
+   * Another screen answered the open request: the same answer and transcript mark as the card's,
+   * but no receipt hold and no focus moved into this conversation, which the person is not looking at.
+   */
+  const answerElsewhere = (answered: NonNullable<SessionState['pending']>, optionId: string | null) => {
+    // Resolved first: a send that throws leaves the request open, so the press can be tried again.
+    answered.resolve(optionId);
+    livePendingRef.current = null;
+    noteDeclined(answered.request, optionId);
+    setDeferredPermission(null);
+  };
+  /** Whether `candidate` is still the request this conversation holds open. */
+  const isOpenHere = (candidate: NonNullable<SessionState['pending']>) => livePendingRef.current === candidate;
   /** Stopping the turn leaves its open question unanswered rather than refused. */
   const dropPending = () => {
     const request = livePendingRef.current;
@@ -105,6 +126,8 @@ export function usePermissionReview({
     requestComposerFocus,
     answerHold,
     requestCorrection,
+    answerElsewhere,
+    isOpenHere,
     dropPending,
   };
 }

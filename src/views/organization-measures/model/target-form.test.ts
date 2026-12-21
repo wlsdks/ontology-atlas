@@ -35,6 +35,7 @@ const CODES: Array<[string, string, string]> = [
   ['organization-hand-speaker: ', 'map.hand.refusal.speaker', 'by'],
   ['organization-hand-sentence: line-break', 'map.hand.refusal.sentence', 'sentence'],
   ['organization-file-changed: organization/_log.md', 'map.hand.refusal.fileChanged', 'general'],
+  ['organization-hand-half-written: organization/goals/faster.md', 'map.hand.refusal.halfWritten', 'general'],
 ];
 
 const at = (messages: unknown, key: string) => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], messages);

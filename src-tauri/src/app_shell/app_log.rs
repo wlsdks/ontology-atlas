@@ -9,8 +9,11 @@ use crate::open_vault::layout::withholds_message;
 
 #[tauri::command]
 pub(crate) async fn reveal_app_log_dir(app: AppHandle) -> Result<(), String> {
-    let dir = app.path().app_log_dir().map_err(|err| err.to_string())?;
-    crate::blocking::run_blocking(move || reveal_log_dir(dir)).await
+    let dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|err| super::reveal_failure(err.to_string()))?;
+    crate::blocking::run_blocking(move || reveal_log_dir(dir).map_err(super::reveal_failure)).await
 }
 
 fn reveal_log_dir(dir: PathBuf) -> Result<(), String> {
@@ -208,6 +211,17 @@ fn format_webview_error_report(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_log_folder_that_cannot_be_made_is_reveal_failed_before_the_shell() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let file = root.path().join("a-file");
+        std::fs::write(&file, "not a folder").unwrap();
+        let error = super::reveal_log_dir(file.join("logs"))
+            .map_err(super::super::reveal_failure)
+            .unwrap_err();
+        assert!(error.starts_with("reveal-failed: "), "{error}");
+    }
+
     #[test]
     fn reveal_app_log_dir_is_registered_without_arguments() {
         let source = include_str!("../lib.rs");

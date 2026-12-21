@@ -3,13 +3,13 @@ import {
   loadRead,
   sessionListRead,
   sessionNamesRead,
-  workshopArrangement,
 } from '@/shared/lib/preferences/work-status-preferences';
+import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { definedSettingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
-import { switchName, tableName } from './value-names';
+import { switchName } from './value-names';
 
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 
@@ -20,14 +20,6 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.openLabel',
     keywordsKey: 'settingsGathered.workshop.openKeywords',
     address: DESTINATION_ADDRESS.workStatus,
-  },
-  {
-    id: 'workshop-arrange',
-    section: 'workshop',
-    labelKey: 'settingsGathered.workshop.arrangeLabel',
-    keywordsKey: 'settingsGathered.workshop.arrangeKeywords',
-    preference: definedSettingPreference(workshopArrangement),
-    valueName: tableName({ folder: 'settingsGathered.workshop.arrangeFolder', session: 'settingsGathered.workshop.arrangeSession' }),
   },
   {
     id: 'workshop-read-sessions',
@@ -43,6 +35,14 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.names.label',
     keywordsKey: 'settingsGathered.workshop.names.keywords',
     preference: definedSettingPreference(sessionNamesRead),
+    valueName: onOff,
+  },
+  {
+    id: 'workshop-read-steps',
+    section: 'workshop',
+    labelKey: 'settingsGathered.workshop.steps.label',
+    keywordsKey: 'settingsGathered.workshop.steps.keywords',
+    preference: definedSettingPreference(stepsRead),
     valueName: onOff,
   },
   {

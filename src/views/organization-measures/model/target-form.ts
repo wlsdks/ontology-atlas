@@ -57,6 +57,8 @@ const REFUSALS: Partial<Record<string, { key: string; field: TargetField }>> = {
   speaker: { key: 'map.hand.refusal.speaker', field: 'by' },
   sentence: { key: 'map.hand.refusal.sentence', field: 'sentence' },
   'changed-since': { key: 'map.hand.refusal.changedSince', field: 'general' },
+  // Some files are written and could not be taken back: never the general "nothing was written".
+  'half-written': { key: 'map.hand.refusal.halfWritten', field: 'general' },
 };
 
 /** The sentence and field a refusal of the target command shows. */

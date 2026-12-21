@@ -39,16 +39,26 @@ describe('useWorktreeLoad', () => {
     expect(native.setLoadRead.mock.calls).toEqual([[true]]);
   });
 
-  it('sends the session pids of the moment with each ask, and a new set starts no sample of its own', async () => {
-    const { rerender } = renderHook(({ pids }) => useWorktreeLoad('/repo', true, pids), { initialProps: { pids: [20] } });
+  it('sends the session pids and step starts of the moment with each ask, and a new set starts no sample of its own', async () => {
+    const { rerender } = renderHook(({ pids, starts }) => useWorktreeLoad('/repo', true, pids, starts), {
+      initialProps: { pids: [20], starts: undefined as Record<number, number> | undefined },
+    });
     await settle(0);
-    expect(native.readLoad.mock.calls).toEqual([['/repo', [20]]]);
-    rerender({ pids: [20, 30] });
+    expect(native.readLoad.mock.calls).toEqual([['/repo', [20], undefined]]);
+    rerender({ pids: [20, 30], starts: { 20: 1_000 } });
     await settle(0);
     expect(native.readLoad).toHaveBeenCalledTimes(1);
     expect(native.setLoadRead.mock.calls).toEqual([[true]]);
     await settle(LOAD_SAMPLE_MS);
-    expect(native.readLoad.mock.calls[1]).toEqual(['/repo', [20, 30]]);
+    expect(native.readLoad.mock.calls[1]).toEqual(['/repo', [20, 30], { 20: 1_000 }]);
+  });
+
+  it('tells Running of every answered sample, with the pids it asked for, and keeps a CPU history', async () => {
+    const heard: unknown[] = [];
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true, [20], undefined, event => heard.push(event)));
+    await settle(0);
+    expect(heard).toEqual([expect.objectContaining({ pids: [20], read: expect.objectContaining({ status: 'read' }) })]);
+    expect(result.current.cpu.samples.length).toBe(1);
   });
 
   it('never runs two samples together, however long one takes', async () => {

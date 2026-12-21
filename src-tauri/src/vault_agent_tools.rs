@@ -151,7 +151,8 @@ fn client_name(agent: Option<&str>) -> String {
 }
 
 pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
-    let path = crate::agent_setup::resolve_bundled_binary()?;
+    let path = crate::agent_setup::resolve_bundled_binary()
+        .map_err(|error| coded("tools-unavailable", error))?;
     if !path.is_file() {
         return Err(coded(
             "tools-unavailable",
@@ -200,6 +201,66 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
         kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
     }
     kept
+}
+
+/// The granted vault, with a coded failure: no call has gone out when it fails.
+fn vault_root(vault_path: &str) -> Result<PathBuf, String> {
+    crate::canonical_root(vault_path).map_err(|error| {
+        if error == "vault-root-not-granted" {
+            error
+        } else {
+            coded("vault-path-unresolvable", error)
+        }
+    })
+}
+
+/// What a request asked the server for, which decides what a lost answer means for the vault.
+#[derive(Debug, Clone, Copy)]
+enum Asked {
+    /// `initialize`: no change was asked for, so a server that does not answer did not start.
+    Start,
+    /// `tools/call`: the whole line went out, so the change may have been written.
+    Change,
+}
+
+/// How a request that went out was left without an answer that confirms it.
+#[derive(Debug, Clone, Copy)]
+enum Lost<'a> {
+    Late,
+    Ended,
+    NoResult,
+    /// A JSON-RPC error the server can also send after the tool ran: `Internal error` (-32603)
+    /// follows a handler that escaped its own guard or a result that could not be written.
+    Failed(&'a Value),
+}
+
+/// JSON-RPC errors the server answers before any handler runs: a line that is not a request,
+/// an unknown method, or `tools/call` params that are not a call (`protocol/methods.rs`).
+const REFUSED_BEFORE_RUN: [i64; 4] = [-32700, -32600, -32601, -32602];
+
+/// `tools-unavailable` and `tools-refused` say nothing was written, so only a start may answer
+/// them once the line went out; after a change, `tools-timed-out` and `tools-ended` leave the
+/// write unconfirmed. `approval-not-written.contract` holds the page's list to these arms.
+fn unanswered(asked: Asked, method: &str, lost: Lost<'_>) -> String {
+    match (asked, lost) {
+        (Asked::Start, Lost::Late) => coded("tools-unavailable", format!("{method} timed out")),
+        (Asked::Start, Lost::Ended) => coded("tools-unavailable", "the server ended"),
+        (Asked::Start, Lost::NoResult) => coded("tools-unavailable", "an answer without a result"),
+        (Asked::Start, Lost::Failed(error)) => coded("tools-refused", error),
+        (Asked::Change, Lost::Late) => coded("tools-timed-out", method),
+        (Asked::Change, Lost::Ended) => coded("tools-ended", "the server ended"),
+        (Asked::Change, Lost::NoResult) => coded("tools-ended", "an answer without a result"),
+        (Asked::Change, Lost::Failed(error)) => coded("tools-ended", error),
+    }
+}
+
+/// The server's fixed words for a handler that panicked (`dispatch.rs`, `unexpected_stop`), which
+/// it answers as an ordinary `isError` reply although a write may already be on disk.
+fn stopped_unexpectedly(name: &str, reply: &VaultAgentToolReply) -> bool {
+    reply.is_error
+        && reply
+            .text
+            .starts_with(&format!("Error: Tool \"{name}\" stopped unexpectedly: "))
 }
 
 /// One running server for one conversation and one vault.
@@ -262,6 +323,7 @@ impl ToolChild {
             next_id: 1,
         };
         started.request(
+            Asked::Start,
             "initialize",
             json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
             START_DEADLINE,
@@ -286,7 +348,13 @@ impl ToolChild {
             .map_err(|error| coded("tools-unavailable", error))
     }
 
-    fn request(&mut self, method: &str, params: Value, within: Duration) -> Result<Value, String> {
+    fn request(
+        &mut self,
+        asked: Asked,
+        method: &str,
+        params: Value,
+        within: Duration,
+    ) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
         self.send_line(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))?;
@@ -297,27 +365,34 @@ impl ToolChild {
                 .replies
                 .recv_timeout(left)
                 .map_err(|error| match error {
-                    RecvTimeoutError::Timeout => coded("tools-timed-out", method),
+                    RecvTimeoutError::Timeout => unanswered(asked, method, Lost::Late),
                     // The reading thread ended: the server closed its output, so no answer comes.
-                    RecvTimeoutError::Disconnected => {
-                        coded("tools-unavailable", "the server ended")
-                    }
+                    RecvTimeoutError::Disconnected => unanswered(asked, method, Lost::Ended),
                 })?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
             if let Some(error) = row.get("error") {
-                return Err(coded("tools-refused", error));
+                let before_run = error
+                    .get("code")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|code| REFUSED_BEFORE_RUN.contains(&code));
+                return Err(if before_run {
+                    coded("tools-refused", error)
+                } else {
+                    unanswered(asked, method, Lost::Failed(error))
+                });
             }
             return row
                 .get("result")
                 .cloned()
-                .ok_or_else(|| coded("tools-unavailable", "an answer without a result"));
+                .ok_or_else(|| unanswered(asked, method, Lost::NoResult));
         }
     }
 
     pub(crate) fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
         self.request(
+            Asked::Change,
             "tools/call",
             json!({"name": name, "arguments": arguments}),
             CALL_DEADLINE,
@@ -472,7 +547,7 @@ impl Conversations {
         if !arguments.is_object() {
             return Err(coded("tool-arguments-invalid", name));
         }
-        let vault = crate::canonical_root(vault_path)?;
+        let vault = vault_root(vault_path)?;
         let key = conversation_key(window, conversation);
         let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
         let mut held = lock(&slot.held);
@@ -587,7 +662,7 @@ impl Conversations {
         vault_path: &str,
         held_id: &str,
     ) -> Result<VaultAgentToolReply, String> {
-        let vault = crate::canonical_root(vault_path)?;
+        let vault = vault_root(vault_path)?;
         let key = conversation_key(window, conversation);
         let write = {
             let mut held = lock(&self.held);
@@ -604,14 +679,18 @@ impl Conversations {
         };
         let arguments: Value = serde_json::from_str(&write.arguments)
             .map_err(|_| coded("tool-arguments-invalid", &write.name))?;
-        self.call(
+        let reply = self.call(
             program,
             window,
             conversation,
             vault_path,
             &write.name,
             arguments,
-        )
+        )?;
+        if stopped_unexpectedly(&write.name, &reply) {
+            return Err(coded("tools-ended", "the tool stopped unexpectedly"));
+        }
+        Ok(reply)
     }
 
     /// Ends a conversation: its child is killed, and its replies and held writes are forgotten.

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { gitErrorMessage, gitInitProject } from '@/shared/lib/git/tauri-git';
 
 /**
@@ -9,7 +9,7 @@ import { gitErrorMessage, gitInitProject } from '@/shared/lib/git/tauri-git';
  * shows what is true now. An error belongs to the folder and project it was pressed for.
  */
 export function useStartProjectGit(vault: string | null, project: string, recheck: () => void) {
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const key = `${vault ?? ''}\u0000${project}`;
@@ -20,12 +20,12 @@ export function useStartProjectGit(vault: string | null, project: string, rechec
     try {
       await gitInitProject(vault, project);
     } catch (error) {
-      setFailure({ key, message: gitErrorMessage(error, nativeErrors) });
+      setFailure({ key, message: gitErrorMessage(error, failureLookup) });
     } finally {
       setRunning(false);
       recheck();
     }
-  }, [vault, project, key, recheck, running, nativeErrors]);
+  }, [vault, project, key, recheck, running, failureLookup]);
   const error = failure?.key === key ? failure.message : null;
   return { start, running, error };
 }

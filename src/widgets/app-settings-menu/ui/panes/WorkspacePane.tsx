@@ -15,6 +15,8 @@ import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/p
 import { gitStatus, type GitStatusResult } from '@/shared/lib/git/tauri-git';
 import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { openTauriVaultInFinder } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
+import { useToast } from '@/shared/ui/toast/toast';
 import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -104,6 +106,8 @@ export function WorkspacePane({
   const t = useTranslations('settingsFolder');
   const tNav = useTranslations('nav');
   const tPicker = useTranslations('featuresMisc.localVaultPicker');
+  const toast = useToast();
+  const revealFailure = useRevealFailure();
   const { state: copyState, copy } = useCopyFeedback();
   const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
   const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
@@ -295,7 +299,7 @@ export function WorkspacePane({
                   size="lg"
                   tone="secondary"
                   data-testid="app-settings-reveal-vault-path"
-                  onClick={() => void openTauriVaultInFinder(vaultRootPath)}
+                  onClick={() => void openTauriVaultInFinder(vaultRootPath).catch((error: unknown) => toast.show(revealFailure(error), 'error'))}
                   aria-label={tPicker('revealPathAriaLabel', { path: vaultRootPath })}
                   className={DETAIL_TOGGLE_CHIP}
                 >

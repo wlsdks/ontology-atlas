@@ -396,7 +396,7 @@
     "duplicate": "{count, number}件はすでにあります。内容が同じため、コピーしていません。",
     "failed": "{count, number}件をコピーできませんでした",
     "failedReason": "追加できませんでした：{reason}",
-    "revealFailed": "{fileManagerName}で表示できませんでした：{reason}",
+    "revealFailed": "{fileManagerName}で表示できませんでした。",
     "needsCompileSplit": "Wikiページがまだないもの{notCompiled, number}件 · 資料のバージョン確認が必要なもの{stale, number}件",
     "staleOnly": "要確認の資料のバージョン{count, number}件",
     "partialOnly": "一部のみ読み込み済み{count, number}件",

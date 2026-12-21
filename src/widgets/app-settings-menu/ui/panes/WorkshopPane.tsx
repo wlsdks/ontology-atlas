@@ -8,18 +8,14 @@ import {
   useLoadReadEnabled,
   useSessionListReadEnabled,
   useSessionNamesEnabled,
-  workshopArrangement,
   writeFilePulseRead,
   writeLoadRead,
   writeSessionListRead,
   writeSessionNamesRead,
-  type WorkshopArrangement,
 } from '@/shared/lib/preferences/work-status-preferences';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { useStepsReadEnabled, writeStepsRead } from '@/shared/lib/work-status/use-steps-read';
 
 import { SegmentSwitch, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
-
-const ARRANGEMENTS: readonly WorkshopArrangement[] = ['folder', 'session'];
 
 function ReadRow({
   settingId,
@@ -28,7 +24,7 @@ function ReadRow({
   onChange,
 }: {
   settingId: string;
-  read: 'sessions' | 'names' | 'pulse' | 'load';
+  read: 'sessions' | 'names' | 'steps' | 'pulse' | 'load';
   on: boolean;
   onChange: (on: boolean) => void;
 }) {
@@ -57,16 +53,15 @@ function ReadRow({
 }
 
 /**
- * How Running lays out its rooms and the reads it runs, as its own header switches set them, under
- * a door to Running itself.
+ * The reads Running runs, as its own header switches set them, under a door to Running itself.
  */
 export function WorkshopPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsGathered');
-  const arrange = workshopArrangement.use();
   const sessions = useSessionListReadEnabled();
   const names = useSessionNamesEnabled();
   const pulse = useFilePulseEnabled();
   const load = useLoadReadEnabled();
+  const steps = useStepsReadEnabled();
   return (
     <div className="grid min-w-0 gap-6">
       <SettingsGroup testId="app-settings-workshop-open-group">
@@ -80,31 +75,11 @@ export function WorkshopPane({ onClose }: { onClose: () => void }) {
           onLeave={onClose}
         />
       </SettingsGroup>
-      <SettingsGroup label={t('workshop.arrangeGroup')} testId="app-settings-workshop-arrange-group">
-        <SettingsRow
-          settingId="workshop-arrange"
-          testId="app-settings-workshop-arrange-row"
-          label={t('workshop.arrangeLabel')}
-          caption={t('workshop.arrangeCaption')}
-          control={
-            <SegmentedControl
-              ariaLabel={t('workshop.arrangeLabel')}
-              value={arrange}
-              onChange={workshopArrangement.write}
-              testId="app-settings-workshop-arrange"
-              options={ARRANGEMENTS.map((choice) => ({
-                value: choice,
-                label: t(choice === 'folder' ? 'workshop.arrangeFolder' : 'workshop.arrangeSession'),
-                testId: `app-settings-workshop-arrange-${choice}`,
-              }))}
-            />
-          }
-        />
-      </SettingsGroup>
       <div className="grid min-w-0 gap-1.5">
         <SettingsGroup label={t('workshop.readsGroup')} testId="app-settings-workshop-reads-group">
           <ReadRow settingId="workshop-read-sessions" read="sessions" on={sessions} onChange={writeSessionListRead} />
           <ReadRow settingId="workshop-read-names" read="names" on={names} onChange={writeSessionNamesRead} />
+          <ReadRow settingId="workshop-read-steps" read="steps" on={steps} onChange={writeStepsRead} />
           <ReadRow settingId="workshop-read-pulse" read="pulse" on={pulse} onChange={writeFilePulseRead} />
           <ReadRow settingId="workshop-read-load" read="load" on={load} onChange={writeLoadRead} />
         </SettingsGroup>

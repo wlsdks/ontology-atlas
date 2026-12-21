@@ -313,8 +313,8 @@ pub(crate) async fn vault_vectors_reveal_model() -> Result<(), String> {
         let builtin = app()
             .sources
             .builtin()
-            .map_err(|error| error.code().to_string())?;
-        reveal_model_dir(&builtin.dir())
+            .map_err(|error| crate::app_shell::reveal_failure(error.code().to_string()))?;
+        reveal_model_dir(&builtin.dir()).map_err(crate::app_shell::reveal_failure)
     })
     .await
 }

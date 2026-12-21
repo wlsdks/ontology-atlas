@@ -654,7 +654,6 @@ pub fn run() {
             work_status::work_status_fingerprint,
             work_status::work_status_activity_stamps,
             work_status::work_status_activity,
-            work_status::work_status_merged_count,
             work_status::work_status_agent_sessions,
             work_status::work_status_set_agent_sessions_read,
             work_status::work_status_set_session_names,

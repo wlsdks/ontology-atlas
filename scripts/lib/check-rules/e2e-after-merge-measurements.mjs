@@ -131,7 +131,7 @@ export const rules = [
     /^src\/features\/app-update\/ui\/UpdateToast\.tsx$/,
   ]),
   spec(5373, 'projects/project-brief-page.spec.ts', 'the project brief page changed', [under('src/views/project-detail/ui')]),
-  spec(5375, 'work-status-pulse.spec.ts', 'the work room pulse changed', [under('src/widgets/work-tracks'), /^app\/styles\/work-status-tokens\.css$/]),
+  spec(5375, 'work-status-pulse.spec.ts', 'Running\'s file-change pulse changed', [under('src/views/work-status/model'), under('src/widgets/workshop-tower'), /^app\/styles\/work-status-tokens\.css$/]),
   // The website
   spec(5382, 'vault-session/door-stage-rest.spec.ts', 'the first screen\'s preview coming to rest changed', DOOR_STAGE),
   spec(5383, 'app-shell/settings-changed-frames.spec.ts', 'the settings sheet\'s changed count changed', SETTINGS_CHANGED),

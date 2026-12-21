@@ -4,6 +4,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { writeFilePulseRead, writeLoadRead, writeSessionListRead, writeSessionNamesRead } from '@/shared/lib/preferences/work-status-preferences';
+import { writeStepsRead } from '@/shared/lib/work-status/use-steps-read';
 import { controlClass } from '@/shared/ui/control-class';
 import { IconButton } from '@/shared/ui/controls/controls';
 import { Disclosure } from '@/shared/ui/controls/disclosure';
@@ -21,6 +22,7 @@ export interface ReadChoices {
   names: boolean;
   pulse: boolean;
   load: boolean;
+  steps: boolean;
 }
 
 /** One read: its name and one line on what it shows (or what is missing while off), and its switch. */
@@ -64,8 +66,8 @@ function ReadDetail({ label, children }: { label: string; children: ReactNode })
 }
 
 /**
- * What Work status reads on this Mac. The header holds one quiet button, and words only when the
- * session status is off or could not be read, since rooms then stop saying who waits. The panel
+ * What Running reads on this Mac. The header holds one quiet button, and words only when the
+ * session status is off or could not be read, since rows then stop saying who waits. The panel
  * gives each read one line and its switch; how each is read sits folded beneath for whoever asks.
  */
 export function WorkStatusReads({ line, choices }: { line: SessionListLine; choices: ReadChoices }) {
@@ -140,6 +142,11 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
               {!listOn ? t('names.needsList') : choices.names ? r('names.caption') : t('names.off', { example: t('session.name', { tool, number: 1 }) })}
             </p>
           </ReadRow>
+          <ReadRow id="steps" label={r('live.label')} on={choices.steps} onChange={writeStepsRead}>
+            <p data-testid="work-status-steps-now" className={CAPTION_CLASS}>
+              {!listOn ? t('names.needsList') : choices.steps ? r('live.caption') : t('live.off')}
+            </p>
+          </ReadRow>
           <ReadRow id="pulse" label={r('pulse.label')} on={choices.pulse} onChange={writeFilePulseRead}>
             <p data-testid="work-status-pulse-now" className={CAPTION_CLASS}>{choices.pulse ? r('pulse.caption') : t('pulse.off')}</p>
           </ReadRow>
@@ -151,6 +158,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
           <div className="flex flex-col gap-3 pb-1 pt-2">
             <ReadDetail label={r('list.label')}>{s.rich('status', { tool, command: LIST_COMMAND, code: command })}</ReadDetail>
             <ReadDetail label={r('names.label')}>{t('names.status', { tool })}</ReadDetail>
+            <ReadDetail label={r('live.label')}>{t('live.status', { tool })}</ReadDetail>
             <ReadDetail label={r('pulse.label')}>{t('pulse.status')}</ReadDetail>
             <ReadDetail label={r('load.label')}>{t('load.status')}</ReadDetail>
           </div>

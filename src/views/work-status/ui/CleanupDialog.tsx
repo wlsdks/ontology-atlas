@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatSize } from '@/shared/lib/format-size';
 import type { CleanupKeptReason } from '@/shared/lib/work-status/tauri-cleanup';
 import { Button, Dialog } from '@/shared/ui';
-import { BranchName } from '@/widgets/work-tracks';
+import { BranchName } from '@/widgets/workshop-tower';
 import { keptGroups, remainingMinutes, removedCount, type CleanupRow, type CleanupState } from '../model/cleanup-run';
 
 const SHORT_SHA = 7;

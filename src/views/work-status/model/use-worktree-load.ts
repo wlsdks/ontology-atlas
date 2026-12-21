@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
-import { recordLoadSample } from '@/shared/lib/work-status/signals/load-history';
+import { EMPTY_CPU_HISTORY, withCpuGap, withCpuSample, type CpuHistory } from '@/shared/lib/work-status/signals/cpu-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -19,33 +19,50 @@ export interface WorktreeLoadState {
   /** The last good sample; `null` unless `status` is `read`. */
   sample: LoadRead | null;
   pressure: LoadPressure;
-  /** What the computer row says; a new object only when a sample arrives. */
+  /** What the computer panel says; a new object only when a sample arrives. */
   judgement: ComputerJudgement;
+  /** This computer's CPU over Running's clock, in page memory only; a hidden stretch is a gap. */
+  cpu: CpuHistory;
+}
+
+/** One answered sample, as Running's memory takes it: what was read, for which pids, and when. */
+export interface LoadSampleEvent {
+  read: LoadRead | null;
+  pids: readonly number[];
+  atMs: number;
 }
 
 /** Null answers in a row, each after telling Rust "on" again, before the screen says nothing. */
 const NULLS_BEFORE_UNSUPPORTED = 3;
 
-const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
-const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
-const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
+const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
+const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
+const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
 const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
 
 /**
- * Memory, CPU and GPU use for each room, each session in `sessionPids` and this Mac, sampled while
- * the screen is visible and load is on; one sample at a time, the next five seconds after the last
- * answer. Hidden, closed or switched off, Rust is told and drops its previous sample, so the first
- * sample after carries no CPU figure. An answer that lands after that is dropped. A new set of
- * pids rides the next ask and starts no sample of its own.
+ * Memory, CPU and GPU use for each worktree, each session in `sessionPids` and this Mac, sampled
+ * while the screen is visible and load is on; one sample at a time, the next five seconds after the
+ * last answer. `stepStartsMs` says when each session's step now began, so Rust can count that
+ * step's programs. Hidden, closed or switched off, Rust is told and drops its previous sample, so
+ * the first sample after carries no CPU figure, and the CPU history takes a gap. An answer that
+ * lands after that is dropped. A new set of pids rides the next ask and starts no sample of its
+ * own. `onSample` hears every answered sample, a failed one included.
  */
-export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPids: readonly number[] = NO_PIDS): WorktreeLoadState {
+export function useWorktreeLoad(
+  root: string | null,
+  enabled: boolean,
+  sessionPids: readonly number[] = NO_PIDS,
+  stepStartsMs?: Record<number, number>,
+  onSample?: (event: LoadSampleEvent) => void,
+): WorktreeLoadState {
   const [state, setState] = useState(NOT_ASKED);
-  const pids = useRef(sessionPids);
+  const asked = useRef({ pids: sessionPids, stepStartsMs, onSample });
   useEffect(() => {
-    pids.current = sessionPids;
-  }, [sessionPids]);
+    asked.current = { pids: sessionPids, stepStartsMs, onSample };
+  }, [sessionPids, stepStartsMs, onSample]);
 
   useEffect(() => {
     if (!enabled) void setLoadRead(false);
@@ -59,6 +76,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
     /** Rust last heard "on" from this screen; hiding tells it "off". */
     let toldOn = false;
     let nullsInARow = 0;
+    let sentPids: readonly number[] = NO_PIDS;
     let timer: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
 
@@ -73,7 +91,9 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
           await setLoadRead(true);
           if (!visible() || cancelled) return;
         }
-        answer = await readLoad(root, pids.current);
+        const { pids, stepStartsMs: starts } = asked.current;
+        sentPids = pids;
+        answer = await readLoad(root, pids, starts);
       } catch {
         // Telling Rust "on" or the sample failed: this sample failed, and the next tells "on" again.
         toldOn = false;
@@ -84,7 +104,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
         // Off or busy in Rust answers null too; only a run of nulls means this system has none.
         nullsInARow += 1;
         if (nullsInARow >= NULLS_BEFORE_UNSUPPORTED) {
-          setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT });
+          setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY });
           return;
         }
         toldOn = false;
@@ -93,14 +113,16 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
       }
       nullsInARow = 0;
       const read = answer;
-      recordLoadSample(root, read, Date.now());
+      const atMs = Date.now();
+      asked.current.onSample?.({ read, pids: sentPids, atMs });
       setState(current => {
         const same = current.root === root;
         const pressure = nextPressure(same ? current.pressure : NO_PRESSURE, read);
         const judgement = nextJudgement(same ? current.judgement : FIRST_JUDGEMENT, read, pressure.gpu.warning);
+        const cpu = withCpuSample(same ? current.cpu : EMPTY_CPU_HISTORY, read, atMs);
         return read.status === 'read'
-          ? { root, status: 'read', sample: read, pressure, judgement }
-          : { root, status: 'failed', sample: null, pressure, judgement };
+          ? { root, status: 'read', sample: read, pressure, judgement, cpu }
+          : { root, status: 'failed', sample: null, pressure, judgement, cpu };
       });
       if (visible()) timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
     };
@@ -121,6 +143,8 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
         timer = undefined;
         toldOn = false;
         void setLoadRead(false);
+        const atMs = Date.now();
+        setState(current => (current.root === root ? { ...current, cpu: withCpuGap(current.cpu, atMs) } : current));
       } else if (timer === undefined) {
         void run(sample);
       }

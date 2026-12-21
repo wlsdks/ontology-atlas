@@ -9,12 +9,12 @@ import {
 import { chooseCompileBrain } from '@/shared/lib/preferences/compile-brain-preference';
 import { writeHexRelief, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import {
-  workshopArrangement,
   writeFilePulseRead,
   writeLoadRead,
   writeSessionListRead,
   writeSessionNamesRead,
 } from '@/shared/lib/preferences/work-status-preferences';
+import { writeStepsRead } from '@/shared/lib/work-status/use-steps-read';
 
 import { settingsEntryOf } from './index';
 
@@ -28,9 +28,9 @@ const MOVED: ReadonlyArray<{ id: string; move: () => void }> = [
       writeHexRelief(true);
     },
   },
-  { id: 'workshop-arrange', move: () => workshopArrangement.write('session') },
   { id: 'workshop-read-sessions', move: () => writeSessionListRead(false) },
   { id: 'workshop-read-names', move: () => writeSessionNamesRead(false) },
+  { id: 'workshop-read-steps', move: () => writeStepsRead(false) },
   { id: 'workshop-read-pulse', move: () => writeFilePulseRead(false) },
   { id: 'workshop-read-load', move: () => writeLoadRead(false) },
   { id: 'compile-brain', move: () => chooseCompileBrain('local') },

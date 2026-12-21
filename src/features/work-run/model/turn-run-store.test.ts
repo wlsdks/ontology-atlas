@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { libraryRingRun } from './use-work-run';
+import { libraryRingRun, seatRuns } from './use-work-run';
 import { workRuns } from './work-run-store';
 import { turnScreen, type TurnRun } from './turn-run';
 
@@ -49,6 +49,27 @@ describe('a Library turn that may write, held by the app session', () => {
       vaultRoot: ROOT,
     }, 2_000);
     expect(turn(id)).toMatchObject({ phase: 'answered', beyond: true, written: [] });
+  });
+
+  it('steps an asking card aside only while Running shows that same request, and brings it back after', () => {
+    const id = begin();
+    const seated = () => seatRuns(workRuns.read()).map((entry) => entry.key);
+    const askingFor = (waitKey: string | null) => ({ ...asking('wiki/a.md'), request: { action: 'edit' as const, target: 'wiki/a.md', waitKey } });
+    workRuns.showWaits(new Set(['session-1:7']));
+    workRuns.observeTurnWork(id, askingFor('session-1:7'), 5_000);
+    expect(seated()).toEqual([]);
+    workRuns.showWaits(new Set());
+    expect(seated()).toEqual([`turn:${id}`]);
+  });
+
+  it('keeps an asking card whose request Running does not show, or whose key is not known', () => {
+    const id = begin();
+    const seated = () => seatRuns(workRuns.read()).map((entry) => entry.key);
+    workRuns.showWaits(new Set(['session-2:3']));
+    workRuns.observeTurnWork(id, { ...asking('wiki/a.md'), request: { action: 'edit' as const, target: 'wiki/a.md', waitKey: 'session-1:7' } }, 5_000);
+    expect(seated()).toEqual([`turn:${id}`]);
+    workRuns.observeTurnWork(id, asking('wiki/a.md'), 6_000);
+    expect(seated()).toEqual([`turn:${id}`]);
   });
 
   it('brings a hidden card back when a request waits, keeping when the wait began', () => {

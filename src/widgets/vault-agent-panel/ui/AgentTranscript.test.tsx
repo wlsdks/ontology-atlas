@@ -1,4 +1,4 @@
-// The transcript's contracts: a held write waits, a never-read name is no citation, and the receipt says what was sent.
+// The transcript's contracts: a held write waits, a never-read name is no citation, the receipt says what was sent, and a refused turn says why.
 
 import { render, screen, within } from '@testing-library/react';
 import { createTranslator, IntlProvider } from 'use-intl';
@@ -106,5 +106,16 @@ describe('AgentTranscript', () => {
   it('says no folder text went out when it read nothing', () => {
     renderTranscript([turn({ auditCount: 1 })], { locale: 'en' });
     expect(screen.getByTestId('agent-turn-receipt')).toHaveTextContent(panel('en')('receiptNoReads', { requests: 1 }));
+  });
+
+  it.each(['agent-turn-running', 'request-too-large: 262144'])('says why the app refused the turn (%s), with its code and the refusal under Details', (refusal) => {
+    const notice = panel('ko')('notice.failed');
+    renderTranscript([turn({ status: 'failed', events: [...turn().events, { kind: 'notice', code: 'failed', text: `${notice} (${refusal})` }] })]);
+    const card = screen.getByTestId('agent-error');
+    const code = refusal.split(':')[0]!;
+    expect(card.dataset.errorCode).toBe(code);
+    expect(card).toHaveTextContent(ko.failures[code as keyof typeof ko.failures]);
+    expect(card).not.toHaveTextContent(panel('ko')('error.failed.hint'));
+    expect(screen.getByTestId('agent-error-details').closest('details')).toHaveTextContent(refusal);
   });
 });

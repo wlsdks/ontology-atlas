@@ -64,7 +64,7 @@ describe('SourceQuoteDialog', () => {
     client.readSourceUnits.mockRejectedValue('source-damaged: no central directory');
     render(<Opener source="sources/plan.docx" quote="anything" />);
     fireEvent.click(screen.getByRole('button', { name: 'sources/plan.docx' }));
-    expect((await screen.findByTestId('organization-source-quote-failed')).textContent).toBe(koMessages.nativeErrors['source-damaged']);
+    expect((await screen.findByTestId('organization-source-quote-failed')).textContent).toBe(koMessages.failures['source-damaged']);
   });
 
   it('drops the text of a source that is no longer the one open', async () => {
