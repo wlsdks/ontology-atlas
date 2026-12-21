@@ -8,7 +8,9 @@ may land, what each line of a deliverable under `deliverables/` rests on
 (`docs/specs/2026-12-04-organization-deliverables.md`), and the one write a person makes: ruling a
 claim out, and its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
-through the vault's own write path. The clock is never read here: `today` is passed in.
+through the vault's own write path. The clock is never read here: `today` is passed in as a
+`Day` (`src/shape.rs`), which only a calendar day written `YYYY-MM-DD` makes, so a day sent
+unpadded or with a time never reaches a comparison or a file.
 
 | File | Owns |
 |---|---|
@@ -35,6 +37,7 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
+| `src/frontmatter_lines.rs` | The frontmatter's lines and their byte places for a ruling and a hand-written claim, a line past them refused, and the read-back both make: only the claims changed |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |
 
 `tests/fixtures/folder` is an English folder that exercises every signal;

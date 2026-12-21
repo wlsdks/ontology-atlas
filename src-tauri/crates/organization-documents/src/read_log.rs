@@ -1,5 +1,6 @@
 //! `organization/_log.md`, append-only: one entry per run of Read the new sources, in the form
-//! the wiki log uses, so a source that yielded no claim is not offered again.
+//! the wiki log uses, so a source that yielded no claim is not offered again. Names read back
+//! composed (NFC), as the folder compares every source path.
 //!
 //! ```text
 //! ## [2026-11-25T10:00:00Z] read | 2 sources | agent:claude
@@ -10,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::shape::is_date;
+use crate::source_text::composed_path;
 
 /// The log's slug: a file whose name starts with `_` is the folder's furniture, not a document.
 pub const READ_LOG_SLUG: &str = "organization/_log";
@@ -20,8 +22,29 @@ const LOG_HEADING: &str = "# Read log\n";
 const ENTRY_OPENING: &str = "## [";
 const READ_EVENT: &str = "] read |";
 
+/// Whether `at` can head an entry: a calendar day, then nothing or `T` and a time written in ASCII
+/// digits, `:`, `.` and a zone (`Z`, `+`, `-`), as ISO-8601 writes it. Anything else could end the
+/// heading early or start a line of its own.
+pub fn is_read_time(at: &str) -> bool {
+    let (day, time) = at.split_at_checked(10).unwrap_or((at, ""));
+    is_date(day)
+        && (time.is_empty()
+            || time.strip_prefix('T').is_some_and(|time| {
+                time.chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, ':' | '.' | 'Z' | '+' | '-'))
+            }))
+}
+
+/// Whether an entry can list `source` so that it reads back as the same name: no line break,
+/// which would end its line, and no white space at either end, which the reader trims.
+pub fn reads_back_as_written(source: &str) -> bool {
+    !source.is_empty() && !source.contains(['\n', '\r']) && source.trim() == source
+}
+
 /// `existing` (the log's text, or `None` before the first run) with one entry appended for
-/// `sources`, read at `at` (ISO-8601) by `writer`. Nothing already in the log changes.
+/// `sources`, read at `at` (a time [`is_read_time`] accepts) by `writer`. A source that would not
+/// read back as written is left out, and the writer's control characters are written as spaces,
+/// so the entry never names a file it was not given. Nothing already in the log changes.
 pub fn append_read_entry(
     existing: Option<&str>,
     at: &str,
@@ -32,8 +55,16 @@ pub fn append_read_entry(
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
+    let sources: Vec<&String> = sources
+        .iter()
+        .filter(|source| reads_back_as_written(source))
+        .collect();
     let count = sources.len();
     let noun = if count == 1 { "source" } else { "sources" };
+    let writer: String = writer
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
     text.push('\n');
     text.push_str(&format!(
         "{ENTRY_OPENING}{at}{READ_EVENT} {count} {noun} | {writer}\n"
@@ -57,7 +88,7 @@ pub fn read_log_sources(log: &str) -> BTreeSet<String> {
         } else if line.starts_with('#') {
             in_read_entry = false;
         } else if let Some(path) = line.strip_prefix("- ").filter(|_| in_read_entry) {
-            sources.insert(path.trim().to_string());
+            sources.insert(composed_path(path.trim()).into_owned());
         }
     }
     sources
@@ -81,7 +112,7 @@ pub fn read_log_days(log: &str) -> BTreeMap<String, String> {
             entry_day = None;
         } else if let (Some(path), Some(day)) = (line.strip_prefix("- "), entry_day) {
             let first = days
-                .entry(path.trim().to_string())
+                .entry(composed_path(path.trim()).into_owned())
                 .or_insert_with(|| day.to_string());
             if day < first.as_str() {
                 *first = day.to_string();
@@ -139,5 +170,53 @@ mod tests {
                 ("sources/b.md".to_string(), "2026-12-03".to_string()),
             ]
         );
+    }
+
+    /// A name the entry form cannot hold (a line break, or white space at either end, which the
+    /// reader trims) is left out, so what an entry lists reads back as written and never names
+    /// another file; a writer's line break cannot start a line of its own either.
+    #[test]
+    fn an_entry_lists_only_names_that_read_back_as_written() {
+        let log = append_read_entry(
+            None,
+            "2026-11-25T10:00:00Z",
+            &[
+                "sources/a\n- sources/b.md".into(),
+                "sources/c.md ".into(),
+                "sources/d\r".into(),
+                "sources/e.md".into(),
+            ],
+            "agent:x\n- sources/f.md",
+        );
+        assert_eq!(
+            read_log_sources(&log).into_iter().collect::<Vec<_>>(),
+            ["sources/e.md"]
+        );
+        assert!(
+            log.contains("] read | 1 source | agent:x - sources/f.md\n"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_read_time_is_a_day_then_nothing_or_an_iso_time() {
+        for at in [
+            "2026-11-25",
+            "2026-11-25T10:00:00Z",
+            "2026-11-25T10:00:00.000Z",
+            "2026-11-25T10:00:00+09:00",
+        ] {
+            assert!(is_read_time(at), "{at:?}");
+        }
+        for at in [
+            "2026-11-25\n- sources/a.md",
+            "2026-11-25 10:00",
+            "2026-11-25T10:00] note",
+            "2026-1-25",
+            "at",
+            "",
+        ] {
+            assert!(!is_read_time(at), "{at:?}");
+        }
     }
 }

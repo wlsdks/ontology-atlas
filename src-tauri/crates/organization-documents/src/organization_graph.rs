@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::PROMISED_BY;
 use crate::overview::{Overview, OverviewAnswer, overview};
-use crate::shape::{Basis, DocumentType, IN};
+use crate::shape::{Basis, Day, DocumentType, IN};
 
 /// The relations whose first standing link gives a document other than a unit or a role its home.
 /// Each type answers at most one of them.
@@ -65,7 +65,7 @@ pub struct OrganizationLink {
 }
 
 /// The graph of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims.
-pub fn organization_graph(folder: &FolderRead, today: &str) -> OrganizationGraph {
+pub fn organization_graph(folder: &FolderRead, today: &Day) -> OrganizationGraph {
     graph_of(&overview(folder, today))
 }
 
@@ -179,6 +179,7 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
@@ -259,7 +260,7 @@ mod tests {
             .map(|problem| problem.code.as_str())
             .collect();
         assert_eq!(problems, expected);
-        organization_graph(&folder, TODAY)
+        organization_graph(&folder, &day(TODAY))
     }
 
     fn links_from<'a>(graph: &'a OrganizationGraph, slug: &str) -> Vec<(&'a str, &'a str)> {

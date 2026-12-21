@@ -24,6 +24,8 @@ static FENCE_LINE: LazyLock<Regex> =
 pub struct RawSection {
     pub heading: String,
     pub body: String,
+    /// The section as the source wrote it, byte for byte: from its heading line to the end of its
+    /// last line holding more than white space, that line's break excluded.
     pub raw: String,
 }
 
@@ -39,6 +41,9 @@ pub struct DocumentSections {
 /// `text` split into its title, its introduction and its sections.
 pub fn split_document(text: &str) -> DocumentSections {
     let lines = lines_of(text);
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
     let mut in_fence = vec![false; lines.len()];
     let mut open = false;
     for (index, line) in lines.iter().enumerate() {
@@ -82,11 +87,19 @@ pub fn split_document(text: &str) -> DocumentSections {
             next += 1;
         }
         let body_lines = lines.get(index + 1..next).unwrap_or_default();
-        let raw_lines = lines.get(index..next).unwrap_or_default();
+        let last = (index..next)
+            .rev()
+            .find(|&at| lines.get(at).is_some_and(|line| !trim(line).is_empty()))
+            .unwrap_or(index);
+        let raw = starts
+            .get(index)
+            .zip(starts.get(last).zip(lines.get(last)))
+            .and_then(|(&start, (&from, line))| text.get(start..from + line.len()))
+            .unwrap_or_default();
         sections.push(RawSection {
             heading,
             body: trim(&body_lines.join("\n")).to_string(),
-            raw: trim(&raw_lines.join("\n")).to_string(),
+            raw: raw.to_string(),
         });
         index = next;
     }

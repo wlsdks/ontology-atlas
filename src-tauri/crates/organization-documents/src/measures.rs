@@ -11,7 +11,7 @@ use serde::{Serialize, Serializer};
 use crate::document_judgement::{Claim, MeasureClaim};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
-use crate::shape::{Basis, DocumentType, MeasureWord, fact_name_key};
+use crate::shape::{Basis, Day, DocumentType, MeasureWord, fact_name_key};
 use crate::signals::{SignalDocument, speakers_with_one_holder, standing_of};
 
 /// The goal relation a balancing measure is read from.
@@ -261,7 +261,7 @@ fn measure_claims(claims: &[MeasureClaim]) -> Vec<MeasureClaims<'_>> {
 /// What the measures read of the folder beside each goal's own claims.
 struct FolderContext<'a> {
     folder: &'a FolderRead,
-    today: &'a str,
+    today: &'a Day,
     one_holder: HashSet<&'a str>,
 }
 
@@ -295,7 +295,7 @@ impl<'a> FolderContext<'a> {
     }
 
     fn standing(&self, group: &[&'a MeasureClaim], one_at_a_time: bool) -> Vec<&'a MeasureClaim> {
-        self.standing_on(group, one_at_a_time, self.today)
+        self.standing_on(group, one_at_a_time, self.today.as_str())
     }
 
     fn role_title(&self, by: Option<&str>) -> Option<String> {
@@ -456,7 +456,10 @@ fn measure(
             gap: None,
         },
         (Some(latest_at), Some((bound, goal, claim))) => {
-            let judged = claim.judged.as_deref().filter(|judged| *judged <= today);
+            let judged = claim
+                .judged
+                .as_deref()
+                .filter(|judged| *judged <= today.as_str());
             let judged_reading = judged.and_then(|judged| {
                 readings
                     .iter()
@@ -481,7 +484,7 @@ fn measure(
                 }
                 // The judged day has passed with nothing read on or after it; on that day itself
                 // a reading may still come.
-                (Some(judged), None) if judged < today => MeasureVerdict {
+                (Some(judged), None) if judged < today.as_str() => MeasureVerdict {
                     kind: MeasureVerdictKind::NotReadSince,
                     reading: Some(latest_at),
                     gap: None,
@@ -537,7 +540,7 @@ fn measure(
 /// The measures of every goal of `folder` on `today` (`YYYY-MM-DD`): goals in the folder's order,
 /// as the overview lists them. Per measure, a sort of its claims and, for each definition dated
 /// inside its readings, the standing rule over its definitions again: quadratic in definitions.
-pub fn organization_measures(folder: &FolderRead, today: &str) -> OrganizationMeasures {
+pub fn organization_measures(folder: &FolderRead, today: &Day) -> OrganizationMeasures {
     let documents: Vec<SignalDocument<'_>> = folder
         .documents
         .iter()
@@ -621,6 +624,7 @@ mod tests {
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
     use crate::overview::overview;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-12-20";
@@ -738,7 +742,7 @@ mod tests {
     }
 
     fn measure_with(claims: &[String], more: &[(&str, String)]) -> OrganizationMeasure {
-        let measures = organization_measures(&folder_of(claims, more), TODAY);
+        let measures = organization_measures(&folder_of(claims, more), &day(TODAY));
         let goal = measures.goals.into_iter().find(|goal| goal.slug == GOAL);
         let mut measures = goal.map(|goal| goal.measures).unwrap_or_default();
         assert_eq!(measures.len(), 1);
@@ -1194,7 +1198,7 @@ mod tests {
         agreeing.push(reading("9.0", "2026-12-05"));
         assert_eq!(cautions_of(&agreeing), (vec![], Met));
         let folder = folder_of(&met(), &[]);
-        assert_eq!(overview(&folder, TODAY).accounts_differ, []);
+        assert_eq!(overview(&folder, &day(TODAY)).accounts_differ, []);
         assert_eq!(measure_of(&met()).readings.len(), 2);
     }
 
@@ -1315,7 +1319,7 @@ mod tests {
             ],
             &[(OTHER_GOAL, document("goal", "Hold payouts", &[]))],
         );
-        let measures = organization_measures(&folder, TODAY);
+        let measures = organization_measures(&folder, &day(TODAY));
         let goal = &measures.goals[0];
         let names: Vec<(&str, usize)> = goal
             .measures
@@ -1339,7 +1343,7 @@ mod tests {
             )],
             &[],
         );
-        let measures = organization_measures(&only_ruled_out, TODAY);
+        let measures = organization_measures(&only_ruled_out, &day(TODAY));
         assert!(measures.goals.is_empty());
         assert_eq!(measures.goals_without.len(), 1);
     }

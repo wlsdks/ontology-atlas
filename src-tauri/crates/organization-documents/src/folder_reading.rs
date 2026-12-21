@@ -10,7 +10,7 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
 use crate::overview::folder_signals;
-use crate::shape::{DUE, DocumentType, STATE};
+use crate::shape::{DUE, Day, DocumentType, STATE};
 use crate::signals::{Signals, commitment_closed, latest_due, past_due};
 
 pub(crate) const PROMISED_BY: &str = "promised_by";
@@ -42,7 +42,7 @@ pub(crate) struct Reading<'a> {
 }
 
 impl<'a> Reading<'a> {
-    pub(crate) fn new(folder: &'a FolderRead, today: &str) -> Self {
+    pub(crate) fn new(folder: &'a FolderRead, today: &Day) -> Self {
         let mut asks: HashMap<&str, Vec<(&str, &OpenQuestion)>> = HashMap::new();
         for read in folder
             .documents
@@ -138,7 +138,7 @@ impl<'a> Reading<'a> {
     }
 
     /// The open commitments, past due first, then by date with no date last, then by slug.
-    pub(crate) fn open_commitments(&self, today: &str) -> Vec<OpenCommitment<'a>> {
+    pub(crate) fn open_commitments(&self, today: &Day) -> Vec<OpenCommitment<'a>> {
         let mut commitments: Vec<OpenCommitment<'a>> = self
             .folder
             .documents

@@ -23,8 +23,12 @@ fn log_failed_folder_flush(path: &std::path::Path, flush: ::confined_files::Fold
 }
 
 /// The answer a save gets when the file is no longer the version it was made from: the crate's
-/// `VaultConflict`, the words the WebView turns into its conflict error.
-fn changed_on_disk(relative_path: &str, expected: Option<f64>, current: Option<i128>) -> String {
+/// `VaultConflict`, whose words the WebView turns into its conflict error.
+fn changed_on_disk(
+    relative_path: &str,
+    expected: Option<f64>,
+    current: Option<i128>,
+) -> ::confined_files::VaultConflict {
     ::confined_files::VaultConflict {
         slug: relative_path.to_string(),
         expected_modified: expected.map(::confined_files::ModifiedTime::from_milliseconds),
@@ -32,7 +36,36 @@ fn changed_on_disk(relative_path: &str, expected: Option<f64>, current: Option<i
             ::confined_files::ModifiedTime::from_milliseconds(milliseconds as f64)
         }),
     }
-    .to_string()
+}
+
+/// Why a save or a removal checked against what it was made from did not happen: the name no
+/// longer holds that, or any other failure, in words. A caller that answers a conflict in its own
+/// words matches the variant, so no rewording of the sentence can hide one; the page's commands
+/// keep the words.
+#[derive(Debug)]
+pub(crate) enum CheckedWriteError {
+    Conflict(::confined_files::VaultConflict),
+    Other(String),
+}
+
+impl From<CheckedWriteError> for String {
+    fn from(error: CheckedWriteError) -> Self {
+        match error {
+            CheckedWriteError::Conflict(conflict) => conflict.to_string(),
+            CheckedWriteError::Other(words) => words,
+        }
+    }
+}
+
+/// The checked answer: the conflict `noted` holds when the check found one, else `done`'s words.
+fn checked(
+    noted: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
+    done: Result<(), String>,
+) -> Result<(), CheckedWriteError> {
+    match noted.take() {
+        Some(conflict) => Err(CheckedWriteError::Conflict(conflict)),
+        None => done.map_err(CheckedWriteError::Other),
+    }
 }
 
 /// Whether the file now there is the version read: its modification time in whole milliseconds,
@@ -203,17 +236,36 @@ pub(crate) async fn write_vault_text_file(
     content: String,
     over: SaveOver,
 ) -> Result<(), String> {
+    write_vault_text_file_checked(root_path, relative_path, content, over)
+        .await
+        .map_err(String::from)
+}
+
+/// [`write_vault_text_file`] for a caller that answers a conflict in its own words: the same save,
+/// with the conflict as its type.
+pub(crate) async fn write_vault_text_file_checked(
+    root_path: String,
+    relative_path: String,
+    content: String,
+    over: SaveOver,
+) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
-            write_vault_text_file_blocking(
+            let noted = std::cell::Cell::new(None);
+            let done = write_noting_conflict(
                 root_path.clone(),
                 relative_path.clone(),
-                content,
+                content.as_bytes(),
+                None,
                 over.as_over(),
-            )
+                || {},
+                &noted,
+            );
+            Ok(checked(&noted, done))
         })
     })
     .await
+    .map_err(CheckedWriteError::Other)?
 }
 
 pub(crate) fn write_vault_text_file_blocking(
@@ -264,7 +316,7 @@ fn conflict_at(
     entry: Entry<'_>,
     relative_path: &str,
     over: Over<'_>,
-) -> std::io::Result<Option<String>> {
+) -> std::io::Result<Option<::confined_files::VaultConflict>> {
     #[cfg(unix)]
     let (holds_bytes, current) = {
         let held = match over {
@@ -311,16 +363,38 @@ fn write_vault_bytes_after_validation(
     over: Over<'_>,
     after_validation: impl FnOnce(),
 ) -> Result<(), String> {
+    let noted = std::cell::Cell::new(None);
+    let done = write_noting_conflict(
+        root_path,
+        relative_path,
+        content,
+        mode,
+        over,
+        after_validation,
+        &noted,
+    );
+    checked(&noted, done).map_err(String::from)
+}
+
+/// Writes `content` unless the name no longer holds what `over` states. `conflict` is set by the
+/// check right before the rename, so the answer is the conflict and not the writer's generic
+/// "could not replace".
+fn write_noting_conflict(
+    root_path: String,
+    relative_path: String,
+    content: &[u8],
+    mode: Option<u32>,
+    over: Over<'_>,
+    after_validation: impl FnOnce(),
+    conflict: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
+) -> Result<(), String> {
     over.check_reason(&relative_path)?;
     let mut replacing = None;
-    // Set by the check right before the rename, so the answer is the conflict and not the
-    // writer's generic "could not replace".
-    let conflict = std::cell::Cell::new(None);
-    let refuse_conflict = |found: Option<String>| -> std::io::Result<()> {
+    let refuse_conflict = |found: Option<::confined_files::VaultConflict>| -> std::io::Result<()> {
         match found {
             None => Ok(()),
-            Some(sentence) => {
-                conflict.set(Some(sentence));
+            Some(found) => {
+                conflict.set(Some(found));
                 Err(std::io::Error::other(
                     "the file changed on disk since it was read",
                 ))
@@ -403,10 +477,7 @@ fn write_vault_bytes_after_validation(
     };
 
     drop(replacing);
-    match conflict.take() {
-        Some(conflict) => Err(conflict),
-        None => written,
-    }
+    written
 }
 
 /// A person's removal of one file, refused as a save is when the name no longer holds what `over`
@@ -418,12 +489,33 @@ pub(crate) async fn remove_vault_entry(
     relative_path: String,
     over: SaveOver,
 ) -> Result<(), String> {
+    remove_vault_entry_checked(root_path, relative_path, over)
+        .await
+        .map_err(String::from)
+}
+
+/// [`remove_vault_entry`] for a caller that answers a conflict in its own words: the same removal,
+/// with the conflict as its type.
+pub(crate) async fn remove_vault_entry_checked(
+    root_path: String,
+    relative_path: String,
+    over: SaveOver,
+) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
-            remove_vault_entry_blocking(root_path.clone(), relative_path.clone(), over.as_over())
+            let noted = std::cell::Cell::new(None);
+            let done = remove_noting_conflict(
+                root_path.clone(),
+                relative_path.clone(),
+                over.as_over(),
+                || {},
+                &noted,
+            );
+            Ok(checked(&noted, done))
         })
     })
     .await
+    .map_err(CheckedWriteError::Other)?
 }
 
 pub(crate) fn remove_vault_entry_blocking(
@@ -439,6 +531,20 @@ fn remove_vault_entry_after_validation(
     relative_path: String,
     over: Over<'_>,
     after_validation: impl FnOnce(),
+) -> Result<(), String> {
+    let noted = std::cell::Cell::new(None);
+    let done = remove_noting_conflict(root_path, relative_path, over, after_validation, &noted);
+    checked(&noted, done).map_err(String::from)
+}
+
+/// Removes the file unless the name no longer holds what `over` states; `conflict` is set when
+/// that is why it was not removed.
+fn remove_noting_conflict(
+    root_path: String,
+    relative_path: String,
+    over: Over<'_>,
+    after_validation: impl FnOnce(),
+    conflict: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
 ) -> Result<(), String> {
     over.check_reason(&relative_path)?;
     let relative = normalize_relative_path(&relative_path)?;
@@ -481,7 +587,10 @@ fn remove_vault_entry_after_validation(
     super::another_writer::may_change(&root_path);
     let _replacing = one_at_a_time();
     super::remove_entry::remove_below(&root, parent_relative, name, &|entry| {
-        conflict_at(entry, &relative_path, over)
+        let found = conflict_at(entry, &relative_path, over)?;
+        let words = found.as_ref().map(ToString::to_string);
+        conflict.set(found);
+        Ok(words)
     })
 }
 
@@ -730,7 +839,10 @@ mod tests {
 mod atomic_write_tests {
     #[cfg(unix)]
     use super::ensure_vault_directory_after_validation;
-    use super::{Over, SaveOver, write_vault_bytes_after_validation};
+    use super::{
+        CheckedWriteError, Over, SaveOver, remove_vault_entry_checked,
+        write_vault_bytes_after_validation, write_vault_text_file, write_vault_text_file_checked,
+    };
 
     #[cfg(unix)]
     #[test]
@@ -1020,6 +1132,57 @@ mod atomic_write_tests {
         std::fs::write(&note, "as read").unwrap();
         save(&|| {}).unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "my save");
+    }
+
+    /// A caller that answers a conflict in its own words gets it as its type from a stale save and
+    /// a stale removal, so a reworded sentence cannot pass a conflict off as another failure; the
+    /// page's commands still get the sentence, and a failure that is no conflict stays words.
+    #[test]
+    fn a_stale_save_or_removal_answers_the_conflict_as_its_type() {
+        use tauri::async_runtime::block_on;
+        let vault = scratch("typed-conflict");
+        std::fs::create_dir_all(&vault).unwrap();
+        let root = vault.to_string_lossy().into_owned();
+        std::fs::write(vault.join("note.md"), "edited since").unwrap();
+        let over = || SaveOver::Text("as read".into());
+
+        let save = block_on(write_vault_text_file_checked(
+            root.clone(),
+            "note.md".into(),
+            "my save".into(),
+            over(),
+        ));
+        let Err(CheckedWriteError::Conflict(conflict)) = save else {
+            panic!("a stale save is a conflict: {save:?}");
+        };
+        assert_eq!(conflict.slug, "note.md");
+        let removal = block_on(remove_vault_entry_checked(
+            root.clone(),
+            "note.md".into(),
+            over(),
+        ));
+        assert!(
+            matches!(removal, Err(CheckedWriteError::Conflict(_))),
+            "{removal:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(vault.join("note.md")).unwrap(),
+            "edited since"
+        );
+
+        let words = block_on(write_vault_text_file(
+            root.clone(),
+            "note.md".into(),
+            "my save".into(),
+            over(),
+        ))
+        .unwrap_err();
+        assert!(words.starts_with("Vault conflict:"), "{words}");
+        let not_a_conflict = block_on(remove_vault_entry_checked(root, String::new(), over()));
+        assert!(
+            matches!(not_a_conflict, Err(CheckedWriteError::Other(_))),
+            "{not_a_conflict:?}"
+        );
     }
 
     /// A new file is made only where the name is still free: a file that appeared there since the

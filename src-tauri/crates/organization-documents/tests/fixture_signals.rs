@@ -2,12 +2,16 @@
 //! on the same folder (`fixtures/reference-signals.json`, written by the lead's model with today
 //! 2026-11-25).
 
+#[path = "support/day.rs"]
+mod day;
+
 #[path = "support/signal_facts.rs"]
 mod signal_facts;
 
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{overview, read_folder};
 
 const TODAY: &str = "2026-11-25";
@@ -17,7 +21,7 @@ fn the_fixture_folder_gives_the_signals_the_reference_model_gives() {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
     let root = VaultRoot::open(&folder_path).unwrap();
     let folder = read_folder(&root);
-    let answer = overview(&folder, TODAY);
+    let answer = overview(&folder, &day(TODAY));
     let reference: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/reference-signals.json")).unwrap();
     let expected = signal_facts::reference_facts(&reference);
@@ -47,7 +51,7 @@ fn the_fixture_folder_gives_the_signals_the_reference_model_gives() {
 fn the_overview_lists_answers_standing_first_with_titles_for_links() {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
     let folder = read_folder(&VaultRoot::open(&folder_path).unwrap());
-    let value = serde_json::to_value(overview(&folder, TODAY)).unwrap();
+    let value = serde_json::to_value(overview(&folder, &day(TODAY))).unwrap();
     let documents = value["documents"].as_array().unwrap();
     let slugs: Vec<&str> = documents
         .iter()

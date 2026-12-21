@@ -17,10 +17,10 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    CurrentFile, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
+    CurrentFile, Day, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
     READ_LOG_PATH, READ_LOG_SLUG, RulingRefusal, Unreadable, WriteJudgement, append_read_entry,
-    deliverables, judge_write, meeting_brief, overview, read_folder, read_sources,
-    refuse_outside_organization, restore_ruled_out, rule_out,
+    deliverables, is_read_time, judge_write, meeting_brief, overview, read_folder, read_sources,
+    reads_back_as_written, refuse_outside_organization, restore_ruled_out, rule_out,
 };
 use serde::Serialize;
 
@@ -29,7 +29,7 @@ use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::save_over::SaveOver;
 use crate::vault::scope::canonical_root;
-use crate::vault::write::write_vault_text_file;
+use crate::vault::write::{CheckedWriteError, write_vault_text_file_checked};
 
 /// The file changed on disk between the read a write was made from and the write: read again.
 const FILE_CHANGED: &str = "organization-file-changed";
@@ -37,6 +37,16 @@ const FILE_CHANGED: &str = "organization-file-changed";
 const NOT_UTF8: &str = "organization-not-utf8";
 const NOT_A_DOCUMENT: &str = "organization-not-a-document";
 const RULING_REFUSED: &str = "organization-ruling-refused";
+/// The day sent is not a calendar day written `YYYY-MM-DD` (for the read log, that day then an
+/// ISO-8601 time), so nothing can be judged or dated on it.
+const BAD_TODAY: &str = "organization-bad-today";
+
+/// `today` as the day a command reads or writes on, or the coded refusal: every command that takes
+/// a day calls this first, so no builder ever compares or writes a day the page sent malformed.
+fn day_of(today: &str) -> Result<Day, String> {
+    Day::parse(today).ok_or_else(|| coded(BAD_TODAY, today))
+}
+
 fn open(root_path: &str) -> Result<VaultRoot, String> {
     let root = canonical_root(root_path)?;
     VaultRoot::open(&root).map_err(|error| error.to_string())
@@ -122,19 +132,16 @@ async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<Ve
     let changed_on_disk = || coded(FILE_CHANGED, &relative_path);
     match read {
         Some(before) => {
-            write_vault_text_file(
+            write_vault_text_file_checked(
                 root_path,
                 relative_path.clone(),
                 text,
                 SaveOver::Text(before),
             )
             .await
-            .map_err(|error| {
-                if error.starts_with("Vault conflict") {
-                    changed_on_disk()
-                } else {
-                    error
-                }
+            .map_err(|error| match error {
+                CheckedWriteError::Conflict(_) => changed_on_disk(),
+                CheckedWriteError::Other(words) => words,
             })?;
         }
         None => {
@@ -154,6 +161,7 @@ pub(crate) async fn organization_overview(
     root_path: String,
     today: String,
 ) -> Result<Overview, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(overview(&read_folder(&vault), &today))
@@ -170,6 +178,7 @@ pub(crate) async fn organization_meeting_brief(
     room: Vec<String>,
     today: String,
 ) -> Result<MeetingBrief, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(meeting_brief(&read_folder(&vault), &room, &today))
@@ -185,6 +194,7 @@ pub(crate) async fn organization_chart(
     root_path: String,
     today: String,
 ) -> Result<OrganizationChart, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_chart(
@@ -203,6 +213,7 @@ pub(crate) async fn organization_report(
     root_path: String,
     today: String,
 ) -> Result<OrganizationReport, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_report(
@@ -221,6 +232,7 @@ pub(crate) async fn organization_deliverables(
     root_path: String,
     today: String,
 ) -> Result<Deliverables, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(deliverables(&read_folder(&vault), &today))
@@ -257,7 +269,7 @@ fn prepare_rule(
     slug: &str,
     says: &str,
     answer: &str,
-    today: &str,
+    today: &Day,
 ) -> Result<PreparedWrite, String> {
     refuse_outside_organization(slug).map_err(ruling_error)?;
     let read = read_text(vault, slug)?
@@ -332,8 +344,9 @@ pub(crate) async fn organization_rule(
     answer: String,
     today: String,
 ) -> Result<Ruling, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
-    let on = today.clone();
+    let on = today.to_string();
     let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
     })
@@ -359,7 +372,9 @@ pub(crate) async fn organization_restore(
     Ok(write_prepared(root_path, prepared).await?.len())
 }
 
-/// Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`.
+/// Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`. Only a
+/// source the folder lists, under a name an entry can hold, is logged, and nothing is written
+/// when none is left; an `at` that is not a day then a time is refused.
 #[tauri::command]
 pub(crate) async fn organization_log_read(
     root_path: String,
@@ -367,14 +382,28 @@ pub(crate) async fn organization_log_read(
     writer: String,
     at: String,
 ) -> Result<(), String> {
+    if !is_read_time(&at) {
+        return Err(coded(BAD_TODAY, &at));
+    }
     let vault = open(&root_path)?;
-    let unique: BTreeSet<String> = sources.into_iter().collect();
-    let sources: Vec<String> = unique.into_iter().collect();
     let prepared = run_on(Pool::Folder, move || {
-        Ok(prepare_log_entry(&vault, &sources, &writer, &at))
+        let listed: BTreeSet<String> = vault.raw_source_paths().into_iter().collect();
+        let sources: BTreeSet<String> = sources
+            .into_iter()
+            .filter(|source| listed.contains(source) && reads_back_as_written(source))
+            .collect();
+        let sources: Vec<String> = sources.into_iter().collect();
+        Ok(if sources.is_empty() {
+            Ok(None)
+        } else {
+            prepare_log_entry(&vault, &sources, &writer, &at).map(Some)
+        })
     })
     .await??;
-    write_prepared(root_path, prepared).await.map(|_| ())
+    match prepared {
+        Some(prepared) => write_prepared(root_path, prepared).await.map(|_| ()),
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -528,6 +557,140 @@ mod tests {
         assert!(answer.sources_unread.is_empty());
     }
 
+    /// A day sent unpadded, with another separator, a time-zone suffix, a five-digit year, a
+    /// non-ASCII digit or empty is refused by each of the sixteen commands that read or write on a
+    /// day, before anything is read or written: compared as text, `2026-12-1` would put every
+    /// December due date before the 10th past due, and a ruling would write it into the file.
+    #[test]
+    fn every_command_on_a_day_refuses_a_day_not_written_yyyy_mm_dd_and_writes_nothing() {
+        let folder = Folder::plant("bad-today");
+        let file = folder.path(&format!("{SLUG}.md"));
+        let wrong_days = [
+            "2026-12-1",
+            "2026/12/01",
+            "2026-12-01Z",
+            "12026-12-01",
+            "2026-12-0\u{661}",
+            "",
+        ];
+        for wrong in wrong_days {
+            let root = folder.root();
+            let day = || wrong.to_string();
+            let some = |text: &str| Some(text.to_string());
+            let answers: [Result<(), String>; 16] = [
+                block_on(organization_overview(root.clone(), day())).map(drop),
+                block_on(organization_meeting_brief(root.clone(), vec![], day())).map(drop),
+                block_on(organization_chart(root.clone(), day())).map(drop),
+                block_on(organization_report(root.clone(), day())).map(drop),
+                block_on(organization_deliverables(root.clone(), day())).map(drop),
+                rule_on(&folder, SLUG, "700", wrong).map(drop),
+                block_on(map::organization_map(root.clone(), day(), vec![])).map(drop),
+                block_on(map::organization_map_ways(
+                    root.clone(),
+                    day(),
+                    SLUG.into(),
+                    SLUG.into(),
+                ))
+                .map(drop),
+                block_on(flow::organization_flow(root.clone(), day())).map(drop),
+                block_on(measures::organization_measures(root.clone(), day())).map(drop),
+                block_on(today::organization_today(root.clone(), day(), None, None)).map(drop),
+                block_on(today::organization_certainty(root.clone(), day())).map(drop),
+                block_on(hand::organization_add_document(
+                    root.clone(),
+                    "decision".into(),
+                    "Vendor".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_add_relation(
+                    root.clone(),
+                    SLUG.into(),
+                    "decided_by".into(),
+                    SLUG.into(),
+                    "seen".into(),
+                    None,
+                    "2026-11-20".into(),
+                    "It was so.".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_add_reading(
+                    root.clone(),
+                    SLUG.into(),
+                    "Cases".into(),
+                    "3".into(),
+                    "seen".into(),
+                    None,
+                    "2026-11-20".into(),
+                    None,
+                    "Three cases.".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_set_target(
+                    root.clone(),
+                    SLUG.into(),
+                    "Cases".into(),
+                    "at_most".into(),
+                    "3".into(),
+                    some("2026-11-20"),
+                    "seen".into(),
+                    None,
+                    "At most three.".into(),
+                    day(),
+                ))
+                .map(drop),
+            ];
+            for (at, answer) in answers.into_iter().enumerate() {
+                assert_eq!(
+                    answer,
+                    Err(coded(BAD_TODAY, wrong)),
+                    "command {at} on {wrong:?}"
+                );
+            }
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), RULED_DOCUMENT);
+        assert!(!folder.path(READ_LOG_PATH).exists());
+        assert!(!folder.path("organization/decisions/vendor.md").exists());
+    }
+
+    /// The log names only what the folder lists, and a time that is not a day then a time is
+    /// refused: one with a line break would start a line of its own and log a file as read.
+    #[test]
+    fn the_read_log_names_only_listed_sources_and_refuses_a_time_it_cannot_hold() {
+        let folder = Folder::plant("log-shape");
+        let log = |sources: &[&str], at: &str| {
+            block_on(organization_log_read(
+                folder.root(),
+                sources.iter().map(|source| (*source).to_string()).collect(),
+                "agent:test".into(),
+                at.into(),
+            ))
+        };
+        let forged = "2026-11-25\n- sources/manual.md";
+        assert_eq!(
+            log(&["sources/unread.md"], forged),
+            Err(coded(BAD_TODAY, forged))
+        );
+        assert!(!folder.path(READ_LOG_PATH).exists());
+
+        log(
+            &["sources/unread.md", "sources/nowhere.md"],
+            "2026-11-25T10:00:00.000Z",
+        )
+        .unwrap();
+        log(&["sources/nowhere.md"], "2026-11-25").unwrap();
+        let written = std::fs::read_to_string(folder.path(READ_LOG_PATH)).unwrap();
+        assert_eq!(
+            organization_documents::read_log_sources(&written)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            ["sources/unread.md"]
+        );
+        assert_eq!(written.matches("] read |").count(), 1, "{written}");
+    }
+
     #[test]
     fn a_slug_outside_an_organization_folder_is_neither_ruled_nor_restored() {
         let folder = Folder::plant("outside");
@@ -558,7 +721,8 @@ mod tests {
         let changed = coded(FILE_CHANGED, format!("{SLUG}.md"));
         let edited_by_an_agent = RULED_DOCUMENT.replace("title: Threshold", "title: Limit");
 
-        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", "2026-11-25").unwrap();
+        let day = Day::parse("2026-11-25").unwrap();
+        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", &day).unwrap();
         rewrite_keeping_its_time(
             &folder.path(&format!("{SLUG}.md")),
             edited_by_an_agent.as_bytes(),
@@ -630,9 +794,9 @@ mod tests {
         assert_eq!(
             block_on(organization_log_read(
                 folder.root(),
-                vec!["sources/a.md".into()],
+                vec!["sources/unread.md".into()],
                 "agent:test".into(),
-                "at".into(),
+                "2026-11-25T10:00:00Z".into(),
             )),
             Err(coded(NOT_UTF8, READ_LOG_SLUG))
         );

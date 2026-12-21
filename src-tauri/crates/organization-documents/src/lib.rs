@@ -6,6 +6,7 @@ mod deliverables;
 mod document_judgement;
 mod folder_read;
 mod folder_reading;
+mod frontmatter_lines;
 mod hand_write;
 mod measures;
 mod meeting_brief;
@@ -80,7 +81,8 @@ pub use process_flow::{
     FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow, ProcessFlow, organization_flow,
 };
 pub use read_log::{
-    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, read_log_days, read_log_sources,
+    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, is_read_time, read_log_days, read_log_sources,
+    reads_back_as_written,
 };
 pub use risks::{
     DUE_SOON_DAYS, LOAD_BEARING_LINKS, LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS, Risk, RiskKind,
@@ -90,8 +92,8 @@ pub use ruling::{
     Ruled, RulingRefusal, refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out,
 };
 pub use shape::{
-    AnswerKind, Basis, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS, Relation,
-    is_date, plain_number, relation, type_of_document_slug,
+    AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,
+    Relation, is_date, plain_number, relation, type_of_document_slug,
 };
 pub use signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,

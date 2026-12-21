@@ -10,6 +10,12 @@ use raw_source_text::{
 };
 use rayon::prelude::*;
 
+/// A source path as the folder compares it: composed (NFC). macOS lists a Korean file name
+/// decomposed, while a claim's `source:` and a typed log line are composed.
+pub(crate) fn composed_path(path: &str) -> std::borrow::Cow<'_, str> {
+    ComposingNormalizerBorrowed::new_nfc().normalize(path)
+}
+
 /// A source as the quote check sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceText {

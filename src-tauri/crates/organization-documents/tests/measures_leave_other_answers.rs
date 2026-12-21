@@ -11,10 +11,14 @@
     reason = "this test copies the fixture folder into a temporary one and edits a goal there"
 )]
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{
     FolderRead, deliverables, meeting_brief, organization_chart, organization_graph,
     organization_measures, organization_report, overview, read_folder,
@@ -71,7 +75,7 @@ fn read(root: &Path) -> FolderRead {
 /// the claims it rests on, and the spoken claims that section counts among those left out.
 fn report_without_measures(folder: &FolderRead) -> String {
     let mut report =
-        serde_json::to_value(organization_report(folder, TODAY)).expect("the report is JSON");
+        serde_json::to_value(organization_report(folder, &day(TODAY))).expect("the report is JSON");
     let counted: u64 = report
         .get("measures")
         .and_then(serde_json::Value::as_array)
@@ -103,24 +107,34 @@ fn answers(folder: &FolderRead) -> Vec<(&'static str, String)> {
     vec![
         (
             "overview",
-            json(serde_json::to_string(&overview(folder, TODAY))),
+            json(serde_json::to_string(&overview(folder, &day(TODAY)))),
         ),
         ("report", report_without_measures(folder)),
         (
             "meeting brief",
-            json(serde_json::to_string(&meeting_brief(folder, &room, TODAY))),
+            json(serde_json::to_string(&meeting_brief(
+                folder,
+                &room,
+                &day(TODAY),
+            ))),
         ),
         (
             "deliverables",
-            json(serde_json::to_string(&deliverables(folder, TODAY))),
+            json(serde_json::to_string(&deliverables(folder, &day(TODAY)))),
         ),
         (
             "org chart",
-            json(serde_json::to_string(&organization_chart(folder, TODAY))),
+            json(serde_json::to_string(&organization_chart(
+                folder,
+                &day(TODAY),
+            ))),
         ),
         (
             "map",
-            json(serde_json::to_string(&organization_graph(folder, TODAY))),
+            json(serde_json::to_string(&organization_graph(
+                folder,
+                &day(TODAY),
+            ))),
         ),
     ]
 }
@@ -131,7 +145,7 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
     let root = tempfile::tempdir().unwrap();
     copy_folder(&fixture, root.path());
     let before = read(root.path());
-    assert!(organization_measures(&before, TODAY).goals.is_empty());
+    assert!(organization_measures(&before, &day(TODAY)).goals.is_empty());
 
     let goal_path = root.path().join(GOAL);
     let text = fs::read_to_string(&goal_path).unwrap();
@@ -151,7 +165,7 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
         .unwrap();
     assert_eq!(goal.judgement.problems, []);
     assert_eq!(goal.judgement.measure_claims.len(), 3);
-    let measures = organization_measures(&after, TODAY);
+    let measures = organization_measures(&after, &day(TODAY));
     assert_eq!(measures.goals.len(), 1);
     assert_eq!(measures.goals[0].measures.len(), 1);
 
@@ -163,11 +177,11 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
     }
     // What the report adds on purpose: the measure's line, whose said target and seen value are
     // counted among the spoken claims left out.
-    let report = organization_report(&after, TODAY);
+    let report = organization_report(&after, &day(TODAY));
     assert_eq!(report.measures.len(), 1);
     assert_eq!(
         report.left_out.spoken,
-        organization_report(&before, TODAY).left_out.spoken + 2
+        organization_report(&before, &day(TODAY)).left_out.spoken + 2
     );
 
     // The neighbour: the same reading written as a fact is an answer, and the overview shows it.
@@ -235,7 +249,7 @@ fn a_seen_reading_citing_a_file_only_written_claims_cited_hides_that_file_in_the
     )
     .unwrap();
     let after = read(root.path());
-    assert_eq!(organization_measures(&after, TODAY).goals.len(), 1);
+    assert_eq!(organization_measures(&after, &day(TODAY)).goals.len(), 1);
 
     for ((name, before), (_, after)) in answers(&before).into_iter().zip(answers(&after)) {
         if name != "report" {

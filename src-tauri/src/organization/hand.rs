@@ -9,19 +9,22 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, READ_LOG_SLUG,
+    Day, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, READ_LOG_SLUG,
     ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading, new_relation,
     new_target, read_folder, relation_choices, undo_hand_write,
 };
 use serde::Serialize;
 
-use super::{FILE_CHANGED, NOT_UTF8, open, read_text};
+use super::{FILE_CHANGED, NOT_UTF8, day_of, open, read_text};
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::save_over::SaveOver;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
+use crate::vault::write::{
+    CheckedWriteError, ensure_vault_directory, remove_vault_entry_checked,
+    write_vault_text_file_checked,
+};
 
 /// A later file of a call failed and an earlier one could not be taken back: the paths left as the
 /// call wrote them.
@@ -111,15 +114,12 @@ async fn write_one(root_path: &str, file: &FileWrite) -> Result<(), String> {
             let over = SaveOver::Text(before.clone());
             let (root, path) = (root_path.to_string(), path.clone());
             let done = match after {
-                Some(text) => write_vault_text_file(root, path, text.clone(), over).await,
-                None => remove_vault_entry(root, path, over).await,
+                Some(text) => write_vault_text_file_checked(root, path, text.clone(), over).await,
+                None => remove_vault_entry_checked(root, path, over).await,
             };
-            done.map_err(|error| {
-                if error.starts_with("Vault conflict") {
-                    changed()
-                } else {
-                    error
-                }
+            done.map_err(|error| match error {
+                CheckedWriteError::Conflict(_) => changed(),
+                CheckedWriteError::Other(words) => words,
             })
         }
         (None, None) => Ok(()),
@@ -188,7 +188,7 @@ fn prepare_add_document(
     root_path: &str,
     kind: &str,
     title: &str,
-    today: &str,
+    today: &Day,
 ) -> Result<(String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let made = new_document(&folder, kind, title, today, |path| taken(root_path, path))
@@ -205,6 +205,7 @@ pub(crate) async fn organization_add_document(
     title: String,
     today: String,
 ) -> Result<AddedDocument, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let root = root_path.clone();
     let (slug, receipt, files) = run_on(Pool::Folder, move || {
@@ -240,7 +241,7 @@ struct RelationForm {
     by: Option<String>,
     when: String,
     sentence: String,
-    today: String,
+    today: Day,
 }
 
 fn prepare_add_relation(
@@ -287,6 +288,7 @@ pub(crate) async fn organization_add_relation(
     sentence: String,
     today: String,
 ) -> Result<AddedRelation, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let root = root_path.clone();
     let form = RelationForm {
@@ -327,7 +329,7 @@ struct ReadingForm {
     when: String,
     sample: Option<String>,
     sentence: String,
-    today: String,
+    today: Day,
 }
 
 fn prepare_add_reading(
@@ -382,6 +384,7 @@ pub(crate) async fn organization_add_reading(
     sentence: String,
     today: String,
 ) -> Result<AddedReading, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let root = root_path.clone();
     let form = ReadingForm {
@@ -417,7 +420,7 @@ struct TargetForm {
     basis: String,
     by: Option<String>,
     sentence: String,
-    today: String,
+    today: Day,
 }
 
 fn prepare_set_target(
@@ -472,6 +475,7 @@ pub(crate) async fn organization_set_target(
     sentence: String,
     today: String,
 ) -> Result<AddedReading, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     let root = root_path.clone();
     let form = TargetForm {
@@ -618,7 +622,7 @@ mod tests {
             by: Some(LEAD.into()),
             when: "2026-12-04".into(),
             sentence: sentence.into(),
-            today: TODAY.into(),
+            today: Day::parse(TODAY).unwrap(),
         }
     }
 
@@ -636,7 +640,7 @@ mod tests {
             form.by,
             form.when,
             form.sentence,
-            form.today,
+            form.today.to_string(),
         ))
     }
 
@@ -683,7 +687,8 @@ mod tests {
         let claims = &read.document(VENDOR).unwrap().judgement.claims;
         assert_eq!(claims.len(), 1);
         assert!(claims[0].quote_checked);
-        assert!(overview(&read, TODAY).sources_unread.is_empty());
+        let today = Day::parse(TODAY).unwrap();
+        assert!(overview(&read, &today).sources_unread.is_empty());
 
         let edited = folder.text(VENDOR_FILE).unwrap();
         std::fs::write(folder.vault.join(VENDOR_FILE), format!("{edited}\nMine.\n")).unwrap();
@@ -802,7 +807,7 @@ mod tests {
             when: "2026-12-04".into(),
             sample: Some("12".into()),
             sentence: "It took nine days to pay last week.".into(),
-            today: TODAY.into(),
+            today: Day::parse(TODAY).unwrap(),
         }
     }
 
@@ -817,7 +822,7 @@ mod tests {
             form.when,
             form.sample,
             form.sentence,
-            form.today,
+            form.today.to_string(),
         ))
     }
 

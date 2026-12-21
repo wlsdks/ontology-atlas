@@ -15,7 +15,8 @@ use crate::folder_reading::{DocumentReference, Reading};
 use crate::organization_chart::days_between;
 use crate::overview::sources_unread;
 use crate::risks::{Risk, risks_of};
-use crate::shape::DocumentType;
+use crate::shape::{Day, DocumentType};
+use crate::source_text::composed_path;
 
 /// At most this many questions are listed; the rest are counted.
 pub const QUESTIONS_SHOWN: usize = 4;
@@ -172,7 +173,7 @@ pub struct OrganizationToday {
 /// deliverables' bytes.
 pub fn organization_today(
     folder: &FolderRead,
-    today: &str,
+    today: &Day,
     since: Option<&str>,
     seat: Option<&str>,
 ) -> OrganizationToday {
@@ -217,7 +218,7 @@ pub fn organization_today(
 
 /// The open promises in [`Reading::open_commitments`]' order, each with how late or how soon and
 /// whose it is.
-fn promises_of(reading: &Reading<'_>, today: &str, seat: Option<&str>) -> Vec<TodayPromise> {
+fn promises_of(reading: &Reading<'_>, today: &Day, seat: Option<&str>) -> Vec<TodayPromise> {
     reading
         .open_commitments(today)
         .into_iter()
@@ -259,9 +260,9 @@ fn promises_of(reading: &Reading<'_>, today: &str, seat: Option<&str>) -> Vec<To
 pub(crate) fn arrived_on<'a>(
     when: &'a str,
     logged: Option<&'a str>,
-    today: &str,
+    today: &Day,
 ) -> Option<&'a str> {
-    if when > today {
+    if when > today.as_str() {
         return logged;
     }
     Some(match logged {
@@ -278,7 +279,7 @@ fn new_since(
     certainty: &[AnswerCertainty],
     risks: &[Risk],
     since: Option<&str>,
-    today: &str,
+    today: &Day,
 ) -> NewSince {
     let from_first_read = since.is_none();
     let since = since
@@ -300,7 +301,7 @@ fn arrivals(
     reading: &Reading<'_>,
     certainty: &[AnswerCertainty],
     since: Option<&str>,
-    today: &str,
+    today: &Day,
 ) -> Vec<NewAnswer> {
     let folder = reading.folder;
     let mut arrived: BTreeMap<(&str, &str, &str), &str> = BTreeMap::new();
@@ -308,7 +309,10 @@ fn arrivals(
         for claim in reading.standing_claims(at) {
             let Some(day) = arrived_on(
                 &claim.when,
-                folder.logged_on.get(&claim.source).map(String::as_str),
+                folder
+                    .logged_on
+                    .get(composed_path(&claim.source).as_ref())
+                    .map(String::as_str),
                 today,
             ) else {
                 continue;
@@ -527,6 +531,7 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-12-10";
@@ -587,7 +592,7 @@ mod tests {
             Vec::new(),
             BTreeSet::new(),
         );
-        organization_today(&folder, TODAY, Some(since), Some(SEAT))
+        organization_today(&folder, &day(TODAY), Some(since), Some(SEAT))
     }
 
     fn next_days(today: &OrganizationToday) -> Option<Vec<&str>> {
@@ -720,9 +725,9 @@ mod tests {
         let folder = confined_files::VaultRoot::open(&path)
             .map(|root| crate::folder_read::read_folder(&root))
             .unwrap_or_default();
-        let reading = Reading::new(&folder, TODAY);
-        let certainty = certainty_of(&reading, TODAY);
-        let all = arrivals(&reading, &certainty, Some("2026-12-01"), TODAY);
+        let reading = Reading::new(&folder, &day(TODAY));
+        let certainty = certainty_of(&reading, &day(TODAY));
+        let all = arrivals(&reading, &certainty, Some("2026-12-01"), &day(TODAY));
         let arrived = |slug: &str, says: &str| {
             all.iter()
                 .find(|answer| {
@@ -742,26 +747,76 @@ mod tests {
         );
     }
 
+    /// The page logs a Korean source under the name the folder lists, decomposed on macOS, while
+    /// the claim cites it composed: the claim still arrives on the day the log read it.
+    #[test]
+    fn a_claim_arrives_on_its_read_day_when_the_log_names_its_source_in_another_unicode_form() {
+        let cited = "sources/회의록.md";
+        let listed = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd()
+            .normalize(cited)
+            .into_owned();
+        assert_ne!(listed, cited);
+        let text = commitment("2026-12-20").replace("sources/notes.md", cited);
+        let role = "---\ntype: role\ntitle: Engineer\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+        let read = [
+            (SEAT.to_string(), role.to_string()),
+            ("organization/commitments/promise".to_string(), text),
+        ]
+        .into_iter()
+        .map(|(slug, text)| {
+            (
+                slug,
+                OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+            )
+        })
+        .collect();
+        let mut folder = judge_folder(
+            read,
+            |paths| {
+                paths
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        );
+        folder.logged_on = crate::read_log::read_log_days(&format!(
+            "# Read log\n\n## [2026-12-03T09:00:00Z] read | 1 source | agent:x\n- {listed}\n"
+        ));
+        let reading = Reading::new(&folder, &day(TODAY));
+        let certainty = certainty_of(&reading, &day(TODAY));
+        let all = arrivals(&reading, &certainty, Some("2026-12-01"), &day(TODAY));
+        assert!(!all.is_empty());
+        assert!(
+            all.iter().all(|answer| answer.arrived == "2026-12-03"),
+            "{all:?}"
+        );
+    }
+
     #[test]
     fn a_claim_arrives_on_the_later_of_its_day_and_its_first_read() {
         assert_eq!(
-            arrived_on("2026-06-01", Some("2026-12-03"), TODAY),
+            arrived_on("2026-06-01", Some("2026-12-03"), &day(TODAY)),
             Some("2026-12-03")
         );
         assert_eq!(
-            arrived_on("2026-12-09", Some("2026-12-03"), TODAY),
+            arrived_on("2026-12-09", Some("2026-12-03"), &day(TODAY)),
             Some("2026-12-09")
         );
-        assert_eq!(arrived_on("2026-12-09", None, TODAY), Some("2026-12-09"));
+        assert_eq!(
+            arrived_on("2026-12-09", None, &day(TODAY)),
+            Some("2026-12-09")
+        );
     }
 
     #[test]
     fn a_claim_dated_after_today_arrives_on_its_read_day_or_not_at_all() {
         assert_eq!(
-            arrived_on("2062-12-01", Some("2026-12-03"), TODAY),
+            arrived_on("2062-12-01", Some("2026-12-03"), &day(TODAY)),
             Some("2026-12-03")
         );
-        assert_eq!(arrived_on("2062-12-01", None, TODAY), None);
-        assert_eq!(arrived_on(TODAY, None, TODAY), Some(TODAY));
+        assert_eq!(arrived_on("2062-12-01", None, &day(TODAY)), None);
+        assert_eq!(arrived_on(TODAY, None, &day(TODAY)), Some(TODAY));
     }
 }
