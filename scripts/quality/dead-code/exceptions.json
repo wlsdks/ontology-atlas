@@ -104,12 +104,6 @@
       "witness": "clearOntologyMapTokensCache"
     },
     {
-      "key": "frontend:runtime:exports:src/entities/agent-files/model/harness-read-scope.ts:harnessListClass",
-      "reason": "The TypeScript half of the harness read-scope parity: it classifies tests/fixtures/harness-read-scope-cases.json, the table Rust's the_shared_read_scope_table_holds reads too; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/desktop/harness-read-scope.contract.test.ts",
-      "witness": "harnessListClass"
-    },
-    {
       "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
       "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
