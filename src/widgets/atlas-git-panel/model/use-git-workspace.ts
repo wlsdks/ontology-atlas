@@ -5,7 +5,7 @@ import {
   type GitChangeEntry,
   type GitCommitInfo,
 } from "@/shared/lib/git/tauri-git";
-import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { describeRemoteState } from "../lib/remote-state";
 import {
   HISTORY_PAGE,
@@ -23,10 +23,10 @@ const NO_HISTORY: readonly GitCommitInfo[] = [];
 
 export function useGitWorkspace({
   vaultPath,
-  nativeErrors,
+  failureLookup,
 }: {
   vaultPath: string | null;
-  nativeErrors: NativeErrorLookup;
+  failureLookup: FailureLookup;
 }) {
   /*
    * One workspace read remembered across route changes, so a return arrival skips the loading
@@ -79,9 +79,9 @@ export function useGitWorkspace({
     [rememberWorkspace, vaultPath],
   );
   const reportWorkspaceReadFailure = useCallback((error: unknown) => {
-    setLoadErrorText(gitErrorMessage(error, nativeErrors));
+    setLoadErrorText(gitErrorMessage(error, failureLookup));
     setLoadState("error");
-  }, [nativeErrors]);
+  }, [failureLookup]);
   /*
    * Reads overlap — the watcher, a commit and a click may each start one — and git answers
    * in any order. Only the newest read may land: a status from before a commit arriving

@@ -90,7 +90,7 @@ pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
                 upstream: String::new(),
                 ahead: None,
                 behind: None,
-                // A code, not a sentence: `nativeErrors` holds the wording.
+                // A code, not a sentence: `failures` holds the wording.
                 summary: "remote-no-upstream".to_string(),
             });
         };

@@ -1,7 +1,9 @@
+import type { FailureLookup } from '../failures/failure-code';
+
 /**
  * Every Tauri command failure arrives as `<code>` or `<code>: <detail>`; `detail` is
- * machine-supplied English fact, never prose. A known code becomes the localized sentence; an
- * unknown code falls back to the English detail.
+ * machine-supplied English fact, never prose. Screens read it through `failureCopy`; the Git panel
+ * and settings still format it here, where an unknown code falls back to the English detail.
  */
 
 /**
@@ -16,8 +18,6 @@ export interface NativeErrorParts {
   detail: string;
   raw: string;
 }
-
-export type NativeErrorLookup = (code: string) => string | undefined;
 
 /** invoke's rejection payload → a string. Rust returns `Err(String)`, but Error/unknown happen. */
 function payloadText(error: unknown): string {
@@ -38,7 +38,7 @@ export function parseNativeError(error: unknown): NativeErrorParts {
  * `audit-blocked:` and `timed-out:` prefixes (`agent-notice-codes.contract.test.ts`). With one, an
  * unknown code still degrades to the English detail.
  */
-export function nativeErrorMessage(error: unknown, lookup?: NativeErrorLookup): string {
+export function nativeErrorMessage(error: unknown, lookup?: FailureLookup): string {
   const { code, detail, raw } = parseNativeError(error);
   if (!lookup) return raw;
   const sentence = code ? lookup(code) : undefined;

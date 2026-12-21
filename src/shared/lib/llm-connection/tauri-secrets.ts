@@ -1,6 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
+import { nativeErrorMessage } from '../desktop-shell/native-error';
+import type { FailureLookup } from '../failures/failure-code';
 
 /**
  * Typed wrappers over `src-tauri/src/secrets.rs` and `llm.rs`. No command returns the full key (a
@@ -155,9 +156,9 @@ export async function secretVerify(
 
 /**
  * Rust answers `<code>: <English detail>` (`src-tauri/src/coded_error.rs`); the locale lives here. Pass
- * the `nativeErrors` lookup for the reader's language, or nothing for the payload untouched.
+ * the `failureLookup` lookup for the reader's language, or nothing for the payload untouched.
  */
-export function secretErrorMessage(error: unknown, lookup?: NativeErrorLookup): string {
+export function secretErrorMessage(error: unknown, lookup?: FailureLookup): string {
   return nativeErrorMessage(error, lookup);
 }
 

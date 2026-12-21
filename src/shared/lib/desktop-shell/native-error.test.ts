@@ -1,10 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
-import en from '../../../../messages/en.json';
-import ko from '../../../../messages/ko.json';
 import { nativeErrorMessage, parseNativeError } from './native-error';
 
 const dict: Record<string, string> = {
@@ -83,50 +78,5 @@ describe('nativeErrorMessage', () => {
       'audit-blocked:',
     );
     expect(nativeErrorMessage('timed-out: request limit')).toContain('timed-out:');
-  });
-});
-
-describe('the catalogue covers every code Rust mints', () => {
-  const crate = join(import.meta.dirname, '..', '..', '..', '..', 'src-tauri', 'src');
-  const sources = [
-    'coded_error.rs',
-    'git/classify.rs',
-    'git/document.rs',
-    'git/remote.rs',
-    'git/repo.rs',
-    'git/runner.rs',
-    'git/setup.rs',
-    'git/snapshot.rs',
-    'llm/chat.rs',
-    'llm/chat/request.rs',
-    'llm/http.rs',
-    'llm/local_endpoint.rs',
-    'llm/verify.rs',
-    'llm_audit.rs',
-    'llm_audit/log_file.rs',
-    'secrets.rs',
-  ]
-    .map((name) => readFileSync(join(crate, name), 'utf8'))
-    .join('\n');
-
-  /** Both shapes Rust mints one in: `coded("x", …)` and the `code: "x"` field. */
-  function mintedCodes(): string[] {
-    const found = new Set<string>();
-    for (const [, code] of sources.matchAll(/coded\("([a-z0-9-]+)"/g)) found.add(code);
-    for (const [, code] of sources.matchAll(/\bcode: "([a-z0-9-]+)"/g)) found.add(code);
-    return [...found].sort();
-  }
-
-  it('is reading the crate, not an empty string', () => {
-    expect(mintedCodes().length).toBeGreaterThan(20);
-  });
-
-  it.each(['en', 'ko'] as const)('%s has a sentence for each one', (locale) => {
-    const catalog = (locale === 'en' ? en : ko) as { nativeErrors: Record<string, string> };
-    const missing = mintedCodes().filter((code) => !catalog.nativeErrors[code]);
-    expect(
-      missing,
-      `these codes reach the screen with no sentence in messages/${locale}.json:\n${missing.join('\n')}`,
-    ).toEqual([]);
   });
 });

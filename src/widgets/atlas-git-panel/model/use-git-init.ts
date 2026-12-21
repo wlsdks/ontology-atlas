@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error";
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { gitErrorMessage, gitInit } from "@/shared/lib/git/tauri-git";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 
@@ -8,11 +8,11 @@ const INIT_CLI_COMMAND = "git init";
 export function useGitInit({
   vaultPath,
   refresh,
-  nativeErrors,
+  failureLookup,
 }: {
   vaultPath: string | null;
   refresh: () => Promise<void>;
-  nativeErrors: NativeErrorLookup;
+  failureLookup: FailureLookup;
 }) {
   const [initRunning, setInitRunning] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
@@ -36,11 +36,11 @@ export function useGitInit({
       await gitInit(vaultPath);
       await refresh();
     } catch (error) {
-      setInitError(gitErrorMessage(error, nativeErrors));
+      setInitError(gitErrorMessage(error, failureLookup));
     } finally {
       setInitRunning(false);
     }
-  }, [vaultPath, refresh, nativeErrors]);
+  }, [vaultPath, refresh, failureLookup]);
 
   return { initRunning, initError, initCopyState, copyInitCommand, startTracking };
 }

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { describeChangePath, parseUnifiedDiff, splitConceptChanges } from "@/shared/lib/git/atlas-git-record";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
-import { useNativeErrorLookup } from "@/shared/lib/desktop-shell/use-native-error-lookup";
+import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import {
   isCanonicalConcept,
   type KnowledgeGraphEdge,
@@ -64,7 +64,7 @@ export function AtlasGitPanel({
   className,
 }: AtlasGitPanelProps) {
   const t = useTranslations("atlasGit");
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const format = useFormatter();
   // Kind names come from the `kinds` namespace; a key minted here would drift from it.
   const tKinds = useTranslations("kinds");
@@ -101,7 +101,7 @@ export function AtlasGitPanel({
     loadMoreHistory,
     setJumpHash,
     historyShort,
-  } = useGitWorkspace({ vaultPath, nativeErrors });
+  } = useGitWorkspace({ vaultPath, failureLookup });
   // The bridge's `relativeTime` is git-formatted and may be in another language, so it is only
   // a fallback. One reference instant per read keeps wording stable across unrelated renders
   // and fresh after a refresh.
@@ -236,7 +236,7 @@ export function AtlasGitPanel({
     vaultPath,
     remoteState,
     refresh,
-    nativeErrors,
+    failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setFollowed,
@@ -244,13 +244,13 @@ export function AtlasGitPanel({
   const { initRunning, initError, initCopyState, copyInitCommand, startTracking } = useGitInit({
     vaultPath,
     refresh,
-    nativeErrors,
+    failureLookup,
   });
   const { restoreBusy, restoreNotice, restoreError, restoreDocument } = useGitRestore({
     vaultPath,
     t,
     refresh,
-    nativeErrors,
+    failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setJumpHash,
@@ -274,7 +274,7 @@ export function AtlasGitPanel({
     vaultPath,
     t,
     refresh,
-    nativeErrors,
+    failureLookup,
     hasChanges,
     setConfirming,
     setPushOptIn,

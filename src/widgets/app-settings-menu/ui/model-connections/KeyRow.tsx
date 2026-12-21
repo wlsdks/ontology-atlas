@@ -9,7 +9,7 @@ import {
   type SecretProvider,
   type SecretStatus,
 } from '@/shared/lib/llm-connection/tauri-secrets';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { Chip } from '@/shared/ui/controls/controls';
 import { AI_PROVIDER_LABEL_KEY } from '../../model/ai-providers';
@@ -58,7 +58,7 @@ export function KeyRow({
   announce: Announce;
 }) {
   const t = useTranslations('agents.models');
-  const nativeErrors = useNativeErrorLookup();
+  const failureLookup = useFailureLookup();
   const [error, setError] = useState<string | null>(null);
   const [verify, setVerify] = useState<VerifyState>({ kind: 'idle' });
   const verifyRef = useRef<HTMLButtonElement | null>(null);
@@ -87,7 +87,7 @@ export function KeyRow({
         announce(`${label} · ${t('statusFailed')}`);
       }
     } catch (caughtError) {
-      setVerify({ kind: 'failed', message: secretErrorMessage(caughtError, nativeErrors) });
+      setVerify({ kind: 'failed', message: secretErrorMessage(caughtError, failureLookup) });
       announce(`${label} · ${t('statusFailed')}`);
     } finally {
       // Success or denial, the call was logged — so the count moves immediately.
@@ -209,7 +209,7 @@ export function KeyRow({
                       if (next) onStatus(next);
                       announce(`${label} · ${t('cleared')}`);
                     } catch (caughtError) {
-                      setError(secretErrorMessage(caughtError, nativeErrors));
+                      setError(secretErrorMessage(caughtError, failureLookup));
                     }
                   }}
                 />

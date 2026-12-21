@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
-import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 
 /**
  * Why a source could not be read, in the reader's language, or `null` when the failure has no
@@ -9,7 +9,7 @@ import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-erro
  * counts, a ZIP entry's name) is left out of the sentence.
  */
 export function useSourceFailureReason(): (error: unknown) => string | null {
-  const lookup = useNativeErrorLookup();
+  const lookup = useFailureLookup();
   return useCallback((error: unknown) => {
     const { code } = parseNativeError(error);
     return (code && lookup(code)) || null;

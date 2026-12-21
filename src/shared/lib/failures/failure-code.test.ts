@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { codedFailure, CodedFailure, failureCodeOf, failureDetailOf } from './failure-code';
+import en from '../../../../messages/en/failures.json';
+import { codedFailure, CodedFailure, failureCodeOf, failureCopy, failureDetailOf } from './failure-code';
+
+const catalogue: Record<string, string> = en;
+const lookup = (code: string) => catalogue[code];
+const FALLBACK = 'The screen says this.';
 
 describe('failure codes — the throw names the failure, the screen owns the sentence', () => {
   it('carries the code as a field and keeps the English on detail', () => {
@@ -55,5 +60,48 @@ describe('failure codes — the throw names the failure, the screen owns the sen
     // Tauri rejects with the bare string, not an Error (`error-message.ts`).
     expect(failureDetailOf('canonicalize failed (os error 2)')).toBe('canonicalize failed (os error 2)');
     expect(failureDetailOf(new Error('  '))).toBeNull();
+  });
+});
+
+describe('failureCopy — one reading for every failure', () => {
+  it('reads a code that carries a detail, and keeps the detail apart', () => {
+    expect(failureCopy('request-too-large: 262144', FALLBACK, lookup)).toEqual({
+      sentence: catalogue['request-too-large'],
+      code: 'request-too-large',
+      detail: '262144',
+    });
+  });
+
+  it('lets a known code win over the OS wording its detail quotes', () => {
+    expect(failureCopy('vault-path-missing: No such file or directory (os error 2)', FALLBACK, lookup)).toMatchObject({
+      sentence: catalogue['vault-path-missing'],
+      code: 'vault-path-missing',
+    });
+  });
+
+  it('reads OS wording with no code by its signature', () => {
+    expect(failureCopy('No such file or directory (os error 2)', FALLBACK, lookup)).toMatchObject({
+      sentence: catalogue['target-missing'],
+      code: 'target-missing',
+    });
+  });
+
+  it.each([
+    ['an unknown code', 'made-up: x'],
+    ['an English sentence', 'The bundled helper could not be reached.'],
+    ['an Error with an unknown code', new Error('made-up: x')],
+  ])('shows the screen\'s own sentence for %s, never the input', (_, error) => {
+    const read = failureCopy(error, FALLBACK, lookup);
+    expect(read.sentence).toBe(FALLBACK);
+    expect(read.code).toBeNull();
+    expect(read.detail).toBe(error instanceof Error ? error.message : error);
+  });
+
+  it('reads a code minted in TypeScript through the same catalogue', () => {
+    expect(failureCopy(codedFailure('app-required'), FALLBACK, lookup)).toEqual({
+      sentence: catalogue['app-required'],
+      code: 'app-required',
+      detail: null,
+    });
   });
 });
