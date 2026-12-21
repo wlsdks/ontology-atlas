@@ -73,7 +73,9 @@ export function buildServiceRoundBrief({
     `Do not create, edit or delete anything outside sources/ and wiki/. Do not modify the ontology. Do not modify or delete retained answers under wiki/answers/. Do not call any tool of ${named.join(' or ')} that creates, edits or deletes there: this round reads. Do not call a connector this round did not name. End your reply with one line per file you changed or added, and one line naming anything you could not fetch.`,
   ];
   if (compileBrief) {
-    lines.push('', '---', '', compileBrief);
+    // The round states the notice above its own instructions; the attached brief's copy is dropped.
+    const attached = (['en', 'ko'] as const).reduce((text, language) => text.replace(`${untrustedTextNotice(language)}\n\n`, ''), compileBrief);
+    lines.push('', '---', '', attached);
   }
   return lines.join('\n');
 }

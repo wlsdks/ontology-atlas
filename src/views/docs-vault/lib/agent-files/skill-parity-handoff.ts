@@ -22,10 +22,10 @@ export function buildSkillParityHandoff(
     return oneLine(`- ${row.name} — ${where}`);
   });
   return [
-    '.claude/skills 와 .agents/skills 의 사본이 갈렸습니다.',
+    '.claude/skills 와 .agents/skills 의 사본이 갈렸어.',
     untrustedTextNotice('ko'),
-    '아래 스킬의 두 사본을 열어 비교하고, 내용을 읽어 어느 쪽이 최신인지 판단한 뒤 맞춰 주세요.',
-    '어느 쪽을 정본으로 삼을지 확신이 서지 않으면 고치지 말고 먼저 물어봐 주세요.',
+    '아래 스킬의 두 사본을 열어 비교하고, 내용을 읽어 어느 쪽이 최신인지 판단한 뒤 맞춰 줘.',
+    '어느 쪽을 정본으로 삼을지 확신이 서지 않으면 고치지 말고 먼저 물어봐 줘.',
     '',
     dataBlock(lines),
     '',

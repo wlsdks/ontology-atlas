@@ -190,6 +190,19 @@ const CASES = ROWS.flatMap((row) =>
   (Object.entries(row.first) as [Language, string][]).map(([language, first]) => ({ name: row.name, language, first, build: row.build })));
 
 describe('the untrusted-text notice', () => {
+  it.each(['en', 'ko'] as const)('the service round with a %s Compile brief attached states it once', (language) => {
+    const compileBrief = buildCompileBrief({ sources: [SOURCE], locale: language, writerId: 'agent:claude', vaultRoot: ROOT, execution: 'acp' });
+    const text = buildServiceRoundBrief({
+      places: [{ kind: 'service', connectorId: 'c1', connectorName: 'confluence', location: 'ENG', query: PLANTED }],
+      vaultRoot: ROOT,
+      knownSources: [],
+      compileBrief,
+      now: new Date('2026-12-04T00:00:00Z'),
+    });
+    const stated = (['en', 'ko'] as const).map((each) => text.split(untrustedTextNotice(each)).length - 1);
+    expect(stated).toEqual([1, 0]);
+  });
+
   it.each(CASES)('$name ($language) states it once, before the text it quotes and its first instruction', ({ language, first, build }) => {
     const text = build(language);
     const notice = untrustedTextNotice(language);
