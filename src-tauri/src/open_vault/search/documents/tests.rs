@@ -191,7 +191,10 @@ fn a_folder_without_a_grant_is_refused() {
             .into_owned(),
         documents: vec![0],
     });
-    assert_eq!(ask(&vaults, &missing), Err(OpenVaultError::VaultRootNotGranted));
+    assert_eq!(
+        ask(&vaults, &missing),
+        Err(OpenVaultError::VaultRootNotGranted)
+    );
 }
 
 #[test]

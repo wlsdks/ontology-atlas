@@ -167,7 +167,12 @@ impl StreamReader {
         let _ = self
             .ended
             .recv_timeout(until.saturating_duration_since(Instant::now()));
-        std::mem::take(&mut *self.collected.lock().unwrap_or_else(PoisonError::into_inner))
+        std::mem::take(
+            &mut *self
+                .collected
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
     }
 }
 
