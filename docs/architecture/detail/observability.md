@@ -25,9 +25,9 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`.
 
 | What exists | Where |
 |---|---|
-| `log` 0.4 through `tauri-plugin-log` 2.9.0: one file in the system's log folder, level Info, local time, 5 MiB, the old file dropped at rotation | VERIFIED `src-tauri/Cargo.toml:160,168`; `src-tauri/src/lib.rs:111-122,230-248` |
+| `log` 0.4 through `tauri-plugin-log` 2.9.0: one file in the system's log folder, level Info, local time, 5 MiB, the old file dropped at rotation | VERIFIED `src-tauri/Cargo.toml:204,212`; `src-tauri/src/lib.rs:111-122,236-254` |
 | File-watcher targets are switched off "so paths never reach the log" | VERIFIED `lib.rs:111-122` |
-| A panic is written to `panic.log` by a hook that never touches the logger | VERIFIED `app_shell/app_log.rs:84-96` |
+| A panic is written to `panic.log` by a hook that never touches the logger | VERIFIED `app_shell/app_log.rs:90-102` |
 | The plugin can keep all, one, or some old files | VERIFIED `tauri-plugin-log-2.9.0/src/lib.rs:124-131` |
 | The act log of cleanup: time, action, branch, sha, "Never a path" | VERIFIED `work_status/cleanup/act_log.rs:1-2` |
 | The tool server writes `activity.jsonl` in the vault; an LLM transfer writes `llm-audit.jsonl` | public contracts; unchanged |

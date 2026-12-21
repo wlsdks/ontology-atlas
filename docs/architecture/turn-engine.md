@@ -21,15 +21,15 @@ holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
 | Fault | Evidence |
 |---|---|
 | A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) |
-| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:276-297` |
+| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:282-303` |
 | Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) |
-| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:763-775` |
+| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` |
 | Nothing but the page can run a conversation | a run of a bot, and Running's "start one here", have no way in |
 | Four threads per conversation | N9 |
 | Two engines | the API runner already runs in Rust with its own loop and state (`llm/agent_turn/`, N8), apart from the protocol client in the page |
 
 What is already right: the API runner's loop reaches everything outside itself through four traits,
-`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:60-79`), and its
+`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:83-102`), and its
 behaviour is pinned by goldens taken from the TypeScript loop it replaced. That is the seam the
 engine is built on, and the method the protocol runner's move repeats.
 
@@ -159,7 +159,12 @@ never restored wider.** **R-TURN-12. A narrowing is on disk before it takes effe
 the stored mandate, with its new revision, in the line per live hosted agent and the checkpoint's
 mandate hash, and only then takes effect. A crash between the two leaves the narrowed mandate on disk with
 nothing yet judged under it, which is the safe side; the next start narrows by today's settings
-anyway. **R-TURN-13. The moment that decides is the write to
+anyway. **Its one exception is a full disk:** a narrowing must not wait for space, so it takes effect
+in memory at once and says "Taken away for now; not saved until there is space". Its writes of the
+stored mandate and the checkpoint's hash take `Logged` like every file write (2.3.2), so they are
+the first logged step when the disk accepts writes again, after the note lines. If the app stops
+before that, the switch was not saved either: the next start applies the settings as they are on
+disk (R-TURN-11), which is what the person was told at the switch. **R-TURN-13. The moment that decides is the write to
 the agent.** The conversation actor holds both the mandate and the agent's link, and checks a
 `JudgedAllow`'s revision again when it writes the answer line. A stale proof is not written; the act
 settles "did not" (an effect inside the app that never ran, [acts.md](acts.md) 4), and the request
@@ -209,7 +214,8 @@ refused, never kept waiting and never ends work that is only busy:
   the unrecorded form of the log proof unlocks only four port functions: writing a narrowing cell,
   dropping a lease, ending a process, refusing a card. A port that writes or deletes a file takes
   `Logged` alone. So on a full disk a revocation narrows and ends at once and says "Taken away now;
-  its stored data is removed once Atlas can record it". What it removes from disk (unlisting's undo
+  its stored data is removed once Atlas can record it", and a narrowing whose stored mandate cannot
+  be written says "Taken away for now; not saved until there is space" (R-TURN-12's one exception). What it removes from disk (unlisting's undo
   store, index and records; a connector's file and key) is its *stored-data step*, a logged act of
   its own that the door runs first when the log can be written again, after the note lines.
 - **What was taken away and what was not.** The receipt names both. If the stored-data step fails
@@ -228,9 +234,9 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 
 | Action | Today | In the target, the live holders it reaches | Its test |
 |---|---|---|---|
-| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start (`use-vault-agent.ts:178,206`), which is fixed on main before S16 as its own change, and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
 | Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | the turn's mandate narrowed at once, as above | S16 |
-| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:318-333`, `:339-344`, `:348-359`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
+| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:322-337`, `:343-348`, `:352-363`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
 | Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`vault/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`vault/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
 | Ungrant a folder | no such action exists: a grant is kept for the launch and only a missing root is forgotten (`vault/grants.rs:331-338`) | none today. An ungrant added later is a row of this table with the holders of unlisting | S17's test, when it exists |
 | Dismiss a hosted session's line | memory only (`running-board.ts:864-880`); a hosted line is never kept once it departs (`:806`) | dismissing a live hosted session is End first (next row), then the line is removed; no holder writes the line again | S17 |
@@ -239,7 +245,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it; its file and key are removed by their own logged acts | S13 with S17: on a full disk, the holders end at once and the file and key are removed after the log returns |
 | Clear an LLM key; switch a connection off | the key is read at each send (`llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | a check in flight is cancelled; a download the person started is the person's and goes on | S13 |
-| Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-118`) | none today; a switch added later is a row here, reaching every holder of that path | S13, when it exists |
+| Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | S13, when it exists |
 
 There is no lasting allow to take back: Atlas never chooses one for the person (R-TURN-8; the page
 already never picks `allow_always`, `acp-client.ts:3`).

@@ -54,34 +54,34 @@ At commit `7cfd84fb46`. The audit read `cd01eb2bc9`; where it differs, both are 
 | Id | Count | Today | Where |
 |---|---|---|---|
 | **N1** | Tauri commands, in one handler list | 293 names in the list; 297 definitions, because four cleanup commands are defined once per platform | the list is `lib.rs:389-681`; `#[tauri::command]` at line starts under `src-tauri/src`. That one file changed in 198 commits in the 30 days to 2026-12-22 (`git log --since=2026-11-21 --until=2026-12-22 abd83933b4 -- src-tauri/src/lib.rs`) |
-| **N2** | crates by kind | 36 beside the app: 6 foundation, 28 rule, 2 program, **0 service**. The app crate is a third program. 26 allowed edges between rule crates | `[package.metadata.atlas]` in each manifest; `family_boundary.rs:930-962` |
+| **N2** | crates by kind | 36 beside the app: 6 foundation, 28 rule, 2 program, **0 service**. The app crate is a third program. 26 allowed edges between rule crates | `[package.metadata.atlas]` in each manifest; `family_boundary.rs:941-973` |
 | **N3** | Rust files with generated TypeScript types | 63, none under `work_status/` | `derive(TS)` |
 | **N4** | page bridges, and types declared in them by hand | 61 files, 348 exported types; 29 of them in `tauri-work-status.ts` | `src/**/tauri-*.ts` |
 | **N5** | page timers, event listeners, `invoke` call sites | 18; 13; 270 in 69 files | `setInterval(`, `listen(`, `invoke(` or `invoke<` under `src`, outside tests |
 | **N6** | Running's page timers | 1 to 4 s (worktrees), 1 to 4 s (stamps), 2 s (file notices), 2 s (sessions), 5 s (load) | `src/views/work-status/model/use-*.ts`, `src/shared/lib/work-status/use-agent-sessions.ts:13` |
 | **N7** | conversation code in the page | 6,644 lines outside tests (audit: 6,753), 1,345 of them deciding permissions | `src/features/acp-session/model/` |
 | **N8** | conversation code in Rust | `acp/session.rs` 1,346 lines; the API runner's loop 14,878 lines with tests; the verdict 252 lines | `src-tauri/src/acp/`, `src-tauri/src/llm/agent_turn/` |
-| **N9** | threads per conversation | 4: output, errors, input, exit | `acp/session.rs:70`, `:455`, `:567` |
+| **N9** | threads per conversation | 4: output, errors, input, exit | `acp/session.rs:74`, `:494`, `:602` |
 | **N10** | concurrency sites in the app crate | 132 `in_place`, 81 blocking-pool calls, 49 thread spawns outside tests, 78 static locks, 18 `try_lock`, 31 unbounded channels, 11 bounded | `grep` over `src-tauri/src` |
 | **N11** | sites that start a program, and that signal one | 50, 61 | `Command::new(`, signal and terminate calls, outside tests |
-| **N12** | logs of acts | 3: `workshop-cleanup.log`, `llm-audit.jsonl`, `activity.jsonl` | `work_status/cleanup.rs:49`, `llm_audit/`, `mcp-server/src/audit/` |
+| **N12** | logs of acts | 3: `workshop-cleanup.log`, `llm-audit.jsonl`, `activity.jsonl` | `work_status/cleanup.rs:53`, `llm_audit/`, `mcp-server/src/audit/` |
 | **N13** | app-crate files over 800 lines, outside tests | 16 | `wc -l` |
 | **N14** | tools the tool server offers | 24: 13 queries, 11 acts. Its file holds 30 entries, 6 of them retired | `mcp-server/surface/tools.json`, `surface/registry.json:23`; the count is asserted at `mcp-server/src/surface.rs:238-241` |
 | **N15** | files touched today to add one: a tool-server tool; an agent program; a model provider; a Running read; an act; a screen; a round kind | 11 to 15; about 35; about 22; 9 to about 20; about 16; about 20; about 9 | traced file by file in [ai-extension.md](ai-extension.md), which lists them |
-| **N16** | caps on a session-file read | 256 KiB a file tail, 1 MiB a session, 64 KiB a subagent's meta | `tail.rs:13`, `session_files.rs:40`, `subagents.rs:20` |
+| **N16** | caps on a session-file read | 256 KiB a file tail, 1 MiB a session, 64 KiB a subagent's meta | `tail.rs:13`, `session_files.rs:42`, `subagents.rs:22` |
 | **N17** | calls from the page in an idle minute with Running open | 102 | PRIOR, core spec 18.1; consistent with N6 |
 | **N20** | events and streams Rust sends the page today | 7 event names; 11 kinds of channel at 21 sites; a message over 8,192 bytes waits in a map with no bound until the page fetches it | event-name constants and `Channel<…>` under `src-tauri/src`; `tauri-2.11.6/src/ipc/channel.rs:48,71` |
 | **N21** | the largest single line an agent may send | 16 MiB | `acp/session/agent_process.rs:56` |
 | **N22** | Rust in the app crate, outside tests | 3.53 MB; largest folders `llm/` 544 KB, `vault/` 412 KB, `acp/` 330 KB, `harness_improve/` 316 KB, `git/` 303 KB, `work_status/` 260 KB | bytes per folder under `src-tauri/src` |
-| **N28** | lines that may wait for one agent's input | 16 | `acp/session.rs:26` |
-| **N29** | time work in flight gets when the person quits | 3 s | `blocking.rs:12`, `lib.rs:731` |
+| **N28** | lines that may wait for one agent's input | 16 | `acp/session.rs:30` |
+| **N29** | time work in flight gets when the person quits | 3 s | `blocking.rs:12`, `lib.rs:741` |
 | **N30** | page files of the conversation code that name an agent program | 21 outside tests: 5 in `permissions/`, 3 in `tool-calls/`, 3 in `trouble/`, 3 in `runtime-wiring/`, 2 in `session-updates/`, the rest at the folder's top | `src/features/acp-session/model/` |
-| **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:20` |
-| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:111-119`) | |
+| **N31** | deadline of one line sent to an agent | 45 s | `acp/session.rs:24` |
+| **N32** | the deadline of the session-list read today | 10 s for all config homes, 5 s for one (VERIFIED `work_status/agent_sessions.rs:131-139`) | |
 | **N33** | how long exit waits for work in flight today | 3 s (VERIFIED `blocking.rs:12`) | |
-| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:30-45`, `work_status/agent_processes.rs:29-32`, `harness_scopes/paths.rs:35-38` |
-| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:17`, `llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:15,22` |
-| **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:172` |
+| **N23** | separate lists that name agent programs | about 29: 15 in Rust, 14 in TypeScript; one product has 6 spellings; 6 lists have no test that catches drift | traced; sample `acp/registry.rs:74`, `acp/isolation.rs:33-48`, `work_status/agent_processes.rs:31-34`, `harness_scopes/paths.rs:35-38` |
+| **N24** | separate lists that name model providers | 12; nothing ties the keychain's list to the provider enum | sample `secrets.rs:23`, `llm/agent_turn/protocol.rs:15-20`, `tauri-secrets.ts:16,23` |
+| **N25** | places that state whether one tool is a query or an act; places that pin the tool count | 5; at least 4 | `registry.json:4`, `tools.json`, `write_tool.rs:31`, `atlas-tool-policy.ts:2-21`, `inventory.mjs:1,17`; `surface.rs:240`, `mcp/package.json:4`, `mcp/README.md:329`, `vault_agent_tools/tests.rs:193` |
 | **N26** | the tool definitions an agent is handed today | 24 tools: 64,054 bytes of JSON, median 2,396 a tool, largest 7,312. The API runner's 16: 48,002 bytes | `mcp-server/surface/tools.json`, each entry written compactly |
 | **N27** | test files that reach the stand-in for Tauri | 188 | `grep` over `tests/` and `src/` |
 | **N18** | module edges inside the app crate | 247 between 51 top-level modules on 2026-12-21, 14 of them mutual pairs, and 260 a day later; 4 modules have no edge; no test reads them | every `crate::<module>` path in one top-level module of `src-tauri/src` naming another, counted once per ordered pair; from S04 the counting command is R11's contract test, which writes the list it compares |
@@ -106,8 +106,8 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q10** | an actor's inbox | 64 messages; the act log's writer 256. *Proposed*: no number exists to keep (today a bounded channel holds 1 and about 30 are unbounded); S05 measures the highest depth in the fleet fixture | S05, S10 |
 | **Q11** | the restart guard | at most 3 restarts of one actor in 60 s; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed, and the guard's failure path sends that conversation's `agent_end` by process key, so its agent program is not left running unowned ([detail/lifecycle.md](detail/lifecycle.md) 7). *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | S05 |
 | **Q12** | receipts | a person's and an agent's: at most 1,024, each for 10 minutes (the life of an offer, Q14), in memory. A run's: kept until its supervisor acknowledges it, with no time or count limit. A judged answer (an automatic Allow): none, because no caller sends it again, so it never counts here. An unsettled receipt, of any caller: kept until an observation or the person closes it, counted toward Q13, not here. At start every open line of the kept act log becomes an unsettled receipt, and every finished pair younger than 10 minutes its recorded result | S10 |
-| **Q13** | the act log | one file. When it passes 4 MiB it is trimmed back to its newest 3 MiB, about 15,000 lines of 200 bytes, carrying every open line over; never trimmed on each append, which would rewrite and flush megabytes per act (today's log trims the same way: 1,000 lines kept, trimmed past 256 KiB, `work_status/cleanup/act_log.rs`). *Proposed*: sixteen times today's one trimmed log (256 KiB, `work_status/cleanup.rs:49`), because every automatic Allow is a line too (Q55), and a day of a busy conversation's reads must not trim away the person's own acts of that day | S10 |
-| **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (today's rule, `cleanup.rs:47`) | S10 |
+| **Q13** | the act log | one file. When it passes 4 MiB it is trimmed back to its newest 3 MiB, about 15,000 lines of 200 bytes, carrying every open line over; never trimmed on each append, which would rewrite and flush megabytes per act (today's log trims the same way: 1,000 lines kept, trimmed past 256 KiB, `work_status/cleanup/act_log.rs`). *Proposed*: sixteen times today's one trimmed log (256 KiB, `work_status/cleanup.rs:53`), because every automatic Allow is a line too (Q55), and a day of a busy conversation's reads must not trim away the person's own acts of that day | S10 |
+| **Q14** | an offer | valid for 10 minutes, and only while its targets still verify (today's rule, `cleanup.rs:51`) | S10 |
 | **Q15** | reading a session file of any size | at most N16's caps per read; a 100 MB file costs one 256 KiB tail read | S05 (kept) |
 | **Q16** | hosted agents at once | at most 40; the 41st start is refused with a named code | S17 |
 | **Q17** | threads | 0 per outside agent; 0 dedicated threads per conversation in the app process (today N9); 3 in each keeper | S16, S20 |
@@ -232,7 +232,7 @@ holds no real agent, no network and no timing: tests own the clock.
 | once, by hand | Q23; page memory; a signed build's keeper surviving an update | the slice's walk |
 
 Every architecture test fails with a message that names the fix, in the form
-"*what is wrong*: *what to do instead*", as `family_boundary.rs:1034-1041` already does. The
+"*what is wrong*: *what to do instead*", as `family_boundary.rs:1045-1052` already does. The
 tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 [ai-extension.md](ai-extension.md), section 6. Four more hold the layout of [layers.md](layers.md):
 
@@ -294,7 +294,7 @@ Each detail file names the counts and limits only it uses with a prefix of its o
 | er-6 | `afterMs` when no detail gives a number | 1,000 ms (*proposed*) | budget |
 | er-7 | outside text | at most 512 bytes, one line (*proposed*) | budget |
 | er-8 | a `Label` | at most 120 characters (*proposed*) | budget |
-| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:31-53`) | ratchet, to 0 |
+| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:50-72`) | ratchet, to 0 |
 | er-10 | places that catch a panic in a service crate | 4 named edges | count held by an architecture test |
 
 ### 8.2 [detail/page-joint.md](detail/page-joint.md)

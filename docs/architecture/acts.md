@@ -20,15 +20,15 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
 | Fault | Evidence |
 |---|---|
-| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:47`, `:49`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:335-352`): no offer, no act log line, and force only when the person chose Discard |
+| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:51`, `:53`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
 | A process is signalled by its id alone | VERIFIED `child_process/signal.rs:20-22`: `signal_process(raw: u32, …)`; 61 sites signal or end a program (N11) |
 | Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
-| The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:763-775` (`acp_send(line: String)`, `resolve_secret_refs`) |
-| "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:20`, `:196-204`. The page is told it failed; the agent may get it; a retry sends it twice |
+| The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
+| "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:24`, `:211-219`. The page is told it failed; the agent may get it; a retry sends it twice |
 | Three logs, three shapes | N12 |
 | Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
 | Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
-| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-117` |
+| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-116` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
 order and a write record (VERIFIED `mcp-server/src/dispatch.rs:1-7`). The dispatcher gives the app
@@ -250,7 +250,7 @@ that program is still removing it. The log is never read to answer a fact about 
 test T21 holds it for every act.
 
 **Undo is another act.** An act names the act that undoes it, if any. That act has its own offer,
-log line and receipt, as Cleanup's Put back already has (`cleanup.rs:112-113`). An act with no undo
+log line and receipt, as Cleanup's Put back already has (`cleanup.rs:115-116`). An act with no undo
 says so on screen before the press: a signal and an answered request cannot be taken back.
 
 ## 5. Who may do what
@@ -296,7 +296,7 @@ cell would let an agent approve its own request, past Ask before every write and
 it `Judge` would ask the judge twice for one request. A vault write in a hosted conversation is the first
 road, never an act: the agent calls the tool server's own write tool, its program asks the
 permission question first because Atlas turns the write consent on for every hosted program
-(`acp/isolation.rs:208-209`), and the written change is recorded in `activity.jsonl` by the tool
+(`acp/isolation.rs:211-212`), and the written change is recorded in `activity.jsonl` by the tool
 server's contract ([layers.md](layers.md), 7). No scope reads a mandate; the judge alone does. A card that `Asks` or `AskPerson`
 makes belongs to whoever asked: the conversation for an agent in a turn, the run for a run's task
 agent. It is answered by `request_answer` either way.
@@ -402,7 +402,7 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
   new file and renaming it. Every "will do" with no outcome is carried over, however old.
 - **One writer.** The log's writer takes an exclusive lock on the file. A process that cannot take
   it refuses every act with `cannot-record` (Q43). One instance is already promised by a plugin
-  (`lib.rs:199`); this makes the promise checked at the one place it matters.
+  (`lib.rs:205`); this makes the promise checked at the one place it matters.
 - **If the log cannot be written, the act does not happen.** The door answers `cannot-record`.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `busy`;
   it never queues an act behind the log.
@@ -443,7 +443,7 @@ each new caller would need its own copy.
 answered in section 2. The repository already refuses a function by lint outside its one allowed
 place (`src-tauri/clippy.toml:9-16`, `:26-33` keep every network send inside `send_logged`) and
 already proves with a planted bypass that a write cannot skip its check
-(`confined-files/tests/family_boundary.rs:824-900`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
+(`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change
 under the caller's identity, with its reference generated from the schemas. Atlas's gap is the one
 section 1 measures: no command knows its caller, and a change can be made with no log line. SOURCE runtime S25, S34: a state

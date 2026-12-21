@@ -113,7 +113,7 @@ disk once. What is not measured is Windows and Linux, stated in
 
 | Stage | The system | The person |
 |---|---|---|
-| Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:687`) | nothing warns them |
+| Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:697`) | nothing warns them |
 | Engine in the app | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
 | Attempts resume | a run's attempts are cut and resume after the start; a conversation offers Resume through the agent's own session load | "Interrupted by the update. Resume" |
 | Keeper | hosted agents run on. Each keeper keeps the code it was born with and serves until its agent ends; the new app reads every released wire number. No keeper is replaced or handed over | the rows are simply there; a transcript in the middle of a turn carries "Atlas restarted here" |
@@ -140,7 +140,7 @@ disk once. What is not measured is Windows and Linux, stated in
 | **Proved by** | *reload under a card*: the page link is dropped while a card is open and an act is settling; a new link sees the same card, answers it, and the scripted agent receives exactly one answer; the act's receipt is returned to the new link |
 
 Today a reload ends the API runner's turns and leaves protocol agents running with nobody to answer
-them (VERIFIED `lib.rs:276-295`). Slice S02 ends them at the reload; the engine's move makes them
+them (VERIFIED `lib.rs:282-301`). Slice S02 ends them at the reload; the engine's move makes them
 survive it.
 
 ### 3.2 The page hangs or is slow
@@ -159,13 +159,13 @@ Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit 
 
 | | |
 |---|---|
-| **The system** | One app process serves both (VERIFIED `lib.rs:199`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
+| **The system** | One app process serves both (VERIFIED `lib.rs:205`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
 | **The person** | Both windows show the same rows. The second press says "Already answered in another window" or "It is already gone" |
 | **Held by** | I3, I5 |
 | **Proved by** | *two callers, one target*: two links perform on one offer's target at once; the effect port is called once. *two answers, one card*: the scripted agent receives one answer |
 
 **Two app processes.** A second start hands its arguments to the first and exits (the single-instance
-plugin, `lib.rs:199`). Release and development builds are separate installs with separate app data
+plugin, `lib.rs:205`). Release and development builds are separate installs with separate app data
 and separate keeper channels. If two processes ever did share app data, the act log decides: its
 writer holds an exclusive lock on the file, and a process that cannot take it refuses every act with
 `cannot-record` and says why (Q43).
@@ -354,7 +354,7 @@ no app connected holds for a test hour, sends nothing and writes nothing but its
 | **Proved by** | *planted panic*: each actor in turn panics in the middle of a script; its topics pass through unknown and return to the same status; the panic past Q11's bound leaves it failed; queries answer throughout |
 
 Today one panic under the conversation registry's lock makes every later call fail (VERIFIED
-`acp/session.rs:101,118,132`).
+`acp/session.rs:105,122,136`).
 
 ### 7.2 The act log is full, or its writer is behind
 
@@ -386,16 +386,16 @@ and the next step must not make it worse.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: a timeout is reported as a failure | − the person or a run sends again, and the agent gets the prompt twice (`acp/session.rs:201-203` against `:59-66`) | ++ | ++ | − the case is not visible to a test | 0 |
+| **A. Keep today's**: a timeout is reported as a failure | − the person or a run sends again, and the agent gets the prompt twice (`acp/session.rs:216-218` against `:63-70`) | ++ | ++ | − the case is not visible to a test | 0 |
 | **B. Try again until it works** | −− a removal, a prompt or a merge may run twice | + | + | 0 | + |
 | **C. Undo it automatically** | − the undo is itself an act that can fail, and undoing something that did not happen can damage | − every act needs an exact reverse | − | − | −− an author must write two acts for one |
 | **D. A third result, `Unsettled`, closed by an observation or a person; never repeated by Atlas** (chosen) | ++ nothing runs twice; the unknown is visible and bounded | + one enum arm and one log scan at start | 0 with the door | ++ the crash-at-every-step test | + the door does it; an act's author declares only how its effect is observed |
 
 **Evidence.**
 - The fault exists today: `send_line` answers `write-timeout` while the writer may be inside
-  `write_all` for that line (VERIFIED `acp/session.rs:59-66,201-203`).
+  `write_all` for that line (VERIFIED `acp/session.rs:63-70,216-218`).
 - Cleanup already keeps what ran so that it can be put back, and offers Put back as a separate press
-  rather than an automatic undo (VERIFIED `work_status/cleanup.rs:112-113`). D keeps that: undo is
+  rather than an automatic undo (VERIFIED `work_status/cleanup.rs:115-116`). D keeps that: undo is
   another act the first one names.
 - SOURCE runtime S2, S25, S34: a stop or a delivery counts only once it can be shown, and a send
   that is not settled is not sent again.

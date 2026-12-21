@@ -37,7 +37,7 @@ outside program makes (the tool server changes a note). Today's steps are VERIFI
    (`src/shared/lib/work-status/signals/running-board.ts:509-543,617-636`), counting "quiet" on its
    own clock.
 6. On Windows the process reader returns an empty list, which the page draws as no agents
-   (`work_status/agent_processes.rs:535-539`).
+   (`work_status/agent_processes.rs:541-545`).
 
 Three things are wrong with it, each a rule of the target: the page decides a fact (the status),
 a timer asks whether or not anything changed, and "could not read" looks like "nothing there".

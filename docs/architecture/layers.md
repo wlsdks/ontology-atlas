@@ -32,14 +32,14 @@ Record `4ad7e639` and its test stay as they are.
 
 - Every workspace crate states a kind and a domain in its manifest, and the register in
   `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/confined-files/tests/family_boundary.rs:977-1003`; `docs/ARCHITECTURE.md:301-382`).
-- The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1031-1051`):
+  `src-tauri/crates/confined-files/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+- The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   program; a service crate never depends on a service crate; a rule crate depends on a rule crate
   only along a listed edge, and the list only shrinks (26 today); a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
-  and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-720`).
-- The fifteen domains stay (VERIFIED `family_boundary.rs:909-925`).
+  and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
+- The fifteen domains stay (VERIFIED `family_boundary.rs:920-936`).
 
 **Why this outer shape.** One program split into parts with enforced boundaries, each owning its
 data, is the shape that can be split further later, where systems that start distributed often go
@@ -140,7 +140,7 @@ that makes them, and in Rust that boundary is the crate.
 - Against B. A domain's act must name `Verified`, `Logged` and `Performs` to be written at all. If
   those lived in a service crate, every domain crate with an act would depend on a service crate,
   which the edge rule refuses in words that already exist: "services meet through a fact, a
-  composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1034-1036`).
+  composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1045-1047`).
 - Against C. Inside one crate every module can reach a `pub(crate)` constructor. With 51 modules and
   3.5 MB in that crate (N18, N22), "only the door makes a proof" would be a convention there,
   not a fact. In its own crate the constructor is private and the compiler holds it.
@@ -180,7 +180,7 @@ a dependency that turns two domains into one.
   and `git`↔`llm` among them (N18). Nothing reports a twelfth.
 - Against B. An order between domains is a judgment that changes, and each listed edge lets a test of
   one domain need the other's world. The rule crates have such a list, and the record's own rule for
-  it is that it only shrinks (VERIFIED `family_boundary.rs:927-929`). Service crates start at zero
+  it is that it only shrinks (VERIFIED `family_boundary.rs:938-940`). Service crates start at zero
   edges (N2); the cheapest moment to keep zero is before the first one.
 - Against C. A crate that depends on every domain is rebuilt by every change and is edited by every
   act's author: it is the 293-name handler list again (N1), with 198 changes in 30 days to one file.
@@ -236,7 +236,7 @@ crates/<domain-crate>/
 - Against B. The core spec planned `src-tauri/src/commands/<domain>.rs` (core spec 3.5). A folder of
   every domain's commands is one more shared place to edit; the per-domain list replaces it.
 - A service crate has no folder that touches the outside, because the lint file already forbids it
-  the whole crate (core spec 9.1; VERIFIED `family_boundary.rs:578-720`). It asks through `ports.rs`,
+  the whole crate (core spec 9.1; VERIFIED `family_boundary.rs:578-731`). It asks through `ports.rs`,
   and a foundation crate answers. So the test fixture replaces the world by filling ports, with no
   stub of a file system or a process table.
 - One operation per file means two agents adding two operations to one domain collide on one
@@ -291,7 +291,7 @@ src-tauri/src/
 
 **The legacy list.** One committed file lists today's 51 modules and their 223 edges. The test fails
 on a new edge or a new mutual pair, and on a listed edge that no longer exists until its line is
-removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:927-929`). A new top-level
+removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
 
@@ -395,7 +395,7 @@ every start. *Would make us switch:* a program Atlas must start that refuses to 
 *Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
 has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
 needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
-followed (`vault/write.rs:164-172`). (c) Chosen: refuse reparse points at the open, then check the
+followed (`vault/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
 handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
 the granted folder, which the planted-junction test of S27 tries.
 

@@ -20,8 +20,8 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | Fault | Evidence |
 |---|---|
 | The page drives every read with its own timers | five timers (N6); 102 calls an idle minute (N17) |
-| One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:80,110,137`, `agent_processes.rs:176-177` |
-| Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:114` (`READER`), `load.rs:270` (`SAMPLER`), `file_pulse.rs:72` (`WATCHER`), `agent_processes.rs:173` (`RECENT`). The load sampler answers a second repository with the first one's sample inside its gap (`load.rs:298`) |
+| One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:84,114,143`, `agent_processes.rs:281-282` |
+| Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:134` (`READER`), `load.rs:332` (`SAMPLER`), `file_pulse.rs:72` (`WATCHER`), `agent_processes.rs:271` (`RECENT`). The load sampler answers a second repository with the first one's sample inside its gap (`load.rs:362`) |
 | Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
 | A Git read can hang for ever | VERIFIED `work_status/git_read.rs:23-28`: `.output()` with no deadline, while a runner with one exists at `git/runner.rs:185-248` |
 | One stuck read silences a whole kind of fact | the `READING` flag has no guard: a panic between its swap and its store, or a hung Git read, turns every later activity read into "none" for the life of the app. VERIFIED at `abd83933b4` `work_status/activity.rs:47,137,170` |
@@ -30,7 +30,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 What is already right and is kept: bounded reads of session files (N16), tail cursors with file
 identity (`tail.rs:13-21`), "an ask that finds a read in flight answers at once"
-(`agent_sessions.rs:111-113`), one masking rule in Rust, and reads only on a person's screen.
+(`agent_sessions.rs:131-133`), one masking rule in Rust, and reads only on a person's screen.
 
 ## 2. The design
 
@@ -95,7 +95,7 @@ never queued.** *Held by.* The lane's type and a suite with a slow scripted sour
 and the lane backs off.** *Held by.* A suite with a scripted source that hangs, then fails.
 
 Why lanes and not "one reader reads each source in turn": the deadlines differ a thousandfold. A listing takes
-2.4 ms (M1); the session list may take 10 s (`agent_sessions.rs:119`); Git may take its whole
+2.4 ms (M1); the session list may take 10 s (`agent_sessions.rs:139`); Git may take its whole
 deadline (Q5). A round that ended only when its reads ended would make process facts as stale as the
 slowest source.
 
@@ -181,7 +181,7 @@ suite.
 
 Every tower topic is keyed by `RepositoryId`, which Consent mints when a checkout is granted (core
 spec 3.6). Until that id exists (S07 adds it), owners key by the canonical granted root, which Rust
-already proves on every call (`work_status/mod.rs:58`). The key is never "the current repository":
+already proves on every call (`work_status/mod.rs:62`). The key is never "the current repository":
 Rust has no such thing. **R-FACT-11. A tower topic is keyed by `RepositoryId`, the canonical
 granted root until S07, never by "the current repository".** *Held by.* The type.
 

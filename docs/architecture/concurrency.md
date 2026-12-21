@@ -28,7 +28,7 @@ The app crate has several patterns side by side, and nothing chooses between the
 | static locks | 78 | process-wide state keyed by nothing; see [facts.md](facts.md), section 1 |
 | `try_lock` | 18 | "busy" is answered as "nothing", which a caller can read as a fact |
 | unbounded channels, against 11 bounded | 31 | a slow consumer grows memory without limit |
-| a flag used as a lock | `work_status/activity.rs:37` | no guard: a panic leaves it set for the life of the app |
+| a flag used as a lock | `work_status/activity.rs:47` | no guard: a panic leaves it set for the life of the app |
 
 The installed app held 72 threads in one reading (M3).
 
@@ -116,7 +116,7 @@ the cost shows up as hung commands, unbounded memory and state nobody owns.
 | **D. An actor framework from a library** (one that restarts failed actors exists, SOURCE styles S29) | + | − a new dependency in every service crate, for what a task, a bounded channel and a watch on the existing runtime already give | 0 | + | 0 its own ideas to learn |
 | **E. One OS thread per component** | + simple to reason about | −− threads grow with agents | + | 0 | 0 |
 
-**Evidence.** N10's counts. The flag at `activity.rs:37`. The runtime and its parts are already
+**Evidence.** N10's counts. The flag at `activity.rs:47`. The runtime and its parts are already
 dependencies: `tokio` with `rt-multi-thread`, `sync`, `time`, `process` (VERIFIED
 `src-tauri/Cargo.toml`), so C adds no dependency; an actor is a task, a bounded channel and a
 watch. The repository already holds a rule by lint in exactly this way: `src-tauri/clippy.toml`
@@ -130,7 +130,7 @@ Outside evidence for the pattern and for its two sharpest rules:
   waiting to send into the other's full queue block for ever, and actors that keep each other's
   senders alive never end.
 - SOURCE styles S6, systems S19: a restart guard (the source calls it a supervisor) restarts a child by a declared rule, caps restarts in a window, and then gives up upward instead of looping. Q11 is that cap.
-- SOURCE styles S29: with panics set to abort, a panic ends the program before any restart guard sees it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:335-337`: "a
+- SOURCE styles S29: with panics set to abort, a panic ends the program before any restart guard sees it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:386-388`: "a
   panic inside one command fails that command and leaves the window standing"). The restart guard
   depends on that line; a test that plants a panic in an actor fails if the profile ever changes.
 

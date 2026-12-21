@@ -32,16 +32,16 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | What Atlas remembers between reads lives in the page, so it is lost on a reload and never exists while Running is hidden | same branch, `running-board.ts:246-255` ("in page memory only") |
 | An agent is called departed because a read no longer lists it | same branch, `running-board.ts:253-254` |
 | "Quiet for ten minutes" is counted on the wall clock, which runs while the lid is closed | same branch, `running-board.ts:31`; M8 |
-| A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:497-506` (`row.acp_pid = Some(*pid)`) |
+| A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:498-507` (`row.acp_pid = Some(*pid)`) |
 | A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
-| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:201-203` against `:59-66` |
+| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` against `:63-70` |
 | A conversation's own state is not in Rust at all | audit finding 1 |
 
 What is right today and is kept: the session list already names a session by process id **and**
 start time, with a two-second slack (VERIFIED `agent_sessions/parse.rs:69-71`,
-`agent_sessions.rs:44`); a tail knows when it skipped bytes (`tail.rs:32-34`); the subagent read
-already has an unknown value (`session_files.rs:89-92`); a read in flight answers "nothing new"
-instead of making the page wait (`agent_sessions.rs:111-113`).
+`agent_sessions.rs:45`); a tail knows when it skipped bytes (`tail.rs:32-34`); the subagent read
+already has an unknown value (`session_files.rs:114-117`); a read in flight answers "nothing new"
+instead of making the page wait (`agent_sessions.rs:131-133`).
 
 ## 2. Who an agent is
 
@@ -50,7 +50,7 @@ An agent is named by an **agent key** that cannot be confused after a restart or
 | Kind | Agent key | Made by |
 |---|---|---|
 | Conversation, terminal session | Atlas's own agent id, with the process key of its program | the act that starts it |
-| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-7`, unchanged lines) | `agent-facts`, when a source first names it |
+| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-8`, unchanged lines) | `agent-facts`, when a source first names it |
 
 - A **process key** is a process id with its start time, read from the kernel. A process id alone
   names nothing: here they run up to 99,999 and start again, and the highest one alive during this
@@ -404,7 +404,7 @@ some question. It would get its own field in the status, as `last_sign` did, not
 | **D. `Known<T>` with a closed reason** (chosen) | ++ cannot be read as a value without a match; the reason says what ends it | + one enum | 0 | ++ exhaustive by the compiler; the drop-one test | + the page gets a generated union and must handle both arms |
 
 **Evidence.** Core spec principle 9 ("unknown is a state, and it is bounded"). The repository
-already has the shape where it mattered: `SubagentsStatus::Unknown` (`session_files.rs:89-92`), the
+already has the shape where it mattered: `SubagentsStatus::Unknown` (`session_files.rs:114-117`), the
 tail's `skipped`. SOURCE runtime S2, S25, S34: silence or a timeout is no proof of an exit, and
 a send that cannot be confirmed stays open.
 

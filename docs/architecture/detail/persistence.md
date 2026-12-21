@@ -32,9 +32,9 @@ The helpers below exist and are right. The rules of this file make them the only
 | What exists | Where |
 |---|---|
 | Replace by a new file beside the target: created with `create_new`, written, `sync_all`, the expectation checked, renamed, the folder flushed | VERIFIED `crates/confined-files/src/atomic_write.rs:1-4,310,334,359,369-376,384` |
-| A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,410,429` |
+| A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,409,428` |
 | Temporary names in fixed shapes, each starting with a dot, and one recogniser the vault-open sweep removes debris by | VERIFIED `crates/confined-files/src/temporary_name.rs:1-14,30,62` |
-| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:143`; `src/directory_handles.rs:299-300` |
+| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:144`; `src/directory_handles.rs:299-300` |
 | A log of acts: a line before and a line after, trimmed past a size | VERIFIED `src/work_status/cleanup/act_log.rs:1-9` |
 | The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
 
@@ -44,7 +44,7 @@ What is not held (MEASURED at `7cfd84fb46`, production text of each file, lower 
 |---|---|---|
 | plain `fs::write(` (no temporary, no flush) | 8 | 12 |
 | `from_utf8_lossy` | 28 | 60 |
-| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:879`, `gray_area/rpc.rs:201`, `agent_setup.rs:121`, `agent_setup/stable_copy.rs:162`) | |
+| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:889`, `gray_area/rpc.rs:202`, `agent_setup.rs:125`, `agent_setup/stable_copy.rs:162`) | |
 
 What a flush costs on this Mac (MEASURED: 200 appends of one 200-byte line, Python, in the
 scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to the disk
@@ -122,12 +122,12 @@ are written; these break the kind they belong to and change in the slice named:
 | File | Kind | Today | Slice |
 |---|---|---|---|
 | `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
-| `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:802-807`) | S25 |
-| `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:926-941,996-1004`) | S25 |
+| `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:795-800`) | S25 |
+| `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:979-994,1050-1058`) | S25 |
 | `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
 | `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
-| the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:419-421`) | S25 |
-| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S25 for the writer, S28 for the page's readers |
+| the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
+| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S28, the writer with the readers, since the page parses the rewritten line today |
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
 | `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | S28 |
 
@@ -240,8 +240,8 @@ correct.**
 
 - A lock is never held across a wait on another program, a network call or a message to another
   actor. It is taken, the bytes are written, it is released.
-- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:143`,
-  `git/briefing/prs/cache/confined.rs:48`) move to the one helper with the deadline.
+- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:144`,
+  `git/briefing/prs/cache/confined.rs:52`) move to the one helper with the deadline.
 - **A lock file is never deleted.** Deleting it while another program holds it gives two programs
   "the" lock.
 - Advisory locks are not reliable on a network or cloud folder, and an editor ignores them. So a

@@ -26,7 +26,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | Thing | Today | Evidence |
 |---|---|---|
 | Rust tests | 4,588 (2,077 in the app crate, 2,511 in the crates); none async | MEASURED |
-| property tests | 13 uses in 4 crates (the largest runs 3,000 cases, `path_confinement.rs:203`) | MEASURED |
+| property tests | 13 uses in 4 crates (the largest runs 3,000 cases, `path_confinement.rs:202`) | MEASURED |
 | compile-fail tests | none; no `trybuild` | MEASURED |
 | golden files | 371 for the tool server's differential, 99 for layout, 13 for the agent turn; 24 case tables run by both TypeScript and Rust | MEASURED |
 | rewriting a golden | 15 `*_WRITE_BINDINGS` variables with a message that names the command, and 6 other switches, several with no such message | MEASURED |
@@ -34,7 +34,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | real time in Rust tests | 68 sleeps in 42 files; 109 clock reads outside tests go around any clock trait | MEASURED |
 | real programs in tests | 167 places start one; 81 run real `git`; one stand-in script helper and two copies of it | MEASURED; `src-tauri/src/test_program.rs` |
 | the page's fake of Rust | no shared one: 71 unit files mock the invoke function by hand; 30 browser files install their own; three different "not answered" messages | MEASURED |
-| the one shared browser fake | `installDesktopRailRuntime`; an unanswered command fails with `unstubbed native command: <name>` | VERIFIED `tests/e2e/desktop-rail-arrival-harness.ts:341,976,1485` |
+| the one shared browser fake | `installDesktopRailRuntime`; an unanswered command fails with `unstubbed native command: <name>` | VERIFIED `tests/e2e/desktop-rail-arrival-harness.ts:347,998,1523` |
 | proving a check | `/gate-probe`: a planted failure, the real tree green, a guard against reading nothing. 4 of 10 tests in `family_boundary.rs` plant a crate; 32 `probe:` cases in 24 contract files | VERIFIED |
 | flaky tests | a quarantine list of at most 10 entries for 14 days, empty today | VERIFIED `tests/quarantine.json` |
 | browser specs | never run before a merge; nightly on `main` and at release | VERIFIED `.claude/rules/testing.md` |

@@ -31,20 +31,20 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 | Fault | Evidence |
 |---|---|
-| A conversation lives in the page. Rust holds a process id, a folder and a sender | VERIFIED `acp/session.rs:32-42`; N7 |
-| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:276-295` calls `llm::agent_turn::command::end_window` and never touches `AcpSessions`; they end only at `lib.rs:687` |
-| Each conversation costs four threads | N9; VERIFIED `acp/session.rs:70,455,567` (writer, exit watcher, line pump) |
-| One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:101,118,132` |
+| A conversation lives in the page. Rust holds a process id, a folder and a sender | VERIFIED `acp/session.rs:36-46`; N7 |
+| A page reload ends the API runner's turns but not the protocol agents. They run on with nothing to answer them until the app quits | VERIFIED `lib.rs:282-301` calls `llm::agent_turn::command::end_window` and never touches `AcpSessions`; they end only at `lib.rs:697` |
+| Each conversation costs four threads | N9; VERIFIED `acp/session.rs:74,494,602` (writer, exit watcher, line pump) |
+| One panic while the registry's lock is held makes every later call answer `session-registry-poisoned` | VERIFIED `acp/session.rs:105,122,136` |
 | State is spread over static locks, with no owner that can be restarted | N10 |
 | One Git read with no deadline can stop a kind of read for the life of the app | VERIFIED `work_status/git_read.rs:23-28`; `work_status/activity.rs:47,137,170` (a flag set and cleared with no guard between) |
 | A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
-| Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:681-698` (the exit path ends every conversation at `:687`) |
+| Nothing survives the app: every hosted agent ends at quit, crash and update | VERIFIED `lib.rs:691-708` (the exit path ends every conversation at `:697`) |
 
 What is right today and is kept: one place refuses new blocking work at exit and gives running work
-3 s to finish its rename (VERIFIED `blocking.rs:12`, `lib.rs:731`); a Git runner with a deadline
+3 s to finish its rename (VERIFIED `blocking.rs:12`, `lib.rs:741`); a Git runner with a deadline
 that ends the whole process group on Unix exists (`git/runner.rs:185-248`, through `hardened_git::run_git`, `crates/hardened-git/src/runner.rs:217-293`); the tool server starts with a
-cleared environment (VERIFIED `vault_agent_tools.rs:222`); one app instance
-(VERIFIED `lib.rs:199`).
+cleared environment (VERIFIED `vault_agent_tools.rs:282`); one app instance
+(VERIFIED `lib.rs:205`).
 
 ## 2. Processes
 
@@ -53,7 +53,7 @@ cleared environment (VERIFIED `vault_agent_tools.rs:222`); one app instance
 | **Page** | drawing, input, the address, view state | the app process | reload, quit | a rule, a fact that is not in a fact sheet, a conversation |
 | **App process** | the dispatcher and the door; the hub; the lanes and fact owners; the turn engine; standing work; the open folder | the person | quit, update, crash | anything it could not read again from a file or a source, except the conversations in flight |
 | **Agent program of a conversation** | its own work | the engine, through `AgentLink` | its conversation ends; before the keeper: the app process ends | |
-| **Tool server** (one per conversation) | nothing between calls | for the API runner, the engine, as today (`src-tauri/src/vault_agent_tools.rs:220-223`); for the protocol runner, the agent program, from the configuration the engine hands it | its conversation ends | a link to the app other than its turn socket |
+| **Tool server** (one per conversation) | nothing between calls | for the API runner, the engine, as today (`src-tauri/src/vault_agent_tools.rs:280-283`); for the protocol runner, the agent program, from the configuration the engine hands it | its conversation ends | a link to the app other than its turn socket |
 | **Keeper** (one per hosted agent; S20, S21) | the agent's pipes or terminal, its wait status, unacknowledged lines, a checkpoint | the door, inside the act that starts the agent | its agent has ended and the result was collected | section 6.2 |
 | **Outside agent** | its own work | the person, elsewhere | its own choice | Atlas only observes it |
 
@@ -148,8 +148,8 @@ the plan, the ledger, the branch and the agent's own session id.
 
 | | Outside agent | Conversation today | After S14 to S18 (engine in the app) | After S19 (attempts resume) | After S20, S21 (keeper) |
 |---|---|---|---|---|---|
-| Page reload | runs on | the agent runs on, unanswered, until quit (`lib.rs:276-295`); S02 ends it at the reload instead | **survives**: the card is still open | survives | survives |
-| Last window closed | runs on | ends (`lib.rs:718`) | ends, after the quit question (core spec 7.7) | cut; a run resumes at the next start | the question becomes "keep or end" (core spec 7.9) |
+| Page reload | runs on | the agent runs on, unanswered, until quit (`lib.rs:282-301`); S02 ends it at the reload instead | **survives**: the card is still open | survives | survives |
+| Last window closed | runs on | ends (`lib.rs:728`) | ends, after the quit question (core spec 7.7) | cut; a run resumes at the next start | the question becomes "keep or end" (core spec 7.9) |
 | Quit | runs on | ends | ends | cut; resumes | survives |
 | Crash | runs on | ends; its children may be left | ends; leftovers are offered by the existing cleanup | cut; resumes | survives; reads continue from the first unacknowledged line |
 | Update (M9: 73 release tags in 30 days) | runs on | ends | ends; the offer names how many | cut; resumes | survives; the old keeper serves until its agent ends |
@@ -178,7 +178,7 @@ are about 80 MB beside agents of about 0.9 GB each (PRIOR core spec 18.1).
 |---|---|
 | the agent's pipes, or its terminal and screen model (the terminal track) | a rule of any kind: no judge, no mandate, no fold of hook words, no resolver |
 | the agent's process key and, when it ends, its wait status | a file read or write, other than its own lock file and its own log of counts and codes |
-| inbound lines the engine has not acknowledged, each with a sequence number (Q18) | anything the engine sent: outbound lines are written and forgotten, because they can hold the person's connector secrets (`acp/session.rs:768-773`) |
+| inbound lines the engine has not acknowledged, each with a sequence number (Q18) | anything the engine sent: outbound lines are written and forgotten, because they can hold the person's connector secrets (`acp/session.rs:803-808`) |
 | a checkpoint of at most Q29 bytes that it cannot read | a schedule, a timer that starts work, a retry |
 | its own socket (mode 0600, in a folder of mode 0700) and its own lock file | the keychain; a network connection; a listening port; a notification |
 | its channel secret, for its own life | another agent, or any knowledge that another keeper exists |
@@ -335,7 +335,7 @@ run one.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: the page holds the conversation | −− a reload orphans the agent (`lib.rs:276-295`) | − four threads each (N9) | ++ | − needs a page | −− a rule shared with agents lives in TypeScript (R6) |
+| **A. Keep today's**: the page holds the conversation | −− a reload orphans the agent (`lib.rs:282-301`) | − four threads each (N9) | ++ | − needs a page | −− a rule shared with agents lives in TypeScript (R6) |
 | **B. One actor per conversation in the app process** (chosen first, S14 to S18) | + survives a reload; one judge | ++ no dedicated thread (Q17) | − the largest move (N7), split in five slices against goldens | ++ no window, scripted agent | ++ a runner is one trait |
 | **C. Straight to a keeper that holds the whole conversation** | − the judge would live outside the app: consent in a process that outlives it | 0 | −− the keeper before anything is visible | 0 | − |
 | **D. A runtime daemon that owns everything; the app is its client** | + survives everything | − a process when no agent runs; a second place for every rule | −− every command crosses a wire | 0 | −− every feature is designed twice |
@@ -391,11 +391,11 @@ agent waiting for ever nor do anything twice.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: nothing is remembered (there is no keeper today; a bare pipe is its equal) | −− lines sent while the app is away are lost; a request among them is never answered | ++ | + | + | + |
-| **B. A bounded ring of lines both ways, oldest dropped** | − drops a request the agent waits on; keeps the person's secrets (`acp/session.rs:768-773`); one line can exceed it (N21) | 0 | 0 | − "what was dropped" has many cases | 0 |
+| **B. A bounded ring of lines both ways, oldest dropped** | − drops a request the agent waits on; keeps the person's secrets (`acp/session.rs:803-808`); one line can exceed it (N21) | 0 | 0 | − "what was dropped" has many cases | 0 |
 | **C. Unacknowledged inbound lines, stop reading at the cap, a small checkpoint, history from the agent** (chosen) | ++ nothing is dropped; nothing secret is kept; an unknown send is `Unsettled` | + Q18, Q29 | 0 | ++ three cases: redelivered notification, redelivered request, open prompt | + the keeper has no domain word |
 | **D. The whole transcript on disk** | + | − | −− against "nothing a person or an agent said is on disk" (core spec 7.8) and `local-first.md` | 0 | − |
 
-**Evidence.** N21; `acp/session.rs:768-773`; `acp-client.ts:366-368`. SOURCE runtime S13: a
+**Evidence.** N21; `acp/session.rs:803-808`; `acp-client.ts:366-368`. SOURCE runtime S13: a
 sleeping pane resumes through the agent's own resume command, the same reliance on the agent's own
 history. SOURCE runtime S4: reads stop under pressure and an exit is never dropped.
 
@@ -410,7 +410,7 @@ hidden.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:101`); a stuck flag blocks reads for ever (`activity.rs:137-170`) | 0 | ++ | − | − each author chooses (N10) |
+| **A. Keep today's**: shared static locks, no restart | − a poisoned lock fails every later call (`acp/session.rs:105`); a stuck flag blocks reads for ever (`activity.rs:137-170`) | 0 | ++ | − | − each author chooses (N10) |
 | **B. Any panic ends the app** | − one bad session file ends forty agents | ++ | + | + | + |
 | **C. Actors under a restart guard with a limit** (chosen) | ++ one part fails; its facts say unknown; the limit shows a defect instead of looping | + | 0 arrives with S05, one owner at a time | ++ a planted panic in each actor, counted restarts | + one pattern |
 | **D. Restart for ever** | − hides a defect; burns a core | − | 0 | 0 | + |

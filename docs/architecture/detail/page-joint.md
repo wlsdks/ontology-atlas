@@ -32,19 +32,19 @@ Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 | # | Today | Where |
 |---|---|---|
 | 1 | The page calls Rust from 270 places in 69 files, and declares 348 types by hand in 61 bridge files (N4, N5). A bridge says so itself: "Mirrors `src-tauri/src/work_status/`, which owns the contract." | `src/shared/lib/work-status/tauri-work-status.ts:3` |
-| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:34-35`, `:60`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:96-98` |
-| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-17`; `src/shared/lib/desktop-shell/native-error.ts:12`, `:30-35` |
+| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:39-40`, `:65`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:132-134` |
+| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-18`; `src/shared/lib/desktop-shell/native-error.ts:14`, `:30-35` |
 | 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). One sentence table exists: `failures`, with 122 sentences (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
-| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:31-53`, `:88-96` |
+| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:50-72`, `:133-141` |
 | 6 | A code with no sentence shows the machine's English detail to the person. | `native-error.ts:45` (`return detail \|\| raw`) |
 | 7 | "A newer request answers instead" is a set of three code strings kept by one hook. | `src/shared/lib/open-vault/use-held-answer.ts:17` |
-| 8 | One command answers `null` for five different reasons, and the page cannot tell them apart: the folder is not granted, the app data folder is missing, another read is running, a lock is poisoned, the person switched the read off. | `src-tauri/src/work_status/mod.rs:128-129`; `work_status/agent_sessions.rs:132-136` |
-| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:87-95` |
+| 8 | One command answers `null` for five different reasons, and the page cannot tell them apart: the folder is not granted, the app data folder is missing, another read is running, a lock is poisoned, the person switched the read off. | `src-tauri/src/work_status/mod.rs:134-135`; `work_status/agent_sessions.rs:156-160` |
+| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:93-101` |
 | 10 | A field typed `number \| null` cannot say whether `null` means "none" or "could not be read". One bridge has 23 such lines (pj-3). | `tauri-work-status.ts` |
-| 11 | The page asks on timers: 18 of them (N5). The session list is asked every 2 s, and the timer keeps running while the window is hidden. | `use-agent-sessions.ts:13`, `:80` |
+| 11 | The page asks on timers: 18 of them (N5). The session list is asked every 2 s, and the timer keeps running while the window is hidden. | `use-agent-sessions.ts:13`, `:86` |
 | 12 | Nine page modules compute a fact from facts: a verdict on the computer, wait ages, a session board. | `src/shared/lib/work-status/signals/` |
 | 13 | 27 page files read the window's visibility themselves (pj-4). | `visibilitychange`, `document.visibilityState` under `src`, tests excluded |
-| 14 | A reload forgets what the page was waiting for: an open permission card lives only in the page's memory, and the agent waits for ever. | `src-tauri/src/lib.rs:276-294` ends other families' work and leaves `AcpSessions`; `src/features/acp-session/model/use-acp-session.ts:173`, `:219` |
+| 14 | A reload forgets what the page was waiting for: an open permission card lives only in the page's memory, and the agent waits for ever. | `src-tauri/src/lib.rs:282-300` ends other families' work and leaves `AcpSessions`; `src/features/acp-session/model/use-acp-session.ts:173`, `:219` |
 | 15 | The one place that already holds an answer correctly does three things the rest does not: it keeps the last answer until the next arrives, drops a reply for an older input, and names a wait after 400 ms and a failure after 10 s. | `use-held-answer.ts:8-11`, `:60-64`; `src/shared/lib/open-vault/reply-is-current.ts:8-10` |
 
 Line 15 is the pattern this file makes general. Lines 1 to 14 are what it removes.
@@ -245,7 +245,7 @@ in `src/shared/lib/atlas-client/page-failures.ts`. The list starts with four:
 | `no-runtime` | `outside` | there is no app runtime: a plain browser or a test without the fake (`surfaces.md`, "One build, thin bridges") |
 | `no-answer` | `defect` | no reply within the give-up bound (pj-7): the app not answering its own page is none of the things `outside` names, and a person cannot fix it, so "Try again" is followed by "Report"; today's `NO_ANSWER_CODE`, `use-held-answer.ts:14` |
 | `bridge-broken` | `defect` | `invoke` itself rejected: the command is not registered, or a reply did not serialize |
-| `legacy-failure` | `outside` | during migration only: a command that has not moved behind the dispatcher rejected with today's `code: detail` string; the detail `code` is the text before its first colon (for example `write-timeout`, VERIFIED `acp/session.rs:22`). So a screen sees one failure form for the whole migration. It leaves the list with the last fall-through command (ratchet R1) |
+| `legacy-failure` | `outside` | during migration only: a command that has not moved behind the dispatcher rejected with today's `code: detail` string; the detail `code` is the text before its first colon (for example `write-timeout`, VERIFIED `acp/session.rs:26`). So a screen sees one failure form for the whole migration. It leaves the list with the last fall-through command (ratchet R1) |
 
 A rule the page used to check itself (a name already taken, a path outside the vault) is not a page
 failure: it is Rust's, because a rule the app and agents share lives in Rust (`AGENTS.md`). A wrong
@@ -304,7 +304,7 @@ table; the table does not split.
 `failures.worktree-busy` to `messages/ko/failures.json`"; "sentence `x` names `{count}`, which is
 not a detail of `x`: use one of `agent`, `worktree`"; "`failures.y` is no code of any operation:
 delete it". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
-`failure-code.ts:31-53` are deleted). The page already holds its sentences in one `failures`
+`failure-code.ts:50-72` are deleted). The page already holds its sentences in one `failures`
 catalogue of 122 (VERIFIED at `abd83933b4`, commit `3c4068b626`), so what remains is keying it by
 generated codes.
 

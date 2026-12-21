@@ -53,18 +53,18 @@ lower bound (MEASURED, a Python scan over `src-tauri/src` and `src-tauri/crates`
   `src-tauri/src/coded_error.rs:1-5`, used 313 times (count not redone)). But of the 193 string literals returned as an
   error, 75 are such codes, 110 are English sentences and 8 are a code with a detail.
 - **The page guesses.** With no code it matches the operating system's English, for example
-  `'os error 13)'` (VERIFIED `src/shared/lib/failures/failure-code.ts:31-36,88-96`). Sentences live
+  `'os error 13)'` (VERIFIED `src/shared/lib/failures/failure-code.ts:50-55,133-141`). Sentences live
   in one catalogue, `failures` (122 sentences, `messages/en/failures.json`).
 - **The tool server already has the target shape**: a closed `ErrorCode` of 15 codes, a message and
   typed details (VERIFIED `crates/mcp-server/src/error.rs:27-51,73-79`), answered as a result with
   `isError` and "the structure that lets an agent repair it" (`answer.rs:56-75`).
 - **Unwrap is already held.** `unwrap_used`, `indexing_slicing` and `panic` are Clippy warnings for
-  the workspace (VERIFIED `src-tauri/Cargo.toml:62-65`) and CI runs Clippy with `-D warnings`
-  (`.github/workflows/linux-check.yml:174`). `expect_used` is not on.
+  the workspace (VERIFIED `src-tauri/Cargo.toml:99-101`) and CI runs Clippy with `-D warnings`
+  (`.github/workflows/linux-check.yml:176`). `expect_used` is not on.
 - **Panics unwind, on purpose.** `panic = "abort"` was weighed and refused: "today a panic inside one
-  command fails that command and leaves the window standing" (VERIFIED `Cargo.toml:335-337`). A
+  command fails that command and leaves the window standing" (VERIFIED `Cargo.toml:386-388`). A
   panic is written to `panic.log` by a hook that never touches the logger
-  (`app_shell/app_log.rs:84-96`).
+  (`app_shell/app_log.rs:90-102`).
 
 ## 2. Three kinds, never one form
 
@@ -85,7 +85,7 @@ Ok(Outcome::Unsettled(Unsettled::sent_not_answered(turn)))
 ```
 
 *Why.* (a) One failure form for both: every caller's failure branch reads an unknown as a "no" and
-repeats the act; this is today's fault at `acp/session.rs:201-203`. (b) An error for "cannot tell"
+repeats the act; this is today's fault at `acp/session.rs:216-218`. (b) An error for "cannot tell"
 in facts: one silent source would hide every other field of a row. (c) Chosen: two forms with two
 meanings; invariant I4 in the reply type itself.
 *Held by.* The type: `Outcome` has three values, and the reply to a query or a fetch has neither
@@ -225,7 +225,7 @@ agent-program, provider, network, disk, keychain, os), and that every `not-allow
 detail `needs`.
 
 **Outside text.** One line of what a program wrote to its error output, squeezed as
-`coded_error.rs:18-20` does today, at most 512 bytes. It exists only for the failure class
+`coded_error.rs:19-21` does today, at most 512 bytes. It exists only for the failure class
 `outside`, is sent only to the page for its technical fold (`outsideText`), and is **never** written
 to a log, never put in a sentence and never given to an agent. It is the person's own data on the
 person's own screen.
@@ -335,7 +335,7 @@ crate.
   that recovers from poison, because their data is valid after any interrupted write. A bare `Mutex`
   in a service crate is refused.
 
-*Why not `abort`.* It saves 1.7 MB and "takes the whole app down" for one bug (`Cargo.toml:335-337`).
+*Why not `abort`.* It saves 1.7 MB and "takes the whole app down" for one bug (`Cargo.toml:386-388`).
 *Why not catch at every call.* Each extra catch is a place that can swallow a defect; four named
 edges can each be tested with one planted panic (styles S6: a restart guard restarts by a declared rule and gives up upward past a bound).
 
@@ -465,7 +465,7 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 - A family's errors become the reply object in the slice that moves its page callers to generated
   types. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.
-- The table that guesses a code from OS text (`failure-code.ts:88-96`) may not grow, and is deleted
+- The table that guesses a code from OS text (`failure-code.ts:133-141`) may not grow, and is deleted
   with the last legacy command. The page's sentences are already one `failures` catalogue.
 - The 110 English sentences returned as errors are a ratchet that only falls.
 

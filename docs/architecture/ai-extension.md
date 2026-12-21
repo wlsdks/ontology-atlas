@@ -127,7 +127,7 @@ present implements `Answers<Q>`. An operation registered against the wrong domai
 ### 1.2 An act, whole
 
 The example is an act a written exception specifies and nobody has built: end one dev server
-(`surface-exceptions-workshop.md:88`). The trait and the door's steps are decided in
+(`surface-exceptions-workshop.md:89`). The trait and the door's steps are decided in
 [acts.md](acts.md); this is the part an author writes.
 
 ```rust
@@ -190,7 +190,7 @@ worlds as stubs that fail until they are filled in, so an act with no way to tel
 (inside the app, or a program's process key), and the door writes it to the log.
 
 Today one section of the exception files carries a slug marker (`hosted-agent-terminal`,
-`surface-exceptions-workshop.md:98`). The slice that first declares an operation under another
+`surface-exceptions-workshop.md:99`). The slice that first declares an operation under another
 exception adds that section's marker; test T10 holds the two together.
 
 ---
@@ -230,7 +230,7 @@ that was missed.
   not forced, so a missing one is found at run time (VERIFIED `mcp-server/src/tools.rs:87-102`).
 - Against B. It serves one caller. Record `4ad7e639` named "a second caller appears" as what would
   overturn it, and two exist: the API runner already reads the tool server's JSON files with a parser of
-  its own (VERIFIED `src-tauri/src/vault_agent_tools.rs:38-39,80-117`), and a run is a third. B also
+  its own (VERIFIED `src-tauri/src/vault_agent_tools.rs:38-39,80-116`), and a run is a third. B also
   keeps the one handler list, which changed in 189 commits in 30 days (N1).
 - Against C. It is a second schema language beside Rust types. The core spec rejected that for an RPC
   framework (core spec 5.11, "Rejected"), and two files in two languages per operation is one more
@@ -281,14 +281,14 @@ command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
 
 - Against A. Of the three acts today, one has an offer, a log line and an undo, one removes a
   worktree with force and has no log, and one checks only a session id (audit finding 2; VERIFIED
-  `work_status/cleanup.rs:47,49`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:813-819`). The
+  `work_status/cleanup.rs:51,53`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:813-819`). The
   shared signal helper checks a bare process id (VERIFIED `child_process/signal.rs:19-44`).
 - Against B. The core spec tried it and found that "a handler that declares 'reads Atlas state' and
   starts a program compiles", and that labels typed by hand go stale (core spec 5.9 and 12).
 - Against C. 293 lists to keep, and a new caller kind means editing every one.
 - For D. The repository already holds this kind of rule with tests that can fail: a family crate may
-  not name `std::fs` or `std::process::Command` (VERIFIED `family_boundary.rs:578-720`), and a tool
-  server write that goes around its permit is refused (VERIFIED `family_boundary.rs:824-900`).
+  not name `std::fs` or `std::process::Command` (VERIFIED `family_boundary.rs:578-731`), and a tool
+  server write that goes around its permit is refused (VERIFIED `family_boundary.rs:835-911`).
   The class an act names is the ports it gets (section 1.2), so the catalogue cannot disagree with the code.
 
 **Would make us switch.** An authority class whose effect cannot be put behind a port.
@@ -316,8 +316,9 @@ command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
   `WriteTool` list, the page's policy table, the walk's inventory) are generated from the tool's line
   or deleted, and the query dispatch becomes a match over a generated closed list, so a missing arm no
   longer compiles.
-- `schemars` 1.2.1 is already in the lock file (`Cargo.lock:5161`). It is used only by the generator
-  test, behind the optional feature that already hides `ts-rs`. The shipped app links neither: it
+- `schemars` 1.2.1 is a new dependency: the lock file holds only 0.8.22, pulled in by another crate
+  (`src-tauri/Cargo.lock:5241-5242`), and the pull request that adds 1.2.1 explains it. It is used
+  only by the generator test, behind the optional feature that already hides `ts-rs`. The shipped app links neither: it
   embeds the committed JSON.
 
 **Would make us switch.** A tool that must be both a vault tool for outside agents and an app
@@ -340,8 +341,8 @@ finding them all.
 - Against A. No enum is shared. One product is spelled `claude-acp`, `claude-code`, `claudeCode`,
   `claude-mcp-client` and `claude-user`. About 15 lists in Rust and 14 in TypeScript name agents; eight
   pairs restate one list on both sides; six lists have no test that catches drift (trace, VERIFIED
-  sample: `acp/registry.rs:74`; `acp/isolation.rs:30-45`; `acp/doctor.rs:81,86`;
-  `work_status/agent_processes.rs:29-32`; `harness_scopes/paths.rs:35-38`).
+  sample: `acp/registry.rs:74`; `acp/isolation.rs:33-48`; `acp/doctor.rs:81,86`;
+  `work_status/agent_processes.rs:31-34`; `harness_scopes/paths.rs:35-38`).
 - Against B. An enum removes the spellings and keeps the lists: every `match` on it is still a place
   to edit.
 - Against D. An adapter decides how a program is started and which of its files are read. A data file
@@ -379,8 +380,8 @@ at all, it is the API runner with a model provider (section 2.6).
 | **B. One trait implementation per provider** | + | 0 | 0 | + | 0 |
 | **C. A dialect is a module with goldens; a provider is data that names its dialect; the lists are generated from it** (chosen; its shape below) | ++ | 0 | + | ++ | ++ |
 
-**Evidence.** Twelve lists name providers (trace, VERIFIED sample: `secrets.rs:17`;
-`llm/agent_turn/protocol.rs:15-20`; `src/shared/lib/llm-connection/tauri-secrets.ts:15,22`). Nothing
+**Evidence.** Twelve lists name providers (trace, VERIFIED sample: `secrets.rs:23`;
+`llm/agent_turn/protocol.rs:15-20`; `src/shared/lib/llm-connection/tauri-secrets.ts:16,23`). Nothing
 ties the keychain's allow-list to the provider enum; a mismatch would show only at run time. There are
 three request shapes today, and a provider that speaks an existing one differs only in data: host, key
 slot, default model, how a rejected key looks. B would repeat the same body builder for each.
@@ -398,7 +399,7 @@ So a provider is one variant of `Provider` and its row, in one file; the keychai
 page's lists and the icons are generated from `Provider::row`. It is also the shape of today's enum
 (`llm/agent_turn/protocol.rs:15-20`), so the migration adds rows to what exists.
 
-A provider is cheap to add. It is not thereby decided: `secrets.rs:15-16` records that a
+A provider is cheap to add. It is not thereby decided: `secrets.rs:21-22` records that a
 fourth named vendor needs evidence of demand, and that stays a decision.
 
 **Would make us switch.** A provider whose request cannot be described as a dialect plus data.
@@ -448,7 +449,7 @@ instructions have no room to describe it.
   and are used daily (`doc:new`, `record:new`, `brief:new`).
 - The repository already treats "generate, then compare" as the right shape for a fact about code
   (`documentation.md`, "What CI may check about prose"), and its best architecture test already tells
-  the reader what to do (VERIFIED `family_boundary.rs:1005-1051`).
+  the reader what to do (VERIFIED `family_boundary.rs:1016-1062`).
 - Local checks answer fast: a passing push takes 14 s at the median (M6). So a wrong addition can be
   told quickly, if the check knows what is wrong.
 
@@ -580,8 +581,8 @@ architecture does not remove it and should not.
 |---|---|---|
 | Rust | the reader (`work_status/load.rs` and two helpers); a `mod` line and two commands (`work_status/mod.rs:19,257-290`); two names in the handler list (`lib.rs:672-673`) | `operations/<name>.rs`; its test file; one line in `operations.rs` |
 | Page types | copied by hand (`tauri-work-status.ts:352-453`) | generated |
-| How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,54`) | the fact-sheet store refetches on the topic's signal; no timer |
-| Join | in the page (`WorkStatusPage.tsx:158-165,176-177`) | in Rust, by its fact owner |
+| How it is fetched | a hook with its own 5-second timer (`use-worktree-load.ts:9,71`) | the fact-sheet store refetches on the topic's signal; no timer |
+| Join | in the page (`WorkStatusPage.tsx:126-165`, where the board's input joins the separate reads) | in Rust, by its fact owner |
 | Fake | by hand, required (`work-status-bridge.ts:287-298`) | typed helper; the compiler checks the reply |
 | For agents | not available | available: any playbook may name it |
 | Policy | exception text, feature document, record | the same, only when it reads a new source |
@@ -595,7 +596,7 @@ test ([facts.md](facts.md)), and the policy row applies.
 
 | | Today (traced on one-press cleanup) | Target |
 |---|---|---|
-| Rust | commands, a plan store with its own mutex and expiry, a private log writer, undo, Windows stubs (`work_status/cleanup.rs:47,49,100-110,173-344`, and three files beside it); four names in the handler list | `operations/<name>.rs` with `offer`, `perform`, `settled`; its test file; one line in `operations.rs` |
+| Rust | commands, a plan store with its own mutex and expiry, a private log writer, undo, Windows stubs (`work_status/cleanup.rs:51,53,103-113,177-348`, and three files beside it); four names in the handler list | `operations/<name>.rs` with `offer`, `perform`, `settled`; its test file; one line in `operations.rs` |
 | Offer, verify, log, receipt | written again in each act; two of three acts lack them | the door's, once |
 | Authority | not stated | one row in the authority table, printed by the failing test |
 | Page | bridge, run model, dialog (`tauri-cleanup.ts:60-87`; `cleanup-run.ts`; `CleanupDialog.tsx`) | generated types; one shared offer dialog draws any act's targets |
@@ -615,7 +616,7 @@ mandate names it.
 |---|---|---|
 | Declare it | a hand-written JSON line; up to three set entries; an enum variant and its name; counts in at least four places | 5.1 or 5.2 |
 | Dispatch it | a `mod` line and a match arm, not forced for a query (`mcp-server/src/tools.rs:18-54,87-102`) | the dispatcher |
-| Offer it to the API runner | an allow-list entry, a pinned count, a page table (`vault_agent_tools.rs:42`; `tests.rs:172`; `write-touched-paths.ts:27-45`) | one name in the playbook or tool set |
+| Offer it to the API runner | an allow-list entry, a pinned count, a page table (`vault_agent_tools.rs:42`; `tests.rs:193`; `write-touched-paths.ts:27-45`) | one name in the playbook or tool set |
 | Offer it to protocol agents | a policy table and two more page files (`atlas-tool-policy.ts:2-21`; `standing-approval.ts:14-28`; `permission-request.ts:64`) | the same one name; the judge is in Rust (I8) |
 | **By hand** | **11 files for a query, 15 for an act, then up to 7 more** | section 5.8 |
 | **Ideas to learn** | about 14 | section 5.8 |
@@ -628,7 +629,7 @@ public contract.
 
 | | Today | Target |
 |---|---|---|
-| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:29`, `agent_sessions`, `connectors.rs:61-120`, `harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
+| Rust | about 17 files: the lists and `match` arms in `acp/` (registry, isolation, doctor, install, detection, launch, runtime), `work_status/agent_processes.rs:31`, `agent_sessions`, `connectors.rs:65-124`, `harness_scopes/paths.rs:35`, the read scope | `programs/<id>.rs` in `agent-programs`; its test file with a hook-entry golden; one list line |
 | Page | about 18 files: copies of those lists, display names, config writers | generated list; no hand edit |
 | Wording | labels in four locales | none: a program's name is a proper noun the adapter carries |
 | Proof it works | six lists have no drift test | one suite run against every adapter with the stand-in agent |
@@ -643,7 +644,7 @@ public contract.
 | Rust | the keychain list, the verify call, the chat route, the enum, the body builder and parser, the audit word, goldens, a host fixture (about 13 files) | one variant and its row, in one file; two golden files. A new request shape adds one dialect module |
 | Page | five lists and an icon map (about 9 files) | generated |
 | What leaves the computer | a host added by hand to `outbound-paths.ts:46` | the same line, by hand, on purpose (section 5.8); the inventory test fails when a provider's host has none |
-| Policy | a named fourth vendor needs evidence of demand (`secrets.rs:15-16`) | the same |
+| Policy | a named fourth vendor needs evidence of demand (`secrets.rs:21-22`) | the same |
 | **By hand** | **about 22 files and four locale sets** | section 5.8 |
 | **Ideas to learn** | about 6 | section 5.8 |
 
@@ -685,7 +686,7 @@ addition from the scaffold and the failing tests alone. Budget Q24 is stated aga
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `pnpm playbook:check` |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
 | an agent program | 2 new files, 1 line | it speaks the protocol with no quirk and keeps no session files | session files: a parser. Goldens recorded from the real program. Until ratchet R12 is zero, the old lists as well. Typically 4 to 6 files | 9 | 1 file | the adapter suite |
-| a model provider | 1 variant with its row, 2 golden files, 1 outbound line | it speaks an existing dialect with its sign-in | a new dialect: its module, request and stream forms, sign-in and suite: 3 to 5 files. The next provider is of this kind (`secrets.rs:15-16`) | 3 for a row; 7 for a dialect | the provider lists | the provider suite |
+| a model provider | 1 variant with its row, 2 golden files, 1 outbound line | it speaks an existing dialect with its sign-in | a new dialect: its module, request and stream forms, sign-in and suite: 3 to 5 files. The next provider is of this kind (`secrets.rs:21-22`) | 3 for a row; 7 for a dialect | the provider lists | the provider suite |
 | a playbook | 1 Markdown file | always | none | 1 | none | `pnpm playbook:check` |
 | a screen | about 11 files, all written by `pnpm screen:new` | always | none | 4 | none | `pnpm typecheck`, then its spec |
 

@@ -31,13 +31,13 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 | Fault | Evidence |
 |---|---|
-| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:111`, `app_shell/deep_link.rs:16`, `harness_improve/contract.rs:14`, `library/dropped.rs:19`, `vault/index.rs:140`, `vault/vectors.rs:30`, and `vault-changed` at `vault/watch.rs:284` |
+| There is no stated rule for what travels. Seven event names and eleven kinds of channel were each added by one feature | N20. VERIFIED: the names are constants at `acp/runtime.rs:114`, `app_shell/deep_link.rs:20`, `harness_improve/contract.rs:14`, `library/dropped.rs:19`, `vault/index.rs:140`, `vault/vectors.rs:30`, and `vault-changed` at `vault/watch.rs:284` |
 | Facts are pulled by page timers instead of announced | N6, N17 |
 | A stream to the page has no bound. A message over 8,192 bytes waits in a map with no size limit until the page fetches it, and `send` does not wait | VERIFIED `tauri-2.11.6/src/ipc/channel.rs:37,48,71,326` (the same code at `tauri-2.13.1`: `:36,47,87,458`) |
-| A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:560-596` (the send is `:582`); N21 |
-| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:201-203` answers `write-timeout`; the writer skips only a line it has not started (`:59`) and may be inside `write_all` for this one (`:62-66`) |
+| A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:595-631` (the send is `:617`); N21 |
+| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` answers `write-timeout`; the writer skips only a line it has not started (`:63`) and may be inside `write_all` for this one (`:66-70`) |
 | Three logs of acts with three shapes | N12 |
-| A conversation's open card exists only in the page, so a reload loses the edge | VERIFIED `src/features/agent-attention/model/chat-waits.ts:12-16` ("A conversation's session lives inside its screen") |
+| A conversation's open card exists only in the page, so a reload loses the edge | VERIFIED `src/features/agent-attention/model/chat-waits.ts:13-17` ("A conversation's session lives inside its screen") |
 
 What is right today and is kept: a write names the version it was shown (`expected_mtime`,
 `patch_concept(expected_revision)`); cleanup's log writes one line before an act and one after
@@ -194,7 +194,7 @@ Nothing in Atlas waits without a bound for a slower party.
 | the hub, per subscriber | one slot per topic; one frame on its way | newer revisions replace older ones |
 | a stream to the page | Q27 unacknowledged | the stream stops; on catch-up it resumes from the last acknowledged position, or from a snapshot when the owner no longer holds it |
 | a keeper's buffer | Q18 | the keeper stops reading the agent; the agent waits |
-| the queue to an agent's input | 16 lines today (VERIFIED `acp/session.rs:26`) | the act is refused with `busy`; a line already being written when its deadline passes is `Unsettled`, never "failed" |
+| the queue to an agent's input | 16 lines today (VERIFIED `acp/session.rs:30`) | the act is refused with `busy`; a line already being written when its deadline passes is `Unsettled`, never "failed" |
 | the act log's writer | Q10 | the door refuses with `busy` |
 | the blocking pool | a fixed number of workers and a fixed queue ([concurrency.md](concurrency.md)) | a fetch is refused with `busy`; a lane's read is skipped |
 | Git processes | Q4 | dirty worktrees wait as a set, so a worktree is listed once however long it waits |
@@ -313,7 +313,7 @@ when any of them is slow, restarts or misses a message.
   bound (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:48,71`) and carries lines of up to 16 MiB (N21).
 - D is what the repository already chose where it had to be right: the watcher's `reset`
   (`surfaces.md`), the tail's `skipped` (`tail.rs:32-34`), "an ask finding it held answers `None`"
-  (`agent_sessions.rs:111-113`), and the core spec's principles 4, 5 and 9.
+  (`agent_sessions.rs:131-133`), and the core spec's principles 4, 5 and 9.
 - SOURCE runtime S14: a window subscribes to the smallest part it needs and writers mark which
   ids changed, held at scale by a ratchet. Atlas's page today asks again on timers whether or not
   anything changed (N17); a revision per topic lets it ask only for its part. SOURCE runtime S10 and S24: a coordinator that ends its turn and is
@@ -372,7 +372,7 @@ tells a lie.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`work_status/activity.rs:37,101,122`) | − | ++ | − | − each author chooses |
+| **A. Keep today's**: 31 unbounded channels (N10), one global flag, a transport map with no bound | −− memory grows with a stuck page; one stuck read blocks a kind of read for the app's life (`work_status/activity.rs:47,137,170`) | − | ++ | − | − each author chooses |
 | **B. Bounded, and the sender waits** | − one slow actor stalls its senders, and a cycle of two is a deadlock | + | 0 | 0 | 0 |
 | **C. Bounded, and the oldest is dropped silently** | −− a dropped edge is a wrong status with no trace | + | 0 | − nothing to assert | + |
 | **D. Bounded, with one of three declared rules: coalesce, gap, refuse** (chosen) | ++ a drop is visible as unknown; an act is never queued behind a stall | + | 0 the constructor replaces channel calls as code moves (R8) | ++ fill each inbox in a test and assert its rule | ++ the rule is an argument the author cannot leave out |
