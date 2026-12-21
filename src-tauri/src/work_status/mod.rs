@@ -16,6 +16,7 @@ mod command_line;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
+mod known;
 mod load;
 mod worktrees;
 
@@ -26,6 +27,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
+use known::Reading;
 use worktrees::WorktreeRow;
 
 #[derive(Debug, Serialize)]
@@ -42,6 +44,9 @@ pub struct WorkStatusSnapshot {
     host: Option<String>,
     /// The branch merged rows are measured against.
     base_branch: Option<String>,
+    /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
+    /// in which case an empty list does not mean no agent works there.
+    agent_processes_read: Reading,
     worktrees: Vec<WorktreeRow>,
 }
 
@@ -53,6 +58,7 @@ impl WorkStatusSnapshot {
             repository: String::new(),
             host: None,
             base_branch: None,
+            agent_processes_read: Reading::Known,
             worktrees: vec![],
         }
     }
@@ -98,6 +104,7 @@ pub fn work_status_read(
                 repository: read.repository,
                 host: read.host,
                 base_branch: read.base_branch,
+                agent_processes_read: processes.reading(),
                 worktrees: read.rows,
             },
             Err(status) => WorkStatusSnapshot::unavailable(status),
@@ -254,14 +261,16 @@ pub fn work_status_set_file_pulse(on: bool) {
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
 /// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
-/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while switched off, while a sample runs, and on every platform but macOS.
+/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while
+/// switched off and while a sample runs; where this system has no load source, an unknown answer
+/// with its reason.
 #[tauri::command(async)]
 pub fn work_status_load(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     session_pids: Option<Vec<u32>>,
     step_starts_ms: Option<HashMap<u32, i64>>,
-) -> Option<load::LoadRead> {
+) -> Option<load::LoadAnswer> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let acp_pids = acp_pids(&sessions);
@@ -284,4 +293,19 @@ pub fn work_status_set_load(on: bool) {
     crate::blocking::in_place(|| {
         load::set_reading(on);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_says_whether_the_agent_processes_were_read() {
+        let sent =
+            serde_json::to_value(WorkStatusSnapshot::unavailable("ungranted")).expect("serializes");
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "known" })
+        );
+    }
 }

@@ -323,6 +323,7 @@ export function WorkStatusPage() {
           hold={hold}
           repo={snapshot?.repository ?? folder}
           reading={snapshot === null || sessionList.status === 'pending'}
+          noProcessSource={snapshot?.agentProcessesRead.kind === 'unknown'}
         />
         <ComputerPanel
           status={load.status}
