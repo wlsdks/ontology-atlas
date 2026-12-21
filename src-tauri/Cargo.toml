@@ -311,11 +311,12 @@ candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] 
 # Credential Manager under the target name `{account}.{service}` (the default delimiters), where
 # the keys earlier releases saved must stay found. No `search`: the app looks keys up by name.
 windows-native-keyring-store = { version = "1.1", default-features = false }
-# Already in the resolved graph (0.61.2, through tokio, tauri and others): no new crate. The audit
-# log needs `LockFileEx`, `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std
-# does not expose, to hold the same before-send guarantee on Windows as `openat` does on Unix.
+# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the three
+# workspace crates that name it share it. The audit log needs `LockFileEx`,
+# `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std does not expose, to hold
+# the same before-send guarantee on Windows as `openat` does on Unix.
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
 # The Secret Service: no per-app access (the key box says so); an item another program wrote with
 # the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as

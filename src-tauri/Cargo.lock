@@ -875,7 +875,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -3882,7 +3882,7 @@ dependencies = [
  "vault-validation",
  "wiki-pages",
  "windows-native-keyring-store",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "workaround-count",
  "worktree-conflicts",
  "zbus-secret-service-keyring-store",
@@ -4473,7 +4473,7 @@ dependencies = [
  "base64 0.23.1",
  "icu_normalizer",
  "memchr",
- "miniz_oxide 0.8.9",
+ "miniz_oxide 0.9.1",
  "proptest",
  "quick-xml 0.41.0",
  "serde",
@@ -6581,12 +6581,12 @@ dependencies = [
  "confined-files",
  "icu_normalizer",
  "libc",
- "miniz_oxide 0.8.9",
+ "miniz_oxide 0.9.1",
  "rusqlite",
  "sha2",
  "tempfile",
  "vault-index",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

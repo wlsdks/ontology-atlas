@@ -37,10 +37,10 @@ thiserror = "2"
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [target.'cfg(windows)'.dependencies]
-# A sidecar file's identity, link count and change time from its open handle; the app already links
-# 0.61 (vault-index reads the same facts for its stamps), and a caret requirement unifies with it.
+# A sidecar file's identity, link count and change time from its open handle; the same release the
+# app and vault-index (which reads the same facts for its stamps) name, so it adds no crate.
 # `Win32_System_IO` names the range `LockFileEx` locks; the app already enables it.
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 [features]
 # Pause points a test parks a racing edit at (`before_commit`, `before_entry`,

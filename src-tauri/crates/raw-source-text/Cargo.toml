@@ -16,9 +16,9 @@ doctest = false
 
 [dependencies]
 answer-format = { path = "../answer-format" }
-# A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links 0.8 (png, through tray-icon);
-# a caret requirement unifies with it, so it adds no crate. MIT or Zlib or Apache-2.0.
-miniz_oxide = "0.8.9"
+# A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links 0.9 (flate2, through png); a
+# caret requirement unifies with it, so it adds no crate. MIT or Zlib or Apache-2.0.
+miniz_oxide = "0.9.1"
 # The XML parts of a DOCX or XLSX, read with namespaces resolved, so `<x:row>` is a row whatever the
 # prefix. Its one dependency is memchr. MIT. It stays on 0.41 beside the 0.42 that plist (through
 # tauri) links: measured 2026-12-21, 0.42 reads an ordinary 60 MiB part in 161 ms against 128 and
