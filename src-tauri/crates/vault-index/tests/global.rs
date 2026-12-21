@@ -220,3 +220,60 @@ fn delete_and_sweep_touch_only_the_indexes_own_folders() {
     );
     std::fs::remove_dir_all(&extra_dir).unwrap();
 }
+
+/// Another build's folder under the indexes' root, as it keeps one: its stamp, opened `days_ago`,
+/// and one vault's index folder.
+fn another_builds_folder(format: &str, days_ago: u64) -> std::path::PathBuf {
+    let top =
+        std::path::PathBuf::from(std::env::var_os(vault_index::INDEX_DIR_OVERRIDE_ENV).unwrap());
+    let folder = top.join(format);
+    let vault = folder.join("0123456789abcdef");
+    std::fs::create_dir_all(&vault).unwrap();
+    std::fs::write(
+        vault.join("vault-index.marker"),
+        "vault-index: rebuildable search index; safe to delete\n",
+    )
+    .unwrap();
+    std::fs::write(vault.join("search.sqlite"), "another build's index").unwrap();
+    let stamp = folder.join("last-opened");
+    std::fs::write(&stamp, "").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&stamp)
+        .unwrap()
+        .set_modified(
+            std::time::SystemTime::now() - std::time::Duration::from_secs(days_ago * 24 * 60 * 60),
+        )
+        .unwrap();
+    folder
+}
+
+#[test]
+fn another_builds_indexes_go_once_no_build_opened_them_for_thirty_days() {
+    let _alone = ALONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let vault = TempVault::new("other-formats");
+    write_corpus(&vault.root, 10, 47);
+    sync_all(&vault, Check::IfInterrupted);
+    let recent = another_builds_folder("2", 29);
+    let stale = another_builds_folder("3", 31);
+    let foreign = another_builds_folder("4", 31);
+    std::fs::write(foreign.join("notes.txt"), "a person's file").unwrap();
+    vault_index::sweep_orphans().unwrap();
+    assert!(
+        recent
+            .join("0123456789abcdef")
+            .join("search.sqlite")
+            .is_file()
+    );
+    assert!(!stale.exists());
+    assert!(
+        foreign.join("notes.txt").is_file(),
+        "a folder holding a file no build writes stays"
+    );
+    assert!(vault.index_file().is_file(), "this build's own index stays");
+    for folder in [recent, foreign] {
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}
