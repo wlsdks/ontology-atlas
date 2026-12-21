@@ -488,8 +488,11 @@ fn changed_pass<'a>(conn: &Connection, root: &Path, paths: &'a [String]) -> Resu
             })?;
         match stamp {
             Some(stamp) => {
-                created += usize::from(row.is_none());
+                // A new note past the size cap is not listed and gets no row, so it adds none.
+                let is_new = row.is_none();
+                let listed_before = plan.listed;
                 plan.file(path, stamp, row);
+                created += usize::from(is_new && plan.listed > listed_before);
             }
             None => plan.removed.extend(row.map(|row| row.id)),
         }
