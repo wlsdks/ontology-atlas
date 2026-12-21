@@ -1,3 +1,4 @@
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCopy, type FailureLookup, type FailureReading } from '@/shared/lib/failures/failure-code';
 import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
@@ -35,9 +36,13 @@ export function providerDetailOf(noticeText: string, sentence: string): string |
 /**
  * A turn that failed on a code the `failures` catalogue knows (`agent-turn-running`,
  * `request-too-large`) says that sentence in the hint's place; any other keeps the card's own.
+ * Only a real code counts: a model service's own words that happen to match an OS signature
+ * (`open /Users/me/x.gguf: no such file or directory`) are not Atlas's file failure.
  */
 export function knownTurnFailure(code: TurnErrorCode, detail: string | null, lookup: FailureLookup): FailureReading | null {
   if (code !== 'failed' || detail === null) return null;
+  const sent = parseNativeError(detail).code;
+  if (sent === null) return null;
   const read = failureCopy(detail, '', lookup);
-  return read.code === null ? null : read;
+  return read.code === sent ? read : null;
 }

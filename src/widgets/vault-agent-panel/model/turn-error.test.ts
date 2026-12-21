@@ -41,4 +41,12 @@ describe('knownTurnFailure', () => {
     expect(knownTurnFailure('failed', null, lookup)).toBeNull();
     expect(knownTurnFailure('timed-out', 'request-too-large: 262144', lookup)).toBeNull();
   });
+
+  it.each([
+    'open /Users/me/models/x.gguf: no such file or directory',
+    'Permission denied (os error 13) reading /Users/me/models',
+  ])('leaves a model service\'s own words that look like an OS failure to the card: %s', (detail) => {
+    const lookup = (code: string) => (en as Record<string, string>)[code];
+    expect(knownTurnFailure('failed', detail, lookup)).toBeNull();
+  });
 });
