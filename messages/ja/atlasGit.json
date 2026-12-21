@@ -111,7 +111,7 @@
   "bearingBelongsTo": "所属先",
   "bearingContains": "含むもの",
   "bearingDependsOn": "依存先",
-  "bearingUsedBy": "利用元",
+  "bearingUsedBy": "依存元",
   "dockSendBranch": "originにプッシュ",
   "dockDetached": "コミット{commit}には、プッシュ元となるブランチがありません。プッシュするには、ターミナルでブランチに切り替えてください（git switch）。",
   "messageLabel": "コミットの件名",

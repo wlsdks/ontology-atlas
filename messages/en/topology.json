@@ -266,7 +266,7 @@
     "elementsShort": "elems",
     "domainCountTitle": "A domain inside another domain counts in both, so badge sums can exceed the total census.",
     "subtotalTitle": "Full subtree",
-    "freshTitle": "Recently updated",
+    "freshTitle": "Recently changed",
     "emptyHint": "No concepts match",
     "segmentAll": "All",
     "segmentRecent": "Last {days}d · {count}",
