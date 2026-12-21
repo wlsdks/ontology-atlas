@@ -260,7 +260,30 @@ fn another_builds_indexes_go_once_no_build_opened_them_for_thirty_days() {
     let stale = another_builds_folder("3", 31);
     let foreign = another_builds_folder("4", 31);
     std::fs::write(foreign.join("notes.txt"), "a person's file").unwrap();
+    let mixed = another_builds_folder("5", 31);
+    let persons = mixed.join("0123456789abcdef").join("kept.md");
+    std::fs::write(&persons, "a person's file in a marked folder").unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let linked_target = elsewhere.path().join("0123456789abcdef");
+    std::fs::create_dir_all(&linked_target).unwrap();
+    std::fs::write(
+        linked_target.join("vault-index.marker"),
+        "vault-index: rebuildable search index; safe to delete\n",
+    )
+    .unwrap();
+    std::fs::write(linked_target.join("search.sqlite"), "outside the cache").unwrap();
+    let top = stale.parent().unwrap().to_path_buf();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(elsewhere.path(), top.join("6")).unwrap();
     vault_index::sweep_orphans().unwrap();
+    assert!(
+        persons.is_file(),
+        "a key folder holding a person's file stays"
+    );
+    assert!(
+        linked_target.join("search.sqlite").is_file(),
+        "a linked format folder is never followed"
+    );
     assert!(
         recent
             .join("0123456789abcdef")
@@ -273,7 +296,52 @@ fn another_builds_indexes_go_once_no_build_opened_them_for_thirty_days() {
         "a folder holding a file no build writes stays"
     );
     assert!(vault.index_file().is_file(), "this build's own index stays");
-    for folder in [recent, foreign] {
+    for folder in [recent, foreign, mixed] {
         std::fs::remove_dir_all(folder).unwrap();
     }
+    let _ = std::fs::remove_file(top.join("6"));
+}
+
+#[test]
+fn delete_removes_a_vaults_index_from_every_build_and_the_shared_path() {
+    let _alone = ALONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let vault = TempVault::new("delete-every-copy");
+    write_corpus(&vault.root, 10, 53);
+    sync_all(&vault, Check::IfInterrupted);
+    let own = index_dir(&vault.root).unwrap();
+    let key = own.file_name().unwrap().to_owned();
+    let top = own.parent().unwrap().parent().unwrap().to_path_buf();
+    let copy_at = |parent: std::path::PathBuf| {
+        let copy = parent.join(&key);
+        std::fs::create_dir_all(&copy).unwrap();
+        std::fs::write(
+            copy.join("vault-index.marker"),
+            "vault-index: rebuildable search index; safe to delete\n",
+        )
+        .unwrap();
+        std::fs::write(copy.join("search.sqlite"), "the notes' words").unwrap();
+        copy
+    };
+    let another_build = copy_at(top.join("2"));
+    let shared = copy_at(top.clone());
+    let own_bytes: u64 = std::fs::read_dir(&own)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.metadata().unwrap().len())
+        .sum();
+    assert!(vault_index::stored_bytes(Some(&vault.root)).unwrap() > own_bytes);
+
+    delete(Some(&vault.root)).unwrap();
+    for copy in [&own, &another_build, &shared] {
+        assert!(!copy.exists(), "{}", copy.display());
+    }
+    assert_eq!(vault_index::stored_bytes(Some(&vault.root)).unwrap(), 0);
+
+    let other_vault = another_builds_folder("3", 1);
+    delete(None).unwrap();
+    assert!(!other_vault.exists());
+    assert_eq!(vault_index::stored_vaults().unwrap(), 0);
+    let _ = std::fs::remove_dir_all(top.join("2"));
 }

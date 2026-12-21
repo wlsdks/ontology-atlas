@@ -13,16 +13,14 @@ const INDEXES_FOLDER: &str = "vault-index";
 /// can point its Delete at another folder.
 pub const INDEX_DIR_OVERRIDE_ENV: &str = "OATLAS_INDEX_DIR";
 pub(crate) const VAULT_KEY_HEX_CHARS: usize = 16;
-/// Names this build's folder under the indexes' top folder. It rises with any store's version, so
-/// two builds whose files differ never share a folder.
-pub(crate) const INDEX_FORMAT: u32 = 1;
-const _: () = assert!(
-    crate::lifecycle::SCHEMA_VERSION == 1001
-        && crate::rows::ROWS.version == 1
-        && crate::vectors::VECTORS.version == 2
-        && crate::passage::PASSAGE_VERSION == 4,
-    "a store's version changed: raise INDEX_FORMAT and the versions named here"
-);
+/// Names this build's folder under the indexes' top folder: the sum of every store's version. Each
+/// version only rises, so the sum rises with any of them and two builds whose files differ never
+/// share a folder.
+pub(crate) const INDEX_FORMAT: u32 = (crate::lifecycle::SCHEMA_VERSION
+    + crate::rows::ROWS.version
+    + crate::vectors::VECTORS.version)
+    .cast_unsigned()
+    + crate::passage::PASSAGE_VERSION;
 
 pub const fn index_dir_override_honoured() -> bool {
     cfg!(any(debug_assertions, feature = "index-dir-override"))
