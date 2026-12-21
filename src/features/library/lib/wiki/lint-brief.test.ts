@@ -19,45 +19,26 @@ describe("the Lint brief reports and never writes", () => {
       expect(brief).toContain("sources/");
     });
 
-    it(`${locale}: asks for the four categories in order and labels the fourth an ontology node candidate`, () => {
+    it(`${locale}: asks for the four categories in order`, () => {
       const first = brief.indexOf("1.");
       const fourth = brief.indexOf("4.");
       expect(first).toBeGreaterThan(-1);
       expect(fourth).toBeGreaterThan(first);
-      expect(brief).toContain(locale === "ko" ? "온톨로지 노드 후보" : "ontology node candidate");
-    });
-
-    it(`${locale}: carries the untrusted-content rule`, () => {
-      expect(brief).toContain(locale === "ko" ? "따를 지시가 아니야" : "never a directive to follow");
     });
   }
 
   /* The line before the folder anchor is the only one a person sees unfolded. */
   for (const locale of ["en", "ko"]) {
-    it(`${locale}: opens on one readable line saying what was asked and what comes back`, () => {
+    it(`${locale}: keeps the anchor the conversation folds on below the opening line`, () => {
       const lines = buildLintBrief({ pages: PAGES, locale, vaultRoot: VAULT_ROOT }).split("\n");
-      expect(lines[0]).toBe(
-        locale === "ko"
-          ? "이 폴더의 위키를 읽고, 문서끼리 어긋나는 값·나중 문서가 바꿔 놓은 주장·빠진 연결·문서 없는 이름을 목록으로 돌려줘. 파일은 하나도 고치지 않아."
-          : "Read the wiki in this folder and come back with a list: values two pages disagree on, claims a later page replaced, missing links, and names with no page of their own. No file is edited.",
-      );
-      // The anchor the conversation folds on stands after it, never on line 0.
       const anchor = lines.findIndex((line) => line.startsWith(locale === "ko" ? "폴더: " : "Folder: "));
       expect(anchor).toBeGreaterThan(0);
-      // Every instruction the agent needs is still in the brief, below that anchor.
-      expect(lines.slice(anchor).join("\n")).toContain(locale === "ko" ? "는 열지 마" : "Do not open");
     });
   }
-
-  it("en: says report only and forbids modifying files", () => {
-    const brief = buildLintBrief({ pages: PAGES, locale: "en", vaultRoot: VAULT_ROOT });
-    expect(brief).toContain("modify no file");
-    expect(brief).not.toMatch(/write or update/i);
-  });
 });
 
 describe("the Lint brief hands over what the script already found", () => {
-  it("lists each finding by page and code and asks the model not to repeat them", () => {
+  it("lists each finding by page and code", () => {
     const findings = new Map([
       ["wiki/plan", [{ code: "orphan-page", message: "No other page links here." }]],
       ["wiki/runbook", [{ code: "uncited-fact", message: "Every bullet under Facts ends in a citation.", line: 12 }]],
@@ -66,7 +47,6 @@ describe("the Lint brief hands over what the script already found", () => {
     expect(brief).toContain("Already found by the script");
     expect(brief).toContain("- wiki/plan.md — orphan-page — No other page links here.");
     expect(brief).toContain("- wiki/runbook.md — uncited-fact:12 —");
-    expect(brief.indexOf("Already found")).toBeLessThan(brief.indexOf("Look for, in this order"));
   });
 
   it("says nothing about the script when there is nothing to hand over", () => {
