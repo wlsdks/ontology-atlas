@@ -6,6 +6,10 @@ import { BrushCleaning, FolderGit2, RefreshCw } from 'lucide-react';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useWaitsStage } from '@/features/work-run';
+import { useHarnessConflicts } from '@/entities/harness-conflicts';
+import { useHarnessRepository } from '@/features/harness-report';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
@@ -59,6 +63,8 @@ const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text
 const COUNT_CLASS = 'whitespace-nowrap tabular-nums';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
 const NO_WAITS: readonly RunningWait[] = [];
+const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
+const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_WAIT_KEYS: readonly string[] = [];
 
@@ -101,7 +107,7 @@ export function WorkStatusPage() {
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
-  const { snapshot, failed } = useWorkStatus(root, readAttempt);
+  const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
   const rootKnown = root !== null || vault.restoreAttempted;
@@ -113,6 +119,9 @@ export function WorkStatusPage() {
   const visible = usePageVisible();
   const nowMs = useReadClock();
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
+  // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
+  const harnessRepository = useHarnessRepository(native);
+  const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === harnessRepository ? readyRoot : null, readAtMs).count ?? 0;
   const worktrees = useMemo(() => (snapshot?.status === 'ready' ? snapshot.worktrees : []), [snapshot]);
   const worktreeIds = useMemo(() => worktrees.map(worktree => worktree.id), [worktrees]);
 
@@ -321,7 +330,16 @@ export function WorkStatusPage() {
           worktreesOpen={worktreesOpen}
           onToggleWorktrees={() => setWorktreesOpen(open => !open)}
           agentNames={agentNames}
-          cleanup={worktreesOpen || cleanupHidden ? cleanupButton : null}
+          actions={(
+            <>
+              {conflicts > 0 ? (
+                <Link {...DESTINATION_ADDRESS.architecture} search={CONFLICTS_SEARCH} data-testid="work-status-conflicts" className={ALERT_CLASS}>
+                  {t('header.conflicts', { count: conflicts })}
+                </Link>
+              ) : null}
+              {worktreesOpen || cleanupHidden ? cleanupButton : null}
+            </>
+          )}
         />
       </div>
       {cleanupState.phase !== 'idle' ? <CleanupDialog state={cleanupState} actions={CLEANUP_ACTIONS} /> : null}

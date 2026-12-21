@@ -37,15 +37,11 @@
 
     /*
      * Workshop's measure forms (src/shared/ui/measure, src/widgets/workshop-tower). Fine is grey;
-     * amber watches and red acts, each beside a word and a figure. A level is a track with the
-     * agents' share in `-fill` and other programs' in `-rest`; a count draws pips `-pip-size`
-     * square. Words and figures in the act colour use `-act-text`, 8:1 on panel, where the global
-     * danger text measures 5.7:1; fills and dots keep `-act`.
+     * amber watches and red acts, each beside a word and a figure. A count draws pips `-pip-size`
+     * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 8:1 on
+     * panel, where the global danger text measures 5.7:1; fills and dots keep `-act`.
      */
-    --workshop-level-track: var(--color-overlay-2);
     --workshop-level-fill: var(--color-text-tertiary);
-    --workshop-level-rest: #6b6a65;
-    --workshop-level-height: 6px;
     --workshop-pip-size: 5px;
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);

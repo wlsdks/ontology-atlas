@@ -48,8 +48,8 @@ export interface ComputerPanelProps {
   onToggleWorktrees: () => void;
   /** Each agent's name, by key, for a row's holder and a worktree's agent. */
   agentNames: ReadonlyMap<string, string>;
-  /** Clean up merged, at the head of the opened worktree list, or while it runs hidden. */
-  cleanup: ReactNode;
+  /** Beside the worktrees line: the conflicts link, and Clean up merged while the list is open or it runs hidden. */
+  actions: ReactNode;
 }
 
 /**
@@ -135,7 +135,7 @@ function holderOf(row: ComputerRow, names: ReadonlyMap<string, string>, t: Retur
  * every worktree Git lists, in place.
  */
 export const ComputerPanel = memo(function ComputerPanel(props: ComputerPanelProps) {
-  const { status, sample, judgement, cpu, rows, nowMs, figureWidth, worktrees, worktreesOpen, onToggleWorktrees, agentNames, cleanup } = props;
+  const { status, sample, judgement, cpu, rows, nowMs, figureWidth, worktrees, worktreesOpen, onToggleWorktrees, agentNames, actions } = props;
   const t = useTranslations('workStatus');
   const figures = status === 'read' && sample ? computerFiguresOf(sample) : null;
   const over = judgement.verdict === 'over';
@@ -212,7 +212,7 @@ export const ComputerPanel = memo(function ComputerPanel(props: ComputerPanelPro
             </button>
             <span className="truncate text-[color:var(--color-text-tertiary)]">{t('computer.worktreesSummary', { free: worktrees.free, merged: worktrees.merged })}</span>
           </div>
-          <span className="flex justify-end">{cleanup}</span>
+          <span className="flex items-center justify-end gap-4">{actions}</span>
         </div>
       </div>
       {worktreesOpen ? <WorktreeList table={worktrees} nowMs={nowMs} agentNames={agentNames} /> : null}
