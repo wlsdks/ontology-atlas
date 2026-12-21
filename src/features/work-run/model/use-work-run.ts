@@ -21,7 +21,7 @@ export function useFolderWorkRun(folder: string): WorkRun | null {
 }
 
 function holdsSeat(entry: SeatRun, snapshot: WorkRunSnapshot): boolean {
-  if ((entry.kind === 'turn' || entry.kind === 'mapping') && entry.run.phase === 'asking' && snapshot.waitsShown) return false;
+  if (shownElsewhere(entry, snapshot)) return false;
   if (entry.kind === 'turn') return entry.run.card === 'open' && snapshot.turnStage !== entry.run.owner;
   if (entry.kind === 'mapping') return entry.run.card === 'open' && snapshot.mappingStage !== entry.run.folder;
   const { run } = entry;
@@ -30,6 +30,13 @@ function holdsSeat(entry: SeatRun, snapshot: WorkRunSnapshot): boolean {
   return entry.kind === 'check'
     ? snapshot.stageFolder !== entry.run.folder
     : !snapshot.automationsShown && entry.run.folder === snapshot.folder;
+}
+
+/** An asking run whose own request a screen shows and answers: its card steps aside. A run whose key is not known stays. */
+function shownElsewhere(entry: SeatRun, snapshot: WorkRunSnapshot): boolean {
+  if (entry.kind === 'turn') return entry.run.phase === 'asking' && !!entry.run.ask?.waitKey && snapshot.waitsShown.has(entry.run.ask.waitKey);
+  if (entry.kind === 'mapping') return entry.run.phase === 'asking' && !!entry.run.waitKey && snapshot.waitsShown.has(entry.run.waitKey);
+  return false;
 }
 
 const asking = (entry: SeatRun) => (entry.kind === 'turn' || entry.kind === 'mapping') && entry.run.phase === 'asking';
@@ -139,14 +146,17 @@ export function useAutomationsStage(shown: boolean) {
   }, [shown]);
 }
 
-/** Registers Running as the stage of Atlas conversations' requests while its board shows one. */
-export function useWaitsStage(shown: boolean) {
+/** Registers Running as the stage of the requests its board shows, by `chatWaits` key, while it is on screen. */
+export function useWaitsStage(keys: readonly string[]) {
+  const joined = keys.toSorted().join('\n');
   useEffect(() => {
-    if (!shown) return;
-    workRuns.showWaits(true);
-    return () => workRuns.showWaits(false);
-  }, [shown]);
+    if (!joined) return;
+    workRuns.showWaits(new Set(joined.split('\n')));
+    return () => workRuns.showWaits(NO_KEYS);
+  }, [joined]);
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** Ticks once a second while the run is active and stops in the render that ends it. */
 export function useWorkRunElapsed(run: Pick<WorkRun, 'phase' | 'startedAt' | 'endedAt'> | ScheduledRun | Pick<TurnRun, 'phase' | 'startedAt' | 'endedAt'> | null): string | null {

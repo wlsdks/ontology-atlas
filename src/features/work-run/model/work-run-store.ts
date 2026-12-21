@@ -108,8 +108,8 @@ export interface WorkRunSnapshot {
   /** The open folder's meaning stage (the Wiki desk's meaning line) is on screen. */
   meaningStage: boolean;
   turnStage: string | null;
-  /** Running is on screen with an Atlas conversation's request on its board: an asking card stands down for it. */
-  waitsShown: boolean;
+  /** The `chatWaits` keys of the requests Running shows and answers: an asking card for one stands down. */
+  waitsShown: ReadonlySet<string>;
   /** The folder whose map conversation shows the mapping row; that folder's mapping card stands down. */
   mappingStage: string | null;
   /** The agent conversations each mapping run of this launch sent its requests in, oldest first; kept after its card closes. */
@@ -119,9 +119,10 @@ export interface WorkRunSnapshot {
 }
 
 const NO_RUNS: ReadonlyMap<string, SeatRun> = new Map();
+const NO_WAIT_KEYS: ReadonlySet<string> = new Set();
 const EMPTY: WorkRunSnapshot = {
   runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, automationsShown: false, meaningStage: false,
-  turnStage: null, waitsShown: false, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
+  turnStage: null, waitsShown: NO_WAIT_KEYS, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
 };
 
 let snapshot: WorkRunSnapshot = EMPTY;
@@ -475,9 +476,9 @@ export const workRuns = {
   leaveAutomations() {
     publish({ automationsShown: false });
   },
-  /** Running answers the requests on its board in place, so a card asking the same steps aside. */
-  showWaits(shown: boolean) {
-    publish({ waitsShown: shown });
+  /** Running answers the requests on its board in place, so a card asking one of them steps aside. */
+  showWaits(keys: ReadonlySet<string>) {
+    publish({ waitsShown: keys });
   },
 
   /**

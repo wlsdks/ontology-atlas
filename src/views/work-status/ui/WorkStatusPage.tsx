@@ -60,6 +60,7 @@ const COUNT_CLASS = 'whitespace-nowrap tabular-nums';
 const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHide: hideCleanup, onPutBack: putBackRemoved, onClose: closeCleanupDialog };
 const NO_WAITS: readonly RunningWait[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
+const NO_WAIT_KEYS: readonly string[] = [];
 
 const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
   waits.size === 0
@@ -152,7 +153,7 @@ export function WorkStatusPage() {
   const board = useRunningBoard(input, loadMemory.hands, held);
   const agents = useMemo(() => boardAgents(board), [board]);
   // An Atlas request on the board is answered here: the work card asking the same steps aside.
-  useWaitsStage(visible && agents.some(agent => agent.ask?.kind === 'atlas'));
+  useWaitsStage(visible ? agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])) : NO_WAIT_KEYS);
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
   const pidsKey = pids.join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same pids in a new array ask nothing new
