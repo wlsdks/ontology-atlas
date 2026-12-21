@@ -261,10 +261,12 @@ holder of the keeper's lock file (core spec 7.9, "End all agents", kept per keep
  history, for the person: the agent's own session load, when the turn has ended
 ```
 
-- The checkpoint also holds a hash of the mandate the turn began with; the mandate itself is in the
-  line per live hosted agent. **R-PROC-9. The rebuilt actor judges redelivered requests under that
-  mandate, never under today's settings.** A missing mandate, or a hash that does not match, ends the turn as
-  interrupted.
+- The checkpoint also holds a hash of the turn's mandate as last narrowed, with its revision; the
+  mandate itself is in the line per live hosted agent, and each narrowing rewrites both before it
+  takes effect (R-TURN-12). **R-PROC-9. The rebuilt actor judges redelivered requests under the
+  mandate as last narrowed, narrowed again by today's settings; never wider.** A missing mandate, or
+  a hash that does not match, ends the turn as interrupted. The other places a mandate is carried,
+  and their tests, are [turn-engine.md](turn-engine.md) 2.3.1.
 - **R-PROC-10. The engine writes the checkpoint before it writes a prompt.** A crash between the two leaves
   a prompt Atlas cannot vouch for. That send is `Unsettled` until the agent says anything for it or
   the person cancels; it is never sent again by itself.

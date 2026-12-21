@@ -149,6 +149,33 @@ waits for the person rather than applying without undo.
 ever chosen for the person, and an agent started elsewhere is never answered** (record
 `0b5b52b6`).
 
+### 2.3.1 Wherever a mandate is carried
+
+A mandate is carried past the moment it was judged in seven places. One rule set holds in all of
+them, so none restores more than the person last allowed.
+
+**R-TURN-11. A mandate is restored as last narrowed, then narrowed again by today's settings; it is
+never restored wider.** **R-TURN-12. A narrowing is on disk before it takes effect:** it rewrites
+the stored mandate, with its new revision, in the line per live hosted agent and the checkpoint's
+mandate hash, and only then takes effect. A crash between the two leaves the narrowed mandate on disk with
+nothing yet judged under it, which is the safe side; the next start narrows by today's settings
+anyway. **R-TURN-13. The moment that decides is the write to
+the agent.** The conversation actor holds both the mandate and the agent's link, and checks a
+`JudgedAllow`'s revision again when it writes the answer line. A stale proof is not written; the act
+settles "did not" (an effect inside the app that never ran, [acts.md](acts.md) 4), and the request
+goes back to the judge once, which answers under the narrowed mandate. So a switch that lands
+between verify and the line lets nothing through.
+
+| Where a mandate is carried | What decides it | Its test |
+|---|---|---|
+| a live turn, when the person switches | R-TURN-4: narrowed at once; a proof of an older revision is refused at verify | S16: switch mid-turn, the next write gets a card |
+| between verify and the answer line | R-TURN-13: the actor checks the revision when it writes | S16: narrow between verify and do; the act settles "did not" and a card follows |
+| a card answered after a narrowing | the person's own answer, a press, carries no proof and is the person's decision; a card the judge had not yet answered is judged again under the narrowed mandate | S16: a card made under the wider mandate is answered by the person, and nothing is answered for it automatically |
+| an app restart with a keeper: the rebuilt conversation (R-PROC-9) | R-TURN-11 and R-TURN-12: the stored mandate, as last narrowed, matched by the checkpoint's hash, then today's settings | S20: narrow, kill the app, reattach; the next write gets a card |
+| the keeper's handoff on update, and reattach after a crash | the same: the keeper gives the hash of the mandate it holds (processes.md 6), which is the last narrowed one; a mismatch interrupts the turn | S21: narrow, update, reattach; the next write gets a card |
+| a new turn, and a turn interrupted without a keeper | the mandate is made from today's settings; nothing earlier is restored | S16: a turn after a restart starts under today's settings |
+| a run: a resumed attempt, and a supervisor restarted by the restart guard | the task agent's mandate is made from the allowance and the playbook, each narrowing only, then today's settings; the supervisor holds no mandate, so its restart carries none; a changed playbook has no allowance ([bot.md](bot.md) 2.5) | S19: narrow the setting, resume an attempt; its next write gets a card. S22: a supervisor restart leaves each task agent's mandate as it was |
+
 ### 2.4 A request that needs the person
 
 `AskPerson` creates a card, owned by whoever asked: the conversation, or the run for a run's task
