@@ -7,8 +7,6 @@ use serde_json::Value;
 
 /// The model runs on Ollama's servers; nothing was sent.
 pub(super) const CLOUD_MODEL_REFUSED: &str = "cloud-model-refused";
-/// The runner did not say whether the model is local; nothing was sent.
-pub(super) const CLOUD_MODEL_UNCONFIRMED: &str = "cloud-model-unconfirmed";
 
 /// Ollama names its cloud models `…:cloud` or `…-cloud`.
 pub(super) fn is_cloud_name(name: &str) -> bool {
@@ -52,17 +50,27 @@ pub(super) fn show_request_body(model: &str) -> String {
     serde_json::json!({ "model": model }).to_string()
 }
 
+/// Where the runner's `/api/show` answer says a model runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shown {
+    OnThisComputer,
+    /// The runner forwards it to another host; nothing is sent.
+    Remote,
+    /// The answer leaves the question open; nothing is sent.
+    Unconfirmed,
+}
+
 /// Reads the runner's `/api/show` answer for the model about to be sent to. A runner
 /// that is not Ollama answers 404 or 405, or a body with no `remote…` field, and has
-/// no cloud models; any other answer leaves the question open, so nothing is sent.
-pub(super) fn refuse_shown_remote(status: u16, body: &str) -> Result<(), String> {
+/// no cloud models; any other answer leaves the question open.
+pub(super) fn shown_placement(status: u16, body: &str) -> Shown {
     match status {
         200..=299 => match serde_json::from_str::<Value>(body) {
-            Ok(shown) if has_remote_marker(&shown, 0) => Err(coded(CLOUD_MODEL_REFUSED, "")),
-            _ => Ok(()),
+            Ok(shown) if has_remote_marker(&shown, 0) => Shown::Remote,
+            _ => Shown::OnThisComputer,
         },
-        404 | 405 => Ok(()),
-        other => Err(coded(CLOUD_MODEL_UNCONFIRMED, other)),
+        404 | 405 => Shown::OnThisComputer,
+        _ => Shown::Unconfirmed,
     }
 }
 

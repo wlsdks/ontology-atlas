@@ -5,7 +5,7 @@
 use super::super::citation::extract_citations;
 use super::super::js_text::trim;
 use super::super::next_step::split_next_step;
-use super::super::notice::error_code_for;
+use super::super::notice::{answered_error, send_failure_error};
 use super::super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, NoticeCode, ToolArgs, TurnErrorCode,
 };
@@ -97,7 +97,11 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
 
     /// Composes one body, counts its scope from that body and sends it. What was sent is counted
     /// only once an answer arrived; its audit line was written before it left.
-    fn send(&mut self, tools: &[AgentTool], is_round: bool) -> Result<(u16, String), SendFailure> {
+    fn send(
+        &mut self,
+        tools: &[AgentTool],
+        is_round: bool,
+    ) -> Result<(u16, String, bool), SendFailure> {
         let body = build_body(&self.assembly(tools));
         let scope = self.scope.for_body(&body);
         let echo = self.outbound.send(&OutboundSend {
@@ -114,7 +118,7 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
             sent_chars: to_u32(self.sent_chars),
             audit_count: self.audit_count,
         });
-        Ok((echo.status, echo.body))
+        Ok((echo.status, echo.body, echo.mentions_key))
     }
 
     /// Sends one round and reads its answer; `Err` is how the turn ends.
@@ -123,15 +127,18 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
         if (self.stopped)() {
             return Err(Ending::Cancelled);
         }
-        let (status, body) = match answer {
+        let (status, body, mentions_key) = match answer {
             Ok(answer) => answer,
-            Err(SendFailure::Cancelled) => return Err(Ending::Cancelled),
-            Err(SendFailure::Failed(message)) => {
-                return Err(Ending::failed(error_code_for(None, &message), None));
+            Err(failure) => {
+                return Err(match send_failure_error(&failure) {
+                    Some((code, detail)) => Ending::failed(code, detail),
+                    None => Ending::Cancelled,
+                });
             }
         };
         if !(200..300).contains(&status) {
-            return Err(Ending::failed(error_code_for(Some(status), &body), None));
+            let (code, detail) = answered_error(status, &body, mentions_key);
+            return Err(Ending::failed(code, detail));
         }
         let parsed = Adapter::Openai.parse_response(&body);
         let code = match parsed.stop {
@@ -234,6 +241,13 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
                     return Ending::failed(TurnErrorCode::Failed, Some(message));
                 }
             }
+            // A call cut at the output limit may hold half its arguments, so it never runs.
+            if parsed.stop == NormalizedStop::Length {
+                if !trim(&parsed.text).is_empty() {
+                    self.say(&parsed.text);
+                }
+                return Ending::Done;
+            }
             if parsed.tool_calls.is_empty() {
                 self.say(&parsed.text);
                 if !self.scope.has_calls() {
@@ -248,6 +262,7 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
             if (self.stopped)() {
                 return Ending::Cancelled;
             }
+            // Unlike the panel, no closing request: this card never shows a closing answer.
             if self.scope.vault_chars() > AGENT_TURN_VAULT_CHAR_CAP {
                 self.notice(NoticeCode::RoundCap);
                 return Ending::Done;
@@ -260,7 +275,7 @@ impl<O: Outbound, K: Sink> Turn<'_, O, K> {
     /// proposed before it stand.
     fn wrap_up(&mut self) -> Ending {
         if !(self.stopped)()
-            && let Ok((_, body)) = self.send(&[], false)
+            && let Ok((_, body, _)) = self.send(&[], false)
             && !(self.stopped)()
         {
             let parsed = Adapter::Openai.parse_response(&body);

@@ -7,7 +7,7 @@ use std::collections::{HashMap, VecDeque};
 
 use serde_json::{Value, json};
 
-use super::super::golden_tests::{cases, golden, text};
+use super::super::golden_tests::{apply_departures, case_key, cases, departures, golden, text};
 use super::super::ordered_json::{self, Json};
 use super::super::protocol::{AgentTurnEvent, AgentTurnEventBody, NoticeCode, TurnErrorCode};
 use super::super::provider::{
@@ -630,7 +630,7 @@ impl Outbound for Runner<'_> {
             self.stopped.set(true);
         }
         if let Some(message) = at(&step, "fails").as_str() {
-            return Err(SendFailure::Failed(message.to_string()));
+            return Err(super::super::rounds_tests::recorded_failure(message));
         }
         Ok(Echo {
             status: at(&step, "status")
@@ -638,6 +638,7 @@ impl Outbound for Runner<'_> {
                 .map_or(200, |status| status as u16),
             body: text(&step, "body"),
             key_echoed: false,
+            mentions_key: false,
         })
     }
 }
@@ -681,10 +682,16 @@ fn failure_notice(code: TurnErrorCode, detail: Option<&str>) -> Value {
         TurnErrorCode::TimedOut => "timedOut",
         TurnErrorCode::RateLimited => "rateLimited",
         TurnErrorCode::Rejected => "rejected",
+        TurnErrorCode::ProviderError => "providerError",
+        TurnErrorCode::ModelUnknown => "modelUnknown",
+        TurnErrorCode::KeyUnreadable => "keyUnreadable",
+        TurnErrorCode::ModelInvalid => "modelInvalid",
         TurnErrorCode::AuditBlocked => "auditBlocked",
+        TurnErrorCode::AnswerUnrecorded => "answerUnrecorded",
         TurnErrorCode::CloudModel => "cloudModel",
         TurnErrorCode::CloudModelUnconfirmed => "cloudModelUnconfirmed",
         TurnErrorCode::ProviderRefused => "providerRefused",
+        TurnErrorCode::ModelStopped => "modelStopped",
         TurnErrorCode::Failed => "failed",
     };
     let detail = detail.map_or(String::new(), |detail| format!(" ({detail})"));
@@ -727,6 +734,7 @@ fn recorded_events(events: &[AgentTurnEvent], end: &CompileTurnEnd) -> Vec<Value
                     NoticeCode::NoToolCall => {
                         format!("<notice:noToolCall round={round} cap={cap}>")
                     }
+                    NoticeCode::OutputLimit => "<notice:outputLimit>".to_string(),
                 };
                 Some(json!({ "kind": "notice", "code": code, "text": text }))
             }
@@ -868,7 +876,9 @@ fn every_recorded_turn_sends_shows_and_proposes_the_same() {
 fn every_recorded_ending_is_the_same() {
     let all = cases(&golden(ENDINGS_GOLDEN));
     assert!(all.len() >= 40);
+    let departures = departures();
     for case in all {
+        let case = apply_departures(&departures, ENDINGS_GOLDEN, &case_key(&case), &case).unwrap();
         let steps = at(&case, "script").as_array().unwrap().iter().cloned();
         assert_turn(&case, steps.collect(), at(&case, "files"));
     }

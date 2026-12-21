@@ -16,7 +16,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::ordered_json;
-use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport, provider_word};
+use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport};
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
 };
@@ -289,9 +289,7 @@ impl Deps {
         Deps {
             transport: Arc::new(Network),
             keys: Arc::new(Keychain),
-            program: Arc::new(move || {
-                vault_agent_tools::bundled_program(Some(provider_word(provider)))
-            }),
+            program: Arc::new(move || vault_agent_tools::bundled_program(Some(provider.word()))),
         }
     }
 }
@@ -323,7 +321,7 @@ fn check_request(turn: &AgentTurnRequest) -> Result<Option<String>, String> {
                 crate::llm::local_endpoint::LOCAL_DEFAULT_BASE_URL.to_string()
             })))
         }
-        (vendor, Some(_)) => Err(wrong_target(provider_word(vendor))),
+        (vendor, Some(_)) => Err(wrong_target(vendor.word())),
         (_, None) => Ok(None),
     }
 }

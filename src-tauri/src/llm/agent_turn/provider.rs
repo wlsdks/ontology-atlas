@@ -90,28 +90,35 @@ pub(crate) struct NormalizedToolCall {
     pub args_invalid: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum NormalizedStop {
     End,
     Tool,
+    /// The output limit: the text is cut short, and a tool call's arguments may be too.
     Length,
     Refusal,
     Error,
-    Other,
+    /// Any other reason, as the provider spelled it (`MALFORMED_FUNCTION_CALL`), when it gave one.
+    Other(Option<String>),
 }
 
 impl NormalizedStop {
     // The goldens' spelling of a stop.
     #[cfg(test)]
-    pub(crate) fn name(self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             NormalizedStop::End => "end",
             NormalizedStop::Tool => "tool",
             NormalizedStop::Length => "length",
             NormalizedStop::Refusal => "refusal",
             NormalizedStop::Error => "error",
-            NormalizedStop::Other => "other",
+            NormalizedStop::Other(_) => "other",
         }
+    }
+
+    /// The reason as given, for a stop the turn does not know.
+    fn other(reason: Option<&str>) -> NormalizedStop {
+        NormalizedStop::Other(reason.map(str::to_string))
     }
 }
 

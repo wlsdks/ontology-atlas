@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 
 use super::golden_tests::{
-    WRITE_ENV, assert_all, assert_case, cases, departures, golden, goldens_dir, number, strings,
-    text,
+    WRITE_ENV, apply_departures, assert_all, assert_case, case_key, cases, departures, golden,
+    goldens_dir, number, strings, text,
 };
 use super::ordered_json::Json;
 use super::protocol::{
@@ -91,6 +91,20 @@ struct World<'a> {
     stop: &'a StopFlag,
 }
 
+/// A failure the TypeScript loop recorded as its thrown text, as the Rust send names it.
+pub(super) fn recorded_failure(thrown: &str) -> SendFailure {
+    match thrown {
+        "cancelled" => SendFailure::Cancelled,
+        "connection-refused" | "request-failed: connection refused" => SendFailure::Unreachable,
+        "cloud-model-refused" => SendFailure::CloudModel,
+        "the operation timed out" => SendFailure::TimedOut,
+        _ if thrown.starts_with("timed-out:") => SendFailure::TimedOut,
+        _ if thrown.starts_with("audit-blocked:") => SendFailure::AuditBlocked,
+        _ if thrown.starts_with("cloud-model-unconfirmed") => SendFailure::CloudModelUnconfirmed,
+        other => panic!("no Rust failure for the recorded {other:?}"),
+    }
+}
+
 /// Each part the runner holds is a handle on one world; the runner asks one part at a time.
 struct Fakes<'w, 'a>(&'w RefCell<World<'a>>);
 
@@ -135,7 +149,7 @@ impl Outbound for Fakes<'_, '_> {
             .get(sent - 1)
             .unwrap_or_else(|| panic!("no scripted provider answer for send {sent}"));
         if let Some(thrown) = step.get("throws") {
-            return Err(SendFailure::Failed(thrown.as_str().unwrap().to_string()));
+            return Err(recorded_failure(thrown.as_str().unwrap()));
         }
         if step.get("dropped").is_some() {
             return Err(SendFailure::Cancelled);
@@ -144,6 +158,7 @@ impl Outbound for Fakes<'_, '_> {
             status: count_at(Some(step), "status").unwrap_or(200) as u16,
             body: text(step, "body"),
             key_echoed: false,
+            mentions_key: false,
         })
     }
 }
@@ -335,12 +350,18 @@ fn error_notice(code: TurnErrorCode, detail: Option<&str>) -> Json {
         TurnErrorCode::TimedOut => ("timed-out", "timedOut"),
         TurnErrorCode::RateLimited => ("rate-limited", "rateLimited"),
         TurnErrorCode::Rejected => ("rejected", "rejected"),
+        TurnErrorCode::ProviderError => ("provider-error", "providerError"),
+        TurnErrorCode::ModelUnknown => ("model-unknown", "modelUnknown"),
+        TurnErrorCode::KeyUnreadable => ("key-unreadable", "keyUnreadable"),
+        TurnErrorCode::ModelInvalid => ("model-invalid", "modelInvalid"),
         TurnErrorCode::AuditBlocked => ("audit-blocked", "auditBlocked"),
+        TurnErrorCode::AnswerUnrecorded => ("answer-unrecorded", "answerUnrecorded"),
         TurnErrorCode::CloudModel => ("cloud-model", "cloudModel"),
         TurnErrorCode::CloudModelUnconfirmed => {
             ("cloud-model-unconfirmed", "cloudModelUnconfirmed")
         }
         TurnErrorCode::ProviderRefused => ("provider-refused", "providerRefused"),
+        TurnErrorCode::ModelStopped => ("model-stopped", "modelStopped"),
         TurnErrorCode::Failed => ("failed", "failed"),
     };
     let text = match detail {
@@ -468,6 +489,7 @@ fn fold(case: &Json, events: &[AgentTurnEvent]) -> (Json, Json) {
                     "no-tool-call",
                     format!("<notice:noToolCall round={round} cap={cap}>"),
                 ),
+                NoticeCode::OutputLimit => notice("output-limit", "<notice:outputLimit>".into()),
             }),
             AgentTurnEventBody::ToolCall { .. } | AgentTurnEventBody::WriteHeld { .. } => {}
             AgentTurnEventBody::Done => status = "done",
@@ -579,6 +601,8 @@ fn run_case(case: &Json, system: &str, tools: &[AgentTool]) -> Ran {
         .filter(|hook| hook.get("hook") == Some(&Json::str("beforeWrite")))
         .count();
     let computed = vec![
+        // What the fakes were scripted with: a departure may answer a send the recording never made.
+        ("script", case.get("script").unwrap().clone()),
         ("sends", Json::Array(recorder.sends)),
         ("serverCalls", Json::Array(recorder.server_calls)),
         ("gates", Json::Array(recorder.gates)),
@@ -626,7 +650,8 @@ fn every_recorded_turn_runs_the_same_over_fakes() {
     let results: Vec<_> = cases
         .iter()
         .map(|case| {
-            let ran = run_case(case, &system, &tools);
+            let departed = apply_departures(&all, "turns.json", &case_key(case), case).unwrap();
+            let ran = run_case(&departed, &system, &tools);
             streams.push(Stream {
                 provider: text(case, "provider"),
                 name: text(case, "name"),

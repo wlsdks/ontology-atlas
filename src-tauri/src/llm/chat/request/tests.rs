@@ -1,11 +1,21 @@
 use super::*;
 use crate::llm::host_of;
+use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::verify_request;
+
+fn named(provider: &str) -> ProviderName {
+    match provider {
+        "anthropic" => ProviderName::Anthropic,
+        "openai" => ProviderName::Openai,
+        "gemini" => ProviderName::Gemini,
+        other => panic!("no vendor {other}"),
+    }
+}
 
 #[test]
 fn a_chat_key_rides_in_a_header_and_the_vault_excerpt_only_in_the_body() {
     let request = chat_request(
-        "anthropic",
+        ProviderName::Anthropic,
         "claude-sonnet-4-5",
         &Target::Vendor {
             secret: "sk-ant-secret-value",
@@ -33,7 +43,7 @@ fn a_json_body_is_sent_byte_for_byte() {
     // No config file sits between the body and the wire any more, so nothing is escaped.
     let body = r#"{"text":"first\nsecond","quote":"say \"hi\""}"#;
     let request = chat_request(
-        "openai",
+        ProviderName::Openai,
         "gpt-4.1",
         &Target::Vendor { secret: "sk-test" },
         body,
@@ -51,7 +61,7 @@ fn every_chat_endpoint_is_https_and_shares_the_verify_host() {
     let hosts = fixture["hosts"].as_object().unwrap();
     for (provider, expected) in hosts {
         let request = chat_request(
-            provider,
+            named(provider),
             "some-model-1.5",
             &Target::Vendor { secret: "secret" },
             "{}",
@@ -80,7 +90,7 @@ fn a_model_name_cannot_escape_the_gemini_url_path() {
         );
     }
     let request = chat_request(
-        "gemini",
+        ProviderName::Gemini,
         "gemini-2.5-flash",
         &Target::Vendor {
             secret: "AIza-secret",
@@ -110,7 +120,7 @@ fn a_named_vendor_key_can_never_travel_to_an_address_the_user_typed() {
         );
         assert!(
             chat_request(
-                provider,
+                named(provider),
                 "m",
                 &Target::Address {
                     base_url: "http://localhost:11434",
@@ -121,7 +131,15 @@ fn a_named_vendor_key_can_never_travel_to_an_address_the_user_typed() {
         );
     }
     assert!(verify_request(LOCAL_PROVIDER, &Target::Vendor { secret: "sk" }).is_err());
-    assert!(chat_request(LOCAL_PROVIDER, "m", &Target::Vendor { secret: "sk" }, "{}").is_err());
+    assert!(
+        chat_request(
+            ProviderName::Local,
+            "m",
+            &Target::Vendor { secret: "sk" },
+            "{}"
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -139,6 +157,12 @@ fn a_local_model_name_may_carry_a_colon_but_a_gemini_one_may_not() {
             "{bad:?}"
         );
     }
-    assert!(model_placement("gemini") == ModelPlacement::UrlPath);
-    assert!(model_placement(LOCAL_PROVIDER) == ModelPlacement::Body);
+    assert!(model_placement(ProviderName::Gemini) == ModelPlacement::UrlPath);
+    for provider in [
+        ProviderName::Anthropic,
+        ProviderName::Openai,
+        ProviderName::Local,
+    ] {
+        assert!(model_placement(provider) == ModelPlacement::Body);
+    }
 }

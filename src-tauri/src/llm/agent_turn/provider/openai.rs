@@ -9,15 +9,19 @@ use super::{
 use crate::llm::agent_turn::js_text::trim;
 
 fn map_stop(reason: Option<&Json>, has_tool_call: bool) -> NormalizedStop {
+    let reason = reason.and_then(Json::as_str);
+    // A call cut at the output limit may hold half its arguments: the limit wins over the call.
+    if reason == Some("length") {
+        return NormalizedStop::Length;
+    }
     if has_tool_call {
         return NormalizedStop::Tool;
     }
-    match reason.and_then(Json::as_str) {
+    match reason {
         Some("stop") => NormalizedStop::End,
         Some("tool_calls" | "function_call") => NormalizedStop::Tool,
-        Some("length") => NormalizedStop::Length,
         Some("content_filter") => NormalizedStop::Refusal,
-        _ => NormalizedStop::Other,
+        other => NormalizedStop::other(other),
     }
 }
 

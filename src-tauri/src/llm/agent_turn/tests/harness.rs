@@ -41,7 +41,7 @@ pub(super) fn wait_until(what: &str, mut ready: impl FnMut() -> bool) {
 pub(super) struct PlantedKey;
 
 impl Keys for PlantedKey {
-    fn key(&self, _provider: &'static str) -> Result<String, String> {
+    fn key(&self, _provider: ProviderName) -> Result<String, String> {
         Ok(KEY_MARKER.to_string())
     }
 }
@@ -49,8 +49,8 @@ impl Keys for PlantedKey {
 struct NoKey;
 
 impl Keys for NoKey {
-    fn key(&self, provider: &'static str) -> Result<String, String> {
-        panic!("a local turn read the key of {provider}")
+    fn key(&self, provider: ProviderName) -> Result<String, String> {
+        panic!("a local turn read the key of {provider:?}")
     }
 }
 

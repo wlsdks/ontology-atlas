@@ -5,6 +5,7 @@
 //! and the fake MCP child of `vault_agent_tools/tests.rs`.
 
 mod door_scan;
+mod failures;
 pub(super) mod fake_provider;
 mod harness;
 
@@ -384,8 +385,8 @@ fn the_only_way_to_the_network_takes_a_reservation() {
     .is_empty());
     assert!(!planted(
         "outbound.rs",
-        "        let mut stopped = self.control.arm_send();\n        let answer = send_logged(",
-        "        let _ = self.transport.post(todo!(), &call, Stop::Never);\n        let mut stopped = self.control.arm_send();\n        let answer = send_logged("
+        "        let mut stopped = self.control.arm_send();\n        let sent = send_logged(",
+        "        let _ = self.transport.post(todo!(), &call, Stop::Never);\n        let mut stopped = self.control.arm_send();\n        let sent = send_logged("
     )
     .is_empty());
     assert!(
@@ -1146,7 +1147,16 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
             crate::llm::http::Stop::Never,
             crate::llm::chat::verify_outcome,
         );
-        assert!(matches!(sent, Ok(Err(_))), "{body}");
+        assert!(
+            matches!(
+                sent,
+                super::outbound::Sent {
+                    answer: Err(_),
+                    closed: Ok(())
+                }
+            ),
+            "{body}"
+        );
         assert_eq!(
             transport.0.load(std::sync::atomic::Ordering::SeqCst),
             posts,
@@ -1282,7 +1292,7 @@ fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
 struct PanickingKeys;
 
 impl super::outbound::Keys for PanickingKeys {
-    fn key(&self, _provider: &'static str) -> Result<String, String> {
+    fn key(&self, _provider: ProviderName) -> Result<String, String> {
         panic!("panic-marker-41c7 {KEY_MARKER}")
     }
 }
@@ -1430,7 +1440,16 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             crate::llm::http::Stop::Never,
             crate::llm::chat::verify_outcome,
         );
-        assert!(matches!(sent, Ok(Err(_))), "{url}");
+        assert!(
+            matches!(
+                sent,
+                super::outbound::Sent {
+                    answer: Err(_),
+                    closed: Ok(())
+                }
+            ),
+            "{url}"
+        );
         assert_eq!(
             transport.0.load(std::sync::atomic::Ordering::SeqCst),
             posts,

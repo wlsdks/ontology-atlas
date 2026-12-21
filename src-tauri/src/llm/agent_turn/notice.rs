@@ -1,42 +1,100 @@
-//! A failed send becomes one error code by its status or by the code Rust's send put in front of
-//! its message, never by prose, so an unwritable audit file is never read as a network failure.
+//! A failed send becomes one error code by what failed, never by prose: the send names its cause
+//! as a `SendFailure`, and an answered error by its status and the provider's own error type, so
+//! nothing a provider wrote can make an unwritable audit file or a refused key of it.
 
-use super::super::AUDIT_BLOCKED_PREFIX;
-use super::super::cloud_model::{CLOUD_MODEL_REFUSED, CLOUD_MODEL_UNCONFIRMED};
-use super::super::http::TIMED_OUT_PREFIX;
+use super::ordered_json::{self, Json};
 use super::protocol::TurnErrorCode;
+use super::rounds::SendFailure;
 
-/// The code for a send that answered `status` (when it answered) with `message`, its body or
-/// its `<code>: <detail>` failure.
-pub(crate) fn error_code_for(status: Option<u16>, message: &str) -> TurnErrorCode {
-    match status {
-        Some(429) => return TurnErrorCode::RateLimited,
-        Some(401 | 403) => return TurnErrorCode::Rejected,
-        _ => {}
-    }
-    if message.contains(AUDIT_BLOCKED_PREFIX) {
-        TurnErrorCode::AuditBlocked
-    } else if message.contains(CLOUD_MODEL_REFUSED) {
-        TurnErrorCode::CloudModel
-    } else if message.contains(CLOUD_MODEL_UNCONFIRMED) {
-        TurnErrorCode::CloudModelUnconfirmed
-    } else if message.contains(TIMED_OUT_PREFIX) || says_timed_out(message) {
-        TurnErrorCode::TimedOut
-    } else {
-        TurnErrorCode::NetworkFailed
-    }
+/// The longest provider message shown under Details, in characters.
+const SHOWN_MESSAGE_CHARS: usize = 200;
+
+/// The error types by which OpenAI (`code`), Anthropic and OpenAI-compatible runners (`type`)
+/// and Gemini (`status`) say a model name is not theirs.
+const MODEL_UNKNOWN_TYPES: [&str; 3] = ["model_not_found", "not_found_error", "NOT_FOUND"];
+
+/// The code and detail of a send that brought back no answer; `None` for one Stop dropped.
+pub(crate) fn send_failure_error(failure: &SendFailure) -> Option<(TurnErrorCode, Option<String>)> {
+    let code = match failure {
+        SendFailure::Cancelled => return None,
+        SendFailure::KeyUnreadable => TurnErrorCode::KeyUnreadable,
+        SendFailure::ModelInvalid => TurnErrorCode::ModelInvalid,
+        SendFailure::CloudModel => TurnErrorCode::CloudModel,
+        SendFailure::CloudModelUnconfirmed => TurnErrorCode::CloudModelUnconfirmed,
+        SendFailure::AuditBlocked => TurnErrorCode::AuditBlocked,
+        SendFailure::Unreachable => TurnErrorCode::NetworkFailed,
+        SendFailure::TimedOut => TurnErrorCode::TimedOut,
+        SendFailure::AnswerUnrecorded(why) => {
+            return Some((TurnErrorCode::AnswerUnrecorded, Some(why.clone())));
+        }
+        SendFailure::Failed(detail) => return Some((TurnErrorCode::Failed, Some(detail.clone()))),
+    };
+    Some((code, None))
 }
 
-/// `/timed?\s*out/i`: a second net under the code, for a runner that words its own timeout.
-fn says_timed_out(message: &str) -> bool {
-    let lower = message.to_ascii_lowercase();
-    lower.match_indices("time").any(|(at, _)| {
-        let rest = lower.get(at + 4..).unwrap_or_default();
-        let after_d = rest.strip_prefix('d');
-        [after_d, Some(rest)].into_iter().flatten().any(|tail| {
-            tail.trim_start_matches(super::js_text::is_space)
-                .starts_with("out")
+/// The code and detail of an answer whose status is not 2xx. 429 and 401/403 keep their own
+/// sentences; any other status says the provider answered, with the status and, when it is safe
+/// to show, the provider's own short message under Details.
+pub(crate) fn answered_error(
+    status: u16,
+    body: &str,
+    mentions_key: bool,
+) -> (TurnErrorCode, Option<String>) {
+    match status {
+        429 => return (TurnErrorCode::RateLimited, None),
+        401 | 403 => return (TurnErrorCode::Rejected, None),
+        _ => {}
+    }
+    let error = ordered_json::parse(body).and_then(|answer| answer.get("error").cloned());
+    let model_unknown = matches!(status, 400 | 404)
+        && error.as_ref().is_some_and(|error| {
+            ["code", "type", "status"].iter().any(|field| {
+                error
+                    .get(field)
+                    .and_then(Json::as_str)
+                    .is_some_and(|kind| MODEL_UNKNOWN_TYPES.contains(&kind))
+            })
+        });
+    let message = error
+        .as_ref()
+        .and_then(|error| match error {
+            Json::String(text) => Some(text.as_str()),
+            _ => error.get("message").and_then(Json::as_str),
         })
+        .filter(|_| !mentions_key)
+        .and_then(shown_message);
+    let detail = match message {
+        Some(message) => format!("HTTP {status}: {message}"),
+        None => format!("HTTP {status}"),
+    };
+    let code = if model_unknown {
+        TurnErrorCode::ModelUnknown
+    } else {
+        TurnErrorCode::ProviderError
+    };
+    (code, Some(detail))
+}
+
+/// A provider's message as one line a person may read: control characters gone, spaces
+/// squeezed, at most `SHOWN_MESSAGE_CHARS` characters.
+pub(crate) fn shown_message(message: &str) -> Option<String> {
+    let plain: String = message
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect();
+    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        return None;
+    }
+    Some(match line.char_indices().nth(SHOWN_MESSAGE_CHARS) {
+        Some((cut, _)) => format!("{}…", line[..cut].trim_end()),
+        None => line,
     })
 }
 
