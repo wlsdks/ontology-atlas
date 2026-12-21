@@ -1,7 +1,7 @@
 ---
 title: "Failure modes: what breaks, what Atlas does, what the person sees"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -61,24 +61,25 @@ run** drives a supervisor with a planner that follows a script and no model.
 
 | | |
 |---|---|
-| **The system** | Nothing is saved at the moment of a crash, because nothing needs to be: facts are read again and acts are in the log. At the next start the door reads the act log once; each act with a "will do" line and no result line becomes a receipt `Unsettled`, and its target is read once. Owners start empty and read their sources ([state-and-recovery.md](state-and-recovery.md) 7.1). A run's supervisor is rebuilt from the plan and the ledger; a due time already claimed is not claimed again |
+| **The system** | Nothing is saved at the moment of a crash, because nothing needs to be: facts are read again, and an act's "will do" and a run's reservation were flushed before their step. At the next start the door reads the act log once and makes a receipt for every request id in it: the recorded outcome for a finished pair, and for a "will do" with no outcome `Unsettled(Restarted)`, which the door then closes by asking the target's owner, as [acts.md](acts.md) 4 says. Owners start empty and read their sources ([state-and-recovery.md](state-and-recovery.md) 7.1). A run's supervisor is rebuilt from its counters, the plan and the ledger, and asks about every reserved id its ledger does not explain; it never sends one again ([detail/crash-table.md](detail/crash-table.md)). A due time already reserved is not reserved again |
 | **The person** | One group in "Needs you": "Atlas stopped unexpectedly", with a line for each unsettled act that says what is true now ("…while removing worktree X. It is still there") and a line for each conversation that ended or was interrupted, with Resume where an attempt can resume |
-| **Held by** | I6 (the line was on disk before the effect), I4 (`Unsettled` is a value), I11 (nothing else needed saving) |
-| **Proved by** | *crash at every step* (test T21): a child test program runs one act and is aborted at an injected point after each of the seven steps; a second program starts on the same app data. Asserted: the effect port was called at most once across both; the receipt is `Unsettled` exactly when a "will do" has no result; no step is run again |
+| **Held by** | I6 (the line was on disk before the effect), I4 (`Unsettled` is a value), R-STATE-2 (a receipt for every id in the kept log), R-STATE-3 (a reserved id is asked about, never sent), I11 (app data holds records and consent only: the act log and the counters) |
+| **Proved by** | *crash at every step* (test T21): a child test program runs one act and is aborted at an injected point after each of the door's seven steps, and for a run after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2; a second program starts on the same app data. Asserted: the second program asks about the same request id; the effect port was called at most once across both; a "will do" with no outcome opens as `Unsettled(Restarted)` and closes to the answer of its crash point; no step is run again |
 
 Where the crash falls inside one act:
 
 | The app died | The log holds | At the next start | The world |
 |---|---|---|---|
 | before the log line | nothing | nothing to do | unchanged |
-| after the log line, before the effect | "will do" | the target is read: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
-| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it runs in its own process group, VERIFIED `git/runner.rs:175-196`). While it lives: `Unsettled`, "still being removed". Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
+| after the log line, before the effect | "will do" | the target's owner is asked: still there, and nothing can still be doing it. Closed as "not done" | unchanged |
+| during an effect that a program carries (a Git removal) | "will do", and a step line with that program's process key | the program outlives the app (it is a child the app started with no deadline and no group of its own, VERIFIED at `abd83933b4` `work_status/cleanup/act.rs:66-79,213`). While it lives: `Unsettled(TimedOut)` (its settle bound passed with the app), shown as "still being removed"; its exit proof and the owner's next read close it. Once it has an exit proof, the target is read | whatever the read shows; the line says exactly that |
 | after a program was started, before its step line | "will do", for an act whose effect port starts a program | the door cannot name the program, so it cannot prove it gone: `Unsettled` unless the target reads "gone as intended" | cannot tell yet |
-| after the effect, before the result line | "will do" | the target is read: gone as intended. Closed as "done, seen after the restart" | changed |
-| after a signal, the target still alive | "will do" | `Unsettled`: "signalled; still running" | cannot tell yet |
+| after the effect, before the result line | "will do" | the target's owner is asked: gone as intended. Closed as "done, seen after the restart" | changed |
+| after a signal, the target still alive | "will do" | `Unsettled(TimedOut)`: "signalled; still running", until an exit proof | cannot tell yet |
 | after the result line | both | a receipt with the recorded result, so a supervisor that asks about that request id is answered, and nothing is sent a second time | changed |
+| while the door trims the act log | the old file, whole: the trim writes a new file and renames it over the old ([acts.md](acts.md) 7) | as for the old file | unchanged |
 
-The door closes an open line through the act's own observe function, the one its settle step uses.
+The door closes an open line through the act's own `settled`, the one its settle step uses.
 It answers *happened*, *did not* or *cannot tell*. "Did not" is allowed only when whatever carried
 the effect is proven gone: an effect inside the app died with it; an effect run by a program needs
 that program's exit proof. Everything else stays `Unsettled` for an observation or the person.
@@ -112,7 +113,7 @@ disk once. What is not measured is Windows and Linux, stated in
 
 | Stage | The system | The person |
 |---|---|---|
-| Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:687`) | nothing warns them |
+| Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:697`) | nothing warns them |
 | Engine in the app | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
 | Attempts resume | a run's attempts are cut and resume after the start; a conversation offers Resume through the agent's own session load | "Interrupted by the update. Resume" |
 | Keeper | hosted agents run on. Each keeper keeps the code it was born with and serves until its agent ends; the new app reads every released wire number. No keeper is replaced or handed over | the rows are simply there; a transcript in the middle of a turn carries "Atlas restarted here" |
@@ -139,7 +140,7 @@ disk once. What is not measured is Windows and Linux, stated in
 | **Proved by** | *reload under a card*: the page link is dropped while a card is open and an act is settling; a new link sees the same card, answers it, and the scripted agent receives exactly one answer; the act's receipt is returned to the new link |
 
 Today a reload ends the API runner's turns and leaves protocol agents running with nobody to answer
-them (VERIFIED `lib.rs:276-295`). Slice S02 ends them at the reload; the engine's move makes them
+them (VERIFIED `lib.rs:282-301`). Slice S02 ends them at the reload; the engine's move makes them
 survive it.
 
 ### 3.2 The page hangs or is slow
@@ -158,13 +159,13 @@ Today nothing bounds this: a line over 8,192 bytes waits in a map with no limit 
 
 | | |
 |---|---|
-| **The system** | One app process serves both (VERIFIED `lib.rs:199`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
+| **The system** | One app process serves both (VERIFIED `lib.rs:205`). Each window has its own link and leases; a source is read while any window holds a lease. The transport names the window (I3). Two presses on one target: the second waits for the first act's claim at most Q32, then gets `busy`, or `target-gone` when the first already removed it. A card answered in one window: the other window's answer returns the first receipt. Typed input from two windows is ordered by the conversation's inbox |
 | **The person** | Both windows show the same rows. The second press says "Already answered in another window" or "It is already gone" |
 | **Held by** | I3, I5 |
 | **Proved by** | *two callers, one target*: two links perform on one offer's target at once; the effect port is called once. *two answers, one card*: the scripted agent receives one answer |
 
 **Two app processes.** A second start hands its arguments to the first and exits (the single-instance
-plugin, `lib.rs:199`). Release and development builds are separate installs with separate app data
+plugin, `lib.rs:205`). Release and development builds are separate installs with separate app data
 and separate keeper channels. If two processes ever did share app data, the act log decides: its
 writer holds an exclusive lock on the file, and a process that cannot take it refuses every act with
 `cannot-record` and says why (Q43).
@@ -175,8 +176,8 @@ writer holds an exclusive lock on the file, and a process that cannot take it re
 
 | | |
 |---|---|
-| **The system** | Ages, deadlines and back-offs are on the awake clock, so they did not move. The clock port sees the wall clock ahead of the awake clock; every source is due at once and what it feeds is "known as of" until it speaks, for at most one pace ([state-and-recovery.md](state-and-recovery.md) 7.2). Standing work records the gap and catches a missed start up once (record `0e82da66`) |
-| **The person** | Rows as they were, refreshed within one pace. No "quiet for 8 hours", no burst of timeouts, no notification for something that was already true |
+| **The system** | Ages, deadlines and back-offs are on the awake clock, so they did not move. The clock port sees the wall clock ahead of the awake clock; every source is due at once and what it feeds is "known as of" until it speaks, for at most one pace ([state-and-recovery.md](state-and-recovery.md) 7.2). Standing work records the starts it missed and catches one up (record `0e82da66`) |
+| **The person** | Rows keep their last values, each with "as of" and the time it was read, until its source reads again, within one pace of that source; then the value, or "Atlas cannot tell" with its reason. No "quiet for 8 hours", no burst of timeouts, no notification for something that was already true |
 | **Held by** | I17 |
 | **Proved by** | *eight hours of wall clock*: the test advances only the wall clock; no age grows, no headline changes, no notification is raised, every lane reads once |
 
@@ -202,8 +203,8 @@ effect happens before its line is on disk.
 | | The system | The person |
 |---|---|---|
 | **An act that changes something** (remove a worktree, start an agent, allow a card, send a prompt) | refused with `cannot-record`; the effect port is never reached | a banner: "Atlas cannot write its record (the disk is full). It will not change anything until it can. You can still stop things." |
-| **A stop** (end an agent, cancel a turn, pause a run, refuse a card) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded." on the receipt and on the row |
-| **The log can be written again** | before any other line, one note line per unrecorded stop: which stop ran, on what, for which caller and when, marked as written after the fact | the row's mark changes to "Recorded afterwards" |
+| **A stop or a revocation** (end an agent, cancel a turn, pause a run, refuse a card; switch on Ask before every write, switch a read off, unlist a folder, withdraw a bot, remove a connector or a key) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded.", or what was taken away and "Not recorded."; a revocation that removes stored data adds "its stored data is removed once Atlas can record it" |
+| **The log can be written again** | before any other line, one note line per unrecorded stop or revocation: what ran, on what, for which caller and when, marked as written after the fact; then each waiting stored-data step runs as a logged act | the row's mark changes to "Recorded afterwards" |
 | **The app exits before the log returns** | the notes are lost | nothing more: the person was told at the press |
 
 - A vault write fails by its own rule and leaves the old file whole: a temporary file, a sync, a
@@ -211,7 +212,7 @@ effect happens before its line is on disk.
 - A ledger write that fails stops the run before anything is sent; the run shows "paused: cannot
   write the ledger".
 - Agents will hit the full disk themselves; Atlas shows what they then report.
-- **Held by** I6, whose one exception this is. Only acts declared as stops accept the unrecorded
+- **Held by** I6, whose one exception this is. Only acts declared as taking something away (`TAKES_AWAY_ONLY`) accept the unrecorded
   form of the log proof ([acts.md](acts.md), section 7).
 - **Proved by** *log that cannot be written*: the log port fails; every act in the catalogue is
   performed; exactly the four stops reach an effect port, every other counting port reads zero, and
@@ -221,8 +222,7 @@ effect happens before its line is on disk.
 ### 4.4 A clock is changed
 
 A person or the network sets the wall clock forward or back. Ages and deadlines do not move (awake
-clock). A jump forward looks like a sleep and costs one early read of every source; a jump back
-changes only the times a person reads. **Held by** I17. **Proved by** the test of 4.1 with a
+clock). A jump forward looks like a sleep and costs one early read of every source; a jump back changes the times a person reads, and never starts a standing job twice for one due time: the counters hold the last due time reserved for each playbook ([detail/crash-table.md](detail/crash-table.md), section 5). **Held by** I17. **Proved by** the test of 4.1 with a
 negative step.
 
 ## 5. Sources
@@ -231,14 +231,14 @@ negative step.
 
 | | |
 |---|---|
-| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:175-196`); the lane sends `TimedOut`; that worktree's Git facts become unknown; the lane backs off (Q40). Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
+| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane sends `TimedOut`; that worktree's Git facts become unknown; the lane backs off (Q40). Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
 | **The person** | That row: "Git did not answer in 10 s. Atlas will ask again", with "Ask now". Every other row is live |
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |
 
 Today this read has no deadline, and one stuck read leaves a flag set that makes every later
 activity read answer nothing for the life of the app (VERIFIED `work_status/git_read.rs:23-28`,
-`work_status/activity.rs:37,101,122`).
+`work_status/activity.rs:47,137,170`).
 
 ### 5.2 A session file is 100 MB
 
@@ -256,7 +256,7 @@ This is the usual case, not a rare one: M7 counts the session files on this Mac 
 | Source | The system | The person |
 |---|---|---|
 | Session list fails, times out or is switched off | "no list", never "an empty list"; `waiting` and `doing` of outside agents fall to the next source or to unknown | "Atlas cannot tell whether it waits: the session list did not answer" |
-| Process listing fails | no snapshot; `life` is unknown for outside agents | "Atlas cannot tell whether it is running" |
+| Process listing fails | no full read; `life` is unknown for outside agents | "Atlas cannot tell whether it is running" |
 | Hook words never come | the terminal session's `waiting` stays `Unknown(NotReadYet)` | "Look at its terminal" |
 | A lane is busy when its read is due | the read is skipped and counted (Q26) | the row's age grows and is shown: "as of 12 s ago" |
 | Any source past twice its pace | it no longer speaks; the next source decides | the reason names the source |
@@ -354,7 +354,7 @@ no app connected holds for a test hour, sends nothing and writes nothing but its
 | **Proved by** | *planted panic*: each actor in turn panics in the middle of a script; its topics pass through unknown and return to the same status; the panic past Q11's bound leaves it failed; queries answer throughout |
 
 Today one panic under the conversation registry's lock makes every later call fail (VERIFIED
-`acp/session.rs:101,118,132`).
+`acp/session.rs:105,122,136`).
 
 ### 7.2 The act log is full, or its writer is behind
 
@@ -386,16 +386,16 @@ and the next step must not make it worse.
 
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
-| **A. Keep today's**: a timeout is reported as a failure | − the person or a run sends again, and the agent gets the prompt twice (`acp/session.rs:201-203` against `:59-66`) | ++ | ++ | − the case is not visible to a test | 0 |
+| **A. Keep today's**: a timeout is reported as a failure | − the person or a run sends again, and the agent gets the prompt twice (`acp/session.rs:216-218` against `:63-70`) | ++ | ++ | − the case is not visible to a test | 0 |
 | **B. Try again until it works** | −− a removal, a prompt or a merge may run twice | + | + | 0 | + |
 | **C. Undo it automatically** | − the undo is itself an act that can fail, and undoing something that did not happen can damage | − every act needs an exact reverse | − | − | −− an author must write two acts for one |
 | **D. A third result, `Unsettled`, closed by an observation or a person; never repeated by Atlas** (chosen) | ++ nothing runs twice; the unknown is visible and bounded | + one enum arm and one log scan at start | 0 with the door | ++ the crash-at-every-step test | + the door does it; an act's author declares only how its effect is observed |
 
 **Evidence.**
 - The fault exists today: `send_line` answers `write-timeout` while the writer may be inside
-  `write_all` for that line (VERIFIED `acp/session.rs:59-66,201-203`).
+  `write_all` for that line (VERIFIED `acp/session.rs:63-70,216-218`).
 - Cleanup already keeps what ran so that it can be put back, and offers Put back as a separate press
-  rather than an automatic undo (VERIFIED `work_status/cleanup.rs:112-113`). D keeps that: undo is
+  rather than an automatic undo (VERIFIED `work_status/cleanup.rs:115-116`). D keeps that: undo is
   another act the first one names.
 - SOURCE runtime S2, S25, S34: a stop or a delivery counts only once it can be shown, and a send
   that is not settled is not sent again.
@@ -421,6 +421,8 @@ ordinary tests never reach and what a coding agent adding a feature cannot check
 - Core spec 9.4 already requires that timed behaviour is tested with a clock the test owns, and the
   fold from hook words is already tested by swapping adjacent words (PRIOR E18, E25).
 - SOURCE runtime S28: a fleet gate with scripted agents, where an incomplete run is not a pass.
+  Atlas's tests today never reach a sleep, a reused process id or a crash between two steps, so a
+  run that exercised none of them must not read as a pass.
 - The repository's own rule: a slow check runs once and a flaky test never blocks; C produces
   neither, B produces both.
 - For the owner's first goal: a coding agent that adds a source gets the drop-one, duplicate and

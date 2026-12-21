@@ -1,15 +1,17 @@
 ---
-title: Atlas backend architecture
+title: Atlas architecture
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Atlas backend architecture
+# Atlas architecture
 
-This package is the structure of Atlas's backend: the Rust app process, the programs beside it, and
-the rules that hold them together. It replaces
+This package is the structure of Atlas as one service: the Rust app process, the programs beside it
+(the tool server, the keeper), the page's side of the joint to Rust, and the rules that hold them
+together. The page's own layout (routes, its layers, the URL, languages) is
+[docs/ARCHITECTURE.md](../ARCHITECTURE.md), which points here for everything below the page. It replaces
 [the core architecture spec of 2026-12-01](../specs/2026-12-01-atlas-core-architecture.md);
 section 6 below says where each part of that spec went.
 
@@ -17,7 +19,7 @@ section 6 below says where each part of that spec went.
 
 **Why it exists.** Atlas is becoming an AI development environment with a control tower: it sees and
 manages every agent, every worktree and the computer, and later runs bots that hand work to agents.
-Until now it had no stated backend structure, so each feature wired itself from the page down to a
+Until now it had no stated structure below the page, so each feature wired itself from the page down to a
 system call. The first aim of this structure is that **adding an AI operation is one small, typed,
 tested addition behind one seam**, which a coding agent can make correctly without holding the whole
 system in its head. The second is that it stays **solid**: every rule below is held by a type, a lint
@@ -54,14 +56,13 @@ or a test, and every way it can fail is written down.
 Nothing here adds a server, a login, a database of truth or third-party plugin code. Files on disk
 stay the truth; the app process holds only what it can rebuild.
 
-**What kind of architecture this is.** No single named style fits a desktop app that hosts and
-supervises agents, so this is a combination, and each part is used only where it pays:
+**What kind of architecture this is.** No single named style fits a desktop app that hosts and runs agents, so this is a combination, and each part is used only where it pays:
 
 | Part | Style | Where |
 |---|---|---|
 | the outer shape | one program of crates with checked boundaries (a modular monolith) | [layers.md](layers.md) |
 | every outside thing: an agent program, a model provider, Git, the process table | ports and adapters | [ai-extension.md](ai-extension.md) |
-| everything that lives long | supervised actors | [concurrency.md](concurrency.md), [processes.md](processes.md) |
+| everything that lives long | actors under a restart guard | [concurrency.md](concurrency.md), [processes.md](processes.md) |
 | every change | one command path with fixed steps | [acts.md](acts.md) |
 | telling others that something changed | notification without content; the receiver reads again | [events.md](events.md) |
 | long work | one orchestrator in code with a journal in files | [bot.md](bot.md) |
@@ -107,16 +108,16 @@ prose. The slice that adds each mechanism is in [migration.md](migration.md).
 | **I3** | **The transport says who is calling.** A request never names its own caller or authority | `Caller` has no public constructor and no `Deserialize`; only one of three mints can make one, and the root hands each mint to one transport module; a compile-fail test builds one without a mint; a schema test refuses an input with a caller field |
 | **I4** | **Unknown is never written as ended, sent or done.** | the types: `Life::Ended` can be built only from an exit proof; a receipt has `Unsettled`; a property test removes each source in turn and checks no status becomes ended |
 | **I5** | **A target is verified again just before the effect.** A process is named by its process key, never its id alone | effect functions take `Verified<T>`, which only the door's verify step returns and which cannot be stored |
-| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. One exception (record D7): when the log cannot be written, an act that only stops something may still run as an *unrecorded stop*; it is marked so on screen, and a note line is written when the log returns | effect functions also take `Logged`, which the act log's writer returns after the line is flushed; only the stop acts' code accepts the unrecorded form |
+| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. One exception (record D7): when the log cannot be written, an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | effect functions also take `Logged`, which the act log's writer returns after the line is flushed; only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form, and only the four ports that take away accept it (narrowing cell, lease drop, ending a process, refusing a card); no file port does |
 | **I7** | **A signal carries no content.** | the `topics!` macro accepts only id types; a compile-fail test holds a text field |
 | **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running |
-| **I9** | **Nothing is read without a lease.** | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
+| **I9** | **Nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
 | **I10** | **Every wait has a deadline and every queue a bound.** | the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program without a deadline; ratchet R8 |
 | **I11** | **Files are the truth.** App data holds only what can be rebuilt, records of what Atlas did, and consent | an inventory test lists every file the app process can write under app data, each marked rebuildable, record or consent; a test starts with empty app data and gets the same facts, run twice: with nothing alive, and with a live keeper |
 | **I12** | **The keeper holds handles, never rules.** | a dependency check on the keeper's closure; its message list is a committed file with no domain word in it |
 | **I13** | **Domains meet through a fact, then a composition, then a port.** No service crate depends on another | `family_boundary.rs`, which already fails this edge by name |
 | **I14** | **An agent gets no authority the person did not give.** | the authority table: authority class by caller kind, each cell one of a closed set, committed; the table of every act by caller kind is generated from it, and a new act fails the test until its generated row is committed |
-| **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger |
+| **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger; a counters file put back from an older copy is refused, because its generation is not the one in the keychain |
 | **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | the only inbox constructor takes an overflow rule (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
 | **I17** | **Time comes from one clock port, and every age uses the awake clock.** | a lint refuses reading the time outside one module; resolver tests own both clocks |
 
@@ -136,6 +137,8 @@ prose. The slice that adds each mechanism is in [migration.md](migration.md).
 | know what is not proven | [assumptions-and-risks.md](assumptions-and-risks.md) |
 | plan the work | [migration.md](migration.md), [decisions.md](decisions.md) |
 | look up a word | [glossary.md](glossary.md) |
+| see the rules at work on real code | [worked-examples.md](worked-examples.md), then [detail/rulebook.md](detail/rulebook.md) |
+| change the page's side of a call | [detail/page-joint.md](detail/page-joint.md) |
 
 ## 4. Who decides what
 
@@ -157,6 +160,10 @@ No two files decide the same question.
 | Numbers, budgets, ratchets, gates | quality-and-budgets.md |
 | What happens in each failure; why an act with an unknown result is never repeated; how failures are tested | failure-modes.md (for the rest it decides nothing: it walks the other files' rules) |
 | Order of work | migration.md |
+| The page's side of the joint to Rust | detail/page-joint.md |
+| Where two parts meet, and what shows each joint works | detail/joints.md |
+| Every rule's id, state, mechanism and message | detail/rulebook.md (an index: each rule is stated and argued once, in the file it names) |
+| How three real paths run today and in the target | worked-examples.md (it decides nothing: it walks the rules) |
 | Records, sources | decisions.md |
 | What is not proven; risks accepted on purpose | assumptions-and-risks.md |
 
@@ -197,7 +204,7 @@ stay evidence and are cited as PRIOR.
 | 5.9 Slug, lint and port | acts.md; the exception slug stays |
 | 5.10 Versions | processes.md |
 | 5.11 Should Atlas use RPC | acts.md. **Overturned:** a second caller exists, and a dispatcher in front of the handler list costs none of what 5.11 feared, because command names and their JSON do not change |
-| 6 Page architecture | stays a page matter: it moves to `docs/ARCHITECTURE.md` with the first page slice (S08). This package is the backend |
+| 6 Page architecture | the page's side of the joint (one client, generated types, one reply, what the page may hold) is [detail/page-joint.md](detail/page-joint.md); the page's own layout stays in `docs/ARCHITECTURE.md`. One package, so a seam is decided once on both sides |
 | 7 Workshop terminals | [the Workshop terminals spec](../specs/2026-12-01-workshop-terminals.md) owns it. Its keeper design (7.9) is processes.md |
 | 8 Bots | bot.md. **Changed:** a run can hand tasks to agents in worktrees |
 | 9 Testing | quality-and-budgets.md |
@@ -217,135 +224,114 @@ stay evidence and are cited as PRIOR.
   `docs/research/`: on one open-source agent workspace (key `runtime`), on architecture styles (key
   `styles`) and on how well-known developer tools are built (key `systems`). A citation reads
   `SOURCE styles S19`. From the first file only claims its citation check marked supported are used.
-  Ideas only: no code, names or layout were taken.
-- Fourteen measurements were run (M1 to M14). They read the kernel, Git and file sizes, and one
-  timed appends to a scratch file; none changed the repository.
-- Three architects wrote it in discussion, each with one lens: integration, failure, and extension.
-  Where they disagreed, the question was settled by evidence in the repository. Three questions
-  were the owner's, and the owner decided them on 2026-12-21 (records D3, D5 and D7).
-- This package is a design. No slice is scheduled; work starts only when the owner says so.
-- Not done: no code of this package exists; no test was run; Windows and Linux were not looked at;
-  the tool server's internals were read only at its dispatch.
-- An independent review followed on the same day. What it found and what was done about it is
-  section 9. Every assumption is in [assumptions-and-risks.md](assumptions-and-risks.md).
+  Ideas only: no code, names or layout were taken, and every borrowed idea names the Atlas problem it
+  solves in its Why block.
+- An outside review attacked it the same day (section 9). On 2026-12-22 a lead architect closed every
+  finding: a principal engineer built and ran a small sketch or measurement for each joint and each
+  close design call, a failure architect wrote each joint's failure, unknown, older-build and
+  platform rows, and cheaper helper agents swept words and citations. The results of the sketches
+  are one experiment post, [the joint proofs](../experiments/2026-12-22-architecture-joint-proofs.md);
+  the sketches themselves are not committed, and each joint names the slice test that replaces it.
+- Fifteen measurements (M1 to M15) read the kernel, Git, file sizes and the cost of a flush; none
+  changed the repository. Paths in [migration.md](migration.md) were checked to exist at `main` with
+  the deps-and-idioms branch merged (`4584c9ce63`).
+- Windows and Linux are answered per port ([layers.md](layers.md) 8), per slice
+  ([migration.md](migration.md)) and per joint ([detail/joints.md](detail/joints.md)); where a
+  system was not run, the row says so.
+- Not done: no product code of this package exists yet; the Windows halves of J5, J10, J12 and J15
+  rest on the platform's documentation.
 
 ## 8. The detail files
 
-The seventeen files above say what the parts are and why. The files under [detail/](detail/) say
+The files above say what the parts are and why. The files under [detail/](detail/) say
 how code is written against them: the one error shape, the wire rules, the page's side, the stores,
-start and shutdown, logs, tests. Each closes with its own table of rules, in one row format.
+start and shutdown, logs, tests. Their rules are stated in place and indexed once in the rulebook;
+their numbers are in [quality-and-budgets.md](quality-and-budgets.md), section 8.
 
-| File | Owns | State |
-|---|---|---|
-| [detail/errors.md](detail/errors.md) | the one reply, the one outcome, the failure shape, the seven failure classes, who computes a retry, where a panic is caught | finished |
-| [detail/persistence.md](detail/persistence.md) | every store Atlas writes: its format number, its write rule, its trim, what reads it back | finished |
-| [detail/crash-table.md](detail/crash-table.md) | what the counters, the ledger and the act log each hold after a crash at every step of a run | finished |
-| [detail/lifecycle.md](detail/lifecycle.md) | start and shutdown order, work in flight, cleanup, the single instance, the spawn rules | finished; written last, and not read by the other two architects |
-| [detail/observability.md](detail/observability.md) | log levels and format, what is never logged, following one act by its request id, local metrics | finished; written last, and not read by the other two architects |
-| [detail/conventions.md](detail/conventions.md) | names, folders, file and function shape for the new crates | finished |
-| [detail/validation-and-config.md](detail/validation-and-config.md) | the ten wire rules, the order of checks at each transport, the limits, settings | finished |
-| [detail/testing.md](detail/testing.md) | the typed fake, the examples file, one test style per kind of operation | finished |
-| [detail/rulebook.md](detail/rulebook.md) | the frame for every rule: its row format, its states, how old code comes under a rule, the order rules are switched on | built by a script from the closing tables of the detail files: 135 rules, of which 20 are enforced today, 15 are ratchets and 100 are planned. The rules of the seventeen files are listed under their own ids and not yet rewritten as rows; see the open list |
-| [detail/page-joint.md](detail/page-joint.md) | how the page consumes the generated types, the reply, unknown values, signals and receipts | finished |
-| [detail/joints.md](detail/joints.md) | the sixteen places where two parts meet, with the status of each: shown, partly shown or assumed | thin: one row a joint; see the open list |
-| [detail/attack-fixes.md](detail/attack-fixes.md) | replacement text for the review's findings on events, processes, state and recovery, with the measurement behind one of them | finished; its texts are merged into the seventeen files, so it now reads as the record of why they changed |
-| [detail/attack-answers.md](detail/attack-answers.md) | honest counts for "add one", the three parts that could go, the first three operations placed, what the compile sketch found | finished; merged, except the points the open list names |
+| File | Owns |
+|---|---|
+| [detail/errors.md](detail/errors.md) | the one reply, the one outcome, the failure shape, the seven failure classes, who computes a retry, where a panic is caught |
+| [detail/persistence.md](detail/persistence.md) | every store Atlas writes: its kind, its format number, its write rule, its trim, what another build does with it |
+| [detail/crash-table.md](detail/crash-table.md) | what the counters, the ledger and the act log each hold after a crash or a power cut at every step of a run |
+| [detail/lifecycle.md](detail/lifecycle.md) | start and shutdown order, work in flight, cleanup, the single instance, the spawn and stop rules |
+| [detail/observability.md](detail/observability.md) | log levels and format, what is never logged, following one act by its request id, local metrics |
+| [detail/conventions.md](detail/conventions.md) | names, folders, file and function shape for the new crates |
+| [detail/validation-and-config.md](detail/validation-and-config.md) | the ten wire rules, the order of checks at each transport, the limits, settings |
+| [detail/testing.md](detail/testing.md) | the typed fake, the examples file, one test style per kind of operation |
+| [detail/rulebook.md](detail/rulebook.md) | the one table of rule rows: id, sentence, owner, mechanism, message, state, binds; the order rules switch on |
+| [detail/page-joint.md](detail/page-joint.md) | how the page consumes the generated types, the reply, unknown values, signals and receipts |
+| [detail/joints.md](detail/joints.md) | the sixteen places where two parts meet: what shows each, its full row, and the design checks |
+| [detail/attack-fixes.md](detail/attack-fixes.md), [detail/attack-answers.md](detail/attack-answers.md) | historical: the review's answers of 2026-12-21, each since written into the file it names, which wins |
 
-Where a file under `detail/` and one of the seventeen disagree on a point the open list names, the
-detail file is the newer decision and the other still has to be changed. Finding ids in this section
-and in the two answer files are the review's own (B1 to B4, I1 to I16, m1 to m15); there, I1 to I16
-are findings, not the invariants of section 2.
+Finding ids in section 9 and in the two historical files are the review's own (B1 to B4, I1 to
+I16, m1 to m15); there, I1 to I16 are findings, not the invariants of section 2.
 
-Numbers in the detail files carry a prefix per file (`pj-`, `er-`, `ps-`, `ct-`, `lc-`, `ob-` and
-so on) and are defined in the file that uses them. That is an exception to "numbers live only in
-[quality-and-budgets.md](quality-and-budgets.md)", and it is on the open list.
-
-## 9. The open list
+## 9. How the review's findings were closed
 
 An outside review attacked this package on 2026-12-21: 4 blocking findings, 16 important, 15 minor,
-and a table of 16 joints. This section says what was done about each and what was not. Nothing
-open is recorded anywhere else.
+a table of 16 joints, words with two meanings and two points of over-engineering. Finding ids are the review's own; "finding I8" is not invariant I8. Each is now
+decided and written in the file that owns it. Nothing is open.
 
-### 9.1 What the review found, and where each finding stands
-
-| Finding | In one line | State |
+| Finding | In one line | Written in |
 |---|---|---|
-| B1 | a finished act could run twice after a crash | **fixed in the text**: [acts.md](acts.md) 4 and 8, Q12, [bot.md](bot.md) 2.3, [failure-modes.md](failure-modes.md) 2.1, T21; walked step by step in [detail/crash-table.md](detail/crash-table.md). The acceptance test of slice S19 is not yet reworded |
-| B2 | a run's limits could be reset by removing ledger lines | **fixed in the text**: [bot.md](bot.md) 2.3 and 2.4, Q42, invariant I15 |
-| B3 | the authority table contradicted itself on `report` and `ask` | **fixed in the text**: an eighth authority class, Run record, in [acts.md](acts.md) 5; T7 checks that no row is wider than its class. Record D5 does not yet name the class |
-| B4 | a turn with no agent process had no transport | **fixed in the text**: [acts.md](acts.md) 6, invariant I3, [processes.md](processes.md) 2, [bot.md](bot.md) 2.4. Record D8 and [turn-engine.md](turn-engine.md) 2.2 do not yet mention the in-process call |
-| I1 | the judge and the authority table both decide whether an agent's write needs the person | **decided, not written**: the door's admit step asks the judge; the table keeps the person's column, every `Never`, and a cell `Judge`; a card belongs to whoever asked |
-| I7 | the door's settle step and the fact owner both answer "did it happen" | **decided, not written**: verify and settle ask the owner; the receipt carries the owner's revision |
-| I2, I3, I4, I5, I6, I13 | a wait that never rings; an item over a stream's cap; the act log's flush; what outlives a build; empty app data with a keeper alive; one wrong citation | **fixed in the text**, from [detail/attack-fixes.md](detail/attack-fixes.md): [state-and-recovery.md](state-and-recovery.md) 5.6; Q27 and [events.md](events.md); [failure-modes.md](failure-modes.md) 2.1 with measurement M14; [ai-extension.md](ai-extension.md) 2.9; [processes.md](processes.md) 6.4 and 6.5; [acts.md](acts.md) 1 and slice S12. Left out: the I11 inventory test's wording for 6.6, and whether the disk's cache is forced on Windows and Linux (not measured) |
-| one form for "cannot tell" | six encodings of "unknown" | **fixed in the text**: known, known as of a time, unknown with a reason, and one list of reasons, in [state-and-recovery.md](state-and-recovery.md) 4; a wake is no longer a gap ([events.md](events.md) 4). Not reread: every later sentence of state-and-recovery.md and failure-modes.md that says "gap" for a wake or "marked since before sleep" |
-| one reply, one outcome | several reply shapes | **answered**: [detail/errors.md](detail/errors.md) 3, and [acts.md](acts.md) 4 now points there. The door-level codes listed in acts.md were not reread against the list in errors.md |
-| I8 | which caller kinds may ask a query | **open**: a query is for the person only unless its file names other caller kinds, shown in the generated table; ids that must stay in Rust get a type that cannot be serialized |
-| I9 | a provider is "one row" but also needs an outbound line | **open**: the count becomes 1 row, 2 golden files and 1 outbound line |
-| I10 | slice order: reads before their owner exists; S06 and S05; where Q2 is first met; tests T8, T11 to T13 and T17 to T20 belong to no slice | **open** |
-| I11 | slices S03, S05, S16, S17 and S20 do not say what happens on Linux and Windows | **open** |
-| I12, I14 | "2 files and 1 line" holds only for the easiest case; ten budgets have no source and are not marked proposed | **fixed in the text**: [ai-extension.md](ai-extension.md) 5 says "at best" and when, with the recounted ideas; the ten budgets are marked *proposed* with their reason in [quality-and-budgets.md](quality-and-budgets.md). Not done: the "true when" and "otherwise" columns for every table of section 5; the example operation is still `agent_ports`, which the answer renames to `listening_ports` keyed by a process key |
-| three parts that could go | the beat as its own actor; the generated catalogue pages; the keeper in the committed order | **fixed in the text**: there is no beat actor ([facts.md](facts.md) 2.2; a lane paces itself, the clock port notices a sleep); no Markdown catalogue page is generated; slices S20 and S21 are marked "not started until the trigger". The keeper for terminals comes from the approved core spec, so its timing is the owner's call. Not reread: the section 3 "Why" matrices of facts.md and processes.md, which still argue for the beat as chosen |
-| I15 | triggers need a reader that no record allows | **open** |
-| I16 | the two newer research files have had no citation check | **closed**: both passed `citation-checker` before they merged (#4873); claims it found partly supported were narrowed, and sources whose terms bar reuse were removed |
-| m1, m14 | the glossary's act door lacked "settle"; "trait object" | **fixed in the text** |
-| m2, m3, m5, m6, m7, m9, m12, m15 | small contradictions in events, processes, state and the bot's ceilings | **fixed in the text** |
-| m4, m8, m10, m11, m13 | a second timer owner (now moot in part: standing work wakes itself); how long a claim lasts; the keeper memory figure; two numbers outside their home; class Own against the meaning of "act" | **open** |
-| two points on over-engineering | merging ratchet R16 into R11 and dropping Q38; `model-providers` as rows or as one enum | **open**, not answered |
+| B1 | a finished act could run twice after a crash | [acts.md](acts.md) 4 and 8; [detail/crash-table.md](detail/crash-table.md); S19's acceptance; shown by J8 |
+| B2 | a run's limits could be reset by removing ledger lines | [bot.md](bot.md) 2.3 and 2.4, Q42, I15; shown by J8 |
+| B3 | the authority table contradicted itself on `report` and `ask` | the class Run record in [acts.md](acts.md) 5 and record D5 |
+| B4 | a turn with no agent process had no transport | the in-process turn transport: [acts.md](acts.md) 6, [turn-engine.md](turn-engine.md), record D8 |
+| finding I1 | the judge and the authority table both decided one question | one decider: the cell `Judge`, admit split around the offer, `Never` before any read ([acts.md](acts.md) 5); shown by J7 |
+| finding I7 | the door's settle and the fact owner both answered "did it happen" | the fresh read from the owner, `settled(&Fresh<…>)` with no receiver ([acts.md](acts.md) 4, [facts.md](facts.md)); shown by J2 and J3 |
+| finding I2 to finding I6, finding I13 | a wait that never rings; a stream's cap; the flush; files across builds; app data with a keeper; a citation | [state-and-recovery.md](state-and-recovery.md), [events.md](events.md), [detail/persistence.md](detail/persistence.md) 2.1, [processes.md](processes.md) 6 |
+| finding I8 | which caller kinds may ask a query | the read class `PersonOnly` or `Shared` ([acts.md](acts.md) 5) |
+| finding I9 | a provider also needs an outbound line | [ai-extension.md](ai-extension.md) 5.8; Q24 |
+| finding I10 | slice order and tests with no slice | [migration.md](migration.md) 2 and 3: the facts track's order, fetches before owners, every test in a slice |
+| finding I11 | Linux and Windows | [layers.md](layers.md) 8, a row per slice in [migration.md](migration.md), a row per joint in [detail/joints.md](detail/joints.md); slices S26 and S27 fix today's Windows defects |
+| finding I12, finding I14 | the "add one" counts and unsourced budgets | [ai-extension.md](ai-extension.md) 5.8; budgets marked proposed in [quality-and-budgets.md](quality-and-budgets.md) |
+| finding I15 | triggers need a reader | a trigger is never a reason to read ([bot.md](bot.md)) |
+| finding I16 | research files without a citation check | both passed before they merged (#4873) |
+| one form for "cannot tell", one reply | six encodings; several reply shapes | [state-and-recovery.md](state-and-recovery.md) 4 (one list of reasons, `Unnamed` added); [detail/errors.md](detail/errors.md) 3 and 3.1 |
+| m1 to m15 | small contradictions, a second timer owner, how long a claim lasts, the keeper's memory, numbers outside their home, class Own | fixed in their files; the claim's length in [acts.md](acts.md) 4; Q30; every number now in [quality-and-budgets.md](quality-and-budgets.md) |
+| the sixteen joints | most were argued, not shown | each shown, shown on the systems that ran, or risk A18, with full rows ([detail/joints.md](detail/joints.md)) |
+| words | snapshot, supervisor, lease, claim, event each had two meanings | one meaning each ([glossary.md](glossary.md)): full read and present, restart guard, fresh read, reservation, log line; swept through every file on 2026-12-22 |
+| over-engineering | R16 beside R11 and Q38; providers as rows or one enum | R16 merged into R11 and Q38 withdrawn ([quality-and-budgets.md](quality-and-budgets.md) 4); one enum whose match returns the row ([ai-extension.md](ai-extension.md) 2.6); both measured (DC1, OE1) |
+| today's stop timing | one second then a kill, against the design's two seconds and no kill | measured (DC2) and decided in [detail/lifecycle.md](detail/lifecycle.md) 7 and [processes.md](processes.md) 4 |
+| worked examples, full joint rows, failure messages, the rulebook's second half | not written at the review | [worked-examples.md](worked-examples.md); [detail/joints.md](detail/joints.md); [detail/rulebook.md](detail/rulebook.md), which now holds every rule as a row, the package's own ids among them |
 
-### 9.2 Words
+### 9.1 The second review
 
-The review found words with two meanings. Three were renamed everywhere in the seventeen files:
-capability to **operation**, door in the sense of a way in to **transport** (the act door keeps its
-name), and a bot's vault file from skill to **playbook**. Still open:
+The closed package was reviewed again on 2026-12-22 by an independent code reviewer, with a check of
+every cited line (477 citations: none missing, 130 shifted, which are re-pinned once the base lands),
+and rechecked six times. No finding needed a redesign. Each is closed in the file named.
 
-- **Snapshot** now means only what a stream starts from ([glossary.md](glossary.md)), but about
-  fifteen sentences in facts.md, events.md, processes.md and state-and-recovery.md still use it for
-  one whole reading of the process table.
-- **Supervisor** means a run's state machine; concurrency.md still cites sources that use the word
-  for what this package calls the restart guard.
-- **Lease** means a watcher's renewable claim; an act that needs a fresh read should say "fresh
-  read".
-- Three wire spellings were aligned at the merge (`as-of`, `sinceAt`, `cardId`); one sentence of
-  [detail/attack-answers.md](detail/attack-answers.md), section 6, still describes them as open.
-- **Claim** is used twice in the detail files: the door's claim on a target, and a run's claim of
-  a step in its counters. **Event** is used there for a log line, while this package avoids the
-  word for anything on the wire. Neither is ruled.
-- The detail words (reply, failure, failure class, detail, request id, outcome, example, limit)
-  are in the glossary; the seventeen files were not reread against them.
+| Round | Finding | Closed in |
+|---|---|---|
+| review | 1. an unsettled act ran again once its receipt aged out | [acts.md](acts.md) 4 (an unsettled receipt is kept until closed; Check again is the receipt query; the tool server mints its ids); Q12 |
+| review | 2. a supervisor restarted inside a living app read an act waiting on a card as spent | [acts.md](acts.md) 4 (`InFlight`, `Waiting`); [detail/crash-table.md](detail/crash-table.md) 3.1; J8's second model |
+| review | 3. the judge's automatic Allow changed an agent's input outside the door | [acts.md](acts.md) 5 and [turn-engine.md](turn-engine.md) 2.3: `request_answer` with `JudgedAllow` |
+| review | 4. a hosted vault write had two roads | [acts.md](acts.md) 5: the tool server's tool, judged on the permission road |
+| review | 5. I9 had an unstated exception | section 2, I9 |
+| review | 6. a reboot was reported as "did not start" | [detail/crash-table.md](detail/crash-table.md) 3, row 4 |
+| review | 7. an older counters file reset a run's limits | [detail/crash-table.md](detail/crash-table.md) 1, 2 and 4: the keychain generation; Q54 |
+| review | 8. S28 could not pass while S25 added page parsers | [migration.md](migration.md) S25, S28 |
+| review | 9. offer and press were not specified | [acts.md](acts.md) 4: the offer is a query, the press the admit |
+| review | 10. slice order, needs and rows | [migration.md](migration.md) 2 and the slices named |
+| review | 11. a rule stated twice, two names for one thing, numbers in two places | [detail/rulebook.md](detail/rulebook.md) links its owners and copies no sentence; [acts.md](acts.md) 7; `settled` |
+| review | 12. proof gaps in J7, J8 and J12 | [detail/joints.md](detail/joints.md); [acts.md](acts.md) 6 |
+| line check | `SANITIZED_ENV`; Tauri lines under the wrong version | [ai-extension.md](ai-extension.md) 5.8; [acts.md](acts.md) 2 |
+| recheck 1 | R1. the automatic Allow met the agent's `Never` cell | [acts.md](acts.md) 5: the proof in place of the cell; Q55; Q13 |
+| recheck 1 | R2. whose generation, with two writers | [detail/crash-table.md](detail/crash-table.md) 1: one writer and one generation per counters file |
+| recheck 2 | R3. the proof bound the wrong id | [acts.md](acts.md) 5: it binds the conversation, the agent's request number, the option, the shown hash |
+| recheck 2 | R4. a switch to Ask before every write was not obeyed mid-turn | [turn-engine.md](turn-engine.md) R-TURN-4: a mandate narrows, never widens, and has a revision |
+| recheck 2 | R5. judged answers crowded the receipts; the log's trim had no rule | Q12; Q13 |
+| recheck 3 | R6. a narrowing was lost across a keeper restart | [turn-engine.md](turn-engine.md) 2.3.1; [processes.md](processes.md) R-PROC-9 |
+| recheck 3 | R7. a narrowing between verify and the line let one Allow through | [turn-engine.md](turn-engine.md) R-TURN-13 |
+| recheck 4 | R8. a bot withdrawn mid-run went on | [bot.md](bot.md) R-BOT-5; [turn-engine.md](turn-engine.md) 2.3.2 |
+| recheck 4 | R9. unlisting or dismissing did not reach a live turn | [turn-engine.md](turn-engine.md) 2.3.2, R-TURN-14 and R-TURN-15 |
+| recheck 5 | R10. a busy conversation could be ended by a narrowing | [turn-engine.md](turn-engine.md) 2.3.2: the cell beside the inbox |
+| recheck 5 | R11. a revocation could be refused on a full disk or answered `busy` | record D7, extended for the owner to confirm; a revocation claims no holder |
+| recheck 5 | R12. an agent under its keeper during reattach was missed | [turn-engine.md](turn-engine.md) 2.3.2: every line is a holder; S21 |
+| recheck 6 | R13. one flag let a revocation's deletions run unrecorded | [acts.md](acts.md) 7 and [turn-engine.md](turn-engine.md) 2.3.2: only the four take-away ports accept the unrecorded proof; deletions wait for the log |
 
-### 9.3 What is shown and what is assumed
-
-Of the sixteen joints, four are shown (two by code or a measurement in the repository, one by a
-compile check only, one on paper only), four are partly shown and eight are assumed
-([detail/joints.md](detail/joints.md)). The parts are each supported; that they work together is
-mostly argued, not shown. What exists as evidence of fit:
-
-- a compile-only sketch of the operation and act traits, kept beside this package and not part of
-  it: it type-checks, and four wrong additions fail to compile as intended. It runs nothing.
-- the joined crash table for a run ([detail/crash-table.md](detail/crash-table.md)), on paper.
-- the page's joint, rule by rule ([detail/page-joint.md](detail/page-joint.md)), on paper.
-
-One difference between today's code and this design was found late and is not reconciled:
-today an agent program Atlas started for a conversation is ended with a terminate signal, one second, then a kill
-(`src-tauri/src/acp/session/agent_process.rs:59`, `:114-127`); the core spec, Q22 and
-[detail/lifecycle.md](detail/lifecycle.md) say two seconds and no automatic kill.
-
-### 9.4 Not written
-
-- **Worked examples.** Three features refactored on paper from today's code to the target (a Work
-  status read, the answer to an agent's permission request, a tool server's vault write). Today's
-  code was traced for all three; the walk-throughs were not written, so nothing of them was checked
-  by the other two architects or against the rulebook.
-- **Full rows for the joints**: deadline and bound, failure and unknown form, behaviour against an
-  older build, and the six seam tests for each joint. Only the page's joint has them.
-- **Fifteen failure messages** in [detail/rulebook.md](detail/rulebook.md) are marked "not yet
-  worded"; the page joint's rows were not compared with the others for duplicates, and the rulebook's
-  own section 5 lists eight rules still stated in two places.
-- **The rulebook's second half.** The invariants, concurrency rules, tests and ratchets of the
-  seventeen files are listed in [detail/rulebook.md](detail/rulebook.md) under their own ids, not
-  as rule rows with a state; the rules of facts.md, events.md, processes.md, turn-engine.md and
-  bot.md that are neither are not lifted at all.
-- **Checks for the detail files.** The consistency check run on this package covered their links,
-  language and frontmatter. It did not cover their rule ids, their numbers, or whether every
-  finding has a reply.
-- **A second review.** The fixes above were not attacked again.
+The J8 model was extended to the review's three crash cases, in
+[its own post](../experiments/2026-12-22-architecture-crash-table-second-model.md). Two items wait
+outside the package: the owner's confirmation of the D7 extension, and the re-pin of shifted lines
+once the base lands.

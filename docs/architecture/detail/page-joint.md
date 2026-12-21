@@ -1,7 +1,7 @@
 ---
 title: "The page joint: one client, one reply, nothing stale"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -17,8 +17,7 @@ says so and removes what it cannot confirm. An act is sent once per press, and i
 from the fact it changed, never guessed. This file decides only the page's side. The failure's own
 shape is [errors.md](errors.md)'s, the wire rules are
 [validation-and-config.md](validation-and-config.md)'s, the fake is [testing.md](testing.md)'s.
-Words: [glossary.md](../glossary.md). Every rule is listed once more in section 14, in the
-rulebook's row form.
+Words: [glossary.md](../glossary.md). Every rule is indexed in [rulebook.md](rulebook.md).
 
 Marks, the five criteria of a "Why" table and the citation form are the package's
 ([README.md](../README.md), "How each choice is argued"). Budgets and counts keep their ids; a
@@ -33,19 +32,19 @@ Each line is VERIFIED at commit `7cfd84fb46` unless marked.
 | # | Today | Where |
 |---|---|---|
 | 1 | The page calls Rust from 270 places in 69 files, and declares 348 types by hand in 61 bridge files (N4, N5). A bridge says so itself: "Mirrors `src-tauri/src/work_status/`, which owns the contract." | `src/shared/lib/work-status/tauri-work-status.ts:3` |
-| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:34-35`, `:60`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:96-98` |
-| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-16`; `src/shared/lib/desktop-shell/native-error.ts:12`, `:30-35` |
-| 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). Two sentence tables exist: `failures` with 22 sentences and `nativeErrors` with 90 (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
-| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:12-34`, `:75-83` |
+| 2 | Generated types exist for one family only, written by a Rust test that fails while the committed copy differs. | `src-tauri/src/open_vault/bindings_tests.rs:39-40`, `:65`; `ts-rs` is a test-only dependency, `src-tauri/Cargo.toml:132-134` |
+| 3 | A failure arrives as a rejected promise holding a bare string, `<code>` or `<code>: <detail>`. TypeScript types a caught value as `unknown`, so every caller parses it again. | `src-tauri/src/coded_error.rs:1-18`; `src/shared/lib/desktop-shell/native-error.ts:14`, `:30-35` |
+| 4 | Seven helpers turn a failure into text, used from 5 to 40 files each (pj-1). One sentence table exists: `failures`, with 122 sentences (pj-2). | `src/shared/lib/failures/`, `native-error.ts`; `messages/en.json` |
+| 5 | The page guesses a code by matching the operating system's English text against four lists. | `src/shared/lib/failures/failure-code.ts:50-72`, `:133-141` |
 | 6 | A code with no sentence shows the machine's English detail to the person. | `native-error.ts:45` (`return detail \|\| raw`) |
 | 7 | "A newer request answers instead" is a set of three code strings kept by one hook. | `src/shared/lib/open-vault/use-held-answer.ts:17` |
-| 8 | One command answers `null` for five different reasons, and the page cannot tell them apart: the folder is not granted, the app data folder is missing, another read is running, a lock is poisoned, the person switched the read off. | `src-tauri/src/work_status/mod.rs:128-129`; `work_status/agent_sessions.rs:132-136` |
-| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:81-89` |
+| 8 | One command answers `null` for five different reasons, and the page cannot tell them apart: the folder is not granted, the app data folder is missing, another read is running, a lock is poisoned, the person switched the read off. | `src-tauri/src/work_status/mod.rs:134-135`; `work_status/agent_sessions.rs:156-160` |
+| 9 | When that ask is rejected, the page writes the status `'failed'` itself, the same word Rust uses for "the program failed", and keeps the old rows on screen with no bound. | `src/shared/lib/work-status/use-agent-sessions.ts:93-101` |
 | 10 | A field typed `number \| null` cannot say whether `null` means "none" or "could not be read". One bridge has 23 such lines (pj-3). | `tauri-work-status.ts` |
-| 11 | The page asks on timers: 18 of them (N5). The session list is asked every 2 s, and the timer keeps running while the window is hidden. | `use-agent-sessions.ts:13`, `:80` |
+| 11 | The page asks on timers: 18 of them (N5). The session list is asked every 2 s, and the timer keeps running while the window is hidden. | `use-agent-sessions.ts:13`, `:86` |
 | 12 | Nine page modules compute a fact from facts: a verdict on the computer, wait ages, a session board. | `src/shared/lib/work-status/signals/` |
 | 13 | 27 page files read the window's visibility themselves (pj-4). | `visibilitychange`, `document.visibilityState` under `src`, tests excluded |
-| 14 | A reload forgets what the page was waiting for: an open permission card lives only in the page's memory, and the agent waits for ever. | `src-tauri/src/lib.rs:276-294` ends other families' work and leaves `AcpSessions`; `src/features/acp-session/model/use-acp-session.ts:173`, `:219` |
+| 14 | A reload forgets what the page was waiting for: an open permission card lives only in the page's memory, and the agent waits for ever. | `src-tauri/src/lib.rs:282-300` ends other families' work and leaves `AcpSessions`; `src/features/acp-session/model/use-acp-session.ts:173`, `:219` |
 | 15 | The one place that already holds an answer correctly does three things the rest does not: it keeps the last answer until the next arrives, drops a reply for an older input, and names a wait after 400 ms and a failure after 10 s. | `use-held-answer.ts:8-11`, `:60-64`; `src/shared/lib/open-vault/reply-is-current.ts:8-10` |
 
 Line 15 is the pattern this file makes general. Lines 1 to 14 are what it removes.
@@ -73,7 +72,7 @@ Line 15 is the pattern this file makes general. Lines 1 to 14 are what it remove
 | `call(name, input)` | one fetch, or a query outside a component | `Promise<Reply<Output, Code>>` |
 | `useFact(name, input)` | a query a screen draws | `Held<Output, Code>` (section 7) |
 | `useAct(name)` | an act a person presses | `{ press(input), state }` (section 9) |
-| `openStream(name, input, onFrame)` | content that flows: a terminal, a turn's events | a handle to close (section 10) |
+| `openStream(name, input, onFrame)` | content that flows: a terminal, a turn's items | a handle to close (section 10) |
 | `whenKnown(value, arms)` | reading a `Known<T>` | what the arm returns (section 6) |
 
 Nothing else on the page speaks to Rust for an operation. A *shell command* (the window, the tray,
@@ -239,13 +238,14 @@ an operation. `@typescript-eslint/switch-exhaustiveness-check` on unions from
 ### R-PAGE-5. A failure the page makes itself has the same shape and comes from one closed list
 
 **Rule.** The page may build a failure only with `pageFailure(code)`, for a code of the closed list
-in `src/shared/lib/atlas-client/page-failures.ts`. The list starts with three:
+in `src/shared/lib/atlas-client/page-failures.ts`. The list starts with four:
 
 | Code | Failure class | When |
 |---|---|---|
 | `no-runtime` | `outside` | there is no app runtime: a plain browser or a test without the fake (`surfaces.md`, "One build, thin bridges") |
-| `no-answer` | `outside` | no reply within the give-up bound (pj-7); today's `NO_ANSWER_CODE`, `use-held-answer.ts:14` |
+| `no-answer` | `defect` | no reply within the give-up bound (pj-7): the app not answering its own page is none of the things `outside` names, and a person cannot fix it, so "Try again" is followed by "Report"; today's `NO_ANSWER_CODE`, `use-held-answer.ts:14` |
 | `bridge-broken` | `defect` | `invoke` itself rejected: the command is not registered, or a reply did not serialize |
+| `legacy-failure` | `outside` | during migration only: a command that has not moved behind the dispatcher rejected with today's `code: detail` string; the detail `code` is the text before its first colon (for example `write-timeout`, VERIFIED `acp/session.rs:26`). So a screen sees one failure form for the whole migration. It leaves the list with the last fall-through command (ratchet R1) |
 
 A rule the page used to check itself (a name already taken, a path outside the vault) is not a page
 failure: it is Rust's, because a rule the app and agents share lives in Rust (`AGENTS.md`). A wrong
@@ -292,8 +292,8 @@ target a code cannot be missing, so the fallback argument goes.
 | Alternative | Failure | Cost | Migration | Test | Speed |
 |---|---|---|---|---|---|
 | **A. Keep today's**: two tables, seven helpers, a fallback to English detail | −− a person reads machine English (line 6 of section 1); a code can lack a sentence in one locale | 0 | ++ | − | − |
-| **B. Rust sends the finished sentence** | − Rust cannot know the reader's locale (`coded_error.rs:1-3`); an agent would be handed prose to parse | + | − | − | + |
-| **C. One table keyed by generated codes, typed details** (chosen) | ++ a missing sentence fails the build in every locale; a placeholder that is not a detail fails it too | + | + `nativeErrors` folds in family by family | ++ generated, then compared | ++ a new code is one line per locale |
+| **B. Rust sends the finished sentence** | − Rust cannot know the reader's locale (`coded_error.rs:1-3`, unchanged lines); an agent would be handed prose to parse | + | − | − | + |
+| **C. One table keyed by generated codes, typed details** (chosen) | ++ a missing sentence fails the build in every locale; a placeholder that is not a detail fails it too | + | + the one `failures` catalogue is keyed by code family by family | ++ generated, then compared | ++ a new code is one line per locale |
 | **D. A sentence per screen** | − the same failure reads differently in two places | − | + | −− | − |
 
 **Switch condition.** If a locale needs a sentence whose structure no placeholder set can give
@@ -304,7 +304,9 @@ table; the table does not split.
 `failures.worktree-busy` to `messages/ko/failures.json`"; "sentence `x` names `{count}`, which is
 not a detail of `x`: use one of `agent`, `worktree`"; "`failures.y` is no code of any operation:
 delete it". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
-`failure-code.ts:12-34` are deleted); sentences in `nativeErrors` (pj-2, 90 to 0).
+`failure-code.ts:50-72` are deleted). The page already holds its sentences in one `failures`
+catalogue of 122 (VERIFIED at `abd83933b4`, commit `3c4068b626`), so what remains is keying it by
+generated codes.
 
 ### R-PAGE-7. A screen treats a failure by its failure class, through one function
 
@@ -451,8 +453,7 @@ lays out and translates. The one thing the page derives from a clock is the word
 
 **Example.** "This computer is under load" is `machine.verdict` in the fact sheet, a closed enum
 the page translates. Today `signals/computer-verdict.ts` computes it on the page. How long a
-session has waited is an age Rust sends; today `signals/wait-ages.ts` remembers on the page when it
-first saw each state, so a reload resets every wait to zero.
+session has waited is an age Rust sends.
 
 **Why.** A rule the app and agents share lives in Rust (`AGENTS.md`). A run and an agent in a turn
 read the same fact sheet through the same query ([events.md](../events.md), section 6); a verdict
@@ -476,7 +477,7 @@ headline and verdict on screen with the sheet's field.
 ```ts
 export type Held<Value, Code extends string> =
   | { status: 'first-ask'; waitNamed: boolean }                               // nothing to draw yet
-  | { status: 'shown'; value: Value; behind: boolean; waitNamed: boolean }    // drawn; maybe being confirmed
+  | { status: 'shown'; value: Value; unconfirmed: boolean; waitNamed: boolean }    // drawn; maybe being confirmed
   | { status: 'failed'; failure: Failure<Code>; askAgain: () => void };       // nothing drawn but the failure
 ```
 
@@ -529,13 +530,13 @@ order, and no screen can change them:
 
 A new stream (the page reloaded, or the app process restarted) carries a new stream id. Revisions
 restart with the app process ([events.md](../events.md), section 6), so on a new stream id every
-held fact is marked `behind` and asked again, and no old revision is compared with a new one.
+held fact is marked `unconfirmed` and asked again, and no old revision is compared with a new one.
 
 **Example.** An agent ends. `agent-facts` raises `Agents{repository}` to 41 and the hub fills the
 page's slot. The frame `[(Agents{r}, 41)]` arrives; `useFact('agent_sessions')` holds `from`
 `Agents{r}: 40`, so it asks; the reply carries 41 and replaces the sheet. A second screen that asks
 the same question shares the one ask. Today's hand-made form of this is the `readSerial` the page
-sends back so that an unchanged answer carries no rows (`work_status/mod.rs:118-119`); the signal
+sends back so that an unchanged answer carries no rows (`work_status/mod.rs:122-123`); the signal
 replaces it, because the page no longer asks when nothing changed.
 
 **Why.** [events.md](../events.md), section 11.1, decided signals over levels against a content
@@ -543,7 +544,11 @@ bus and an event log. This rule is the page's half: the consumer re-reads the le
 
 **Held by.** Two tests, one style on each side. The client's property test on the fake: for any
 order of frames and replies, the value shown is never built from a lower revision than one already
-shown, and after the last frame the page shows the last revision. And committed frames: the Rust
+shown, and after the last frame the page shows the last revision. Step 4 has a test of its own,
+because it carries the rule: in a replay of 20,000 steps with replies out of order, about as many
+older replies arrived as frames, and without the compare the page ended on a stale value
+([joints.md](joints.md), J4). The test plants a reply built from revision 40 after one from 41 and
+asserts that 41 stays. And committed frames: the Rust
 side's signal frames, with their acknowledgements and one restart, are recorded once by a Rust test
 and replayed in the page's tests, so the joint is tested from both sides against one file (the
 method is [testing.md](testing.md)'s). Ratchet R3: page timers that ask for facts, 18 to 1. The
@@ -586,11 +591,11 @@ changes as the table says. This is what "the page shows nothing stale" means.
 | # | Condition | When it fails |
 |---|---|---|
 | 1 | it answers the question now asked: same repository, folder and input | **at once**, nothing of the old scope stays drawn; the fact is `first-ask` |
-| 2 | the page knows of no newer revision of its topics | `behind` is true; the old value stays, so the screen does not blink |
-| 3 | `behind` has lasted less than the naming bound (pj-10) | `waitNamed` is true and the screen says it is updating |
+| 2 | the page knows of no newer revision of its topics | `unconfirmed` is true; the old value stays, so the screen does not blink |
+| 3 | `unconfirmed` has lasted less than the naming bound (pj-10) | `waitNamed` is true and the screen says it is updating |
 | 4 | an ask has been answered within the give-up bound (pj-7) | the value is **removed**; the fact is `failed` with `no-answer` and "Try again" |
 
-A hidden window holds no lease, so on becoming visible every held fact is `behind` until its first
+A hidden window holds no lease, so on becoming visible every held fact is `unconfirmed` until its first
 reply. An unknown is not stale: a value Rust cannot tell arrives as unknown with its reason
 (R-PAGE-9), and that is current. A value Rust knows only as of an earlier time arrives marked so,
 with that time, and the page draws the mark; the page never decides that by its own clock.
@@ -645,7 +650,8 @@ outside `fact-state/` (pj-11; counted when the slice starts).
 
 ### R-PAGE-16. A press sends one act with one request id, and the control's state is the request's
 
-**Rule.** `useAct(name)` mints the request id at the press. Until the act settles, the hook's
+**Rule.** `useAct(name)` mints the request id at the press that sends the act (for a confirmed act,
+the confirmation). Until the act settles, the hook's
 `state` is `doing`, and that state, not a local flag, disables the control. A second press while
 `doing` sends nothing. If the same id is asked again (a repeat by `retry`, or after a reload), the
 door joins it or answers its receipt.
@@ -676,7 +682,8 @@ other half (the same id twice gives one effect).
 ### R-PAGE-17. An offer and a card are drawn by one component from the one offer shape
 
 **Rule.** An act a person confirms goes `press` → `offered` → the person's confirmation →
-`doing`. `OfferCard` draws any offer: its targets, each with kind, name, one line of detail and
+`doing`. The first press asks for the offer, a query with no request id; `useAct` mints the request
+id at the confirmation, which sends it with the offer's id ([acts.md](../acts.md), section 4). `OfferCard` draws any offer: its targets, each with kind, name, one line of detail and
 whether the act can be undone ([acts.md](../acts.md), section 4). The same component draws a card
 in *Needs you* for an act a run or an agent asked for. A new act brings no page code for its
 confirmation.
@@ -721,8 +728,11 @@ the fake prove the order.
 ### R-PAGE-19. "Cannot tell" is its own state, with its own words and its own action
 
 **Rule.** An `unsettled` reply is drawn as "Atlas cannot tell whether this happened", with the step
-it reached and since when. It offers **Check again**, which asks with the same request id and can
-only answer what the door has since observed. It never offers "Try again", and the client never
+it reached and since when. It offers **Check again**, which is the receipt query for that request id
+by name: it never sends the act, and can only answer what the door has since observed (the
+receipt, `InFlight`, `Waiting`, or none, which the page draws as "Atlas has no record of this
+request"). An unsettled receipt is kept until it is closed, so the query keeps an answer however
+late it is asked ([acts.md](../acts.md), section 4). It never offers "Try again", and the client never
 repeats it ([failure-modes.md](../failure-modes.md): an unknown result is never repeated). An
 unrecorded stop (record D7) is drawn from its own receipt value: "Stopped. Not recorded.", then
 "Recorded afterwards".
@@ -815,69 +825,11 @@ six things that reach the page.
 | a reply | `Reply` with `kind` | ok, failed, unsettled | `call` resolves; nothing rejects | `Failure` | the examples compile | the same value is the fake's answer, the tool server's golden and the run's typed result |
 | a failure | `Failure` | failure, failure class, detail, request id | `treatmentOf`, `FailureLine` | itself | every code has a sentence in every locale | a person, an agent and the log see one code and one request id |
 | an unknown | `Known<T>` | unknown, with its reason | `whenKnown`, `KnownValue` | not a failure | every reason renders | "cannot tell" reads the same in a row, a card and a tool's answer |
-| a signal | `(topic, revision)` | topic, revision, signal | the one stream; `useFact` asks | a lost stream is `behind`, then `no-answer` | the ordering property, and committed frames | the page, a run and a waiting fetch all re-read the same query |
+| a signal | `(topic, revision)` | topic, revision, signal | the one stream; `useFact` asks | a lost stream is `unconfirmed`, then `no-answer` | the ordering property, and committed frames | the page, a run and a waiting fetch all re-read the same query |
 | a receipt | the `ok` arm's receipt, or `Unsettled` | receipt, request id, unsettled | `useAct` | `Failure`, or the unsettled arm | T21's suite and the hook's tests | the control stays "doing" until the fact shows the change |
 
 ---
 
-## 13. Numbers this file adds
+## 13. Numbers
 
-Their home is [quality-and-budgets.md](../quality-and-budgets.md), section 8.
-
-| Id | Kind | What | Today | Target | Counted by |
-|---|---|---|---|---|---|
-| pj-1 | count, ratchet | page files, tests excluded, that name a helper turning a failure into text: `codedFailure` 40, `failureCodeOf` 33, `useFailureSentence` 24, `useNativeErrorLookup` 10, `parseNativeError` 8, `toErrorMessage` 5, `nativeErrorMessage` 5 | as listed | one road: `useFailureSentence` and `FailureLine` | `grep -rl` under `src` |
-| pj-2 | count, ratchet | sentences in `nativeErrors`; in `failures` | 90; 22 | 0; all | keys of `messages/en.json` |
-| pj-3 | count | lines typed `number \| null` in `tauri-work-status.ts` (357 lines) | 23 | the file is gone | `grep -c` |
-| pj-4 | ratchet | page files that read the window's visibility | 27 | 1 | `grep -rl` for `visibilitychange`, `document.visibilityState` |
-| pj-5 | ratchet | `invoke` call sites outside the client | 270 in 69 files (N5) | shell bridges only | N5's count |
-| pj-6 | ratchet | page modules that compute a fact from facts | 9 files in `signals/` | 0 | file count |
-| pj-7 | budget | give-up bound: a held fact with no answered ask | 10 s for search (`SEARCH_GIVE_UP_MS`) | 10 s for every fact | the client's test |
-| pj-8 | budget | repeats of one call by the client on `not-now` | none | at most 5, and never past pj-7 (*proposed*) | the client's test |
-| pj-9 | budget | hand-written lines of the client, tests excluded | 0 | at most 800 (*proposed*) | line count in the slice |
-| pj-10 | budget | naming bound: `behind` or first ask before the screen says so | 400 ms for search (`SEARCH_WAIT_NAMED_AFTER_MS`) | 400 ms for every fact | the client's test |
-| pj-11 | ratchet | imports of the generic spinner outside `fact-state/` | not counted | falls | counted when its slice starts |
-
-**What this file needs from the package's files**, each written there in the fix round:
-
-| Of | What | Why |
-|---|---|---|
-| [acts.md](../acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
-| [facts.md](../facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
-| [events.md](../events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
-| [ai-extension.md](../ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
-
-**Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
-the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
-That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
-examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
-to the old handler list: part of the probe of assumption A2.
-
----
-
-## 14. Rules
-
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-PAGE-1 | The page reaches an operation only through the client. | page-joint.md 3 | lint; ratchet | "`invoke` is imported outside the client: call the operation with `call`, `useFact` or `useAct` from `@/shared/lib/atlas-client`" | ratcheted: 270 sites, pj-5 |
-| R-PAGE-2 | No hand-written type mirrors a wire type. | page-joint.md 3 | generated-and-compared; ratchet | "the generated files differ: `ATLAS_WRITE_CATALOGUE=1 cargo test -p <crate> catalogue`" | ratcheted: 348 types, R2 |
-| R-PAGE-3 | The page validates no reply at run time; compiled examples prove the types. | page-joint.md 3 | generated-and-compared; type | "`<operation>` has no example of code `<code>`: add it to the examples in its operation's file" | planned: S04 |
-| R-PAGE-4 | An answer is one tagged value (ok, failed, and for acts unsettled or waiting), and no screen catches an operation's rejection. | page-joint.md 4 | type; lint | "the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned: S04 |
-| R-PAGE-5 | A failure the page makes comes from the closed page list. | page-joint.md 4 | architecture test; ratchet | "`codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted: 40 files, pj-1 |
-| R-PAGE-6 | A failure's sentence comes from its code and details through one table. | page-joint.md 5 | generated-and-compared; ratchet | "code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | ratcheted: 90 sentences in `nativeErrors`, pj-2 |
-| R-PAGE-7 | A screen treats a failure by its failure class, through `treatmentOf`. | page-joint.md 5 | lint | "the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned: S04 |
-| R-PAGE-8 | Only the client repeats a call, and only as `retry` says. | page-joint.md 5 | architecture test; suite | "a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned: S04 |
-| R-PAGE-9 | A `Known` value is read through `whenKnown` or `KnownValue`, both arms given. | page-joint.md 6 | lint; type | "a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned: S08 |
-| R-PAGE-10 | `null` means "known, none", a whole reply is never `null`, and `undefined` never crosses. | page-joint.md 6 | generated-and-compared | the wire rule's message (validation-and-config.md 4) | planned: S04 |
-| R-PAGE-11 | The page computes no fact from facts. | page-joint.md 6 | ratchet; review, because no lint can tell arithmetic that formats from arithmetic that decides | "`signals/` gained a file: compute it in the fact owner and send the field" | ratcheted: 9 files, pj-6 |
-| R-PAGE-12 | A fact on screen is held by `useFact`, one copy per question. | page-joint.md 7 | architecture test | "`useEffect` in `<file>` calls `call(` for a query: use `useFact`, which also listens for the signal" | planned: S08 |
-| R-PAGE-13 | A signal says when to ask; the page never polls. | page-joint.md 7 | suite; ratchet | "a page timer asks for a fact: hold it with `useFact`; the signal says when" | ratcheted: 18 timers, R3 |
-| R-PAGE-14 | The page has one timer that asks and one ticker that draws; no threshold is crossed on the page. | page-joint.md 7 | lint; ratchet | "a screen keeps no timer: ask with `useFact`, word an age with `useNow`" | ratcheted: 27 files, pj-4 |
-| R-PAGE-15 | A value is drawn as current only while it is confirmed; it is named behind, then removed. | page-joint.md 7 | suite | "row `<n>` of the four conditions does not hold: `<what was still drawn>`" | planned: S08 |
-| R-PAGE-16 | A press sends one act with one request id, and the control's state is the request's. | page-joint.md 9 | suite | "two presses sent two calls: read `state` from `useAct`" | planned: S10 |
-| R-PAGE-17 | An offer and a card are drawn by `OfferCard` from the one offer shape. | page-joint.md 9 | suite | "`<act>`'s example offer does not render: an offer has one shape (acts.md 4)" | planned: S10 |
-| R-PAGE-18 | An act's result is drawn from the fact it changed. | page-joint.md 9 | type; suite | "the control went idle before the fact reached revision `<n>`: `useAct` waits for the receipt's revisions" | planned: S10 |
-| R-PAGE-19 | "Cannot tell" offers Check again with the same request id, never Try again. | page-joint.md 9 | type; suite | "the unsettled state offers a new request: use `checkAgain`" | planned: S10 |
-| R-PAGE-20 | After a reload the page asks what is pending and stores no request id. | page-joint.md 9 | architecture test | "`sessionStorage` is written in `<file>`: pending work is asked from Rust with `pending_for_window`" | planned: S10 |
-| R-PAGE-21 | First ask, none, unknown and failed each have one component. | page-joint.md 8 | ratchet; review, because "is a wait" cannot be told by a lint | "a screen draws its own wait: compose `FactView`" | planned: S08 |
-| R-PAGE-22 | A stream is consumed through the client, in order or from a new snapshot. | page-joint.md 10 | suite; lint | "`Channel` is imported outside the client: use `openStream`" | planned: S15 |
+This file's numbers (`pj-1` to `pj-11`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

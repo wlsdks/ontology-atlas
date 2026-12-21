@@ -1,7 +1,7 @@
 ---
 title: "Decisions: the records this architecture needs"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -27,11 +27,11 @@ The reasons are not repeated here. Each record points at the Why block that argu
 | **D4** | One keeper per hosted agent, for conversations as well as terminals | amends core spec 7.9 (one keeper per channel, terminals only) and `d3de3e43` | [processes.md](processes.md) 8.2, 8.3 | S21 | no, unless the walk fails |
 | **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S17 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
 | **D6** | One act log in app data | amends the written exception that names `workshop-cleanup.log`; adds a line to what `local-first.md` lets Atlas keep | [acts.md](acts.md) 7, [events.md](events.md) 8 | S10 | no |
-| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only** |
+| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to the narrowing and ending of revocations, never deletion, for the owner to confirm (section 2, D7) |
 | **D8** | The turn socket: a local socket through which an agent in a turn reaches Atlas's operations | new transport; amends core spec 5.8 ("no agent can start a session") | [acts.md](acts.md) 6 | S17 | no |
 | **D9** | This package supersedes the core architecture spec | supersedes `b6aa98bb`; keeps `4ad7e639` except as D1 amends it | [README.md](README.md) 6 | the pull request that lands the package | no |
 
-## 2. Draft text
+## 2. The records, in full
 
 ### D1. One dispatcher for every caller; acts pass one door
 
@@ -110,9 +110,15 @@ without a press while undo is ready, as it does today (`AGENTS.md`). Every other
 an agent in a turn asks for waits for the person. Whether to widen this is decided again when the
 bot slices are built (S22), not now.
 
-So the authority table of [acts.md](acts.md), section 5, has two readings, and the file says which
-is which: the cells in force, which are this decision, and the wider cells for a run, which are a
-proposal with no effect until a later record. What a person may do is not narrowed: a person starts,
+In the authority table of [acts.md](acts.md), section 5, this is the cell `Judge` for the class
+Vault, with today's answer rule in the mandate, and `Asks` for every other class a run or an agent
+in a turn could reach; the judge is the one function that answers both an agent program's own
+permission question and a turn tool's act, so the scope is the same by either road. The eighth
+authority class, **Run record** (a run's own ledger lines, a task agent's `report` and its `ask`),
+is in force as written: a run cannot exist without its own record, and a ledger line is never a
+card. The table has two readings, and acts.md says which is which: the cells in force, which are
+this decision, and the wider cells for a run, which are a proposal with no effect until a later
+record. What a person may do is not narrowed: a person starts,
 prompts and ends agents and stops programs from Running, each after seeing exactly what will be
 touched. Nobody but a person changes consent, sends anything off the computer, removes unmerged
 work, closes a breaker or raises a ceiling. Atlas never answers an agent started elsewhere and never
@@ -156,6 +162,20 @@ and it has a name: an *unrecorded stop*.
 
 **Why it needed the owner.** It amends "logged first" of record `ed30a160`.
 
+**Extended by the lead on 2026-12-22, for the owner to confirm.** The second review found that a
+full disk would also refuse the person's revocations: switching on Ask before every write,
+switching a read off, unlisting a folder, withdrawing a bot, removing a connector or a key. Each
+only takes authority away, as a stop does, and the reason the owner gave for stops ("a full disk is
+when a person most needs to stop the agent that is filling it") holds for them word for word. So
+the closed list becomes the four stops and the narrowing revocations of
+[turn-engine.md](turn-engine.md) 2.3.2, **for narrowing and ending only, never deletion**: the
+unrecorded form unlocks only writing a narrowing cell, dropping a lease, ending a process and
+refusing a card. A revocation's deletions and file writes (unlisting's undo store and index, a
+connector's file and key) wait for the log and run as logged acts. Nothing that grants, starts,
+writes or deletes joins it. *Falsifier:* a revocation run unrecorded that widened what any holder may do. If the owner
+keeps "stop only", the revocations are refused with `cannot-record` on a full disk and say so, and
+nothing else in the package changes.
+
 **Dissent.** "No line, no act" with no exception is simpler to state. It lost because a full disk is
 when a person most needs to stop the agent that is filling it.
 
@@ -166,7 +186,11 @@ when a person most needs to stop the agent that is filling it.
 **Decided.** The tool server that an agent in an Atlas conversation starts may connect to a local
 socket of the app process and call the operations its mandate names. The app identifies the caller
 by the socket's peer process, which must be under that conversation's agent. The socket is a file
-with owner-only access; it is not a network port. Outside agents do not get it.
+with owner-only access; it is not a network port. Outside agents do not get it. A conversation
+whose runner is the API runner has no agent process and no tool server: the engine makes the
+model's tool calls itself through the in-process turn transport, which is the same module, mint
+and mandate as the socket's and so admits exactly what the socket would ([acts.md](acts.md),
+section 6).
 
 **Replaces.** Core spec 5.8's "no agent can start a session", narrowed to: only inside a mandate a
 person allowed (D5).
@@ -178,7 +202,7 @@ must be able to ask for a task agent, and a prompt-only channel cannot be checke
 
 ### D9. This package supersedes the core architecture spec
 
-**Decided.** `docs/architecture/` is the authority for the backend's structure. The spec of
+**Decided.** `docs/architecture/` is the authority for Atlas's structure below the page and for the page's side of the joint. The spec of
 2026-12-01 is marked superseded; [README.md](README.md), section 6, says where each part went. Its
 experiments remain evidence. Record `4ad7e639` (crate kinds, service crates never depend on each
 other) stays in force except as D1 amends it.
@@ -189,12 +213,12 @@ other) stays in force except as D1 amends it.
 
 | File | Change | Why |
 |---|---|---|
-| `scripts/lib/docs/doc-types.mjs` | register `doc_type: architecture` | the frontmatter of every file here uses it |
-| `docs/ARCHITECTURE.md` | point to this package for the backend; receive the core spec's page section (with S08) | `git.md`: restructuring changes this file |
+| `docs/ARCHITECTURE.md` | done on this branch: it points here for the target and keeps what runs today, the routes, the page's layers, the URL and languages; each slice updates the sections it changes | `git.md`: restructuring changes this file; today and the target each have one owner |
 | `AGENTS.md` | the authority table's row for architecture names this package. The always-loaded set has 3 bytes left (M11), so a sentence must be shortened to make room | `git.md` |
 | `docs/specs/2026-12-01-atlas-core-architecture.md` | `status: superseded`, one line pointing here, a line in its Revisions log | D9 |
 | `.claude/rules/surface-exceptions*.md` | the act log's file name (D6); a section for the turn socket (D8); a slug marker for each exception an operation names | the exceptions are the authority for what Atlas reads and writes outside the vault |
 | `.claude/rules/local-first.md` | the act log added to what Atlas keeps beside the user's files (D6) | promise 3 lists them |
+| `docs/specs/2026-12-21-running-tab.md` | its Windows row says "worktrees only" until a process source exists, in place of "worktrees and agents" (`:423`); the code shows no agents there, and S26 makes it say why | a spec and the code disagree; the code is the fact |
 | `docs/research/` | nothing to file: the three research files of 2026-12-21 are already there (section 5). The `styles` and `systems` files passed their citation check before they merged | `docs/research/README.md` |
 
 ## 4. Clean room
@@ -240,18 +264,18 @@ Only ids its citation check marked supported are cited.
 
 | Id | What this package took from it | Used in |
 |---|---|---|
-| S2 | a state that cannot be established is kept open; a count of defects found on who owns a shared endpoint | events.md, failure-modes.md, processes.md, state-and-recovery.md |
-| S4, S7 | a separate holder of agent processes lets a window quit, crash or update and attach again; reads stop under pressure; an exit is never dropped | processes.md, events.md |
-| S9 | a runtime that runs with no window, with screens as its clients | turn-engine.md, processes.md |
-| S10, S24, S25, S26 | guardrails for many agents: a depth limit, one report per task agent, a coordinator that ends its turn and is woken, a breaker after failed starts; outcome, attempt and liveness kept apart | bot.md, events.md, processes.md, acts.md, failure-modes.md, state-and-recovery.md |
-| S12 | what the app enforces is told apart from what a model is only told | bot.md, ai-extension.md |
-| S13 | a sleeping session resumes through the agent program's own resume | processes.md |
-| S14 | a window subscribes to the smallest part it needs; writers mark what changed; a ratchet holds it | facts.md, events.md |
-| S15 | two producers of one status disagree unless one place decides | state-and-recovery.md |
-| S22 | a short stub of instructions, with the full guide coming from the installed version | ai-extension.md |
-| S23 | an interface whose methods each name an operation, refuse unknown fields and log changes; its reference generated from schemas | acts.md, ai-extension.md |
-| S28 | a fleet-scale gate in which an incomplete run is not a pass | quality-and-budgets.md, failure-modes.md |
-| S34 | a send that cannot be confirmed is not repeated | acts.md, events.md, failure-modes.md, state-and-recovery.md |
+| runtime S2 | a state that cannot be established is kept open; a count of defects found on who owns a shared endpoint | events.md, failure-modes.md, processes.md, state-and-recovery.md |
+| runtime S4, runtime S7 | a separate holder of agent processes lets a window quit, crash or update and attach again; reads stop under pressure; an exit is never dropped | processes.md, events.md |
+| runtime S9 | a runtime that runs with no window, with screens as its clients | turn-engine.md, processes.md |
+| runtime S10, runtime S24, runtime S25, runtime S26 | guardrails for many agents: a depth limit, one report per task agent, a coordinator that ends its turn and is woken, a breaker after failed starts; outcome, attempt and liveness kept apart | bot.md, events.md, processes.md, acts.md, failure-modes.md, state-and-recovery.md |
+| runtime S12 | what the app enforces is told apart from what a model is only told | bot.md, ai-extension.md |
+| runtime S13 | a sleeping session resumes through the agent program's own resume | processes.md |
+| runtime S14 | a window subscribes to the smallest part it needs; writers mark what changed; a ratchet holds it | facts.md, events.md |
+| runtime S15 | two producers of one status disagree unless one place decides | state-and-recovery.md |
+| runtime S22 | a short stub of instructions, with the full guide coming from the installed version | ai-extension.md |
+| runtime S23 | an interface whose methods each name an operation, refuse unknown fields and log changes; its reference generated from schemas | acts.md, ai-extension.md |
+| runtime S28 | a fleet-scale gate in which an incomplete run is not a pass | quality-and-budgets.md, failure-modes.md |
+| runtime S34 | a send that cannot be confirmed is not repeated | acts.md, events.md, failure-modes.md, state-and-recovery.md |
 
 Supported and named only to say it is not adopted: S6 (section 4). Supported but not used: S3. Not cited, because the check marked them partly supported or
 unsupported, or did not cover them: every other id of that file.
@@ -260,30 +284,30 @@ unsupported, or did not cover them: every other id of that file.
 
 | Id | What this package took from it | Used in |
 |---|---|---|
-| S2, S26, S28 | "event-driven" is four patterns; notification hides the flow; a broadcast queue drops the oldest for a slow receiver and says so; the framework's events are one-way | events.md |
-| S4, S30 | what a log that state is rebuilt from costs: fenced side effects, snapshots, schema upgrades | events.md, README.md |
-| S6, S19, S29 | an actor is a task with a bounded handle; two hazards of actors; a supervisor caps restarts and gives up upward; panics set to abort bypass a supervisor | concurrency.md, README.md, glossary.md |
-| S11, S23, S24 | one program with enforced module boundaries; what a boundary checker did and did not achieve | layers.md, assumptions-and-risks.md |
-| S16, S36 | a central part that keeps the state of a multi-step job and chooses the next step | bot.md |
-| S17, S18, S31, S34 | what replaying workflow code demands; an embedded step log repeats a step unless effects carry a key; one young Rust library of that kind, not adopted | bot.md |
-| S25 | a command goes to one handler, with shared rules in middleware | acts.md |
-| S3, S7, S12 | when two models for reading and writing, merge-by-CRDT sync and separate services do not pay | README.md |
-| S27 | a host that keeps consent and starts the servers | ai-extension.md |
+| styles S2, styles S26, styles S28 | "event-driven" is four patterns; notification hides the flow; a broadcast queue drops the oldest for a slow receiver and says so; the framework's events are one-way | events.md |
+| styles S4, styles S30 | what a log that state is rebuilt from costs: fenced side effects, snapshots, schema upgrades | events.md, README.md |
+| styles S6, styles S19, styles S29 | an actor is a task with a bounded handle; two hazards of actors; a restart guard caps restarts and gives up upward; panics set to abort bypass a restart guard | concurrency.md, README.md, glossary.md |
+| styles S11, styles S23, styles S24 | one program with enforced module boundaries; what a boundary checker did and did not achieve | layers.md, assumptions-and-risks.md |
+| styles S16, styles S36 | a central part that keeps the state of a multi-step job and chooses the next step | bot.md |
+| styles S17, styles S18, styles S31, styles S34 | what replaying workflow code demands; an embedded step log repeats a step unless effects carry a key; one young Rust library of that kind, not adopted | bot.md |
+| styles S25 | a command goes to one handler, with shared rules in middleware | acts.md |
+| styles S3, styles S7, styles S12 | when two models for reading and writing, merge-by-CRDT sync and separate services do not pay | README.md |
+| styles S27 | a host that keeps consent and starts the servers | ai-extension.md |
 
 ### 5.3 `systems`
 
 | Id | What this package took from it | Used in |
 |---|---|---|
-| S2, S4, S26 | moving work into separate processes was a long move for one editor; terminals reattach after a reload but not after a restart; a server that outlives its clients | processes.md |
-| S3, S9 | extensions declare before they run; the host starts the process; both sides of an interface generated from one definition | ai-extension.md |
-| S7, S12, S15 | an interface that only grows, with machine-readable metadata; tolerance of unknown fields; a version on each request; stop and interrupt on a channel of their own | ai-extension.md, acts.md, processes.md |
-| S8 | the host starts the agent and answers its permission requests | turn-engine.md |
-| S13, S19 | a certain signal per child process; declared restart rules with a cap | state-and-recovery.md, concurrency.md |
-| S17 | app commands are open to every window unless restricted at build time | acts.md |
-| S20 | a neutral layer that drifted without a guard | layers.md |
-| S22 | one conversation state over an append-only log, measured; two processes for one conversation diverged | events.md, bot.md, turn-engine.md |
-| S23 | an approval waits for a client that can answer and is refused when none is connected | acts.md |
-| S25 | a failure goes back to the model as a reply it can act on | ai-extension.md |
+| systems S2, systems S4, systems S26 | moving work into separate processes was a long move for one editor; terminals reattach after a reload but not after a restart; a server that outlives its clients | processes.md |
+| systems S3, systems S9 | extensions declare before they run; the host starts the process; both sides of an interface generated from one definition | ai-extension.md |
+| systems S7, systems S12, systems S15 | an interface that only grows, with machine-readable metadata; tolerance of unknown fields; a version on each request; stop and interrupt on a channel of their own | ai-extension.md, acts.md, processes.md |
+| systems S8 | the host starts the agent and answers its permission requests | turn-engine.md |
+| systems S13, systems S19 | a certain signal per child process; declared restart rules with a cap | state-and-recovery.md, concurrency.md |
+| systems S17 | app commands are open to every window unless restricted at build time | acts.md |
+| systems S20 | a neutral layer that drifted without a guard | layers.md |
+| systems S22 | one conversation state over an append-only log, measured; two processes for one conversation diverged | events.md, bot.md, turn-engine.md |
+| systems S23 | an approval waits for a client that can answer and is refused when none is connected | acts.md |
+| systems S25 | a failure goes back to the model as a reply it can act on | ai-extension.md |
 
 The figures quoted from these files are their authors' own, and several pages were read through a
 summary ([assumptions-and-risks.md](assumptions-and-risks.md), A15).

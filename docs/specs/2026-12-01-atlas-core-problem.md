@@ -583,3 +583,4 @@ outside the repository.
   the REPORTED mark), "What only Atlas does", and criteria 15 to 19 of goal 1 and 10 to 12 of
   goal 2. Where they fall in the order is decided in the architecture, section 14.
 - 2026-12-01: "the longest wait first" in criterion 15.
+- 2026-12-22: the core architecture and slice plan this cites are superseded by `docs/architecture/README.md` and `docs/architecture/migration.md`.

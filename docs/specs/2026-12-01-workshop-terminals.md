@@ -1362,3 +1362,4 @@ the name. The exception rows these need are the owner's to write, drafted under 
 - 2026-12-15: the `hostedSessions` catalogue entries (`messages/<locale>/hostedSessions.json`) were
   removed because nothing read them; re-add them with the screen that reads them. The English stays
   in this spec's copy tables; Korean, Japanese and Chinese are in Git at `2e3d503d9a`.
+- 2026-12-22: the core architecture and slice plan this cites are superseded by `docs/architecture/README.md` and `docs/architecture/migration.md`.

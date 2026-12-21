@@ -1,14 +1,14 @@
 ---
 title: "Validation, wire types and settings: what may enter, how it is spelled, where a setting lives"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
 
 # Validation, wire types and settings
 
-**In one minute.** Everything that enters Atlas's backend passes one sequence of checks, in one
+**In one minute.** Everything that enters Atlas's Rust code passes one sequence of checks, in one
 order, at every transport, and a bad input is always the same failure: the code `invalid-input`
 with the field, the rule it broke and the limit, never the value. A type that crosses a transport
 is spelled by ten rules, so the page, an agent and a log line read the same JSON. A setting has one
@@ -28,16 +28,16 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | inputs that refuse an unknown field | 36 types (20 in the app crate, 16 in the crates) of several hundred | MEASURED `deny_unknown_fields` |
 | what a command returns on a bad input | 231 of 294 commands return `Result<_, String>`; many strings are prose ("relative path must stay inside the selected vault", `vault/scope.rs:12`) | MEASURED; VERIFIED |
 | limits on inputs | about 40 named constants in about 25 files, each with its own failure code (`search-malformed`, `request-too-large`, `vectors-prefix-too-long`, `too-many-files`); the tool server uses `too_large` and `invalid_arguments` | MEASURED |
-| an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:32`, `.min`); **cut short** in two (`git/recheck.rs:34,37`, `work_status/load.rs:39`) | VERIFIED |
-| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:200-217`) | VERIFIED |
+| an input over its limit | refused in most places; **clamped** in search (`open_vault/search.rs:38`, `.min`); **cut short** in two (`git/recheck.rs:39,42`, `work_status/load.rs:42`) | VERIFIED |
+| the size of one page call | no ceiling found; `write_vault_text_file` takes content of any size (`vault/write.rs:232-242,246-269`; `write_vault_text_file` passes to `write_vault_text_file_checked`, neither checks the size) | VERIFIED |
 | paths | 153 of 294 commands take a path as a `String`, none as a typed path; one gate (`vault/scope.rs`, 66 uses of `canonical_root`) resolves and checks the grant | MEASURED |
-| the grant gate before start-up finishes | allows everything until `initialize` runs (`vault/grants.rs:17,342,368`) | VERIFIED |
+| the grant gate before start-up finishes | allows everything until `initialize` runs (`vault/grants.rs:17,387,413`) | VERIFIED |
 | 64-bit numbers | 22 fields forced to a TypeScript `number` by hand, each trusting "far below 2^53" | MEASURED `ts(type = "number")` |
 | moments | two forms: 64 fields of epoch milliseconds, 38 of RFC 3339 text; two printers in `rfc3339.rs` (`Z` and `+00:00`) | MEASURED |
 | unions | tag names in use: `kind` 15, `ask` 4, `test` 3, `status` 2, `state` 2, `phase` and others; 31 untagged | MEASURED |
 | absent values | `skip_serializing_if` on 300 fields, so the page sees `undefined`, `null` or a missing key for "none" | MEASURED |
-| the page's stored keys | about 55 keys under seven prefixes; a test lists about 26 of them | MEASURED; `preference-storage-keys.test.ts:343` |
-| settings Rust needs with no page open | four switches of Running are in-memory flags the page feeds from its own storage (`work_status/mod.rs:147,194,240,272`), so Rust forgets them at every start until a page loads | VERIFIED |
+| the page's stored keys | about 55 keys under seven prefixes; a test lists about 26 of them | MEASURED; `preference-storage-keys.test.ts:332` |
+| settings Rust needs with no page open | four switches of Running are in-memory flags the page feeds from its own storage (`work_status/mod.rs:154,202,248,286`), so Rust forgets them at every start until a page loads | VERIFIED |
 | format numbers in files | five spellings: `v`, `version`, `schema`, `contractVersion`, `analysis_schema`; three behaviours on another version, none written down as a rule | MEASURED |
 
 ---
@@ -76,10 +76,10 @@ transport calls the dispatcher and checks nothing itself".
 |---|---|---|---|
 | **page invoke** | vc-1, per operation | the framework's message | the dispatcher |
 | **turn socket** (an agent's turn tools) | vc-2 per line | one JSON line | the dispatcher, with the caller minted from the peer |
-| **tool server, stdio** | 10 MiB unread (today, `protocol/mod.rs:56`) | JSON-RPC | its own tools: its own `normalize_tool_arguments` (today, `dispatch.rs:301-342`), which already does step 4. Turn tools: the dispatcher, through the turn socket |
+| **tool server, stdio** | 10 MiB unread (today, `protocol/mod.rs:56`) | JSON-RPC | its own tools: its own `normalize_tool_arguments` (today, `dispatch.rs:315-356`), which already does step 4. Turn tools: the dispatcher, through the turn socket |
 | **keeper socket** | vc-3 per frame | the keeper's framed wire | none: it carries bytes the engine has already checked, and the keeper reads none of them |
-| a deep link | 4,096 bytes of payload (today, `deep_link.rs:19`) | one scheme, one destination, one key | becomes one act through the dispatcher; today it is logged and dropped on any refusal, which stays |
-| a second launch | arguments are ignored (today, `lib.rs:199-201`) | none | none; stays |
+| a deep link | 4,096 bytes of payload (today, `deep_link.rs:23`) | one scheme, one destination, one key | becomes one act through the dispatcher; today it is logged and dropped on any refusal, which stays |
+| a second launch | arguments are ignored (today, `lib.rs:205-207`) | none | none; stays |
 | dropped files | 20,000 files, depth 8 (today, `library/dropped.rs:22-24`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
 
 A line from an agent program is not an input in this sense: it is read by the adapter under its
@@ -122,7 +122,7 @@ The nine rules a refusal can name are closed: `missing`, `unknown-field`, `wrong
 and the tool definition an agent reads cannot state a limit the type does not know. (b) A schema
 file beside the type: a second place to keep in step. (c) Chosen: the type is the limit, so the
 decode enforces it, the generated JSON Schema states it to an agent, and the generated TypeScript
-names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:346-378`), moved
+names it. `Name`'s rule is the tool server's `require_non_blank` (`dispatch.rs:360-392`), moved
 into a type.
 *Held by.* The generator test: "[R-VAL-2] field `title: String` in `NoteAddInput`: use `Name`,
 `Text<N>` or a newtype that states its limit".
@@ -177,7 +177,7 @@ The numbers live in the integrator's table. This file names what must have one.
 | one turn-socket line (vc-2) | 8 MiB for the two RPC line readers (`vault_agent_tools.rs:50`) | the same | kept |
 | one keeper frame (vc-3) | none (no keeper) | one agent line plus a header | the agent line's own ceiling decides |
 | a `Name` | 200 characters (tool server, `size_caps.rs:13`; `vectors/commands.rs:25`) | 200 | kept; two places agree today |
-| a search text | 4,096 bytes (`open_vault/search.rs:34`) | the same | kept |
+| a search text | 4,096 bytes (`open_vault/search.rs:40`) | the same | kept |
 | a `RelativePath` (vc-6) | 1,024 bytes in one reader (`code_reader/refusal.rs:5`), 4,096 in search | 1,024 | the lower of today's two; a path longer than this is not a note's |
 | a note's text | 24,576 bytes through the tool server (`size_caps.rs:15`); none through the page | per operation, named | the two callers differ on purpose: an agent's write is capped, a person's is not |
 | a batch | 50, 20, 50, 256, 32 by family | per operation, named | kept |
@@ -239,17 +239,20 @@ type, default and home". A page key not on the page's list fails the existing ke
 to all keys (about 55 today, 26 listed).
 
 **R-CFG-2. A Rust-held setting is read by a query and changed by one act, `setting_set` or
-`setting_clear`, of class Own; a change raises the topic `Settings`.** No operation reads the
+`setting_clear`, of class Consent; a change raises the topic `Settings`.** Every Rust-held setting changes what Rust reads, starts or sends (R-CFG-1), so a run or an agent can never change one, its own allowance included (invariant I15); a preference only the page draws is the page's own. No operation reads the
 file, and no page code writes a Rust-held setting into its own storage. *Why:* one way to read and
 one to write is what lets a run, a test and the page see the same value. *Held by.* The
 architecture test for file reads (only the settings owner names the file) and the lint that
 already confines the page's storage to one helper.
 
-**R-CFG-3. A setting always has a value: its default.** A missing key, a value of the wrong type
+**R-CFG-3. A setting always has a value: its default. The default of anything that sends, starts
+or allows is off, with one exception: the update check ships on and can be turned off.** A missing
+key, a value of the wrong type
 and a value out of range each read as the default, and the second and third are counted and shown
 in diagnostics. A setting is never "unknown". *Why:* a setting is the person's wish, not a fact
-about the world; when the wish cannot be read, the safe wish is the default, and the default of
-anything that sends, starts or allows is **off**.
+about the world; when the wish cannot be read, the safe wish is the default. The update check is
+the one transfer that runs unasked and can be turned off (`.claude/rules/local-first.md`); a second
+exception needs a decision record. *Held by.* A table test over the `settings` list.
 
 ### 5.2 The file, and how a setting changes shape
 
@@ -265,7 +268,7 @@ anything that sends, starts or allows is **off**.
 | **R-CFG-5** | A setting that changes meaning gets a **new key**. The old key is read once into the new one by a line in one `renames` table, which names the slice that deletes the line | a value read under two meanings is the fault to avoid. Rejected: a format number raised per change (with about two releases a day, M9, the number would move weekly) |
 | **R-CFG-6** | Unknown keys are kept on rewrite | a person who runs an older build after a newer one must not lose the newer one's settings |
 | **R-CFG-7** | `format` rises only when the file's frame changes. A build that meets a higher number reads nothing, uses defaults, and does not write the file | the frame should never change; this is the stated behaviour if it does |
-| **R-CFG-8** | A file that does not parse is renamed `settings.damaged-<time>.json` and defaults apply | today's rule for the grants files (`vault/grants.rs:215-233`), kept: nothing the person may want is deleted |
+| **R-CFG-8** | A file that does not parse is renamed `settings.damaged-<time>.json` and defaults apply | today's rule for the grants files (`vault/grants.rs:224-242`), kept: nothing the person may want is deleted |
 
 *Held by.* A table test over committed old files (`fixtures/settings/*.json`): each must load to
 the stated values and write back with its unknown keys: "[R-CFG-6] `kept.someNewerKey` was lost on
@@ -282,20 +285,8 @@ direct `localStorage` call (2 files today, counted down).
 
 ## 6. Files that outlive a build
 
-**R-SER-11. A file Atlas reads back states its format, and its kind decides what a reader does
-with a format it does not know. There are three kinds and no fourth.**
-
-| Kind of file | Another format means | Unknown fields | Today |
-|---|---|---|---|
-| **derived** (an index, a cache) | discard and rebuild | not kept | the vault index (`lifecycle.rs:419-421`), the PR cache |
-| **record** (the person's or the folder's truth) | refuse to write, keep the file, say so | kept on rewrite | `project-meaning.json` ("Malformed, not overwritten"), frontmatter (every unknown key kept, `vault-edit/document_edit.rs:1-5`) |
-| **log** (lines appended) | skip the line and count it; an unknown "will do" line of the act log is shown as unsettled, never skipped | kept, since lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl` |
-
-A new file names its format in a field called `format`, a whole number from 1. The five spellings
-that exist stay in their files. *Why three kinds:* each existing reader already behaves as one of
-them; the rule is that the kind is declared (in persistence.md's list of files) instead of being
-found by reading the reader. *Held by.* The inventory test of persistence.md: "[R-SER-11]
-`recheck-pending/*.json` declares no kind: say derived, record or log".
+**R-SER-11. Withdrawn: folded into R-PERS-1, whose list declares each file's kind; what each kind
+does with another format is [persistence.md](persistence.md), section 2.1.**
 
 ---
 
@@ -311,43 +302,6 @@ found by reading the reader. *Held by.* The inventory test of persistence.md: "[
 
 ---
 
-## 8. Rules of this file, in the rulebook's form
+## 8. Numbers
 
-| Id | Rule in one sentence | Mechanism | State | Binds |
-|---|---|---|---|---|
-| R-VAL-1 | Every transport runs the six checks in one order, through the dispatcher | type; suite of bad frames | planned, S04 (page), S17 (turn socket) | new, then each moved family |
-| R-VAL-2 | An input field's type states its limit | generator test | planned, S04 | new |
-| R-VAL-3 | An input over a limit is refused; a cut output says so | review (input); generator test (output) | planned, S04 | new |
-| R-VAL-4 | A bad input is `invalid-input` with field, rule and limit, never the value | type | planned, S04 | new |
-| R-VAL-5 | A path is lexical at decode and resolved inside its grant by the port | lint (enforced: `canonicalize`, family file); generator test | enforced in part; planned, S04 | all |
-| R-VAL-6 | Before the grants are read, a path is refused with `starting` | test | planned, S04 | all |
-| R-SER-1 to R-SER-10 | The ten wire rules | generator test per domain | planned, S04; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-11 | A file states its format and its kind decides the reader | inventory test | planned, S04 | all |
-| R-CFG-1 | A setting has one home, on one list | generated-and-compared | planned, S04 | new, then touched |
-| R-CFG-2 | A Rust-held setting is read by a query and changed by one act | architecture test | planned, S10 | new |
-| R-CFG-3 | A setting always has a value; what sends or allows defaults to off | table test | planned, S04 | all |
-| R-CFG-4 to R-CFG-8 | Add with a default; a new meaning is a new key; unknown keys kept; a damaged file is set aside | table test over committed old files | planned, S04 | all |
-| R-CFG-9 | Every page key is listed and goes through the helper | key test (enforced for 26 keys); lint | enforced in part; ratcheted | all |
-
-## 9. Numbers this file needs
-
-Provisional ids; the integrator assigns final ones.
-
-| Id | What | Value | Source |
-|---|---|---|---|
-| vc-1 | one page call's input | 1 MiB unless the operation names its own | *proposed*; none today |
-| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault_agent_tools.rs:50` |
-| vc-3 | one keeper frame | the agent line's ceiling plus a header | *proposed*; only with a keeper |
-| vc-4 | a `Name` | 200 characters | today, two places |
-| vc-5 | a search text | 4,096 bytes | today |
-| vc-6 | a `RelativePath` | 1,024 bytes | today's lower value |
-| vc-7 | untagged wire enums | 31 today; only falls | MEASURED |
-| vc-8 | `skip_serializing_if` on a wire field | 300 today; only falls | MEASURED |
-| vc-9 | hand overrides of a generated type | 28 today; only falls | MEASURED |
-| vc-10 | `flatten` in a wire type | 50 today; only falls | MEASURED |
-| vc-11 | inputs clamped or cut short | 3 places today; to 0 | VERIFIED |
-| vc-12 | page keys not on the list | about 29 of 55 today; to 0 | MEASURED |
-
-**Not settled here.** Whether `Text<N>` is a const-generic type or one newtype per limit is a
-choice for the slice that writes `atlas-contract`: the generator must be able to read the limit,
-and that was not tried.
+This file's numbers (`vc-1` to `vc-12`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

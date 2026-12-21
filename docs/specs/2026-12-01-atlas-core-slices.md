@@ -1,13 +1,16 @@
 ---
 title: Atlas core slice plan
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/architecture/migration.md]
 area: architecture
 date: 2026-12-01
 decisions: [b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5, f15d36a5-c5a4-4a8a-806f-2a94877fb06d]
 ---
 
 # Atlas core slice plan
+
+> Superseded on 2026-12-22 by the order of work in [the architecture package](../architecture/migration.md).
 
 **In one minute.** This is the order of work for the
 [architecture](./2026-12-01-atlas-core-architecture.md), cut into slices small enough for one
@@ -348,3 +351,4 @@ probes and the review reports are kept outside the repository.
   P1's design note set the shape of C0; P0 created the message files W3 now edits; names that a
   studied checkout uses as a name were replaced (`hosted-session-start`, `hosted-session-end`,
   `hosted-session-terminal`, "longest wait first"); seventeen headline strings, not sixteen.
+- 2026-12-22: superseded by `docs/architecture/migration.md`, the one order of work.

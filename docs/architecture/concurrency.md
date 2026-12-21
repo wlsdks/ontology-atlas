@@ -1,7 +1,7 @@
 ---
 title: "Concurrency: one pattern"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -28,7 +28,7 @@ The app crate has several patterns side by side, and nothing chooses between the
 | static locks | 78 | process-wide state keyed by nothing; see [facts.md](facts.md), section 1 |
 | `try_lock` | 18 | "busy" is answered as "nothing", which a caller can read as a fact |
 | unbounded channels, against 11 bounded | 31 | a slow consumer grows memory without limit |
-| a flag used as a lock | `work_status/activity.rs:37` | no guard: a panic leaves it set for the life of the app |
+| a flag used as a lock | `work_status/activity.rs:47` | no guard: a panic leaves it set for the life of the app |
 
 The installed app held 72 threads in one reading (M3).
 
@@ -84,7 +84,7 @@ entry in the app process: the kernel's exit-notice queue.
 | Class | Bound at once | Deadline |
 |---|---|---|
 | Git | Q4 | Q5 |
-| a session-file or vault read | a small fixed number, set by S05 from its first measurement | per read, by size cap (N16) |
+| a session-file or vault read | Q50 | per read, by size cap (N16) |
 | starting a program and waiting for it | per caller | each call names one; there is no default |
 
 A bound per class means a burst of one kind cannot starve another: fifty dirty worktrees do not
@@ -98,7 +98,7 @@ counted and shown as an age ([events.md](events.md), section 7; [failure-modes.m
 **A slot is free when the work returns, not when its deadline passes.** A program can be ended at
 its deadline, so its slot comes back. A file read cannot: a vault in a network or cloud folder can
 hold a thread as long as it likes, and opening without blocking (`session_files/tail.rs:41-51`) does
-not bound a read of a regular file. So the caller gets `timed-out` at the deadline, and the slot
+not bound a read of a regular file. So the caller gets `deadline-passed` (class `not-now`) at the deadline, and the slot
 stays taken until the work returns. If slots were handed back at the deadline the bound would be
 untrue and threads would pile up. A class with every slot held answers `busy`, is counted, and
 Settings shows it. A dead mount then costs one class its reads and nothing else.
@@ -113,10 +113,10 @@ the cost shows up as hung commands, unbounded memory and state nobody owns.
 | **A. Keep today's mix** | − a hang or a panic can silence a fact for good; memory can grow without bound | − threads per conversation; 72 threads in one reading | ++ | − timing-dependent | − each author chooses again |
 | **B. Shared state behind locks, async everywhere** | − a lock across a wait deadlocks or stalls; ownership stays unclear | + | 0 | − hard to test orderings | 0 |
 | **C. Actors on the existing runtime, one blocking pool, deadlines** (chosen) | ++ bounded everywhere; expiry is an outcome; a failed actor is restarted or its topics say unknown | ++ no thread per conversation or agent; the runtime is the one Tauri already runs | + new crates start under the lint; old code falls by ratchet (R8) | ++ an actor is driven by messages and a test clock | ++ one pattern to learn |
-| **D. An actor framework from a library** (one with supervision exists, SOURCE styles S29) | + | 0 a new dependency in every service crate | 0 | + | 0 its own ideas to learn |
+| **D. An actor framework from a library** (one that restarts failed actors exists, SOURCE styles S29) | + | − a new dependency in every service crate, for what a task, a bounded channel and a watch on the existing runtime already give | 0 | + | 0 its own ideas to learn |
 | **E. One OS thread per component** | + simple to reason about | −− threads grow with agents | + | 0 | 0 |
 
-**Evidence.** N10's counts. The flag at `activity.rs:37`. The runtime and its parts are already
+**Evidence.** N10's counts. The flag at `activity.rs:47`. The runtime and its parts are already
 dependencies: `tokio` with `rt-multi-thread`, `sync`, `time`, `process` (VERIFIED
 `src-tauri/Cargo.toml`), so C adds no dependency; an actor is a task, a bounded channel and a
 watch. The repository already holds a rule by lint in exactly this way: `src-tauri/clippy.toml`
@@ -129,10 +129,8 @@ Outside evidence for the pattern and for its two sharpest rules:
   bounded sender. The same source names the two hazards rules C3 and C6 exist for: two actors each
   waiting to send into the other's full queue block for ever, and actors that keep each other's
   senders alive never end.
-- SOURCE styles S6, systems S19: a supervisor restarts a child by a declared rule, caps restarts in
-  a window, and then gives up upward instead of looping. Q11 is that cap.
-- SOURCE styles S29: with panics set to abort, a panic ends the program before any supervisor sees
-  it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:335-337`: "a
+- SOURCE styles S6, systems S19: a restart guard (the source calls it a supervisor) restarts a child by a declared rule, caps restarts in a window, and then gives up upward instead of looping. Q11 is that cap.
+- SOURCE styles S29: with panics set to abort, a panic ends the program before any restart guard sees it. The release profile keeps unwinding on purpose (VERIFIED `src-tauri/Cargo.toml:386-388`: "a
   panic inside one command fails that command and leaves the window standing"). The restart guard
   depends on that line; a test that plants a panic in an actor fails if the profile ever changes.
 

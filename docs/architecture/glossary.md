@@ -1,7 +1,7 @@
 ---
 title: Architecture glossary
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -33,7 +33,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Source** | where a fact comes from: the process table, Git, a session file, the turn engine, the keeper | data source | new |
 | **Query** | a named question answered at once from what a fact owner already holds; it changes nothing and never waits | read, query | narrows "command" |
 | **Fetch** | a named question whose answer must be read from disk or from a program, so it can wait: a page of history, one file's text. It has a deadline and a size ceiling, and changes nothing | paged read, document read | narrows "command" |
-| **Act** | a named request that changes something outside Atlas's own memory: a file, a process, an agent's input, a consent | command, mutation | narrows "command" |
+| **Act** | a named request that changes something outside Atlas's memory: a file (Atlas's own files among them), a process, an agent's input, a consent | command, mutation | narrows "command" |
 | **Fact sheet** | the reply to a query: the facts one part of a screen draws, with the revisions it was built from | view model | kept |
 | **Snapshot** | the whole present state a stream starts from. It replaces the one before it. One whole reading of a source is a *full read*, and what a fact owner holds is its *present*; neither is called a snapshot | dump | narrowed to one meaning |
 | **Topic** | the name of one owned set of facts, keyed by ids | channel | kept |
@@ -54,15 +54,16 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Beat** | one round of the clock port's grid. Due times lie on one grid, so lanes that are due together wake together. It is not an actor: a lane paces itself from the lease table, the clock port notices a sleep, and standing work wakes itself for its due times | tick, scheduler |
 | **Lane** | the one worker that reads one source, one read at a time, with its own deadline | single-flight worker |
 | **Gap** | a source's statement that it may have missed something: an overflow, a skipped stretch of a file, a sleep, a restart | loss marker |
-| **Lease** | a renewable claim that says "someone the person allowed needs this topic now". A source is read only while a lease on it is alive | subscription with a time limit |
-| **Observation** | one source's claim about one agent at one time | sample |
+| **Lease** | a renewable mark that says "someone the person allowed needs this topic now". A source is read only while a lease on it is alive | subscription with a time limit |
+| **Observation** | one source's statement about one agent at one time | sample |
 | **Resolver** | the one pure function that turns an agent's observations into its status | state reducer |
 | **Status** | what Atlas says of an agent: its life, what it is doing, what it waits for, and which source said so | session state |
-| **Unknown** | the status value for "Atlas cannot tell". It is a value, never an error, and never shown as ended, sent or done | indeterminate |
+| **Unknown** | the status value for "Atlas cannot tell", always with one reason of the list in state-and-recovery.md 4 (`Unnamed` among them: an effect carried by a program Atlas could not name). It is a value, never an error, and never shown as ended, sent or done | indeterminate |
 | **Agent key** | the name of one agent that cannot be confused after a restart or a reused process id: Atlas's own agent id with its program's process key, or for an outside agent the process key alone | session id |
 | **Process key** | a process id together with its start time. Atlas never names a process by its id alone | pid plus start time |
 | **Exit proof** | the evidence that a process ended. There are four forms, listed in [state-and-recovery.md](state-and-recovery.md): a wait status, an exit notice, a probe, a keeper's line. Being absent from a list is not one | "gone", exit status |
 | **Awake clock** | the clock that stops while the computer sleeps. Every age and deadline uses it | monotonic uptime |
+| **Continuous clock** | the clock that runs through sleep and is never set. It is used only to notice a sleep | boot time |
 | **Wall clock** | the clock a person reads. It is for display only | system time |
 
 ## Acting
@@ -76,11 +77,15 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Shell command** | a Tauri command that needs the window, the tray or the app itself. Only the page can call it, and it is never an operation | window command |
 | **Offer** | what the door answers to "what would this act do": the exact targets, named, with an id that expires. It has one shape for every act | dry run, plan |
 | **Carrier** | what carries an act's effect: the app process itself, or a program by its process key. The effect port reports it | executor |
-| **Claim** | the door's mark that an act is under way on a target, so a second waits or is refused | per-target lock |
+| **Claim** | the door's mark that an act is under way on a target, so a second waits or is refused. Only the door claims | per-target lock |
+| **Reservation** | a run's mark in its counters that a step (an attempt, a report, a due time) is spent before the step is done; to reserve. Never resent | claim, lease |
+| **Fresh read** | the door's one bounded read of a target from its owner, at verify and at settle; folded into the owner's present. It is not a lease | re-check |
+| **Read class** | whether an agent may read a query (`Shared`) or only the person (`PersonOnly`, the default) | visibility |
 | **Mint** | one of three values that alone can make a caller, each handed to one transport module | capability token |
-| **Scope** | a named pure function that says which targets a caller may touch: its own task agents, inside its mandate | policy predicate |
-| **Receipt** | the recorded result of one act, kept under its request id | idempotency record |
+| **Scope** | a named pure function that says which targets a caller may touch, from facts alone: its own task agents, its own attempt, what this run made, a branch merged or clean, a target named by the bot's definition. It never reads a mandate; that is the judge's | policy predicate |
+| **Receipt** | the recorded result of one act, kept under its request id. The receipt query answers it, `InFlight` while the act runs, `Waiting` while it waits on a card, or none | idempotency record |
 | **Unrecorded stop** | the one exception to "logged before done": a stop that ran while the act log could not be written. It is marked so on screen, and a note line is written when the log returns (record D7) | emergency stop |
+| **Judged allow** | `JudgedAllow`: the proof that only the judge's `Allow` makes, in the conversation actor, for one permission request: the conversation, the agent's request number, the option, the shown hash and the mandate's revision. The door's admit takes it in place of the cell, so an automatic Allow passes the door without a second judge call, and an agent cannot make one | approval token |
 | **Unsettled** | a receipt's value when Atlas cannot tell whether the effect happened. Only an observation or the person closes it | in doubt |
 | **Act log** | the append-only local file of every act: one line before it and one after | audit log |
 
@@ -102,7 +107,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Turn engine** | the one service that runs every conversation's turns | agent runtime | kept |
 | **Runner** | the part of the turn engine that speaks to one kind of agent: the protocol runner, or the API runner | backend | kept |
 | **Mandate** | what one turn may do: who started it, what it may read and write, how each request is answered, its ceilings | permission policy | kept |
-| **Judge** | the one pure function that answers a request from the mandate: allow, refuse, or ask the person | policy engine | kept |
+| **Judge** | the one pure function that answers a request from the mandate: allow, refuse, or ask the person. The only reader of a mandate; the door asks it for a cell marked `Judge` | policy engine | kept |
 | **Card** | a request that waits for the person's answer | permission prompt | kept |
 | **Turn tools** | the operations an agent in a turn may call | agent tools | new |
 | **Turn socket** | the local socket through which the tool server reaches the app process for turn tools | IPC endpoint | new |
@@ -146,7 +151,9 @@ Used by the files under [detail/](detail/).
 | **Outside text** | one line of a program's own words kept beside a failure for the technical fold. Never a sentence, never logged, never sent to an agent | stderr |
 | **Superseded** | the failure class for "a newer request answers instead". Never shown | cancelled, stale |
 | **Outcome** | what an act came to: done, failed, or unsettled with a reason. One type for the settle step, the receipt and a send | result |
-| **Known as of** | a fact Atlas knew at an earlier time and cannot confirm now, sent with that time. Between known and unknown | stale |
+| **Known as of** | a fact Atlas knew at an earlier time and cannot confirm now, sent with that time and its basis (`Behind`: its lane is busy or backing off; `Woke`: the computer slept). Between known and unknown | stale |
+| **Unconfirmed** | the page's mark on a held fact whose stream was lost or restarted, kept on screen until it is asked again | stale |
+| **Log line** | one record of a log; one `log_line!` call | event, log event |
 | **Example** | a real value of an operation's output or failure, written by the generator test into `<domain>.examples.ts` | sample, fixture |
 | **Limit** | a named ceiling checked while the app runs: on an input at a transport, or on a run by its supervisor. A *budget* is checked on a fixture | cap |
 | **Held fact** | a query's answer as the page keeps it: first ask, shown, or failed | cache entry |
@@ -164,7 +171,7 @@ Used by the files under [detail/](detail/).
 
 | Mark | Meaning |
 |---|---|
-| **VERIFIED** | read at the named file and line, at commit `7cfd84fb46` unless another is named |
+| **VERIFIED** | read at the named file and line, at commit `7cfd84fb46` unless another is named ("VERIFIED at `abd83933b4`"). The owned paths of migration.md are at `main` with the deps-and-idioms branch merged (`4584c9ce63`) |
 | **MEASURED** | measured for this package on 2026-12-21; the id (M1, M2 …) points at [quality-and-budgets.md](quality-and-budgets.md) |
 | **PRIOR** | measured by an experiment of the core spec (E*n*), or stated by the audit of 2026-12-21 |
 | **SOURCE** | an outside source, written as a file key and the id in that file's table: `SOURCE styles S19`. The keys are `runtime`, `styles` and `systems`; [decisions.md](decisions.md), section 5, names the three files. An id after a comma keeps the key before it |

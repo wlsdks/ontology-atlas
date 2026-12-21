@@ -1,7 +1,7 @@
 ---
 title: "Lifecycle: start, shutdown, cleanup and starting programs"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -28,13 +28,13 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 
 | What exists | Where |
 |---|---|
-| Single instance by a plugin | VERIFIED `src-tauri/src/lib.rs:199` |
-| Grants are seeded "before any command can run" | VERIFIED `lib.rs:297-309` |
-| At quit, blocking work is drained for a bounded time | `lib.rs:718-731` (N29) |
-| A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED `src-tauri/src/child_process/command_output.rs:12-60`; `git/runner.rs:170-196` |
+| Single instance by a plugin | VERIFIED `src-tauri/src/lib.rs:205` |
+| Grants are seeded "before any command can run" | VERIFIED `lib.rs:303-316` |
+| At quit, blocking work is drained for a bounded time | `lib.rs:728-741` (N29) |
+| A helper program runs in its own process group, with stdin and stderr closed, a deadline and a byte cap; the group is killed at the deadline | VERIFIED at `abd83933b4` `src-tauri/src/child_process/command_output.rs:12-60` (unchanged: stdin and stderr closed); a Git run keeps stdin closed but pipes both streams under a 64 MiB cap: `git/runner.rs:166-248`, `crates/hardened-git/src/runner.rs:179-188,217-293` |
 | Git runs with a hardened, rebuilt environment | VERIFIED `crates/hardened-git/src/environment.rs:9-49,85-107` |
-| An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:216-224` |
-| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL | VERIFIED `acp/session/agent_process.rs:59,114-127`. The core spec (7.7) and Q22 say: TERM, wait 2 s, report, **no automatic KILL**. The code is to follow the spec |
+| An agent program and the tool server start from a cleared environment | VERIFIED `acp/launch/runtime_environment.rs:127-142`; `vault_agent_tools.rs:276-284` |
+| A hosted agent is ended by TERM to its group, a wait of 1 s, then KILL, at every caller: the person's stop, quit and a failed start | VERIFIED `acp/session/agent_process.rs:59,114-127`; callers `acp/session.rs:518`, `:849`, `:863-865`. Section 7 keeps the KILL only where no person can act |
 | On Windows a tree is ended with `taskkill /T /F`, with no job object | `agent_process.rs:130-141` |
 
 Not held today (MEASURED at `7cfd84fb46`, lower bounds): `Command::new` at 30 sites in the app crate
@@ -59,8 +59,9 @@ production code.
 | 8 | standing work: each supervisor reads its counters and folds its ledger | a run the files do not explain pauses (`crash-table.md` 4) |
 | 9 | the dispatcher opens admission | |
 
-- Before stage 9 an ask is answered `starting` (failure class `not-now`), which the page's link
-  helper repeats. No ask is queued inside Rust.
+- **R-LIFE-7. Before admission opens an ask is answered `starting`, and after it closes
+  `app-closing`; no ask is queued inside Rust.** `starting` has the failure class `not-now`, which
+  the page's link helper repeats. *Held by.* The dispatcher's suite.
 - Stages 7 and 8 never delay the first paint. A fact they feed is unknown until they finish.
 
 ```rust
@@ -75,7 +76,7 @@ let owners  = stage6_owners(&kit, &consent);
 *Why.* (a) Start everything at once and let each part wait for what it needs: the order then
 depends on timing, and a part can read consent before it is checked. (b) A dependency container
 that resolves the order at run time: the order is no longer readable in one place. (c) Chosen: one
-function whose lines are the order (systems S19: a supervisor starts its children in a stated order
+function whose lines are the order (systems S19: a restart guard starts its children in a stated order
 and stops them in reverse).
 *Held by.* The type: each stage's constructor takes the earlier stages' values, so a wrong order
 does not compile. A test starts the app with each stage made to fail and compares the result with
@@ -88,7 +89,7 @@ the table.
 | # | Stage | Bound | What is left for the next start |
 |---|---|---|---|
 | 1 | admission closes; an ask is answered `app-closing`; the page is told once | | |
-| 2 | supervisors stop starting steps and write their ledger lines | N29's time | a claimed step with no line: `crash-table.md` |
+| 2 | supervisors stop starting steps and write their ledger lines | N29's time | a reserved step with no line: `crash-table.md` |
 | 3 | turns. Before keepers: agents are ended after the person is asked. With keepers: checkpoints are written and links detach | Q22 per agent | an agent still alive is a leftover, offered at start |
 | 4 | acts in flight are drained | N29 (3 s) | an act still open is `Unsettled(Restarted)` |
 | 5 | lanes are cancelled by the root token; Atlas's own helper programs are ended by group | lc-2 | none: helpers are killed |
@@ -101,7 +102,7 @@ the table.
 |---|---|---|
 | a query, a fetch | answered if it returns before stage 5; else `app-closing` | cancelled; it changed nothing |
 | an act before its log step | refused `app-closing`; nothing happened; no receipt | |
-| an act after its log step | runs on; the door's task is not cancelled | found `Unsettled(Restarted)` at start, then settled by its observe function |
+| an act after its log step | runs on; the door's task is not cancelled | found `Unsettled(Restarted)` at start, then settled by its `settled` |
 | a turn | stage 3 | interrupted; resumed or shown by the engine's rules |
 | a run | stage 2 | resumed from the counters and the ledger |
 | a lane's read | finishes or is cancelled | its helper program is killed with its group |
@@ -121,7 +122,7 @@ code having run.**
 |---|---|---|
 | scratch files | 2 | the folders of earlier starts are removed |
 | temporaries beside a vault file | when the vault opens | the sweep by exact name shapes (`persistence.md` R-PERS-5) |
-| an open act | 5 | a receipt `Unsettled(Restarted)`, then the observe function |
+| an open act | 5 | a receipt `Unsettled(Restarted)`, then its `settled` |
 | a socket file with no listener | 7 | a connect is refused, then the file is removed |
 | a hosted agent or a keeper still alive | 7 | found from the kernel and proved; offered to the person, never signalled without an act |
 | a helper program of Atlas still alive | 6 | none should be: they die with their group. One found by process key and start time is ended as Atlas's own |
@@ -189,9 +190,14 @@ programs through the process port: see lifecycle.md R-LIFE-5"). A ratchet counts
 | Whose | At its deadline or when asked | Never |
 |---|---|---|
 | **Atlas's own read-only helper** (a Git read, a probe, a list call) | KILL to its group, at once. It holds nothing worth saving | |
-| **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its observe function has read the result | a silent retry |
-| **A hosted agent Atlas started** | TERM to the agent, wait Q22 (2 s), then report how many of its programs ended and how many still run. Ending the rest is a second act the person presses | an automatic KILL (core spec 7.7) |
+| **Atlas's own program with an effect** (a Git write) | TERM to its group, wait lc-3 (2 s), then KILL. The act is `Unsettled` until its `settled` has read the result | a silent retry |
+| **A hosted agent Atlas started** | TERM to its group, wait Q22. Then, for the person's End (`agent_end`) or a failed conversation actor: the receipt is `Unsettled(TimedOut)` with how many programs ended and how many still run, and `agent_end` is offered again: its second offer, made because the first settled `Unsettled(TimedOut)`, ends the group at once, names the programs still running and says unsaved work in them is lost. One verb, `end`, with two offers, keeps R-NAME-5's closed verb list. At quit with no keeper, or after a start that failed before anyone saw the conversation: KILL to the group, logged as a step line first, and at the next start one card says which agent was ended at once. With a keeper (S21) quit ends nothing | a KILL the person did not press while a person can still press one |
 | **A program Atlas did not start** | TERM to that one process, by process key, after the act's verify step | a signal to a group; a KILL; a bare process id |
+
+**R-LIFE-8. A hosted agent is never force-ended while a person can still act.** At each of the
+five moments of the table above, KILL follows TERM only where no person can still press End.
+*Held by.* The engine suite's TERM-ignoring child, at each of the five moments.
+
 
 - A signal is sent only to a process key (process id and start time), checked immediately before
   the signal, so a reused process id is never signalled.
@@ -216,25 +222,6 @@ a `ProcessKey`, never an integer. Clippy `disallowed-methods` for `libc::kill`, 
 | a keeper | started through the same port with `Env::AgentProgram`; it is the only program that outlives the app on purpose |
 | tests | the port has one scripted double: programs that exit, hang, ignore TERM, or write past a cap |
 
-## 9. Rules
+## 9. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-LIFE-1 | The app starts in nine stages; each takes what earlier stages made | lifecycle.md 2 | type (stage constructors), suite (a failed stage gives the table's result) | "stage N needs stage M's value: pass it, do not look it up" | planned: S05 |
-| R-LIFE-2 | Shutdown is the start order backwards, each stage bounded | lifecycle.md 3 | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "this stage has no bound: give it one from quality-and-budgets.md" | enforced for the blocking drain (`lib.rs:718-731`); planned for the rest: S05 |
-| R-LIFE-3 | Everything a crash can leave is handled at the next start | lifecycle.md 4 | suite (one planted leftover per row), generated-and-compared against `app-files.toml` | "this file kind has no row in the start-cleanup suite: add one" | planned: S04, S10 |
-| R-LIFE-4 | One app per channel, one keeper per hosted agent; a second start changes no file | lifecycle.md 5 | suite | "a second start wrote a file: do the check before stage 2" | enforced for the app (`lib.rs:199`); planned for keepers: S20 |
-| R-LIFE-5 | Every program starts through the process port: no shell, an absolute path, a stated environment and folder, its own group, a cap on every pipe, a deadline | lifecycle.md 6 | lint (`disallowed-types`), type (`Start` has no defaults) | "start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted: lc-1 |
-| R-LIFE-6 | A program is ended by whose it is; a signal goes only to a process key | lifecycle.md 7 | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "signal a ProcessKey through the port: a bare process id may be another program" | planned: S03, S05 |
-| R-LIFE-7 | Before admission opens an ask is `starting`; after it closes, `app-closing`; nothing is queued in Rust | lifecycle.md 2, 3 | suite (the dispatcher's suite) | "answer starting or app-closing: do not hold the ask" | planned: S04 |
-
-## 10. Numbers this file needs
-
-| Provisional id | What | Value today or proposed | Kind |
-|---|---|---|---|
-| lc-1 | `Command::new` outside the process port: app crate, other crates | 30, 3 (lower bounds; N11 counts 50 with tests) | ratchet, to 0 |
-| lc-2 | time for Atlas's helper programs to be gone at shutdown | 1 s (*proposed*) | budget |
-| lc-3 | wait between TERM and KILL for Atlas's own program with an effect | 2 s (*proposed*, equal to Q22) | budget |
-| lc-4 | Windows: a job object per started program in place of `taskkill /T /F` | not built | planned |
-| lc-5 | unbounded `.output()` and `wait_with_output()` in the app crate | 13 (lower bound) | ratchet, to 0 |
-| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | planned: S03 |
+This file's numbers (`lc-1` to `lc-6`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

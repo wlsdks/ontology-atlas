@@ -1,7 +1,7 @@
 ---
 title: "Persistence: who writes where, and how a write survives a crash"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -32,9 +32,9 @@ The helpers below exist and are right. The rules of this file make them the only
 | What exists | Where |
 |---|---|
 | Replace by a new file beside the target: created with `create_new`, written, `sync_all`, the expectation checked, renamed, the folder flushed | VERIFIED `crates/confined-files/src/atomic_write.rs:1-4,310,334,359,369-376,384` |
-| A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,410,429` |
+| A write names what it read: `Expectation` (a modified time or the text), and a mismatch is a `VaultConflict` | `atomic_write.rs:21,38,409,428` |
 | Temporary names in fixed shapes, each starting with a dot, and one recogniser the vault-open sweep removes debris by | VERIFIED `crates/confined-files/src/temporary_name.rs:1-14,30,62` |
-| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:143`; `src/directory_handles.rs:299-300` |
+| An advisory exclusive lock for a file two programs append to | VERIFIED `crates/confined-files/src/plain_file.rs:89-101`; `src/llm_audit/log_file.rs:144`; `src/directory_handles.rs:299-300` |
 | A log of acts: a line before and a line after, trimmed past a size | VERIFIED `src/work_status/cleanup/act_log.rs:1-9` |
 | The person's Markdown is not normalised: byte-order mark, CRLF and comments are kept; a file with one CRLF is written with CRLF | VERIFIED `crates/vault-document/src/document.rs:5,196-204` |
 
@@ -44,7 +44,7 @@ What is not held (MEASURED at `7cfd84fb46`, production text of each file, lower 
 |---|---|---|
 | plain `fs::write(` (no temporary, no flush) | 8 | 12 |
 | `from_utf8_lossy` | 28 | 60 |
-| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:879`, `gray_area/rpc.rs:201`, `agent_setup.rs:121`, `agent_setup/stable_copy.rs:162`) | |
+| scratch files made by hand under the system's temporary folder | 4 sites (`lib.rs:889`, `gray_area/rpc.rs:202`, `agent_setup.rs:125`, `agent_setup/stable_copy.rs:162`) | |
 
 What a flush costs on this Mac (MEASURED: 200 appends of one 200-byte line, Python, in the
 scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to the disk
@@ -62,8 +62,9 @@ scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to t
 | **The log folder** | the app log, `panic.log`, a keeper's counts | always | the log sink; a keeper |
 | **Scratch** | files that live for one operation | always | whoever asked `scratch-files` for one |
 
-- The list is a committed file, `app-files.toml`: path pattern, owner module, kind (consent,
-  record, rebuildable, log, scratch), format number, size cap. The inventory test of invariant I11
+- The list is a committed file, `app-files.toml`: path pattern, owner module, kind (record,
+  derived, log, scratch; section 2.1), whether it holds the person's consent, format number, size
+  cap. The inventory test of invariant I11
   reads it: a file the app process can write that is not on the list fails the test.
 - Nothing is written outside these five except through a section of `surface-exceptions.md`.
 - A secret is never in any of them: it is in the keychain.
@@ -74,7 +75,7 @@ path  = "act-log.jsonl"          # under app data
 owner = "act_door::log"
 kind  = "record"
 format = 1
-cap   = "1 MiB"                  # Q13
+cap   = "4 MiB"                  # Q13
 ```
 
 *Why.* (a) Today: each feature picks a folder; ten places call `app_data_dir()` and nobody can list
@@ -82,7 +83,56 @@ what Atlas keeps. (b) One "storage service" every write passes through: a servic
 depend on, against the layering. (c) Chosen: a list and a test. A new file is one line in a diff a
 reviewer sees.
 *Held by.* Generated-and-compared: the test walks the write calls of the app's crates and compares
-with the list ("this path is not in app-files.toml: add its line with an owner and a kind").
+with the list ("[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a
+kind: record, derived, log or scratch").
+
+### 2.1 A file another build of Atlas meets
+
+Stable, beta and development builds share one identifier (`tauri.conf.json:5`), so one app data
+folder, one cache and one keychain item; and an update replaces the app's files while the old
+process runs until relaunch. So a file written by a newer build being read by an older one is an
+ordinary day, not a corner. A file's kind decides what any build does with a format it does not
+know. There are four kinds and no fifth.
+
+| Kind | Another format number means | Unknown fields | Which files |
+|---|---|---|---|
+| **record**: the person's or the folder's truth, consent among it | a larger number: read nothing, write nothing, delete nothing, keep the file and say "written by a newer Atlas". A smaller number: read by its own reader, and rewritten in the new format only by an act the person can see | kept on rewrite | grants, allowances, switches, settings, the act log, the ledger, crash journals, undo records, the vault's sidecar records, frontmatter |
+| **derived**: rebuilt from records or sources | the file lives under a folder named by its format number, so two builds keep two copies and neither discards the other's; a folder no build has opened for 30 days is removed (Q53) | not kept | the derived index, caches, models, a window's place |
+| **log**: lines appended | a line of a larger number is kept and **counted**: the reader shows "N lines from a newer Atlas" beside what it can read, never a shorter log in silence; an unknown "will do" line of the act log is unsettled, never skipped | kept, lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl`, `map-analysis.jsonl`, `rounds-ledger.jsonl`, the act log's lines |
+| **scratch** | not read by another build | not kept | per operation |
+
+A new file names its format in a field called `format`, a whole number from 1. The six spellings
+that exist (`v`, `version`, `schema` as a number and as a string, `contractVersion`, SQLite
+`user_version`) stay in their files, each named in its line of the list.
+
+*Why.* (a) One rule for every file, "a newer file is never rewritten": it is wrong for derived
+files, which must be rebuilt, and for logs, whose new lines are appended beside old ones. (b) A
+separate data folder per channel: a person moving from beta to stable would lose every grant and
+setting, and the update between them would no longer be a downgrade Atlas can meet. (c) Chosen:
+the kind is declared once in the list, and each kind has one behaviour that holds whichever build
+is older. The derived folder per format number is what stops two builds from discarding each
+other's index on every switch, at the price of one more copy on disk.
+*Held by.* The older-build suite (T22): for each line of the list, a committed file of format
+number +1 is read by this build and the kind's behaviour is asserted (bytes unchanged for a record,
+the other folder untouched for derived, the count shown for a log).
+
+**Today, file by file.** Twelve vault sidecar files, four sidecar folders and ten app data kinds
+are written; these break the kind they belong to and change in the slice named:
+
+| File | Kind | Today | Slice |
+|---|---|---|---|
+| `harness-improve/settings.json` | record | another `schema` reads as absent, so defaults with the feature on and a fresh salt are written over the newer file (`harness_improve/runtime/store.rs:186-203`) | S25 |
+| `recheck-pending/<hash>.json` | record | a journal that does not parse is deleted and the documents it would restore stay changed (`git/recheck.rs:795-800`) | S25 |
+| `agent-undo/` records | record | a record this build cannot parse is skipped, so its copies leave the keep set and the next sweep deletes them (`agent-undo/src/undo_store.rs:979-994,1050-1058`) | S25 |
+| `last-places.json` | derived | another `v` reads as none, then the next save writes the whole file from that empty read (`vault/last_place.rs:183-206`) | S25 |
+| `project-meaning.json`, `project-sources.json` | record | an added key is malformed, and `repair` of the bindings drops every project's binding (`project-source/src/source_bindings.rs:253-258`) | S25 |
+| the derived index | derived | another `user_version` discards and rebuilds, so two builds rebuild on every switch (`vault-index/src/lifecycle.rs:412-414`) | S25 |
+| `llm-audit.jsonl`, `activity.jsonl` | log | the page skips a line of another `v` with no count, so what left the computer reads shorter (`src/shared/lib/llm-connection/llm-audit-log.ts:172`, `agent-activity-log.ts:37-57`); `llm-audit` also rewrites its last line in place (`llm_audit.rs:293-307`), against R-PERS-2 | S28, the writer with the readers, since the page parses the rewritten line today |
+| `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
+| `connectors.json`, `rounds.json`, `map-check-schedule.json`, `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | record, log | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | S28 |
+
+A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
+calls; its inventory test fails on day one for each file this table and S04's walk find.
 
 ## 3. Two ways to write
 
@@ -139,7 +189,7 @@ log.append(&line, Durable::Yes)?;                 // one write of the whole line
 |---|---|---|
 | the act log's "will do" | full flush to the disk before the effect | invariant I6; costs 4 ms at the median here, once per act |
 | the act log's outcome | none | if it is lost, the next start finds "will do" with no outcome and answers `unsettled`, which is safe |
-| a run's counters (replaced whole, not appended) | full flush | a claim must be on disk before its step (`crash-table.md`) |
+| a run's counters (replaced whole, not appended) | full flush | a reservation must be on disk before its step (`crash-table.md`) |
 | the ledger's lines; `llm-audit.jsonl`; `activity.jsonl` | none | a record. A lost ledger line is written again from a receipt; a lost log line costs only the line |
 | the app log; a keeper's counts | none | evidence, not state |
 
@@ -160,7 +210,7 @@ their own last line, and a flush only where a lost line would let something run 
 | Left behind | By | What the next reader does |
 |---|---|---|
 | a temporary beside a target | a crash between steps 1 and 5 of a replace | nothing reads it: its name starts with a dot and has a fixed shape. The vault-open sweep removes names of exactly those shapes (`temporary_name.rs:1-14`), never a file that merely mentions the marker |
-| the old file | a crash before the rename | reads the old file. The act that was writing is `unsettled` or "did not", by its own observe function |
+| the old file | a crash before the rename | reads the old file. The act that was writing is `unsettled` or "did not", by its own `settled` |
 | a last line with no line feed, or one that does not parse | a crash or a full disk inside an append | skips it and counts it. The next append first writes a line feed if the file does not end with one. The file is never rewritten to repair it |
 | a log over its size | normal growth | trimmed by writing the kept lines to a new file and renaming it; an open "will do" is always kept (`failure-modes.md` 7.2) |
 | some files of a change that touches several | a crash in the middle of an act on several files | there is no transaction across files. Each file is whole. The act writes in an order in which every prefix is valid (the new file before the link to it; the link removed before the file), and its receipt lists what was done per file. The agent undo store restores a turn's files |
@@ -190,8 +240,8 @@ correct.**
 
 - A lock is never held across a wait on another program, a network call or a message to another
   actor. It is taken, the bytes are written, it is released.
-- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:143`,
-  `git/briefing/prs/cache/confined.rs:48`) move to the one helper with the deadline.
+- Taking a lock has a deadline. The two loops that wait for one today (`llm_audit/log_file.rs:144`,
+  `git/briefing/prs/cache/confined.rs:52`) move to the one helper with the deadline.
 - **A lock file is never deleted.** Deleting it while another program holds it gives two programs
   "the" lock.
 - Advisory locks are not reliable on a network or cloud folder, and an editor ignores them. So a
@@ -261,29 +311,6 @@ app-files.toml, and name what trims it").
 | a keeper | writes its lock file and its counts file, nothing else (invariant I12) |
 | tests | one in-memory double of the file port that can fail at each step; no test writes outside a folder the test owns |
 
-## 9. Rules
+## 9. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-PERS-1 | Atlas writes in five places; each file has one writer, on one committed list | persistence.md 2 | generated-and-compared (inventory test against `app-files.toml`) | "this path is not in app-files.toml: add its line with an owner and a kind" | planned: S04 |
-| R-PERS-2 | A file is replaced whole or appended to; never written in place | persistence.md 3 | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "write through confined_files::write_atomically or the log port" | ratcheted: ps-1 |
-| R-PERS-3 | A write to an existing file names the version it read; a mismatch is `changed`, never an overwrite | persistence.md 3.1 | type (`write_atomically` takes an `Expectation`) | "say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) |
-| R-PERS-4 | An append is one whole line in one write, with the flush its kind needs | persistence.md 3.2 | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "build the whole line, then append once" | planned: S10 |
-| R-PERS-5 | Every reader accepts what a crash can leave: a temporary, the old file, a torn last line | persistence.md 4 | suite (one crash suite over every file kind on the list) | "add app-files.toml's new kind to the crash suite" | planned: S10; the sweep is enforced (`temporary_name.rs`) |
-| R-PERS-6 | A lock is advisory, short, never held across a wait, never deleted, and never the only guard | persistence.md 5 | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "release the lock before waiting; correctness comes from the expectation check" | planned: S05 |
-| R-PERS-7 | Atlas's own files are UTF-8, line feeds, JSON Lines or sorted JSON; the person's files are never normalised | persistence.md 6 | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 |
-| R-PERS-8 | What Atlas creates is readable only by the person (`0700`, `0600`) | persistence.md 7 | suite (the inventory test checks the mode of every file it finds) | "create this file through the port: it sets 0600" | planned: S04 |
-| R-PERS-9 | A scratch file comes from `scratch-files`; earlier starts' scratch is removed at start | persistence.md 7 | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "ask scratch-files for a folder: it is removed at the next start" | ratcheted: ps-7 |
-| R-PERS-10 | Every file that grows has a cap and something that enforces it | persistence.md 7 | generated-and-compared (inventory test) | "add a cap to app-files.toml, and name what trims it" | planned: S04 |
-
-## 10. Numbers this file needs
-
-| Provisional id | What | Value today or proposed | Kind |
-|---|---|---|---|
-| ps-1 | plain `fs::write(` outside tests: app crate, other crates | 8, 12 (lower bounds) | ratchet, to 0 in service crates |
-| ps-2 | `from_utf8_lossy` outside tests: app crate, other crates | 28, 60 (lower bounds) | ratchet; allowed only in the process port |
-| ps-3 | one appended line | at most 4 KiB (*proposed*) | budget |
-| ps-4 | wait for an append lock | at most 2 s (*proposed*) | budget |
-| ps-5 | cost of one act's "will do" line with a full flush | 4.0 ms median, 7.1 ms at the 95th percentile, measured here; budget 15 ms at the 95th percentile (*proposed*) | measured, budget |
-| ps-6 | cost of an append with no flush | 0.003 ms at the median, measured here | measured |
-| ps-7 | scratch files made by hand under the system's temporary folder | 4 sites | ratchet, to 0 |
+This file's numbers (`ps-1` to `ps-7`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

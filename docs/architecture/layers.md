@@ -1,7 +1,7 @@
 ---
 title: Layers, crates and who may depend on whom
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -32,18 +32,20 @@ Record `4ad7e639` and its test stay as they are.
 
 - Every workspace crate states a kind and a domain in its manifest, and the register in
   `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/confined-files/tests/family_boundary.rs:977-1003`; `docs/ARCHITECTURE.md:301-382`).
-- The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1031-1051`):
+  `src-tauri/crates/confined-files/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+- The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   program; a service crate never depends on a service crate; a rule crate depends on a rule crate
   only along a listed edge, and the list only shrinks (26 today); a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
-  and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-720`).
-- The fifteen domains stay (VERIFIED `family_boundary.rs:909-925`).
+  and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
+- The fifteen domains stay (VERIFIED `family_boundary.rs:920-936`).
 
 **Why this outer shape.** One program split into parts with enforced boundaries, each owning its
 data, is the shape that can be split further later, where systems that start distributed often go
-wrong (SOURCE styles S11, S23). The same team's later account of its boundary checker is the
+wrong (SOURCE styles S11, S23). Atlas is one app on one computer: separate services would add wires
+between parts that have no second machine to run on, while its real fault is the tangle inside one
+crate (N18). The same team's later account of its boundary checker is the
 warning this file is built on: violations were reported faster than they were fixed, grouping by
 name instead of by real dependency failed, and what held was a base with no dependencies, kept by CI
 (SOURCE styles S24). So every rule here is a test that fails, never a report, and every list only
@@ -98,7 +100,7 @@ One request, top to bottom:
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
-| `model-providers` | rule | conversations | the provider rows and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
+| `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
 | `machine-facts` | service | machine | the owner of load, long programs and ports ([facts.md](facts.md)) | a Git read |
 | `repository-state` | service | repository | the owner of worktrees and their state | a process listing |
 | `agent-facts` | service | machine | the owner of agents: it joins observations through `agent-status` | a status rule of its own |
@@ -138,7 +140,7 @@ that makes them, and in Rust that boundary is the crate.
 - Against B. A domain's act must name `Verified`, `Logged` and `Performs` to be written at all. If
   those lived in a service crate, every domain crate with an act would depend on a service crate,
   which the edge rule refuses in words that already exist: "services meet through a fact, a
-  composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1034-1036`).
+  composition or a port, never a dependency" (VERIFIED `family_boundary.rs:1045-1047`).
 - Against C. Inside one crate every module can reach a `pub(crate)` constructor. With 51 modules and
   3.5 MB in that crate (N18, N22), "only the door makes a proof" would be a convention there,
   not a fact. In its own crate the constructor is private and the compiler holds it.
@@ -178,10 +180,10 @@ a dependency that turns two domains into one.
   and `git`↔`llm` among them (N18). Nothing reports a twelfth.
 - Against B. An order between domains is a judgment that changes, and each listed edge lets a test of
   one domain need the other's world. The rule crates have such a list, and the record's own rule for
-  it is that it only shrinks (VERIFIED `family_boundary.rs:927-929`). Service crates start at zero
+  it is that it only shrinks (VERIFIED `family_boundary.rs:938-940`). Service crates start at zero
   edges (N2); the cheapest moment to keep zero is before the first one.
 - Against C. A crate that depends on every domain is rebuilt by every change and is edited by every
-  act's author: it is the 290-name handler list again (N1), with 189 changes in 30 days to one file.
+  act's author: it is the 293-name handler list again (N1), with 198 changes in 30 days to one file.
 - For D. The core spec decided the three ways domains meet (fact, composition, port; core spec 3.4),
   and they are enough for acts too, as the precisions below show.
 
@@ -234,7 +236,7 @@ crates/<domain-crate>/
 - Against B. The core spec planned `src-tauri/src/commands/<domain>.rs` (core spec 3.5). A folder of
   every domain's commands is one more shared place to edit; the per-domain list replaces it.
 - A service crate has no folder that touches the outside, because the lint file already forbids it
-  the whole crate (core spec 9.1; VERIFIED `family_boundary.rs:578-720`). It asks through `ports.rs`,
+  the whole crate (core spec 9.1; VERIFIED `family_boundary.rs:578-731`). It asks through `ports.rs`,
   and a foundation crate answers. So the test fixture replaces the world by filling ports, with no
   stub of a file system or a process table.
 - One operation per file means two agents adding two operations to one domain collide on one
@@ -289,7 +291,7 @@ src-tauri/src/
 
 **The legacy list.** One committed file lists today's 51 modules and their 223 edges. The test fails
 on a new edge or a new mutual pair, and on a listed edge that no longer exists until its line is
-removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:927-929`). A new top-level
+removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
 
@@ -332,9 +334,74 @@ One table for a person or an agent, with the test that says so if it is put else
   section 3).
 - **A crate is added by its first user.** No crate in section 3 is created empty.
 
-## 7. What stays open
+## 7. The programs and the page
 
-| Open | Settled by |
+Atlas is one service in four programs and one bundle. Each has one place in this structure.
+
+| Part | What it is | What it may link | How it reaches the rest |
+|---|---|---|---|
+| **The app process** | the Tauri program; the root, the four named places of 4.4, every service crate | everything in section 3 | it owns the window and every fact; the other parts reach it only through a transport of [acts.md](acts.md), section 6 |
+| **The page** | the Vite bundle the window shows | its generated types and the one client of [detail/page-joint.md](detail/page-joint.md) | `invoke` through the dispatcher; signals through one listener. It renders, holds what the person is doing (a selection, an open panel, a draft before it is sent), routes and words. It never computes a fact, reads a note or holds a second copy of an owner's present |
+| **The tool server** (`ontology-atlas-mcp`, crate `mcp-server`) | the program an agent starts for vault tools; shipped inside the app bundle beside the app (`tauri.conf.json:51-53`) | the vault crates it links today (13 of them), `confined-files`, `atlas-contract` for the turn socket's messages; no service crate | an outside agent speaks MCP to it over standard input. It writes vault files itself, through `confined-files` and R-PERS-3's expectation, because the app may not be running; inside a hosted conversation it also forwards turn tools over the turn socket (acts.md 6). `mcp/src/index.js` only starts it. It is not behind the door: I2 and I6 bind the app process. Its writes keep their own contract, already in force: the person's consent before a write, R-PERS-3's expectation, all or nothing (`confined-files`), then one line in `activity.jsonl`; the changed Markdown in Git is the record, so a crash between the write and that line loses no truth |
+| **The keeper** (`agent-keeper`, S20) | one small program per hosted agent | `atlas-contract`, `actor-kit` | the keeper wire ([processes.md](processes.md), 6.3) |
+| **Build programs** | `site-data` and the generators | what they generate from | they run in a build, never on the person's computer, and ship nowhere |
+
+There is no command-line program. A person reaches Atlas through the app, an agent through the
+tool server. If one is added, it is a transport with a caller kind of its own and a row in acts.md's
+table of transports, and it links what the tool server links; no other rule changes.
+
+*Why the page's side is here.* (a) The page's whole architecture in `docs/ARCHITECTURE.md`, this
+package Rust only: the reply's shape, the generated types and what the page may hold are then
+decided in two places, which is how today's 269 direct `invoke` lines and the page's own copies of
+facts came about (N1, N8). (b) The whole page here: routes, its layers and its words are the page's
+own matter and change with screens, not with seams. (c) Chosen: the joint is decided once, on both
+sides, in this package; the page's layout stays where its readers look for it, and points here.
+
+## 8. Each port on each operating system
+
+Atlas ships on macOS, Linux and Windows. A port is one trait with one implementation per operating
+system, in a foundation crate; nothing above it knows which. A port with no implementation on an
+operating system answers `Unknown(NoSource)` (R-STATE-6, in
+[state-and-recovery.md](state-and-recovery.md), section 4).
+
+| Port | macOS | Linux | Windows |
+|---|---|---|---|
+| process key: id and start time | `pbi_start_tvsec` (`work_status/worktrees/lock.rs:118-119`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (`lock.rs:152-181`) | `GetProcessTimes` (`lock.rs:134-149`) |
+| signal by key | read the start time, then signal; a window of one system call remains, closed by the exit notice's registration on the same key | `pidfd_open`, compare, `pidfd_send_signal` on the same descriptor: no window | `OpenProcess`, compare, end through the same handle: an open handle stops the id being reused |
+| exit notice | `kqueue` `EVFILT_PROC` `NOTE_EXIT`; the lease owns the registration | a `pidfd` becomes readable at exit | the process handle, waited on by the runtime; dropping the lease unregisters and closes it |
+| ending what a program started | its process group | its process group | **one job object per started program**, closed to end every process in it; the Git runner and the agent start both use it |
+| a graceful end | the terminate signal, then Q22 | the same | none for a console program: the first End is the hard end, and the button says so before the press |
+| the peer of a local socket | `LOCAL_PEERTOKEN`, which pins one process | `SO_PEERPIDFD` (Linux 6.5 and later), else `SO_PEERCRED` and the start time | a named pipe's client process id, opened as a handle and checked for membership of the agent's job object |
+| "under the agent" | parent links in the process table | parent links in `/proc` | membership of the agent's job object; Windows parent ids are not kept current and prove nothing |
+| the awake clock | [detail/joints.md](detail/joints.md), J15 | [detail/joints.md](detail/joints.md), J15 | [detail/joints.md](detail/joints.md), J15 |
+| file notices | FSEvents | inotify; reaching the watch limit is the gap `Overflow` and a full read each pace | `ReadDirectoryChangesW`; a lost batch is the gap `Overflow` |
+| a flushed line | `F_FULLFSYNC` (M14) | `fsync` ([detail/joints.md](detail/joints.md), DC3) | `FlushFileBuffers`; a folder is not flushed (`durable_write.rs:101-104`) |
+| a confined vault write | each path part opened no-follow from held folder handles | the same | the file is opened with reparse points refused, then the open handle's final path (`GetFinalPathNameByHandleW`) is checked inside the granted folder, and the write goes through that handle. The check is on what is written, not on a path opened later |
+| the keychain | the login keychain | the Secret Service; a desktop without one has no keeper and says so | the Credential Manager |
+| machine load | today's sampler | not read: `Unknown(NoSource)` | not read: `Unknown(NoSource)` |
+
+**Not offered yet, and said so.** On Windows: the turn socket and therefore turn tools in a hosted
+conversation, until its pipe peer check exists ("This agent cannot use Atlas's tools on Windows
+yet", in the conversation's header); the keeper, so conversations end when Atlas closes. On Linux,
+the AppImage runs from a mount that goes away when the app exits, so the keeper is copied to app
+data before it starts, as the tool server's stable copy already is (`agent_setup/stable_copy.rs`).
+
+*Why one job object for every started program on Windows.* (a) `taskkill /T` as today: it follows
+parent links, which miss a grandchild whose parent has ended, and a timed-out Git read kills nothing
+(`git/runner.rs:202-203`). (b) A job object for agents only: Git keeps a slot of Q4 held for as long
+as a stuck Git runs (concurrency.md 2.3). (c) Chosen: one mechanism, in `machine-calls`, used by
+every start. *Would make us switch:* a program Atlas must start that refuses to run inside a job.
+
+*Why the Windows vault write is checked after the open.* (a) Port the Unix walk by handle: Windows
+has no `openat`, and doing it through `NtCreateFile` relative handles is native code no other part
+needs. (b) Keep today's path check, then a separate open: a link swapped between the two is
+followed (`vault/write.rs:197-205`). (c) Chosen: refuse reparse points at the open, then check the
+handle itself. *Would make us switch:* a write that passes the final-path check but lands outside
+the granted folder, which the planted-junction test of S27 tries.
+
+## 9. What would change a decision here
+
+| Decision | What would change it |
 |---|---|
 | Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | S04 measures both once; it has not been measured |
 | Whether a composition becomes a crate | core spec 3.4, unchanged: the day a second program needs one |

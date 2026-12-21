@@ -1,12 +1,14 @@
 ---
 title: "Fixes to the attack review's findings on events, processes, state and recovery"
 doc_type: architecture
-status: draft
+status: historical
 area: architecture
 date: 2026-12-21
 ---
 
 # Fixes to the attack review's findings on events, processes, state and recovery
+
+**A record of the review of 2026-12-21.** Each answer here was written into the file it names, which owns it from then on and wins wherever the two differ. This file is kept as the reasoning of its day and is not updated.
 
 **In one minute.** Each finding below is accepted. Each fix is text to put into a named package
 file; the integrator merges it. Two fixes are files of their own: `crash-table.md` (B1, B2) and

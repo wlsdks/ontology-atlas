@@ -18,10 +18,14 @@ area: architecture
 > and `/ontology/insights` URLs only translate old links.
 > Earlier cloud and retired-workbench design notes are in `docs/archive/`.
 
-This file describes the app as it is. The target backend design, which is not
-yet built, is in [`docs/architecture/`](architecture/README.md): one catalogue
-and dispatcher, one door for acts, owners of facts, the turn engine and the
-bot. Each of its parts is built only when the owner starts that slice.
+This file describes the app as it is. The target structure of Atlas below the
+page, and the page's side of its joint to Rust, is in
+[`docs/architecture/`](architecture/README.md): one catalogue and dispatcher,
+one door for acts, owners of facts, the turn engine and the bot. Where the two
+differ, this file says what runs today and the package says what it becomes;
+each slice of [its migration](architecture/migration.md) updates the sections
+here that it changes. The page's own layout (routes, layers, the URL, languages)
+stays in this file.
 
 ## High-level shape
 
@@ -133,7 +137,8 @@ and the standard streams through, and refuses with the reason when the program i
 missing, older than the checkout, or still being built. The `post-merge` and
 `post-checkout` Git hooks start that build in the background when a pull or a
 branch switch changed one of its inputs (`scripts/mcp/server-build/`), so `mcp/`
-and `cli/` keep running from source without anyone remembering to build. `pre-push`
+keeps running from source without anyone remembering to build. Atlas has no
+command-line program. `pre-push`
 waits, up to ten minutes, for such a build to end before it runs its checks, and
 never starts a second one. A platform with no build target is told it is not
 supported yet.

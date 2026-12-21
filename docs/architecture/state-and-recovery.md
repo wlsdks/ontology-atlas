@@ -1,7 +1,7 @@
 ---
 title: "State and recovery: one resolver, and unknown as a value"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -17,8 +17,7 @@ date: 2026-12-21
   person. Each answer is either a value with the source that said it, or **unknown** with the
   reason. Unknown is a value. It is never drawn as ended, sent or done (I4).
 - **Ended needs an exit proof.** There are four kinds. "It is missing from a list" is not one.
-- **One table says which source wins** for each question. A source that is silent or in a gap
-  yields to the next one; when none is left the answer is unknown, and the reason says what will
+- **One table says which source wins** for each question. A source that does not speak (section 5) yields to the next one; when none is left the answer is unknown, and the reason says what will
   end it.
 - **Recovery is reading again.** After a restart, a sleep or a reused process id, Atlas has no saved
   status to repair. It reads its sources, and until each has spoken the answer is unknown.
@@ -33,16 +32,16 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | What Atlas remembers between reads lives in the page, so it is lost on a reload and never exists while Running is hidden | same branch, `running-board.ts:246-255` ("in page memory only") |
 | An agent is called departed because a read no longer lists it | same branch, `running-board.ts:253-254` |
 | "Quiet for ten minutes" is counted on the wall clock, which runs while the lid is closed | same branch, `running-board.ts:31`; M8 |
-| A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:497-506` (`row.acp_pid = Some(*pid)`) |
+| A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:498-507` (`row.acp_pid = Some(*pid)`) |
 | A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
-| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:201-203` against `:59-66` |
+| A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` against `:63-70` |
 | A conversation's own state is not in Rust at all | audit finding 1 |
 
 What is right today and is kept: the session list already names a session by process id **and**
 start time, with a two-second slack (VERIFIED `agent_sessions/parse.rs:69-71`,
-`agent_sessions.rs:44`); a tail knows when it skipped bytes (`tail.rs:32-34`); the subagent read
-already has an unknown value (`session_files.rs:89-92`); a read in flight answers "nothing new"
-instead of making the page wait (`agent_sessions.rs:111-113`).
+`agent_sessions.rs:45`); a tail knows when it skipped bytes (`tail.rs:32-34`); the subagent read
+already has an unknown value (`session_files.rs:114-117`); a read in flight answers "nothing new"
+instead of making the page wait (`agent_sessions.rs:131-133`).
 
 ## 2. Who an agent is
 
@@ -51,7 +50,7 @@ An agent is named by an **agent key** that cannot be confused after a restart or
 | Kind | Agent key | Made by |
 |---|---|---|
 | Conversation, terminal session | Atlas's own agent id, with the process key of its program | the act that starts it |
-| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-7`) | `agent-facts`, when a source first names it |
+| Outside agent | the process key of its program; and, held only in Rust, the agent tool's own session id when its list gives one (`agent_sessions.rs:5-8`, unchanged lines) | `agent-facts`, when a source first names it |
 
 - A **process key** is a process id with its start time, read from the kernel. A process id alone
   names nothing: here they run up to 99,999 and start again, and the highest one alive during this
@@ -72,9 +71,9 @@ A source never states a status. It states what it saw.
 | **Hook words** | the terminal session's fold (core spec 3.7, kept) | edge | a reason opened or closed; a turn began or finished; a subagent started or finished | words swap, repeat or never come; no word before the folder is trusted |
 | **Session list** | the session-list lane | level | per session: process id, start time, folder, one of five states (`parse.rs:59-65`) | the call fails, times out, is switched off; the list may lag the truth by its pace (Q7) |
 | **Session files** | the session-files lane | edge, made a level by "the last record" | steps with their times, a question's text, subagents, the model | a tail skips bytes (M7: one file in a hundred here is over 100 MiB); a line is still being written |
-| **Process table** | the process lane, one snapshot a beat | level | which process keys exist; CPU of a step's programs; children | the listing fails (then no snapshot, never an empty one) |
-| **Exit notice** | the process lane, pushed by the kernel (M4) | edge, kept as a level in `life` | this process key ended | the registration fails, or the inbox overflows: then a gap and the next snapshot settles it |
-| **File notices, Git** | the Git lane | edge, made a level by the dirty mark | a file changed in this worktree | the watcher drops a batch: then a gap |
+| **Process table** | the process lane, one full read a beat | level | which process keys exist; CPU of a step's programs; children | the listing fails (then nothing is published, never an empty table) |
+| **Exit notice** | the process lane, pushed by the kernel (M4) | edge, kept as a level in `life` | this process key ended | the registration fails, or the inbox overflows: then the gap `Overflow`, which the next full read closes |
+| **File notices, Git** | the Git lane | edge, made a level by the dirty mark | a file changed in this worktree | the watcher drops a batch: the gap `Overflow`, and every worktree of that repository is marked dirty |
 
 ## 4. The status
 
@@ -96,7 +95,7 @@ pub enum Basis { Behind, Woke }         // the lane is busy or backing off · no
 pub enum Why {                          // one list, in atlas-contract; each names what ends it
     NotReadYet,                         // the source's first read
     Overflow,                           // an inbox dropped observations: the next level read
-    Skipped,                            // a tail read began past unread bytes: a record that closes the question
+    Skipped,                            // bytes Atlas did not read, or read and could not understand: a record that closes the question
     Restarted,                          // an actor or the app restarted: its sources read once
     TimedOut,                           // a read or a settle passed its bound: the next good read
     Silent,                             // the source is past its bound
@@ -104,14 +103,19 @@ pub enum Why {                          // one list, in atlas-contract; each nam
     NoSource,                           // nothing can answer this for this agent program
     KeyPressed,                         // a key may have changed something; no word since
     OwnerFailed,                        // the fact owner is failed for good
+    Unnamed,                            // an effect was carried by a program Atlas could not name: the target reads as intended, the machine has booted since, or the person says
 }
 ```
 
-A fact is *known*, *known as of a time*, or *unknown with a reason*. A skipped read and a wake give
-"known as of"; only a source that cannot vouch gives unknown. `AsOf` lasts at most its source's
+A fact is *known*, *known as of a time*, or *unknown with a reason*. A busy or backing-off lane and a wake
+give "known as of" (basis `Behind` or `Woke`); a source that cannot vouch for a stretch, a skipped
+read among them, gives unknown with its reason. `AsOf` lasts at most its source's
 bound, then it is `Unknown(Silent)`. The same list of reasons is used by an act that cannot say
 whether it happened (`Outcome::Unsettled(why)`), and a session list that could not be read is
-`Unknown(why)`, never an empty list. The page has three treatments and no more: the value; the
+`Unknown(why)`, never an empty list. **R-STATE-6. A source with no implementation on this
+operating system answers `Unknown(NoSource)` for every fact it feeds, never an empty list or
+`None`, and a feature not offered on it says so once, where the person would look for it**
+([layers.md](layers.md), section 8, lists them). The page has three treatments and no more: the value; the
 value with "as of 12 s ago"; "Atlas cannot tell", with the sentence of its reason. On the wire:
 `{ kind: "known", value } | { kind: "as-of", value, sinceAt, basis } | { kind: "unknown", why }`.
 
@@ -133,7 +137,7 @@ falsifier).
 
 One table, one block per question. Rows are tried in order; the first whose source **speaks**
 decides. A source speaks when its last good read is younger than twice its pace on the awake
-clock (Q7, Q34) and it is not in a gap. Each row is one test.
+clock (Q7, Q34) and no gap it raised is still open: a gap is open from the observation until what its reason names has happened (section 4). Each row is one test.
 
 ### 5.1 Life
 
@@ -142,7 +146,7 @@ clock (Q7, Q34) and it is not in a gap. Each row is one test.
 | L1 | any | an exit proof exists for the agent's process key | `Ended(proof)`. Final: no later observation changes it |
 | L2 | conversation, terminal session | the engine, the holder or the keeper holds the program and has seen no exit | `Alive` |
 | L3 | any | the process lane speaks and its listing holds the process key in a running state. A process that has exited and waits to be collected by its parent is an exit proof, not alive | `Alive` |
-| L4 | any | the process lane speaks and its snapshot does not hold the key | probe that key once. No such process, or another start time: that is an exit proof, so `Ended`. The probe itself fails: `Unknown(Silent)` |
+| L4 | any | the process lane speaks and its full read does not hold the key | probe that key once. No such process, or another start time: that is an exit proof, so `Ended`. The probe itself fails: `Unknown(Silent)` |
 | L5 | any | the process lane does not speak | `Unknown`, with the lane's reason |
 | L6 | any | nothing was read yet | `Unknown(NotReadYet)` |
 
@@ -154,7 +158,7 @@ the kernel's.
 | # | Agent kind | If | Then `waiting` is |
 |---|---|---|---|
 | W1 | conversation | always, while the engine holds every line; after a restart with a keeper, `Unknown(Restarted)` until the buffer is read | the conversation's open cards |
-| W2 | terminal session | a word has arrived | the fold's open reasons (core spec 3.7), those raised only by a notice marked so |
+| W2 | terminal session | a word has arrived and no key was pressed since | the fold's open reasons (core spec 3.7), those raised only by a notice marked so |
 | W3 | terminal session | no word yet | `Unknown(NotReadYet)`: "Look at its terminal" |
 | W4 | terminal session | a key was pressed and no word came since | `Unknown(KeyPressed)` |
 | W5 | outside agent whose program has a session list | the list speaks | from its state: waiting for approval, waiting for an answer, or nothing open |
@@ -168,8 +172,8 @@ the kernel's.
 | G1 | conversation | always, while the engine holds every line; after a restart with a keeper, `Unknown(Restarted)` until the buffer is read | `Working` while a turn is open, else `Replied` |
 | G2 | terminal session | a word has arrived and no key is unheard | the fold's answer |
 | G3 | outside agent with a list | the list speaks | `Working` when it says working; `Replied` for its other four states |
-| G4 | the same | the list does not speak, the session files speak, and no `Skipped` gap is open | `Working` when the last record opens a step that no later record closes; `Replied` when the last record ends a reply |
-| G5 | the same | a `Skipped` gap is open | `Unknown(Gap(Skipped))` until a record closes the question |
+| G4 | the same | the list has never spoken or is silent past its bound (rule 3 of 5.5), the session files speak, and no `Skipped` gap is open | `Working` when the last record opens a step that no later record closes, and no record of a kind Atlas does not know follows it (one does: `Unknown(Skipped)`, so a newer program's closing record never leaves a step open); `Replied` when the last record ends a reply |
+| G5 | the same | a `Skipped` gap is open | `Unknown(Skipped)` until a record closes the question |
 | G6 | any other case | | `Unknown`, with the reason of the best source that failed |
 
 The process table never says working or replied. It feeds `last_sign` only.
@@ -177,7 +181,7 @@ The process table never says working or replied. It feeds `last_sign` only.
 ### 5.4 Sign of work
 
 `last_sign` is the newest of: a step record's own start or end; the CPU of a step's programs at or
-above the threshold in two snapshots in a row; a file notice in the agent's worktree. Never the
+above the threshold in two full reads in a row; a file notice in the agent's worktree. Never the
 agent program's own CPU (record `236a2b21`). Its age is counted on the awake clock (section 7.2).
 
 **The limits are the Running spec's, not this file's.** When a sign counts as recent, when a row
@@ -186,7 +190,7 @@ are decided in `docs/specs/2026-12-21-running-tab.md` ("Working right now": Q39,
 that cites that spec; changing one is a change to the spec first. Where this file says a sign is
 "young" or "old" it means those limits.
 
-### 5.5 Two rules across the tables
+### 5.5 Four rules across the tables
 
 1. **A level corrects an edge.** A number kept from edges (subagents started and finished, core
    spec 3.7) is replaced whenever a level source states it (the session files list the subagents).
@@ -194,6 +198,14 @@ that cites that spec; changing one is a change to the spec first. Where this fil
 2. **Two sources of the same rank that disagree in one beat give the more careful answer**: waiting
    over not waiting, unknown over a value. A row that wrongly says "needs you" costs a glance; one
    that wrongly says "working" costs an hour.
+3. **A gap is not silence.** A source in an open gap answers `Unknown` with the gap's reason, and
+   that answer stands. A weaker row decides only when the stronger source has never spoken or is
+   silent past its bound. Letting the session files decide while the list was in an open
+   `Overflow` gap flipped `doing` in 75 of 2,000 scripted runs ([detail/joints.md](detail/joints.md),
+   J11).
+4. **One source, one whole level.** The turn engine hands `agent-facts` one value of a conversation
+   (turn open, open cards, last sign) at a time, never one field after another; field by field, a
+   fold between two pushes saw a turn closed with its card still open in 71 runs.
 
 ### 5.6 The headline
 
@@ -205,10 +217,11 @@ The resolver computes a closed headline; the page translates it. First match win
 | 2 | `waiting` holds a reason | needs you, and why |
 | 3 | `life` is `Unknown` | "Atlas cannot tell whether it is running", and the reason |
 | 4 | `waiting` is `Unknown` and `doing` is not `Working` | "Atlas cannot tell whether it waits", and the reason |
-| 5 | `doing` is `Working`, `last_sign` is young | working |
-| 6 | `doing` is `Working`, `last_sign` is old | says it is working; no sign for N minutes |
-| 7 | `doing` is `Replied` | replied |
-| 8 | `doing` is `Unknown` | running; Atlas cannot tell what it is doing |
+| 5 | `doing` is `Working`, `last_sign` is `Unknown` | "says it is working; Atlas cannot see signs of work", and the reason |
+| 6 | `doing` is `Working`, `last_sign` is young | working |
+| 7 | `doing` is `Working`, `last_sign` is old | says it is working; no sign for N minutes |
+| 8 | `doing` is `Replied` | replied |
+| 9 | `doing` is `Unknown` | running; Atlas cannot tell what it is doing |
 
 A ring is raised when a row's headline becomes "needs you" and the **last known** headline of that
 row was not "needs you" for the same reason. Unknown is skipped over, not compared with. A row whose
@@ -224,7 +237,7 @@ present. Tests: the wake test; and known "working", unknown, then "needs you" ri
 | Proof | From | Certain because |
 |---|---|---|
 | **Wait status** | the engine or the holder collected its own child | the kernel gives a parent its child's exit, once |
-| **Exit notice** | the kernel's notice for a process key Atlas registered for (M4: one event at the exit, no polling) | the registration is attached to the process, not to its number |
+| **Exit notice** | the kernel's notice for a process key Atlas registered for (M4: one notice at the exit, no polling) | the registration is attached to the process, not to its number |
 | **Probe** | asking the kernel for that process id and finding none, or one with another start time | a process key names one process for ever |
 | **Keeper's line** | the keeper's `exited`, over a proven link | the keeper is the agent's parent |
 
@@ -233,7 +246,7 @@ What is **not** a proof, and what it gives instead:
 | Seen | Gives |
 |---|---|
 | the agent is missing from the session list | nothing for `life`; `waiting` and `doing` by 5.2 and 5.3 |
-| a read timed out, or a lane is in a gap | `Unknown` |
+| a read timed out, or a gap is open | `Unknown` |
 | no sign of work for a long time | headline 6, never "ended" |
 | a signal call returned without error | nothing; the door's settle step waits for a proof ([events.md](events.md) 10) |
 | the socket to a keeper closed | a probe of the agent's process key, which then proves one way or the other |
@@ -256,10 +269,10 @@ Nothing is loaded from a saved status, because none is saved ([events.md](events
 |---|---|---|
 | 1 | the door reads the act log once; an act with no result becomes a receipt `Unsettled`, and its target is read once | a line in "Needs you": "Atlas stopped while removing worktree X. It is still there", or "…it is gone" |
 | 2 | every owner starts empty; its topics are `Unknown(NotReadYet)` | rows appear as their sources answer; none is drawn as "replied" or "ended" before a source says so |
-| 3 | the first process snapshot (2.4 ms, M1) gives `life` for every outside agent | "running" within the first beat |
+| 3 | the first full read of the process table (2.4 ms, M1) gives `life` for every outside agent | "running" within the first beat |
 | 4 | the session list and one tail of each session file give `waiting` and `doing`; a first tail of a large file starts with a `Skipped` gap | "working" or "replied"; for a step that began before the tail: "Atlas cannot tell what it is doing" until a record closes it |
 | 5 | hosted agents without a keeper: each line of a hosted agent that was alive is probed | "Ended while Atlas was closed", or "Interrupted. Resume" |
-| 5a | hosted agents with a keeper: the link connects and proves ([processes.md](processes.md) 6.4, 6.5). `life` is `Alive` at once, from the keeper. `doing` and `waiting` are `Unknown(Gap(Restarted))` until the engine has taken every line the keeper held | "Running. Atlas is reading what it did while Atlas was closed" |
+| 5a | hosted agents with a keeper: the link connects and proves ([processes.md](processes.md) 6.4, 6.5). `life` is `Alive` at once, from the keeper. `doing` and `waiting` are `Unknown(Restarted)` until the engine has taken every line the keeper held | "Running. Atlas is reading what it did while Atlas was closed" |
 | 6 | an agent that ended while Atlas was closed and that Atlas had never seen is not listed. Atlas does not search for sessions it was not watching | nothing |
 
 **An agent that sat blocked while the app was away.** With a keeper, an agent that wrote more than
@@ -279,30 +292,39 @@ which agents ended while nobody watched (step 6).
 
 ### 7.2 After the computer sleeps
 
-Two clocks come through the `Clock` port (I17):
+Three readings come through the `Clock` port (I17):
 
 - the **awake clock** stops while the computer sleeps. Every age, pace, deadline and back-off uses
   it.
 - the **wall clock** is what a person reads. It is used to show a time, and to decide whether a
   standing job's due time has come (record `0e82da66`: a schedule is a time of day, not an age).
   Nowhere else.
+- the **continuous clock** runs through sleep and is never set: `CLOCK_MONOTONIC` on macOS,
+  `CLOCK_BOOTTIME` on Linux, `QueryInterruptTime` on Windows. It is used for one thing: noticing a
+  sleep.
 
 They differ on this Mac by 1.21 hours after 37.85 hours up (M8). Counting "quiet for ten minutes" on
 the wall clock, as the page does today, turns every closed lid into a quiet agent and, with
 notifications, into a ring at the moment the lid opens.
 
-The clock port compares the two clocks each round. When the wall clock has run ahead of the awake
-clock since the last round by more than Q33, the computer slept, and the port tells every lane and
-owner: what each source feeds becomes "known as of", with the basis `Woke`.
+The clock port compares the continuous and awake clocks each round. When the continuous clock has
+run ahead of the awake clock since the last round by more than Q33, the computer slept, and the port tells every lane and
+owner: what each source feeds becomes "known as of", with the basis `Woke`. The wall clock is not
+used for this, because a person or the network setting it forward would read as a sleep. On macOS
+the awake clock is Rust's `Instant` and the runtime's, equal to `CLOCK_UPTIME_RAW` to the
+nanosecond, and on Linux `Instant` is `CLOCK_MONOTONIC`, which stops in suspend
+([detail/joints.md](detail/joints.md), J15). On Windows `Instant` is the performance counter, whose behaviour
+across sleep is not specified, so the Windows awake reading is `QueryUnbiasedInterruptTime`, and
+whether the runtime's own timers stop in sleep there is risk A18.
 
 | | What the system does | What the person sees |
 |---|---|---|
-| Ages | they did not grow during the sleep, because the awake clock did not | an agent that worked three seconds before the lid closed is "working", not "quiet for 8 h" |
+| Ages | they did not grow during the sleep, because the awake clock did not | an agent that worked three seconds before the lid closed shows "working, as of 21:04" until its source reads again, never "quiet for 8 h" |
 | Deadlines in flight | a Git read or an act's settle step gets the rest of its awake time | no burst of timeouts at wake |
 | Each source | is due at once; until it has spoken once after the wake, what it feeds is `AsOf(value, Woke)`, for at most one pace of that source, then `Unknown(Silent)` | the row keeps its last value with "as of" and its time, for at most one pace |
 | Connections | an agent whose model connection broke will say so itself, in its list state or its files | whatever the agent then reports; Atlas claims nothing first |
 | Notifications | none for a state that was already true before the sleep, and none for a change into or out of unknown | no ring at wake |
-| Standing work | a sleep is a recorded gap; a missed start catches up once (record `0e82da66`, kept) | one line in the run's history |
+| Standing work | a sleep is recorded in the run's history as the starts it missed; a missed start catches up once (record `0e82da66`, kept) | one line in the run's history |
 | Leases | a lease is counted on the awake clock, so it is as old as it was | Running is live again at the first renewal |
 
 The design does not rest on what a library's clock happens to do: the port reads both clocks from
@@ -313,7 +335,7 @@ async runtime's own timer, and resolver tests own both clocks.
 
 | | What the system does | What the person sees |
 |---|---|---|
-| Observing | the snapshot is keyed by process key. The old key is absent, so row L4 probes it: another start time is an exit proof. The new process is a new key | the old row says "ended"; if the newcomer is an agent it gets its own row |
+| Observing | the full read is keyed by process key. The old key is absent, so row L4 probes it: another start time is an exit proof. The new process is a new key | the old row says "ended"; if the newcomer is an agent it gets its own row |
 | Acting | the offer names the process key. Verify registers the exit notice, reads the start time and compares (section 6). A mismatch refuses the act with `target-gone` | "It already ended. Nothing was signalled" |
 | A reuse between verify and the signal | not preventable on macOS for a process that is not Atlas's child. The window is the few instructions between two system calls, and a reuse needs the number space to wrap inside it | accepted and written in [assumptions-and-risks.md](assumptions-and-risks.md); the settle step still reports truthfully: no exit notice for the key means `Unsettled` |
 | A hosted agent | the engine, holder or keeper does not collect the program until it has been signalled, so its number cannot be reused | nothing |
@@ -382,7 +404,7 @@ some question. It would get its own field in the status, as `last_sign` did, not
 | **D. `Known<T>` with a closed reason** (chosen) | ++ cannot be read as a value without a match; the reason says what ends it | + one enum | 0 | ++ exhaustive by the compiler; the drop-one test | + the page gets a generated union and must handle both arms |
 
 **Evidence.** Core spec principle 9 ("unknown is a state, and it is bounded"). The repository
-already has the shape where it mattered: `SubagentsStatus::Unknown` (`session_files.rs:89-92`), the
+already has the shape where it mattered: `SubagentsStatus::Unknown` (`session_files.rs:114-117`), the
 tail's `skipped`. SOURCE runtime S2, S25, S34: silence or a timeout is no proof of an exit, and
 a send that cannot be confirmed stays open.
 
@@ -423,8 +445,7 @@ handle gives the same certainty by another call; that is the lane's second imple
 | **D. Both clocks through one port; ages on the awake clock; a jump between them makes facts "known as of"** (chosen) | ++ no notice needed; a missed wake cannot happen because it is computed | ++ two clock reads a beat | + the port arrives with S05; the lint moves call sites | ++ tests own both clocks | + nobody calls a clock directly |
 
 **Evidence.** M8: 1.21 h of difference on this Mac. Core spec 9.4 already requires that timed
-behaviour is tested with a clock the test owns. Record `0e82da66` already treats a sleep as a
-recorded gap for standing work.
+behaviour is tested with a clock the test owns. Record `0e82da66` already records a sleep's missed starts for standing work.
 
 **What would make us switch.** A system where the two clocks cannot both be read; then C for that
 system only, behind the same port.

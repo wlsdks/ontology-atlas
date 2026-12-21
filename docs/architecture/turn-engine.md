@@ -1,7 +1,7 @@
 ---
 title: "The turn engine: every conversation runs in Rust"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -21,15 +21,15 @@ holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
 | Fault | Evidence |
 |---|---|
 | A conversation with an agent program lives in the page | 6,644 lines of TypeScript outside tests hold its protocol, state and rules (N7); Rust holds only the pipes (`acp/session.rs`, N8) |
-| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:276-297` |
+| A page reload loses the conversation and leaves its agent running | on reload Rust ends the API runner's turns and forgets the window's folders, but not the agent programs: VERIFIED `src-tauri/src/lib.rs:282-303` |
 | Permission is decided in two languages | 1,345 lines under `permissions/` in the page (N7), and 252 lines in `acp/session/permission_verdict.rs` (N8) |
-| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:763-775` |
+| The page composes what the agent receives | `acp_send(line: String)`: VERIFIED `acp/session.rs:798-810` |
 | Nothing but the page can run a conversation | a run of a bot, and Running's "start one here", have no way in |
 | Four threads per conversation | N9 |
 | Two engines | the API runner already runs in Rust with its own loop and state (`llm/agent_turn/`, N8), apart from the protocol client in the page |
 
 What is already right: the API runner's loop reaches everything outside itself through four traits,
-`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:60-79`), and its
+`Outbound`, `Server`, `Gate` and `Sink` (VERIFIED `llm/agent_turn/rounds.rs:83-102`), and its
 behaviour is pinned by goldens taken from the TypeScript loop it replaced. That is the seam the
 engine is built on, and the method the protocol runner's move repeats.
 
@@ -62,9 +62,9 @@ engine is built on, and the method the protocol runner's move repeats.
 
 The actor owns the conversation's state: its items (what was said, tool calls, their results), the
 open turn, the open requests, the mandate. The state is a fold of items, so a consumer that
-attaches late gets a snapshot and then the items after it. Nothing outside the actor changes it.
-The actor is never restarted by the restart guard: if it fails, the conversation ends as failed and
-says so (Q11).
+attaches late gets a snapshot and then the items after it. **R-TURN-1. Nothing outside the actor changes a conversation's state.**
+**R-TURN-2. The actor is never restarted by the restart guard: if it fails, the conversation ends
+as failed and says so** (Q11).
 
 It publishes two things. A **stream**, `conversation { id }`, for whoever draws it. And
 **observations** to `agent-facts` (turn open, waiting for the person, last sign), so Running knows
@@ -76,7 +76,7 @@ resolver has.
 | Runner | Speaks to | Through | Today |
 |---|---|---|---|
 | protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
-| API runner | a model provider | the `Outbound` port, the one logged send | `llm/agent_turn/rounds.rs`, already Rust |
+| API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `llm/agent_turn/rounds.rs`, already Rust |
 
 A new kind of agent is a new runner or, far more often, a new adapter for the protocol runner
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
@@ -91,13 +91,19 @@ lives in the adapter's *requests* part: pure functions from that program's lines
 `Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails
 if one does.
 
-The engine composes every line an agent receives. `acp_send(line)` is deleted: the page can no
+**R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)` is deleted: the page can no
 longer hand Rust text to pass on, and connector secrets are resolved inside the engine, at the last
 step before the link.
 
 ### 2.3 The mandate and the judge
 
-A **mandate** is fixed when a turn starts and cannot widen during it, across a restart included: who started the turn (a
+**R-TURN-4. A mandate is fixed when a turn starts; during the turn it may narrow at once and never
+widens, across a restart included.** The person's switch to Ask before every write narrows every
+open turn at once, as today's page does by checking the setting again at each request
+(`src/features/acp-session/model/permissions/ask-permission.ts:120`, `:224`, `:234`). A mandate
+carries a revision that each narrowing raises; a `JudgedAllow` carries the revision it was judged
+under, and the door's verify refuses an older one and sends the request back to the judge, which
+answers `AskPerson` under the narrowed mandate ([acts.md](acts.md), section 5). It holds who started the turn (a
 person, a run), the vault and worktree it may write in, the answer rule (ask before every write, or
 allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
 it is offered (Q25), and its ceilings.
@@ -110,20 +116,149 @@ pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdic
 ```
 
 It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
-answers the file-path part in Rust. It has no I/O: `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+answers the file-path part in Rust. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 
-Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is ever chosen
-for the person, and an agent started elsewhere is never answered (record `0b5b52b6`).
+**R-TURN-6. The judge is the only reader of a mandate, and a `Never` cell is refused before it is
+asked.** It answers two kinds of request with one rule: an agent
+program's own permission question, which its adapter turns into a `Request`, and an act or a read
+that an agent in a turn calls as a turn tool, whose cell in the authority table is `Judge`
+([acts.md](acts.md), section 5, where the door's admit step calls it with the act's offer). So the
+answer to "may this agent write here without the person" cannot depend on which road the agent
+took. An `Allow` on the first road is sent to the program by the act `request_answer`, carrying the
+`JudgedAllow` proof that only this `Allow` makes, so every answer Atlas gives an agent passes the
+door and has its line in the act log (invariant I2, [acts.md](acts.md), section 5). A vault write of
+the tool server in a hosted conversation reaches the judge only on this first road. Two things
+follow from the proof. It cannot loop: the door's admit takes the proof in place of the cell and
+never calls the judge, so a judged answer does not come back to the judge. It cannot bypass Ask
+before every write: under that mandate the judge answers `AskPerson` for every write and makes no
+proof, and an agent's own `request_answer` from the turn socket meets `Never`. S16's suite holds
+the three: `get_concepts`, which an agent of the protocol runner calls as the tool server's tool,
+its program asking the permission question first, and the API runner calls as a turn tool, gets
+one verdict on each road, one judge call each; the judge's Allow leaves one `request_answer` line; a
+turn-socket `request_answer` is refused even when the mandate names it.
+
+**R-TURN-7. A fact the judge needs and cannot know never allows.** Each field of `JudgeFacts` is known or unknown
+with a reason ([state-and-recovery.md](state-and-recovery.md), section 4); a rule that would allow
+on a known value answers `AskPerson` on an unknown one, and `Refuse` when no person can be asked
+(a run's task agent whose run has no open card slot). Undo not yet ready is unknown, so a write
+waits for the person rather than applying without undo.
+
+**R-TURN-8. Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is
+ever chosen for the person, and an agent started elsewhere is never answered** (record
+`0b5b52b6`).
+
+### 2.3.1 Wherever a mandate is carried
+
+A mandate is carried past the moment it was judged in seven places. One rule set holds in all of
+them, so none restores more than the person last allowed.
+
+**R-TURN-11. A mandate is restored as last narrowed, then narrowed again by today's settings; it is
+never restored wider.** **R-TURN-12. A narrowing is on disk before it takes effect:** it rewrites
+the stored mandate, with its new revision, in the line per live hosted agent and the checkpoint's
+mandate hash, and only then takes effect. A crash between the two leaves the narrowed mandate on disk with
+nothing yet judged under it, which is the safe side; the next start narrows by today's settings
+anyway. **Its one exception is a full disk:** a narrowing must not wait for space, so it takes effect
+in memory at once and says "Taken away for now; not saved until there is space". Its writes of the
+stored mandate and the checkpoint's hash take `Logged` like every file write (2.3.2), so they are
+the first logged step when the disk accepts writes again, after the note lines. If the app stops
+before that, the switch was not saved either: the next start applies the settings as they are on
+disk (R-TURN-11), which is what the person was told at the switch. **R-TURN-13. The moment that decides is the write to
+the agent.** The conversation actor holds both the mandate and the agent's link, and checks a
+`JudgedAllow`'s revision again when it writes the answer line. A stale proof is not written; the act
+settles "did not" (an effect inside the app that never ran, [acts.md](acts.md) 4), and the request
+goes back to the judge once, which answers under the narrowed mandate. So a switch that lands
+between verify and the line lets nothing through.
+
+| Where a mandate is carried | What decides it | Its test |
+|---|---|---|
+| a live turn, when the person switches | R-TURN-4: narrowed at once; a proof of an older revision is refused at verify | S16: switch mid-turn, the next write gets a card |
+| between verify and the answer line | R-TURN-13: the actor checks the revision when it writes | S16: narrow between verify and do; the act settles "did not" and a card follows |
+| a card answered after a narrowing | the person's own answer, a press, carries no proof and is the person's decision; a card the judge had not yet answered is judged again under the narrowed mandate | S16: a card made under the wider mandate is answered by the person, and nothing is answered for it automatically |
+| an app restart with a keeper: the rebuilt conversation (R-PROC-9) | R-TURN-11 and R-TURN-12: the stored mandate, as last narrowed, matched by the checkpoint's hash, then today's settings | S20: narrow, kill the app, reattach; the next write gets a card |
+| the keeper's handoff on update, and reattach after a crash | the same: the keeper gives the hash of the mandate it holds (processes.md 6), which is the last narrowed one; a mismatch interrupts the turn | S21: narrow, update, reattach; the next write gets a card |
+| a new turn, and a turn interrupted without a keeper | the mandate is made from today's settings; nothing earlier is restored | S16: a turn after a restart starts under today's settings |
+| a run: a resumed attempt, and a supervisor restarted by the restart guard | the task agent's mandate is made from the allowance and the playbook, each narrowing only, then today's settings; the supervisor holds no mandate, so its restart carries none; a changed playbook has no allowance ([bot.md](bot.md) 2.5) | S19: narrow the setting, resume an attempt; its next write gets a card. S22: a supervisor restart leaves each task agent's mandate as it was |
+
+### 2.3.2 Whenever the person takes authority back
+
+The dual of 2.3.1: a person's action that takes authority back from something already live. The
+live holders are the turns (one conversation actor each, with its mandate and its proofs), a run's
+supervisor and its task agents, the tool server started beside a hosted agent, a keeper holding an
+agent, the cards waiting for an answer, an LLM request on its way out, and the clock of standing
+work.
+
+**R-TURN-14. A revocation reaches every live holder before the person's action returns: each holder
+is narrowed, and only a holder that cannot be narrowed is ended, after Q56.** **R-TURN-15. A holder
+never recreates what the person removed.** Each revocation is one act of class Consent. It is never
+refused, never kept waiting and never ends work that is only busy:
+
+- **A turn or a run is narrowed through a cell beside its inbox,** as cancel is (R-PROC-4). The act
+  writes the mandate's new revision, or the run's pause, into that cell, and writing it is the
+  holder's answer; R-TURN-13 reads the cell at every write to the agent, and the supervisor before
+  every reserved step. So a conversation busy on a long write is narrowed at its next write, never
+  ended for being busy, and a proof judged before the revocation is not written.
+- **Only a holder that cannot be narrowed is ended:** a process that was given a secret the person
+  removed (a value cannot be taken back from a process), and a keeper that cannot be reached within
+  Q56 whose agent holds such a secret. A keeper unreachable for any other revocation, such as a plain
+  switch to Ask before every write, is not ended: its line is a holder, and reattach applies the
+  narrowing (R-TURN-11). The act names each holder it ends in its offer and says which were ended.
+- **The holders are every line per live hosted agent, proved or not.** An agent still under its
+  keeper while the app reattaches is a holder too: reattach checks each revocation made since the
+  line was written (a removed connector, an unlisted folder, a withdrawn bot) against the line
+  before it gives the agent back, and ends an agent that holds what was removed.
+- **A revocation claims no holder,** so an act already holding a conversation's claim cannot make it
+  wait Q32 or answer `busy`.
+- **A full disk cannot stop its taking away, and cannot make it delete unrecorded.** Under record D7
+  the unrecorded form of the log proof unlocks only four port functions: writing a narrowing cell,
+  dropping a lease, ending a process, refusing a card. A port that writes or deletes a file takes
+  `Logged` alone. So on a full disk a revocation narrows and ends at once and says "Taken away now;
+  its stored data is removed once Atlas can record it", and a narrowing whose stored mandate cannot
+  be written says "Taken away for now; not saved until there is space" (R-TURN-12's one exception). What it removes from disk (unlisting's undo
+  store, index and records; a connector's file and key) is its *stored-data step*, a logged act of
+  its own that the door runs first when the log can be written again, after the note lines.
+- **What was taken away and what was not.** The receipt names both. If the stored-data step fails
+  (a file held open, a keychain that refuses), the receipt keeps "taken away" for what was narrowed
+  and ended, and says what is still on disk and why, with Try again; it never reads "done" for the
+  part that was not.
+- **One class per act.** Removing a connector is three acts: the revocation (class Consent: narrow,
+  end the holders given its values, mark it removed so no new session is given it); then its
+  stored-data steps, the connector file's rewrite (class Vault, a vault write) and the key's removal
+  (class Consent, a secret). Unlisting is the revocation, then the folder's stored-data step. A writer of anything the person can remove (the line
+per live hosted agent, a folder's undo store, last place and index, the ledger) takes proof that its
+place is still listed, which the unlisting act withdraws first, so it writes nothing once the place
+is gone, and R-TURN-12 writes a narrowing only into a line that still exists.
+
+Every action that takes authority back today, read from the code at `4584c9ce63`:
+
+| Action | Today | In the target, the live holders it reaches | Its test |
+|---|---|---|---|
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start, until #4883 (`7b27888588`) made each gate of a turn take a switch to on (`src/widgets/vault-agent-panel/model/use-vault-agent.ts:209`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
+| Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | the turn's mandate narrowed at once, as above | S16 |
+| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:322-337`, `:343-348`, `:352-363`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
+| Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`vault/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`vault/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
+| Ungrant a folder | no such action exists: a grant is kept for the launch and only a missing root is forgotten (`vault/grants.rs:331-338`) | none today. An ungrant added later is a row of this table with the holders of unlisting | S17's test, when it exists |
+| Dismiss a hosted session's line | memory only (`running-board.ts:864-880`); a hosted line is never kept once it departs (`:806`) | dismissing a live hosted session is End first (next row), then the line is removed; no holder writes the line again | S17 |
+| Stop a turn; End an agent; a fix worktree's Discard | Stop refuses the open card, cancels, and ends the process after 5 s (`use-acp-session.ts:692-705`); End ends the process group, the tool server child with it (`acp/session.rs:815-821`, `:449`); Discard ends every agent of the fix, then deletes the worktree and branch, and stops if an end fails (`workarounds/fix_worktree.rs:107-124`) | `turn_cancel`, `agent_end` and the worktree act: the open cards are refused at once, the tool server ends with its agent's group (a job object on Windows), a keeper holding the agent ends it; an End of a run's task agent pauses that task, and the supervisor starts no new attempt for it until the person allows it | S17; S22 for a run's task agent; S12 for Discard |
+| Withdraw, change or switch off a bot (an allowance, a round's switch, an edited definition) | a running pass stops at once through a subscription (`use-rounds-runner.ts:427`, `:502-504`), and the pass's next turn is refused (`:644`) | every live task agent of its runs narrowed at once to ask the person; the run pauses; the supervisor checks the allowance's hash and generation before every reserved step (R-BOT-5), so nothing more is reserved; the run's waiting cards are refused "this bot was withdrawn"; the clock of standing work starts no due run. Today's at-once stop is kept | S22: withdraw during a live run; no step is reserved after it, the next write of a task agent gets a card, no due run starts |
+| Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it; its file and key are removed by their own logged acts | S13 with S17: on a full disk, the holders end at once and the file and key are removed after the log returns |
+| Clear an LLM key; switch a connection off | the key is read at each send (`llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
+| Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | a check in flight is cancelled; a download the person started is the person's and goes on | S13 |
+| Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-114`) | none today; a switch added later is a row here, reaching every holder of that path | S13, when it exists |
+
+There is no lasting allow to take back: Atlas never chooses one for the person (R-TURN-8; the page
+already never picks `allow_always`, `acp-client.ts:3`).
 
 ### 2.4 A request that needs the person
 
-`AskPerson` creates a card. The card is a level: it stays in the conversation until answered,
+`AskPerson` creates a card, owned by whoever asked: the conversation, or the run for a run's task
+agent. The card is a level: it stays in the conversation until answered,
 whatever the page does (invariant I16). The conversation screen and Running's *Needs you* both draw it from the
 same state, and both answer through the same act, `request_answer`, whose verify step checks that
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
-section 4). Whichever answer arrives first wins; the second gets `already-so`.
+section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
+answer arrives first wins, and the second gets `already-so`.**
 
 **Stopping never queues.** `turn_cancel` and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule.
@@ -133,9 +268,9 @@ behind the agent's output; [processes.md](processes.md), section 4, owns the rul
 If the app process stops under a turn, the turn ends as *interrupted*. What happens next is owned by
 [processes.md](processes.md) (what a keeper held) and [state-and-recovery.md](state-and-recovery.md)
 (what Atlas says). The engine's part: history comes from the agent's own session load, which the
-page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`),
-and a request the agent made before the interruption is answered "interrupted" unless its act is
-proven not to have started; it is never run a second time.
+page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`).
+**R-TURN-10. A request the agent made before the interruption is answered "interrupted" unless
+its act is proven not to have started; it is never run a second time.**
 
 ## 3. What moves out of the page, and what stays
 

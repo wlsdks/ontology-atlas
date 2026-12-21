@@ -1,7 +1,7 @@
 ---
 title: "Acts: one dispatcher, and a door for everything that changes the world"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -20,15 +20,15 @@ The catalogue and what is generated from it: [ai-extension.md](ai-extension.md).
 
 | Fault | Evidence |
 |---|---|
-| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:47`, `:49`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:335-352`): no offer, no act log line, and force only when the person chose Discard |
+| One act has the full shape; the others each have their own | Cleanup: a plan id from a press, a log line first, Put back (VERIFIED `work_status/cleanup.rs:1-6`, `:51`, `:53`). A fix's worktree has its own remover with its own checks (VERIFIED `workarounds/fix_worktree.rs:334-351`): no offer, no act log line, and force only when the person chose Discard |
 | A process is signalled by its id alone | VERIFIED `child_process/signal.rs:20-22`: `signal_process(raw: u32, …)`; 61 sites signal or end a program (N11) |
-| Stopping a conversation checks only its session id | VERIFIED `acp/session.rs:778-787` |
-| The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:763-775` (`acp_send(line: String)`, `resolve_secret_refs`) |
-| "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:20`, `:196-204`. The page is told it failed; the agent may get it; a retry sends it twice |
+| Stopping a conversation checks only its session id | VERIFIED at `abd83933b4` `acp/session.rs:813-818,227-237` |
+| The page can send an agent any line, and Rust puts secrets into it | VERIFIED `acp/session.rs:798-810` (`acp_send(line: String)`, `resolve_secret_refs`) |
+| "Not sent" can be false | a send answers `write-timeout` after 45 s while the writer may still be writing that line: VERIFIED `acp/session.rs:24`, `:211-219`. The page is told it failed; the agent may get it; a retry sends it twice |
 | Three logs, three shapes | N12 |
-| Nothing says who may ask for what | no caller appears in any command's signature; app commands are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`) |
-| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:778`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
-| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-117` |
+| Nothing says who may ask for what | no caller appears in any command's signature; app commands from the app's own page are not gated by Tauri's permission list (VERIFIED `src-tauri/capabilities/default.json:4`); the framework refuses them only from a remote origin that no capability names (VERIFIED `tauri-2.13.1/src/webview/mod.rs:2228-2236`) |
+| Three ways to choose a thread, for acts alone | `in_place` at `acp/session.rs:813`, the blocking pool at `workarounds.rs:80-91`, a spawned thread in `work_status/cleanup.rs`; N10 |
+| A second caller needs a second copy | the API runner parses the tool server's two JSON files with its own parser: VERIFIED `vault_agent_tools.rs:38-39`, `:80-116` |
 
 What is already right: the tool server has one path for every tool call, with checks in a fixed
 order and a write record (VERIFIED `mcp-server/src/dispatch.rs:1-7`). The dispatcher gives the app
@@ -43,9 +43,9 @@ process the same thing.
  run ─────────── typed call ───────────────────────────────► dispatch::<C>(caller, input)
  agent in a turn ── turn socket ── (name, json) ───────────► dispatch(caller, name, json)
 
- dispatch:  1 find the operation          unknown name → refused, named
+ dispatch:  1 find the operation          unknown name → `unknown-operation`
             2 take the caller's kind       from the transport (invariant I3)
-            3 exposed to this caller?      the authority table (section 5)
+            3 exposed to this caller?      the authority table (section 5), which may ask the judge
             4 query → answer from an owner's present, at once
               fetch → the blocking pool, with its deadline and ceiling
               act   → the act door (section 4)
@@ -54,10 +54,10 @@ process the same thing.
 - **The page still calls Tauri by name.** Command names and their JSON do not change, so no page
   call site and no browser fake changes when a family moves behind the dispatcher. Tauri accepts any
   function of an invoke as its handler (VERIFIED `Builder::invoke_handler`,
-  `tauri-2.11.6/src/app.rs:1658-1660`); the handler reads the name and the body
-  (`src/ipc/mod.rs:543`, `:561`) and answers through the resolver (`:392`). The fakes of the browser
-  tests answer by name in JavaScript before Rust is reached (VERIFIED
-  `tests/e2e/work-status-bridge.ts:154-195`).
+  `tauri-2.13.1/src/app.rs:1852-1858`); the handler reads the name and the body
+  (`src/ipc/mod.rs:554`, `:572`) and answers through the resolver (`:408`). The fakes of the browser
+  tests answer by name in JavaScript before Rust is reached (VERIFIED at
+  `abd83933b4`, `tests/e2e/work-status-bridge.ts:233-321`).
 - **A shell command is not an operation.** A command that needs the window, the tray or the app
   itself stays an ordinary Tauri command on a named list. Only the page can call it.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -75,11 +75,12 @@ three costs 5.11 listed do not apply to this shape:
 | about 50 browser tests answer by command name | names and JSON do not change |
 | the list of commands a window may call shrinks to one | that list does not gate app commands today (`capabilities/default.json:4`) |
 
-One thing is not proven and is the first acceptance test of slice S04: that a command which falls
-through answers exactly as it does today, including one with a `Channel` argument, one with a
-raw-bytes reply and one that is not `async` (assumption A2). If that probe fails, the page's transport
-becomes generated `#[tauri::command]` wrappers, the central list stays, and the run and the turn
-socket still share `dispatch`.
+A command that falls through answers exactly as it does today. This is shown on tauri 2.13.1's
+mock runtime: nine fall-through requests, among them one with a `Channel` argument, one with a
+raw-bytes reply, one that is not `async`, argument errors and an unknown name, answer byte for byte
+as the plain handler list does, and the dispatcher answers its own names with the request id from a
+header ([detail/joints.md](detail/joints.md), J1). Slice S04 repeats the probe in the app before
+anything moves.
 
 ## 3. The shape of an act
 
@@ -90,12 +91,12 @@ labels (5.9). A function that was never handed a way to start a program cannot.
 ```rust
 // atlas-contract: vocabulary only. Query and Fetch are in ai-extension.md.
 pub trait Act: Operation {
-    type Authority: AuthorityClass;   // Own | Vault | Repository | Process | Agent | Consent | Outbound
+    type Authority: AuthorityClass;   // Own | Vault | Repository | Process | Agent | RunRecord | Consent | Outbound
     type Target: Target;              // ProcessKey | Worktree | Request | VaultFile | Setting | AgentRef
     type Input; type Output; type Failure: FailureCode;
     const NARROWS: &'static [Narrowing];   // stricter than its class for a caller kind; never looser
     const CALLS: Calls;               // OfferThenPerform | OneCall
-    const STOPS_ONLY: bool;           // may run as an unrecorded stop (section 7)
+    const TAKES_AWAY_ONLY: bool;      // may run unrecorded: it only stops or narrows (section 7)
     const UNDONE_BY: Option<OperationName>;   // another act, or none
     const EXCEPTION: Option<&'static str>;     // the written exception it acts under
 }
@@ -105,42 +106,70 @@ impl Performs<StopProgram> for MachineActs {
     fn offer(&self, cx: &ReadContext, input: &Input) -> Result<Offer<ProcessKey>, Failure>;
     fn perform(&self, ports: &ProcessPorts, target: Verified<ProcessKey>, logged: Logged)
         -> Result<Sent<Output>, Failure>;
-    fn settled(&self, cx: &ReadContext, target: &ProcessKey) -> Settled;   // happened | did not | cannot tell
+    fn settled(present: &Fresh<ProcessLevel>) -> Settled;   // no receiver: it can read nothing else
 }
 ```
 
-The domain crate writes *what would this touch*, *do it to a verified target*, and *how to see that
-it happened*. It is handed only the ports of its class: an act of class Process gets the signal port
-and no file port. Everything else is the door's.
+The domain crate writes *what would this touch*, *do it to a verified target*, and *how to tell
+from the owner's answer that it happened*. It is handed only the ports of its class: an act of
+class Process gets the signal port and no file port. Everything else is the door's. `settled` reads
+nothing: it has no receiver, so the act's own handles are out of reach, and only the door can make
+a `Fresh`, from the owner's fresh read of the target. It answers happened, did not, or cannot tell
+with a reason; the door turns that into the outcome and attaches the revision the fresh read
+carried, so no act can state a revision ([detail/errors.md](detail/errors.md), section 3.0, owns
+`Outcome`). A `settled` that reads elsewhere does not build ([detail/joints.md](detail/joints.md),
+J2 and J3). `Revision` itself is a plain number, not sealed against the door: the door's own code
+could write one by hand. The door suite holds that half with a planted door that does, whose receipt
+names a revision no owner raised and fails.
 
 ## 4. The door, step by step
 
 ```
- 1 ADMIT    authority table: this caller kind, this class → yes | ask the person | never
+ 1 ADMIT    the caller; its request id; its cell in the authority table. `Never` stops here, before any read
             same caller and request id: done → its receipt | still running → join it | other input → refused
  2 OFFER    the exact targets, by identity and name; an id that expires (Q14)    ◄─ shown to a person
+            then the cell is applied to them: yes | after the press | the judge | ask the person
  3 VERIFY   each target again, right now                                            who must confirm
  4 LOG      "will do": one line, flushed to the disk         → Logged
  5 DO       the domain's perform(ports, Verified, Logged)    → sent; a started program is logged at once
- 6 SETTLE   wait, bounded, for the effect to be observed     → Done | Failed | Unsettled
- 7 RECORD   one line; the receipt is kept (Q12). The owner of the changed fact raises its own revision
+ 6 SETTLE   fresh reads from the target's owner, bounded     → Done | Failed | Unsettled
+ 7 RECORD   one line; the receipt is kept (Q12), with the owner's revision it settled on
 ```
 
-- **Admit.** The caller is a value only a transport can build (invariant I3). "Ask the person" is
+- **Admit.** The caller is a value only a transport can build (invariant I3). Admit reads the cell
+  of the caller's kind and the act's class; a `Never` cell is refused here, before the offer reads
+  anything, and the judge is never asked. Every other cell is applied after the offer, because the
+  judge and the person decide about the exact targets the offer names. "Ask the person" is
   not a failure: it puts a card in *Needs you* and the reply is of kind `waiting`, not a failure ([detail/errors.md](detail/errors.md), section 3; there `already-so` is an outcome and `timed-out` a reason for unsettled, so neither is a failure code). Every act carries a
   request id from its caller, and the door alone handles it. The id is entered as "in flight" at
-  admit, before the offer, with a hash of the input. A second call with the same id has three cases:
+  admit, with a hash of the input; for an act a person confirms, admit is the press, and the offer's
+  id is part of that input (see Offer). A second call with the same id has three cases:
   the first is done, and its receipt is answered; the first is still running, and the second joins
-  it and gets the same receipt; the input differs, and it is refused with a named code. Without the
+  it and gets the same receipt; the input differs, and it is refused with `request-id-reused`. Without the
   second case a retry after a timeout would run the act twice, which is what the id exists to stop.
   A run derives the id from run, task, attempt, step and **try**. Two calls exist, and they differ.
   *Sending* an act with an id the door holds returns the held receipt and does nothing. *Reading* a
-  receipt is a query: it answers the receipt or "none", and never admits anything. A supervisor
-  that restarts uses only the query: it asks about a claimed id and never sends it again
-  ([bot.md](bot.md), section 2.3). A failure before the log step leaves no receipt, so the id is
-  free; a failure after it is the recorded outcome.
-- **Offer.** For an act a person confirms, the page asks for the offer, shows exactly what it
-  names, and the press sends the offer's id. This is Cleanup's plan id, made general. An offer has
+  receipt is a query that never admits anything. It answers one of four things: the receipt;
+  `InFlight`, while the act is between admit and record; `Waiting(card)`, while it waits on a card;
+  or none. The page's *Check again* is this query by name, never a resend. A waiting act belongs to
+  its card, not to its caller's task: if the caller goes away, the card stays and its answer still
+  runs the act. A supervisor that restarts uses only the query: `InFlight` and `Waiting` make it wait
+  for the receipt, only none spends the id, and it never sends a reserved id again
+  ([bot.md](bot.md), section 2.3). Without the two middle answers a supervisor the restart guard
+  restarts inside a living app would spend an id whose card the person can still press, and the act
+  would then run under a spent id ([detail/joints.md](detail/joints.md), J8: 56 scenarios break). A failure before the log step leaves no receipt, so the door would
+  admit the id again; a supervisor never resends it after a restart and spends it instead
+  ([detail/crash-table.md](detail/crash-table.md), section 3). A failure after the log step is the
+  recorded outcome.
+- **Offer.** The offer names the targets; then the cell is applied to them: `Yes` and
+  `Within(scope)` go on, `AfterOffer` waits for the offer's id, `Judge` asks the judge with the
+  offer, and `Asks` or the judge's `AskPerson` makes a card. For an act a person confirms, the page asks for the offer, shows exactly what it
+  names, and the press sends the offer's id. This is Cleanup's plan id, made general. The offer call
+  is a query: it runs admit's first half, so a `Never` cell is refused before it reads, but it carries
+  no request id, takes no claim, enters nothing in flight and writes no line. The press is the act's
+  admit, with its own request id and the offer's id; verify then checks that the targets are still
+  what the offer named. So a person thinking over a dialog holds nothing, and Stop on a process the
+  dialog names is answered at once. An offer has
   **one shape for every act**: a list of targets, each with its id, kind, name, one line of detail
   and whether the act can be undone. So one dialog and one *Needs you* card draw any act, and a new
   act brings no page code. An act may
@@ -148,17 +177,22 @@ and no file port. Everything else is the door's.
   request, end the agent with this process key); the door still runs all seven steps. A test
   refuses `OneCall` for an act whose offer can return a target its input did not name.
 - **One act at a time per target.** The door takes a *claim* on each target: an entry in a table,
-  never a lock held across a wait. A second act on a claimed target waits a short bounded time and is
-  then refused with `busy` (Q32).
+  never a lock held across a wait. A claim lasts from admit (the press, for a confirmed act) to record; when the receipt is
+  `Unsettled` and a step line names a program that still carries the effect, it lasts until that
+  program's exit proof, which its own deadline bounds (Q5 for Git). That program is a target of its
+  own, so ending it is allowed while the claim holds. A second act on a claimed target waits a short bounded time and is
+  then refused with `busy` (Q32). Every code the door itself answers is a reserved name of
+  [detail/errors.md](detail/errors.md), section 3.1, which alone lists them.
 - **An act does not die with its caller.** From the log step on, the act runs on a task the door
   owns, a child of the app's root token only. The caller waits for the result. If the caller goes
   away (a page reloads, the restart guard restarts a supervisor) the act still reaches *record*, and
   the receipt waits for whoever asks with that id. A panic inside it is caught at that task's edge
   and recorded as `Unsettled`. Otherwise an act could stop between two steps inside a living app,
   where the start scan never runs.
-- **Verify.** Written once per kind of target, not per act. Verify reads through the owner's own
-  read function, called directly with the act's lease and its own deadline; it never waits for a
-  lane's turn ([facts.md](facts.md), section 2.3).
+- **Verify.** Written once per kind of target, not per act. Verify asks the target's fact owner for
+  a *fresh read*: the owner's own read function, called directly with the act's deadline. A fresh
+  read needs no lease and never waits for a lane's turn ([facts.md](facts.md), section 2.3, owns
+  it). The door never reads a source itself (invariant I1).
 
   | Target | Verified by |
   |---|---|
@@ -174,22 +208,34 @@ and no file port. Everything else is the door's.
   program hands the door that key as soon as the program is started and before it waits for it, and
   the door writes a step line at once.
 - **Settle.** "The call returned" is not "it happened". A signal that was delivered does not prove
-  an exit; a line that timed out may still arrive. The door waits, bounded (Q22), for an observation
-  that the effect took hold: an exit proof, the agent's answer, Git listing the worktree gone.
+  an exit; a line that timed out may still arrive. The door asks the owner verify asked for fresh
+  reads, bounded (Q22), until one shows the effect took hold (an exit proof, the agent's answer, Git
+  listing the worktree gone) or the bound passes. The act's `settled` judges each read. `Done`
+  carries the owner's revision, so the page holds a pressed control until its row has reached it.
+  The owner, not the door, raises the revision; the door and the owner cannot disagree about whether
+  it happened, because only the owner reads.
   `Unsettled` means the effect was sent and Atlas cannot tell. It is shown as that, and only an
   observation or the person closes it. Atlas never repeats an unsettled act (invariant I4; SOURCE runtime
   S34 states the same rule for a message whose delivery is not known).
-- **Record.** The outcome line, and the receipt. A receipt whose caller is a run has no time limit
+- **Record.** The outcome line, and the receipt. A receipt that is `Unsettled`, of any caller, has no
+  time limit and no count limit: it is kept until an observation or the person closes it, and
+  counts toward Q13, not Q12. So an unsettled act's id, sent again however late, is answered from
+  its receipt and never admitted. A closed receipt of a person or an agent lives as Q12 says; an id
+  sent after that is new, and the page sends an id again only on `retry`, after a reply that never
+  came. A receipt whose caller is a run has no time limit
   and no count limit: it is kept until the supervisor acknowledges it, which the supervisor does
-  only after its own ledger line is on disk. The trim of the log carries such lines over, as it
-  carries open ones.
+  only after its own ledger line is on disk, or until the run is ended or removed, which
+  acknowledges all of its receipts. The trim of the log carries such lines over, as it carries open
+  ones, and they count toward Q13; past it the log refuses new acts with `cannot-record` and says
+  so, and never drops an unacknowledged line.
 
 **After a crash.** At start the act log is read once, for one purpose: to make a receipt for every
-request id in the kept log. A finished pair of lines gives its recorded result, so a caller that
+open line however old, and for every closed line that Q12 would still hold. A finished pair of lines gives its recorded result, so a caller that
 asks again with that id is answered and nothing runs a second time. A "will do" line with no
 outcome line becomes an unsettled receipt. The joined walk of the ledger and the act log, crash
-point by crash point, is [detail/crash-table.md](detail/crash-table.md). The door then closes it through the act's own `settled`
-function, the one the settle step uses, which answers one of three things:
+point by crash point, is [detail/crash-table.md](detail/crash-table.md). The door then closes it as
+the settle step does: one fresh read from the target's owner, judged by the act's own `settled`,
+which answers one of three things:
 
 | `settled` answers | When | The receipt becomes |
 |---|---|---|
@@ -197,14 +243,14 @@ function, the one the settle step uses, which answers one of three things:
 | did not | the target is untouched **and** what carried the effect is proven gone: an effect inside the app died with the app; a program named in a step line has an exit proof | failed, "not done" |
 | cannot tell | anything else, including a program that is still running, and a "will do" of an act whose port starts a program but with no step line | unsettled, shown with what is there now |
 
-"Untouched" alone is not enough. A Git effect runs as a program in its own process group (VERIFIED
-`git/runner.rs:175-196`), so it outlives a crashed app: the worktree can read "still there" while
+"Untouched" alone is not enough. A Git effect runs as a program the app started, with no group of its own (VERIFIED at `abd83933b4`
+`work_status/cleanup/act.rs:66-79,213`: `git worktree remove` runs through `.status()`, with no deadline), so it outlives a crashed app: the worktree can read "still there" while
 that program is still removing it. The log is never read to answer a fact about the world.
 [failure-modes.md](failure-modes.md), section 2.1, walks each point where the crash can fall, and
 test T21 holds it for every act.
 
 **Undo is another act.** An act names the act that undoes it, if any. That act has its own offer,
-log line and receipt, as Cleanup's Put back already has (`cleanup.rs:112-113`). An act with no undo
+log line and receipt, as Cleanup's Put back already has (`cleanup.rs:115-116`). An act with no undo
 says so on screen before the press: a signal and an answered request cannot be taken back.
 
 ## 5. Who may do what
@@ -218,17 +264,49 @@ set, so every cell can be tested (invariant I14):
 | `AfterOffer` | admitted once the caller has been shown the offer and sent its id |
 | `Asks` | becomes a card in *Needs you*; a person's press runs it |
 | `Within(scope)` | admitted only for targets the named scope allows |
-| `Never` | refused; no setting changes it |
+| `Judge` | the door asks the judge ([turn-engine.md](turn-engine.md), section 2.3) with the caller's mandate and the act's offer: `Allow` admits, `Refuse` is `not-allowed`, `AskPerson` is `Asks` |
+| `Never` | refused; no setting changes it, and the judge is not asked |
 
 A **scope** is a named pure function in a rule crate, written once and table-tested:
-`inside_mandate`, `own_task_agents`, `own_attempt`, `made_by_this_run`, `merged_or_clean`. No act writes a caller
-rule in its own code, and no operation carries a list of callers.
+`own_task_agents`, `own_attempt`, `made_by_this_run`, `merged_or_clean`, `named_by_definition`.
+No act writes a caller rule in its own code, and no operation carries a list of
+callers.
 
-| Authority class | Person | Run of an allowed bot | Agent in a turn | Outside agent |
+**One decider for "does this agent need the person".** An agent in a turn reaches a write two ways:
+it asks its program's permission question before the program writes, or it calls a turn tool that
+is an act. Both are answered by the judge, from the same mandate, so the answer cannot differ by
+the road taken. Whoever answers the program's permission question, the judge or the person, answers
+it with the act `request_answer`, so an automatic Allow passes the door and leaves its line in the
+act log as a press does (Q55). "What did Atlas allow without me?" is then a read of one log.
+**An automatic Allow carries the judge's proof, and an agent can never answer its own request.**
+`turn-judge`'s `Allow` alone makes a `JudgedAllow`: a type with no public constructor, no
+`Deserialize` and no `Clone`, made in the conversation actor and never reachable from the turn
+socket. It binds the permission request it answers, not the door's request id: the conversation,
+the agent's own request number (a JSON-RPC number, which repeats across conversations, so never
+alone), the chosen option, the hash of what was shown, and the revision of the mandate it was
+judged under. The engine sends `request_answer` with it, and the door's admit takes the proof in
+place of the cell and does not ask the judge again. The door answers from the proof, never from the
+act's input, so a proof made for a read cannot answer a write. Verify checks that this request is
+still open with that hash, and that the mandate's revision is still the proof's: a proof older
+than the mandate is refused, and the request goes back to the judge (R-TURN-4). Log, do, settle and
+record run as for any act. A judged answer keeps no Q12 receipt: no caller ever sends it again, so
+busy automatic reads cannot push a person's closed receipts out early. Without the proof, an agent in a turn meets its cell for class Agent, `Never`,
+so a `request_answer` from the turn socket is refused even when a mandate names it. Opening that
+cell would let an agent approve its own request, past Ask before every write and R-TURN-8; making
+it `Judge` would ask the judge twice for one request. A vault write in a hosted conversation is the first
+road, never an act: the agent calls the tool server's own write tool, its program asks the
+permission question first because Atlas turns the write consent on for every hosted program
+(`acp/isolation.rs:211-212`), and the written change is recorded in `activity.jsonl` by the tool
+server's contract ([layers.md](layers.md), 7). No scope reads a mandate; the judge alone does. A card that `Asks` or `AskPerson`
+makes belongs to whoever asked: the conversation for an agent in a turn, the run for a run's task
+agent. It is answered by `request_answer` either way.
+
+| Class | Person | Run of an allowed bot | Agent in a turn | Outside agent |
 |---|---|---|---|---|
-| *(queries and fetches)* | `Yes` | `Within(named_by_definition)` | `Within(named_by_mandate)` (Q25) | the tool server's own, unchanged |
-| **Own**: Atlas's view of things (seen, dismissed) | `Yes` | `Yes` | `Never` | `Never` |
-| **Vault**: the person's vault files | `Yes` | `Within(inside_mandate)` | `Within(inside_mandate)`, else `Asks` | the tool server's own rules, unchanged |
+| **Read, shared**: a query or a fetch whose file says an agent may read it | `Yes` | `Within(named_by_definition)` | `Judge`: the turn tools its mandate offers (Q25) | the tool server's own, unchanged |
+| **Read, person only**: every other query and fetch, among them consent, grants, settings and the act log | `Yes` | `Never` | `Never` | `Never` |
+| **Own**: Atlas's own records in app data: what the person marked seen or dismissed. A setting is never Own (validation-and-config.md R-CFG-2) | `Yes` | `Yes` | `Never` | `Never` |
+| **Vault**: the person's vault files | `Yes` | `Judge` | `Judge`, on the permission road: the write is the tool server's own tool | the tool server's own rules, unchanged |
 | **Repository**: add or remove a worktree or a branch | `AfterOffer` | `Within(made_by_this_run)` | `Asks` | `Never` |
 | **Process**: signal a program | `AfterOffer` | `Within(own_task_agents)` | `Never` | `Never` |
 | **Agent**: start, prompt, end, answer a request | `Yes` | `Within(own_task_agents)` | `Never` | `Never` |
@@ -236,12 +314,17 @@ rule in its own code, and no operation carries a list of callers.
 | **Consent**: grants, allowances, switches, secrets | `Yes` | `Never` | `Never` | `Never` |
 | **Outbound**: anything that leaves the computer | `Yes`, listed paths only | `Never` | `Never` | `Never` |
 
+A query or a fetch states its read class with one constant, `READ`, which is person only unless
+its file says `Shared`. So an agent reads nothing by accident, whether an agent may read it is one
+cell of this table, and it shows in the generated table below. A value that must never leave Rust (a process handle, a secret's slot) has a
+type with no `Serialize`, so no read class can expose it.
+
 An act may be stricter than its class, never looser, and says so with one constant. Two do:
 
 | Act | Narrows |
 |---|---|
 | remove a worktree | a run: `Within(made_by_this_run)` and `merged_or_clean`, else `Asks` |
-| answer a request | a run: only as the judge allows, never a lasting allow. Atlas never answers an agent started elsewhere (record `0b5b52b6`) |
+| answer a request | a run: `Judge`, never a lasting allow. Atlas never answers an agent started elsewhere (record `0b5b52b6`) |
 
 **What is in force, and what is proposed** (record D5, decided by the owner on 2026-12-21). The
 *Person* and *Outside agent* columns are in force as written. For a run and for an agent in a turn,
@@ -249,7 +332,7 @@ today's scope stays:
 
 | Caller | In force | Proposed in the table above, with no effect until a later record |
 |---|---|---|
-| a run; an agent in a turn | a Markdown write in the vault applies without a press while undo is ready, as today. Every other act is `Asks`: it becomes a card and waits for the person. `Never` stays `Never`. Queries and fetches are as the table says | the cells `Yes` and `Within(...)` for the classes Own, Repository, Process and Agent |
+| a run; an agent in a turn | `Judge` for the class Vault, with today's answer rule in the mandate: a Markdown write in the vault applies without a press while undo is ready. Every other act is `Asks`: it becomes a card and waits for the person. `Never` stays `Never`. Reads are as the table says | the cells `Yes` and `Within(...)` for the classes Own, Repository, Process and Agent |
 
 The class **Run record** is in force for all four callers as written, because a run cannot exist
 without its own record: a ledger line is never a card. The committed table carries the cells in force. Widening a cell is decided again when the bot slices
@@ -269,7 +352,7 @@ The core spec's table of transports (5.8, "Doors") stays; one row is new and two
 | Run | the supervisor of an allowed run | the run mint (below), which the root hands to `standing-work` alone | code without the mint cannot build a caller (compile-fail) |
 | **Turn socket** (new) | an agent in a turn, through its conversation's tool server | the socket's peer process (M5), by process key: a descendant of that conversation's agent, or the tool server the engine started for that conversation | a peer that is not under the agent is refused, with the right token or without; a request naming another conversation is refused |
 | **Turn, in process** (new) | an agent in a turn whose runner is the API runner: there is no agent process, and the engine itself makes the tool calls | the conversation actor that made the call; the turn mint is used inside the engine's one transport module, which serves both this call and the turn socket | a call for another conversation, or from code outside that module, cannot build a caller (compile-fail) |
-| Tool server | an outside agent | none: it gets the vault tools only, as today (N14) | the existing differential and consent tests |
+| Tool server | an outside agent | none: it gets the vault tools only, as today (N14). There is no outside-agent mint, so no caller of that kind can exist at the dispatcher; the table's outside-agent column records the tool server's own rules and is otherwise unreachable, which is stronger than `Never` | the existing differential and consent tests |
 | the others (notice socket, keeper sockets, deep link, second launch, dropped file, harness, updater, watched folder) | as in core spec 5.8 | unchanged | unchanged |
 
 **How a caller is made.** Transports live in three crates, so a private constructor alone cannot
@@ -290,7 +373,17 @@ started; that is the trust the person already gave the agent, and the mandate bo
 **How a turn tool reaches an agent.** The tool server the agent started connects to the turn socket
 and asks for the turn tools of its conversation. The app process answers from the generated
 catalogue, filtered by the mandate (Q25). So the tool server holds no list of app operations and
-links none of the app's crates.
+links none of the app's crates. In the tool server a turn tool is a second branch beside its
+compiled vault tools (`mcp-server/src/dispatch.rs:173`): a name learned from the socket is forwarded
+as conversation, tool and input after the server's own argument checks, and the reply comes back as
+the tool's result. The tool server mints the request id of each forwarded call and reads the receipt
+by it when a reply is lost; an agent's own retry is a new call, which the act's verify answers (a
+request already answered is `already-so`). The peer is to be taken as a handle the kernel pins to
+one process, the audit token on macOS and a process descriptor on Linux, so a process id reused
+between the connect and the check cannot pass; S17 builds that. Shown on macOS with three
+processes, reading the peer by its process id: the agent's own tool server is answered; a request
+naming another conversation, one that carries a `caller` field, and the same request from a program
+not under the agent are each refused ([detail/joints.md](detail/joints.md), J12).
 
 ## 7. One log
 
@@ -300,28 +393,36 @@ links none of the app's crates.
   `workshop-cleanup.log` (Q13, ratchet R10).
 - The two logs in the vault, `llm-audit.jsonl` and `activity.jsonl`, are public vault contracts and
   stay. They gain one optional key naming the act, so one act can be followed across all three.
-- **A line is synced as a vault write is** (`confined-files/src/atomic_write.rs:334`). A power cut
-  may still lose the last lines; that is an accepted risk
+- **A "will do" line is synced before its effect**, as a vault write is
+  (`confined-files/src/atomic_write.rs:334`). Step and outcome lines are written without a sync, so a
+  power cut may lose the last of them; [detail/crash-table.md](detail/crash-table.md) walks each case,
+  and it is an accepted risk
   ([assumptions-and-risks.md](assumptions-and-risks.md)).
 - **Trimming never loses an open act.** The file is trimmed to its newest part (Q13) by writing a
   new file and renaming it. Every "will do" with no outcome is carried over, however old.
 - **One writer.** The log's writer takes an exclusive lock on the file. A process that cannot take
   it refuses every act with `cannot-record` (Q43). One instance is already promised by a plugin
-  (`lib.rs:199`); this makes the promise checked at the one place it matters.
+  (`lib.rs:205`); this makes the promise checked at the one place it matters.
 - **If the log cannot be written, the act does not happen.** The door answers `cannot-record`.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `busy`;
   it never queues an act behind the log.
 - **The one exception: an unrecorded stop** (record D7, decided by the owner on 2026-12-21). A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
-  written, an act that only stops something may still run: end an agent, cancel a turn, pause a
-  run, refuse a request. The list is closed. Every other act is refused with `cannot-record`.
-  - The receipt and the row say "Stopped. Not recorded."
+  written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
+  run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
+  2.3.2: Ask before every write, a read switched off, unlisting, withdrawing a bot, removing a
+  connector or a key). The list is closed. Every other act is refused with `cannot-record`.
+  - The receipt and the row say "Stopped. Not recorded.", or for a revocation what was taken away
+    and "Not recorded."
   - The door keeps a note of each unrecorded stop in memory (Q28). When the log can be written
     again, it writes one *note line* per stop before any other line: the act, its targets, the
     caller kind and the time it ran, marked as written after the fact. A note line is its own line
     kind, so nobody can read it as a line that was on disk before the effect.
   - If the app exits before the log returns, the notes are lost; the person was told at the press.
-  - The type holds it: only acts with `STOPS_ONLY` accept the unrecorded form of `Logged`. This
+  - The type holds it in two places: only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form
+    of `Logged`, and only four port functions accept it: writing a narrowing cell, dropping a lease,
+    ending a process, refusing a card. Every port that writes or deletes a file takes `Logged` alone,
+    so a revocation's deletions wait for the log ([turn-engine.md](turn-engine.md) 2.3.2). This
     amends "logged first" of record `ed30a160` for that list alone.
 
 ## 8. Why
@@ -342,9 +443,10 @@ each new caller would need its own copy.
 answered in section 2. The repository already refuses a function by lint outside its one allowed
 place (`src-tauri/clippy.toml:9-16`, `:26-33` keep every network send inside `send_logged`) and
 already proves with a planted bypass that a write cannot skip its check
-(`confined-files/tests/family_boundary.rs:824-900`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
+(`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change
-under the caller's identity, with its reference generated from the schemas. SOURCE runtime S25, S34: a state
+under the caller's identity, with its reference generated from the schemas. Atlas's gap is the one
+section 1 measures: no command knows its caller, and a change can be made with no log line. SOURCE runtime S25, S34: a state
 that cannot be established is kept open, and a send that cannot be confirmed is not repeated.
 
 Three more sources, each on one part of C:
@@ -363,8 +465,9 @@ Three more sources, each on one part of C:
 agent can read" is a goal, and under B every such fact is written twice. C costs no more to
 migrate, because the page's names do not change.
 
-**What would make us switch.** The S04 probe failing: then generated wrappers, as section 2 says.
-Or the proofs making domain code clumsy in the first three act families: then the trait is reshaped
+**What would make us switch.** The S04 probe failing in the real app where it passed on the mock
+runtime: then generated `#[tauri::command]` wrappers that call `dispatch`, so authors still write
+one operation file. Or the proofs making domain code clumsy in the first three act families: then the trait is reshaped
 and the seven steps stay.
 
 **Where receipts live.** In memory, rebuilt at start from every request id in the kept act log (chosen),
@@ -376,7 +479,7 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 
 | Today | Becomes | Slice |
 |---|---|---|
-| the handler list at `lib.rs:382-671` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
+| the handler list at `lib.rs:389-681` | the dispatcher in front of it; each domain lists its own operations; the old list shrinks to the shell commands (R1) | S04 onward |
 | `work_status/cleanup/` (plan, act, log) | the door's first act family; its plan id is the offer, its log the act log | S10 |
 | `child_process/signal.rs` | `machine-calls::signal(Verified<ProcessKey>, Logged)`; the bare-id function is deleted | S03, S11 |
 | stop leftovers, stop a dev server (decided in `ed30a160`, `80f8a6cb`, not built) | acts, built once on the door | S11 |
