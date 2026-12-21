@@ -37,6 +37,7 @@
     "paused": "Mac이 바빠서 잠시 멈춤 · 파일 {total}개 중 {done}개",
     "due": "점검할 때가 됐지만 Mac이 덜 바빠질 때까지 기다리고 있어요.",
     "off": "백그라운드 점검이 꺼져 있어요.",
+    "offNewerSettings": "백그라운드 확인이 꺼져 있어요. 더 새 Atlas가 이 설정을 써서 이 Atlas는 그대로 두었어요.",
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개 읽음",
     "waitingSessions": "아직 진행 중인 세션 {count}개는 끝나고 30분 뒤에 읽어요",

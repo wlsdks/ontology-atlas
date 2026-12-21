@@ -37,6 +37,7 @@
     "paused": "Mac 繁忙，已暂停 · {total} 个文件中的 {done} 个",
     "due": "该检查了，正在等待 Mac 不那么忙。",
     "off": "后台检查已关闭。",
+    "offNewerSettings": "后台检查已关闭：这些设置由较新的 Atlas 写入，因此此 Atlas 保留原样。",
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
     "waitingSessions": "仍在进行的 {count} 个会话会在结束 30 分钟后读取",

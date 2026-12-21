@@ -427,6 +427,10 @@ fn a_newer_settings_file_is_kept_as_it_is() {
     assert!(actions::set_enabled(&runtime, true).is_err());
     assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SETTINGS);
     assert_eq!(world.state().status.kind, Status::Off);
+    assert_eq!(
+        world.state().status.off_reason,
+        Some(OffReason::NewerSettings)
+    );
     assert!(!actions::settings(&runtime).enabled);
     assert_eq!(world.rows(), 0);
 }
@@ -491,4 +495,5 @@ fn a_switch_turned_off_stays_off_when_another_notice_renders() {
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     assert!(!world.store().settings().enabled);
     assert_eq!(world.state().status.kind, Status::Off);
+    assert_eq!(world.state().status.off_reason, None);
 }

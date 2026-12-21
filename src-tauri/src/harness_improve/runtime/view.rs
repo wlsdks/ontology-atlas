@@ -4,8 +4,8 @@
 use super::super::analysis::raise::shown;
 use super::super::analysis::units::mean;
 use super::super::contract::{
-    CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal, ReadSummary,
-    Status, WATCH_SESSIONS,
+    CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, OffReason, Proposal,
+    ReadSummary, Status, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
@@ -103,6 +103,9 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         CheckStatus {
             kind: Status::Off,
             checked_at_ms,
+            off_reason: settings
+                .kept_for_newer_atlas()
+                .then_some(OffReason::NewerSettings),
             ..CheckStatus::default()
         }
     } else if let Some(running) = progress(&key) {
@@ -111,6 +114,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             done: running.done,
             total: running.total,
             checked_at_ms,
+            off_reason: None,
         }
     } else {
         CheckStatus {

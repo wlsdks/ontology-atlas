@@ -103,6 +103,7 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     if (kind === 'checking' || kind === 'paused') return t(`status.${kind}`, { done, total });
     if (kind === 'unsupported') return t('windows.body');
     if (kind === 'never') return t('status.before');
+    if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
     return t(`status.${kind}`);
   })();
   const after = finished

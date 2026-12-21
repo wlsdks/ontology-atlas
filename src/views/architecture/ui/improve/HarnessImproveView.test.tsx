@@ -265,6 +265,11 @@ describe('states', () => {
     expect(improve.actions.chooseMemoryFolder).toHaveBeenCalledWith('b');
   });
 
+  it('says checks are off because a newer Atlas wrote the settings', () => {
+    mount(improveStateFixture({ status: { kind: 'off', done: 0, total: 0, checkedAtMs: null, offReason: 'newerSettings' } }));
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(en.harnessImprove.status.offNewerSettings);
+  });
+
   it('says Windows is not checked and offers nothing to press', () => {
     mount(improveStateFixture({ status: { kind: 'unsupported', done: 0, total: 0, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveAttribute('data-status', 'unsupported');

@@ -128,6 +128,10 @@ impl Settings {
     pub(crate) fn shown_on(&self) -> bool {
         self.enabled || self.choice == Choice::NotAsked
     }
+
+    pub(crate) fn kept_for_newer_atlas(&self) -> bool {
+        self.choice == Choice::KeptForNewerAtlas
+    }
 }
 
 /// A store file this build would replace was written by a newer Atlas.
