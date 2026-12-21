@@ -299,8 +299,7 @@
     "about": "about {age}",
     "ago": "{age} ago",
     "for": "{age}",
-    "seconds": "{seconds} s",
-    "minutesSeconds": "{minutes} min {seconds} s"
+    "seconds": "{seconds} s"
   },
   "path": {
     "computer": "This computer",
@@ -348,7 +347,7 @@
     "title": "This computer",
     "cores": "<figure>{used}</figure> / {total} cores",
     "memory": "<figure>{used}</figure> / {total} GB",
-    "rowCores": "{cores} cores",
+    "rowCores": "<value>{cores}</value> <unit>cores</unit>",
     "recorded": "{age} recorded",
     "holder": {
       "none": "No agent",
@@ -360,7 +359,8 @@
       "notAgents": "Not started by an agent"
     },
     "worktrees": "Worktrees {count}",
-    "worktreesSummary": "{free} without an agent, {merged} merged"
+    "worktreesSummary": "{free} without an agent, {merged} merged",
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "Working",
@@ -389,9 +389,9 @@
     "script": "script, {count, plural, one {# line} other {# lines}}",
     "programs": "Running {programs}",
     "stepFailed": "failed",
-    "subagents": "Longest of {count} subagents",
+    "subagents": "Longest running",
     "foldClose": "Fold {count} subagents",
-    "waitsForSubagents": "Waiting while {count, plural, one {# subagent works} other {# subagents work}}",
+    "waitsForSubagents": "Waiting for {count, plural, one {# subagent} other {# subagents}}",
     "subagentWaits": "Its subagent is waiting: {name}",
     "shares": "Shares its folder with {who}",
     "seen": "Seen",
@@ -528,12 +528,12 @@
   },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
-    "notPushed": "{count, plural, one {# file not committed is not pushed} other {# files not committed are not pushed}}",
     "answeredThere": "Already answered in its conversation. Nothing was sent.",
     "reviewThere": "Its change shows in the conversation. Answer it there.",
     "openThere": "Open there",
     "answerIn": "Answer in {tool} in {terminal}",
-    "answerWhere": "Answer in {tool}"
+    "answerWhere": "Answer in {tool}",
+    "pushConsequence": "Only the {commits, plural, one {# commit goes} other {# commits go}} up. {files, plural, one {# uncommitted file stays} other {# uncommitted files stay}}."
   },
   "terminal": {
     "terminal": "Terminal",

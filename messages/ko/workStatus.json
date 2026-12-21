@@ -299,8 +299,7 @@
     "about": "약 {age}",
     "ago": "{age} 전",
     "for": "{age}째",
-    "seconds": "{seconds}초",
-    "minutesSeconds": "{minutes}분 {seconds}초"
+    "seconds": "{seconds}초"
   },
   "path": {
     "computer": "이 컴퓨터",
@@ -348,7 +347,7 @@
     "title": "이 컴퓨터",
     "cores": "<figure>{used}</figure> / {total}코어",
     "memory": "<figure>{used}</figure> / {total} GB",
-    "rowCores": "{cores}코어",
+    "rowCores": "<value>{cores}</value> <unit>코어</unit>",
     "recorded": "{age} 기록",
     "holder": {
       "none": "에이전트 없음",
@@ -360,7 +359,8 @@
       "notAgents": "에이전트가 안 띄움"
     },
     "worktrees": "워크트리 {count}",
-    "worktreesSummary": "에이전트 없는 것 {free}, 머지된 것 {merged}"
+    "worktreesSummary": "에이전트 없는 것 {free}, 머지된 것 {merged}",
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "작업 중",
@@ -389,9 +389,9 @@
     "script": "스크립트, {count}줄",
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
-    "subagents": "서브에이전트 {count}개 중 가장 긴",
+    "subagents": "가장 오래 도는 것",
     "foldClose": "서브에이전트 {count}개 접기",
-    "waitsForSubagents": "서브에이전트 {count}개가 일하는 동안 기다려요",
+    "waitsForSubagents": "서브에이전트 {count}개를 기다려요",
     "subagentWaits": "서브에이전트가 기다려요: {name}",
     "shares": "{who}와 폴더를 함께 써요",
     "seen": "봤어요",
@@ -528,12 +528,12 @@
   },
   "ask": {
     "push": "커밋 {count}개를 {remote}에 올릴까요?",
-    "notPushed": "커밋하지 않은 파일 {count}개는 올라가지 않아요",
     "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
     "reviewThere": "바뀌는 내용은 대화에서 보여요. 거기서 답해요.",
     "openThere": "거기서 열기",
     "answerIn": "{terminal}의 {tool}에서 답해요",
-    "answerWhere": "{tool}에서 답해요"
+    "answerWhere": "{tool}에서 답해요",
+    "pushConsequence": "커밋 {commits}개만 올라가요. 커밋 안 한 파일 {files}개는 남아요"
   },
   "terminal": {
     "terminal": "터미널",

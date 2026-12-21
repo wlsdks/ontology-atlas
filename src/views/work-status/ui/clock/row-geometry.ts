@@ -12,11 +12,13 @@ export const RUN_TEXT_PX = 20;
 /** The axis row above the first row. */
 export const RUN_AXIS_PX = 32;
 const STRAND_BELOW_TOP_PX = 10;
-/** A waiting row: name, question, command, answer. */
-const WAIT_ROW_PX = 148;
-const WAIT_STRAND_PX = 54;
-/** The first line under a waiting row's answer. */
-const WAIT_FIRST_EXTRA_PX = 136;
+
+/** A waiting row: the question with the name, the command, the answer. */
+const WAIT_ROW_PX = 116;
+/** Its lane runs through the question's line. */
+const WAIT_STRAND_PX = 28;
+/** Its silhouette tops out this far under the row's top: the question's line leaves no room above. */
+const WAIT_SILHOUETTE_TOP_PX = 4;
 /** The silhouette tops out this far under the row's top, over the name's words. */
 const SILHOUETTE_TOP_PX = 20;
 
@@ -34,22 +36,32 @@ export interface RowGeometry {
 }
 
 /**
+ * Whether the lead's own line gives way: its step only waits on subagents, which the word beside
+ * its name already says, so their lines or the fold take its place.
+ */
+export const leadLineDropped = (agent: Pick<RunningAgent, 'ask' | 'line' | 'subagents' | 'fold'>): boolean =>
+  agent.ask === null && agent.line.kind === 'waitsForSubagents' && (agent.subagents.length > 0 || agent.fold !== null);
+
+/**
  * A row's height is the number of lines it names, never a reserved count: a new command replaces
  * the words of its line, and only a subagent or job that starts or ends changes it.
  */
-export function rowGeometryOf(agent: Pick<RunningAgent, 'ask' | 'lines'>): RowGeometry {
+export function rowGeometryOf(agent: Pick<RunningAgent, 'ask' | 'lines' | 'line' | 'subagents' | 'fold'>): RowGeometry {
   const extra = Math.max(0, agent.lines - 1);
   const waiting = agent.ask !== null;
-  const leadStrandY = waiting ? WAIT_STRAND_PX : RUN_PAD_PX + RUN_LINE_PX + STRAND_BELOW_TOP_PX;
-  const firstExtra = waiting ? WAIT_FIRST_EXTRA_PX : RUN_PAD_PX + 2 * RUN_LINE_PX;
+  const dropped = leadLineDropped(agent);
+  const stepTop = RUN_PAD_PX + RUN_LINE_PX;
+  const leadStrandY = waiting ? WAIT_STRAND_PX : stepTop + STRAND_BELOW_TOP_PX;
   const base = waiting ? WAIT_ROW_PX : RUN_PAD_PX * 2 + RUN_LINE_PX + RUN_TEXT_PX;
+  const firstExtra = dropped ? stepTop : base - RUN_PAD_PX - RUN_TEXT_PX + RUN_LINE_PX;
+  const top = waiting ? WAIT_SILHOUETTE_TOP_PX : SILHOUETTE_TOP_PX;
   return {
-    height: base + extra * RUN_LINE_PX,
+    height: base + (dropped ? extra - 1 : extra) * RUN_LINE_PX,
     leadStrandY,
-    stepTop: RUN_PAD_PX + RUN_LINE_PX,
+    stepTop,
     extraTops: Array.from({ length: extra }, (_, index) => firstExtra + index * RUN_LINE_PX),
     silhouetteBaseY: leadStrandY - 1,
-    silhouetteHeight: leadStrandY - 1 - SILHOUETTE_TOP_PX,
+    silhouetteHeight: leadStrandY - 1 - top,
   };
 }
 

@@ -1,9 +1,8 @@
 import { memo, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { formatSize } from '@/shared/lib/format-size';
 import { clockX } from '@/shared/lib/work-status/signals/clock-lanes';
 import type { ComputerRow, WorktreeTable } from '@/shared/lib/work-status/signals/computer-table';
 import type { ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
@@ -32,6 +31,8 @@ const TOTAL_CLASS = 'flex justify-end tabular-nums text-[color:var(--color-text-
 const USED_CLASS = 'text-[color:var(--color-text-primary)]';
 const OVER_CLASS = 'text-[color:var(--workshop-act-text)]';
 const decimal = (value: number) => value.toFixed(1);
+/** Two rows started by the same agent. */
+const sameHolder = (a: ComputerRow, b: ComputerRow) => a.holder.kind === 'agent' && b.holder.kind === 'agent' && a.holder.agentKey === b.holder.agentKey;
 
 export interface ComputerPanelProps {
   status: ComputerLoadStatus;
@@ -91,22 +92,33 @@ function CpuFigure({ cpu, nowMs, width, coreCount, height }: { cpu: CpuHistory; 
   );
 }
 
-/** One row of the table: program, who started it, cores, memory, and why it has no Stop. */
-function ProgramRow({ row, names }: { row: ComputerRow; names: ReadonlyMap<string, string> }) {
+/** macOS counts memory in binary gigabytes, as the totals do. */
+const BYTES_PER_GB = 1024 ** 3;
+const VALUE_CLASS = 'text-[color:var(--color-text-secondary)]';
+
+/**
+ * One row of the table: program, who started it, cores, memory in GB, and why it has no Stop. Each
+ * figure is its value then its unit one ink down; a holder named on the row above recedes.
+ */
+function ProgramRow({ row, names, repeated }: { row: ComputerRow; names: ReadonlyMap<string, string>; repeated: boolean }) {
   const t = useTranslations('workStatus');
-  const locale = useLocale();
-  const holder = row.holder.kind === 'agent'
-    ? (names.get(row.holder.agentKey) ?? row.holder.name ?? row.holder.branch ?? '')
-    : t(`computer.holder.${row.holder.kind}`);
+  const holder = holderOf(row, names, t);
+  const parts = { value: (chunks: ReactNode) => <span className={VALUE_CLASS}>{chunks}</span>, unit: (chunks: ReactNode) => <span>{chunks}</span> };
   return (
     <div data-testid="running-computer-row" className={cn(COMPUTER_TABLE_CLASS, 'h-6 items-center')}>
       <span className="truncate text-[color:var(--color-text-secondary)]">{t(`load.tool.${row.program}`)}</span>
-      <span className={cn('truncate', row.holder.kind === 'agent' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{holder}</span>
-      <span className={cn(FIGURE_CLASS, 'max-[1199.98px]:invisible')}>{row.cores === null ? '' : t('computer.rowCores', { cores: decimal(row.cores) })}</span>
-      <span className={FIGURE_CLASS}>{formatSize(row.memoryBytes, locale)}</span>
+      <span className={cn('truncate', row.holder.kind === 'agent' && !repeated ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{holder}</span>
+      <span className={cn(FIGURE_CLASS, 'max-[1199.98px]:invisible')}>{row.cores === null ? '' : t.rich('computer.rowCores', { cores: decimal(row.cores), ...parts })}</span>
+      <span className={FIGURE_CLASS}>{t.rich('computer.rowMemory', { gb: decimal(row.memoryBytes / BYTES_PER_GB), ...parts })}</span>
       <span className="truncate text-right text-label leading-label tracking-label text-[color:var(--color-text-tertiary)]">{row.keep ? t(`computer.keep.${row.keep}`) : ''}</span>
     </div>
   );
+}
+
+function holderOf(row: ComputerRow, names: ReadonlyMap<string, string>, t: ReturnType<typeof useTranslations<'workStatus'>>): string {
+  return row.holder.kind === 'agent'
+    ? (names.get(row.holder.agentKey) ?? row.holder.name ?? row.holder.branch ?? '')
+    : t(`computer.holder.${row.holder.kind}`);
 }
 
 /**
@@ -177,7 +189,7 @@ export const ComputerPanel = memo(function ComputerPanel(props: ComputerPanelPro
           <span />
         </div>
         <div className="overflow-y-auto overscroll-contain" style={{ marginTop: FIRST_ROW - PAD - 20, maxHeight: ROWS_SHOWN * LINE }}>
-          {rows.map(row => <ProgramRow key={row.key} row={row} names={agentNames} />)}
+          {rows.map((row, index) => <ProgramRow key={row.key} row={row} names={agentNames} repeated={index > 0 && sameHolder(rows[index - 1]!, row)} />)}
         </div>
         <div className={cn(COMPUTER_TABLE_CLASS, 'h-6 items-center')}>
           <div className="col-span-4 flex min-w-0 items-center gap-3">

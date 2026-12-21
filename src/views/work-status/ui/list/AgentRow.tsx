@@ -12,7 +12,7 @@ import { BranchName } from '@/widgets/workshop-tower';
 import { AskBlock, type AskActions } from '../ask/AskBlock';
 import { RowLanes } from '../clock/RowLanes';
 import type { RunFigure } from '../clock/run-figure';
-import { rowGeometryOf, waitStartOf } from '../clock/row-geometry';
+import { leadLineDropped, rowGeometryOf, waitStartOf } from '../clock/row-geometry';
 import { RunLine } from './RunLine';
 import { StepTime, useAgeWords } from './StepTime';
 import { StepWords } from './StepWords';
@@ -24,11 +24,14 @@ export interface RowActions extends AskActions {
 }
 
 const NAME_CLASS = 'truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
+const SECONDARY_NAME_CLASS = 'truncate text-[color:var(--color-text-secondary)]';
 const WORD_CLASS = 'truncate text-[color:var(--color-text-tertiary)]';
 const WAIT_WORD_CLASS = 'truncate text-[color:var(--color-status-warning)]';
 const FAILED_WORD_CLASS = 'truncate text-[color:var(--workshop-act-text)]';
 const FILES_SHOWN = 2;
 const NAME_TOP = 16;
+/** A waiting row's time sits on its question's line. */
+const WAIT_TIME_TOP = 18;
 
 /** The word beside an agent's name: its state, said once, and where it stands. */
 function StateWord({ agent, nowMs }: { agent: RunningAgent; nowMs: number }) {
@@ -37,7 +40,6 @@ function StateWord({ agent, nowMs }: { agent: RunningAgent; nowMs: number }) {
   const sub = (subagent: RunningSubagent) => t('row.sub', { number: subagent.number });
   switch (agent.state) {
     case 'asks':
-      return <span className={WAIT_WORD_CLASS}>{t('state.waitingApproval')}</span>;
     case 'waitingApproval':
     case 'waitingAnswer':
       return <span className={WAIT_WORD_CLASS}>{agent.liftedBy ? t('row.subagentWaits', { name: sub(agent.liftedBy) }) : t(`state.${agent.state}`)}</span>;
@@ -55,6 +57,7 @@ function StateWord({ agent, nowMs }: { agent: RunningAgent; nowMs: number }) {
     case 'idle':
       return <span className={WORD_CLASS}>{t('group.idle')}</span>;
     case 'working':
+      if (agent.line.kind === 'waitsForSubagents') return <span className={WORD_CLASS}>{t('row.waitsForSubagents', { count: agent.line.count })}</span>;
       return agent.allSubagents.length > 0 ? <span className={WORD_CLASS}>{t('head.subagents', { count: agent.allSubagents.length })}</span> : null;
   }
 }
@@ -191,6 +194,11 @@ export const AgentRow = memo(function AgentRow({ agent, nowMs, figure, open, act
   });
   const label = agent.name ?? agent.branch ?? agent.folder ?? agent.key;
   const waitTime = waitStartOf(agent);
+  const nameButton = (className: string, nameClass: string) => (
+    <button type="button" aria-expanded={open} onClick={() => actions.onToggleOpen(agent.key)} className={controlClass({ shape: 'link', tone: 'strong', className })}>
+      {agent.name ? <span className={nameClass}>{agent.name}</span> : <BranchName branch={label} className={nameClass} />}
+    </button>
+  );
   return (
     <article
       data-testid="running-row"
@@ -202,37 +210,32 @@ export const AgentRow = memo(function AgentRow({ agent, nowMs, figure, open, act
       style={{ height: geometry.height }}
     >
       <RowLanes agent={agent} geometry={geometry} nowMs={nowMs} figure={figure} />
-      <RunLine top={NAME_TOP}>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => actions.onToggleOpen(agent.key)}
-          className={controlClass({ shape: 'link', tone: 'strong', className: 'min-w-0 max-w-[60%] flex-none text-body' })}
-        >
-          {agent.name ? <span className={NAME_CLASS}>{agent.name}</span> : <BranchName branch={label} className={NAME_CLASS} />}
-        </button>
-        <StateWord agent={agent} nowMs={nowMs} />
-        {agent.state === 'finished' && agent.seenKey ? (
-          <button type="button" data-testid="running-seen" onClick={() => actions.onSeen(agent.seenKey!)} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong', className: 'ml-2 flex-none' })}>
-            {t('row.seen')}
-          </button>
-        ) : null}
-      </RunLine>
       {agent.ask ? (
         <>
           <div className="absolute" style={{ top: 0, bottom: 0, left: 'calc(16px + var(--work-run-figure-w) + var(--work-run-figure-gutter))', width: 'var(--work-run-time-col)' }}>
             {waitTime !== null ? (
-              <span className="absolute inset-x-0" style={{ top: 46 }}>
+              <span className="absolute inset-x-0" style={{ top: WAIT_TIME_TOP }}>
                 <StepTime sinceMs={waitTime} activity="noSign" nowMs={nowMs} tone="wait" />
               </span>
             ) : null}
           </div>
           <div className="absolute right-5 bottom-0 top-0" style={{ left: 'calc(16px + var(--work-run-figure-w) + var(--work-run-figure-gutter) + var(--work-run-time-col) + 16px)' }}>
-            <AskBlock agent={agent} actions={actions} />
+            <AskBlock agent={agent} actions={actions} name={nameButton('min-w-0 max-w-[40%] flex-none text-body', SECONDARY_NAME_CLASS)} />
           </div>
         </>
       ) : (
-        <LeadLine agent={agent} nowMs={nowMs} top={geometry.stepTop} />
+        <>
+          <RunLine top={NAME_TOP}>
+            {nameButton('min-w-0 max-w-[60%] flex-none text-body', NAME_CLASS)}
+            <StateWord agent={agent} nowMs={nowMs} />
+            {agent.state === 'finished' && agent.seenKey ? (
+              <button type="button" data-testid="running-seen" onClick={() => actions.onSeen(agent.seenKey!)} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong', className: 'ml-2 flex-none' })}>
+                {t('row.seen')}
+              </button>
+            ) : null}
+          </RunLine>
+          {leadLineDropped(agent) ? null : <LeadLine agent={agent} nowMs={nowMs} top={geometry.stepTop} />}
+        </>
       )}
       {lines}
     </article>

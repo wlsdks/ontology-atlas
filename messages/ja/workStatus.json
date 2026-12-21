@@ -299,8 +299,7 @@
     "about": "約{age}",
     "ago": "{age}前",
     "for": "{age}",
-    "seconds": "{seconds}秒",
-    "minutesSeconds": "{minutes}分{seconds}秒"
+    "seconds": "{seconds}秒"
   },
   "path": {
     "computer": "このコンピュータ",
@@ -348,7 +347,7 @@
     "title": "このコンピュータ",
     "cores": "<figure>{used}</figure> / {total}コア",
     "memory": "<figure>{used}</figure> / {total} GB",
-    "rowCores": "{cores}コア",
+    "rowCores": "<value>{cores}</value> <unit>コア</unit>",
     "recorded": "{age}記録",
     "holder": {
       "none": "エージェントなし",
@@ -360,7 +359,8 @@
       "notAgents": "エージェント外"
     },
     "worktrees": "ワークツリー{count}",
-    "worktreesSummary": "エージェントなし{free}、マージ済み{merged}"
+    "worktreesSummary": "エージェントなし{free}、マージ済み{merged}",
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "作業中",
@@ -389,9 +389,9 @@
     "script": "スクリプト、{count}行",
     "programs": "{programs}を実行中",
     "stepFailed": "失敗",
-    "subagents": "サブエージェント{count}個のうち最長",
+    "subagents": "最も長く動いているもの",
     "foldClose": "サブエージェント{count}個を畳む",
-    "waitsForSubagents": "サブエージェント{count}個の作業を待っています",
+    "waitsForSubagents": "サブエージェント{count}件を待っています",
     "subagentWaits": "サブエージェントが待っています：{name}",
     "shares": "{who}とフォルダを共有",
     "seen": "確認済み",
@@ -528,12 +528,12 @@
   },
   "ask": {
     "push": "コミット{count}個を{remote}にプッシュしますか？",
-    "notPushed": "コミットしていないファイル{count}個はプッシュされません",
     "answeredThere": "会話の中ですでに返答済みです。何も送っていません。",
     "reviewThere": "変更内容は会話に表示されます。そこで返答してください。",
     "openThere": "そこで開く",
     "answerIn": "{terminal}の{tool}で返答します",
-    "answerWhere": "{tool}で返答します"
+    "answerWhere": "{tool}で返答します",
+    "pushConsequence": "コミット{commits}件だけが上がります。コミットしていないファイル{files}件は残ります"
   },
   "terminal": {
     "terminal": "ターミナル",

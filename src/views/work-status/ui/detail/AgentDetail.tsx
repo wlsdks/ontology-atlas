@@ -59,7 +59,7 @@ export function AgentDetail({ agent, activity, nowMs, sharedWith, map }: {
               {step.endedAtMs !== null
                 ? <StepTime sinceMs={0} tookMs={step.endedAtMs - step.startedAtMs} activity="active" nowMs={nowMs} tone="still" />
                 : <StepTime sinceMs={step.startedAtMs} activity={agent.activity} nowMs={nowMs} tone="live" />}
-              <StepWords step={{ step, kind: step.line.kind, running: step.endedAtMs === null }} ink={step.endedAtMs === null ? 'primary' : 'secondary'} testId="running-detail-step" />
+              <StepWords step={{ step, kind: step.line.kind, running: step.endedAtMs === null }} ink={step.endedAtMs === null ? 'primary' : 'secondary'} testId="running-detail-step" withKind />
             </div>
           ))}
         </Part>
@@ -72,7 +72,7 @@ export function AgentDetail({ agent, activity, nowMs, sharedWith, map }: {
               <span className="flex min-w-0 items-center gap-3">
                 <span className="flex-none tabular-nums text-[color:var(--color-text-tertiary)]">{t('row.sub', { number: subagent.number })}</span>
                 {subagent.task ? <span className="max-w-[40%] flex-none truncate text-[color:var(--color-text-secondary)]">{subagent.task}</span> : <span className={PLAIN_CLASS}>{subagent.type}</span>}
-                <StepWords step={subagent.step} ink="tertiary" />
+                <StepWords step={subagent.step} ink="tertiary" withKind />
               </span>
             </div>
           ))}
@@ -83,7 +83,7 @@ export function AgentDetail({ agent, activity, nowMs, sharedWith, map }: {
           {agent.background.map(step => (
             <div key={step.step.startedAtMs} className={ROW_CLASS}>
               <StepTime sinceMs={step.step.startedAtMs} activity="noSign" nowMs={nowMs} tone="still" />
-              <StepWords step={step} ink="secondary" />
+              <StepWords step={step} ink="secondary" withKind />
             </div>
           ))}
         </Part>

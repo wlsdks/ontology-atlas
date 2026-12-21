@@ -299,8 +299,7 @@
     "about": "约 {age}",
     "ago": "{age} 前",
     "for": "{age}",
-    "seconds": "{seconds} 秒",
-    "minutesSeconds": "{minutes} 分 {seconds} 秒"
+    "seconds": "{seconds} 秒"
   },
   "path": {
     "computer": "这台电脑",
@@ -348,7 +347,7 @@
     "title": "这台电脑",
     "cores": "<figure>{used}</figure> / {total} 核",
     "memory": "<figure>{used}</figure> / {total} GB",
-    "rowCores": "{cores} 核",
+    "rowCores": "<value>{cores}</value> <unit>核</unit>",
     "recorded": "已记录 {age}",
     "holder": {
       "none": "没有智能体",
@@ -360,7 +359,8 @@
       "notAgents": "非智能体启动"
     },
     "worktrees": "工作树 {count}",
-    "worktreesSummary": "没有智能体 {free}，已合并 {merged}"
+    "worktreesSummary": "没有智能体 {free}，已合并 {merged}",
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "工作中",
@@ -389,9 +389,9 @@
     "script": "脚本，{count} 行",
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
-    "subagents": "{count} 个子智能体中最长的",
+    "subagents": "运行最久的",
     "foldClose": "收起 {count} 个子智能体",
-    "waitsForSubagents": "等待 {count} 个子智能体完成",
+    "waitsForSubagents": "正在等待 {count} 个子代理",
     "subagentWaits": "子智能体在等待：{name}",
     "shares": "与 {who} 共用文件夹",
     "seen": "已查看",
@@ -528,12 +528,12 @@
   },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
-    "notPushed": "{count} 个未提交的文件不会被推送",
     "answeredThere": "已在对话中回答。没有发送任何内容。",
     "reviewThere": "改动显示在对话中。请在那里回答。",
     "openThere": "在那里打开",
     "answerIn": "在 {terminal} 的 {tool} 中回答",
-    "answerWhere": "在 {tool} 中回答"
+    "answerWhere": "在 {tool} 中回答",
+    "pushConsequence": "只上传 {commits} 个提交。未提交的 {files} 个文件会留下"
   },
   "terminal": {
     "terminal": "终端",

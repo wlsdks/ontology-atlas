@@ -38,9 +38,10 @@ function useHeld<T>(value: T, key: string): T {
 /**
  * A step as written: its command or tool and target in mono, cut only between whole arguments (a
  * word that does not fit drops to a hidden second line), then in plain type the agent's own
- * description of a script, or its line count, and the kind when certain. A failed step says so.
+ * description of a script, or its line count. A failed step says so. `withKind` adds the kind when
+ * certain, for the opened agent: on a row it read as one more argument of the command.
  */
-export function StepWords({ step, ink, testId = 'running-step' }: { step: RunningStep | null; ink: StepInk; testId?: string }) {
+export function StepWords({ step, ink, testId = 'running-step', withKind = false }: { step: RunningStep | null; ink: StepInk; testId?: string; withKind?: boolean }) {
   const t = useTranslations('workStatus');
   const shown = useHeld(step, stepKey(step));
   const reduced = usePrefersReducedMotion();
@@ -58,7 +59,7 @@ export function StepWords({ step, ink, testId = 'running-step' }: { step: Runnin
   const script = line.scriptLines !== null;
   const words = script ? line.words.slice(0, 1) : line.words;
   return (
-    <span ref={ref} data-testid={testId} title={line.full ?? undefined} className="flex h-5 min-w-0 flex-wrap items-baseline gap-x-4 overflow-hidden">
+    <span ref={ref} data-testid={testId} title={line.full ?? undefined} className="flex h-5 min-w-0 flex-wrap items-baseline gap-x-2 overflow-hidden">
       {!command ? <span className={PLAIN_CLASS}>{shown.step.tool}</span> : null}
       {words.length > 0 ? (
         <code className={cn('flex min-w-0 flex-wrap gap-x-[1ch] font-mono', INK[ink])}>
@@ -66,7 +67,7 @@ export function StepWords({ step, ink, testId = 'running-step' }: { step: Runnin
         </code>
       ) : null}
       {script ? <span className={PLAIN_CLASS}>{line.description ?? t('row.script', { count: line.scriptLines ?? 0 })}</span> : null}
-      {shown.kind ? <span className={PLAIN_CLASS}>{t(`kind.${shown.kind}`)}</span> : null}
+      {withKind && shown.kind ? <span className={PLAIN_CLASS}>{t(`kind.${shown.kind}`)}</span> : null}
       {shown.step.failed && !shown.running ? <span className="whitespace-nowrap text-[color:var(--workshop-act-text)]">{t('row.stepFailed')}</span> : null}
     </span>
   );

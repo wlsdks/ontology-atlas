@@ -6,12 +6,14 @@ const S = 1000;
 const MIN = 60 * S;
 
 describe('stepAgeOf', () => {
-  it('counts seconds while active, then minutes and seconds, then hours and minutes', () => {
+  it('counts seconds only in an active first minute, then whole minutes, then hours', () => {
     expect(stepAgeOf(START, START + 19 * S, 'active').text).toEqual({ key: 'age.seconds', values: { seconds: 19 } });
-    expect(stepAgeOf(START, START + 4 * MIN + 7 * S, 'active').text).toEqual({ key: 'age.minutesSeconds', values: { minutes: 4, seconds: 7 } });
-    expect(stepAgeOf(START, START + 26 * MIN + 59 * S, 'active').text).toEqual({ key: 'age.minutesSeconds', values: { minutes: 26, seconds: 59 } });
+    expect(stepAgeOf(START, START + 77 * S, 'active').text).toEqual({ key: 'age.minutes', values: { minutes: 1 } });
+    expect(stepAgeOf(START, START + 26 * MIN + 59 * S, 'active').text).toEqual({ key: 'age.minutes', values: { minutes: 26 } });
     expect(stepAgeOf(START, START + 2 * 60 * MIN + 5 * MIN + 30 * S, 'active').text).toEqual({ key: 'age.hours', values: { hours: 2, minutes: 5 } });
     expect(stepAgeOf(START, START + 12_500, 'active').nextChangeAtMs).toBe(START + 13 * S);
+    expect(stepAgeOf(START, START + 77 * S, 'active').nextChangeAtMs).toBe(START + 2 * MIN);
+    expect(stepAgeOf(START, START + 20 * S, 'noSign').text).toEqual({ key: 'age.minutes', values: { minutes: 1 } });
   });
 
   it('changes at most once a minute from 66 s with no new sign, on a counted fake clock', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { ChatWaitResponse } from '@/features/agent-attention';
@@ -22,15 +22,26 @@ export interface AskActions {
   claimFocus: (waitKey: string) => boolean;
 }
 
-const QUESTION_CLASS = 'absolute inset-x-0 truncate text-display leading-display tracking-display font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
+const HEAD_CLASS = 'absolute inset-x-0 flex min-w-0 items-baseline gap-4';
+const QUESTION_CLASS = 'min-w-0 truncate text-title leading-title tracking-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 const LINE_CLASS = 'absolute inset-x-0 flex min-w-0 items-center gap-4 text-body leading-body';
 const MONO_CLASS = 'whitespace-nowrap font-mono text-body leading-body';
-/** A waiting row's parts, from its top: the question, the command, the answer. */
-const QUESTION_TOP = 40;
-const COMMAND_TOP = 72;
-const ANSWER_TOP = 104;
+/** A waiting row's parts, from its top: the question with the name, the command, the answer. */
+const QUESTION_TOP = 16;
+const COMMAND_TOP = 44;
+const ANSWER_TOP = 72;
 /** The answer's words sit on the buttons' text line. */
-const ANSWER_TEXT_TOP = 108;
+const ANSWER_TEXT_TOP = 76;
+
+/** The question, then the agent's name after it: the question and its buttons say the state. */
+function Head({ question, name }: { question: string; name: ReactNode }) {
+  return (
+    <div className={HEAD_CLASS} style={{ top: QUESTION_TOP }}>
+      <p data-testid="running-ask-question" className={QUESTION_CLASS}>{question}</p>
+      {name}
+    </div>
+  );
+}
 
 type AtlasAsk = Extract<RunningAsk, { kind: 'atlas' }>;
 type OutsideAsk = Extract<RunningAsk, { kind: 'outside' }>;
@@ -50,7 +61,7 @@ function useAtlasQuestion(ask: AtlasAsk): string {
 }
 
 /** An Atlas conversation's request: answered here with its own two options, or opened there. */
-function AtlasAskBlock({ ask, actions }: { ask: AtlasAsk; actions: AskActions }) {
+function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActions; name: ReactNode }) {
   const t = useTranslations('workStatus.ask');
   const card = useTranslations('acpChat.permission');
   const question = useAtlasQuestion(ask);
@@ -71,7 +82,7 @@ function AtlasAskBlock({ ask, actions }: { ask: AtlasAsk; actions: AskActions })
         : card(answer.choice === 'allow_once' ? 'answered.allow' : 'answered.reject');
   return (
     <>
-      <p className={QUESTION_CLASS} style={{ top: QUESTION_TOP }}>{question}</p>
+      <Head question={question} name={name} />
       <div className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
         {ask.line ? (
           <StepWords step={{ step: { tool: '', line: ask.line, startedAtMs: ask.sinceMs, endedAtMs: null, failed: false }, kind: ask.line.kind, running: true }} ink="primary" />
@@ -99,11 +110,11 @@ function AtlasAskBlock({ ask, actions }: { ask: AtlasAsk; actions: AskActions })
               <span className="truncate text-[color:var(--color-text-tertiary)]">{t('reviewThere')}</span>
             </>
           ) : null}
-          <AnswerWords said={said} failed={answer?.response === 'failed'} notCommitted={ask.notCommitted} />
+          <AnswerWords said={said} failed={answer?.response === 'failed'} commits={ask.question.kind === 'push' ? ask.question.count : null} notCommitted={ask.notCommitted} />
         </div>
       ) : (
         <div className={LINE_CLASS} style={{ top: ANSWER_TEXT_TOP }}>
-          <AnswerWords said={said} failed={false} notCommitted={null} />
+          <AnswerWords said={said} failed={false} commits={null} notCommitted={null} />
         </div>
       )}
     </>
@@ -111,40 +122,42 @@ function AtlasAskBlock({ ask, actions }: { ask: AtlasAsk; actions: AskActions })
 }
 
 /** What the last press did, else what a yes does: only from facts read about that worktree. */
-function AnswerWords({ said, failed, notCommitted }: { said: string | null; failed: boolean; notCommitted: number | null }) {
+function AnswerWords({ said, failed, commits, notCommitted }: { said: string | null; failed: boolean; commits: number | null; notCommitted: number | null }) {
   const t = useTranslations('workStatus.ask');
   if (said) return <span role="status" className={failed ? 'truncate text-[color:var(--color-status-warning)]' : 'truncate text-[color:var(--color-text-secondary)]'}>{said}</span>;
-  if (notCommitted === null) return null;
-  return <span data-testid="running-ask-consequence" className="truncate text-[color:var(--color-text-secondary)]">{t('notPushed', { count: notCommitted })}</span>;
+  if (commits === null || notCommitted === null) return null;
+  return <span data-testid="running-ask-consequence" className="truncate text-[color:var(--color-text-secondary)]">{t('pushConsequence', { commits, files: notCommitted })}</span>;
 }
 
 /**
  * An agent started outside Atlas: its own question, else the card's title for what it waits on,
- * then its command, and where to answer it with the folder. No button.
+ * then its command, and where to answer it with the folder. No button. With no question known,
+ * where to answer leads the row: a state phrase would ask nothing.
  */
-function OutsideAskBlock({ ask }: { ask: OutsideAsk }) {
+function OutsideAskBlock({ ask, name }: { ask: OutsideAsk; name: ReactNode }) {
   const t = useTranslations('workStatus');
   const card = useTranslations('acpChat.permission');
   const tool = t(`tool.${ask.tool}`);
   const question = ask.question
     ?? (ask.push ? t('ask.push', ask.push) : ask.step?.step.line.full != null ? card('commandTitle') : ask.waitsFor === 'approval' ? card('unknownTarget') : null);
+  const where = ask.terminal ? t('ask.answerIn', { tool, terminal: t(`terminal.${ask.terminal}`) }) : t('ask.answerWhere', { tool });
   return (
     <>
-      {question ? <p className={QUESTION_CLASS} style={{ top: QUESTION_TOP }}>{question}</p> : null}
+      <Head question={question ?? where} name={name} />
       <div className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
         {ask.step ? <StepWords step={ask.step} ink="primary" /> : null}
       </div>
       <p data-testid="running-ask-where" className={`${LINE_CLASS} text-[color:var(--color-text-primary)]`} style={{ top: ANSWER_TEXT_TOP }}>
-        <span className="flex-none">{ask.terminal ? t('ask.answerIn', { tool, terminal: t(`terminal.${ask.terminal}`) }) : t('ask.answerWhere', { tool })}</span>
+        {question ? <span className="flex-none">{where}</span> : null}
         <FolderPath path={ask.folder} className="text-[color:var(--color-text-secondary)]" />
       </p>
     </>
   );
 }
 
-/** A waiting row's question, command and answer, in the text column. */
-export function AskBlock({ agent, actions }: { agent: RunningAgent; actions: AskActions }) {
+/** A waiting row's question with the agent's name, its command and its answer, in the text column. */
+export function AskBlock({ agent, actions, name }: { agent: RunningAgent; actions: AskActions; name: ReactNode }) {
   const { ask } = agent;
   if (!ask) return null;
-  return ask.kind === 'atlas' ? <AtlasAskBlock ask={ask} actions={actions} /> : <OutsideAskBlock ask={ask} />;
+  return ask.kind === 'atlas' ? <AtlasAskBlock ask={ask} actions={actions} name={name} /> : <OutsideAskBlock ask={ask} name={name} />;
 }

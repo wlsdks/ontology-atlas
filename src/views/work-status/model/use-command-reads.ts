@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { readCommandLine, type CommandLineRead } from '@/shared/lib/work-status/tauri-work-status';
