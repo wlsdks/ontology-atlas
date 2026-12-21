@@ -12,7 +12,9 @@ use confined_files::SourceFiles;
 use regex::Regex;
 use vault_document::{Issue, LoadedDocument};
 
-use crate::line_cites::{Cite, CitedText, cited_symbol, line_cites, pattern};
+use crate::line_cites::{
+    Cite, CitedFile, CitedText, SMALL_SOURCE_BYTES, cited_symbol, line_cites, pattern,
+};
 use crate::node_fields::{kind_of, node_path};
 
 const DECIDE_CHARS: usize = 2000;
@@ -105,21 +107,46 @@ pub(crate) fn decides_line(line: &str) -> bool {
     CONDITION.is_match(&head) || has_ternary(&characters) || DEFAULT_VALUE.is_match(&head)
 }
 
+/// What the lines a cite names say about a rule, as far as the check read them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum CiteAnswer {
+    /// The lines were read and none decides, or no such lines exist.
+    HoldsNone,
+    /// The check did not open the file, so it cannot tell.
+    NotRead,
+    /// A cited line decides; without a repository a cite stands as given.
+    Decides,
+}
+
+impl CiteAnswer {
+    pub(crate) fn decides(self) -> bool {
+        self == Self::Decides
+    }
+}
+
 pub(crate) fn cited_lines_decide(
     source: Option<&dyn SourceFiles>,
     texts: &mut CitedText,
     cite: &Cite,
-) -> bool {
+) -> CiteAnswer {
     let Some(source) = source else {
-        return true;
+        return CiteAnswer::Decides;
     };
-    texts.with_text(source, &cite.path, |text| {
-        text.is_some_and(|text| {
-            text.split('\n')
+    texts.with_text(source, &cite.path, |file| match file {
+        CitedFile::Text(text) => {
+            let decides = text
+                .split('\n')
                 .skip(cite.start_line - 1)
                 .take(cite.end_line - cite.start_line + 1)
-                .any(|line| decides_line(line.trim_end_matches('\r')))
-        })
+                .any(|line| decides_line(line.trim_end_matches('\r')));
+            if decides {
+                CiteAnswer::Decides
+            } else {
+                CiteAnswer::HoldsNone
+            }
+        }
+        CitedFile::Absent => CiteAnswer::HoldsNone,
+        CitedFile::NotRead => CiteAnswer::NotRead,
     })
 }
 
@@ -145,34 +172,38 @@ pub fn rule_cite_findings(
             continue;
         }
         let cites = line_cites(&body, source);
-        if cites
+        let best = cites
             .iter()
-            .any(|cite| cited_lines_decide(source, &mut texts, cite))
-        {
+            .map(|cite| cited_lines_decide(source, &mut texts, cite))
+            .max();
+        if best == Some(CiteAnswer::Decides) {
             continue;
         }
         let slug = document.slug();
-        let path = node_path(document);
-        let symbol = path.as_deref().and_then(|path| cited_symbol(&body, path));
-        let read = path
-            .as_deref()
-            .map_or_else(String::new, |path| match symbol.as_deref() {
-                Some(symbol) => format!("; read `{path}` symbol `{symbol}`"),
-                None => format!("; read `{path}`"),
-            });
-        let held = if cites.is_empty() {
-            ""
+        let message = if best == Some(CiteAnswer::NotRead) {
+            format!(
+                "{slug} states a rule, and the lines it cites were not read (a file over {} KiB or not a source file), so whether they hold its condition is not known",
+                SMALL_SOURCE_BYTES / 1024
+            )
         } else {
-            " (its cites name lines that hold no condition)"
+            let path = node_path(document);
+            let symbol = path.as_deref().and_then(|path| cited_symbol(&body, path));
+            let read = path
+                .as_deref()
+                .map_or_else(String::new, |path| match symbol.as_deref() {
+                    Some(symbol) => format!("; read `{path}` symbol `{symbol}`"),
+                    None => format!("; read `{path}`"),
+                });
+            let held = if cites.is_empty() {
+                ""
+            } else {
+                " (its cites name lines that hold no condition)"
+            };
+            format!("{slug} states a rule but cites no lines that hold its condition{held}{read}")
         };
         findings.push((
             slug.to_string(),
-            Issue::warning(
-                "rule-without-read-lines",
-                format!(
-                    "{slug} states a rule but cites no lines that hold its condition{held}{read}"
-                ),
-            ),
+            Issue::warning("rule-without-read-lines", message),
         ));
     }
     findings

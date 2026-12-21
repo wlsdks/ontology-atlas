@@ -20,7 +20,7 @@ use crate::finalize_depth::{
 use crate::line_cites::{CitedText, cited_lines_exist, line_cites, served_lines};
 use crate::node_fields::{kind_of, node_path};
 use crate::not_mapped_lines::lines_to_keep;
-use crate::rule_without_read_lines::cited_lines_decide;
+use crate::rule_without_read_lines::{CiteAnswer, cited_lines_decide};
 use crate::survey_findings::{SurveyEvidence, survey_findings};
 
 /// Unplaced abilities one page lists.
@@ -74,6 +74,15 @@ pub struct ReadSummary {
     /// The capabilities still to read. While this session has served nothing it counts only those
     /// whose cites name no lines that exist: a cite made in an earlier session is not unread.
     pub unread: usize,
+    /// The capabilities whose cites name only lines the measure did not open (a file over 256 KiB
+    /// or not a source file), so it cannot tell whether they hold a condition; counted in neither
+    /// `read` nor `unread`. Left out of the answer while it is zero.
+    #[serde(rename = "notRead", skip_serializing_if = "is_zero")]
+    pub not_read: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// How many dependencies run between capabilities, and how many capabilities have none.
@@ -314,32 +323,39 @@ fn read_summary(
         return None;
     }
     let mut texts = CitedText::default();
-    let (mut unread, mut uncited) = (0, 0);
+    let (mut read, mut unread, mut uncited, mut not_read) = (0, 0, 0, 0);
+    let judged = !reads.reads.is_empty();
     for document in &capabilities {
         let body = document.body().unwrap_or_default();
         let cites = line_cites(&body, Some(source));
-        let read = cites.iter().any(|cite| {
-            served_lines(reads, cite) && cited_lines_decide(Some(source), &mut texts, cite)
-        });
-        if read {
-            continue;
-        }
-        unread += 1;
-        if !cites
+        // With this session's reads a cite counts only for lines it served; with none, each cite.
+        let best = cites
+            .iter()
+            .filter(|cite| !judged || served_lines(reads, cite))
+            .map(|cite| cited_lines_decide(Some(source), &mut texts, cite))
+            .max();
+        if judged {
+            match best {
+                Some(CiteAnswer::Decides) => read += 1,
+                Some(CiteAnswer::NotRead) => not_read += 1,
+                Some(CiteAnswer::HoldsNone) | None => unread += 1,
+            }
+        } else if !cites
             .iter()
             .any(|cite| cited_lines_exist(source, &mut texts, cite))
         {
-            uncited += 1;
+            if best == Some(CiteAnswer::NotRead) {
+                not_read += 1;
+            } else {
+                uncited += 1;
+            }
         }
     }
     Some(ReadSummary {
         capabilities: capabilities.len(),
-        read: capabilities.len() - unread,
-        unread: if reads.reads.is_empty() {
-            uncited
-        } else {
-            unread
-        },
+        read,
+        unread: if judged { unread } else { uncited },
+        not_read,
     })
 }
 

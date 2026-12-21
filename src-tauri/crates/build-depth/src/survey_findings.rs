@@ -14,7 +14,7 @@ use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 
 use crate::area_coverage::AreaCoverage;
 use crate::code_in_text::has_code;
-use crate::line_cites::{cited_symbol, read_small_source};
+use crate::line_cites::{CitedFile, cited_symbol, read_small_source};
 use crate::node_fields::{kind_of, node_path, project_of, refs_of, says_outlined_only};
 use crate::not_mapped_lines::line_gap;
 
@@ -186,7 +186,7 @@ fn entry_path_findings(
                 by_path.push((path.clone(), vec![document.slug()]));
             }
         }
-        let Some(text) = read_small_source(source, &path) else {
+        let CitedFile::Text(text) = read_small_source(source, &path) else {
             continue;
         };
         if has_code(&text, &path) {
