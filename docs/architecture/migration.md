@@ -1,7 +1,7 @@
 ---
 title: "Migration: the planned order, twenty-eight slices, each shippable alone"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -295,7 +295,7 @@ make the common case cheap.
 |---|---|
 | Does | the switches the page sets today (`work_status_set_*`) and grants become acts of class Consent |
 | Owns | the consent module's `operations/` |
-| Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller; removing a connector offers the live conversations and runs given its values and ends them; turning the update check off cancels a check in flight (turn-engine.md 2.3.2) |
+| Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller; removing a connector offers the live conversations and runs given its values and ends them; with the act log unwritable, a revocation narrows and ends at once, removes no file and no key until the log returns, and its receipt names what was taken away and what is still on disk; a file port handed the unrecorded proof does not compile; turning the update check off cancels a check in flight (turn-engine.md 2.3.2) |
 | Rollback | revert |
 | Deletes | the `work_status_set_*` commands' own writes |
 | On Linux, Windows | the same; on Windows a grant's file write is the handle-checked write of S27 |

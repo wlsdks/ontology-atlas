@@ -1,7 +1,7 @@
 ---
 title: "The rulebook: every rule, what holds it, what it prints, and when it binds"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -477,7 +477,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | I3 | [README.md 2](../README.md) | type: `Caller` has no public constructor and no `Deserialize`, and only three mints, one per transport, make one; a compile-fail case; a schema test refuses an input with a caller field | "[I3] input `NoteAddInput` has a field `caller`: the transport says who is calling" | planned, S04 | all |
 | I4 | [README.md 2](../README.md) | type: `Life::Ended` only from an exit proof, a receipt has `Unsettled`; a property test removes each source in turn | "[I4] with source `session-list` removed, agent `a1` became ended: say unknown with a reason" | planned, S09 | new |
 | I5 | [README.md 2](../README.md) | type: effect functions take `Verified<T>`, which only the door's verify step returns and which cannot be stored | "[I5] an effect was called without `Verified<T>`: verify the target in the door's verify step" (the compile-fail case's name) | planned, S03 (processes), S10 | new |
-| I6 | [README.md 2](../README.md) | type: effect functions take `Logged`, which the act log's writer returns after the flush; only the acts that take something away (`TAKES_AWAY_ONLY`: the stops and the narrowing revocations, record D7) accept the unrecorded form | "[I6] an effect was called without `Logged`: write the will-do line first" (the compile-fail case's name) | planned, S10 | new |
+| I6 | [README.md 2](../README.md) | type: effect functions take `Logged`, which the act log's writer returns after the flush; only the acts that take something away (`TAKES_AWAY_ONLY`: the stops and the narrowing revocations, record D7) are handed the unrecorded form, and only the four take-away ports accept it; a file port that accepts it does not compile | "[I6] an effect was called without `Logged`: write the will-do line first" (the compile-fail case's name) | planned, S10 | new |
 | I7 | [README.md 2](../README.md) | type: `topics!` accepts only id types; a compile-fail case holds a text field | "[I7] topic `Worktrees` has a text field: a signal carries ids only" | planned, S04 | all |
 | I8 | [README.md 2](../README.md) | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running | that of R6 | planned, S16, S18 | new, then touched |
 | I9 | [README.md 2](../README.md) | architecture test: only a lane, or the owner's one fresh-read function within an act's deadline, calls a source; a test with counting sources sees no read after the lease is gone (Q2) | "[I9] source `git` was read after its last lease ended: a lane reads only what the lease table wants" | planned, S06 | new |

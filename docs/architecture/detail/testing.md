@@ -1,7 +1,7 @@
 ---
 title: "Testing: one style per layer and per joint, one fake per port, no real time"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

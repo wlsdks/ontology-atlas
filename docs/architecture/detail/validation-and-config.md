@@ -1,7 +1,7 @@
 ---
 title: "Validation, wire types and settings: what may enter, how it is spelled, where a setting lives"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

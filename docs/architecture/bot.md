@@ -1,7 +1,7 @@
 ---
 title: "Bots: a supervisor in code, a planner that proposes"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

@@ -1,7 +1,7 @@
 ---
 title: Layers, crates and who may depend on whom
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

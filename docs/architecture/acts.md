@@ -1,7 +1,7 @@
 ---
 title: "Acts: one dispatcher, and a door for everything that changes the world"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -419,7 +419,10 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
     caller kind and the time it ran, marked as written after the fact. A note line is its own line
     kind, so nobody can read it as a line that was on disk before the effect.
   - If the app exits before the log returns, the notes are lost; the person was told at the press.
-  - The type holds it: only acts with `TAKES_AWAY_ONLY` accept the unrecorded form of `Logged`. This
+  - The type holds it in two places: only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form
+    of `Logged`, and only four port functions accept it: writing a narrowing cell, dropping a lease,
+    ending a process, refusing a card. Every port that writes or deletes a file takes `Logged` alone,
+    so a revocation's deletions wait for the log ([turn-engine.md](turn-engine.md) 2.3.2). This
     amends "logged first" of record `ed30a160` for that list alone.
 
 ## 8. Why

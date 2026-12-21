@@ -1,7 +1,7 @@
 ---
 title: "Decisions: the records this architecture needs"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -27,11 +27,11 @@ The reasons are not repeated here. Each record points at the Why block that argu
 | **D4** | One keeper per hosted agent, for conversations as well as terminals | amends core spec 7.9 (one keeper per channel, terminals only) and `d3de3e43` | [processes.md](processes.md) 8.2, 8.3 | S21 | no, unless the walk fails |
 | **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S17 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
 | **D6** | One act log in app data | amends the written exception that names `workshop-cleanup.log`; adds a line to what `local-first.md` lets Atlas keep | [acts.md](acts.md) 7, [events.md](events.md) 8 | S10 | no |
-| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to revocations that only narrow, for the owner to confirm (section 2, D7) |
+| **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to the narrowing and ending of revocations, never deletion, for the owner to confirm (section 2, D7) |
 | **D8** | The turn socket: a local socket through which an agent in a turn reaches Atlas's operations | new transport; amends core spec 5.8 ("no agent can start a session") | [acts.md](acts.md) 6 | S17 | no |
 | **D9** | This package supersedes the core architecture spec | supersedes `b6aa98bb`; keeps `4ad7e639` except as D1 amends it | [README.md](README.md) 6 | the pull request that lands the package | no |
 
-## 2. Draft text
+## 2. The records, in full
 
 ### D1. One dispatcher for every caller; acts pass one door
 
@@ -167,9 +167,12 @@ full disk would also refuse the person's revocations: switching on Ask before ev
 switching a read off, unlisting a folder, withdrawing a bot, removing a connector or a key. Each
 only takes authority away, as a stop does, and the reason the owner gave for stops ("a full disk is
 when a person most needs to stop the agent that is filling it") holds for them word for word. So
-the closed list becomes "acts that only take something away": the four stops and the narrowing
-revocations of [turn-engine.md](turn-engine.md) 2.3.2. Nothing that grants, starts or writes
-joins it. *Falsifier:* a revocation run unrecorded that widened what any holder may do. If the owner
+the closed list becomes the four stops and the narrowing revocations of
+[turn-engine.md](turn-engine.md) 2.3.2, **for narrowing and ending only, never deletion**: the
+unrecorded form unlocks only writing a narrowing cell, dropping a lease, ending a process and
+refusing a card. A revocation's deletions and file writes (unlisting's undo store and index, a
+connector's file and key) wait for the log and run as logged acts. Nothing that grants, starts,
+writes or deletes joins it. *Falsifier:* a revocation run unrecorded that widened what any holder may do. If the owner
 keeps "stop only", the revocations are refused with `cannot-record` on a full disk and say so, and
 nothing else in the package changes.
 

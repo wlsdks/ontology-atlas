@@ -1,7 +1,7 @@
 ---
 title: "The page joint: one client, one reply, nothing stale"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Failure modes: what breaks, what Atlas does, what the person sees"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -203,8 +203,8 @@ effect happens before its line is on disk.
 | | The system | The person |
 |---|---|---|
 | **An act that changes something** (remove a worktree, start an agent, allow a card, send a prompt) | refused with `cannot-record`; the effect port is never reached | a banner: "Atlas cannot write its record (the disk is full). It will not change anything until it can. You can still stop things." |
-| **A stop or a revocation** (end an agent, cancel a turn, pause a run, refuse a card; switch on Ask before every write, switch a read off, unlist a folder, withdraw a bot, remove a connector or a key) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded.", or what was taken away and "Not recorded.", on the receipt and on the row |
-| **The log can be written again** | before any other line, one note line per unrecorded stop: which stop ran, on what, for which caller and when, marked as written after the fact | the row's mark changes to "Recorded afterwards" |
+| **A stop or a revocation** (end an agent, cancel a turn, pause a run, refuse a card; switch on Ask before every write, switch a read off, unlist a folder, withdraw a bot, remove a connector or a key) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded.", or what was taken away and "Not recorded."; a revocation that removes stored data adds "its stored data is removed once Atlas can record it" |
+| **The log can be written again** | before any other line, one note line per unrecorded stop or revocation: what ran, on what, for which caller and when, marked as written after the fact; then each waiting stored-data step runs as a logged act | the row's mark changes to "Recorded afterwards" |
 | **The app exits before the log returns** | the notes are lost | nothing more: the person was told at the press |
 
 - A vault write fails by its own rule and leaves the old file whole: a temporary file, a sync, a

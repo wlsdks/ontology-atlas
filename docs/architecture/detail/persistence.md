@@ -1,7 +1,7 @@
 ---
 title: "Persistence: who writes where, and how a write survives a crash"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

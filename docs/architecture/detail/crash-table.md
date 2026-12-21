@@ -1,7 +1,7 @@
 ---
 title: "The joined crash table: a run's counters, the ledger and the act log"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

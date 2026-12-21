@@ -1,7 +1,7 @@
 ---
 title: "Events: what travels, how it is delivered, what is kept"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

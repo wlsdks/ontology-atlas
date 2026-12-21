@@ -1,7 +1,7 @@
 ---
 title: "Processes: who lives where, who restarts whom, and the keeper"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

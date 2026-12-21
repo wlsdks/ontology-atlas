@@ -1,7 +1,7 @@
 ---
 title: "Concurrency: one pattern"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

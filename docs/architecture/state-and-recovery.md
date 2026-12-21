@@ -1,7 +1,7 @@
 ---
 title: "State and recovery: one resolver, and unknown as a value"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---

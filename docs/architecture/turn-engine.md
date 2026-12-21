@@ -1,7 +1,7 @@
 ---
 title: "The turn engine: every conversation runs in Rust"
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -196,15 +196,30 @@ refused, never kept waiting and never ends work that is only busy:
   ended for being busy, and a proof judged before the revocation is not written.
 - **Only a holder that cannot be narrowed is ended:** a process that was given a secret the person
   removed (a value cannot be taken back from a process), and a keeper that cannot be reached within
-  Q56. The act names each in its offer and says which were ended.
+  Q56 whose agent holds such a secret. A keeper unreachable for any other revocation, such as a plain
+  switch to Ask before every write, is not ended: its line is a holder, and reattach applies the
+  narrowing (R-TURN-11). The act names each holder it ends in its offer and says which were ended.
 - **The holders are every line per live hosted agent, proved or not.** An agent still under its
   keeper while the app reattaches is a holder too: reattach checks each revocation made since the
   line was written (a removed connector, an unlisted folder, a withdrawn bot) against the line
   before it gives the agent back, and ends an agent that holds what was removed.
 - **A revocation claims no holder,** so an act already holding a conversation's claim cannot make it
   wait Q32 or answer `busy`.
-- **A full disk cannot stop it.** A revocation only takes authority away, so it may run unrecorded
-  under record D7, as a stop may, with its note line written when the log returns. A writer of anything the person can remove (the line
+- **A full disk cannot stop its taking away, and cannot make it delete unrecorded.** Under record D7
+  the unrecorded form of the log proof unlocks only four port functions: writing a narrowing cell,
+  dropping a lease, ending a process, refusing a card. A port that writes or deletes a file takes
+  `Logged` alone. So on a full disk a revocation narrows and ends at once and says "Taken away now;
+  its stored data is removed once Atlas can record it". What it removes from disk (unlisting's undo
+  store, index and records; a connector's file and key) is its *stored-data step*, a logged act of
+  its own that the door runs first when the log can be written again, after the note lines.
+- **What was taken away and what was not.** The receipt names both. If the stored-data step fails
+  (a file held open, a keychain that refuses), the receipt keeps "taken away" for what was narrowed
+  and ended, and says what is still on disk and why, with Try again; it never reads "done" for the
+  part that was not.
+- **One class per act.** Removing a connector is three acts: the revocation (class Consent: narrow,
+  end the holders given its values, mark it removed so no new session is given it); then its
+  stored-data steps, the connector file's rewrite (class Vault, a vault write) and the key's removal
+  (class Consent, a secret). Unlisting is the revocation, then the folder's stored-data step. A writer of anything the person can remove (the line
 per live hosted agent, a folder's undo store, last place and index, the ledger) takes proof that its
 place is still listed, which the unlisting act withdraws first, so it writes nothing once the place
 is gone, and R-TURN-12 writes a narrowing only into a line that still exists.
@@ -221,7 +236,7 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 | Dismiss a hosted session's line | memory only (`running-board.ts:864-880`); a hosted line is never kept once it departs (`:806`) | dismissing a live hosted session is End first (next row), then the line is removed; no holder writes the line again | S17 |
 | Stop a turn; End an agent; a fix worktree's Discard | Stop refuses the open card, cancels, and ends the process after 5 s (`use-acp-session.ts:692-705`); End ends the process group, the tool server child with it (`acp/session.rs:815-821`, `:449`); Discard ends every agent of the fix, then deletes the worktree and branch, and stops if an end fails (`workarounds/fix_worktree.rs:107-124`) | `turn_cancel`, `agent_end` and the worktree act: the open cards are refused at once, the tool server ends with its agent's group (a job object on Windows), a keeper holding the agent ends it; an End of a run's task agent pauses that task, and the supervisor starts no new attempt for it until the person allows it | S17; S22 for a run's task agent; S12 for Discard |
 | Withdraw, change or switch off a bot (an allowance, a round's switch, an edited definition) | a running pass stops at once through a subscription (`use-rounds-runner.ts:427`, `:502-504`), and the pass's next turn is refused (`:644`) | every live task agent of its runs narrowed at once to ask the person; the run pauses; the supervisor checks the allowance's hash and generation before every reserved step (R-BOT-5), so nothing more is reserved; the run's waiting cards are refused "this bot was withdrawn"; the clock of standing work starts no due run. Today's at-once stop is kept | S22: withdraw during a live run; no step is reserved after it, the next write of a task agent gets a card, no due run starts |
-| Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it | S13 with S17 |
+| Remove a connector, its key, or switch it off | a hosted agent already started keeps the values it was given at session start (`acp/session.rs:805-810`); the next session fails without them | the offer names every live conversation and run given that connector's values; the act ends them (`agent_end`), because a value cannot be taken back from a process; new sessions are not given it; its file and key are removed by their own logged acts | S13 with S17: on a full disk, the holders end at once and the file and key are removed after the log returns |
 | Clear an LLM key; switch a connection off | the key is read at each send (`llm/agent_turn/outbound.rs:60-72`); a request already sent is not cancelled | a request on its way out on that connection is cancelled; an API runner turn on it ends as interrupted; the next send has no key | S15 |
 | Turn the update check off | read at each check and each 30-minute tick (`use-app-update.ts:210`, `:371-381`); a check in flight is not cancelled | a check in flight is cancelled; a download the person started is the person's and goes on | S13 |
 | Turn an outbound path off | no such switch: the list of outbound paths is shown, not switched (`outbound-paths.ts:27-118`) | none today; a switch added later is a row here, reaching every holder of that path | S13, when it exists |

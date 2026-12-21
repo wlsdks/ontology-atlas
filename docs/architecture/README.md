@@ -1,7 +1,7 @@
 ---
 title: Atlas architecture
 doc_type: architecture
-status: draft
+status: current
 area: architecture
 date: 2026-12-21
 ---
@@ -108,7 +108,7 @@ prose. The slice that adds each mechanism is in [migration.md](migration.md).
 | **I3** | **The transport says who is calling.** A request never names its own caller or authority | `Caller` has no public constructor and no `Deserialize`; only one of three mints can make one, and the root hands each mint to one transport module; a compile-fail test builds one without a mint; a schema test refuses an input with a caller field |
 | **I4** | **Unknown is never written as ended, sent or done.** | the types: `Life::Ended` can be built only from an exit proof; a receipt has `Unsettled`; a property test removes each source in turn and checks no status becomes ended |
 | **I5** | **A target is verified again just before the effect.** A process is named by its process key, never its id alone | effect functions take `Verified<T>`, which only the door's verify step returns and which cannot be stored |
-| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. One exception (record D7): when the log cannot be written, an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | effect functions also take `Logged`, which the act log's writer returns after the line is flushed; only the stop acts' code accepts the unrecorded form |
+| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. One exception (record D7): when the log cannot be written, an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | effect functions also take `Logged`, which the act log's writer returns after the line is flushed; only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form, and only the four ports that take away accept it (narrowing cell, lease drop, ending a process, refusing a card); no file port does |
 | **I7** | **A signal carries no content.** | the `topics!` macro accepts only id types; a compile-fail test holds a text field |
 | **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running |
 | **I9** | **Nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
@@ -296,12 +296,42 @@ decided and written in the file that owns it. Nothing is open.
 | today's stop timing | one second then a kill, against the design's two seconds and no kill | measured (DC2) and decided in [detail/lifecycle.md](detail/lifecycle.md) 7 and [processes.md](processes.md) 4 |
 | worked examples, full joint rows, failure messages, the rulebook's second half | not written at the review | [worked-examples.md](worked-examples.md); [detail/joints.md](detail/joints.md); [detail/rulebook.md](detail/rulebook.md), which now holds every rule as a row, the package's own ids among them |
 
-A second, independent review of the closed package on 2026-12-22 (a code reviewer, and a check of
-every cited line) found twelve more, none needing a redesign. Each is closed in its owner: receipts
-of unsettled acts kept until closed and a receipt query that answers `InFlight` and `Waiting`
-([acts.md](acts.md) 4, [detail/crash-table.md](detail/crash-table.md) 3.1); the judge's Allow sent
-as `request_answer` ([turn-engine.md](turn-engine.md) 2.3); one road for a hosted vault write
-([acts.md](acts.md) 5); I9's exception; a reboot never "did not start"; the counters' keychain
-generation (Q54); the offer as a query and the press as the admit; the migration's order and rows;
-and the rulebook, which now links each rule's owner instead of copying its sentence. The J8 model
-was extended to the three new cases, in [its own post](../experiments/2026-12-22-architecture-crash-table-second-model.md).
+### 9.1 The second review
+
+The closed package was reviewed again on 2026-12-22 by an independent code reviewer, with a check of
+every cited line (477 citations: none missing, 130 shifted, which are re-pinned once the base lands),
+and rechecked six times. No finding needed a redesign. Each is closed in the file named.
+
+| Round | Finding | Closed in |
+|---|---|---|
+| review | 1. an unsettled act ran again once its receipt aged out | [acts.md](acts.md) 4 (an unsettled receipt is kept until closed; Check again is the receipt query; the tool server mints its ids); Q12 |
+| review | 2. a supervisor restarted inside a living app read an act waiting on a card as spent | [acts.md](acts.md) 4 (`InFlight`, `Waiting`); [detail/crash-table.md](detail/crash-table.md) 3.1; J8's second model |
+| review | 3. the judge's automatic Allow changed an agent's input outside the door | [acts.md](acts.md) 5 and [turn-engine.md](turn-engine.md) 2.3: `request_answer` with `JudgedAllow` |
+| review | 4. a hosted vault write had two roads | [acts.md](acts.md) 5: the tool server's tool, judged on the permission road |
+| review | 5. I9 had an unstated exception | section 2, I9 |
+| review | 6. a reboot was reported as "did not start" | [detail/crash-table.md](detail/crash-table.md) 3, row 4 |
+| review | 7. an older counters file reset a run's limits | [detail/crash-table.md](detail/crash-table.md) 1, 2 and 4: the keychain generation; Q54 |
+| review | 8. S28 could not pass while S25 added page parsers | [migration.md](migration.md) S25, S28 |
+| review | 9. offer and press were not specified | [acts.md](acts.md) 4: the offer is a query, the press the admit |
+| review | 10. slice order, needs and rows | [migration.md](migration.md) 2 and the slices named |
+| review | 11. a rule stated twice, two names for one thing, numbers in two places | [detail/rulebook.md](detail/rulebook.md) links its owners and copies no sentence; [acts.md](acts.md) 7; `settled` |
+| review | 12. proof gaps in J7, J8 and J12 | [detail/joints.md](detail/joints.md); [acts.md](acts.md) 6 |
+| line check | `SANITIZED_ENV`; Tauri lines under the wrong version | [ai-extension.md](ai-extension.md) 5.8; [acts.md](acts.md) 2 |
+| recheck 1 | R1. the automatic Allow met the agent's `Never` cell | [acts.md](acts.md) 5: the proof in place of the cell; Q55; Q13 |
+| recheck 1 | R2. whose generation, with two writers | [detail/crash-table.md](detail/crash-table.md) 1: one writer and one generation per counters file |
+| recheck 2 | R3. the proof bound the wrong id | [acts.md](acts.md) 5: it binds the conversation, the agent's request number, the option, the shown hash |
+| recheck 2 | R4. a switch to Ask before every write was not obeyed mid-turn | [turn-engine.md](turn-engine.md) R-TURN-4: a mandate narrows, never widens, and has a revision |
+| recheck 2 | R5. judged answers crowded the receipts; the log's trim had no rule | Q12; Q13 |
+| recheck 3 | R6. a narrowing was lost across a keeper restart | [turn-engine.md](turn-engine.md) 2.3.1; [processes.md](processes.md) R-PROC-9 |
+| recheck 3 | R7. a narrowing between verify and the line let one Allow through | [turn-engine.md](turn-engine.md) R-TURN-13 |
+| recheck 4 | R8. a bot withdrawn mid-run went on | [bot.md](bot.md) R-BOT-5; [turn-engine.md](turn-engine.md) 2.3.2 |
+| recheck 4 | R9. unlisting or dismissing did not reach a live turn | [turn-engine.md](turn-engine.md) 2.3.2, R-TURN-14 and R-TURN-15 |
+| recheck 5 | R10. a busy conversation could be ended by a narrowing | [turn-engine.md](turn-engine.md) 2.3.2: the cell beside the inbox |
+| recheck 5 | R11. a revocation could be refused on a full disk or answered `busy` | record D7, extended for the owner to confirm; a revocation claims no holder |
+| recheck 5 | R12. an agent under its keeper during reattach was missed | [turn-engine.md](turn-engine.md) 2.3.2: every line is a holder; S21 |
+| recheck 6 | R13. one flag let a revocation's deletions run unrecorded | [acts.md](acts.md) 7 and [turn-engine.md](turn-engine.md) 2.3.2: only the four take-away ports accept the unrecorded proof; deletions wait for the log |
+
+The J8 model was extended to the review's three crash cases, in
+[its own post](../experiments/2026-12-22-architecture-crash-table-second-model.md). Two items wait
+outside the package: the owner's confirmation of the D7 extension, and the re-pin of shifted lines
+once the base lands.
