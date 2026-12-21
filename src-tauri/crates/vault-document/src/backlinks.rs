@@ -54,12 +54,47 @@ struct Referral {
     ambiguous: bool,
 }
 
+/// Why [`ReferrerTable::find_backlinks`] has no answer.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BacklinkError {
+    #[error(transparent)]
+    Read(#[from] FileReadError),
+    /// The table was made from another read of the vault, whose places name other documents.
+    #[error(
+        "the referrers were gathered from another read of the vault. Gather them again from this one."
+    )]
+    OtherReads,
+    /// The table holds the referrers of one target, and another was asked about.
+    #[error("the referrers were gathered for another target. Gather them again for this one.")]
+    OtherTarget,
+}
+
+/// Whose referrals a table holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Targets {
+    Every,
+    /// The one document at this place, for one question; `None` when its name names none.
+    One(Option<usize>),
+}
+
+impl Targets {
+    fn holds(self, target: Option<usize>) -> bool {
+        match self {
+            Self::Every => true,
+            Self::One(only) => only == target,
+        }
+    }
+}
+
 /// Who names whom through relation keys, for one read of the vault, so a backlink question looks
 /// its target up instead of resolving every reference of every document again. Holds one referral
 /// per reference and resolved target: r when ambiguity is ignored, up to r × candidates counted.
 #[derive(Debug)]
 pub struct ReferrerTable {
-    documents: usize,
+    /// The reads the table was made from: its referrals name documents by their place here, so a
+    /// question asked with other reads is refused.
+    documents: Vec<LoadedDocument>,
+    targets: Targets,
     /// The relation keys the referrals came through, each once.
     keys: Vec<&'static str>,
     /// The referrals naming each document, by its place in the vault, in the vault's order of
@@ -121,7 +156,9 @@ impl ReferrerTable {
         only: Option<&str>,
     ) -> Self {
         let index = names.index(documents);
-        let only = only.map(|target_slug| target_place(index, documents, target_slug));
+        let targets = only.map_or(Targets::Every, |target_slug| {
+            Targets::One(target_place(index, documents, target_slug))
+        });
         let mut first_with_slug: HashMap<&str, usize> = HashMap::with_capacity(documents.len());
         let first: Vec<usize> = documents
             .iter()
@@ -134,7 +171,7 @@ impl ReferrerTable {
             let Some(&target) = first.get(target) else {
                 return;
             };
-            if only.is_some_and(|only| only != Some(target)) {
+            if !targets.holds(Some(target)) {
                 return;
             }
             if let Some(referrals) = by_target.get_mut(target) {
@@ -175,7 +212,8 @@ impl ReferrerTable {
             }
         }
         Self {
-            documents: documents.len(),
+            documents: documents.to_vec(),
+            targets,
             keys,
             by_target,
         }
@@ -184,19 +222,27 @@ impl ReferrerTable {
     /// Every document of `documents`, the reads this table was made from, that points at
     /// `target_slug`, in the order the vault lists them. The target is the document its name
     /// resolves to, when it names exactly one. A body is asked about only through its links
-    /// ([`LoadedDocument::links_to`]); a body the list cannot speak for is read again.
+    /// ([`LoadedDocument::links_to`]); a body the list cannot speak for is read again. Other reads,
+    /// or another target than a table made for one was made for, are refused.
     pub fn find_backlinks<'a>(
         &self,
         documents: &'a [LoadedDocument],
         names: &VaultNames,
         target_slug: &str,
-    ) -> Result<Vec<Backlink<'a>>, FileReadError> {
-        debug_assert_eq!(
-            documents.len(),
-            self.documents,
-            "the reads the table was made from"
-        );
+    ) -> Result<Vec<Backlink<'a>>, BacklinkError> {
+        let made_from = self.documents.len() == documents.len()
+            && self
+                .documents
+                .iter()
+                .zip(documents)
+                .all(|(kept, asked)| kept.is_same_read(asked));
+        if !made_from {
+            return Err(BacklinkError::OtherReads);
+        }
         let target_place = target_place(names.index(documents), documents, target_slug);
+        if !self.targets.holds(target_place) {
+            return Err(BacklinkError::OtherTarget);
+        }
         let resolved_target = target_place
             .and_then(|place| documents.get(place))
             .map_or(target_slug, LoadedDocument::slug);
@@ -287,7 +333,7 @@ mod tests {
         documents: &'a [LoadedDocument],
         target_slug: &str,
         ambiguous: AmbiguousReferences,
-    ) -> Result<Vec<Backlink<'a>>, FileReadError> {
+    ) -> Result<Vec<Backlink<'a>>, BacklinkError> {
         let index = ReferenceIndex::new(documents);
         let resolved_target = index.resolve(target_slug).unwrap_or(target_slug);
         let mut needles: Vec<&str> = Vec::new();
@@ -560,5 +606,40 @@ mod tests {
             keyed > 100 && ambiguous_tails > 20,
             "{keyed} {ambiguous_tails}"
         );
+    }
+
+    /// A table names referrers by their place among the reads it was made from. Asked with another
+    /// read of as many files, it named `b` as pointing at `a` after `b` had moved its link to `c`;
+    /// asked about a target it was not made for, it missed `b` as pointing at `c`.
+    #[test]
+    fn a_table_refuses_reads_and_targets_it_was_not_made_from() {
+        let folder = tempfile::tempdir().expect("folder");
+        let plant = |slug: &str, text: &str| {
+            fs::write(folder.path().join(format!("{slug}.md")), text).expect("file");
+        };
+        plant("a", "---\nkind: capability\n---\n");
+        plant("b", "---\nkind: capability\ndepends_on: [a]\n---\n");
+        plant("c", "---\nkind: capability\n---\n");
+        let root = VaultRoot::open(folder.path()).expect("vault");
+        let first = LoadedVault::load(&root, &DocumentCache::new()).expect("reads");
+        let first_names = VaultNames::new(first.documents());
+        let table =
+            ReferrerTable::new(first.documents(), &first_names, AmbiguousReferences::Ignore);
+        plant("b", "---\nkind: capability\ndepends_on: [c]\n---\n");
+        let second = LoadedVault::load(&root, &DocumentCache::new()).expect("reads");
+        let second_names = VaultNames::new(second.documents());
+        let answer = table.find_backlinks(second.documents(), &second_names, "a");
+        assert_eq!(format!("{answer:?}"), "Err(OtherReads)");
+
+        let alone = ReferrerTable::for_target(
+            second.documents(),
+            &second_names,
+            "a",
+            AmbiguousReferences::Ignore,
+        );
+        let answer = alone.find_backlinks(second.documents(), &second_names, "c");
+        assert_eq!(format!("{answer:?}"), "Err(OtherTarget)");
+        let answer = alone.find_backlinks(second.documents(), &second_names, "a");
+        assert_eq!(format!("{answer:?}"), "Ok([])");
     }
 }
