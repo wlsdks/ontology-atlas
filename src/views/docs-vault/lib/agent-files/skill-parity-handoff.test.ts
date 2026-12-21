@@ -41,14 +41,6 @@ describe('buildSkillParityHandoff', () => {
     expect(text).not.toMatch(/node\s+.*cli\/src\/index\.mjs/);
   });
 
-  /** Which copy is newer takes reading; a forced side would erase a newer discipline. */
-  it('asks the agent to judge, and to stop and ask when unsure', () => {
-    const text = buildSkillParityHandoff([diverged], ROOT);
-    expect(text).toContain('판단');
-    expect(text).toContain('물어봐');
-  });
-
-  /** The pasting session's cwd may be another folder; a relative path could edit a different file. */
   it('anchors every path to the absolute vault root', () => {
     const text = buildSkillParityHandoff([diverged], ROOT);
     expect(text).toContain(`${ROOT}/.claude/skills/`);

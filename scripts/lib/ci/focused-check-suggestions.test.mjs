@@ -1053,7 +1053,6 @@ describe('focused check suggestions', () => {
       'scripts/benchmark/benchmark.mjs',
       'scripts/benchmark/benchmark-change-flow.mjs',
       'scripts/benchmark/benchmark-scale.mjs',
-      'scripts/perf/perf-vault.mjs',
       'scripts/perf/perf-graph.mjs',
     ]);
 
@@ -1061,7 +1060,6 @@ describe('focused check suggestions', () => {
       'pnpm benchmark --dry-run',
       'pnpm benchmark:change-flow --dry-run',
       'pnpm benchmark:scale --dry-run',
-      'node scripts/perf/perf-vault.mjs 10',
       'node --test scripts/perf/perf-graph.test.mjs',
       'pnpm perf:graph:check',
       'pnpm perf:graph:scale',

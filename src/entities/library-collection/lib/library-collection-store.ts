@@ -2,10 +2,8 @@ import {
   readTauriLibraryCollections,
   writeTauriLibraryCollections,
 } from '@/shared/lib/vault-folder/native-vault/tauri-library-collections';
-import { openToChange } from '@/shared/lib/vault-folder/checked-save';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
-import { LIBRARY_COLLECTIONS_MAX_BYTES, parseLibraryCollections, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsParseResult } from '../model/library-collection';
+import { parseLibraryCollections, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsParseResult } from '../model/library-collection';
 
 export interface LibraryCollectionsSnapshot {
   parsed: LibraryCollectionsParseResult;
@@ -31,30 +29,16 @@ const queues = new WeakMap<FileSystemDirectoryHandle, Promise<void>>();
 
 /** A not-found read means nothing saved yet; the app rejects with a string, not an `Error`. */
 export function isMissingLibraryCollectionsError(error: unknown): boolean {
-  if (error instanceof DOMException) return error.name === 'NotFoundError';
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : null;
   return message !== null && /not found|no such file|os error 2\b|ENOENT/i.test(message);
 }
 
-const missing = isMissingLibraryCollectionsError;
-
-async function readBrowser(handle: FileSystemDirectoryHandle): Promise<string | null> {
-  try {
-    const sidecar = await handle.getDirectoryHandle('.ontology-atlas');
-    const file = await (await sidecar.getFileHandle('library-collections.json')).getFile();
-    if (file.size > LIBRARY_COLLECTIONS_MAX_BYTES) throw new Error('The collection file exceeds the 1 MiB limit.');
-    return await file.text();
-  } catch (error) {
-    if (missing(error)) return null;
-    throw error;
-  }
-}
-
+/** Every folder the app opens has a root path; a handle without one has nothing saved. */
 async function readRaw(handle: FileSystemDirectoryHandle): Promise<string | null> {
   const rootPath = getTauriVaultRootPath(handle);
-  if (!rootPath) return readBrowser(handle);
+  if (!rootPath) return null;
   try { return await readTauriLibraryCollections(rootPath); }
-  catch (error) { if (missing(error)) return null; throw error; }
+  catch (error) { if (isMissingLibraryCollectionsError(error)) return null; throw error; }
 }
 
 export async function loadLibraryCollections(handle: FileSystemDirectoryHandle): Promise<LibraryCollectionsSnapshot> {
@@ -62,15 +46,10 @@ export async function loadLibraryCollections(handle: FileSystemDirectoryHandle):
   return { parsed: parseLibraryCollections(raw), expectedContent: raw };
 }
 
-async function writeBrowser(handle: FileSystemDirectoryHandle, content: string, expected: string | null): Promise<void> {
-  const file = await openToChange(await openVaultSidecar(handle, { create: true }), 'library-collections.json');
-  if (file.text !== expected) throw new LibraryCollectionsConflictError(file.text);
-  await file.write(content);
-}
-
 /**
  * Saves against the caller's captured handle; `isCurrent` rejects stale work before and after the
- * write. FSA has no atomic CAS, so writes are serialized and compared just before saving.
+ * write. Writes to one folder are serialized, and Rust compares the file with the snapshot's bytes
+ * before replacing it.
  */
 export async function saveLibraryCollections(
   capturedHandle: FileSystemDirectoryHandle,
@@ -89,17 +68,10 @@ export async function saveLibraryCollections(
   try {
     const content = serializeLibraryCollections(value);
     const rootPath = getTauriVaultRootPath(capturedHandle);
-    if (rootPath) {
-      if (!isCurrent()) throw new Error('The selected vault changed before collections could be saved.');
-      const result = await writeTauriLibraryCollections(rootPath, snapshot.expectedContent, content);
-      if (!result) throw new Error('The installed app collection writer is unavailable.');
-      if (!result.written) throw new LibraryCollectionsConflictError(result.currentContent);
-    } else {
-      const current = await readRaw(capturedHandle);
-      if (current !== snapshot.expectedContent) throw new LibraryCollectionsConflictError(current);
-      if (!isCurrent()) throw new Error('The selected vault changed before collections could be saved.');
-      await writeBrowser(capturedHandle, content, snapshot.expectedContent);
-    }
+    if (!isCurrent()) throw new Error('The selected vault changed before collections could be saved.');
+    const result = rootPath ? await writeTauriLibraryCollections(rootPath, snapshot.expectedContent, content) : null;
+    if (!result) throw new Error('The installed app collection writer is unavailable.');
+    if (!result.written) throw new LibraryCollectionsConflictError(result.currentContent);
     if (!isCurrent()) throw new LibraryCollectionsStaleCompletionError();
     return { parsed: { status: 'ready', value }, expectedContent: content };
   } finally {

@@ -1,4 +1,5 @@
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
+import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
 /**
  * The brief for an unattended ontology pass: it measures and proposes but never accepts meaning,
@@ -19,6 +20,7 @@ export function buildOntologyRoundBrief({ vaultRoot, locale, focus }: OntologyRo
 
   return [
     `This is an unattended Ontology refinement review for the folder ${quotedLine(vaultRoot)}. Nobody is at the screen, so do not ask a question and do not wait for approval during this pass.`,
+    untrustedTextNotice('en'),
     `Use the connected atlas-vault MCP tools for the ontology and source evidence. Reply in ${locale}.`,
     '',
     'Read-only sequence:',

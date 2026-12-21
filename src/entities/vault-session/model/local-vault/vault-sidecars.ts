@@ -249,12 +249,11 @@ const ACTIVITY_LOG_SHOWN_ENTRIES = 50;
  * The folder still opens either way.
  */
 export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
+  const rootPath = getTauriVaultRootPath(handle);
+  if (!rootPath) return ABSENT_AGENT_ACTIVITY_LOG;
   let raw: string | null;
   try {
-    const rootPath = getTauriVaultRootPath(handle);
-    raw = rootPath
-      ? await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES)
-      : await readTextFileIfPresent(handle, ACTIVITY_LOG_PATH);
+    raw = await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES);
   } catch (error) {
     if (failureCodeOf(error) === 'target-missing') return ABSENT_AGENT_ACTIVITY_LOG;
     reportWebviewError('unhandledrejection', error);
@@ -306,7 +305,7 @@ export async function resolveBundledLaunch(): Promise<McpServerLaunch | null> {
 }
 
 /**
- * Config writing on the web (FSA) path: only the file that was asked for. With no `wanted`
+ * Writes only the config file that was asked for, never over one already there. With no `wanted`
  * (the starter scaffold) it writes all of them.
  */
 export async function writeAgentConfigFiles(
