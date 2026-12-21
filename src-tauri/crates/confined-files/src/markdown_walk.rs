@@ -59,17 +59,30 @@ pub(crate) fn list_markdown_files_and_others(
 /// and what the walk left out that its reader must be told of. A folder's times move when a name in it comes, goes
 /// or is renamed, so while every noted folder is as it was the listing is too: which files a folder
 /// holds is all the walk reads of it.
+///
+/// A folder the walk could not list (a disk error, too many open files) can read again with no
+/// time moved, so a listing that missed one, the root included, never holds and the next call
+/// walks again. A root that could not be listed lists nothing and says a folder was missed.
 pub(crate) fn list_markdown_files_noting_folders(
     root: &Path,
 ) -> (Vec<ConfinedPath>, SourceProbes, WalkNotice) {
     let mut folders = WalkNotes::new();
     let mut found: Vec<PathBuf> = Vec::new();
-    let notice = walk_vault(root, &mut |folder| folders.note(folder), &mut |file| {
+    let walked = walk_vault(root, &mut |folder| folders.note(folder), &mut |file| {
         if file.kind == WalkedKind::Note {
             found.push(file.path.to_path_buf());
         }
-    })
-    .map_or_else(|_| WalkNotice::default(), |outcome| outcome.notice());
+    });
+    let notice = walked.map_or_else(
+        |_| WalkNotice {
+            met_unreadable_folder: true,
+            ..WalkNotice::default()
+        },
+        |outcome| outcome.notice(),
+    );
+    if notice.met_unreadable_folder {
+        folders.vouch_for_nothing();
+    }
     sort_utf16(&mut found);
     (
         found.into_iter().map(ConfinedPath::new).collect(),
