@@ -5,27 +5,23 @@ use serde_json::{Value, json};
 const SECRET: &str = "sk-test-SECRET";
 
 fn read_harness_source_text(
-    vault: String,
-    slug: String,
-    relative: String,
+    vault: &str,
+    slug: &str,
+    relative: &str,
 ) -> Result<HarnessSourceText, String> {
-    read_text(&authorized_source_root(&vault, &slug)?, &relative)
+    read_text(&authorized_source_root(vault, slug)?, relative)
 }
 
 fn list_harness_source_directory(
-    vault: String,
-    slug: String,
-    relative: String,
+    vault: &str,
+    slug: &str,
+    relative: &str,
 ) -> Result<Vec<HarnessSourceEntry>, String> {
-    list_directory(&authorized_source_root(&vault, &slug)?, &relative)
+    list_directory(&authorized_source_root(vault, slug)?, relative)
 }
 
-fn harness_source_path_exists(
-    vault: String,
-    slug: String,
-    relative: String,
-) -> Result<bool, String> {
-    path_exists(&authorized_source_root(&vault, &slug)?, &relative)
+fn harness_source_path_exists(vault: &str, slug: &str, relative: &str) -> Result<bool, String> {
+    path_exists(&authorized_source_root(vault, slug)?, relative)
 }
 
 struct Fixture {
@@ -58,10 +54,10 @@ impl Fixture {
                 json!({"projectSlug":slug,"sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-10-17","receipt":{"projectSlug":slug,"sourceId":id,"sourceKind":"folder"}})
             })
             .collect();
-        self.write_sidecar(json!({"contractVersion":1,"bindings":rows}));
+        self.write_sidecar(&json!({"contractVersion":1,"bindings":rows}));
     }
 
-    fn write_sidecar(&self, data: Value) {
+    fn write_sidecar(&self, data: &Value) {
         fs::write(
             self.vault.join(".ontology-atlas/project-sources.json"),
             data.to_string(),
@@ -86,15 +82,15 @@ impl Fixture {
     }
 
     fn read(&self, relative: &str) -> Result<HarnessSourceText, String> {
-        read_harness_source_text(self.vault_arg(), "project".into(), relative.into())
+        read_harness_source_text(&self.vault_arg(), "project", relative)
     }
 
     fn list(&self, relative: &str) -> Result<Vec<HarnessSourceEntry>, String> {
-        list_harness_source_directory(self.vault_arg(), "project".into(), relative.into())
+        list_harness_source_directory(&self.vault_arg(), "project", relative)
     }
 
     fn exists(&self, relative: &str) -> Result<bool, String> {
-        harness_source_path_exists(self.vault_arg(), "project".into(), relative.into())
+        harness_source_path_exists(&self.vault_arg(), "project", relative)
     }
 }
 
@@ -334,7 +330,7 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     let _scope = f.grant();
     f.put("AGENTS.md", "x");
     assert_eq!(
-        read_harness_source_text(f.vault_arg(), "other".into(), "AGENTS.md".into()).unwrap_err(),
+        read_harness_source_text(&f.vault_arg(), "other", "AGENTS.md").unwrap_err(),
         "harness-binding-ambiguous"
     );
     f.bind(&[
@@ -347,11 +343,11 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     );
     for slug in ["", &"x".repeat(257), "a\0b"] {
         assert_eq!(
-            read_harness_source_text(f.vault_arg(), slug.into(), "AGENTS.md".into()).unwrap_err(),
+            read_harness_source_text(&f.vault_arg(), slug, "AGENTS.md").unwrap_err(),
             "harness-binding-invalid"
         );
     }
-    f.write_sidecar(json!({"contractVersion":2,"bindings":[]}));
+    f.write_sidecar(&json!({"contractVersion":2,"bindings":[]}));
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-binding-invalid");
     f.bind(&[("project", f.base.join("gone"))]);
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-source-missing");
@@ -370,7 +366,7 @@ fn refuses_a_binding_whose_identity_changed() {
     let other = crate::source_digest(&[b"folder", b"/elsewhere"]);
     data["bindings"][0]["sourceId"] = json!(other);
     data["bindings"][0]["receipt"]["sourceId"] = json!(other);
-    f.write_sidecar(data);
+    f.write_sidecar(&data);
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-binding-changed");
 }
 

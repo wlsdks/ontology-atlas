@@ -97,15 +97,14 @@ pub fn failed_row(fields: Fields, error: &ToolError) -> Setting {
     let failure = serde_json::to_string(&error.as_row())
         .ok()
         .and_then(|text| super::sent_setting::parse(&text).ok());
-    let members = match failure {
-        Some(Setting::Map(members)) => members,
-        _ => {
-            let code = serde_json::to_value(error.code()).ok();
-            let code = code.as_ref().and_then(serde_json::Value::as_str);
-            let mut members = vec![("error".to_string(), Setting::text(error.message()))];
-            members.extend(code.map(|code| ("errorCode".to_string(), Setting::text(code))));
-            members
-        }
+    let members = if let Some(Setting::Map(members)) = failure {
+        members
+    } else {
+        let code = serde_json::to_value(error.code()).ok();
+        let code = code.as_ref().and_then(serde_json::Value::as_str);
+        let mut members = vec![("error".to_string(), Setting::text(error.message()))];
+        members.extend(code.map(|code| ("errorCode".to_string(), Setting::text(code))));
+        members
     };
     let Setting::Map(mut own) = fields.into_setting() else {
         return Setting::Map(members);

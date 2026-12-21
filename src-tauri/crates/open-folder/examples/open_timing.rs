@@ -86,7 +86,7 @@ fn open(
 ) -> Result<OpenFolder, Box<dyn Error>> {
     let mut folder = OpenFolder::new(VaultRoot::open(root)?, 1);
     folder.open(&Cancellation::default(), &mut |message: FolderMessage| {
-        each(&message)
+        each(&message);
     });
     Ok(folder)
 }
@@ -107,6 +107,10 @@ fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     pool.install(|| measure(&root).map_err(|error| error.to_string().into()))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn measure(root: &Path) -> Result<(), Box<dyn Error>> {
     // The first fills the file cache.
     drop(open(root, |_| {})?);

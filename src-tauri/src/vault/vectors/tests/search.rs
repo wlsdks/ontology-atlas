@@ -161,9 +161,11 @@ fn the_job_releases_the_worker_by_the_clock() {
     harness
         .vectors
         .search(&entry, &VectorSource::Builtin, "sedges", 4, &[]);
-    harness
-        .clock
-        .set(Duration::from_secs(400) + RELEASE_AFTER - Duration::from_secs(1));
+    harness.clock.set(
+        (Duration::from_secs(400) + RELEASE_AFTER)
+            .checked_sub(Duration::from_secs(1))
+            .unwrap(),
+    );
     harness.vectors.tick();
     assert_eq!(harness.model().releases.load(Ordering::SeqCst), 1);
     harness.clock.set(Duration::from_secs(400) + RELEASE_AFTER);
@@ -172,9 +174,11 @@ fn the_job_releases_the_worker_by_the_clock() {
 
     // The folder's search copy goes after ten minutes without a search.
     assert!(lock(&entry.searcher).is_some());
-    harness
-        .clock
-        .set(Duration::from_secs(400) + SEARCHER_IDLE - Duration::from_secs(1));
+    harness.clock.set(
+        (Duration::from_secs(400) + SEARCHER_IDLE)
+            .checked_sub(Duration::from_secs(1))
+            .unwrap(),
+    );
     harness.vectors.tick();
     assert!(lock(&entry.searcher).is_some());
     harness.clock.set(Duration::from_secs(400) + SEARCHER_IDLE);

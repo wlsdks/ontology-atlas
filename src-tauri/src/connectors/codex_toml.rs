@@ -5,9 +5,20 @@ use std::collections::BTreeSet;
 
 use super::{CODEX_USER, DiscoveredConnector, Found};
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// A narrow scanner, not a TOML parser: header then `key = value` lines, plus
 /// nested env keys; any unclassified table counts into `unreadable`.
 pub(super) fn collect_codex_servers(text: &str) -> Found {
+    enum Cursor {
+        Server(usize),
+        Env(usize),
+        Headers(usize),
+        Elsewhere,
+    }
+
     struct Draft {
         name: String,
         command: Option<String>,
@@ -18,12 +29,6 @@ pub(super) fn collect_codex_servers(text: &str) -> Found {
     }
 
     let mut drafts: Vec<Draft> = Vec::new();
-    enum Cursor {
-        Server(usize),
-        Env(usize),
-        Headers(usize),
-        Elsewhere,
-    }
     let mut cursor = Cursor::Elsewhere;
 
     for raw in text.lines() {
@@ -45,19 +50,18 @@ pub(super) fn collect_codex_servers(text: &str) -> Found {
                 cursor = Cursor::Elsewhere;
                 continue;
             }
-            let index = match drafts.iter().position(|draft| draft.name == name) {
-                Some(index) => index,
-                None => {
-                    drafts.push(Draft {
-                        name: name.clone(),
-                        command: None,
-                        args: Vec::new(),
-                        url: None,
-                        env_keys: BTreeSet::new(),
-                        header_keys: BTreeSet::new(),
-                    });
-                    drafts.len() - 1
-                }
+            let index = if let Some(index) = drafts.iter().position(|draft| draft.name == name) {
+                index
+            } else {
+                drafts.push(Draft {
+                    name,
+                    command: None,
+                    args: Vec::new(),
+                    url: None,
+                    env_keys: BTreeSet::new(),
+                    header_keys: BTreeSet::new(),
+                });
+                drafts.len() - 1
             };
             cursor = match child.as_deref() {
                 None => Cursor::Server(index),

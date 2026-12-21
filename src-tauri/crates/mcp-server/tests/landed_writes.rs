@@ -151,14 +151,12 @@ fn plant_a_save_after_the_write(vault: &Vault) {
 }
 
 fn orders_left(vault: &Vault) -> Vec<String> {
-    std::fs::read_dir(vault.path("orders"))
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default()
+    std::fs::read_dir(vault.path("orders")).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect()
+    })
 }
 
 fn activity_lines(vault: &Vault) -> Vec<Value> {

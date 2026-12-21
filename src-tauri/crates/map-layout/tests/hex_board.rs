@@ -12,7 +12,7 @@ mod view_goldens;
 use std::collections::{HashMap, HashSet};
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};
-use map_layout::hex::{lay_out_board, BoardRecord, Cell, HexBoard, Lattice, TileKind};
+use map_layout::hex::{BoardRecord, Cell, HexBoard, Lattice, TileKind, lay_out_board};
 use view_goldens::read_case;
 
 const BESIDE: [(i32, i32); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
@@ -26,7 +26,7 @@ struct Vault {
 impl Vault {
     /// `counts[d]` capabilities in domain `d`, under one project.
     fn of(counts: &[usize]) -> Self {
-        let mut vault = Vault::default();
+        let mut vault = Self::default();
         vault
             .concepts
             .push(("project:p".into(), ConceptKind::Project));
@@ -260,7 +260,7 @@ fn no_lattice_edge_crosses_a_tile() {
             &lattice.nodes[edge.a as usize],
             &lattice.nodes[edge.b as usize],
         );
-        let middle = ((a.at.x + b.at.x) / 2.0, (a.at.y + b.at.y) / 2.0);
+        let middle = (f64::midpoint(a.at.x, b.at.x), f64::midpoint(a.at.y, b.at.y));
         for tile in &board.tiles {
             let off = (middle.0 - tile.centre.x).hypot(middle.1 - tile.centre.y);
             assert!(off > 0.7, "an edge runs over a tile's face");

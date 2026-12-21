@@ -89,7 +89,7 @@ fn import_statement(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<ScriptI
         });
     };
     let type_keyword = has_type_keyword(node);
-    let only_named = children(clause).filter(|child| child.is_named()).count() == 1;
+    let only_named = children(clause).filter(tree_sitter::Node::is_named).count() == 1;
     let named = children(clause).find(|child| child.kind() == "named_imports");
     let all_specifiers_are_types = only_named
         && named.is_some_and(|named| specifiers_are_all_types(named, "import_specifier"));

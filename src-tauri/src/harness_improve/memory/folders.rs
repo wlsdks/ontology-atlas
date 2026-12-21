@@ -337,7 +337,7 @@ pub(crate) fn discover_in(
                     .iter()
                     .any(|known: &MemoryFolder| known.id == folder.id) =>
             {
-                folders.push(folder)
+                folders.push(folder);
             }
             Ok(_) => {}
             Err(reason) => refused = refused.or(Some(reason)),

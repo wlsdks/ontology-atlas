@@ -339,8 +339,7 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
                 if matches!(file_name.as_str(), "lib.rs" | "main.rs" | "mod.rs") {
                     let directory_name = parent_directory
                         .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default();
+                        .map_or_default(|name| name.to_string_lossy().into_owned());
                     let grandparent = parent_directory
                         .parent()
                         .unwrap_or(&parent_directory)
@@ -397,8 +396,7 @@ fn is_absolute_literal(literal: &str) -> bool {
 fn child_module_directory(file: &Path) -> PathBuf {
     let name = file
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let parent = file.parent().unwrap_or(file);
     if matches!(name.as_str(), "mod.rs" | "lib.rs" | "main.rs") {
         parent.to_path_buf()

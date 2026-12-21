@@ -10,13 +10,13 @@ use std::f64::consts::{PI, TAU};
 
 use libm::{cos, sin, sqrt};
 
-use super::expand::{crowd, ExpandStructure};
-use super::folds::{part_folded, Standing};
+use super::expand::{ExpandStructure, crowd};
+use super::folds::{Standing, part_folded};
 use super::number;
-use super::unpile::{unpile, Disc};
+use super::unpile::{Disc, unpile};
+use crate::Point;
 use crate::seed::{by_id, golden_angle};
 use crate::stop::{Stop, Stopped};
-use crate::Point;
 
 /// What a concept is on the rings. In a map it is the concept's kind; in a branch its depth.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,19 +32,19 @@ impl Tier {
     /// branch still stands apart.
     fn at_depth(depth: u32) -> Self {
         match depth {
-            0 => Tier::Project,
-            1 => Tier::Domain,
-            2 => Tier::Capability,
-            _ => Tier::Element,
+            0 => Self::Project,
+            1 => Self::Domain,
+            2 => Self::Capability,
+            _ => Self::Element,
         }
     }
 
     /// Of a crowd's children, a higher one stands nearer its middle.
     fn interest(self) -> u8 {
         match self {
-            Tier::Domain => 3,
-            Tier::Capability => 2,
-            Tier::Project | Tier::Element => 1,
+            Self::Domain => 3,
+            Self::Capability => 2,
+            Self::Project | Self::Element => 1,
         }
     }
 }
@@ -77,7 +77,7 @@ impl Radii {
     }
 
     fn largest(&self) -> f64 {
-        let Radii {
+        let Self {
             project,
             domain,
             capability,
@@ -128,7 +128,7 @@ pub(super) struct Placed {
 impl Placed {
     /// The place `r` away in the direction `angle`, its children facing on the same way.
     pub fn toward(self, angle: f64, r: f64) -> Self {
-        Placed {
+        Self {
             x: self.x + cos(angle) * r,
             y: self.y + sin(angle) * r,
             angle,

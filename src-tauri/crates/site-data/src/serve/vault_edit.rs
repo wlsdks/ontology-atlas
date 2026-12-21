@@ -26,11 +26,11 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
-    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
-    editor_slug, mark_evidence_checked, preview_patch, EditorAlongside, EditorNewNode,
-    EditorRelation, FieldPatch, KeyChange, NodeFields, PreviewRefusal, Setting,
+    EditorAlongside, EditorNewNode, EditorRelation, FieldPatch, KeyChange, NodeFields,
+    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_identity,
+    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_identity_error,
+    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
+    editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -320,7 +320,7 @@ pub(super) struct FrontmatterAsked {
     preview: bool,
 }
 
-pub(super) fn frontmatter(asked: FrontmatterAsked) -> Result<Saved, String> {
+pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
     check_version(&asked.slug, asked.expected_modified_ms, asked.modified_ms)?;
     let changes = changes_of(&asked.updates);
     let before = fields_of(&asked.text);
@@ -543,7 +543,7 @@ pub(super) struct TextAsked {
     updates: Vec<KeyUpdate>,
 }
 
-pub(super) fn text(asked: TextAsked) -> Result<String, String> {
+pub(super) fn text(asked: &TextAsked) -> Result<String, String> {
     let changes = changes_of(&asked.updates);
     editor_check_patch(&fields_of(&asked.text), &changes)
         .map_err(|refusal| editor_identity_error(&refusal))?;
@@ -560,7 +560,7 @@ pub(super) struct CheckTextAsked {
     files: BTreeMap<String, String>,
 }
 
-pub(super) fn check_text(asked: CheckTextAsked) -> Result<(), String> {
+pub(super) fn check_text(asked: &CheckTextAsked) -> Result<(), String> {
     let before = asked.before.as_deref().map(fields_of);
     check_identity(
         &asked.slug,
@@ -580,7 +580,11 @@ pub(super) struct MovedTextAsked {
     updates: Vec<KeyUpdate>,
 }
 
-pub(super) fn moved_text(asked: MovedTextAsked) -> Result<String, String> {
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn moved_text(asked: &MovedTextAsked) -> Result<String, String> {
     Ok(editor_moved_self(
         &asked.text,
         &asked.old_slug,
@@ -596,7 +600,11 @@ pub(super) struct DescriptionAsked {
     description: String,
 }
 
-pub(super) fn description(asked: DescriptionAsked) -> Result<String, String> {
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn description(asked: &DescriptionAsked) -> Result<String, String> {
     Ok(editor_describe(&asked.text, &asked.description))
 }
 
@@ -607,7 +615,11 @@ pub(super) struct EvidenceMarkAsked {
     commit: String,
 }
 
-pub(super) fn evidence_mark(asked: EvidenceMarkAsked) -> Result<Option<String>, String> {
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn evidence_mark(asked: &EvidenceMarkAsked) -> Result<Option<String>, String> {
     Ok(mark_evidence_checked(&asked.text, &asked.commit))
 }
 
@@ -619,7 +631,7 @@ pub(super) struct PatchPreviewAsked {
     body: Option<String>,
 }
 
-pub(super) fn patch_preview(asked: PatchPreviewAsked) -> Result<String, String> {
+pub(super) fn patch_preview(asked: &PatchPreviewAsked) -> Result<String, String> {
     let patch: FieldPatch = changes_of(&asked.updates)
         .into_iter()
         .map(|change| match change {
@@ -646,7 +658,7 @@ mod tests {
 
     #[test]
     fn a_save_answers_the_text_to_write_and_the_app_s_reply() {
-        let saved = frontmatter(line(
+        let saved = frontmatter(&line(
             r#"{"slug":"elements/a","text":"---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: A\n---\n","modifiedMs":5,"updates":[{"key":"title","value":"B"}]}"#,
         ))
         .expect("saves");
@@ -655,7 +667,7 @@ mod tests {
             "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: B\n---\n"
         );
         assert_eq!(saved.reply.written, ["elements/a"]);
-        let refused = frontmatter(line(
+        let refused = frontmatter(&line(
             r#"{"slug":"elements/a","text":"---\nkind: element\n---\n","modifiedMs":5,"updates":[],"expectedModifiedMs":4}"#,
         ))
         .expect_err("an older version");

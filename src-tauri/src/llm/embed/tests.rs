@@ -32,6 +32,10 @@ const FAST: Timeouts = Timeouts {
     },
 };
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn loopback_resolver(_: &str, _: u16) -> io::Result<Vec<IpAddr>> {
     Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)])
 }

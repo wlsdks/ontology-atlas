@@ -37,7 +37,7 @@ fn dependents(folder: &OpenFolder, concept: &str) -> Option<Vec<Vec<String>>> {
         ReachAnswer::Around { dependents } => dependents.map(|layers| {
             layers
                 .iter()
-                .map(|layer| layer.iter().map(|id| id.to_string()).collect())
+                .map(|layer| layer.iter().map(ToString::to_string).collect())
                 .collect()
         }),
         other => panic!("another answer: {other:?}"),

@@ -23,10 +23,10 @@ impl ProviderName {
     /// The provider as the audit line, the key store and the tool server's client name spell it.
     pub(crate) fn word(self) -> &'static str {
         match self {
-            ProviderName::Anthropic => "anthropic",
-            ProviderName::Openai => "openai",
-            ProviderName::Gemini => "gemini",
-            ProviderName::Local => crate::llm::local_endpoint::LOCAL_PROVIDER,
+            Self::Anthropic => "anthropic",
+            Self::Openai => "openai",
+            Self::Gemini => "gemini",
+            Self::Local => crate::llm::local_endpoint::LOCAL_PROVIDER,
         }
     }
 }

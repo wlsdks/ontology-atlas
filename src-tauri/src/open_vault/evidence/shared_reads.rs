@@ -9,6 +9,10 @@ use tokio::sync::OnceCell;
 /// Windows whose read is held, the last few asked.
 const MAX_WINDOWS: usize = 4;
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// What a read was made of: the folder's open and revision, and the page's count of its looks at
 /// Git.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

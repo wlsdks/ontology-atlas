@@ -54,18 +54,13 @@ pub struct Reply {
 
 impl Reply {
     /// A layout's picture, positions narrowed to `f32`. O(concepts).
-    pub fn of_layout(
-        number: u32,
-        outcome: Outcome,
-        duration_us: u32,
-        layout: &FlatLayout,
-    ) -> Reply {
+    pub fn of_layout(number: u32, outcome: Outcome, duration_us: u32, layout: &FlatLayout) -> Self {
         let item_at: HashMap<&str, (f32, f32)> = layout
             .item_at
             .iter()
             .map(|(id, p)| (id.as_str(), (p.x as f32, p.y as f32)))
             .collect();
-        Reply {
+        Self {
             number,
             outcome,
             duration_us,

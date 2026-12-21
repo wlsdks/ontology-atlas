@@ -89,12 +89,6 @@ fn the_catalog_is_the_recorded_tool_list_in_its_order() {
 /// `preserve_order`; a dependency that switched it on would reorder every body sent.
 #[test]
 fn the_app_serializes_tool_schemas_with_sorted_keys() {
-    let tool = crate::vault_agent_tools::allowed_tools()
-        .iter()
-        .find(|tool| tool.name == "get_concepts")
-        .unwrap();
-    let serialized = serde_json::to_string(tool).unwrap();
-    let reread = ordered_json::parse(&serialized).unwrap();
     fn sorted(value: &Json) -> bool {
         match value {
             Json::Object(entries) => {
@@ -105,6 +99,13 @@ fn the_app_serializes_tool_schemas_with_sorted_keys() {
             _ => true,
         }
     }
+
+    let tool = crate::vault_agent_tools::allowed_tools()
+        .iter()
+        .find(|tool| tool.name == "get_concepts")
+        .unwrap();
+    let serialized = serde_json::to_string(tool).unwrap();
+    let reread = ordered_json::parse(&serialized).unwrap();
     let schema = reread.get("inputSchema").unwrap();
     assert!(sorted(schema), "{serialized}");
     let keys: Vec<&str> = schema

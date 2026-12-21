@@ -48,6 +48,10 @@ impl TestFolder {
 
     /// As `canonical`, for a vault whose search index the test builds: the index lives under
     /// `TestIndexRoot` while this folder does.
+    #[expect(
+        clippy::used_underscore_binding,
+        reason = "the field only holds the index folder alive, so its name keeps the unread-field lint quiet"
+    )]
     pub(crate) fn indexed(label: &str) -> Self {
         let mut folder = Self::canonical(label);
         folder._index = Some(TestIndexRoot::hold());
@@ -131,7 +135,7 @@ impl TestIndexRoot {
         let root = index_root();
         let mut holders = INDEX_HOLDERS
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         std::fs::create_dir_all(root).expect("the index folder");
         *holders += 1;
         Self(())
@@ -142,7 +146,7 @@ impl Drop for TestIndexRoot {
     fn drop(&mut self) {
         let mut holders = INDEX_HOLDERS
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *holders -= 1;
         if *holders == 0 {
             let _ = std::fs::remove_dir_all(index_root());

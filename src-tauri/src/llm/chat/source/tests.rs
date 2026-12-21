@@ -18,7 +18,7 @@ fn capacity_reserves_prompt_and_output_before_admitting_source_bytes() {
     assert!(capacity_for(4096).is_err());
     let limit = capacity_for(16384).unwrap();
     assert!(limit.input_byte_limit + RESERVED_TOKENS + PROMPT.len() <= limit.context_tokens);
-    assert!(capacity_for(262144).unwrap().input_byte_limit <= 24 * 1024);
+    assert!(capacity_for(262_144).unwrap().input_byte_limit <= 24 * 1024);
     for url in [
         "http://remote.example",
         "https://remote.example",
@@ -45,7 +45,7 @@ fn empty_duplicate_or_unknown_source_records_are_rejected() {
 
 #[test]
 fn admitted_packet_fits_the_chat_transport_after_json_escaping() {
-    let limit = capacity_for(262144).unwrap().input_byte_limit;
+    let limit = capacity_for(262_144).unwrap().input_byte_limit;
     let source = "\\\"".repeat(5000);
     let packet =
         json!({"sources":[{"id":"p1","kind":"pr","passages":[{"id":"p1:0","text":source}]}]})
@@ -57,8 +57,8 @@ fn admitted_packet_fits_the_chat_transport_after_json_escaping() {
 
 #[test]
 fn a_changed_context_invalidates_a_run_even_when_the_same_packet_would_fit() {
-    let expected = capacity_for(262144).unwrap();
-    let changed = capacity_for(131072).unwrap();
+    let expected = capacity_for(262_144).unwrap();
+    let changed = capacity_for(131_072).unwrap();
     assert_eq!(expected.input_byte_limit, changed.input_byte_limit);
     assert!(require_same_capacity(&changed, &expected).is_err());
     assert!(require_same_capacity(&expected, &expected).is_ok());

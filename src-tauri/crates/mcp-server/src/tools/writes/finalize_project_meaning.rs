@@ -278,10 +278,10 @@ fn depth_message(
     answers_given: bool,
 ) -> Result<Option<String>, ToolError> {
     let config = call.config();
-    let target = if !config.repo_grounded {
-        None
-    } else {
+    let target = if config.repo_grounded {
         Some(ScanTarget::allow_named(call, None, "repoRoot")?)
+    } else {
+        None
     };
     let disk = target
         .as_ref()
@@ -429,6 +429,10 @@ enum Stopped {
     AtReceipt { binding_written: bool },
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// What a finalize had written when its binding or its receipt could not be: the body or not, and
 /// the revision the call may answer for it.
 struct Unfinished<'a> {
@@ -441,7 +445,7 @@ impl Unfinished<'_> {
     /// `cause`, with what is written, what is not, and the call that finishes the finalize. A call
     /// that wrote the body names the revision it left or the read that gives it, so the call that
     /// finishes is not refused for the answers this one wrote.
-    fn answer(&self, cause: &ToolError, stopped: Stopped) -> ToolError {
+    fn answer(&self, cause: &ToolError, stopped: &Stopped) -> ToolError {
         let slug = self.slug;
         let mut written: Vec<String> = Vec::new();
         if self.body.is_some() {
@@ -725,7 +729,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             reason = "`call` holds this write's Permit"
         )]
         write_source_binding(vault, &measured.binding(&slug), false).map_err(|failure| {
-            unfinished.answer(&binding_failure(TOOL, failure), Stopped::AtBinding)
+            unfinished.answer(&binding_failure(TOOL, failure), &Stopped::AtBinding)
         })?;
     }
     let source_fingerprint = remeasured
@@ -753,7 +757,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let stopped = Stopped::AtReceipt {
             binding_written: remeasured.is_some(),
         };
-        unfinished.answer(&ToolError::failed(failure.0), stopped)
+        unfinished.answer(&ToolError::failed(failure.0), &stopped)
     })?;
 
     let assessment = if remeasured.is_some() {
@@ -825,7 +829,7 @@ mod tests {
             slug: "shop",
             body: None,
         };
-        let said = unfinished.answer(&ToolError::failed("disk full"), Stopped::AtBinding);
+        let said = unfinished.answer(&ToolError::failed("disk full"), &Stopped::AtBinding);
         let message = said.message();
         assert!(message.starts_with("disk full. "), "{message}");
         assert!(message.contains("Written: nothing."), "{message}");
@@ -848,7 +852,7 @@ mod tests {
         let stopped = Stopped::AtReceipt {
             binding_written: true,
         };
-        let message = unfinished.answer(&ToolError::failed("x."), stopped);
+        let message = unfinished.answer(&ToolError::failed("x."), &stopped);
         assert!(
             message.message().contains(
                 "Written: the `## Competency answers` section of \"shop\" and its source binding, measured again."

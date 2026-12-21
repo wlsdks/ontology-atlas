@@ -63,12 +63,11 @@ fn without_spans(text: &str, opener: &Regex, closer: &Closer<'_>, after: Option<
             if refused.contains(&end) {
                 continue;
             }
-            match after.find_at(text, end).filter(|tail| tail.start() == end) {
-                Some(tail) => end = tail.end(),
-                None => {
-                    refused.push(end);
-                    continue;
-                }
+            if let Some(tail) = after.find_at(text, end).filter(|tail| tail.start() == end) {
+                end = tail.end();
+            } else {
+                refused.push(end);
+                continue;
             }
         }
         output.push_str(text.get(kept..whole.start()).unwrap_or(""));

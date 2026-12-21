@@ -58,21 +58,18 @@ pub(crate) fn remove_setup(runtime_id: &str, app_data: &Path) -> Result<(), Stri
 /// No package is left in the prefix, so the folder is only what npm made around them.
 fn holds_no_package(prefix: &Path) -> bool {
     let packages = |modules: &Path| {
-        std::fs::read_dir(modules)
-            .map(|entries| {
-                entries.flatten().any(|entry| {
-                    let name = entry.file_name();
-                    let name = name.to_string_lossy();
-                    if name.starts_with('.') {
-                        return false;
-                    }
-                    // A scope folder counts only when it holds a package.
-                    !name.starts_with('@')
-                        || std::fs::read_dir(entry.path())
-                            .is_ok_and(|mut inner| inner.next().is_some())
-                })
+        std::fs::read_dir(modules).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with('.') {
+                    return false;
+                }
+                // A scope folder counts only when it holds a package.
+                !name.starts_with('@')
+                    || std::fs::read_dir(entry.path()).is_ok_and(|mut inner| inner.next().is_some())
             })
-            .unwrap_or(false)
+        })
     };
     !packages(&prefix.join("lib").join("node_modules")) && !packages(&prefix.join("node_modules"))
 }

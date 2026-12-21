@@ -376,7 +376,7 @@ fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
         .unwrap();
     assert_eq!(document.replaced, "");
     let lead_after = folder.text(&format!("{LEAD}.md")).unwrap();
-    let mut without = lead_after.clone();
+    let mut without = lead_after;
     without.replace_range(document.at..document.at + document.written.len(), "");
     assert_eq!(without, lead_before, "only the claim was added");
     assert_eq!(
@@ -495,6 +495,10 @@ fn a_document_made_by_hand_takes_a_relation_made_by_hand() {
     assert!(after.logged_sources.contains(&related.note));
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn each_refusal_has_its_code_and_writes_nothing() {
     let folder = Folder::copy();
@@ -1050,6 +1054,10 @@ fn a_said_reading_under_a_new_name_makes_a_measure_with_one_reading_and_no_targe
     assert!(measure_of(&Folder::copy().read(), GOAL, "days to pay", TODAY).is_none());
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn each_reading_refusal_has_its_code_and_a_neighbour_that_passes() {
     let folder = Folder::copy_of("measures-folder");
@@ -1396,6 +1404,10 @@ fn a_said_target_with_no_judged_day_names_its_speaker_and_carries_no_judged_key(
     );
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn each_target_refusal_has_its_code_and_a_neighbour_that_passes() {
     let folder = Folder::copy_of("measures-folder");

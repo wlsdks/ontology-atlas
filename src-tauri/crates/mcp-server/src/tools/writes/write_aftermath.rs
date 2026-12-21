@@ -140,7 +140,7 @@ fn finding_line(action: &Setting) -> String {
         (Some(Setting::Bool(true)), Some(proposed)) => format!(
             " Next: {}({})",
             text_of(proposed, "tool"),
-            proposed.member("args").map(json_text).unwrap_or_default()
+            proposed.member("args").map_or_default(json_text)
         ),
         _ => String::new(),
     };

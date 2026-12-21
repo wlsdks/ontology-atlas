@@ -127,8 +127,10 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
             let detail = SESSION_MODE_GATE
                 .iter()
                 .find(|(id, _)| *id == ctx.runtime_id)
-                .map(|(_, mode)| format!("isolation+session-mode:{mode}+server-checkpoint"))
-                .unwrap_or_else(|| "isolation".into());
+                .map_or_else(
+                    || "isolation".into(),
+                    |(_, mode)| format!("isolation+session-mode:{mode}+server-checkpoint"),
+                );
             AcpCheck::ok("gate", Some(detail))
         } else if let Some((_, mode)) = SESSION_MODE_GATE
             .iter()
@@ -201,11 +203,12 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
                 ctx.isolated_logged_out,
                 ctx.terminal_logged_in,
             ) {
-                (None, _, _) => AcpCheck::unknown("shadow-keychain", None),
                 (Some(true), Some(true), Some(true)) => {
                     AcpCheck::problem("shadow-keychain", true, None)
                 }
-                (Some(true), Some(true), None) => AcpCheck::unknown("shadow-keychain", None),
+                (None, _, _) | (Some(true), Some(true), None) => {
+                    AcpCheck::unknown("shadow-keychain", None)
+                }
                 _ => AcpCheck::ok("shadow-keychain", None),
             },
         );
@@ -234,7 +237,7 @@ fn finish(mut out: Vec<AcpCheck>) -> Vec<AcpCheck> {
         .iter()
         .any(|check| PREREQUISITE_IDS.contains(&check.id) && check.state == "problem");
     if blocked_upstream {
-        for check in out.iter_mut() {
+        for check in &mut out {
             if PREREQUISITE_IDS.contains(&check.id) {
                 continue;
             }

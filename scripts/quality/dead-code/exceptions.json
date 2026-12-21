@@ -26,18 +26,6 @@
       "witness": "codex"
     },
     {
-      "key": "frontend:runtime:binaries:scripts/desktop/deploy-macos-app-local.mjs:pgrep",
-      "reason": "Root package scripts expose the macOS deployment process inspector.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pgrep"
-    },
-    {
-      "key": "frontend:runtime:binaries:scripts/desktop/deploy-macos-app-local.mjs:pkill",
-      "reason": "Root package scripts expose the macOS deployment process terminator.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pkill"
-    },
-    {
       "key": "frontend:runtime:binaries:scripts/lib/heavy-slots.mjs:lockf",
       "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
       "consumer": "scripts/lib/heavy-slots.mjs",
@@ -116,12 +104,6 @@
       "witness": "clearOntologyMapTokensCache"
     },
     {
-      "key": "frontend:runtime:exports:src/entities/agent-files/model/harness-read-scope.ts:harnessListClass",
-      "reason": "The TypeScript half of the harness read-scope parity: it classifies tests/fixtures/harness-read-scope-cases.json, the table Rust's the_shared_read_scope_table_holds reads too; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "tests/contract/desktop/harness-read-scope.contract.test.ts",
-      "witness": "harnessListClass"
-    },
-    {
       "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
       "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
@@ -138,24 +120,6 @@
       "reason": "The tool label inventory contract binds every message key to a label the table uses, intent labels included, which only call arguments reach through toolLabel; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/agent-chat/tool-label-inventory.contract.test.ts",
       "witness": "VAULT_TOOL_LABEL_KEYS"
-    },
-    {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:fileMarks",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
-      "witness": "fileMarks"
-    },
-    {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:markCounts",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
-      "witness": "markCounts"
-    },
-    {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/model/checks-path/workflow-facts.ts:pathLabel",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/model/checks-path/workflow-facts.test.ts",
-      "witness": "pathLabel"
     },
     {
       "key": "frontend:runtime:duplicates:src/shared/motion/tokens.ts:OVERLAY_SPRING_REDUCED|SCRIM_FADE_REDUCED",
@@ -186,18 +150,6 @@
       "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
       "consumer": "scripts/benchmark/benchmark.mjs",
       "witness": "codex"
-    },
-    {
-      "key": "frontend:verification:binaries:scripts/desktop/deploy-macos-app-local.mjs:pgrep",
-      "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pgrep"
-    },
-    {
-      "key": "frontend:verification:binaries:scripts/desktop/deploy-macos-app-local.mjs:pkill",
-      "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pkill"
     },
     {
       "key": "frontend:verification:binaries:scripts/lib/heavy-slots.mjs:lockf",
@@ -236,34 +188,10 @@
       "witness": "codex"
     },
     {
-      "key": "scripts:runtime:binaries:scripts/desktop/deploy-macos-app-local.mjs:pgrep",
-      "reason": "Local macOS deployment uses the system process inspector intentionally.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pgrep"
-    },
-    {
-      "key": "scripts:runtime:binaries:scripts/desktop/deploy-macos-app-local.mjs:pkill",
-      "reason": "Local macOS deployment uses the system process terminator intentionally.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pkill"
-    },
-    {
       "key": "scripts:runtime:binaries:scripts/lib/heavy-slots.mjs:lockf",
       "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
       "consumer": "scripts/lib/heavy-slots.mjs",
       "witness": "lockf"
-    },
-    {
-      "key": "scripts:runtime:binaries:scripts/lib/verify-macos/process-lock.mjs:pgrep",
-      "reason": "macOS lock verification uses the system process inspector intentionally.",
-      "consumer": "scripts/lib/verify-macos/process-lock.mjs",
-      "witness": "pgrep"
-    },
-    {
-      "key": "scripts:runtime:binaries:scripts/lib/verify-macos/process-lock.mjs:pkill",
-      "reason": "macOS lock verification uses the system process terminator intentionally.",
-      "consumer": "scripts/lib/verify-macos/process-lock.mjs",
-      "witness": "pkill"
     },
     {
       "key": "scripts:runtime:binaries:scripts/lib/verify-macos/visual-evidence.mjs:screencapture",
@@ -276,12 +204,6 @@
       "reason": "macOS visual evidence compiles its accessibility helper through Swift.",
       "consumer": "scripts/lib/verify-macos/visual-evidence.mjs",
       "witness": "swift"
-    },
-    {
-      "key": "scripts:runtime:binaries:scripts/lib/verify-macos/window-accessibility.mjs:osascript",
-      "reason": "macOS accessibility verification invokes AppleScript intentionally.",
-      "consumer": "scripts/lib/verify-macos/window-accessibility.mjs",
-      "witness": "osascript"
     },
     {
       "key": "frontend:runtime:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
@@ -392,12 +314,6 @@
       "witness": "openSurfaces"
     },
     {
-      "key": "scripts:runtime:files:scripts/perf/perf-vault.mjs:scripts/perf/perf-vault.mjs",
-      "reason": "Manual vault-performance probe is an explicit focused-check recommendation.",
-      "consumer": "scripts/lib/check-rules/dogfood.mjs",
-      "witness": "scripts/perf/perf-vault.mjs"
-    },
-    {
       "key": "scripts:runtime:unresolved:scripts/lib/verify-macos/process-lock.mjs:/usr/libexec/PlistBuddy",
       "reason": "The macOS property-list reader uses an absolute system executable that is absent on non-macOS CI hosts.",
       "consumer": "scripts/lib/verify-macos/process-lock.mjs",
@@ -430,18 +346,6 @@
       "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
       "consumer": "scripts/benchmark/benchmark.mjs",
       "witness": "codex"
-    },
-    {
-      "key": "scripts:verification:binaries:scripts/desktop/deploy-macos-app-local.mjs:pgrep",
-      "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pgrep"
-    },
-    {
-      "key": "scripts:verification:binaries:scripts/desktop/deploy-macos-app-local.mjs:pkill",
-      "reason": "Knip follows root script declarations while the verification lane isolates test symbols.",
-      "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
-      "witness": "pkill"
     },
     {
       "key": "frontend:runtime:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",

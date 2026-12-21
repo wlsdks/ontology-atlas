@@ -391,6 +391,10 @@ fn require_non_blank(value: &str, name: &str) -> Result<(), ToolError> {
 mod tests {
     use super::*;
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     fn arguments(text: &str) -> Option<Arguments> {
         Some(Arguments::from_fields(
             serde_json::from_str(text).expect("arguments"),

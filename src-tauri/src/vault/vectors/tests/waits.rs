@@ -24,7 +24,9 @@ fn a_folder_quit_mid_job_continues_by_itself_after_the_quiet_wait() {
     // Only the launch's status calls: no index pass, no change noted, no prepare.
     arm();
     let entry = entry(&harness, &root);
-    harness.clock.set(UPDATE_QUIET - Duration::from_millis(1));
+    harness
+        .clock
+        .set(UPDATE_QUIET.checked_sub(Duration::from_millis(1)).unwrap());
     arm();
     harness.vectors.tick();
     assert!(entry.wait_idle(Duration::ZERO));
@@ -59,9 +61,11 @@ fn a_quiet_update_waits_thirty_quiet_seconds() {
     harness.clock.set(Duration::from_secs(20));
     harness.vectors.note_change(&entry);
 
-    harness
-        .clock
-        .set(Duration::from_secs(20) + UPDATE_QUIET - Duration::from_millis(1));
+    harness.clock.set(
+        (Duration::from_secs(20) + UPDATE_QUIET)
+            .checked_sub(Duration::from_millis(1))
+            .unwrap(),
+    );
     harness.vectors.tick();
     assert!(entry.running_run().is_none() && entry.wait_idle(Duration::ZERO));
     assert!(!sent_rewritten(harness.model()));
@@ -142,9 +146,9 @@ fn a_folder_written_every_five_seconds_for_three_minutes_starts_the_worker_once(
     let before = harness.model().loads.load(Ordering::SeqCst);
     let step = Duration::from_secs(5);
     let (mut at, mut loaded_ticks, mut first_update) = (Duration::ZERO, 0u32, None);
-    while at <= Duration::from_secs(4 * 60) {
+    while at <= Duration::from_mins(4) {
         harness.clock.set(at);
-        if at <= Duration::from_secs(3 * 60) {
+        if at <= Duration::from_mins(3) {
             std::fs::write(
                 root.join("wiki/note-000.md"),
                 format!(
@@ -171,10 +175,7 @@ fn a_folder_written_every_five_seconds_for_three_minutes_starts_the_worker_once(
         "worker starts {starts}, first update at {first_update:?}, loaded after {loaded_ticks} ticks"
     );
     assert_eq!(starts, 1);
-    assert_eq!(
-        first_update,
-        Some(Duration::from_secs(3 * 60) + UPDATE_QUIET)
-    );
+    assert_eq!(first_update, Some(Duration::from_mins(3) + UPDATE_QUIET));
     assert_eq!(loaded_ticks, 0, "released as the update ended");
     let last = harness.model().sent();
     assert!(last.last().is_some_and(|text| text.contains("second 180")));

@@ -166,6 +166,13 @@ fn a_read_after_no_commit_moved_starts_no_trial_merge() {
 #[test]
 fn forty_colliding_files_cost_as_many_runs_as_one() {
     let runs = |files: usize| {
+        fn as_refs(files: &[(String, String)]) -> Vec<(&str, &str)> {
+            files
+                .iter()
+                .map(|(path, text)| (path.as_str(), text.as_str()))
+                .collect()
+        }
+
         let texts: Vec<(String, String)> = (0..files)
             .map(|number| (format!("{number}.txt"), numbered(5, &[])))
             .collect();
@@ -176,12 +183,6 @@ fn forty_colliding_files_cost_as_many_runs_as_one() {
                 .map(|(path, _)| (path.clone(), text.clone()))
                 .collect()
         };
-        fn as_refs(files: &[(String, String)]) -> Vec<(&str, &str)> {
-            files
-                .iter()
-                .map(|(path, text)| (path.as_str(), text.as_str()))
-                .collect()
-        }
         let mut repository = Repository::new(&as_refs(&texts));
         for branch in ["a", "b"] {
             repository.branch(branch, &as_refs(&with(branch)));
@@ -589,6 +590,13 @@ fn a_file_too_large_to_show_leaves_the_rest_of_the_pair() {
 /// Many files, each small enough to show, are more together than one read may print.
 #[test]
 fn files_past_the_texts_of_one_pair_are_too_large_too() {
+    fn as_refs(files: &[(String, String)]) -> Vec<(&str, &str)> {
+        files
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .collect()
+    }
+
     let names: Vec<String> = (0..8).map(|number| format!("{number}.txt")).collect();
     let files = |word: &str| -> Vec<(String, String)> {
         let text = format!("{word}\n").repeat(1 << 17);
@@ -597,12 +605,6 @@ fn files_past_the_texts_of_one_pair_are_too_large_too() {
             .map(|name| (name.clone(), text.clone()))
             .collect()
     };
-    fn as_refs(files: &[(String, String)]) -> Vec<(&str, &str)> {
-        files
-            .iter()
-            .map(|(path, text)| (path.as_str(), text.as_str()))
-            .collect()
-    }
     let mut repository = Repository::new(&as_refs(&files("base")));
     repository.branch("a", &as_refs(&files("of a")));
     repository.branch("b", &as_refs(&files("of b")));

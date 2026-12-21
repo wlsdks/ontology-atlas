@@ -88,7 +88,7 @@ fn every_refusal_before_the_shell_is_reveal_failed() {
     let root = root_temp.path().join("atlas-reveal-coded");
     fs::create_dir_all(&root).unwrap();
     let vault = root.to_string_lossy().to_string();
-    let moved = reveal_vault_file_blocking(vault.clone(), "gone.md".into()).unwrap_err();
+    let moved = reveal_vault_file_blocking(vault, "gone.md".into()).unwrap_err();
     assert!(moved.starts_with("reveal-failed: "), "{moved}");
     let missing_root = root.join("moved-away").to_string_lossy().to_string();
     let folder = reveal_sources_folder_blocking(&missing_root).unwrap_err();

@@ -28,8 +28,7 @@ pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Opti
         modified(&common.join("refs/remotes/origin").join(&branch)).hash(&mut hasher);
     }
     let mut ids: Vec<_> = std::fs::read_dir(common.join("worktrees"))
-        .map(|entries| entries.flatten().map(|entry| entry.file_name()).collect())
-        .unwrap_or_default();
+        .map_or_default(|entries| entries.flatten().map(|entry| entry.file_name()).collect());
     ids.sort();
     let mut folders: Vec<PathBuf> = vec![root.to_path_buf()];
     for id in &ids {
@@ -84,7 +83,7 @@ fn base_branches(common: &Path) -> Vec<String> {
         .chain(
             crate::git::base_line::BASE_CANDIDATES
                 .iter()
-                .map(|name| name.to_string()),
+                .map(ToString::to_string),
         )
         .collect()
 }

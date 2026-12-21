@@ -72,11 +72,11 @@ enum PageState {
 }
 
 impl PageState {
-    fn of(json: &Json) -> PageState {
+    fn of(json: &Json) -> Self {
         match json {
-            Json::Null => PageState::Absent,
-            Json::String(_) => PageState::Unreadable,
-            page => PageState::There(PageSnapshot {
+            Json::Null => Self::Absent,
+            Json::String(_) => Self::Unreadable,
+            page => Self::There(PageSnapshot {
                 text: text(page, "text"),
                 mtime: page.get("mtime").unwrap().as_f64().unwrap() as i64,
             }),
@@ -216,20 +216,19 @@ fn recorded_read(json: &Json) -> SourceRead {
         Some("unreadable") => Some(CompileSourceRefusal::Unreadable),
         Some(other) => panic!("a refusal Rust does not have: {other}"),
     };
-    let outcome = match refusal {
-        Some(refusal) => ReadOutcome::Refused(refusal),
-        None => {
-            let measure = at(json, "measure");
-            let whole = |key| at(measure, key).as_f64().unwrap() as usize;
-            ReadOutcome::Read {
-                sha256: text(json, "sha256"),
-                truncated: at(json, "truncated") == &Json::Bool(true),
-                measure: Measure {
-                    paragraphs: whole("paragraphs"),
-                    lines: whole("lines"),
-                    headings: texts(at(measure, "headings")),
-                },
-            }
+    let outcome = if let Some(refusal) = refusal {
+        ReadOutcome::Refused(refusal)
+    } else {
+        let measure = at(json, "measure");
+        let whole = |key| at(measure, key).as_f64().unwrap() as usize;
+        ReadOutcome::Read {
+            sha256: text(json, "sha256"),
+            truncated: at(json, "truncated") == &Json::Bool(true),
+            measure: Measure {
+                paragraphs: whole("paragraphs"),
+                lines: whole("lines"),
+                headings: texts(at(measure, "headings")),
+            },
         }
     };
     SourceRead {
@@ -357,7 +356,7 @@ fn the_source_text_rules_are_the_recorded_ones() {
     for case in group(TOOLS_GOLDEN, "sourcePathProblem") {
         // A path that is not text is read as an empty one.
         let path = at(&case, "path").as_str().unwrap_or_default();
-        let problem = path_problem(path).map(|found| found.code());
+        let problem = path_problem(path).map(super::source_text::PathProblem::code);
         assert_eq!(
             problem,
             at(&case, "result").as_str(),

@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
@@ -58,9 +62,8 @@ pub(crate) fn acp_detect_runtimes(
                 managed_node_bin.as_deref(),
             );
             let path_env = std::env::join_paths(dirs.iter())
-                .map(|joined| joined.to_string_lossy().to_string())
-                .unwrap_or_default();
-            for runtime in runtimes.iter_mut() {
+                .map_or_default(|joined| joined.to_string_lossy().to_string());
+            for runtime in &mut runtimes {
                 if runtime.id != "claude-acp" || runtime.state != "login-needed" {
                     continue;
                 }
@@ -147,8 +150,7 @@ fn emit_install_progress(
 fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// The setup's progress on the same event: `job: "setup"`, the step and its place in the run,
@@ -292,8 +294,7 @@ pub(crate) fn acp_install_cli(
         let npm = acp::detection::command_lookup::resolve_command("npm", &dirs, &probe)
             .ok_or_else(|| "npm-missing".to_string())?;
         let child_path = std::env::join_paths(dirs.iter())
-            .map(|joined| joined.to_string_lossy().to_string())
-            .unwrap_or_default();
+            .map_or_default(|joined| joined.to_string_lossy().to_string());
 
         emit_install_progress(&app, &runtime_id, "cli", "installing", None, None, None);
 
@@ -540,8 +541,7 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
         managed_node_bin.as_deref(),
     );
     let path_env = std::env::join_paths(dirs.iter())
-        .map(|joined| joined.to_string_lossy().to_string())
-        .unwrap_or_default();
+        .map_or_default(|joined| joined.to_string_lossy().to_string());
 
     let agent = acp::registry::registry_agent(runtime_id)
         .ok_or_else(|| format!("unknown-runtime:{runtime_id}"))?;

@@ -33,6 +33,10 @@ pub enum FolderKind {
     Fde,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 /// Which parts a folder has, read from its notes alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FolderShape {
@@ -56,6 +60,10 @@ pub struct FolderContents {
     pub shape: FolderShape,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 /// What one note counts as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Traits {

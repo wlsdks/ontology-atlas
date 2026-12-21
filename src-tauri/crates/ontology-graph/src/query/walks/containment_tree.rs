@@ -21,7 +21,7 @@ struct TreeNode<'a> {
     via: Option<&'static str>,
     distance: usize,
     node: NodeSummary<'a>,
-    children: Vec<TreeNode<'a>>,
+    children: Vec<Self>,
 }
 
 /// A node that holds one of the nodes above it.

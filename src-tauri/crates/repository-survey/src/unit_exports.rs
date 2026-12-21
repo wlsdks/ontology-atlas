@@ -83,7 +83,7 @@ static JVM: LazyLock<[Regex; 1]> = LazyLock::new(|| {
     )]
 });
 static PYTHON_ALL_HEAD: LazyLock<Regex> =
-    LazyLock::new(|| js_regex(r#"(?m)^__all__[ \t]*=[ \t]*([\[(])"#));
+    LazyLock::new(|| js_regex(r"(?m)^__all__[ \t]*=[ \t]*([\[(])"));
 static PYTHON_ALL_NAME: LazyLock<Regex> = LazyLock::new(|| js_regex(r#"['"]([A-Za-z_]\w*)['"]"#));
 
 /// The names in a Python `__all__ = [...]`, or `None` when the file declares none.
@@ -112,27 +112,26 @@ pub fn exports_of_text(path: &str, text: &str) -> Vec<String> {
     let declared = (family == Family::Python)
         .then(|| python_all(text))
         .flatten();
-    let found: Vec<String> = match declared {
-        Some(names) => names,
-        None => {
-            let patterns: &[Regex] = match family {
-                Family::Script => &*SCRIPT,
-                Family::Go => &*GO,
-                Family::Python => &*PYTHON,
-                Family::Rust => &*RUST,
-                Family::Ruby => &*RUBY,
-                Family::Php => &*PHP,
-                Family::Jvm => &*JVM,
-            };
-            patterns
-                .iter()
-                .flat_map(|pattern| {
-                    pattern
-                        .captures_iter(text)
-                        .filter_map(|found| found.get(1).map(|name| name.as_str().to_string()))
-                })
-                .collect()
-        }
+    let found: Vec<String> = if let Some(names) = declared {
+        names
+    } else {
+        let patterns: &[Regex] = match family {
+            Family::Script => &*SCRIPT,
+            Family::Go => &*GO,
+            Family::Python => &*PYTHON,
+            Family::Rust => &*RUST,
+            Family::Ruby => &*RUBY,
+            Family::Php => &*PHP,
+            Family::Jvm => &*JVM,
+        };
+        patterns
+            .iter()
+            .flat_map(|pattern| {
+                pattern
+                    .captures_iter(text)
+                    .filter_map(|found| found.get(1).map(|name| name.as_str().to_string()))
+            })
+            .collect()
     };
     let mut names: Vec<String> = Vec::new();
     for name in found {

@@ -128,11 +128,19 @@ impl Scratch {
         )))
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn write(&self, path: &Path, text: &str) {
         fs::create_dir_all(path.parent().expect("a parent")).expect("folder");
         fs::write(path, text).expect("file");
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn append(&self, path: &Path, text: &str) {
         let mut file = fs::OpenOptions::new()
             .append(true)
@@ -177,6 +185,10 @@ fn meta(agent_type: &str, extra: Value) -> String {
     meta.to_string()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn plant(name: &str) -> Plants {
     let scratch = Scratch::new(name);
     let now_ms = now_ms();

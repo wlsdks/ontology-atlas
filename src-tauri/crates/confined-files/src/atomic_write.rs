@@ -104,7 +104,7 @@ and run it again.",
     NotWritable(Vec<(PathBuf, OsErrorCode)>),
     /// A step failed and every earlier one was put back.
     #[error("Write failed ({cause}). Every change was rolled back: the vault is unchanged.")]
-    RolledBack { cause: Box<WriteError> },
+    RolledBack { cause: Box<Self> },
     /// A step failed and these files still hold rewritten content or folders remain.
     #[error(
         "Write failed ({cause}) and the rollback could not finish. \
@@ -114,7 +114,7 @@ and `git checkout -- <path>` restores it.",
         listed(unrecovered)
     )]
     Inconsistent {
-        cause: Box<WriteError>,
+        cause: Box<Self>,
         unrecovered: Vec<PathBuf>,
     },
     #[error(transparent)]
@@ -164,7 +164,7 @@ impl WriteError {
     pub(crate) fn io<'a>(
         syscall: &'static str,
         path: &'a Path,
-    ) -> impl FnOnce(io::Error) -> WriteError + 'a {
+    ) -> impl FnOnce(io::Error) -> Self + 'a {
         move |source| Self::Io(IoFailure::new(syscall, path, source))
     }
 }
@@ -400,8 +400,7 @@ pub fn write_atomically(
 fn temporary_beside(path: &Path) -> PathBuf {
     let name = path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     path.with_file_name(next_atomic_temporary_name(&name))
 }
 

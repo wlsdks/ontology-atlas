@@ -2,6 +2,10 @@
 //! read here on the read pool, and `organization_documents::organization_map` places it (laid out
 //! by unit, held positions kept, each unit's caption) and answers Find, so those rules are tested
 //! with the crate on every OS.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use organization_documents::organization_map::{
     FindCandidate, FoundDocument, HeldPosition, OrganizationMap, find_documents, place,

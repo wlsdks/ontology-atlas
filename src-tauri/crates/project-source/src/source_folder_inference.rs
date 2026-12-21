@@ -68,8 +68,7 @@ fn too_wide(path: &Path, home: Option<&Path>) -> bool {
 
 fn holds_manifest(folder: &Path) -> bool {
     ProbeFolder::open(folder)
-        .map(|open| MANIFEST_FILES.iter().any(|name| open.has_file(name)))
-        .unwrap_or(false)
+        .is_ok_and(|open| MANIFEST_FILES.iter().any(|name| open.has_file(name)))
 }
 
 /// The proposal for `vault`; `None` when no enclosing code folder exists.

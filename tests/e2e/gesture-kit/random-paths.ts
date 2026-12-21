@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import type { Point } from "./gesture-trace";
 
@@ -35,14 +35,22 @@ export async function checkRandomPaths(options: {
     .filter((path) => path.some(({ x, y }) => Math.hypot(x, y) > SURELY_A_DRAG_PX));
   console.log(`[gesture-kit] ${name}: seed ${seed}, ${numRuns} random paths`);
   let problems: string[] = [];
-  const result = await fc.check(
+  let result: fc.RunDetails<[Point[]]> | undefined;
+  await fc.assert(
     fc.asyncProperty(paths, async (path) => {
       const found = await problemsOf(path);
       if (found.length > 0) problems = found;
       return found.length === 0;
     }),
-    { seed, numRuns, interruptAfterTimeLimit: SEARCH_LIMIT_MS, markInterruptAsFailure: false },
+    {
+      seed,
+      numRuns,
+      // The report below replaces fast-check's own: it names the gesture, the shrunk path and the seed.
+      noDefaultPlugins: true,
+      plugins: [() => ({ onAllRunsComplete: (details) => void (result = details) }), fc.interruptAfterTimeLimit(SEARCH_LIMIT_MS)],
+    },
   );
+  if (!result) throw new Error(`${name}: fast-check finished without reporting its run`);
   if (!result.failed) {
     if (result.numRuns < numRuns) console.log(`[gesture-kit] ${name}: time ran out after ${result.numRuns} of ${numRuns} paths`);
     return;

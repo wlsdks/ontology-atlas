@@ -10,11 +10,11 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use map_layout::{layout_flat_graph_unless_stopped, FlatLayout};
+use map_layout::{FlatLayout, layout_flat_graph_unless_stopped};
 
 mod golden_input;
 
-use golden_input::{read_case, Case};
+use golden_input::{Case, read_case};
 
 /// The layout pool's largest size.
 const POOL_THREADS: usize = 6;

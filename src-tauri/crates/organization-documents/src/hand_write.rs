@@ -595,7 +595,7 @@ pub fn new_relation(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when,
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
@@ -686,7 +686,7 @@ fn claim_with_note(
     folder: &FolderRead,
     read: &ReadDocument,
     log: Option<&str>,
-    note: ClaimNote<'_>,
+    note: &ClaimNote<'_>,
     fields: &[(&str, String)],
     today: &Day,
 ) -> Result<HandWrite, HandRefusal> {
@@ -835,7 +835,7 @@ pub fn new_reading(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when,
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
@@ -953,7 +953,7 @@ pub fn new_target(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when: today.as_str(),
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
@@ -1018,7 +1018,7 @@ fn append_claim(
             match value_only {
                 "" => edited.insert_str(range.end, &claim_text("  - ", 4)),
                 "[]" => {
-                    let rest = value.split_once("[]").map(|(_, rest)| rest).unwrap_or("");
+                    let rest = value.split_once("[]").map_or("", |(_, rest)| rest);
                     let new_line = format!("claims:{rest}{ending}");
                     edited.replace_range(range.clone(), &new_line);
                     edited.insert_str(range.start + new_line.len(), &claim_text("  - ", 4));

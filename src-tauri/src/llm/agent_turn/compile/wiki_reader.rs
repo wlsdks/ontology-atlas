@@ -136,8 +136,8 @@ pub(super) struct WikiReader {
 }
 
 impl WikiReader {
-    pub(super) fn new<'a>(slugs: impl Iterator<Item = &'a str>) -> WikiReader {
-        WikiReader {
+    pub(super) fn new<'a>(slugs: impl Iterator<Item = &'a str>) -> Self {
+        Self {
             listed: slugs.filter_map(page_address).map(str::to_string).collect(),
             reads: Vec::new(),
             revocations: Vec::new(),
@@ -281,17 +281,14 @@ impl WikiReader {
                 ("nextCursor", Json::Null),
             ]
         };
-        let page = match world.page(slug) {
-            Ok(page) => page,
-            Err(_) => {
-                let message = format!("Could not read {path} on this turn");
-                self.invalidate(slug, "wiki-unreadable", format!("{message}."));
-                return target.refuse(Refusal {
-                    reason: "unreadable",
-                    summary: &message,
-                    extra: nowhere(known_exists.map_or(Json::Null, Json::Bool)),
-                });
-            }
+        let Ok(page) = world.page(slug) else {
+            let message = format!("Could not read {path} on this turn");
+            self.invalidate(slug, "wiki-unreadable", format!("{message}."));
+            return target.refuse(Refusal {
+                reason: "unreadable",
+                summary: &message,
+                extra: nowhere(known_exists.map_or(Json::Null, Json::Bool)),
+            });
         };
         let Some(page) = page else {
             if known_exists == Some(true) {

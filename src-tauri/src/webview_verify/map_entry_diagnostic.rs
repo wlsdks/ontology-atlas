@@ -21,27 +21,27 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const CALLBACK_DEADLINE: Duration = Duration::from_millis(350);
 const REPORT_BYTE_CAP: usize = 220_000;
 
-fn enabled_value(value: Option<std::ffi::OsString>) -> bool {
-    value.as_deref() == Some(std::ffi::OsStr::new("1"))
+fn enabled_value(value: Option<&std::ffi::OsStr>) -> bool {
+    value == Some(std::ffi::OsStr::new("1"))
 }
 
 #[cfg(any(target_os = "macos", test))]
 fn default_pacing_value(
-    diagnostic: Option<std::ffi::OsString>,
-    default_pacing: Option<std::ffi::OsString>,
+    diagnostic: Option<&std::ffi::OsStr>,
+    default_pacing: Option<&std::ffi::OsStr>,
 ) -> bool {
     enabled_value(diagnostic) && enabled_value(default_pacing)
 }
 
 pub(crate) fn enabled_from_env() -> bool {
-    enabled_value(std::env::var_os(ENABLE_ENV))
+    enabled_value(std::env::var_os(ENABLE_ENV).as_deref())
 }
 
 #[cfg(target_os = "macos")]
 pub(crate) fn default_pacing_from_env() -> bool {
     default_pacing_value(
-        std::env::var_os(ENABLE_ENV),
-        std::env::var_os(DEFAULT_PACING_ENV),
+        std::env::var_os(ENABLE_ENV).as_deref(),
+        std::env::var_os(DEFAULT_PACING_ENV).as_deref(),
     )
 }
 
@@ -57,7 +57,7 @@ fn pacing_label(default_pacing: bool) -> &'static str {
 #[cfg(target_os = "macos")]
 pub(crate) fn write_pacing_metadata(default_pacing: bool) {
     if enabled_from_env() {
-        super::write_verify_line(format!("{PREFIX} pacing={}", pacing_label(default_pacing)));
+        super::write_verify_line(&format!("{PREFIX} pacing={}", pacing_label(default_pacing)));
     }
 }
 
@@ -92,12 +92,11 @@ fn inspect_payload(payload: &str, state: &mut CollectorState) -> PayloadOutcome 
     if payload.len() > REPORT_BYTE_CAP {
         return PayloadOutcome::OverBudget(payload.len());
     }
-    let value: Value = match serde_json::from_str(payload) {
-        Ok(value) => value,
-        Err(_) => {
-            state.parse_errors += 1;
-            return PayloadOutcome::Continue;
-        }
+    let value: Value = if let Ok(value) = serde_json::from_str(payload) {
+        value
+    } else {
+        state.parse_errors += 1;
+        return PayloadOutcome::Continue;
     };
     match value.get("collectorStatus").and_then(Value::as_str) {
         Some("observer_absent") => {
@@ -188,17 +187,14 @@ fn terminal_line(trusted_origin_seen: bool, state: &CollectorState) -> String {
     }
 }
 
-fn collect<R: Runtime>(webview: Webview<R>) {
+fn collect<R: Runtime>(webview: &Webview<R>) {
     let started = Instant::now();
     let mut state = CollectorState::default();
     let mut ready = false;
     let mut trusted_origin_seen = false;
 
     while started.elapsed() < COLLECTOR_DEADLINE {
-        let trusted = webview
-            .url()
-            .map(|url| trusted_local_url(&url))
-            .unwrap_or(false);
+        let trusted = webview.url().is_ok_and(|url| trusted_local_url(&url));
         if !trusted {
             std::thread::sleep(POLL_INTERVAL);
             continue;
@@ -214,60 +210,57 @@ fn collect<R: Runtime>(webview: Webview<R>) {
         {
             state.callback_failures += 1;
             state.callbacks += 1;
-        } else {
-            match receiver.recv_timeout(CALLBACK_DEADLINE) {
-                Ok(payload) => match inspect_payload(&payload, &mut state) {
-                    PayloadOutcome::Continue => {
-                        if state.observer_seen && !ready {
-                            super::write_verify_line(format!(
-                                "{PREFIX} {}",
-                                json!({
-                                    "collectorStatus": "ready",
-                                    "webview": MAIN_WEBVIEW_LABEL,
-                                    "origin": "tauri://localhost",
-                                    "documentId": state.document_id,
-                                    "installedAt": state.installed_at,
-                                })
-                            ));
-                            ready = true;
-                        }
-                    }
-                    PayloadOutcome::Complete(payload) => {
-                        if !ready {
-                            super::write_verify_line(format!(
-                                "{PREFIX} {}",
-                                json!({
-                                    "collectorStatus": "ready",
-                                    "webview": MAIN_WEBVIEW_LABEL,
-                                    "origin": "tauri://localhost",
-                                    "documentId": state.document_id,
-                                    "installedAt": state.installed_at,
-                                })
-                            ));
-                        }
-                        super::write_verify_line(format!("{PREFIX} {payload}"));
-                        return;
-                    }
-                    PayloadOutcome::OverBudget(bytes) => {
-                        super::write_verify_line(format!(
+        } else if let Ok(payload) = receiver.recv_timeout(CALLBACK_DEADLINE) {
+            match inspect_payload(&payload, &mut state) {
+                PayloadOutcome::Continue => {
+                    if state.observer_seen && !ready {
+                        super::write_verify_line(&format!(
                             "{PREFIX} {}",
-                            json!({ "collectorStatus": "over_budget_report", "encodedBytes": bytes, "cap": REPORT_BYTE_CAP })
+                            json!({
+                                "collectorStatus": "ready",
+                                "webview": MAIN_WEBVIEW_LABEL,
+                                "origin": "tauri://localhost",
+                                "documentId": state.document_id,
+                                "installedAt": state.installed_at,
+                            })
                         ));
-                        return;
+                        ready = true;
                     }
-                },
-                Err(_) => {
-                    state.callback_failures += 1;
-                    state.callbacks += 1;
+                }
+                PayloadOutcome::Complete(payload) => {
+                    if !ready {
+                        super::write_verify_line(&format!(
+                            "{PREFIX} {}",
+                            json!({
+                                "collectorStatus": "ready",
+                                "webview": MAIN_WEBVIEW_LABEL,
+                                "origin": "tauri://localhost",
+                                "documentId": state.document_id,
+                                "installedAt": state.installed_at,
+                            })
+                        ));
+                    }
+                    super::write_verify_line(&format!("{PREFIX} {payload}"));
+                    return;
+                }
+                PayloadOutcome::OverBudget(bytes) => {
+                    super::write_verify_line(&format!(
+                        "{PREFIX} {}",
+                        json!({ "collectorStatus": "over_budget_report", "encodedBytes": bytes, "cap": REPORT_BYTE_CAP })
+                    ));
+                    return;
                 }
             }
+        } else {
+            state.callback_failures += 1;
+            state.callbacks += 1;
         }
         if let Some(remaining) = POLL_INTERVAL.checked_sub(poll_started.elapsed()) {
             std::thread::sleep(remaining);
         }
     }
 
-    super::write_verify_line(terminal_line(trusted_origin_seen, &state));
+    super::write_verify_line(&terminal_line(trusted_origin_seen, &state));
 }
 
 pub(crate) fn init<R: Runtime>() -> TauriPlugin<R> {
@@ -277,7 +270,7 @@ pub(crate) fn init<R: Runtime>() -> TauriPlugin<R> {
             if webview.label() != MAIN_WEBVIEW_LABEL {
                 return;
             }
-            tauri::async_runtime::spawn_blocking(move || collect(webview));
+            tauri::async_runtime::spawn_blocking(move || collect(&webview));
         })
         .build()
 }
@@ -298,11 +291,11 @@ mod tests {
             Some("1 "),
         ] {
             assert!(
-                !enabled_value(value.map(Into::into)),
+                !enabled_value(value.map(std::ffi::OsStr::new)),
                 "unexpectedly enabled by {value:?}"
             );
         }
-        assert!(enabled_value(Some("1".into())));
+        assert!(enabled_value(Some(std::ffi::OsStr::new("1"))));
     }
 
     #[test]
@@ -317,17 +310,20 @@ mod tests {
         ];
         for primary in false_values {
             assert!(!default_pacing_value(
-                primary.map(Into::into),
-                Some("1".into())
+                primary.map(std::ffi::OsStr::new),
+                Some(std::ffi::OsStr::new("1"))
             ));
         }
         for secondary in false_values {
             assert!(!default_pacing_value(
-                Some("1".into()),
-                secondary.map(Into::into)
+                Some(std::ffi::OsStr::new("1")),
+                secondary.map(std::ffi::OsStr::new)
             ));
         }
-        assert!(default_pacing_value(Some("1".into()), Some("1".into())));
+        assert!(default_pacing_value(
+            Some(std::ffi::OsStr::new("1")),
+            Some(std::ffi::OsStr::new("1"))
+        ));
     }
 
     #[test]

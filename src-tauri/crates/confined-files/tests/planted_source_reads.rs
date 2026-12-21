@@ -91,7 +91,7 @@ fn an_authored_source_root_link_is_captured_as_a_link_and_refused_on_every_read(
         assert!(
             matches!(
                 refused,
-                Err(SourceReadError::Refused(_)) | Err(SourceReadError::Absent)
+                Err(SourceReadError::Refused(_) | SourceReadError::Absent)
             ),
             "{path}: {refused:?}"
         );

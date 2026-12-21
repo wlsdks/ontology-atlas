@@ -16,9 +16,7 @@ const TODAY: &str = "2026-12-20";
 
 fn fixture_folder() -> FolderRead {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/measures-folder");
-    VaultRoot::open(&folder_path)
-        .map(|root| read_folder(&root))
-        .unwrap_or_default()
+    VaultRoot::open(&folder_path).map_or_default(|root| read_folder(&root))
 }
 
 fn answer() -> serde_json::Value {

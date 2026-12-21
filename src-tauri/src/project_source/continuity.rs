@@ -2,6 +2,10 @@
 //! of every visible file, so a transition archive can prove the code did not move between two
 //! reads. It is a different question from the receipt's fingerprint (`project-source` crate), which
 //! hashes only changed files, and keeps its own bounds.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use super::{ProjectSourceInspection, run_source_git, source_digest};
 use crate::git;
@@ -209,7 +213,7 @@ fn git_continuity_observation(
             let relative = status_path(row).unwrap_or_default();
             !continuity_excluded(&relative, target, archive_prefix)
         })
-        .map(|row| row.to_vec())
+        .map(<[u8]>::to_vec)
         .collect();
     visible_status.sort();
 

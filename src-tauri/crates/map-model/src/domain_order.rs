@@ -273,7 +273,9 @@ fn degree_orthonormalise(y: &mut [f64], against: Option<&[f64]>, degree: &[f64],
         mean += degree * value;
     }
     mean /= total;
-    y.iter_mut().for_each(|value| *value -= mean);
+    for value in y.iter_mut() {
+        *value -= mean;
+    }
     if let Some(against) = against {
         let mut dot = 0.0;
         for ((value, other), degree) in y.iter().zip(against).zip(degree) {
@@ -291,7 +293,9 @@ fn degree_orthonormalise(y: &mut [f64], against: Option<&[f64]>, degree: &[f64],
     if norm == 0.0 {
         norm = 1.0;
     }
-    y.iter_mut().for_each(|value| *value /= norm);
+    for value in y.iter_mut() {
+        *value /= norm;
+    }
 }
 
 /// Orders domains by angle in the plane of the lazy random walk's two leading non-constant
@@ -328,7 +332,7 @@ fn spectral_start(adjacency: &Adjacency, chain: &[usize]) -> (Vec<usize>, u64) {
                     reach += weight * x[to];
                 }
                 y[domain] = if degree[domain] > 0.0 {
-                    0.5 * (x[domain] + reach / degree[domain])
+                    f64::midpoint(x[domain], reach / degree[domain])
                 } else {
                     x[domain]
                 };
@@ -381,14 +385,13 @@ fn greedy_chain(adjacency: &Adjacency, first: usize) -> Vec<usize> {
                 best = Some((to, weight));
             }
         }
-        tail = match best {
-            Some((to, _)) => to,
-            None => {
-                while placed[lowest_free] {
-                    lowest_free += 1;
-                }
-                lowest_free
+        tail = if let Some((to, _)) = best {
+            to
+        } else {
+            while placed[lowest_free] {
+                lowest_free += 1;
             }
+            lowest_free
         };
         placed[tail] = true;
         order.push(tail);

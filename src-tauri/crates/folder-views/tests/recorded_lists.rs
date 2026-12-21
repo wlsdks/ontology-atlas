@@ -52,6 +52,10 @@ fn positions(list: &[Option<u32>]) -> Vec<i64> {
     list.iter().copied().map(or_none).collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
     let held = input.graph("en");
     let census = map_census(&held);
@@ -106,7 +110,7 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
         recorded
             .iter()
             .find(of_project)
-            .map_or(json!([0, 0, 0]), |row| json!([row[3], row[2], row[1]]))
+            .map_or_else(|| json!([0, 0, 0]), |row| json!([row[3], row[2], row[1]]))
     };
 
     let index = IndexTree::new(&held, name_order("en"));

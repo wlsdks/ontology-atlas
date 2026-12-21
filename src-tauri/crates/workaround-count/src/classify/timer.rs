@@ -226,7 +226,7 @@ impl<'t> Reader<'_, 't, '_> {
         if let Some((_, uses)) = helper
             && !uses.is_empty()
         {
-            return self.at_uses(call, &uses, callback, shape);
+            return self.at_uses(call, &uses, callback, shape.as_ref());
         }
         match (shape, callback) {
             (Some(shape), _) => Verdict::Counted {
@@ -244,7 +244,7 @@ impl<'t> Reader<'_, 't, '_> {
         call: Node<'t>,
         uses: &[Node<'t>],
         callback: Callback<'t>,
-        shape: Option<ShapeId>,
+        shape: Option<&ShapeId>,
     ) -> Verdict {
         let mut at = Vec::new();
         let mut first = None;
@@ -259,7 +259,7 @@ impl<'t> Reader<'_, 't, '_> {
                         }
                         _ => None,
                     }),
-                _ => shape.clone(),
+                _ => shape.cloned(),
             });
             if let Some(used_shape) = used_shape {
                 at.push(end_line(*used));
@@ -316,9 +316,7 @@ impl<'t> Reader<'_, 't, '_> {
             Callback::Function(function) => Some(function),
             _ => None,
         };
-        let reached = function
-            .map(|function| reach(function, self.scope))
-            .unwrap_or_default();
+        let reached = function.map_or_default(|function| reach(function, self.scope));
         let defers = |node: Node| self.defers(node);
         let frame = |node: Node| self.waits_frame(node);
         let setter_prefix = self.setter_prefix();
@@ -396,9 +394,7 @@ impl<'t> Reader<'_, 't, '_> {
 
     fn resolve(&self, argument: Node<'t>, helper: Option<Node<'t>>) -> Callback<'t> {
         let argument = unwrap_expression(argument);
-        let parameters = helper
-            .map(|helper| parameter_names(helper, self.scope.source))
-            .unwrap_or_default();
+        let parameters = helper.map_or_default(|helper| parameter_names(helper, self.scope.source));
         let parameter = |name: &str| parameters.iter().position(|parameter| *parameter == name);
         // A written function that only runs the helper's parameter defers the parameter.
         let runs_parameter = |function: Node| {

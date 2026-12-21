@@ -60,16 +60,16 @@ pub enum Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Refusal::WrongCount { expected, got } => {
+            Self::WrongCount { expected, got } => {
                 write!(f, "{got} vectors for {expected} passages")
             }
-            Refusal::WrongDimension {
+            Self::WrongDimension {
                 index,
                 expected,
                 got,
             } => write!(f, "vector {index} has {got} dimensions, not {expected}"),
-            Refusal::NotFinite { index } => write!(f, "vector {index} is not finite"),
-            Refusal::Zero { index } => write!(f, "vector {index} is zero"),
+            Self::NotFinite { index } => write!(f, "vector {index} is not finite"),
+            Self::Zero { index } => write!(f, "vector {index} is zero"),
         }
     }
 }

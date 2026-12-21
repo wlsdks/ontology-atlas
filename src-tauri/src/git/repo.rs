@@ -54,8 +54,10 @@ pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
             .strip_prefix(
                 confined_files::real_path(repo_root).unwrap_or_else(|_| repo_root.to_path_buf()),
             )
-            .map(|below| below.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| ".".into()),
+            .map_or_else(
+                |_| ".".into(),
+                |below| below.to_string_lossy().replace('\\', "/"),
+            ),
         Err(FolderPlacementError::Outside { .. }) => ".".into(),
     }
 }
@@ -140,8 +142,7 @@ pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
         run_git(repo_root, &["rev-parse", "--git-path", name])
             .ok()
             .filter(|out| out.success)
-            .map(|out| repo_root.join(out.stdout.trim()).exists())
-            .unwrap_or(false)
+            .is_some_and(|out| repo_root.join(out.stdout.trim()).exists())
     };
     if marker("rebase-merge") || marker("rebase-apply") {
         Some("rebase")
@@ -153,9 +154,7 @@ pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
 }
 
 pub(super) fn is_head_detached(repo_root: &Path) -> bool {
-    run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])
-        .map(|out| !out.success)
-        .unwrap_or(false)
+    run_git(repo_root, &["symbolic-ref", "-q", "HEAD"]).is_ok_and(|out| !out.success)
 }
 
 pub(super) fn get_head_short_hash(repo_root: &Path) -> Option<String> {

@@ -63,13 +63,12 @@ pub(super) fn copy_source_into(
             Err(error) => return Err(write_failure(error.kind())),
         };
         let mut written = None;
-        return match source.copy_into(&mut file, &mut written) {
-            Ok((hash, length)) => Ok(Some((hash, length, name))),
-            Err(_) => {
-                drop(file);
-                let _ = fs::remove_file(&target);
-                Err(source.failure(written))
-            }
+        return if let Ok((hash, length)) = source.copy_into(&mut file, &mut written) {
+            Ok(Some((hash, length, name)))
+        } else {
+            drop(file);
+            let _ = fs::remove_file(&target);
+            Err(source.failure(written))
         };
     }
     Ok(None)
@@ -213,8 +212,7 @@ pub(super) fn place_source_at(
             let mut source = Watched::new(source);
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|since| since.as_nanos())
-                .unwrap_or_default();
+                .map_or_default(|since| since.as_nanos());
             let temporary = folder.join(format!(".atlas-copy-{}-{nonce}.tmp", std::process::id()));
             let mut copied = None;
             let written = (|| -> std::io::Result<(String, u64)> {
@@ -232,7 +230,7 @@ pub(super) fn place_source_at(
                 Ok((hash, length)) => Ok((Placed::Replaced, hash, length)),
                 Err(error) => {
                     let _ = fs::remove_file(&temporary);
-                    Err(source.failure(copied.or(Some(error.kind()))))
+                    Err(source.failure(copied.or_else(|| Some(error.kind()))))
                 }
             }
         }

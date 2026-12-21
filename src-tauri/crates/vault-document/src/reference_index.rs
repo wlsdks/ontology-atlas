@@ -90,6 +90,10 @@ fn add<'a, T: Copy>(map: &mut HashMap<Cow<'a, str>, SlugList<T>>, name: Cow<'a, 
     }
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// The documents of a vault by every name a reference may give them. `T` is what a name
 /// resolves to: a slug, or a node of a compiled graph, which owns its names.
 #[derive(Debug)]

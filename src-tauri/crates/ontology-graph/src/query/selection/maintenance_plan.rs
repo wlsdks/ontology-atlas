@@ -105,7 +105,7 @@ struct GapRow<'a> {
     node: NodeSummary<'a>,
 }
 
-fn review<'a>(row: GapRow<'a>) -> Step<'a> {
+fn review(row: GapRow<'_>) -> Step<'_> {
     Step {
         phase: "review",
         kind: row.kind,
@@ -292,9 +292,7 @@ fn filter_of(
 }
 
 fn sorted(set: Option<&HashSet<String>>) -> Vec<&str> {
-    let mut names: Vec<&str> = set
-        .map(|set| set.iter().map(String::as_str).collect())
-        .unwrap_or_default();
+    let mut names: Vec<&str> = set.map_or_default(|set| set.iter().map(String::as_str).collect());
     names.sort_unstable();
     names
 }
@@ -486,6 +484,10 @@ fn stale_summary_steps<'a>(
 /// How many candidates each generator scans when the plan is narrowed to touched nodes.
 const TOUCHED_SCAN_LIMIT: usize = 500;
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn maintenance_plan<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

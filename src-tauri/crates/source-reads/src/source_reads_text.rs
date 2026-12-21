@@ -279,7 +279,7 @@ pub fn render_source_reads(root_path: &str, evidence: &SourceEvidence) -> String
 /// The rows with the trailing ones marked not returned until the text fits the survey's response
 /// bound. Run it before the reads are recorded, so a row the agent never sees is never counted as
 /// read; at most 16 rows, so at most 17 renders.
-pub fn fit_source_reads(root_path: &str, evidence: SourceEvidence) -> SourceEvidence {
+pub fn fit_source_reads(root_path: &str, evidence: &SourceEvidence) -> SourceEvidence {
     let unreturned = |row: &SourceRow| SourceRow::Omitted {
         asked: row.asked(),
         reason: RefusalReason::ResponseBudget,

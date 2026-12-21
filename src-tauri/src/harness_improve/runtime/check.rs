@@ -231,14 +231,14 @@ impl Gate {
         *self
             .trigger
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn promote_to_now(&self) {
         *self
             .trigger
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Trigger::Now;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Trigger::Now;
     }
 
     fn enabled(&self) -> bool {
@@ -417,6 +417,10 @@ fn lead8(team: &str) -> Option<String> {
         .map(str::to_ascii_lowercase)
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// Where a session's files go: whether they are this repository's, and for an agent-teams
 /// teammate, the lead it works for. `Some(None)` is a teammate whose lead is not named.
 #[derive(Debug, Clone)]
@@ -475,6 +479,10 @@ impl<'a> Boundary<'a> {
         self.place(found).inside
     }
 
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is not asked or not read, the inner None is asked and empty"
+    )]
     /// A teammate's file, or a subagent run inside one: `Some` with the lead's short session id
     /// when its team names one.
     fn teammate(&mut self, found: &FoundFile) -> Option<Option<String>> {
@@ -494,6 +502,10 @@ pub(crate) struct FolderIndex {
     pub(crate) written: u64,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` hands over a reference"
+)]
 fn is_zero(count: &u64) -> bool {
     *count == 0
 }
@@ -569,6 +581,10 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
     ended
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Reads the repository's changed session files and its memory folder; writes nothing.
 fn read(
     runtime: &Runtime,
@@ -672,7 +688,7 @@ fn read(
             }
             match result {
                 Ok(mut row) => {
-                    row.id_hash = id.clone();
+                    row.id_hash.clone_from(id);
                     row.subagent = file.subagent;
                     row.teammate = file.teammate;
                     row.size = file.size;
@@ -763,6 +779,10 @@ fn measured_now(row: &SessionRow) -> bool {
 /// The locale a hold is measured in: the English line, the shortest the catalogue writes.
 const HOLD_LOCALE: &str = "en";
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Merges a check's read into the store under the lock: the ledger's rows and checks, the check's
 /// own state fields and the rebuilt findings. Keeps, choices and dismissals stay as the commands
 /// left them. Checks switched off meanwhile keep nothing.

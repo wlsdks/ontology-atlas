@@ -41,6 +41,8 @@ pub fn module_of(
     source_folders: &[String],
     workspace_packages: &[WorkspacePackage],
 ) -> Option<String> {
+    const ELEMENT_BUCKETS: [&str; 3] = ["entities", "widgets", "views"];
+
     let parts: Vec<&str> = file_path.split(['/', '\\']).collect();
     let last = *parts.last()?;
     let extension = extname(last);
@@ -101,7 +103,6 @@ pub fn module_of(
     if let (true, Some(third)) = (next == "features", named_third) {
         return Some(format!("capabilities/{}", ontology_source_name(third)));
     }
-    const ELEMENT_BUCKETS: [&str; 3] = ["entities", "widgets", "views"];
     if let (true, Some(third)) = (ELEMENT_BUCKETS.contains(&next), named_third) {
         let name = ontology_source_name(third);
         let collides = ELEMENT_BUCKETS

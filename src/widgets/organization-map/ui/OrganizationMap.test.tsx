@@ -37,6 +37,8 @@ describe('a drag on the organization map', () => {
     window.history.replaceState(null, '', '/?e2e=1');
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON: () => ({}) });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    // Pointers 2 and 3 stand for a pen or a finger; jsdom knows only its mouse and refuses to capture them.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
   });
   afterEach(() => {
     vi.restoreAllMocks();

@@ -12,8 +12,8 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};
-use map_layout::hex::{lay_out_board, Lattice};
-use map_layout::wire::{answer_hex, HexSettings};
+use map_layout::hex::{Lattice, lay_out_board};
+use map_layout::wire::{HexSettings, answer_hex};
 
 struct Generated {
     ids: Vec<String>,

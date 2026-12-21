@@ -365,7 +365,7 @@ fn patch_reports_binary_and_bounds_large_text() {
 #[test]
 fn parser_caps_commits_and_never_returns_a_truncated_record_as_complete() {
     let mut bytes = Vec::new();
-    for index in 0..COMMIT_LIMIT + 1 {
+    for index in 0..=COMMIT_LIMIT {
         bytes.extend_from_slice(
             format!(
                 "{:040x}\0\0{START}\0subject {index}\0\n:100644 100644 {} {} M\0file.ts\0",
@@ -386,7 +386,7 @@ fn parser_caps_commits_and_never_returns_a_truncated_record_as_complete() {
 #[test]
 fn a_full_candidate_window_is_partial_even_when_boundary_timestamps_are_filtered_out() {
     let mut bytes = Vec::new();
-    for index in 0..COMMIT_LIMIT + 1 {
+    for index in 0..=COMMIT_LIMIT {
         bytes.extend_from_slice(
             format!("{:040x}\0\0{}\0boundary\0", index + 1, START - 1).as_bytes(),
         );
@@ -564,7 +564,7 @@ fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
     );
     let forged = git_change_briefing_patch(
         f.source.to_string_lossy().into(),
-        "".into(),
+        String::new(),
         result.head,
         result.base,
         result.tip.unwrap(),

@@ -59,9 +59,7 @@ impl Vault {
 
     fn call(&self, tool: &str, arguments: &Value, fault: Option<&str>) -> Answered {
         let root = self.root.to_string_lossy();
-        let planted = fault
-            .map(|fault| format!("{fault}:{root}"))
-            .unwrap_or_default();
+        let planted = fault.map_or_default(|fault| format!("{fault}:{root}"));
         let mut environment = vec![("OATLAS_VAULT", root.as_ref())];
         if !planted.is_empty() {
             environment.push(("ATLAS_TEST_FAULT", planted.as_str()));

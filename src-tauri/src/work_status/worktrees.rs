@@ -132,7 +132,7 @@ pub(crate) fn parse_porcelain(text: &str) -> Vec<PorcelainEntry> {
                         .strip_prefix("refs/heads/")
                         .unwrap_or(value)
                         .to_string(),
-                )
+                );
             }
             "bare" => entry.bare = true,
             "locked" => entry.locked = Some(value.to_string()),
@@ -164,9 +164,8 @@ pub(crate) fn standing_of(
         None => Standing::Unknown,
         Some(0) => match evidence.on_first_parent {
             None => Standing::Unknown,
-            Some(true) => Standing::NoCommits,
             Some(false) if evidence.moved_since_created => Standing::Merged,
-            Some(false) => Standing::NoCommits,
+            Some(true | false) => Standing::NoCommits,
         },
         Some(_) => Standing::Ahead,
     }
@@ -250,8 +249,7 @@ pub(super) fn read_repository(
 
 fn folder_name(root: &Path) -> String {
     root.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 /// The canonical path, or for a folder that is gone, its nearest existing ancestor's canonical
@@ -474,7 +472,7 @@ fn measure_head(root: &Path, row: &mut WorktreeRow, base: Option<&str>, base_hea
         let (time, author) = text
             .trim_end()
             .split_once('\0')
-            .unwrap_or((text.trim_end(), ""));
+            .unwrap_or_else(|| (text.trim_end(), ""));
         row.last_commit_at = time.parse().ok();
         row.last_commit_author = Some(author.chars().take(AUTHOR_MAX_CHARS).collect())
             .filter(|author: &String| !author.is_empty());

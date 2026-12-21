@@ -11,8 +11,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use vault_document::Document;
 use wiki_pages::{
-    judge_page_write as judge_write, wiki_page_path_of, ConceptRecord, PageFolder, PageNow,
-    PageWriteVerdict, ToolWrite,
+    ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite,
+    judge_page_write as judge_write, wiki_page_path_of,
 };
 
 /// The folder's raw source folder, which holds no document.
@@ -84,7 +84,7 @@ impl PageFolder for SentFolder<'_> {
 /// The app's verdict, or `null` where the app gives none. O(the page, and the folder's documents
 /// when the page names a concept).
 pub(super) fn judge_page_write(
-    asked: JudgePageWriteAsked,
+    asked: &JudgePageWriteAsked,
 ) -> Result<Option<PageWriteVerdict>, String> {
     let request = &asked.request;
     if request.tool_kind.as_deref() == Some("read") {
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn a_sent_folder_is_judged_as_the_app_judges_the_disk() {
         let page = "---\ntitle: A\ndescribes:\n  - capabilities/gone\n---\n";
-        let verdict = judge_page_write(asked(serde_json::json!({
+        let verdict = judge_page_write(&asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/wiki/a.md", "toolKind": "edit", "rawInput": { "content": page } },
             "files": { "capabilities/login.md": "---\nkind: capability\n---\n" },
             "sources": [],
@@ -135,11 +135,13 @@ mod tests {
         .unwrap()
         .unwrap();
         assert!(!verdict.ok);
-        assert!(verdict
-            .problems
-            .iter()
-            .any(|problem| problem.code == "describes-target-missing"));
-        let outside = judge_page_write(asked(serde_json::json!({
+        assert!(
+            verdict
+                .problems
+                .iter()
+                .any(|problem| problem.code == "describes-target-missing")
+        );
+        let outside = judge_page_write(&asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/notes/a.md", "toolKind": "edit", "rawInput": { "content": page } },
         })))
         .unwrap();

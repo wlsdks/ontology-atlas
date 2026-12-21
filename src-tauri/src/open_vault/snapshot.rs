@@ -57,14 +57,14 @@ pub(crate) mod typescript {
     impl From<NodeKindName> for NodeKind {
         fn from(kind: NodeKindName) -> Self {
             match kind {
-                NodeKindName::Project => NodeKind::Project,
-                NodeKindName::Domain => NodeKind::Domain,
-                NodeKindName::Capability => NodeKind::Capability,
-                NodeKindName::Element => NodeKind::Element,
-                NodeKindName::Document => NodeKind::Document,
-                NodeKindName::VaultReadme => NodeKind::VaultReadme,
-                NodeKindName::Other => NodeKind::Other,
-                NodeKindName::Unknown => NodeKind::Unknown,
+                NodeKindName::Project => Self::Project,
+                NodeKindName::Domain => Self::Domain,
+                NodeKindName::Capability => Self::Capability,
+                NodeKindName::Element => Self::Element,
+                NodeKindName::Document => Self::Document,
+                NodeKindName::VaultReadme => Self::VaultReadme,
+                NodeKindName::Other => Self::Other,
+                NodeKindName::Unknown => Self::Unknown,
             }
         }
     }

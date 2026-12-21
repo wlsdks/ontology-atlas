@@ -256,7 +256,11 @@ pub fn competency_depth_refusals(answered: &[&str], depth: &BuildDepth<'_>) -> V
         .as_ref()
         .filter(|roles| is_answered("impact") && !roles.unplaced.is_empty())
     {
-        let every: Vec<String> = roles.unplaced.iter().map(|role| role.label()).collect();
+        let every: Vec<String> = roles
+            .unplaced
+            .iter()
+            .map(super::role_placement::UnplacedRole::label)
+            .collect();
         reasons.push(format!(
             "- impact: {} implementation roles that two or more capabilities' reads pass through have no element, so \"what breaks if I change it\" has no node to start from: {}. Next call: {ROLE_REPAIR}. {}",
             roles.unplaced.len(),
@@ -389,10 +393,7 @@ pub fn finalize_gate(documents: &[LoadedDocument], depth: &BuildDepth<'_>) -> Ve
         });
     }
     if let (Some(project), Some(areas)) = (project_of(documents), depth.areas.as_ref()) {
-        let body = project
-            .body()
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default();
+        let body = project.body().map_or_default(std::borrow::Cow::into_owned);
         if line_gap(&body, areas).is_some() {
             blocks.push(FinalizeBlock::NotMappedLines {
                 row: "not-mapped-lines",

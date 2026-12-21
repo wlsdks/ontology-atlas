@@ -51,8 +51,7 @@ pub fn slice_folder(path: &str) -> String {
     let folders = parts.len().saturating_sub(1);
     let take = match parts.as_slice() {
         ["src", "shared", ..] if folders >= 4 => 4,
-        ["src", ..] if folders >= 3 => 3,
-        ["src-tauri", "crates", ..] if folders >= 3 => 3,
+        ["src", ..] | ["src-tauri", "crates", ..] if folders >= 3 => 3,
         _ => folders,
     };
     parts.get(..take).unwrap_or_default().join("/")

@@ -4,9 +4,9 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
-use crate::force_atlas2::{run_force_atlas2, Spring};
+use crate::force_atlas2::{Spring, run_force_atlas2};
 use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit};
-use crate::separate::{separate_unless_stopped, Body};
+use crate::separate::{Body, separate_unless_stopped};
 use crate::stop::Stop;
 use crate::{Bounds, CapabilityDependency, Item, LayoutTokens, Point};
 
@@ -123,6 +123,10 @@ pub(crate) fn spiral_seed(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) -> LocalCluster {
     let ClusterInput {
         domain_id,
@@ -149,7 +153,7 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         fixed: true,
     }];
     let title_w = title.max_x - title.min_x;
-    let title_mid_y = (title.min_y + title.max_y) / 2.0;
+    let title_mid_y = f64::midpoint(title.min_y, title.max_y);
     let title_r = (title_w / 4.0).max((title.max_y - title.min_y) / 2.0);
     bodies.push(Body {
         id: TITLE_LEFT.to_string(),
@@ -172,12 +176,11 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
             .centre
             .and_then(|centre| input.pinned.get(&item.id).map(|pin| (pin, centre)));
         any_pinned |= pin.is_some();
-        let (x, y) = match pin {
-            Some((pin, centre)) => (pin.x - centre.x, pin.y - centre.y),
-            None => {
-                let seed = spiral_seed(k, count, estimate, input.outward, &item.id, tokens);
-                (seed.x, seed.y)
-            }
+        let (x, y) = if let Some((pin, centre)) = pin {
+            (pin.x - centre.x, pin.y - centre.y)
+        } else {
+            let seed = spiral_seed(k, count, estimate, input.outward, &item.id, tokens);
+            (seed.x, seed.y)
         };
         bodies.push(Body {
             id: item.id.clone(),

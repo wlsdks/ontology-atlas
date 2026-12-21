@@ -12,14 +12,14 @@
 use map_layout::layout_flat_graph;
 use map_layout::wire::bytes::{Reader, Writer};
 use map_layout::wire::{
-    answer_flat, decode_reply, read_settings, seeded_answer, write_settings, FlatSettings, Outcome,
-    Reply, WireError, MAX_DOMAINS, MAX_ROUNDS,
+    FlatSettings, MAX_DOMAINS, MAX_ROUNDS, Outcome, Reply, WireError, answer_flat, decode_reply,
+    read_settings, seeded_answer, write_settings,
 };
 use map_layout::{DialModel, Domain};
 
 mod golden_input;
 
-use golden_input::{flat_request, read_case, Case, CASES};
+use golden_input::{CASES, Case, flat_request, read_case};
 
 fn never() -> bool {
     false

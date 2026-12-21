@@ -89,8 +89,7 @@ pub fn starter_example_findings(documents: &[LoadedDocument]) -> Vec<Finding> {
             let title = document
                 .frontmatter()
                 .get("title")
-                .map(|value| value.display_text())
-                .unwrap_or_default();
+                .map_or_default(vault_document::frontmatter::Value::display_text);
             let is_starter = is_starter_example(document.slug(), &kind, &title);
             Some(Candidate {
                 document,

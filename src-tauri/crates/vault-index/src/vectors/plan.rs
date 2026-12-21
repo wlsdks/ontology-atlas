@@ -27,7 +27,7 @@ const REFRESH_BATCH_FILES: usize = 256;
 /// Removed files forgotten, or vectors marked after a rule change, per transaction.
 pub(super) const FORGET_BATCH_FILES: usize = 1_024;
 /// A vector no listed file holds is kept this long, so a branch switch and back sends nothing.
-pub(super) const UNHELD_GRACE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+pub(super) const UNHELD_GRACE: Duration = Duration::from_hours(168);
 /// Vectors past their grace period deleted per transaction.
 const SWEEP_BATCH: i64 = 4_096;
 
@@ -157,7 +157,7 @@ fn plan_files(
                 removed: stamped.removed,
             }
         };
-        refresh(writer, root, stamped, progress)?;
+        refresh(writer, root, &stamped, progress)?;
         mark_after_rule_change(writer)?;
     }
     sweep_expired(writer, now_ms())?;
@@ -343,7 +343,7 @@ fn read_all(root: &Path, volume: &Volume, work: &[Work]) -> Vec<FileRead> {
 fn refresh(
     writer: &StoreWriter,
     root: &Path,
-    stamped: Stamped,
+    stamped: &Stamped,
     progress: &PrepareProgress,
 ) -> Result<()> {
     let now = now_ms();
@@ -461,42 +461,39 @@ fn write_read(
         } => (stamp, sha, read_at_ns, passages, over_cap),
     };
     let over_cap = i64::try_from(over_cap).unwrap_or(i64::MAX);
-    let id = match row_id {
-        Some(id) => {
-            remember_passages(tx, id, dropped)?;
-            tx.prepare_cached("DELETE FROM passages WHERE file_id = ?1")?
-                .execute([id])?;
-            tx.prepare_cached(
-                "UPDATE files SET mtime_ns = ?2, size = ?3, ctime_ns = ?4, read_at_ns = ?5,
-                        sha256 = ?6, over_cap = ?7 WHERE id = ?1",
-            )?
-            .execute(params![
-                id,
-                stamp.mtime_ns,
-                stamp.size,
-                stamp.ctime_ns,
-                read_at_ns,
-                sha.as_slice(),
-                over_cap
-            ])?;
-            id
-        }
-        None => {
-            tx.prepare_cached(
-                "INSERT INTO files(path, mtime_ns, size, ctime_ns, read_at_ns, sha256, over_cap)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            )?
-            .execute(params![
-                item.path,
-                stamp.mtime_ns,
-                stamp.size,
-                stamp.ctime_ns,
-                read_at_ns,
-                sha.as_slice(),
-                over_cap
-            ])?;
-            tx.last_insert_rowid()
-        }
+    let id = if let Some(id) = row_id {
+        remember_passages(tx, id, dropped)?;
+        tx.prepare_cached("DELETE FROM passages WHERE file_id = ?1")?
+            .execute([id])?;
+        tx.prepare_cached(
+            "UPDATE files SET mtime_ns = ?2, size = ?3, ctime_ns = ?4, read_at_ns = ?5,
+                    sha256 = ?6, over_cap = ?7 WHERE id = ?1",
+        )?
+        .execute(params![
+            id,
+            stamp.mtime_ns,
+            stamp.size,
+            stamp.ctime_ns,
+            read_at_ns,
+            sha.as_slice(),
+            over_cap
+        ])?;
+        id
+    } else {
+        tx.prepare_cached(
+            "INSERT INTO files(path, mtime_ns, size, ctime_ns, read_at_ns, sha256, over_cap)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        )?
+        .execute(params![
+            item.path,
+            stamp.mtime_ns,
+            stamp.size,
+            stamp.ctime_ns,
+            read_at_ns,
+            sha.as_slice(),
+            over_cap
+        ])?;
+        tx.last_insert_rowid()
     };
     let mut insert = tx.prepare_cached(
         "INSERT OR IGNORE INTO passages(file_id, sha256, chars) VALUES (?1, ?2, ?3)",

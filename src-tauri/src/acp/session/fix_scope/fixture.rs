@@ -61,7 +61,7 @@ impl FixFixture {
         std::fs::write(checkout.join("app.ts"), "export const a = 1;\n").unwrap();
         git(&checkout, &["add", "app.ts"]);
         git(&checkout, &["commit", "-q", "-m", "first"]);
-        let starts = FixStarts::default();
+        let starts = crate::workarounds::fix_worktree::FixStarts::default();
         let started = start_in(&starts, &fixes_root, &checkout, "folder:src", "focusLater")
             .expect("F1 starts the fix");
         let started_worktree = PathBuf::from(&started.worktree);
@@ -112,7 +112,7 @@ impl FixFixture {
         FixSession {
             fix_id: self.fix_id.clone(),
             fixes_root: self.fixes_root.clone(),
-            ended: Default::default(),
+            ended: std::sync::Arc::default(),
             folder: folder.to_path_buf(),
             agent: None,
         }

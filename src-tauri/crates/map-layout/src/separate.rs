@@ -77,6 +77,10 @@ fn neighbour_list(bodies: &[Body], gap: f64, reach: f64, stop: &Stop<'_>) -> Opt
     Some(NeighbourList { start, to })
 }
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "the names follow the notation of the formula the code computes"
+)]
 /// Pushes two bodies apart until they keep `gap`, a fixed one never moving; reports whether they
 /// overlapped.
 fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {
@@ -312,12 +316,12 @@ mod tests {
     #[test]
     fn a_neighbour_list_round_asks_once_a_body() {
         let count = 2_000;
-        let column: Vec<Body> = (0..count)
+        let mut column: Vec<Body> = (0..count)
             .map(|k| disc(&format!("b{k}"), 0.0, k as f64 * 3.0, false))
             .collect();
         let never = crate::stop::tests::After::new(usize::MAX);
         let asked = || never.ask();
-        separate_unless_stopped(&mut column.clone(), 0.1, 1, &Stop::new(&asked));
+        separate_unless_stopped(&mut column, 0.1, 1, &Stop::new(&asked));
         assert!(never.calls() >= 2 * count, "{} checks", never.calls());
     }
 

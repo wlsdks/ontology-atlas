@@ -51,14 +51,14 @@ pub fn strip_frontmatter_block(text: &str) -> &str {
 /// Removes every match `find(text, at)` reports, scanning from the left; a match is `(start, end)`
 /// with `start >= at`, and the text between matches is kept, or replaced by `with`.
 fn replace_matches(
-    text: Vec<char>,
+    text: &[char],
     mut find: impl FnMut(&[char], usize) -> Option<(usize, usize)>,
     mut with: impl FnMut(&[char], &mut Vec<char>),
 ) -> Vec<char> {
     let mut out = Vec::with_capacity(text.len());
     let mut at = 0;
     while at <= text.len() {
-        let Some((start, end)) = find(&text, at) else {
+        let Some((start, end)) = find(text, at) else {
             break;
         };
         out.extend_from_slice(text.get(at..start).unwrap_or_default());
@@ -246,10 +246,10 @@ fn underscore_emphasis(text: &[char], at: usize) -> Option<(usize, usize, usize,
 }
 
 /// `dropUnderscoreEmphasis`: `_word_` and `__two words__` lose their marks, `__init__` keeps them.
-fn drop_underscore_emphasis(text: Vec<char>) -> Vec<char> {
+fn drop_underscore_emphasis(text: &[char]) -> Vec<char> {
     let mut out = Vec::with_capacity(text.len());
     let mut at = 0;
-    while let Some((start, end, inner_start, inner_end)) = underscore_emphasis(&text, at) {
+    while let Some((start, end, inner_start, inner_end)) = underscore_emphasis(text, at) {
         out.extend_from_slice(text.get(at..start).unwrap_or_default());
         let inner = text.get(inner_start..inner_end).unwrap_or_default();
         let marks = inner_start - start;
@@ -265,7 +265,7 @@ fn drop_underscore_emphasis(text: Vec<char>) -> Vec<char> {
 }
 
 /// A code span keeps its inside as written; outside one, emphasis and quote marks go.
-fn drop_inline_marks(text: Vec<char>) -> Vec<char> {
+fn drop_inline_marks(text: &[char]) -> Vec<char> {
     let mut out = Vec::with_capacity(text.len());
     let mut plain = Vec::new();
     let mut at = 0;
@@ -274,7 +274,7 @@ fn drop_inline_marks(text: Vec<char>) -> Vec<char> {
             .drain(..)
             .filter(|c| !matches!(c, '*' | '`' | '>'))
             .collect();
-        out.extend(drop_underscore_emphasis(kept));
+        out.extend(drop_underscore_emphasis(&kept));
     };
     while at < text.len() {
         let span = (text.get(at) == Some(&'`'))
@@ -284,16 +284,13 @@ fn drop_inline_marks(text: Vec<char>) -> Vec<char> {
                     .filter(|&position| text.get(position) == Some(&'`'))
             })
             .flatten();
-        match span {
-            Some(close) => {
-                flush(&mut plain, &mut out);
-                out.extend_from_slice(text.get(at + 1..close).unwrap_or_default());
-                at = close + 1;
-            }
-            None => {
-                plain.extend(text.get(at).copied());
-                at += 1;
-            }
+        if let Some(close) = span {
+            flush(&mut plain, &mut out);
+            out.extend_from_slice(text.get(at + 1..close).unwrap_or_default());
+            at = close + 1;
+        } else {
+            plain.extend(text.get(at).copied());
+            at += 1;
         }
     }
     flush(&mut plain, &mut out);
@@ -314,7 +311,7 @@ fn single_spaces(text: Vec<char>) -> Vec<char> {
 }
 
 /// /(?:·\s*){2,}/g → '· '
-fn collapse_middots(text: Vec<char>) -> Vec<char> {
+fn collapse_middots(text: &[char]) -> Vec<char> {
     replace_matches(
         text,
         |text, at| {
@@ -343,10 +340,10 @@ fn is_blank_or_middot(character: char) -> bool {
 /// list marks, on one line, cut at a space before 320 UTF-16 units. O(n), but the table rule.
 pub(crate) fn build_excerpt(body: &str) -> String {
     let text: Vec<char> = body.chars().collect();
-    let text = replace_matches(text, fenced_block, drop_match);
-    let text = replace_matches(text, heading_line, drop_match);
+    let text = replace_matches(&text, fenced_block, drop_match);
+    let text = replace_matches(&text, heading_line, drop_match);
     let text = replace_matches(
-        text,
+        &text,
         |text, at| bracketed(text, at, true).map(|(start, end, _, _)| (start, end)),
         drop_match,
     );
@@ -361,11 +358,11 @@ pub(crate) fn build_excerpt(body: &str) -> String {
         out.extend_from_slice(text.get(at..).unwrap_or_default());
         out
     };
-    let text = replace_matches(text, table_separator, drop_match);
-    let text = replace_matches(text, table_pipe, |_, out| out.extend([' ', '·', ' ']));
-    let text = replace_matches(text, list_mark, drop_match);
-    let text = drop_inline_marks(text);
-    let text = collapse_middots(single_spaces(text));
+    let text = replace_matches(&text, table_separator, drop_match);
+    let text = replace_matches(&text, table_pipe, |_, out| out.extend([' ', '·', ' ']));
+    let text = replace_matches(&text, list_mark, drop_match);
+    let text = drop_inline_marks(&text);
+    let text = collapse_middots(&single_spaces(text));
     let stripped: String = text.into_iter().collect();
     let stripped = stripped.trim_matches(is_blank_or_middot);
     let stripped = answer_format::whitespace::trim(stripped);

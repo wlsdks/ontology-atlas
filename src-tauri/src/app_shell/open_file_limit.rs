@@ -8,9 +8,7 @@ use rustix::process::{Resource, Rlimit};
 /// one per folder on each watched root's path and crashes the app when it runs out, so the soft
 /// limit rises to the hard one, at most `OPEN_MAX`; a refusal leaves it as it was.
 pub(crate) fn raise_open_file_limit() {
-    let Some(limit) = open_file_limit() else {
-        return;
-    };
+    let limit = rustix::process::getrlimit(Resource::Nofile);
     let wanted = limit
         .maximum
         .map_or(OPEN_MAX, |maximum| maximum.min(OPEN_MAX));
@@ -27,14 +25,11 @@ pub(crate) fn raise_open_file_limit() {
     );
 }
 
-/// The soft limit on open files now; 0 when it cannot be read.
+/// The soft limit on open files now; `None` in `Rlimit` stands for no limit.
 pub(crate) fn soft_open_file_limit() -> u64 {
-    open_file_limit().map_or(0, |limit| limit.current.unwrap_or(libc::RLIM_INFINITY))
-}
-
-/// `None` stands for no limit in `Rlimit`.
-fn open_file_limit() -> Option<Rlimit> {
-    Some(rustix::process::getrlimit(Resource::Nofile))
+    rustix::process::getrlimit(Resource::Nofile)
+        .current
+        .unwrap_or(libc::RLIM_INFINITY)
 }
 
 #[cfg(test)]

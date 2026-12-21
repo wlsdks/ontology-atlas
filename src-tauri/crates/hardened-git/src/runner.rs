@@ -280,12 +280,8 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         std::thread::sleep(POLL_INTERVAL);
     };
     let until = Instant::now() + STREAM_CLOSE_GRACE;
-    let (stdout, stdout_over) = stdout_reader
-        .map(|reader| reader.finish(until))
-        .unwrap_or_default();
-    let (stderr, stderr_over) = stderr_reader
-        .map(|reader| reader.finish(until))
-        .unwrap_or_default();
+    let (stdout, stdout_over) = stdout_reader.map_or_default(|reader| reader.finish(until));
+    let (stderr, stderr_over) = stderr_reader.map_or_default(|reader| reader.finish(until));
     if stdout_over || stderr_over {
         return Err(GitRunError::OutputTooLarge);
     }
