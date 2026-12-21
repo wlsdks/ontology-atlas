@@ -202,6 +202,36 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     kept
 }
 
+/// What a request asked the server for, which decides what a lost answer means for the vault.
+#[derive(Debug, Clone, Copy)]
+enum Asked {
+    /// `initialize`: no change was asked for, so a server that does not answer did not start.
+    Start,
+    /// `tools/call`: the whole line went out, so the change may have been written.
+    Change,
+}
+
+/// How a request that went out was left without an answer.
+#[derive(Debug, Clone, Copy)]
+enum Lost {
+    Late,
+    Ended,
+    NoResult,
+}
+
+/// `tools-unavailable` says nothing was written, so only a start may answer it once the line
+/// went out; after a change, `tools-timed-out` and `tools-ended` leave the write unconfirmed.
+fn unanswered(asked: Asked, method: &str, lost: Lost) -> String {
+    match (asked, lost) {
+        (Asked::Start, Lost::Late) => coded("tools-unavailable", format!("{method} timed out")),
+        (Asked::Start, Lost::Ended) => coded("tools-unavailable", "the server ended"),
+        (Asked::Start, Lost::NoResult) => coded("tools-unavailable", "an answer without a result"),
+        (Asked::Change, Lost::Late) => coded("tools-timed-out", method),
+        (Asked::Change, Lost::Ended) => coded("tools-ended", "the server ended"),
+        (Asked::Change, Lost::NoResult) => coded("tools-ended", "an answer without a result"),
+    }
+}
+
 /// One running server for one conversation and one vault.
 pub(crate) struct ToolChild {
     vault: PathBuf,
@@ -262,6 +292,7 @@ impl ToolChild {
             next_id: 1,
         };
         started.request(
+            Asked::Start,
             "initialize",
             json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
             START_DEADLINE,
@@ -286,7 +317,13 @@ impl ToolChild {
             .map_err(|error| coded("tools-unavailable", error))
     }
 
-    fn request(&mut self, method: &str, params: Value, within: Duration) -> Result<Value, String> {
+    fn request(
+        &mut self,
+        asked: Asked,
+        method: &str,
+        params: Value,
+        within: Duration,
+    ) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
         self.send_line(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))?;
@@ -297,11 +334,9 @@ impl ToolChild {
                 .replies
                 .recv_timeout(left)
                 .map_err(|error| match error {
-                    RecvTimeoutError::Timeout => coded("tools-timed-out", method),
+                    RecvTimeoutError::Timeout => unanswered(asked, method, Lost::Late),
                     // The reading thread ended: the server closed its output, so no answer comes.
-                    RecvTimeoutError::Disconnected => {
-                        coded("tools-unavailable", "the server ended")
-                    }
+                    RecvTimeoutError::Disconnected => unanswered(asked, method, Lost::Ended),
                 })?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
@@ -312,12 +347,13 @@ impl ToolChild {
             return row
                 .get("result")
                 .cloned()
-                .ok_or_else(|| coded("tools-unavailable", "an answer without a result"));
+                .ok_or_else(|| unanswered(asked, method, Lost::NoResult));
         }
     }
 
     pub(crate) fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
         self.request(
+            Asked::Change,
             "tools/call",
             json!({"name": name, "arguments": arguments}),
             CALL_DEADLINE,

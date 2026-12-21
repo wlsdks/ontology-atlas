@@ -25,6 +25,8 @@ fn temp_dir(label: &str) -> crate::test_folder::TestFolder {
 pub(crate) const SCRIPTED_REPLIES: &str = "fake-mcp-replies.json";
 /// In a vault, one line per call the fake server received: `{ "name", "arguments" }`.
 pub(crate) const RECEIVED_CALLS: &str = "fake-mcp-calls.jsonl";
+/// In a vault, makes the fake server end on `initialize` without an answer.
+const ENDS_ON_START: &str = "fake-mcp-ends-on-start";
 
 /// This test binary, started again to run only `fake_mcp_server`: a stand-in for the bundled
 /// program on every platform, with no other program to build.
@@ -68,6 +70,9 @@ fn fake_mcp_server() {
             continue;
         };
         let result = match request.get("method").and_then(Value::as_str) {
+            Some("initialize") if vault_dir.join(ENDS_ON_START).exists() => {
+                std::process::exit(0);
+            }
             Some("initialize") => {
                 client = request
                     .pointer("/params/clientInfo/name")
@@ -80,6 +85,14 @@ fn fake_mcp_server() {
                 if request.pointer("/params/arguments/exit") == Some(&json!(true)) =>
             {
                 std::process::exit(0);
+            }
+            // Answers the id with neither a result nor an error.
+            Some("tools/call")
+                if request.pointer("/params/arguments/bare") == Some(&json!(true)) =>
+            {
+                writeln!(stdout, "\n{}", json!({"jsonrpc":"2.0","id":id})).unwrap();
+                stdout.flush().unwrap();
+                continue;
             }
             Some("tools/call")
                 if request.pointer("/params/arguments/refuse") == Some(&json!(true)) =>
@@ -598,7 +611,7 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
 }
 
 #[test]
-fn a_server_that_ends_mid_call_is_said_to_be_gone_not_to_be_slow() {
+fn a_server_that_ends_mid_call_leaves_the_change_unconfirmed_not_unwritten() {
     let vault = temp_dir("ends");
     let conversations = Conversations::default();
     let gone = conversations
@@ -611,8 +624,62 @@ fn a_server_that_ends_mid_call_is_said_to_be_gone_not_to_be_slow() {
             json!({"exit": true}),
         )
         .unwrap_err();
-    assert!(gone.starts_with("tools-unavailable"), "{gone}");
+    assert_eq!(gone, "tools-ended: the server ended");
     assert!(conversations.child_of("main", "c1").is_none());
+}
+
+#[test]
+fn an_answer_without_a_result_leaves_the_change_unconfirmed() {
+    let vault = temp_dir("bare");
+    let conversations = Conversations::default();
+    let bare = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"bare": true}),
+        )
+        .unwrap_err();
+    assert_eq!(bare, "tools-ended: an answer without a result");
+    assert!(conversations.child_of("main", "c1").is_none());
+}
+
+#[test]
+fn a_server_that_ends_before_it_starts_wrote_nothing() {
+    let vault = temp_dir("ends-on-start");
+    std::fs::write(vault.join(ENDS_ON_START), "").unwrap();
+    let conversations = Conversations::default();
+    let unstarted = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap_err();
+    assert_eq!(unstarted, "tools-unavailable: the server ended");
+    assert!(!vault.join(RECEIVED_CALLS).exists(), "no call reached it");
+}
+
+#[test]
+fn a_lost_answer_is_unconfirmed_only_once_a_change_went_out() {
+    // Deadlines of 30 and 120 s are too long to wait for here; each pair is read from the rule.
+    for lost in [Lost::Late, Lost::Ended, Lost::NoResult] {
+        let start = unanswered(Asked::Start, "initialize", lost);
+        assert!(start.starts_with("tools-unavailable: "), "{start}");
+    }
+    assert_eq!(
+        unanswered(Asked::Change, "tools/call", Lost::Late),
+        "tools-timed-out: tools/call"
+    );
+    for lost in [Lost::Ended, Lost::NoResult] {
+        let change = unanswered(Asked::Change, "tools/call", lost);
+        assert!(change.starts_with("tools-ended: "), "{change}");
+    }
 }
 
 #[test]
