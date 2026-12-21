@@ -744,21 +744,60 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
 }
 
 /// A folder taken off the app's folder list: its index, its agent undo store and the Harness
-/// Improve history of the repositories at it are deleted at once. The folder may be gone or no
-/// longer granted, so the path is not resolved through the grants; it only names which folders
-/// to delete, and each crate deletes nothing but its own.
+/// Improve history of the repositories at it are deleted at once. Each crate deletes nothing but
+/// its own, and only for a folder on the list (`ListedFolder`).
 #[tauri::command]
 pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
-    run_blocking(move || {
-        let root = PathBuf::from(&root_path);
-        if !root.is_absolute() {
-            return Err("vault-index-forget-needs-an-absolute-path".into());
+    run_blocking(move || forget_folder(&root_path)).await
+}
+
+fn forget_folder(root_path: &str) -> Result<(), String> {
+    let root = PathBuf::from(root_path);
+    if !root.is_absolute() {
+        return Err("vault-index-forget-needs-an-absolute-path".into());
+    }
+    match ListedFolder::of(&root) {
+        ListedFolder::Granted => {}
+        ListedFolder::GoneBeforeLaunch => {
+            crate::agent_undo::forget(&root);
+            return delete_indexes(Some(&root));
         }
-        crate::agent_undo::forget(&root);
-        crate::harness_improve::runtime::forget(&root);
-        delete_indexes(Some(&root))
-    })
-    .await
+        ListedFolder::No => return Ok(()),
+    }
+    crate::agent_undo::forget(&root);
+    crate::harness_improve::runtime::forget(&root);
+    delete_indexes(Some(&root))
+}
+
+/// Whether a name the page gives is a folder on the app's list. Every listed folder was granted
+/// when it was chosen and keeps that grant for the launch, taken off the list or deleted since
+/// included; a launch grants again only the recorded folders still there. So a name outside every
+/// grant is either a listed folder deleted before this launch, whose own records (index, undo
+/// store) Atlas made only while it was granted, or not listed at all. Neither reaches the Improve
+/// history, which is found by any repository inside or holding the name; the page is answered
+/// alike for both, so it learns nothing of the disk.
+enum ListedFolder {
+    Granted,
+    GoneBeforeLaunch,
+    No,
+}
+
+impl ListedFolder {
+    fn of(root: &Path) -> Self {
+        let spelled_plainly = !root
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir));
+        if spelled_plainly && super::grants::is_vault_granted(root) {
+            return Self::Granted;
+        }
+        match crate::verbatim::canonicalize(root) {
+            Ok(real) if super::grants::is_vault_granted(&real) => Self::Granted,
+            Err(error) if spelled_plainly && error.kind() == std::io::ErrorKind::NotFound => {
+                Self::GoneBeforeLaunch
+            }
+            _ => Self::No,
+        }
+    }
 }
 
 /// Settings' Delete: the open folder's index, or every folder's when none is open. It stays
@@ -976,6 +1015,48 @@ mod tests {
         assert_eq!(granted_root(&granted.to_string_lossy()).unwrap(), granted);
         assert!(granted_root(&other.to_string_lossy()).is_err());
         assert!(granted_root(&granted.join("../not-granted").to_string_lossy()).is_err());
+    }
+
+    /// Forgetting reaches only a folder on the app's list: one granted this launch, or one deleted
+    /// before it began (so not granted again). A folder that is there but was never granted keeps
+    /// what Atlas holds for it, and the answer is the same either way.
+    #[test]
+    fn forgetting_reaches_only_a_listed_folder() {
+        let indexed = |root: &Path| {
+            let walked = Ok(Walked {
+                files: vec![ListedFile {
+                    path: "a.md".into(),
+                    stamp: None,
+                }],
+                truncated: false,
+            });
+            run_pass_with(root, &entry(root), walked);
+            assert_eq!(status_of(Some(root), true).state, IndexState::Ready);
+        };
+        let granted = temp_vault("forget-granted");
+        let other = temp_vault("forget-other");
+        let gone = temp_vault("forget-gone");
+        for root in [&granted, &other, &gone] {
+            indexed(root);
+        }
+        std::fs::remove_dir_all(&*gone).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&granted));
+
+        assert_eq!(forget_folder(&other.to_string_lossy()), Ok(()));
+        assert_eq!(
+            status_of(Some(&other), true).state,
+            IndexState::Ready,
+            "a folder never granted is not forgotten"
+        );
+        let climbed = granted.join("..").join(other.file_name().unwrap());
+        assert_eq!(forget_folder(&climbed.to_string_lossy()), Ok(()));
+        assert_eq!(status_of(Some(&other), true).state, IndexState::Ready);
+
+        for listed in [&granted, &gone] {
+            assert_eq!(forget_folder(&listed.to_string_lossy()), Ok(()));
+            assert_eq!(status_of(Some(listed), true).state, IndexState::Paused);
+        }
+        let _ = vault_index::delete(Some(&other));
     }
 
     #[test]
