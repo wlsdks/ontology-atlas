@@ -1,5 +1,31 @@
 use super::*;
 use crate::acp::registry::registry_agent;
+#[cfg(target_os = "macos")]
+use keychain::test_support::KeychainStandIn;
+
+/// One keychain call on the app folder's own item, as the stand-in logs it.
+#[cfg(target_os = "macos")]
+fn app_item_call(verb: &str, config_dir: &Path) -> Vec<String> {
+    vec![
+        verb.to_owned(),
+        "-s".to_owned(),
+        claude_credentials_service(config_dir),
+    ]
+}
+
+/// A stand-in keychain holding the app folder's own item: a lookup prints its attributes, as
+/// `security find-generic-password` does, and a delete succeeds.
+#[cfg(target_os = "macos")]
+fn keychain_holding_the_app_item(config_dir: &Path) -> KeychainStandIn {
+    let service = claude_credentials_service(config_dir);
+    let attributes = format!(
+        "keychain: \"/Users/probe/Library/Keychains/login.keychain-db\"\n    \"svce\"<blob>=\"{service}\"\n"
+    );
+    KeychainStandIn::install(&[
+        (&[FIND_ITEM, "-s", &service], &attributes),
+        (&[DELETE_ITEM, "-s", &service], ""),
+    ])
+}
 
 /// App sessions must not inherit global settings with pre-allowed `Bash(*)` or `Write(*)`.
 #[test]
@@ -223,6 +249,8 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     let home = base.join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
     std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").unwrap();
+    #[cfg(target_os = "macos")]
+    let keychain = KeychainStandIn::install(&[]);
 
     let dir = prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").unwrap();
     assert_eq!(
@@ -251,6 +279,12 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
         isolated_claude_settings(),
         "re-preparing must restore our settings"
     );
+    // Each preparation looks for an app item that would shadow the link, and deletes none.
+    #[cfg(target_os = "macos")]
+    {
+        let find = app_item_call(FIND_ITEM, &dir);
+        assert_eq!(keychain.calls(), [find.clone(), find]);
+    }
 }
 
 #[test]
@@ -363,6 +397,78 @@ fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
     let dir = dir_temp.path().join("atlas-acp-forget");
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
+    #[cfg(target_os = "macos")]
+    let keychain = keychain_holding_the_app_item(&dir);
     remove_shadow_credentials(&dir);
     assert!(!signed_in_here(&dir));
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        keychain.calls(),
+        [
+            app_item_call(FIND_ITEM, &dir),
+            app_item_call(DELETE_ITEM, &dir),
+        ],
+        "the app's own item is looked up, then deleted"
+    );
+}
+
+/// Deleting a missing item can raise a macOS approval dialog, so reconnect only looks.
+#[cfg(target_os = "macos")]
+#[test]
+fn reconnect_leaves_a_missing_app_item_alone() {
+    let dir = crate::test_folder::TestFolder::new("acp-forget-none");
+    let keychain = KeychainStandIn::install(&[]);
+    remove_shadow_credentials(&dir);
+    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+}
+
+/// The doctor's shadow check reads the item's presence from the lookup alone.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_doctor_learns_whether_the_app_item_exists() {
+    let dir = crate::test_folder::TestFolder::new("acp-shadow-present");
+    {
+        let keychain = keychain_holding_the_app_item(&dir);
+        assert_eq!(shadow_credentials_present(&dir), Some(true));
+        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+    }
+    let keychain = KeychainStandIn::install(&[]);
+    assert_eq!(shadow_credentials_present(&dir), Some(false));
+    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+}
+
+/// An app item shadowing the linked terminal login is deleted only when the folder's own status
+/// check says signed out; a working item, or no way to ask, keeps it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_shadowing_item_is_deleted_only_once_the_folder_says_it_is_signed_out() {
+    for (status, deleted) in [
+        (None, false),
+        (Some(r#"{"loggedIn": true}"#), false),
+        (Some(r#"{"loggedIn": false}"#), true),
+    ] {
+        let base = crate::test_folder::TestFolder::new("acp-shadow");
+        let home = base.join("home");
+        std::fs::create_dir_all(home.join(".claude")).expect("home");
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").expect("file");
+        let app_data = base.join("appdata");
+        let config_dir = app_data.join("agent-config").join("claude-acp");
+        let cli = status.map(|status| {
+            let cli = base.join("claude");
+            crate::test_program::write_stand_in(&cli, &format!("echo '{status}'"));
+            cli
+        });
+        let keychain = keychain_holding_the_app_item(&config_dir);
+
+        let dir =
+            prepare_isolated_config("claude-acp", &app_data, Some(&home), cli.as_deref(), "/bin")
+                .expect("prepared");
+
+        assert_eq!(dir, config_dir);
+        let mut expected = vec![app_item_call(FIND_ITEM, &dir)];
+        if deleted {
+            expected.push(app_item_call(DELETE_ITEM, &dir));
+        }
+        assert_eq!(keychain.calls(), expected, "status {status:?}");
+    }
 }

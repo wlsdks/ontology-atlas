@@ -1,0 +1,49 @@
+The keychain scan (`../tests.rs`) must find each case below: a few lines of Rust, each ended by a
+line holding only `---`. This first block is the note, not a case. The cases are read as text,
+never compiled, so the scan of the crate's `.rs` files never meets them.
+---
+const P: &str = "security";
+let c = Command::new(P);
+---
+let c = std::process::Command::new(
+    "security",
+);
+---
+let c = Command::new(PathBuf::from("/usr/bin/security"));
+---
+let c = Command::new(r"security");
+---
+let c = Command::new(r#"security"#);
+---
+let c = Command::new("/usr/bin/env").arg("security");
+---
+let c = Command::new("sh").args(["-c", "security delete-generic-password -s item"]);
+---
+use std::process::Command as Run;
+let c = Run::new("security");
+---
+let c = Command::new("Security");
+---
+let c = Command::new(program).args(["find-generic-password", "-s", "item"]);
+---
+let c = Command::new(program).arg("find-internet-password");
+---
+let script = "set -e
+security find-identity -v";
+---
+let quote = '"';
+let c = Command::new("security");
+---
+let c = Command::new("\x73ecurity");
+---
+let c = Command::new("sec\u{75}rity");
+---
+let c = Command::new("secu\
+    rity");
+---
+let c = Command::new(program).arg("find-gen\x65ric-password");
+---
+let c = Command::new(OsStr::from_bytes(b"\x73ecurity"));
+---
+let c = Command::new("sh").args(["-c", "echo x\nsecurity find-identity"]);
+---

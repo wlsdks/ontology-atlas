@@ -190,6 +190,45 @@ jobs:
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib
           on_a_runtime_worker keyring agent_setup:: graphics_tests::
 
+      # The key store against a real Secret Service: GNOME Keyring's secrets component on a session
+      # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to
+      # write an item as keyring 3.6.3 wrote it and to count items.
+      - name: Install a Secret Service for the key-store tests
+        if: env.PLANNED == 'true'
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" install -y --no-install-recommends dbus gnome-keyring libsecret-tools
+
+      # `--unlock` reads a password on standard input, creates the login keyring with it and unlocks
+      # it, so the default collection exists, as the secret-service crate's own CI starts it; the
+      # password is a throwaway. `ATLAS_REAL_KEY_STORE=1` lets the tests in `secrets.rs`
+      # `real_key_store` write under the `ontology-atlas-ci-probe` service alone; `--no-capture`
+      # prints each `ran` line, and fewer than two fails the step, so a test that skipped cannot
+      # pass for one that ran. The runtime-worker probe then runs again, now with the store present.
+      - name: Run the key-store tests against a real Secret Service
+        if: env.PLANNED == 'true'
+        shell: bash
+        env:
+          ATLAS_REAL_KEY_STORE: "1"
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          log="$(mktemp)"
+          dbus-run-session -- bash -euo pipefail -c '
+            printf "%s" ci-probe | gnome-keyring-daemon --components=secrets --daemonize --unlock
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+              --no-capture real_key_store 2>&1 | tee "$0"
+            cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci -p ontology-atlas --lib \
+              the_system_store_read_on_a_runtime_worker_never_panics
+          ' "$log"
+          ran="$(grep -c 'real key store: ran ' "$log" || true)"
+          if [ "$ran" -lt 2 ]; then
+            echo "::error::$ran of the 2 key-store tests ran against the Secret Service"
+            exit 1
+          fi
+
       # A reused verdict, and main lacks this job's exact key: build what the steps above build.
       - name: Refresh main's Rust cache with the Linux app build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'

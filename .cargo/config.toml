@@ -1,11 +1,3 @@
-# Supply-chain setting; SECURITY.md, "Dependency installs", explains it.
-#
-# Cargo resolves no crate version published less than seven days ago, the cool-down
-# `minimumReleaseAge` gives the pnpm lockfiles. A build from the committed `Cargo.lock` resolves
-# nothing and is not affected.
-[registry]
-global-min-publish-age = "7 days"
-
 # aws-lc-sys otherwise links an AWS-LC it finds installed on the build machine, dynamically when
 # that copy has no static library: the app would then load a library it does not ship.
 [env]

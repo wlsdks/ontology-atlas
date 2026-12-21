@@ -1,4 +1,5 @@
 mod credential_mirror;
+mod keychain;
 mod sign_in;
 
 pub(crate) use sign_in::{
@@ -14,6 +15,8 @@ use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;
 use credential_mirror::mirror_terminal_login;
+#[cfg(target_os = "macos")]
+use keychain::{DELETE_ITEM, FIND_ITEM, keychain_command};
 
 /// Only measured executors: guessed env vars or credential files silently break login.
 #[derive(Debug, Clone, Copy)]
@@ -261,8 +264,8 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
     {
         let service = claude_credentials_service(config_dir);
         // Check first: deleting a missing item can raise a macOS approval dialog.
-        let mut find = std::process::Command::new("security");
-        find.args(["find-generic-password", "-s", &service]);
+        let mut find = keychain_command();
+        find.args([FIND_ITEM, "-s", &service]);
         // An `svce` line means the item exists.
         let found = bounded_output(find, KEYCHAIN_PROBE_TIMEOUT);
         if !found.map(|out| out.contains(&service)).unwrap_or(false) {
@@ -282,8 +285,8 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
             return;
         }
 
-        let _ = std::process::Command::new("security")
-            .args(["delete-generic-password", "-s", &service])
+        let _ = keychain_command()
+            .args([DELETE_ITEM, "-s", &service])
             .output();
     }
     #[cfg(not(target_os = "macos"))]
@@ -300,16 +303,16 @@ pub(crate) fn remove_shadow_credentials(config_dir: &Path) {
     #[cfg(target_os = "macos")]
     {
         let service = claude_credentials_service(config_dir);
-        let mut find = std::process::Command::new("security");
-        find.args(["find-generic-password", "-s", &service]);
+        let mut find = keychain_command();
+        find.args([FIND_ITEM, "-s", &service]);
         if !bounded_output(find, KEYCHAIN_PROBE_TIMEOUT)
             .map(|out| out.contains(&service))
             .unwrap_or(false)
         {
             return;
         }
-        let mut del = std::process::Command::new("security");
-        del.args(["delete-generic-password", "-s", &service]);
+        let mut del = keychain_command();
+        del.args([DELETE_ITEM, "-s", &service]);
         let _ = bounded_output(del, KEYCHAIN_PROBE_TIMEOUT);
     }
     #[cfg(not(target_os = "macos"))]
@@ -358,8 +361,8 @@ pub(crate) fn shadow_credentials_present(config_dir: &Path) -> Option<bool> {
     #[cfg(target_os = "macos")]
     {
         let service = claude_credentials_service(config_dir);
-        let mut find = std::process::Command::new("security");
-        find.args(["find-generic-password", "-s", &service]);
+        let mut find = keychain_command();
+        find.args([FIND_ITEM, "-s", &service]);
         let out = bounded_output(find, KEYCHAIN_PROBE_TIMEOUT)?;
         Some(out.contains(&service))
     }
