@@ -159,5 +159,174 @@
       }
     ],
     "why": "Nothing was pressed: the Workarounds lens stops offering its count."
+  },
+  "organization-file-changed": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization/ui/OrganizationPage.tsx",
+        "sentence": "organization.errors.fileChanged"
+      },
+      {
+        "file": "src/views/organization-map/model/hand-refusal.ts",
+        "sentence": "organization.map.hand.refusal.fileChanged"
+      }
+    ],
+    "why": "The folder moved under the write, so nothing was written: the page reads the folder again and asks again (OrganizationPage), and a hand write retries once before it says the folder changed."
+  },
+  "organization-not-utf8": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization/ui/OrganizationPage.tsx",
+        "sentence": "organization.errors.notUtf8"
+      },
+      {
+        "file": "src/views/organization-map/model/hand-refusal.ts",
+        "sentence": "organization.map.hand.refusal.general"
+      }
+    ],
+    "why": "The file is refused before any byte is written: the ruling screen names the reason, and a hand write says nothing was written."
+  },
+  "organization-not-a-document": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization/ui/OrganizationPage.tsx",
+        "sentence": "organization.errors.refused"
+      }
+    ],
+    "why": "The ruled document is no longer an organization document; the page reads the folder again before it says the answer no longer stands, which is true."
+  },
+  "organization-ruling-refused": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization/ui/OrganizationPage.tsx",
+        "sentence": "organization.errors.refused"
+      }
+    ],
+    "why": "The judge refused the ruling on a document that changed; the page reads the folder again before it says the answer no longer stands, which is true."
+  },
+  "organization-hand-half-written": {
+    "reader": "screen",
+    "outside": "organization-hand-*",
+    "read": [
+      {
+        "file": "src/views/organization-map/model/hand-refusal.ts",
+        "sentence": "organization.map.hand.refusal.halfWritten"
+      },
+      {
+        "file": "src/views/organization-measures/model/value-form.ts",
+        "sentence": "organization.map.hand.refusal.halfWritten"
+      },
+      {
+        "file": "src/views/organization-measures/model/target-form.ts",
+        "sentence": "organization.map.hand.refusal.halfWritten"
+      }
+    ],
+    "why": "Some files were written and could not be taken back, so the family's general \"nothing was written\" would be false: each of the three readers maps it to its own sentence before the general one."
+  },
+  "organization-hand-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization-map/model/hand-refusal.ts",
+        "sentence": "organization.map.hand.refusal.general"
+      },
+      {
+        "file": "src/views/organization-measures/model/value-form.ts",
+        "sentence": "organization.map.hand.refusal.general"
+      },
+      {
+        "file": "src/views/organization-measures/model/target-form.ts",
+        "sentence": "organization.map.hand.refusal.general"
+      }
+    ],
+    "why": "Every hand refusal is read by its prefix (src/shared/lib/organization/hand-write-failure.ts:27); the three readers map the codes their forms can get wrong to their own sentences and the rest to general or undoGeneral. Each code left to those (judged without an order rule, receipt, and the measure codes a form never sends) refuses before any file is written, so \"nothing was written / changed\" is true; half-written is listed on its own."
+  },
+  "organization-bad-since": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization-today/model/use-today-read.ts",
+        "sentence": "organization.readFailed"
+      }
+    ],
+    "why": "The page sends since from its own clock (daysBefore), so this guards a page defect; Today then says it could not read the documents, which is true."
+  },
+  "organization-bad-today": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization-map/model/use-map-way.ts",
+        "sentence": "organization.map.way.failed"
+      },
+      {
+        "file": "src/views/organization-today/model/use-today-read.ts",
+        "sentence": "organization.readFailed"
+      }
+    ],
+    "why": "Every caller sends todayStamp(), so this guards a page defect; the way search says it could not find the way and Today says it could not read, both true, and the measures and certainty reads keep what they showed."
+  },
+  "organization-way-unknown-end": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/organization-map/model/use-map-way.ts",
+        "sentence": "organization.map.way.failed"
+      }
+    ],
+    "why": "An end of the asked way is not on the map (the folder changed since the pick); the map says the way could not be found, try again, which is true."
+  },
+  "automation-already-there": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/automations/ui/organization/ReadyMadeAutomations.tsx",
+        "sentence": "automations.organization.alreadyThere"
+      }
+    ],
+    "why": "The card matches the code and says the folder already has the file and kept it, which is what happened."
+  },
+  "automation-not-ready-made": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/automations/ui/organization/ReadyMadeAutomations.tsx",
+        "sentence": "automations.organization.addFailed"
+      }
+    ],
+    "why": "The card offers only names from the ready-made list, so this guards a page defect; nothing was added, and \"could not be added, try again\" is true."
+  },
+  "map-check-folder-unreadable": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/views/library/lib/rounds/map-check-pass.ts"
+      }
+    ],
+    "why": "A scheduled map check ends as failedFolder in its ledger line (map-check-pass.ts:99); the rounds list words the end, never the code."
+  },
+  "map-check-git-failed": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/views/library/lib/rounds/map-check-pass.ts"
+      }
+    ],
+    "why": "A scheduled map check ends as failedGit with git's words as the ledger detail (map-check-pass.ts:100); the rounds list words the end, never the code."
+  },
+  "embed-*": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/features/vault-vectors/model/vector-store.ts"
+      },
+      {
+        "file": "src-tauri/src/vault/vectors/failure.rs"
+      }
+    ],
+    "why": "EmbedError::code() is the family. A vectors command refused with it is matched by its prefix (vector-store.ts:94) and only returns the choice to not set up; an error during a build or a question reaches the person as the status's own failure (failure.rs, failure_of), never as this code."
   }
 }
