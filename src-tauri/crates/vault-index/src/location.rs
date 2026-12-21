@@ -13,14 +13,34 @@ const INDEXES_FOLDER: &str = "vault-index";
 /// can point its Delete at another folder.
 pub const INDEX_DIR_OVERRIDE_ENV: &str = "OATLAS_INDEX_DIR";
 pub(crate) const VAULT_KEY_HEX_CHARS: usize = 16;
-/// Names this build's folder under the indexes' top folder: the sum of every store's version. Each
-/// version only rises, so the sum rises with any of them and two builds whose files differ never
-/// share a folder.
-pub(crate) const INDEX_FORMAT: u32 = (crate::lifecycle::SCHEMA_VERSION
-    + crate::rows::ROWS.version
-    + crate::vectors::VECTORS.version)
-    .cast_unsigned()
-    + crate::passage::PASSAGE_VERSION;
+/// The stores an index folder holds; their versions name the folder and decide whether an earlier
+/// build's index can be moved in.
+pub(crate) const STORES: [&crate::lifecycle::Store; 3] = [
+    &crate::lifecycle::SEARCH,
+    &crate::rows::ROWS,
+    &crate::vectors::VECTORS,
+];
+
+/// Names this build's folder under the indexes' top folder: each store's version, then the
+/// passage version, joined by `-` (`1001-1-2-4`). Any version that changes changes the name, so
+/// two builds whose files differ never share a folder.
+const INDEX_FORMAT: [i64; 4] = [
+    STORES[0].version as i64,
+    STORES[1].version as i64,
+    STORES[2].version as i64,
+    crate::passage::PASSAGE_VERSION as i64,
+];
+const _: () = {
+    assert!(
+        STORES.len() + 1 == INDEX_FORMAT.len(),
+        "a store added to STORES names the index folder too"
+    );
+    let [search, rows, vectors, passage] = INDEX_FORMAT;
+    assert!(
+        search > 0 && rows > 0 && vectors > 0 && passage > 0,
+        "a store version must be positive to name the index folder"
+    );
+};
 
 pub const fn index_dir_override_honoured() -> bool {
     cfg!(any(debug_assertions, feature = "index-dir-override"))
@@ -42,7 +62,19 @@ pub fn indexes_root() -> io::Result<PathBuf> {
 }
 
 pub(crate) fn format_folder_name() -> String {
-    INDEX_FORMAT.to_string()
+    INDEX_FORMAT
+        .iter()
+        .map(i64::to_string)
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// Whether `name` is a format folder's: whole numbers joined by `-`, as any build names its own.
+pub(crate) fn is_format_folder_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 /// Where a build from before format folders kept the index this build keeps at `dir`: the vault's

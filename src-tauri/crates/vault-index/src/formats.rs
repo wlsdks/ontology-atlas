@@ -4,7 +4,7 @@
 //! 2.1, Q53).
 
 use crate::lifecycle::{
-    META_LAST_USED_MS, META_VAULT_PATH, OS_LITTER, ROWS_FILE, SEARCH, SEARCH_FILE, VECTORS_FILE,
+    META_LAST_USED_MS, META_VAULT_PATH, OS_LITTER, ROWS_FILE, SEARCH_FILE, VECTORS_FILE,
     delete_locked, index_folders, is_index_folder, read_meta, remove_if_present, store_path,
     try_lock_writer, try_lock_writer_making_lock,
 };
@@ -51,29 +51,28 @@ pub(crate) fn adopt_earlier_index(dir: &Path) {
 
 /// Whether each store file in `dir` carries the `user_version` this build writes.
 fn holds_this_builds_versions(dir: &Path) -> bool {
-    [&SEARCH, &crate::rows::ROWS, &crate::vectors::VECTORS]
-        .iter()
-        .all(|store| {
-            let path = store_path(dir, store);
-            !path.exists()
-                || Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-                    .and_then(|conn| {
-                        conn.query_row("PRAGMA user_version", [], |row| row.get::<_, i32>(0))
-                    })
-                    .is_ok_and(|version| version == store.version)
-        })
+    crate::location::STORES.iter().all(|store| {
+        let path = store_path(dir, store);
+        !path.exists()
+            || Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .and_then(|conn| {
+                    conn.query_row("PRAGMA user_version", [], |row| row.get::<_, i32>(0))
+                })
+                .is_ok_and(|version| version == store.version)
+    })
 }
 
-/// Every format folder under `top`: a real directory, never a link, named by a number.
+/// Every format folder under `top`: a real directory, never a link, with a format folder's name.
 pub(crate) fn format_folders(top: &Path) -> Vec<PathBuf> {
     fs::read_dir(top).map_or_default(|entries| {
         entries
             .flatten()
             .filter(|entry| {
                 entry.file_type().is_ok_and(|kind| kind.is_dir())
-                    && entry.file_name().to_str().is_some_and(|name| {
-                        !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit())
-                    })
+                    && entry
+                        .file_name()
+                        .to_str()
+                        .is_some_and(crate::location::is_format_folder_name)
             })
             .map(|entry| entry.path())
             .collect()

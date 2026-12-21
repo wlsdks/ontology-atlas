@@ -272,17 +272,25 @@ fn another_builds_indexes_go_once_no_build_opened_them_for_thirty_days() {
     )
     .unwrap();
     std::fs::write(linked_target.join("search.sqlite"), "outside the cache").unwrap();
+    let linked_stamp = elsewhere.path().join("last-opened");
+    std::fs::write(&linked_stamp, "").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&linked_stamp)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_hours(31 * 24))
+        .unwrap();
     let top = stale.parent().unwrap().to_path_buf();
     #[cfg(unix)]
     std::os::unix::fs::symlink(elsewhere.path(), top.join("6")).unwrap();
     vault_index::sweep_orphans().unwrap();
     assert!(
-        persons.is_file(),
-        "a key folder holding a person's file stays"
-    );
-    assert!(
         linked_target.join("search.sqlite").is_file(),
         "a linked format folder is never followed"
+    );
+    assert!(
+        persons.is_file(),
+        "a key folder holding a person's file stays"
     );
     assert!(
         recent
