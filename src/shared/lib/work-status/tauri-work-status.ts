@@ -450,10 +450,3 @@ export async function setLoadRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_load', { on });
 }
 
-/**
- * How many changes the base branch took in since `sinceEpochS`, a merged branch and a squashed
- * commit counting one each: one `git rev-list --count`.
- */
-export async function readMergedCount(repositoryPath: string, baseBranch: string, sinceEpochS: number): Promise<number | null> {
-  return isWorkStatusAvailable() ? invoke<number | null>('work_status_merged_count', { repositoryPath, baseBranch, sinceEpochS }) : null;
-}

@@ -72,6 +72,8 @@ export interface MappingRun {
   /** When the agent last reported; an unchanged line refreshes it at most once a step. */
   heardAt: number;
   card: WorkRunCardState;
+  /** While asking: the `chatWaits` key of its request, so a screen showing it can take its card's place. */
+  waitKey?: string | null;
 }
 
 export type MappingNextStep = { kind: 'continue' } | { kind: 'finished' } | { kind: 'stopped'; reason: MappingStopReason };
@@ -144,10 +146,11 @@ export function observeMappingWork(run: MappingRun, work: TurnWorkReport | null,
   if (!isMappingActive(run) || work === null) return run;
   const phase: MappingRunPhase = run.phase === 'stopping' ? 'stopping' : work.asking ? 'asking' : 'running';
   const line = lineFor(run.line, work);
-  const changed = phase !== run.phase || !sameLine(line, run.line);
+  const waitKey = phase === 'asking' ? work.request?.waitKey ?? null : null;
+  const changed = phase !== run.phase || !sameLine(line, run.line) || waitKey !== (run.waitKey ?? null);
   if (!changed && at - run.heardAt < HEARD_STEP_MS) return run;
   const card: WorkRunCardState = phase === 'asking' && run.phase !== 'asking' && run.card === 'hidden' ? 'open' : run.card;
-  return { ...run, phase, line: sameLine(line, run.line) ? run.line : line, heardAt: at, card };
+  return { ...run, phase, line: sameLine(line, run.line) ? run.line : line, heardAt: at, card, waitKey };
 }
 
 /** What can stop a run from outside its request's end: a press, the person's own message, a folder switch. */

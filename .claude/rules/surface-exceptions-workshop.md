@@ -3,6 +3,7 @@ paths:
   - "src-tauri/**"
   - "src/views/work-status/**"
   - "src/shared/lib/work-status/**"
+  - "src/widgets/workshop-tower/**"
   - "src/shared/lib/preferences/work-status-preferences.ts"
   - "src/widgets/app-settings-menu/model/catalog/workshop.ts"
   - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
@@ -27,7 +28,7 @@ The third, for Work status only:
 | Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files (listening ports aside), another user's processes beyond that one `login`'s parent and name, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Kept by the page | 15 minutes of the returned load figures in memory (180 samples a series), gone on reload, a repository change or 15 minutes after its row left, never written |
-| Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/src/system_calls/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`); for the 15 minutes, the load history's test under `src/shared/lib/work-status/signals/` |
+| Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/src/system_calls/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`); for the CPU history, `src/shared/lib/work-status/signals/cpu-history.test.ts` |
 | Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way (`docs/specs/2026-12-09-workshop-tower.md`) |
 | Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21` |
 
@@ -50,7 +51,7 @@ The fifth, for Work status and For you:
 | Steps | while the steps read (its own switch, on by default, held in Rust memory) and the session-list switch are both on, for a session and each running subagent: each tool use's id (kept in Rust), name and, of its input, only Bash `command`, `description`, `run_in_background`; Read, Edit, Write, MultiEdit `file_path`; NotebookEdit `notebook_path`; Grep, Glob `pattern`; WebFetch `url`; WebSearch `query`; Task, Agent `subagent_type` and `description`; AskUserQuestion's first `question`; each tool result's `tool_use_id` and `is_error`; a notification's `<tool-use-id>`; the newest assistant record's input and cache token counts. Returned: the last 8 steps, each its tool (40 characters), its line, start and end times and failed mark; up to 4 background commands still running; a lead's open question, cleaned as a name, 200 characters; the context size; a subagent's task, 80 characters. A line follows the one rule of `src-tauri/src/work_status/command_line.rs`, which also answers `work_status_command_line` for an Atlas conversation's command: lead-in dropped, whole arguments to 160 characters, never cut inside a character, secret-named values and token-shaped words `••••`, the whole command masked to 4,096, a description to 80, a script's line count, a kind when certain, an explicit `git push`'s remote and refspecs. Held in Rust memory and dropped when the steps read goes off; it reaches what a name never reaches only as a name may, the page drawing it as plain text |
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
-| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program`, the planted-name tests and the 5 s pace); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload, the planted steps, the steps read off, no result, message or written content in a step); `src-tauri/src/work_status/command_line/tests.rs`; `src/shared/lib/work-status/signals/sessions.test.ts` |
+| Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection`, `no_ask_runs_no_program`, the planted-name tests and the 5 s pace); the tests under `src-tauri/src/work_status/agent_sessions/session_files/` (the planted cases A to G, no planted string, session id or path in a payload, the planted steps, the steps read off, no result, message or written content in a step); `src-tauri/src/work_status/command_line/tests.rs`; `src/shared/lib/work-status/signals/running-board.test.ts` |
 | Built | TW-18, the step each agent is on (`docs/specs/2026-12-09-workshop-tower.md`), widened to Steps above |
 | Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb`; meta keys, `finished`: `845f421c`; For you: `37ad7ca2`; steps, the 5 s pace, task, question, context: `a4745bcf` |
 

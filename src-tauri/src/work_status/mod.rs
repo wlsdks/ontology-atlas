@@ -13,7 +13,6 @@ mod file_pulse;
 mod fingerprint;
 mod git_read;
 mod load;
-mod merged_count;
 mod worktrees;
 
 use std::collections::{BTreeMap, HashMap};
@@ -169,23 +168,6 @@ pub fn work_status_activity(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         activity::read_activity(&root, &worktree_id, base_branch.as_deref())
-    })
-}
-
-/// How many changes the base branch took in since `since_epoch_s`, merges and squashed commits
-/// alike; the page passes the start of the person's day. One `git rev-list --count`.
-#[tauri::command(async)]
-pub fn work_status_merged_count(
-    repository_path: String,
-    base_branch: String,
-    since_epoch_s: i64,
-) -> Option<u32> {
-    crate::blocking::in_place(|| {
-        merged_count::read_merged_count(
-            &granted_root(&repository_path).ok()?,
-            &base_branch,
-            since_epoch_s,
-        )
     })
 }
 

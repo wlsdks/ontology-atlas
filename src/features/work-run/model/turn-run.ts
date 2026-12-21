@@ -24,6 +24,8 @@ export interface TurnRunAsk {
   action: TurnAskAction;
   target: string | null;
   since: number;
+  /** The `chatWaits` key of the request, so a screen showing it can take its card's place. */
+  waitKey?: string | null;
 }
 
 export interface TurnRun {
@@ -55,7 +57,7 @@ export interface TurnWorkReport {
   label: WorkRunToolLabel | null;
   target: string | null;
   asking: boolean;
-  request?: { action: TurnAskAction; target: string | null } | null;
+  request?: { action: TurnAskAction; target: string | null; waitKey?: string | null } | null;
   stopping?: boolean;
 }
 
@@ -191,9 +193,9 @@ export function observeTurnWork(run: TurnRun, work: TurnWorkReport | null, at: n
   const line = lineFor(run.line, work);
   const request = asking ? work.request ?? null : null;
   const ask: TurnRunAsk | null = request
-    ? run.ask && run.ask.action === request.action && run.ask.target === request.target
+    ? run.ask && run.ask.action === request.action && run.ask.target === request.target && (run.ask.waitKey ?? null) === (request.waitKey ?? null)
       ? run.ask
-      : { action: request.action, target: request.target, since: run.ask?.since ?? at }
+      : { action: request.action, target: request.target, since: run.ask?.since ?? at, waitKey: request.waitKey ?? null }
     : null;
   const card: WorkRunCardState = asking && run.phase !== 'asking' && run.card === 'hidden' ? 'open' : run.card;
   if (phase === run.phase && sameLine(line, run.line) && ask === run.ask && card === run.card) return run;
