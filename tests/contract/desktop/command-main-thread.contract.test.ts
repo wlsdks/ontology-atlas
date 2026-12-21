@@ -66,6 +66,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/for_you.rs', fn: 'for_you_rows', because: 'reads every concept document in the vault' },
   { file: 'vault/for_you.rs', fn: 'for_you_row_count', because: 'reads every concept document in the vault' },
   { file: 'vault/map_analysis_record.rs', fn: 'read_map_analysis_record', because: 'reads the end of the map analysis record' },
+  { file: 'vault/last_place.rs', fn: 'last_place_read', because: 'resolves the folder and reads the last-places file' },
+  { file: 'vault/last_place.rs', fn: 'last_place_write', because: 'syncs the last-places file before its rename' },
   { file: 'organization/mod.rs', fn: 'organization_overview', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_meeting_brief', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_chart', because: 'reads every organization document and the sources they cite' },

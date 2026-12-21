@@ -743,8 +743,8 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// A folder taken off the app's folder list: its index, its agent undo store and the Harness
-/// Improve history of the repositories at it are deleted at once. The folder may be gone or no
+/// A folder taken off the app's folder list: its index, its agent undo store, its last place on the
+/// map and the Harness Improve history of the repositories at it are deleted at once. The folder may be gone or no
 /// longer granted, so the path is not resolved through the grants; it only names which folders
 /// to delete, and each crate deletes nothing but its own.
 #[tauri::command]
@@ -755,6 +755,7 @@ pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> 
             return Err("vault-index-forget-needs-an-absolute-path".into());
         }
         crate::agent_undo::forget(&root);
+        super::last_place::forget(&root);
         crate::harness_improve::runtime::forget(&root);
         delete_indexes(Some(&root))
     })

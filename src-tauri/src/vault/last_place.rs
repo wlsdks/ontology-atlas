@@ -1,0 +1,297 @@
+//! Where the map was last looked at, one small record per folder, so a relaunch opens there.
+//!
+//! The records live in `<app data>/last-places.json`, beside the folder grants, because the page's
+//! web storage may not reach the disk before Cmd+Q, which runs no page code. A write goes through
+//! the blocking pool and a temporary file plus rename, so the exit drain finishes one in flight.
+//!
+//! A record holds only what the page sent back from its own address and cameras: map address
+//! values and camera numbers. It is keyed by a hash of the folder's path, so the file names no
+//! folder the grants list does not already name. Losing it loses nothing: the next look writes it
+//! again, and a folder taken off the app's list loses its record with its index.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::blocking::run_blocking;
+use crate::vault::scope::canonical_root;
+
+/// The record format; another value reads as no record.
+const VERSION: u32 = 1;
+/// A record above this many bytes drops its expanded parents (`open`) first, and is refused if it
+/// is still above it.
+const RECORD_MAX_BYTES: usize = 8_000;
+/// The file keeps this many folders' records, the newest by `savedAt`, so it stays under 64 KiB.
+const RECORDS_KEPT: usize = 8;
+/// The address key whose list of slugs grows with what the person opened.
+const EXPANDED_PARENTS: &str = "open";
+/// More address keys than the map reads, or a longer key, is no record the page wrote.
+const PLACE_KEYS_MAX: usize = 16;
+const PLACE_KEY_MAX_BYTES: usize = 32;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FlatCamera {
+    x: f64,
+    y: f64,
+    scale: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HexCamera {
+    bx: f64,
+    by: f64,
+    zoom: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NeuralCamera {
+    x: f64,
+    y: f64,
+    scale: f64,
+    yaw: f64,
+    pitch: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Cameras {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    flat: Option<FlatCamera>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hex: Option<HexCamera>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    neural: Option<NeuralCamera>,
+}
+
+/// One folder's last place: the map address values that decide its picture and each view's camera.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LastPlace {
+    v: u32,
+    /// Stamped here on every write; what the page sends is ignored.
+    #[serde(default)]
+    saved_at: u64,
+    place: BTreeMap<String, String>,
+    #[serde(default)]
+    cameras: Cameras,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct PlacesFile {
+    v: u32,
+    places: BTreeMap<String, LastPlace>,
+}
+
+fn positive(value: f64) -> bool {
+    value.is_finite() && value > 0.0
+}
+
+impl Cameras {
+    fn valid(&self) -> bool {
+        let flat = self
+            .flat
+            .as_ref()
+            .is_none_or(|c| c.x.is_finite() && c.y.is_finite() && positive(c.scale));
+        let hex = self
+            .hex
+            .as_ref()
+            .is_none_or(|c| c.bx.is_finite() && c.by.is_finite() && positive(c.zoom));
+        // The dome always looks down at the cloud; its own limits sit inside this quarter turn.
+        let neural = self.neural.as_ref().is_none_or(|c| {
+            c.x.is_finite()
+                && c.y.is_finite()
+                && positive(c.scale)
+                && c.yaw.is_finite()
+                && (0.0..=std::f64::consts::FRAC_PI_2).contains(&c.pitch)
+        });
+        flat && hex && neural
+    }
+}
+
+impl LastPlace {
+    fn valid(&self) -> bool {
+        self.v == VERSION
+            && self.place.len() <= PLACE_KEYS_MAX
+            && self.place.keys().all(|key| {
+                !key.is_empty()
+                    && key.len() <= PLACE_KEY_MAX_BYTES
+                    && key.bytes().all(|b| b.is_ascii_alphanumeric())
+            })
+            && self.cameras.valid()
+    }
+
+    fn bytes(&self) -> usize {
+        serde_json::to_vec(self).map_or(usize::MAX, |json| json.len())
+    }
+
+    /// Within the record bound, dropping the expanded parents first; `None` when still above it.
+    fn bounded(mut self) -> Option<Self> {
+        if self.bytes() > RECORD_MAX_BYTES {
+            self.place.remove(EXPANDED_PARENTS);
+        }
+        (self.bytes() <= RECORD_MAX_BYTES).then_some(self)
+    }
+}
+
+/// The file's key for a folder: a digest of its path, so the file names no folder by itself.
+fn key_of(root: &Path) -> String {
+    crate::lower_hex::lower_hex(&Sha256::digest(root.to_string_lossy().as_bytes()))
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        })
+}
+
+/// The records file at one path. Every read-modify-write holds `LOCK`, so two writes queue and the
+/// last one wins.
+pub(crate) struct PlacesStore {
+    path: PathBuf,
+}
+
+static LOCK: Mutex<()> = Mutex::new(());
+static STORE: OnceLock<PathBuf> = OnceLock::new();
+
+/// Where the records persist: `<app data>/last-places.json`. Set once at launch.
+pub(crate) fn initialize(path: PathBuf) {
+    let _ = STORE.set(path);
+}
+
+fn store() -> Result<PlacesStore, String> {
+    STORE
+        .get()
+        .map(|path| PlacesStore { path: path.clone() })
+        .ok_or_else(|| "last-place-store-unavailable".to_string())
+}
+
+impl PlacesStore {
+    pub(crate) fn at(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// A file that is missing, damaged or of another format reads as no records.
+    fn load(&self) -> PlacesFile {
+        let Ok(bytes) = std::fs::read(&self.path) else {
+            return PlacesFile::default();
+        };
+        match serde_json::from_slice::<PlacesFile>(&bytes) {
+            Ok(file) if file.v == VERSION => file,
+            _ => PlacesFile::default(),
+        }
+    }
+
+    fn save(&self, file: &PlacesFile) -> Result<(), String> {
+        if let Some(folder) = self.path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        let json = serde_json::to_vec(file).map_err(|error| error.to_string())?;
+        match ::confined_files::write_file_durably(&self.path, &json) {
+            Ok(::confined_files::FolderFlush::Failed(error)) => {
+                log::warn!("saved the last places but could not flush their folder: {error}");
+                Ok(())
+            }
+            Ok(_) => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// The folder's record, or `None` when it has none or the one kept is not valid.
+    pub(crate) fn read(&self, root: &Path) -> Option<LastPlace> {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        self.load()
+            .places
+            .remove(&key_of(root))
+            .filter(LastPlace::valid)
+    }
+
+    /// Replaces the folder's record and keeps the newest `RECORDS_KEPT`. Returns what was kept.
+    pub(crate) fn write(
+        &self,
+        root: &Path,
+        record: LastPlace,
+        now: u64,
+    ) -> Result<LastPlace, String> {
+        if !record.valid() {
+            return Err("last-place-invalid".into());
+        }
+        let record = LastPlace {
+            saved_at: now,
+            ..record
+        }
+        .bounded()
+        .ok_or_else(|| "last-place-too-large".to_string())?;
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut file = self.load();
+        file.v = VERSION;
+        file.places.retain(|_, kept| kept.valid());
+        file.places.insert(key_of(root), record.clone());
+        while file.places.len() > RECORDS_KEPT {
+            let oldest = file
+                .places
+                .iter()
+                .min_by_key(|(_, kept)| kept.saved_at)
+                .map(|(key, _)| key.clone());
+            match oldest {
+                Some(key) => file.places.remove(&key),
+                None => break,
+            };
+        }
+        self.save(&file)?;
+        Ok(record)
+    }
+
+    /// Deletes the folder's record; a file without one is left as it is.
+    pub(crate) fn forget(&self, root: &Path) -> Result<(), String> {
+        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut file = self.load();
+        if file.places.remove(&key_of(root)).is_none() {
+            return Ok(());
+        }
+        self.save(&file)
+    }
+}
+
+/// A folder taken off the app's folder list loses its last place. The folder may be gone, so the
+/// path is canonical when it still resolves and is used as given otherwise, as the undo store does.
+pub(crate) fn forget(root: &Path) {
+    let Ok(store) = store() else {
+        return;
+    };
+    let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    if let Err(error) = store.forget(&root) {
+        log::warn!("the last place could not be deleted: {error}");
+    }
+}
+
+/// The granted folder's last place, or `None`. Asked only once the page has verified the folder.
+#[tauri::command]
+pub(crate) async fn last_place_read(root_path: String) -> Result<Option<LastPlace>, String> {
+    run_blocking(move || {
+        let root = canonical_root(&root_path)?;
+        Ok(store()?.read(&root))
+    })
+    .await
+}
+
+/// Keeps `record` as the granted folder's last place.
+#[tauri::command]
+pub(crate) async fn last_place_write(root_path: String, record: LastPlace) -> Result<(), String> {
+    run_blocking(move || {
+        let root = canonical_root(&root_path)?;
+        store()?.write(&root, record, now_ms()).map(|_| ())
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests;
