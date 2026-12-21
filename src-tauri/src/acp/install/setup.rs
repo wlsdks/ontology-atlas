@@ -170,7 +170,7 @@ fn package_size(package: &str) -> Option<StepSize> {
         .map(|(_, _, size)| *size)
 }
 
-/// Measured 2026-12-20 from the npm registry for the pinned versions: each tarball's
+/// Measured 2026-12-22 from the npm registry for the pinned versions: each tarball's
 /// `Content-Length` and `dist.unpackedSize`, the package plus its platform package (for the
 /// connector also `@anthropic-ai/claude-agent-sdk`; its three small dependencies are left out).
 /// A pinned version's files never change, so only a bump changes a row; a test holds the rows to
@@ -209,35 +209,35 @@ pub(crate) const PACKAGE_SIZES: &[(&str, &str, StepSize)] = &[
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "darwin-arm64",
         StepSize {
-            download: 156_077_928,
-            disk: 334_158_904,
+            download: 162_030_475,
+            disk: 346_709_096,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "darwin-x64",
         StepSize {
-            download: 155_198_101,
-            disk: 314_178_448,
+            download: 161_193_325,
+            disk: 325_513_152,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "win-x64",
         StepSize {
-            download: 163_796_818,
-            disk: 324_268_240,
+            download: 170_234_938,
+            disk: 335_880_528,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "linux-x64",
         StepSize {
-            download: 161_555_429,
-            disk: 322_167_101,
+            download: 167_308_223,
+            disk: 333_782_893,
         },
     ),
 ];
