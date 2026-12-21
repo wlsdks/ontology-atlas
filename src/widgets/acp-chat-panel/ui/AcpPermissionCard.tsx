@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { permissionIntent, permissionScope, widestPermissionLocality } from '@/features/acp-session';
+import { permissionScope, permissionShapeOf } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -73,18 +73,10 @@ export function AcpPermissionCard({
   const headline = changeSet ? ontologyChangeHeadline(changeSet) : null;
   const headlineFieldKey = headline?.fieldKey ? fieldNameKey(headline.fieldKey) : null;
   const targetName = typeof headline?.values.name === 'string' ? headline.values.name : null;
-  const intent = permissionIntent(request.toolKind);
-  const serverConsent =
-    typeof request.toolCallId === 'string' &&
-    request.toolCallId.startsWith('elicitation-') &&
-    typeof request.rawInput.serverName === 'string';
+  /* `statedOnly`: the agent's own list of files, shown beside what it calls the request, since a move can write a path the list leaves out. */
+  const { intent, serverConsent, targetPaths, statedOnly, locality, command } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
   const scope = permissionScope(request.options);
-  const targetPaths = request.filePath ? [request.filePath] : request.statedPaths ?? [];
-  /* The agent's own list of files: shown beside what it calls the request, since a move can write a path the list leaves out. */
-  const statedOnly = !request.filePath && targetPaths.length > 0;
-  const locality = widestPermissionLocality(vaultPath ?? null, targetPaths);
-  const command = intent === 'execute' && targetPaths.length === 0;
   const askMotion: AskMotion = answerInReach === 'allow'
     ? 'tail-wag'
     : answerInReach === 'reject'

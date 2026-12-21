@@ -21,6 +21,7 @@ import {
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session/model/turn-liveness';
+import { chatWaits } from '@/features/agent-attention';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { AcpChatPanel } from './AcpChatPanel';
 
@@ -355,6 +356,72 @@ describe('chat panel: the permission card really blocks', () => {
     expect(always.className).not.toEqual(allow.className);
     // It sits in a different group from the primary action buttons.
     expect(always.parentElement).not.toBe(allow.parentElement);
+  });
+});
+
+describe('chat panel: Running answers the open request through the card\'s own answer', () => {
+  it('a read outside the folder is answered once with its own allow_once, and the card goes', async () => {
+    await bootSession();
+    emit(permissionRequest('/somewhere/else.md', 91, 'read'));
+    await waitFor(() => expect(chatWaits.read().get('s-1:91')?.answer).toEqual({ kind: 'outsideAccess', path: '/somewhere/else.md' }));
+
+    act(() => expect(chatWaits.respond('s-1:91', 'allow_once')).toBe('sent'));
+    await waitFor(() => expect(answerFor(91)).toEqual({ outcome: 'selected', optionId: 'allow' }));
+    expect(bridge.sent.filter((m) => m.id === 91 && 'result' in m)).toHaveLength(1);
+    await waitFor(() => expect(chatWaits.read().has('s-1:91')).toBe(false));
+    expect(chatWaits.respond('s-1:91', 'allow_once')).toBe('answeredThere');
+    await waitFor(() => expect(screen.queryByTestId('acp-permission-card')).toBeNull());
+  });
+
+  it('a command is published with what it runs, and Deny sends its reject_once', async () => {
+    await bootSession();
+    emit({
+      jsonrpc: '2.0', id: 90, method: 'session/request_permission',
+      params: {
+        sessionId: 's-1',
+        options: [
+          { kind: 'allow_always', name: 'Always', optionId: 'allow_always' },
+          { kind: 'reject_once', name: 'Deny', optionId: 'reject' },
+          { kind: 'allow_once', name: 'Allow Once', optionId: 'allow' },
+        ],
+        toolCall: { toolCallId: 'tc-cmd', title: 'git push origin', kind: 'execute', rawInput: { command: 'git push origin', cwd: '/code' } },
+      },
+    });
+    await waitFor(() => expect(chatWaits.read().get('s-1:90')?.answer).toEqual({ kind: 'command', command: 'git push origin', cwd: '/code' }));
+    act(() => expect(chatWaits.respond('s-1:90', 'reject_once')).toBe('sent'));
+    await waitFor(() => expect(answerFor(90)).toEqual({ outcome: 'selected', optionId: 'reject' }));
+  });
+
+  it.each(['card', 'running'] as const)('a refusal pressed on the %s marks the transcript row the same way', async (where) => {
+    const id = where === 'card' ? 93 : 94;
+    await bootSession();
+    await startUserTurn('Push the branch.');
+    act(() => emit({
+      jsonrpc: '2.0', method: 'session/update',
+      params: { sessionId: 's-1', update: { sessionUpdate: 'tool_call', toolCallId: `tc-${id}`, title: 'git push origin', kind: 'execute', status: 'pending', rawInput: { command: 'git push origin' } } },
+    }));
+    emit({
+      jsonrpc: '2.0', id, method: 'session/request_permission',
+      params: {
+        sessionId: 's-1',
+        options: [{ kind: 'reject_once', name: 'Deny', optionId: 'reject' }, { kind: 'allow_once', name: 'Allow Once', optionId: 'allow' }],
+        toolCall: { toolCallId: `tc-${id}`, title: 'git push origin', kind: 'execute', rawInput: { command: 'git push origin' } },
+      },
+    });
+    await waitFor(() => expect(chatWaits.read().get(`s-1:${id}`)?.answer?.kind).toBe('command'));
+    if (where === 'card') fireEvent.click(await screen.findByTestId('acp-permission-reject'));
+    else act(() => expect(chatWaits.respond(`s-1:${id}`, 'reject_once')).toBe('sent'));
+    await waitFor(() => expect(answerFor(id)).toEqual({ outcome: 'selected', optionId: 'reject' }));
+    await waitFor(() => expect(document.querySelector('[data-tool-outcome="declined"]')).not.toBeNull());
+  });
+
+  it('a write is opened there: Running has nothing to send', async () => {
+    await bootSession();
+    emit(permissionRequest('/somewhere/else.md', 92));
+    await waitFor(() => expect(chatWaits.read().get('s-1:92')?.answer).toEqual({ kind: 'openThere' }));
+    expect(chatWaits.respond('s-1:92', 'allow_once')).toBe('answeredThere');
+    expect(answerFor(92)).toBeUndefined();
+    expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument();
   });
 });
 
