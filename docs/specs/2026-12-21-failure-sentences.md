@@ -128,7 +128,17 @@ a sentence).
   `initialize` within `START_DEADLINE` (`:264-268`), before any change is sent: there all three
   mint `tools-unavailable`, so a sentence about a sent change never reaches a start failure. A
   failed `send_line` (`:282-287`) stays `tools-unavailable`: no complete line went out.
-- **The list** is data beside the gate, outside the bundle: exact codes, no wildcards; per entry a
+- **The gate's reach.** `coded`'s first argument must resolve to literals: a string, a `const` of
+  strings (both arms of an `if`), a same-file `fn … -> &'static str` (`EmbedError::code`), a
+  `.code` field (counted by its `code: "…"` literals), or a run-time call the gate names one by one
+  (`BUILT_AT_RUN_TIME`: git's deadline code, `keyring_failure`, the hand-write `format!`, read from
+  `HandRefusal::code`). Any other argument fails the gate. Test code is excluded by module
+  structure (`cfg(test)`, `cfg(all(test, …))`, a `cfg(test)` module's files), never by a file name;
+  `cfg(any(test, …))` items ship and are read.
+- **The list** is data beside the gate, outside the bundle: exact codes, plus a family key
+  (`embed-*`, `organization-hand-*`: a kebab-case prefix of five or more characters, then `-*`)
+  only where one reader matches the prefix; a family member with its own sentence fails, and one
+  with its own entry needs `outside` naming the family. Per entry a
   reader kind (`model`: a tool result; `screen`: the named screen's sentence is true for it;
   `background`: nothing was pressed, the figure is omitted), the reading file, and why. The gate
   fails on a listed code no longer minted, one also translated, or a missing file; the
@@ -189,11 +199,15 @@ local model); `package-download-busy`, `package-download-failed`, `package-downl
    an unconfirmed write "not written", and under them, once, a reason several rows share. Each
    failed row carries its state word where "Exactly what will be sent" stood, and a reason only it
    has; written rows are listed as today.
-7. When the tool server refuses the held write, or the write is no longer held, Atlas does not
-   retry and says nothing was written: ask the agent again. When the server stops answering or
-   ends after the write was sent (`tools-timed-out`, `tools-ended`), Atlas says the change is not
-   confirmed: check the document, and ask again only if the change is missing.
-8. When Show in Finder fails on any of the four sites, a toast shows `reveal-failed`, no path, no code.
+7. A held write counts as not written only when its code proves the line never reached a tool
+   (`NOT_WRITTEN_CODES`: refused or unreachable before the send, or a JSON-RPC error the server
+   raises before any handler runs) or the server answered with its own error reply; Atlas does not
+   retry and says ask the agent again. Every other rejection, a new or uncoded one included, is
+   "may or may not be written" (`tools-timed-out`, `tools-ended`, an Internal error after the
+   send, a handler the server caught panicking): check the document, and ask again only if the
+   change is missing. `approval-not-written.contract.test.ts` holds the list to `unanswered()`.
+8. When Show in Finder fails on any site, a toast shows `reveal-failed`, no path, no code: every
+   reveal command mints it, and the page reads a reveal failure by its code alone.
 
 ## States
 
@@ -343,4 +357,9 @@ renaming the namespace, restoring the parentheses, or moving the data file.
 - 2026-12-21: the two approval count lines only count; neither says where the reason is.
 - 2026-12-21: `update-key-unreadable` left the source with pull request #4853, so 16 codes are
   listed; the gate's stale-entry check caught the list entry when `main` was merged.
+- 2026-12-21: review fix round. "Unconfirmed" is the default on the approval card; the gate
+  resolves constants, `&'static str` functions and named run-time codes, which surfaced 76 codes
+  it had not seen: 178 minted, 91 translated, 87 listed (two families, `embed-*` 34 and
+  `organization-hand-*` 26). `git-timeout` and the hand form's `halfWritten` gain sentences;
+  every reveal command mints `reveal-failed`.
 - 2026-12-21: a settled approval card puts its outcome at the top and marks each failed row with a state word; callFailed loses its subject, shown once under a plural count.
