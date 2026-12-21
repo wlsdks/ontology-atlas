@@ -1,13 +1,13 @@
 ---
-title: "A new version of a Rust library waits seven days before we take it"
+title: "A new version of a Rust library waited seven days before we took it"
 doc_type: improvement
-status: current
+status: historical
 area: process
 date: 2026-12-21
-result: "not measured; on the first refresh it held back 26 versions younger than a week, one published the day before"
+result: "not measured; tried for two days, dropped because an official release is to be used at once"
 ---
 
-# A new version of a Rust library waits seven days before we take it
+# A new version of a Rust library waited seven days before we took it
 
 ## The problem
 
@@ -19,26 +19,28 @@ week old, among them the async runtime published the day before.
 
 ## What we did
 
-Cargo, the Rust package tool, has the same setting. `.cargo/config.toml` at the repository root
-sets `global-min-publish-age = "7 days"`. `cargo update` now picks the newest version that is at
-least a week old and prints the newer one it passed over. `SECURITY.md` describes it beside the
-pnpm setting, with the one command that takes a younger version for an urgent security fix.
+From 2026-12-20, `.cargo/config.toml` set Cargo's `global-min-publish-age = "7 days"`, so
+`cargo update` picked the newest version at least a week old. On 2026-12-21 the owner decided that
+an official release may be used at once: a version published less than seven days ago is no
+reason to hold an update back. The setting was removed the same day. Official still means stable:
+no pre-release, no release candidate, no yanked version.
 
 ## What it saved
 
-Not measured: it removes a risk, not a cost. On 2026-12-21 a refresh with the setting chose the
-same versions as a refresh followed by a hand check of every publish date against the crate index.
+Not measured. While it was set it held back what the next refresh then took: 31 newer versions and
+two new packages, among them the async runtime tokio 1.55.0, zip 9.10.0, libc 0.2.192 and
+plist 1.11.0, each published between 2026-12-17 and 2026-12-20.
 
 ## What we compared it with
 
-A script that reads each publish date from Cargo's local index copy and pins younger versions
-back. It gave the same lock file, but it parsed a file format Cargo does not promise, and each
-later refresh would have had to remember to run it.
+A script that read each publish date from Cargo's local index copy and pinned younger versions
+back. It gave the same lock file, but it parsed a file format Cargo does not promise.
 
 ## What it can miss, and when to go back
 
-A build from the committed lock file resolves nothing, so the setting acts only when someone
-refreshes. A bad release that nobody notices within a week still arrives.
+Without the wait, a bad release that is found and pulled within a week can still reach the lock
+file if a refresh runs in that week. Reading the release notes of a network, parsing or
+unsafe-heavy library before taking it, and `cargo audit` before every release, are what remain. The pnpm wait (`minimumReleaseAge`) is a separate setting and was not changed.
 
 ## Where the idea came from
 
@@ -47,4 +49,4 @@ this repository's own pnpm setting (`minimumReleaseAge` in `pnpm-workspace.yaml`
 
 ## Commits or pull requests
 
-The commit that adds this file; its message carries the counts above.
+Commit `e50ee54582` added the setting; the commit that removes it carries the owner's reason.
