@@ -292,6 +292,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint-react/eslint-plugin": "^5.30.9",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
@@ -306,11 +307,10 @@
     "@typescript/native": "npm:typescript@^7.1.2",
     "@vitejs/plugin-react": "^6.3.1",
     "axe-core": "^4.14.1",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-boundaries": "^7.4.5",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
-    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-jsx-a11y-x": "^0.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "5.0.1",
     "globals": "^17.15.0",
