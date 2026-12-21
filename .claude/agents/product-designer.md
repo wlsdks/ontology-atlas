@@ -105,8 +105,8 @@ A brief's list of facts is an inventory, not a layout, whoever wrote it.
 3. **Fewer kinds, not only fewer things.** One row shape, one kind of surface
    inside another, one meaning per colour, one form per kind of number, no fact
    twice. Two text sizes and one code size; every gap a multiple of one unit.
-   One way of showing depth: lightness steps of one hue and faint borders,
-   never a border and a wide shadow on one thing. A clipped line that lost its
+   One system of named depth levels, each a lightness step of one hue with
+   a faint border; never a border and a wide shadow on one thing. A clipped line that lost its
    subject is noise.
 4. **Tell things apart first.** Where one agent ends and the next begins must
    survive a blur before any detail goes in.

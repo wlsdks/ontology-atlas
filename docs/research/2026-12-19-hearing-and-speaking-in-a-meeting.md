@@ -39,8 +39,8 @@ whether it has a good Korean voice was not checked. `piper1-gpl` is GPL-3.0: not
 
 ## Hearing the others
 
-A Mac app can capture what other programs play from macOS 14.2 on, after the system has asked the person
-(S4). Windows can capture everything the computer plays; the page describes no question to the person (S5).
+Whether and from which version a Mac app can capture what other programs play is for a person to read in
+Apple's documentation, whose terms an agent may not read. Windows can capture everything the computer plays; the page describes no question to the person (S5).
 Neither tells the people on the other end. Law on recording differs by place and was not studied.
 
 ## Joining as a participant
@@ -74,7 +74,6 @@ answer into a video call, which probably needs a second, pretended microphone.
 | S1 | [HiKE](https://arxiv.org/abs/2509.24613) | Paik and others, 2026-01-13 | 2026-12-19, part | arXiv's own licence; ideas only | Models start weak at mixed Korean and English | ours | measured |
 | S2 | [Windows AI speech recognition](https://learn.microsoft.com/en-us/windows/ai/apis/speech-recognition) | Microsoft, 2026-12-15 | 2026-12-19, part | no licence seen; facts only | Offline, experimental, languages not named | ours | rule |
 | S3 | [Windows speech synthesis](https://learn.microsoft.com/en-us/uwp/api/windows.media.speechsynthesis.speechsynthesizer) | Microsoft, 2025-11-21 | 2026-12-19, part | no licence seen; facts only | Uses installed voices, one language each | ours | rule |
-| S4 | [Capturing system audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) | Apple, undated | 2026-12-19, part | all rights reserved; facts only | From macOS 14.2, with a question to the person | ours | rule |
 | S5 | [Loopback recording](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording) | Microsoft, 2025-04-16 | 2026-12-19, part | no licence seen; facts only | An app can capture what Windows plays | ours | rule |
 | S6 | [Google Meet release notes](https://developers.google.com/workspace/meet/release-notes) | Google, 2026-10-28 | 2026-12-19, part | no licence seen; facts only | The live interface closes on 15 Jan 2027 | ours | rule |
 | S7 | [Teams media bots](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/calls-and-meetings/requirements-considerations-application-hosted-media-bots) | Microsoft, 2026-07-22 | 2026-12-19, part | no licence seen; facts only | Windows Server in Azure, open to the internet | ours | rule |

@@ -33,8 +33,12 @@ pub(crate) fn save_text_file(
         .map(|name| name.to_string_lossy().into_owned()))
 }
 
-/// The last part alone, so an offered name cannot say a folder.
+/// The last part alone, so an offered name cannot say a folder. No name at all for one holding a
+/// NUL: the Linux panel builds C strings from the name and its extension and panics on that byte.
 fn offered_name(file_name: &str) -> String {
+    if file_name.contains('\0') {
+        return String::new();
+    }
     Path::new(file_name)
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
@@ -123,5 +127,11 @@ mod tests {
         assert_eq!(offered_name("../../etc/report.md"), "report.md");
         assert_eq!(offered_name("/etc/report.md"), "report.md");
         assert_eq!(offered_name(".."), "");
+    }
+
+    #[test]
+    fn a_name_holding_a_nul_is_not_offered() {
+        assert_eq!(offered_name("report.m\0d"), "");
+        assert_eq!(offered_name("re\0port.md"), "");
     }
 }
