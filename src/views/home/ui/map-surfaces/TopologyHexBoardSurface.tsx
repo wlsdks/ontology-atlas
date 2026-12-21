@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, type ComponentProps } from "react";
 import { useTranslations } from "use-intl";
 import { isMapConcept, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
+import type { HexCamera } from "@/shared/lib/navigation/last-place";
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
@@ -22,6 +23,9 @@ export function TopologyHexBoardSurface({
   reducedMotion,
   arrivedByMorph,
   navigationSpeed,
+  fitViewToken,
+  heldCamera,
+  onFreeCameraMove,
 }: {
   nodes: readonly OntologyMapNode[];
   edges: readonly OntologyMapEdge[];
@@ -35,6 +39,9 @@ export function TopologyHexBoardSurface({
   reducedMotion: boolean;
   arrivedByMorph: boolean;
   navigationSpeed: MapNavigationSpeed;
+  fitViewToken: number;
+  heldCamera: HexCamera | null;
+  onFreeCameraMove: (view: "hex", camera: HexCamera | null, settled: boolean) => void;
 }) {
   const t = useTranslations("topology.hexBoard");
   const tr = useTranslations("mapRelief");
@@ -72,6 +79,10 @@ export function TopologyHexBoardSurface({
     [t, tr, conceptCount],
   );
 
+  const onHexCameraMove = useCallback(
+    (camera: HexCamera | null, settled: boolean) => onFreeCameraMove("hex", camera, settled),
+    [onFreeCameraMove],
+  );
   const capabilityIds = useMemo(() => new Set(nodes.filter((n) => n.kind === "capability").map((n) => n.id)), [nodes]);
   const isCurrentCapability = useCallback(
     (id: string) => measured && capabilityIds.has(id) && evidence.states.get(id) === "current",
@@ -180,6 +191,9 @@ export function TopologyHexBoardSurface({
       navigationSpeed={navigationSpeed}
       relief={relief}
       onReliefChange={writeHexRelief}
+      fitViewToken={fitViewToken}
+      heldCamera={heldCamera}
+      onFreeCameraMove={onHexCameraMove}
     />
   );
 }
