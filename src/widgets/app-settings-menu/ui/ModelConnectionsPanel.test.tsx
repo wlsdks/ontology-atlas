@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   jevSecretSet: vi.fn(),
   jevSecretClear: vi.fn(),
   jevJudge: vi.fn(),
-  reveal: vi.fn(async () => undefined),
+  reveal: vi.fn(async (..._args: unknown[]) => undefined),
   toast: vi.fn(),
 }));
 
