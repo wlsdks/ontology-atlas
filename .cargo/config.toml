@@ -5,3 +5,8 @@
 # nothing and is not affected.
 [registry]
 global-min-publish-age = "7 days"
+
+# aws-lc-sys otherwise links an AWS-LC it finds installed on the build machine, dynamically when
+# that copy has no static library: the app would then load a library it does not ship.
+[env]
+AWS_LC_SYS_USE_SYSTEM = "0"

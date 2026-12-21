@@ -416,6 +416,12 @@ fn redirect_policy(redirects: Redirects) -> reqwest::redirect::Policy {
     }
 }
 
+/// The updater plugin has no TLS of its own: its HTTPS is the feature this crate names on the
+/// reqwest both link. This stops compiling when a plugin release links another reqwest, whose
+/// update checks would fail with every test green.
+const _: fn(tauri_plugin_updater::UpdaterBuilder) -> tauri_plugin_updater::UpdaterBuilder =
+    |updater| updater.configure_client(|client: reqwest::ClientBuilder| client);
+
 /// reqwest, here and in the updater plugin, links rustls with no provider of its own and panics
 /// on its first client without a process default. The app installs it as it starts; a caller that
 /// never ran the app's start, such as a test, installs it here.

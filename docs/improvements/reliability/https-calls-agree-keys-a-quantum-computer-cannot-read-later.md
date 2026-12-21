@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-21
-result: "every HTTPS call now offers a hybrid post-quantum key exchange; the app's program grew 1.39 MiB (3.2 %)"
+result: "every HTTPS call the app's own code makes now offers a hybrid post-quantum key exchange; the app's program grew 1.39 MiB (3.2 %)"
 ---
 
 # HTTPS calls agree keys a quantum computer cannot read later
@@ -20,10 +20,11 @@ for that reason.
 ## What we did
 
 The app links rustls's default provider, aws-lc-rs, and installs it once as it starts. The updater
-plugin no longer links `ring` as a second provider: its `rustls-tls` feature is off, and its HTTPS
-comes from the feature the app already names on the shared HTTP library. One test listens on a
-local port, lets the client begin a handshake and reads the first record: it must name the
-X25519MLKEM768 group and be large enough to hold that key.
+plugin no longer links `ring` as a second provider: its `rustls-tls` feature is off, and its HTTPS comes from the
+feature the app names on the HTTP library both link. One test listens on a local port, lets the
+client begin a handshake and reads the first record: it must carry the X25519MLKEM768 key share.
+The C library is compiled from the crate's own source; a copy installed on the build machine is
+refused (`.cargo/config.toml`).
 
 ## What it saved
 
@@ -34,13 +35,17 @@ the new C library builds in 7.7 s from clean. With the old provider the test fai
 ## What we compared it with
 
 Keeping both providers (the plugin's feature on, the app installing aws-lc-rs first): 46,896,144
-bytes, with `ring` linked and never used. Staying on `ring` behind an `expect(deprecated)`.
+bytes, with `ring` linked and never used. Staying on `ring` behind an `expect(deprecated)`. The
+HTTP library's own `rustls` feature, which needs no install at start but puts five QUIC packages
+that are never compiled into `Cargo.lock`, where the advisory check reads them.
 
 ## What it can miss, and when to go back
 
-A server that does not offer the hybrid group falls back to the classic one. The updater's HTTPS
-now depends on the app's own feature choice; the test above fails if TLS leaves the HTTP library.
-On Windows the C library uses prebuilt assembly; go back if a release build there needs NASM.
+A server that does not offer the hybrid group falls back to the classic one. `git` and `npm`, which
+the app runs as programs, use their own TLS. The updater's HTTPS now depends on the app's feature
+choice: the test covers the app's own calls, and a line in `llm/http.rs` stops compiling if a
+plugin release links a second HTTP library. On Windows the C library uses prebuilt assembly; go
+back if a release build there needs NASM.
 
 ## Where the idea came from
 
