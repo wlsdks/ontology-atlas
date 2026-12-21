@@ -381,7 +381,8 @@ pub(super) fn markdown_files(root: &Path) -> Result<Walked, String> {
     .map_err(|err| err.to_string())?;
     Ok(Walked {
         files,
-        truncated: outcome.partial.is_some(),
+        // A folder the walk could not list leaves notes out as a limit does.
+        truncated: outcome.partial.is_some() || outcome.met_unreadable_folder(),
     })
 }
 
@@ -989,6 +990,29 @@ mod tests {
         ));
         assert_eq!(status_of(Some(&root), true).state, IndexState::Unreadable);
         let _ = vault_index::delete(Some(&root));
+    }
+
+    /// A folder the walk could not list leaves its notes out as surely as a limit does, so the
+    /// index over that walk is partial too.
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_that_could_not_list_a_folder_is_partial() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = temp_vault("missed-folder");
+        let locked = root.join("locked");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::write(locked.join("b.md"), "quillwort").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let walked = markdown_files(&root);
+        let readable_anyway = std::fs::read_dir(&locked).is_ok();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let walked = walked.unwrap();
+        if readable_anyway {
+            // This process reads a folder with no permission bits (root): nothing to plant.
+            return;
+        }
+        assert!(walked.truncated);
+        assert_eq!(walked.paths(), ["a.md"]);
     }
 
     #[test]
