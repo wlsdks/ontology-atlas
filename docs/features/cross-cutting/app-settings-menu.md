@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Workshop, Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Running, Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -34,8 +34,7 @@ routes: []
   is the view), then three headings
   (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
   Expanding; The path you walked);
-  Workshop (first, **Open Workshop** with its `g w` key, since a code folder's rail has no
-  Workshop tile; then how the Workshop arranges its rooms and which reads it runs);
+  Running (first, **Open Running** with its `g w` key; then how it arranges its rooms and which reads it runs);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records

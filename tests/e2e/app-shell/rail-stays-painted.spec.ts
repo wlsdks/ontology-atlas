@@ -117,12 +117,11 @@ async function readCrossing(page: Page): Promise<Crossing> {
 const MAX_SAMPLE_MS = 3_000;
 
 /**
- * Five tiles of a codebase folder's rail, each with the path it opens. With no agent installed the
- * Agents tile opens Agent setup (`/agents/`), where MCP is a section.
+ * Five tiles of a codebase folder's rail, each with the path it opens.
  */
 const DESTINATIONS = [
   ["library", "library"],
-  ["workStatus", "agents"],
+  ["agents", "agents"],
   ["git", "git"],
   ["map", "topology"],
   ["architecture", "architecture"],

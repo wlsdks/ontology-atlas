@@ -7,7 +7,7 @@ import zh from '../../../messages/zh.json';
 
 /**
  * The map's button opens a conversation, so it takes the word Agent setup already pairs with
- * that act; the rail's Agents tile names the list of agents at work. One name for two places sent
+ * that act; the rail's Agents tile opens agent setup. One name for two places sent
  * people to the wrong one, in Korean especially, where both read the same word. The map's segment, its
  * aria name and the panel header all read `vaultAgentPanel.title` (`TopologyCommandChrome`).
  */

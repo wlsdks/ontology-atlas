@@ -16,7 +16,7 @@
     "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス　relief"
   },
   "workshop": {
-    "openLabel": "エージェント画面を開く",
+    "openLabel": "実行中画面を開く",
     "openCaption": "ここから、または「g w」で開きます。",
     "openKeywords": "エージェント 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
     "arrangeGroup": "並べ方",
@@ -25,7 +25,7 @@
     "arrangeFolder": "フォルダ別",
     "arrangeSession": "セッション別",
     "arrangeKeywords": "並べ方 フォルダ セッション 部屋 エージェント　workshop",
-    "readsGroup": "エージェント画面が読むもの",
+    "readsGroup": "実行中画面が読むもの",
     "readsCaption": "すべてこのコンピュータの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
       "label": "セッションの状態",

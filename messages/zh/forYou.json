@@ -95,7 +95,7 @@
       "then": "{agent} 会另找办法，或再次询问。"
     },
     "workshop": {
-      "when": "在智能体页面中打开后",
+      "when": "在运行中页面中打开后",
       "then": "在这个会话的终端中允许或拒绝"
     },
     "wait": {
@@ -128,7 +128,7 @@
   },
   "action": {
     "conversation": "打开对话",
-    "workshop": "在智能体页面中查看",
+    "workshop": "在运行中页面中查看",
     "document": "打开文档",
     "unknowns": "在审阅中回答",
     "keep": "保留",
@@ -194,7 +194,7 @@
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {
-    "sessions": "智能体页面",
+    "sessions": "运行中页面",
     "harness": "Harness",
     "vault": "未验证"
   },
