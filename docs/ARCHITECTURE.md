@@ -396,7 +396,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
 under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<index format>/<hash
 of the canonical vault path>/`, opened only by the app. The index format
-(`INDEX_FORMAT`, `location.rs`) is the sum of its files' versions, so it rises with any of them and a build
+(`INDEX_FORMAT`, `location.rs`) is its files' versions joined by `-` (`1001-1-2-4`), so it changes with any of them and a build
 of another format keeps its own folder beside this one and neither discards the
 other's index; an index a build from before format folders left at
 `vault-index/<hash>/`, of this build's versions, is moved in rather than rebuilt. It is a full-text index of
@@ -611,7 +611,8 @@ showed, with no settings written, counts as the consent. A consent that could no
 shows checks off with that reason, and the next notice writes it. A store file of a larger
 `schema` was written by a newer Atlas: no write replaces it, and settings of one keep Improve
 off. Settings that do not parse are set aside (`confined_files::set_aside`, removed after 30
-days); keys this build does not know are kept on rewrite.
+days) and checks stay off with that reason until the person turns them on, since what they chose
+is not known; keys this build does not know are kept on rewrite.
 
 ### Workarounds lens and fix worktrees (installed app)
 

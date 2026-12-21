@@ -188,12 +188,9 @@ const GRANT_RECORD_MAX_BYTES: u64 = 1024 * 1024;
 /// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
 ///
 /// A record that is not a list of paths (cut short by a crash, or edited by hand) is set aside
-/// (`confined_files::set_aside`, gone after 30 days) and logged, and the launch goes on with no restored roots: the person
+/// (`confined_files::set_aside`) and kept, as it is evidence of the person's consent, and logged, and the launch goes on with no restored roots: the person
 /// picks the folder again, and the next save cannot overwrite what was there.
 fn read_persisted(store: &Path) -> Vec<String> {
-    if let Some(folder) = store.parent() {
-        ::confined_files::prune_set_aside(folder, std::time::SystemTime::now());
-    }
     match std::fs::symlink_metadata(store) {
         Ok(meta) if !meta.is_file() || meta.len() > GRANT_RECORD_MAX_BYTES => {
             log::error!(
