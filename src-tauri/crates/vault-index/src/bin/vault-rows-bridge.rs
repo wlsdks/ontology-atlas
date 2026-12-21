@@ -1,10 +1,10 @@
-//! Stands in for the app's row commands outside the app (`pnpm perf:vault-open`, the manifest equality
-//! test, process tests), calling the same functions as `src-tauri/src/vault/index/rows.rs`.
-//! Frames on stdin: `<get|put|size|delete> <body bytes>\n<body>`; each answer: `<ok|err> <bytes>\n<body>`.
+//! Writes rows from a process of its own, so a test can end that process in the middle of a batch
+//! (`tests/rows.rs`). Frames on stdin: `put <body bytes>\n<body>`, the body as `PutRequest::decode`
+//! reads it; each answer: `<ok|err> <bytes>\n<body>`.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
-use vault_index::rows::{self, GetRequest, PutRequest};
+use vault_index::rows::{self, PutRequest};
 
 fn main() {
     if std::env::var_os(vault_index::INDEX_DIR_OVERRIDE_ENV).is_some()
@@ -48,10 +48,6 @@ fn serve() -> io::Result<()> {
 
 fn handle(command: &str, body: &[u8]) -> vault_index::Result<Vec<u8>> {
     match command {
-        "get" => {
-            let request = GetRequest::decode(body)?;
-            rows::get(Path::new(&request.root), &request.namespace, &request.paths)
-        }
         "put" => {
             let request = PutRequest::decode(body)?;
             let report = rows::put(
@@ -65,20 +61,6 @@ fn handle(command: &str, body: &[u8]) -> vault_index::Result<Vec<u8>> {
                 report.written, report.skipped, report.removed
             )
             .into_bytes())
-        }
-        "size" => {
-            let root = Path::new(std::str::from_utf8(body).unwrap_or_default());
-            Ok(format!(
-                "{{\"rowsBytes\":{},\"folderBytes\":{}}}",
-                rows::rows_bytes(root)?,
-                vault_index::stored_bytes(Some(root))?
-            )
-            .into_bytes())
-        }
-        "delete" => {
-            let root = Path::new(std::str::from_utf8(body).unwrap_or_default());
-            vault_index::delete(Some(root))?;
-            Ok(b"{}".to_vec())
         }
         other => Err(vault_index::Error::Io(io::Error::new(
             io::ErrorKind::InvalidInput,

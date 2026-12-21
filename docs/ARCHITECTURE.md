@@ -430,8 +430,8 @@ so the app and another process can read at the same time. Settings â€º Privacy Â
 data shows the size, deletes the index and can turn it off.
 
 Beside it, `rows.sqlite` holds per file and per producer what a program
-computed from that file (`vault-index::rows`, `vault_index_rows_get` and
-`_put`). The page no longer reads or writes it: the folder is opened in Rust
+computed from that file (`vault-index::rows`). The page neither reads nor
+writes it and no command hands the page its rows: the folder is opened in Rust
 (`open-folder`), which reads and parses the notes itself, in parallel, and
 streams the page its rows; the open folder keeps each note's row under
 `open-folder/<hash>` and reads only changed notes. Delete, turning the switch

@@ -547,7 +547,6 @@ fn a_reopen_takes_the_rows_the_index_kept_and_holds_what_a_read_holds() {
     let hits = || {
         vault_index::rows::lookup(&dir, open_folder::ROWS_NAMESPACE, &paths)
             .unwrap()
-            .0
             .iter()
             .filter(|found| matches!(found, vault_index::rows::Found::Hit(_)))
             .count()
@@ -575,7 +574,10 @@ fn an_index_deleted_during_an_open_stays_deleted() {
             .unwrap();
     }
     notes_kept(&dir, 1);
-    assert!(vault_index::rows::rows_bytes(&dir).unwrap() > 0);
+    let rows_file = vault_index::index_dir(&crate::verbatim::canonicalize(&dir).unwrap())
+        .unwrap()
+        .join("rows.sqlite");
+    assert!(rows_file.exists());
 
     let folders = HeldFolders::default();
     let root = dir.to_path_buf();
@@ -594,7 +596,7 @@ fn an_index_deleted_during_an_open_stays_deleted() {
         .unwrap();
     // Asked behind the open, it is answered once the open kept what it keeps.
     graph_held(&folders, "main", identity(2, 1)).unwrap();
-    assert_eq!(vault_index::rows::rows_bytes(&dir).unwrap(), 0);
+    assert!(!rows_file.exists());
 }
 
 #[test]

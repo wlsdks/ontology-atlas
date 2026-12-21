@@ -450,8 +450,6 @@ pub fn run() {
             vault::index::vault_index_search,
             vault::index::vault_index_clear,
             vault::index::vault_index_forget,
-            vault::index::rows::vault_index_rows_get,
-            vault::index::rows::vault_index_rows_put,
             vault::vectors::commands::vault_vectors_probe,
             vault::vectors::commands::vault_vectors_status,
             vault::vectors::commands::vault_vectors_prepare,

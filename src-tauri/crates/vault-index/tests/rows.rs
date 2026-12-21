@@ -67,7 +67,7 @@ struct Opened {
 }
 
 fn open(root: &Path, namespace: &str, files: &[String]) -> Opened {
-    let (found, _) = rows::lookup(root, namespace, files).unwrap();
+    let found = rows::lookup(root, namespace, files).unwrap();
     let mut opened = Opened {
         values: BTreeMap::new(),
         from_rows: 0,
@@ -114,7 +114,7 @@ fn open_and_keep(root: &Path, namespace: &str, files: &[String]) -> usize {
     opened.from_rows
 }
 
-/// The body `vault_index_rows_put` receives, as `PutRequest::decode` reads it.
+/// The body of a bridge `put` frame, as `PutRequest::decode` reads it.
 fn put_body(root: &Path, namespace: &str, rows: &[NewRow]) -> Vec<u8> {
     let mut lines = vec![
         root.to_string_lossy().into_owned(),
@@ -248,16 +248,21 @@ fn a_namespace_version_bump_ignores_every_old_row() {
     open_and_keep(&vault.root, "test-entry/1", &files);
     assert_eq!(open_and_keep(&vault.root, "test-entry/1", &files), 50);
 
-    let (found, counts) = rows::lookup(&vault.root, "test-entry/2", &files).unwrap();
+    let held = |namespace: &str| {
+        rows::lookup_namespace(&vault.root, namespace)
+            .unwrap()
+            .rows
+            .len()
+    };
+    let found = rows::lookup(&vault.root, "test-entry/2", &files).unwrap();
     assert!(found.iter().all(|found| matches!(found, Found::Miss(_))));
-    assert_eq!((counts.stored, counts.other_versions), (0, 50));
+    assert_eq!((held("test-entry/2"), held("test-entry/1")), (0, 50));
     // Another producer's rows are neither read nor removed.
     open_and_keep(&vault.root, "other-entry/1", &files);
 
     assert_eq!(open_and_keep(&vault.root, "test-entry/2", &files), 0);
-    let (_, counts) = rows::lookup(&vault.root, "test-entry/2", &files).unwrap();
-    assert_eq!((counts.stored, counts.other_versions), (50, 0));
-    let (found, _) = rows::lookup(&vault.root, "test-entry/1", &files).unwrap();
+    assert_eq!((held("test-entry/2"), held("test-entry/1")), (50, 0));
+    let found = rows::lookup(&vault.root, "test-entry/1", &files).unwrap();
     assert!(found.iter().all(|found| matches!(found, Found::Miss(_))));
     assert_eq!(open_and_keep(&vault.root, "other-entry/1", &files), 50);
 }
@@ -290,7 +295,7 @@ fn an_older_or_newer_rows_file_is_discarded_and_a_damaged_one_set_aside() {
 }
 
 fn hits(root: &Path, files: &[String]) -> Vec<String> {
-    let (found, _) = rows::lookup(root, NS, files).unwrap();
+    let found = rows::lookup(root, NS, files).unwrap();
     files
         .iter()
         .zip(found)
@@ -549,7 +554,7 @@ fn a_pass_over_the_namespace_answers_each_kept_path_as_a_lookup_does() {
         files.len(),
         "every kept path, of this namespace only"
     );
-    let (found, _) = rows::lookup(&root, NS, &files).unwrap();
+    let found = rows::lookup(&root, NS, &files).unwrap();
     for (path, found) in files.iter().zip(found) {
         let answer = &answers[path];
         match (answer, &found) {
