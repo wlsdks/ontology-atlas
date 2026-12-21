@@ -51,8 +51,9 @@ and `.claude/hooks/block-refused-source.sh`.
    choice win in 16 to 28 % of reports, and detectors missed it. Marking claims
    that only one site makes helped a little, from 20 to 15 %, and two sites
    together defeat it (S12).
-9. **Say what stays unproven.** OpenAI names weak calibration of its own
-   confidence as a limit of its research agent (S13).
+9. **Say what stays unproven.** Our advice: the agent names the limits of its
+   own confidence. The source that supported this was removed, because its
+   site's terms forbid an agent to read it.
 
 ## One agent or several
 
@@ -107,7 +108,6 @@ the trials have run on an agent with and without them.
 | S10 | [SourceBench](https://arxiv.org/abs/2602.16942) | Hexi Jin and others, 2026-02-18 | 2026-12-19, part | CC BY 4.0 | Freshness is its own sign | ours | measured |
 | S11 | [DRNoise](https://arxiv.org/abs/2607.17291) | Jun Nie and others, 2026-07-19 | 2026-12-19, part | CC BY 4.0 | What one false page does | ours | measured |
 | S12 | [Security of deep research agents](https://arxiv.org/abs/2611.20045) | Yang Luo and others, 2026-11-15 | 2026-12-19, part | arXiv default licence; facts only, no figure or text | What a planted measure does, and how little marking helps | ours | measured |
-| S13 | [Introducing deep research](https://openai.com/index/introducing-deep-research/) | OpenAI, undated | 2026-12-19, part | no licence seen; facts only | Weak calibration is a stated limit | ours | asserted |
 | S14 | [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) | Anthropic, 2024-12-19 | 2026-12-19, part | no licence seen; ideas only | Start with the simplest arrangement | ours | asserted |
 | S15 | [Hooks reference](https://code.claude.com/docs/en/hooks) | Anthropic, undated | 2026-12-19, part | no licence seen; facts only | The agent's name in the input; trust of hooks in agent files | ours | rule |
 | S16 | [Permissions](https://code.claude.com/docs/en/permissions) | Anthropic, undated | 2026-12-19, part | no licence seen; facts only | Fetch rules miss the shell; search takes no site | ours | rule |

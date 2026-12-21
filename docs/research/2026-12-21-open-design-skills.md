@@ -46,20 +46,20 @@ and nothing loops while its state is unchanged.
 
 S1, S4, S5 and S15 each list the looks a model falls into when nobody chooses.
 Their union, as it applies to a dark tool: tracked capital labels above
-headings, meta strings joined by middle dots, monospace used to look technical
-rather than for code or measured numbers, a coloured bar down one side of a
-rounded card, coloured glow halos with no offset, identical cards with one
-shadow, a big-number hero tile, section numbers that are not a sequence, and
-near-black with one acid accent (S1, S4). S1 calls them defaults rather than
-bans: a reason written down earns one back.
+headings, small details strung together with dots, monospace used to look
+technical rather than for code or measured numbers, a coloured bar down one
+side of a rounded card, coloured glow halos with no offset, identical cards
+with one shadow, a big-number hero tile, section numbers that are not a
+sequence, and near-black with one acid accent (S1, S4). S1 calls them
+defaults rather than bans: a reason written down earns one back.
 
 Test: list every instance of each fingerprint in the mockup; the count is zero,
 or each instance has a one-line reason beside it.
 
 ### 3. A live figure shows when it changed
 
-On a tool screen, a figure that moves over time shows its recent history with
-the moment of change marked (S4). This goes beyond a small chart beside the
+On a tool screen, a value that varies carries a short trace of its past, with a
+mark where it turned (S4). This goes beyond a small chart beside the
 number: the onset is the fact a person watching agents needs (when did this
 agent stall, when did memory climb).
 
@@ -105,14 +105,16 @@ keeps them on the canvas colour, S4 gives them a second neutral layer.
 Test: sample every surface colour; all share one hue and differ only by a
 fixed lightness step; no element carries both a border and a wide soft shadow.
 
-### 7. Style lends four things, and one named move
+### 7. Standard working parts, and one idea that is the screen's own
 
-On a working screen, a visual direction may lend only type, palette, density
-and one signature move; layout, navigation and controls stay the standard
-ones, and no costume of a terminal or cockpit (S4). Name the move in one
-sentence (our example: every agent on one shared clock), and be able to
-point to where it appears (S10). Then cover the product's name: the screen
-should still read as a product of its kind and let the task be done (S4).
+Split a working screen's decisions in two. What a person uses by habit, where
+regions sit, how to move between them and how controls look, follows the
+tools of its kind and is never taken from a visual theme; a terminal or a
+cockpit brought in as a theme comes back as a costume (S4). Hide the
+product's name: a stranger should still recognise the kind of tool and be
+able to finish the task (S4). Our own addition: write the screen's one idea
+in a sentence, as in our example, every agent on one shared clock, and mark
+each place in the mockup where it shows.
 
 Test: the mockup's signature move fits in one sentence; every control is a
 standard control; with the name hidden, a reader can say what the screen is
@@ -139,8 +141,8 @@ fix; there are at most three; none reads as a preference.
   way to write instructions that hold (S15).
 - A page that shows every component in every state, with a script that lists
   components no page shows, catches missing states (S9).
-- An action keeps one name through the flow: the button's verb is the
-  notification's verb (S1).
+- Through a whole flow, call an action by one name, so that its button and
+  the message confirming it use the same word (S1).
 - Steering one design dimension at a time gives more predictable output than
   steering all at once (S12).
 - A review skill can bundle its rule list pinned to a commit and a hash
@@ -185,9 +187,9 @@ S10 and S11 cite other companies' products as their quality bar.
 ## Points of disagreement
 
 - **Grey with one accent.** S8 and S10 recommend one accent on neutrals. S4
-  calls a grey screen with one accent the category default without its polish
-  and wants a committed palette on the shell. This is our open design
-  question, not a rule.
+  counts a neutral screen with a single accent as the ordinary look of such
+  tools, not as restraint, and asks for a fuller, deliberate palette on the
+  frame of the app. This is our open design question, not a rule.
 - **Monospace numbers.** S18 wants monospace for every number in dense
   layouts. S4 and S1 count monospace used as a technical costume as a
   fingerprint. Tabular figures in the UI face satisfy both (S2, S19).
@@ -216,10 +218,10 @@ S10 and S11 cite other companies' products as their quality bar.
 
 | Id | Source | Author, published | Read | Licence or terms | What we took | Words | Strength |
 |---|---|---|---|---|---|---|---|
-| S1 | [anthropics/skills: frontend-design SKILL.md](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | Anthropic, 2026-09-03 | 2026-12-21, full, api | Apache-2.0 (LICENSE.txt in the skill folder) | Generated-look fingerprints are defaults, not bans; structure encodes information; one action keeps one name; plan reviewed against the brief | ours | asserted |
+| S1 | [anthropics/skills: frontend-design SKILL.md](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md) | Anthropic, 2026-09-03 | 2026-12-21, full, api | Apache-2.0 (LICENSE.txt in the skill folder) | Generated-look fingerprints are defaults, not bans; structure encodes information; one name per action through a flow; plan reviewed against the brief | ours | asserted |
 | S2 | [vercel-labs/web-interface-guidelines](https://github.com/vercel-labs/web-interface-guidelines) | Vercel Labs, 2026-10-05 | 2026-12-21, part, api | MIT (LICENSE, 2025 Vercel Labs) | Busy indicator delay and minimum; skeletons match layout; tint borders toward background; installer fetches unpinned rules | ours | asserted |
 | S3 | [vercel-labs/agent-skills: web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines) | Vercel, 2026-10-29 | 2026-12-21, full, api | MIT stated in README; no LICENSE file found | Review against a rule list pinned by commit and hash; findings as file and line | ours | asserted |
-| S4 | [pbakaus/impeccable: operate references and craft floor](https://github.com/pbakaus/impeccable/tree/main/skill/reference) | Paul Bakaus, 2026-12-03 | 2026-12-21, part, api | Apache-2.0 (LICENSE) | Style lends four things and one named move; history with onset marked; operate-mode bans; grey plus one accent is not restraint; runs code | ours | asserted |
+| S4 | [pbakaus/impeccable: operate references and craft floor](https://github.com/pbakaus/impeccable/tree/main/skill/reference) | Paul Bakaus, 2026-12-03 | 2026-12-21, part, api | Apache-2.0 (LICENSE) | Layout, navigation and controls never come from a theme; costume warning; name-covered check; a trace with its turn marked; operate-mode bans; grey plus one accent is not restraint; runs code | ours | asserted |
 | S5 | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Leonxlnx, 2026-12-17 | 2026-12-21, full, api | MIT (LICENSE, 2026 Leonxlnx) | Answer beside evidence, totals reconcile after a filter; fingerprint list; stop hook runs Node | ours | asserted |
 | S6 | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Next Level Builder, 2026-12-08 | 2026-12-21, part, api | MIT (LICENSE, 2024 Next Level Builder) | Runs Python over catalogues of named looks; nothing new for us | ours | asserted |
 | S7 | [ibelick/ui-skills: skill directory data](https://github.com/ibelick/ui-skills) | ibelick, 2026-12-19 | 2026-12-21, part, api | MIT (repository licence) | Leads to further skills only | ours | none |
