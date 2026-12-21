@@ -10,10 +10,10 @@
 
 use std::collections::HashMap;
 
+use crate::Point;
 use crate::seed::by_id;
 use crate::separate::Body;
 use crate::stop::Stop;
-use crate::Point;
 
 /// From this many bodies Barnes-Hut is faster than exact repulsion (measured in Node 24: 0.9x at
 /// 512 bodies, 1.4x at 1,000, 15x at 20,000).

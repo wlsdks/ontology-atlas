@@ -7,9 +7,9 @@ use std::path::Path;
 
 use confined_files::{VaultRoot, VaultRootError};
 use serde::Serialize;
-use vault_document::{vault_walk, DocumentCache, FileReadError, LoadedVault, ReferenceIndex};
+use vault_document::{DocumentCache, FileReadError, LoadedVault, ReferenceIndex, vault_walk};
 use vault_validation::{
-    collect_issues, list_problems, raw_source_kind_issues, Problem, ProblemSummary,
+    Problem, ProblemSummary, collect_issues, list_problems, raw_source_kind_issues,
 };
 
 /// Why a folder could not be validated.

@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use super::grid::{Cell, NEIGHBOURS, SQRT3};
 use super::Tile;
-use crate::seed::hypot;
+use super::grid::{Cell, NEIGHBOURS, SQRT3};
 use crate::Point;
+use crate::seed::hypot;
 
 /// Empty cells kept round the board, so a route can run along its edge.
 const MARGIN: i32 = 2;
@@ -126,17 +126,16 @@ impl Builder {
     /// Opens terminal `node` to `tile`.
     fn open(&mut self, node: Option<u32>, tile: u32) {
         let Some(node) = node else { return };
-        if let Some(terminal) = self.lattice.nodes.get_mut(node as usize) {
-            if !terminal.tiles.contains(&Some(tile)) {
-                if let Some(free) = terminal.tiles.iter_mut().find(|t| t.is_none()) {
-                    *free = Some(tile);
-                }
-            }
+        if let Some(terminal) = self.lattice.nodes.get_mut(node as usize)
+            && !terminal.tiles.contains(&Some(tile))
+            && let Some(free) = terminal.tiles.iter_mut().find(|t| t.is_none())
+        {
+            *free = Some(tile);
         }
-        if let Some(list) = self.lattice.terminals.get_mut(tile as usize) {
-            if !list.contains(&node) {
-                list.push(node);
-            }
+        if let Some(list) = self.lattice.terminals.get_mut(tile as usize)
+            && !list.contains(&node)
+        {
+            list.push(node);
         }
     }
 }

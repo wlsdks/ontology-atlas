@@ -64,11 +64,7 @@ pub fn hypot(x: f64, y: f64) -> f64 {
 /// `Math.round`: halves round toward positive infinity.
 pub fn round_half_up(x: f64) -> f64 {
     let floor = libm::floor(x);
-    if x - floor >= 0.5 {
-        floor + 1.0
-    } else {
-        floor
-    }
+    if x - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
 #[cfg(test)]

@@ -1,8 +1,8 @@
 //! Flat-top hexagons in axial `(q, r)` cells and unit space (circumradius 1), as the board draws
 //! them (`src/widgets/ontology-map/model/board/hex-grid.ts`): centre `x = 1.5q`, `y = √3(r + q/2)`.
 
-use crate::seed::round_half_up;
 use crate::Point;
+use crate::seed::round_half_up;
 
 pub(crate) const SQRT3: f64 = 1.732_050_807_568_877_2;
 

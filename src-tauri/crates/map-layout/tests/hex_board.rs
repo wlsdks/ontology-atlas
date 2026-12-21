@@ -12,7 +12,7 @@ mod view_goldens;
 use std::collections::{HashMap, HashSet};
 
 use map_layout::concept_graph::{ConceptGraph, ConceptKind, Relation};
-use map_layout::hex::{lay_out_board, BoardRecord, Cell, HexBoard, Lattice, TileKind};
+use map_layout::hex::{BoardRecord, Cell, HexBoard, Lattice, TileKind, lay_out_board};
 use view_goldens::read_case;
 
 const BESIDE: [(i32, i32); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];

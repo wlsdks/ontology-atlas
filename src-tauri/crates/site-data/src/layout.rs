@@ -3,9 +3,9 @@
 
 use std::io::Read;
 
-use map_layout::wire::{layout_threads, WireError, LAYOUT_REQUEST_BYTES_MAX};
-use map_model::wire::{answer as answer_request, seeded_answer};
+use map_layout::wire::{LAYOUT_REQUEST_BYTES_MAX, WireError, layout_threads};
 use map_model::MapRows;
+use map_model::wire::{answer as answer_request, seeded_answer};
 
 pub(crate) enum Placement {
     Settled,

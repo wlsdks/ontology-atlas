@@ -13,11 +13,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use map_layout::{layout_flat_graph, FlatLayout, Point, Title};
+use map_layout::{FlatLayout, Point, Title, layout_flat_graph};
 
 mod golden_input;
 
-use golden_input::{asked_of, read_case, Case, GoldenAsked, CASES};
+use golden_input::{CASES, Case, GoldenAsked, asked_of, read_case};
 
 /// The commit whose unchanged `flat-graph/{layout,separate,seed}.ts` wrote every golden.
 const WRITTEN_AT: &str = "442c642e720c803d0dec56f99e7b04b4de8d83ae";
@@ -575,11 +575,12 @@ fn an_unchanged_rebuild_refits_at_the_remembered_scales_as_the_typescript_layout
     let fitted = pins.fitted_at.unwrap();
     let area = case.frame.as_ref().unwrap().area_px.unwrap();
     assert!(pins.seeds.is_empty());
-    assert!(case
-        .model
-        .domains
-        .iter()
-        .all(|d| pins.positions.contains_key(&d.id)));
+    assert!(
+        case.model
+            .domains
+            .iter()
+            .all(|d| pins.positions.contains_key(&d.id))
+    );
     assert_eq!(
         (fitted.area_width_px, fitted.area_height_px),
         (Some(area.width), Some(area.height)),
@@ -604,8 +605,8 @@ fn the_same_pins_in_another_area_fit_again_as_the_typescript_layout_did() {
 }
 
 #[test]
-fn one_domain_past_barnes_hut_the_neighbour_list_and_the_one_pass_cut_settles_as_the_typescript_layout_did(
-) {
+fn one_domain_past_barnes_hut_the_neighbour_list_and_the_one_pass_cut_settles_as_the_typescript_layout_did()
+ {
     let case = read_case("one-wide-domain");
     let widest = case
         .model
@@ -637,11 +638,12 @@ fn a_folder_with_no_project_and_unplaced_concepts_settles_as_the_typescript_layo
     let case = read_case("no-project-orphans");
     assert!(case.model.project_id.is_none());
     assert!(!case.model.orphan_ids.is_empty());
-    assert!(case
-        .model
-        .domains
-        .iter()
-        .any(|d| d.capability_ids.is_empty() && !d.direct_element_ids.is_empty()));
+    assert!(
+        case.model
+            .domains
+            .iter()
+            .any(|d| d.capability_ids.is_empty() && !d.direct_element_ids.is_empty())
+    );
     check_case("no-project-orphans");
 }
 
@@ -659,9 +661,10 @@ fn ids_where_utf16_and_utf8_order_part_settle_as_the_typescript_layout_did() {
             .any(|b| (a.as_bytes() < b.as_bytes()) != (utf16(a) < utf16(b)))
     });
     assert!(parted, "no two ids sort differently by UTF-16 and by UTF-8");
-    assert!(ids
-        .iter()
-        .any(|id| id.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c))));
+    assert!(
+        ids.iter()
+            .any(|id| id.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)))
+    );
     assert!(ids.iter().any(|id| id.chars().any(|c| c > '\u{FFFF}')));
     check_case("non-ascii-ids");
 }

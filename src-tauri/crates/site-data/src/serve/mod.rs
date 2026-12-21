@@ -59,29 +59,29 @@
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use folder_answers::FolderRows;
 use folder_answers::graph;
 use folder_answers::library::HeldNotes;
 use folder_answers::tree_facts;
 use folder_answers::validation::{self, FolderAsked};
-use folder_answers::FolderRows;
-use map_analysis_record::{widest_share, MapAnalysisShare};
+use map_analysis_record::{MapAnalysisShare, widest_share};
 use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
 use self::after_turn::{Pool, Pools, Reply, Written};
 use self::agent_files::{
-    answer_experiment_text, answer_experiments, answer_scan, ExperimentsAsked, ScanAsked,
+    ExperimentsAsked, ScanAsked, answer_experiment_text, answer_experiments, answer_scan,
 };
-use self::document_rank::{rank_documents, RankDocumentsRequest};
+use self::document_rank::{RankDocumentsRequest, rank_documents};
 use self::open_folder::{HeldAt, HeldFolders};
 use self::project_source::{
-    answer_bindings, answer_measurement, answer_proposal, answer_reading, MeasureAsked,
-    ProjectAsked, SentFiles,
+    MeasureAsked, ProjectAsked, SentFiles, answer_bindings, answer_measurement, answer_proposal,
+    answer_reading,
 };
-use self::question_desk::{question_desk, QuestionDeskRequest, SentDeskFile};
-use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
+use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
+use self::source_text::{SentFile, answer_map_analysis_record, answer_read, answer_search};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };

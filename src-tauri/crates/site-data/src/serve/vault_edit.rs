@@ -26,11 +26,11 @@ use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
 use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
-    check_node_identity, editor_alongside, editor_check_identity, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_identity_error, editor_kind_change,
-    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
-    editor_slug, mark_evidence_checked, preview_patch, EditorAlongside, EditorNewNode,
-    EditorRelation, FieldPatch, KeyChange, NodeFields, PreviewRefusal, Setting,
+    EditorAlongside, EditorNewNode, EditorRelation, FieldPatch, KeyChange, NodeFields,
+    PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_check_identity,
+    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_identity_error,
+    editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect,
+    editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
 };
 
 /// The files of a line could not be laid out to be read.

@@ -11,7 +11,7 @@
 )]
 
 use map_layout::concept_graph::ConceptKind;
-use map_layout::neural::{lay_out_cloud, Cloud, CloudGraph, Link, LinkKind, Point3};
+use map_layout::neural::{Cloud, CloudGraph, Link, LinkKind, Point3, lay_out_cloud};
 use serde::Deserialize;
 
 /// The distance from the spin centre to the farthest concept of a settled cloud.

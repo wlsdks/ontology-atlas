@@ -57,7 +57,7 @@ pub fn run(
                     let _ = writeln!(errors, "site-data: serve ended early: {error}");
                     Exit::Refused
                 }
-            }
+            };
         }
         _ => {
             let _ = errors.write_all(USAGE.as_bytes());

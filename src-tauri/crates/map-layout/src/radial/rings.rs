@@ -10,13 +10,13 @@ use std::f64::consts::{PI, TAU};
 
 use libm::{cos, sin, sqrt};
 
-use super::expand::{crowd, ExpandStructure};
-use super::folds::{part_folded, Standing};
+use super::expand::{ExpandStructure, crowd};
+use super::folds::{Standing, part_folded};
 use super::number;
-use super::unpile::{unpile, Disc};
+use super::unpile::{Disc, unpile};
+use crate::Point;
 use crate::seed::{by_id, golden_angle};
 use crate::stop::{Stop, Stopped};
-use crate::Point;
 
 /// What a concept is on the rings. In a map it is the concept's kind; in a branch its depth.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

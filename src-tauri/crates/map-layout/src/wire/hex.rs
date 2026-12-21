@@ -17,13 +17,13 @@
 //! `u32` count and its terminals.
 
 use std::collections::HashMap;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
 use super::bytes::{Reader, Writer};
-use super::{begin_reply, refuse_too_many, View, WireError, NONE};
+use super::{NONE, View, WireError, begin_reply, refuse_too_many};
 use crate::concept_graph::{ConceptGraph, ConceptKind};
-use crate::hex::{lay_out_board, BoardRecord, Cell, HexBoard, Lattice, LatticeNodeKind, TileKind};
+use crate::hex::{BoardRecord, Cell, HexBoard, Lattice, LatticeNodeKind, TileKind, lay_out_board};
 use crate::stop::Stopped;
 
 /// How a board is laid out, whatever its graph; the record names ids of the request's table.

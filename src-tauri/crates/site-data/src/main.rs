@@ -42,7 +42,7 @@ fn run(args: &[String]) -> Exit {
     let mut errors = std::io::stderr().lock();
     let answered = match asked(&words) {
         Asked::Elsewhere => {
-            return site_data::run(args, &mut std::io::stdin().lock(), &mut output, &mut errors)
+            return site_data::run(args, &mut std::io::stdin().lock(), &mut output, &mut errors);
         }
         Asked::Usage => {
             let _ = errors.write_all(USAGE.as_bytes());

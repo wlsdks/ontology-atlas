@@ -4,10 +4,10 @@
 use std::collections::BTreeMap;
 
 use agent_file_scan::experiments::{
-    is_candidate_name, project_records, record_text, Candidate, CandidateText, ExperimentRecords,
-    ExperimentText, EXPERIMENTS_FOLDER, RECORDS_READ_MAX, RECORD_MAX_BYTES,
+    Candidate, CandidateText, EXPERIMENTS_FOLDER, ExperimentRecords, ExperimentText,
+    RECORD_MAX_BYTES, RECORDS_READ_MAX, is_candidate_name, project_records, record_text,
 };
-use agent_file_scan::{scan_agent_files, AgentFileScan, FileTree, ScanProgress};
+use agent_file_scan::{AgentFileScan, FileTree, ScanProgress, scan_agent_files};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]

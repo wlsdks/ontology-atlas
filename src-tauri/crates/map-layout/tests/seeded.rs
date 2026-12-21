@@ -12,13 +12,13 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use map_layout::wire::{
-    answer_flat, decode_reply, seeded_answer, FlatRequest, Outcome, Reply, WireError,
+    FlatRequest, Outcome, Reply, WireError, answer_flat, decode_reply, seeded_answer,
 };
-use map_layout::{layout_flat_graph, seeded_flat_layout, FlatLayout};
+use map_layout::{FlatLayout, layout_flat_graph, seeded_flat_layout};
 
 mod golden_input;
 
-use golden_input::{flat_request, read_case, Case, CASES};
+use golden_input::{CASES, Case, flat_request, read_case};
 
 fn never() -> bool {
     false

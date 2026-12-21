@@ -9,9 +9,9 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use serde_json::{json, Value};
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
 
 const STATE: &str = ".ontology-atlas/project-sources.json";
 
@@ -70,8 +70,10 @@ fn a_file_outside_the_sent_folder_is_refused() {
     let mut asked = request("read_project_source", None);
     asked["files"]["../out.md"] = json!("");
     let refused = answer(&asked);
-    assert!(refused["error"]
-        .as_str()
-        .unwrap()
-        .starts_with("request-malformed:"));
+    assert!(
+        refused["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("request-malformed:")
+    );
 }

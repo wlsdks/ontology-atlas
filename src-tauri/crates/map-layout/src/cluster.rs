@@ -4,9 +4,9 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
-use crate::force_atlas2::{run_force_atlas2, Spring};
+use crate::force_atlas2::{Spring, run_force_atlas2};
 use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit};
-use crate::separate::{separate_unless_stopped, Body};
+use crate::separate::{Body, separate_unless_stopped};
 use crate::stop::Stop;
 use crate::{Bounds, CapabilityDependency, Item, LayoutTokens, Point};
 

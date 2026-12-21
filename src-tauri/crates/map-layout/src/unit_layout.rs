@@ -720,8 +720,11 @@ fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile
             let weakest = full
                 .iter()
                 .enumerate()
-                .min_by(|(i, &a), (j, &b)| {
-                    pull_of(a).abs().total_cmp(&pull_of(b).abs()).then(j.cmp(i))
+                .min_by(|&(i, &a), &(j, &b)| {
+                    pull_of(a)
+                        .abs()
+                        .total_cmp(&pull_of(b).abs())
+                        .then(j.cmp(&i))
                 })
                 .map(|(at, _)| at);
             match weakest {
@@ -848,11 +851,7 @@ impl Row {
             Some((x + t.bbox.l, x + t.bbox.r))
         });
         let (l, r) = edges.fold((f64::MAX, f64::MIN), |(l, r), (a, b)| (l.min(a), r.max(b)));
-        if l > r {
-            0.0
-        } else {
-            r - l
-        }
+        if l > r { 0.0 } else { r - l }
     }
 
     /// Puts `unit` outward on one side: as near as its boxes allow, each keeping `ROW_GAP` across
@@ -1482,7 +1481,7 @@ fn best_spot(
     let mut priced: Vec<(f64, usize, Point)> = spots
         .iter()
         .enumerate()
-        .filter(|(_, &at)| free(at))
+        .filter(|&(_, &at)| free(at))
         .map(|(order, &at)| (base_cost(at), order, at))
         .collect();
     priced.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -1993,11 +1992,7 @@ fn pulls(
     let toward = |from: Point, to: Point| {
         let v = minus(to, from);
         let reach = length(v);
-        if reach > 1e-9 {
-            v.x / reach
-        } else {
-            0.0
-        }
+        if reach > 1e-9 { v.x / reach } else { 0.0 }
     };
     let none: &[usize] = &[];
     let mut pull = vec![0.0; docs.len()];

@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 
 use map_layout::{
-    layout_by_unit, title_bounds, Bounds, Point, TitleSide, TitleSize, UnitLayout,
-    UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink, UnitPlace,
+    Bounds, Point, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument, UnitLayoutInput,
+    UnitLayoutLink, UnitPlace, layout_by_unit, title_bounds,
 };
 
 const GROUP_CLEAR: f64 = 80.0;

@@ -16,7 +16,7 @@ pub use lattice::{Lattice, LatticeEdge, LatticeNode, LatticeNodeKind};
 use crate::concept_graph::{ConceptGraph, Containment};
 use crate::stop::{Stop, Stopped};
 use crate::{Bounds, Point};
-use grid::{rings_for, SQRT3};
+use grid::{SQRT3, rings_for};
 use place::{Board as Placer, Kept};
 
 /// Re-seedings tried before a board is drawn without the capabilities that found no cell.

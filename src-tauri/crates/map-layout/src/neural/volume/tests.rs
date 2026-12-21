@@ -1,7 +1,7 @@
 use super::{
-    cluster_anchors, cluster_radius, CLUSTER_GAP, NEIGHBOUR_REACH, TITLE_ASPECT, TITLE_SHARE,
+    CLUSTER_GAP, NEIGHBOUR_REACH, TITLE_ASPECT, TITLE_SHARE, cluster_anchors, cluster_radius,
 };
-use crate::neural::{length, FIT_RADIUS, FOCAL, REST_PITCH, REST_YAW};
+use crate::neural::{FIT_RADIUS, FOCAL, REST_PITCH, REST_YAW, length};
 
 /// The settling passes hold the title band and the drawn scale to within this share.
 const SETTLED: f64 = 0.01;

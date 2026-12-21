@@ -9,8 +9,8 @@
 mod pack;
 mod turn;
 
-use super::{length, Point3, FIT_RADIUS, FOCAL, REST_PITCH, REST_YAW};
-use pack::{pack_discs, pack_pair_over_loose, reads_poorly, Footprint, Pack};
+use super::{FIT_RADIUS, FOCAL, Point3, REST_PITCH, REST_YAW, length};
+use pack::{Footprint, Pack, pack_discs, pack_pair_over_loose, reads_poorly};
 
 /// A cluster's radius in cloud units: room for its domain plus the square root of its members.
 const RADIUS_BASE: f64 = 12.0;

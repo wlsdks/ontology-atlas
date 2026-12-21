@@ -40,8 +40,8 @@ pub use fit::{layout_flat_graph, layout_flat_graph_unless_stopped};
 pub use seeded::seeded_flat_layout;
 pub use stop::Stopped;
 pub use unit_layout::{
-    layout_by_unit, title_bounds, PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout,
-    UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink, UnitPlace,
+    PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument,
+    UnitLayoutInput, UnitLayoutLink, UnitPlace, layout_by_unit, title_bounds,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]

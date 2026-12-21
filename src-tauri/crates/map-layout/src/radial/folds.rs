@@ -23,10 +23,10 @@ use std::mem::replace;
 use libm::{ceil, floor, round};
 
 use super::unpile::{GAP, ROUNDS};
-use crate::seed::hypot;
-use crate::separate::{separate_unless_stopped, Body};
-use crate::stop::Stop;
 use crate::Point;
+use crate::seed::hypot;
+use crate::separate::{Body, separate_unless_stopped};
+use crate::stop::Stop;
 
 /// How far a concept looks for a free spot, in widths of its own crowd.
 const REACH: f64 = 1.5;

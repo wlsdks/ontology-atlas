@@ -10,13 +10,13 @@
 
 use std::collections::BTreeMap;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use name_match::desk::{
-    matched_pieces, plan_source_reads, search_desk, DeskPage, DeskQuestion, DeskSource, LeadItem,
-    LeadReason, PageClaims, PassageHit, SourcePassage,
+    DeskPage, DeskQuestion, DeskSource, LeadItem, LeadReason, PageClaims, PassageHit,
+    SourcePassage, matched_pieces, plan_source_reads, search_desk,
 };
-use raw_source_text::{read_whole_source, reply_for, SourceFile, UnitKind};
+use raw_source_text::{SourceFile, UnitKind, read_whole_source, reply_for};
 use serde::{Deserialize, Serialize};
 
 use crate::name_search::{HeldSnapshots, Stamp};

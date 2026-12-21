@@ -3,16 +3,16 @@
 
 use std::sync::Arc;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use folder_answers::tree_facts::ReaderLanguage;
 use map_layout::wire::WireError;
-use map_model::wire::{graph_source, GraphSource};
 use map_model::MapRows;
+use map_model::wire::{GraphSource, graph_source};
 use open_folder::{ConceptRow, OpenFolder, RelationRow};
-use serde::de::value::Error as NoSuchLanguage;
-use serde::de::IntoDeserializer;
 use serde::Deserialize;
+use serde::de::IntoDeserializer;
+use serde::de::value::Error as NoSuchLanguage;
 
 const MALFORMED: &str = "layout-malformed";
 

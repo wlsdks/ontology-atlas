@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use name_match::{DocumentBody, DocumentMatch, Mark};
 use serde::{Deserialize, Serialize};
 

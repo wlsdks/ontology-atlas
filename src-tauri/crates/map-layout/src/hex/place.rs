@@ -5,7 +5,7 @@
 use std::collections::{BTreeSet, HashSet};
 use std::f64::consts::PI;
 
-use super::grid::{spiral, Cell, NEIGHBOURS, SQRT3};
+use super::grid::{Cell, NEIGHBOURS, SQRT3, spiral};
 use crate::stop::Stop;
 
 /// Domains a first board stands on a ring round the project; more take spiral slots.

@@ -11,8 +11,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use vault_document::Document;
 use wiki_pages::{
-    judge_page_write as judge_write, wiki_page_path_of, ConceptRecord, PageFolder, PageNow,
-    PageWriteVerdict, ToolWrite,
+    ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite,
+    judge_page_write as judge_write, wiki_page_path_of,
 };
 
 /// The folder's raw source folder, which holds no document.
@@ -135,10 +135,12 @@ mod tests {
         .unwrap()
         .unwrap();
         assert!(!verdict.ok);
-        assert!(verdict
-            .problems
-            .iter()
-            .any(|problem| problem.code == "describes-target-missing"));
+        assert!(
+            verdict
+                .problems
+                .iter()
+                .any(|problem| problem.code == "describes-target-missing")
+        );
         let outside = judge_page_write(asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/notes/a.md", "toolKind": "edit", "rawInput": { "content": page } },
         })))

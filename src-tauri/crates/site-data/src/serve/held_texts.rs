@@ -3,11 +3,11 @@
 
 use std::convert::Infallible;
 
-use folder_answers::listed_folder::{read_listed_folder, ListedFolder};
-use folder_answers::note_texts::{note_text, NoteText};
+use folder_answers::listed_folder::{ListedFolder, read_listed_folder};
+use folder_answers::note_texts::{NoteText, note_text};
 use open_folder::{SentFile, SentFolder};
-use vault_document::{for_you_rows_in, recorded_unknowns_in, ForYouRows, RecordedUnknowns};
-use wiki_pages::{round_text, RoundText};
+use vault_document::{ForYouRows, RecordedUnknowns, for_you_rows_in, recorded_unknowns_in};
+use wiki_pages::{RoundText, round_text};
 
 pub(super) fn note_texts(texts: &[String]) -> Result<Vec<NoteText>, Infallible> {
     Ok(texts.iter().map(|text| note_text(text)).collect())

@@ -26,8 +26,8 @@ use name_match::narrowing::{
     Narrowing, OfferWords, ReviewValue,
 };
 use name_match::wire::{
-    answer, change_head, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList,
-    NodeKind, PreparedSnapshot,
+    Answer, Ask, NameList, NodeKind, PreparedSnapshot, answer, change_head, decode_snapshot,
+    encode_name_filter_reply,
 };
 use name_match::{MatchEvidence, MatchField, SearchFilter, SearchPage};
 use serde::{Deserialize, Serialize};

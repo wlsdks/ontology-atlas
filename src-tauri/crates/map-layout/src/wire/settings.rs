@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use super::bytes::{Reader, Writer};
 use super::WireError;
+use super::bytes::{Reader, Writer};
 use crate::seed::by_id;
 use crate::{AreaPx, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
 
