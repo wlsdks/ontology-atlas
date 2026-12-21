@@ -239,6 +239,10 @@ fn is_name(text: &str) -> bool {
     !text.is_empty() && text.trim() == text && !text.chars().any(char::is_control)
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// Reads one block's fields, noting each refusal and every pick.
 struct Fields<'a> {
     block: &'a BlockId,

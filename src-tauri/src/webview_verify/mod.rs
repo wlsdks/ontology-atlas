@@ -426,6 +426,10 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
     let verify_window = window.clone();
     let verify_route = std::env::var(WEBVIEW_VERIFY_ROUTE_ENV)
@@ -800,8 +804,14 @@ mod tests {
     #[test]
     fn webview_verifier_isolates_created_windows_without_mutating_normal_app_storage() {
         let mut config = tauri::Config::default();
-        config.app.windows.push(Default::default());
-        config.app.windows.push(Default::default());
+        config
+            .app
+            .windows
+            .push(tauri::utils::config::WindowConfig::default());
+        config
+            .app
+            .windows
+            .push(tauri::utils::config::WindowConfig::default());
         config.app.windows[1].create = false;
 
         assert_eq!(isolate_verify_webview_storage(&mut config, false), 0);

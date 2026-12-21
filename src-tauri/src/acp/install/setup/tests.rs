@@ -34,6 +34,10 @@ impl Computer {
         }
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn put_program(&self, dir: &Path, name: &str) {
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join(exe_name(name)), b"").unwrap();

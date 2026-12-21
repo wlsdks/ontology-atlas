@@ -107,6 +107,10 @@ fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     pool.install(|| measure(&root).map_err(|error| error.to_string().into()))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn measure(root: &Path) -> Result<(), Box<dyn Error>> {
     // The first fills the file cache.
     drop(open(root, |_| {})?);

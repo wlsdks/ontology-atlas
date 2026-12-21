@@ -363,11 +363,11 @@ impl MapGraph {
         if relation.to != relation.from {
             self.concepts[relation.to].relations.push(slot);
         }
-        self.note_relation(relation, touched);
+        Self::note_relation(relation, touched);
         slot
     }
 
-    fn note_relation(&self, relation: HeldRelation, touched: &mut Touched) {
+    fn note_relation(relation: HeldRelation, touched: &mut Touched) {
         match relation.relation_type {
             RelationType::Contains => touched.unsettled.push(relation.to),
             RelationType::DependsOn | RelationType::RelatedTo => touched.flows = true,
@@ -381,7 +381,7 @@ impl MapGraph {
             let relation = self.relations[slot];
             self.relations[slot].held = false;
             touched.parted.extend([relation.from, relation.to]);
-            self.note_relation(relation, touched);
+            Self::note_relation(relation, touched);
         }
         touched.parted.sort_unstable();
         touched.parted.dedup();

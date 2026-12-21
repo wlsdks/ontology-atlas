@@ -148,6 +148,10 @@ fn path_for_agents(app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, 
     Ok(path)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the version for the other platforms can fail, and callers share one signature"
+)]
 #[cfg(not(target_os = "linux"))]
 fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
     Ok(bundled)

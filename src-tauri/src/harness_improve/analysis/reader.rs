@@ -475,7 +475,7 @@ impl<'k> Tally<'k> {
             return;
         };
         if subtype.is("turn_duration") {
-            if let Some(ms) = Number::value(&record.duration_ms) {
+            if let Some(ms) = Number::value(record.duration_ms.as_ref()) {
                 self.turn_ms = self.turn_ms.saturating_add(ms as u64);
             }
         } else if subtype.is("compact_boundary") {
@@ -497,7 +497,7 @@ impl<'k> Tally<'k> {
         {
             return;
         }
-        let Some(ms) = Number::value(&attachment.duration_ms) else {
+        let Some(ms) = Number::value(attachment.duration_ms.as_ref()) else {
             return;
         };
         let name = attachment
@@ -541,6 +541,10 @@ impl<'k> Tally<'k> {
         tokens
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn finish(
         self,
         file: &SessionFile,

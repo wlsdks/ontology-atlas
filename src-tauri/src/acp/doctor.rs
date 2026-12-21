@@ -203,11 +203,12 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
                 ctx.isolated_logged_out,
                 ctx.terminal_logged_in,
             ) {
-                (None, _, _) => AcpCheck::unknown("shadow-keychain", None),
                 (Some(true), Some(true), Some(true)) => {
                     AcpCheck::problem("shadow-keychain", true, None)
                 }
-                (Some(true), Some(true), None) => AcpCheck::unknown("shadow-keychain", None),
+                (None, _, _) | (Some(true), Some(true), None) => {
+                    AcpCheck::unknown("shadow-keychain", None)
+                }
                 _ => AcpCheck::ok("shadow-keychain", None),
             },
         );

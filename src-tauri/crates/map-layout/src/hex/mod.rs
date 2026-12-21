@@ -117,6 +117,10 @@ pub struct HexBoard<'a> {
     pub record: BoardRecord<'a>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The board of `graph`, or `None` once `stopped` answers yes. `aspect` is the width over the
 /// height of the first room; only a first board of at most six domains reads it. O((V + E) log E)
 /// beside the placement's own cost (`place.rs`).

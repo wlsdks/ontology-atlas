@@ -31,7 +31,9 @@ fn idle_and_total_expiry_reclaim_capacity_without_sleep() {
         .entries
         .get_mut(&id)
         .unwrap()
-        .touched = now + LIFETIME - Duration::from_secs(1);
+        .touched = (now + LIFETIME)
+        .checked_sub(Duration::from_secs(1))
+        .unwrap();
     registry.expire(now + LIFETIME);
     assert!(registry.0.lock().unwrap().entries.is_empty());
 }

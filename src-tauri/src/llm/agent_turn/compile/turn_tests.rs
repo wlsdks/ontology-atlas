@@ -151,6 +151,10 @@ impl Run {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn failed(code: TurnErrorCode) -> Result<CompileTurnEnd, String> {
     Ok(CompileTurnEnd::Failed { code, detail: None })
 }
@@ -404,6 +408,10 @@ fn a_cloud_model_and_an_address_elsewhere_are_refused_before_a_chat() {
     );
 }
 
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
+)]
 /// Takes one request, answers the first half of a reply and goes quiet, like a runner that is
 /// still writing. Says when the half is out and when the caller hung up.
 fn half_answering_runner() -> (String, mpsc::Receiver<()>, mpsc::Receiver<()>) {
@@ -530,7 +538,7 @@ impl Transport for TimesOut {
             return Ok(Answer {
                 status: 200,
                 body: fake_provider::LOCAL_MODEL_SHOWN.into(),
-                headers: Default::default(),
+                headers: reqwest::header::HeaderMap::default(),
             });
         }
         self.0.lock().unwrap().extend(call.total);

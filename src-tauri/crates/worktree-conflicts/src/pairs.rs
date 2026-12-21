@@ -90,6 +90,8 @@ fn both<'a>(a: &'a Changes, b: &'a Changes) -> Vec<&'a Vec<u8>> {
 
 /// O(changed files of both sides).
 pub(crate) fn shared<'a>(a: &'a Branch, other: Other<'a>) -> Shared<'a> {
+    static NONE: BTreeSet<Vec<u8>> = BTreeSet::new();
+
     let committed_b = match other {
         Other::Branch(b) => &b.changes.by_branch,
         Other::Base => &a.changes.by_base,
@@ -99,7 +101,6 @@ pub(crate) fn shared<'a>(a: &'a Branch, other: Other<'a>) -> Shared<'a> {
     if !committed.is_empty() {
         return Shared::Committed(committed);
     }
-    static NONE: BTreeSet<Vec<u8>> = BTreeSet::new();
     let pending_a = a.uncommitted().unwrap_or(&NONE);
     let pending_b = match other {
         Other::Branch(b) => b.uncommitted().unwrap_or(&NONE),

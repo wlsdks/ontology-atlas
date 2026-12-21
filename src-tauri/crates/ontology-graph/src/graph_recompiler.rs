@@ -121,6 +121,10 @@ fn node_places(documents: &[LoadedDocument]) -> HashMap<&str, usize> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn patch(
     previous: CompiledGraph,
     documents: &[LoadedDocument],

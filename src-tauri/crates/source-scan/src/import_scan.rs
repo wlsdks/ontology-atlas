@@ -80,6 +80,10 @@ pub struct ImportScan {
     pub read_boundary: Option<ReadBoundary>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Reads the repository `files` shows. `root_label` is the root as the caller wrote it, echoed in
 /// the answer. The scan is bounded by `max_files`, the byte caps and the parse budget; it never
 /// fails on a file it cannot read, it says what it could not.

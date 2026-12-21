@@ -100,6 +100,10 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     system_store()
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// Every key operation in a test build reaches only this in-memory store, unless a real-store
 /// test asks for `StoredKey::in_system_store`. No macOS test build compiles `system_store`, so no
 /// test there can touch this machine's keychain.
@@ -361,10 +365,9 @@ pub(crate) fn is_cleared(deleted: Step, readback: Step) -> bool {
         Step::Missing => true,
         Step::Failed => false,
         Step::Done => match readback {
-            Step::Missing => true,
             Step::Done => false,
             // A read-back failing for another reason must not warn on every good delete.
-            Step::Failed => true,
+            Step::Missing | Step::Failed => true,
         },
     }
 }

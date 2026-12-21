@@ -403,13 +403,12 @@ fn pass_kind(root: &Path, entry: &VaultEntry) -> PassKind {
     }
     match pending {
         Pending::Notes(notes) => PassKind::Notes(notes.into_iter().collect()),
-        Pending::Everything => PassKind::Full,
         // The slow poll and focus checks ask too; on a network or FAT volume the watcher may miss
         // a change, so only a local volume the watcher covers skips the walk.
         Pending::Nothing if entry.watched.load(Ordering::Acquire) && Volume::of(root).vouches() => {
             PassKind::Skip
         }
-        Pending::Nothing => PassKind::Full,
+        Pending::Everything | Pending::Nothing => PassKind::Full,
     }
 }
 

@@ -29,6 +29,10 @@ pub enum FolderKind {
     Fde,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 /// What the rail, the landing and the settings ask of a folder. None of them means an empty
 /// folder, or none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]

@@ -172,6 +172,10 @@ fn sent_session_of(
     None
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// One sample through `source`, against the worktrees Git lists, with rates from `previous` when
 /// it is recent, for what the page `asked`. `Err` when the listing or a read of the Mac's memory
 /// or CPU fails; a process that ends between the listing and its read is skipped.

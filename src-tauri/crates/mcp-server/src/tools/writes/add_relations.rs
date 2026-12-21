@@ -132,6 +132,10 @@ fn revision_text(revision: Revision) -> Setting {
     Setting::text(revision.to_string())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// `batch_row` names the row of a batch (`relations[2]`); the retired `add_relation` has none.
 fn add_relation(
     permit: &Permit<'_>,
@@ -340,6 +344,10 @@ fn failed_relation(
     failed_row(fields, &error.naming_row(label))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Some(raw_rows) = arguments
         .elements("relations")

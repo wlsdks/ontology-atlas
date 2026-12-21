@@ -616,7 +616,7 @@ fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
         .invoke_handler(tauri::generate_handler![super::open_vault_layout])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
-    tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .unwrap()
 }
@@ -640,7 +640,7 @@ fn invoke_layout(
             .parse()
             .unwrap(),
             body: tauri::ipc::InvokeBody::Raw(body),
-            headers: Default::default(),
+            headers: reqwest::header::HeaderMap::default(),
             invoke_key: tauri::test::INVOKE_KEY.to_string(),
         },
     )

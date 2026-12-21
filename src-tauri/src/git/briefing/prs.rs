@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
@@ -203,6 +207,10 @@ fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usi
         crate::rfc3339::now_unix_seconds(),
     )
 }
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(super) fn collect(
     root: &Path,
     repository: &str,

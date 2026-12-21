@@ -611,6 +611,10 @@ fn place(
     Place::PaperAndPractice { paper, practice }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The report of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims; the claims
 /// of a document are gathered into answers only when one of its relations is a finding.
 pub fn organization_report(folder: &FolderRead, today: &Day) -> OrganizationReport {

@@ -69,6 +69,10 @@ pub(crate) fn run_requested(runtime: &Runtime, key: &str) -> CheckEnd {
 /// The languages the note catalogue holds; Keep writes in no other.
 const LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Keep: writes `kind`'s note through the memory module, over the index the last check read
 /// only, and freezes its starting point.
 pub(crate) fn keep(

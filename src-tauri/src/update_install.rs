@@ -204,7 +204,7 @@ impl StagedPackage {
                 .open(&path)
             {
                 Ok(file) => return Ok(Self { path, file }),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error),
             }
         }
@@ -313,7 +313,7 @@ fn place_package(
         }
         match write_new_copy(&candidate, bytes) {
             Ok(()) => return Ok(candidate),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(coded("package-save-failed", error)),
         }
     }
@@ -619,6 +619,10 @@ mod tests {
         names
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     fn passes(_bytes: &[u8]) -> Result<(), String> {
         Ok(())
     }
@@ -988,7 +992,7 @@ mod tests {
                 .parse()
                 .unwrap(),
                 body: body.into(),
-                headers: Default::default(),
+                headers: reqwest::header::HeaderMap::default(),
                 invoke_key: tauri::test::INVOKE_KEY.to_string(),
             },
         );
@@ -1011,9 +1015,10 @@ mod tests {
                 .build(tauri::generate_context!(test = true))
                 .unwrap();
             grant_in_place_install(app.handle(), bundle.as_ref()).unwrap();
-            let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-                .build()
-                .unwrap();
+            let window =
+                tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
+                    .build()
+                    .unwrap();
             let check = invoke_updater(&window, "check", serde_json::json!({ "timeout": "never" }));
             assert!(!check.contains("not allowed"), "{bundle:?}: {check}");
             let answer = invoke_updater(

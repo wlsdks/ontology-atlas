@@ -110,6 +110,10 @@ fn change_time_ns(metadata: &Metadata) -> i64 {
         .saturating_add(metadata.ctime_nsec())
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the version for the other platforms can fail, and callers share one signature"
+)]
 #[cfg(unix)]
 fn device_of(metadata: &Metadata) -> Option<u64> {
     use std::os::unix::fs::MetadataExt;
@@ -140,6 +144,10 @@ fn regular_file_stamp(path: &Path) -> Option<(Stamp, Option<u64>)> {
     })
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the version for the other platforms can fail, and callers share one signature"
+)]
 #[cfg(unix)]
 fn listed_stamp(metadata: &Metadata) -> Option<(Stamp, Option<u64>)> {
     Some((

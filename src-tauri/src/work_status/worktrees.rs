@@ -164,9 +164,8 @@ pub(crate) fn standing_of(
         None => Standing::Unknown,
         Some(0) => match evidence.on_first_parent {
             None => Standing::Unknown,
-            Some(true) => Standing::NoCommits,
             Some(false) if evidence.moved_since_created => Standing::Merged,
-            Some(false) => Standing::NoCommits,
+            Some(true | false) => Standing::NoCommits,
         },
         Some(_) => Standing::Ahead,
     }

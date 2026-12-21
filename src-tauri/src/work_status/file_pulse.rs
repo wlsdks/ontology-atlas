@@ -256,7 +256,7 @@ fn take_notice(shared: &Mutex<State>, event: &Event) {
             .dropped_notices(event.paths.first().map(PathBuf::as_path), at_ms);
         return;
     }
-    if !is_counted_kind(&event.kind) {
+    if !is_counted_kind(event.kind) {
         return;
     }
     for path in &event.paths {
@@ -265,10 +265,10 @@ fn take_notice(shared: &Mutex<State>, event: &Event) {
 }
 
 /// A file made, written, renamed or removed; never a read, a folder, or a change of metadata.
-pub(crate) fn is_counted_kind(kind: &EventKind) -> bool {
+pub(crate) fn is_counted_kind(kind: EventKind) -> bool {
     match kind {
-        EventKind::Create(kind) => *kind != CreateKind::Folder,
-        EventKind::Remove(kind) => *kind != RemoveKind::Folder,
+        EventKind::Create(kind) => kind != CreateKind::Folder,
+        EventKind::Remove(kind) => kind != RemoveKind::Folder,
         EventKind::Modify(kind) => !matches!(kind, ModifyKind::Metadata(_)),
         EventKind::Any | EventKind::Access(_) | EventKind::Other => false,
     }

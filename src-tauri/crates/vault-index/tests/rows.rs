@@ -153,6 +153,11 @@ fn rows_file(root: &Path) -> std::path::PathBuf {
 
 #[test]
 fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_files() {
+    // Rounds continue until enough kills land inside a batch: a slow runner's batches vary
+    // more than the calibration shows, so a fixed round count made coverage a coin toss.
+    const INTERRUPTED_WANTED: u32 = 10;
+    const MAX_ROUNDS: u64 = 60;
+
     let vault = TempVault::new("rows-kill");
     let files = write_corpus(&vault.root, 4000, 11);
     backdate_all(&vault.root, &files);
@@ -192,10 +197,6 @@ fn a_child_killed_during_a_row_batch_leaves_the_next_open_equal_to_a_build_from_
         .min()
         .unwrap();
 
-    // Rounds continue until enough kills land inside a batch: a slow runner's batches vary
-    // more than the calibration shows, so a fixed round count made coverage a coin toss.
-    const INTERRUPTED_WANTED: u32 = 10;
-    const MAX_ROUNDS: u64 = 60;
     let mut interrupted = 0;
     let mut rounds = 0;
     for round in 0..MAX_ROUNDS {

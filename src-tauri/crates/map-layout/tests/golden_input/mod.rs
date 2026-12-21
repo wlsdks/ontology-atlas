@@ -83,6 +83,10 @@ struct GoldenFrame {
     hub_px: f64,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoldenFitted {

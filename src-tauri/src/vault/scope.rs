@@ -100,6 +100,24 @@ fn is_bundle_directory(root: &Path) -> bool {
 }
 
 pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
+    #[cfg(target_os = "macos")]
+    const SYSTEM_DIRS: &[&str] = &[
+        "/Applications",
+        "/System",
+        "/System/Volumes",
+        "/System/Volumes/Data",
+        // The no-symlink view of `/`: a directory of its own whose children are the root's.
+        "/.nofollow",
+        "/Library",
+        "/Users",
+        "/Volumes",
+        "/private",
+        "/usr",
+        "/bin",
+        "/sbin",
+        "/opt",
+    ];
+
     // No parent means a filesystem root; callers canonicalize so a symlink cannot route around it.
     if root.parent().is_none() {
         return Some("filesystem-root");
@@ -120,23 +138,6 @@ pub(crate) fn vault_root_rejection(root: &Path) -> Option<&'static str> {
         return Some("home-directory");
     }
 
-    #[cfg(target_os = "macos")]
-    const SYSTEM_DIRS: &[&str] = &[
-        "/Applications",
-        "/System",
-        "/System/Volumes",
-        "/System/Volumes/Data",
-        // The no-symlink view of `/`: a directory of its own whose children are the root's.
-        "/.nofollow",
-        "/Library",
-        "/Users",
-        "/Volumes",
-        "/private",
-        "/usr",
-        "/bin",
-        "/sbin",
-        "/opt",
-    ];
     #[cfg(target_os = "linux")]
     const SYSTEM_DIRS: &[&str] = &[
         "/home", "/usr", "/bin", "/sbin", "/etc", "/var", "/opt", "/boot", "/proc", "/sys", "/dev",

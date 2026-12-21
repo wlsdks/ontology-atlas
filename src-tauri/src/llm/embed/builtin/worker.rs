@@ -178,6 +178,10 @@ fn checked_texts(texts: &[String], question: bool) -> Result<Vec<&str>, EmbedErr
 /// means a client that does not wait; the reader then stops reading until one is taken.
 const REQUESTS_QUEUED: usize = 8;
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Serves requests until `exit`, the end of `input`, or `idle` without one.
 pub(crate) fn serve(
     input: impl Read + Send + 'static,

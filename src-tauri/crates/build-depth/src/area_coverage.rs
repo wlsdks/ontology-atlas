@@ -286,6 +286,14 @@ pub(crate) fn measure_areas<'a>(
     reads: Option<&ReadsUnder>,
     source: &dyn SourceFiles,
 ) -> Option<AreaCoverage<'a>> {
+    struct Counted<'a> {
+        area: &'a AreaRow,
+        index: usize,
+        abilities: usize,
+        uncovered: usize,
+        uncovered_files: Vec<&'a AbilityFile>,
+    }
+
     let areas = areas?;
     let locator = AreaLocator::of_rows(areas);
     let placed: HashSet<usize> = documents
@@ -300,13 +308,6 @@ pub(crate) fn measure_areas<'a>(
         .collect::<Vec<_>>()
         .join("\n");
     let excludes = exclusion_text(documents);
-    struct Counted<'a> {
-        area: &'a AreaRow,
-        index: usize,
-        abilities: usize,
-        uncovered: usize,
-        uncovered_files: Vec<&'a AbilityFile>,
-    }
     let mut counted: Vec<Counted<'a>> = Vec::new();
     for (index, area) in areas.iter().enumerate() {
         if area_named_by(leaves_out_path, &excludes, area) {

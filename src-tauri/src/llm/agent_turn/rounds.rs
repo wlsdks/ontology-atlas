@@ -297,6 +297,10 @@ fn stopped_with_nothing(parsed: &NormalizedResponse) -> Option<AgentTurnEventBod
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Runs one turn to its terminal event: `done`, `cancelled` or `error`.
 pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
     request: &AgentTurnRequest,

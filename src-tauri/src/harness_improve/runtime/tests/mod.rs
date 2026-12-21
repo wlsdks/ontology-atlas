@@ -600,6 +600,10 @@ impl World {
     }
 
     /// A main session file in `folder` whose first `cwd` is `cwd`.
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn session_in(
         &self,
         folder: &Path,

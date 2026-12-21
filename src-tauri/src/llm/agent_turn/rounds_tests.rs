@@ -377,6 +377,10 @@ fn outcome_name(outcome: ToolOutcome) -> &'static str {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The panel's turn, folded from the events as the panel draws them, with its progress
 /// snapshots: the start, each tool row, the end.
 fn fold(case: &Json, events: &[AgentTurnEvent]) -> (Json, Json) {

@@ -452,6 +452,10 @@ impl KeyPatch<'_> {
         })
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// The block map set to `members`, each on its own line; a new one comes last. A line whose value a
     /// read does not give (a name that comes again below) stays, beside the one that it does.
     fn map(
@@ -499,7 +503,7 @@ impl KeyPatch<'_> {
             let block = self.block_text(document, entry, &read_at);
             if stays
                 || (block.is_some()
-                    && self.is_its_text(document, entry, &sent, &under, &is_as_read))
+                    && Self::is_its_text(document, entry, &sent, &under, &is_as_read))
             {
                 left += 1;
                 is_under_text = is_block_indicator(&entry.value);
@@ -577,7 +581,6 @@ impl KeyPatch<'_> {
     /// Whether the text sent for `entry` is the whole of its note, with the members a read takes out
     /// of that text left out or as read.
     fn is_its_text(
-        &self,
         document: &Document,
         entry: &BlockEntry,
         sent: &HashMap<&str, &Setting>,

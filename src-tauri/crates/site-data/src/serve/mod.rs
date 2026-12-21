@@ -387,6 +387,10 @@ fn numbered(line: &[u8]) -> (Option<u64>, &[u8]) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFolders) -> Reply {
     match serde_json::from_slice(line) {
         Ok(Request::Units(file)) => Reply::Now(answer_read(&file, read_whole_source)),

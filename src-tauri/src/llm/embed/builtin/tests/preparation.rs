@@ -36,10 +36,18 @@ impl ModelWork for InProcess {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn plenty(_: &Path) -> std::io::Result<u64> {
     Ok(u64::MAX)
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn little(_: &Path) -> std::io::Result<u64> {
     Ok(1_000)
 }

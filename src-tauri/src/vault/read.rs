@@ -126,6 +126,10 @@ pub(crate) fn read_vault_text_tail(
 
 const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
 
+#[expect(
+    clippy::naive_bytecount,
+    reason = "three newline counts do not justify the bytecount dependency"
+)]
 fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Result<String> {
     use std::io::{Seek, SeekFrom};
     const CHUNK_BYTES: u64 = 16 * 1024;

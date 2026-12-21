@@ -106,9 +106,10 @@ fn has_kind(document: &LoadedDocument, wanted: &str) -> bool {
 fn filter_refusal(error: FilterError) -> ToolError {
     match error {
         // A filter that cannot be read is the call's to fix, like a name the filter does not allow.
-        FilterError::Unreadable(message) => ToolError::invalid(message),
         // A filter too large to read safely names the argument, like any refused argument.
-        FilterError::TooLarge(message) => ToolError::invalid(message),
+        FilterError::Unreadable(message) | FilterError::TooLarge(message) => {
+            ToolError::invalid(message)
+        }
         FilterError::NotAllowed {
             what,
             received,
@@ -126,6 +127,10 @@ fn count(number: f64) -> usize {
     number as usize
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let kind = optional_non_blank_text(arguments, "kind")?;
     let kind = match &kind {

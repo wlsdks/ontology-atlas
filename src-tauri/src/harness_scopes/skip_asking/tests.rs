@@ -44,6 +44,10 @@ impl Scratch {
         self.folder("repo")
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn profiles_root(&self) -> String {
         format!("home/{}", TERMINAL_PROFILE_ROOT.join("/"))
     }

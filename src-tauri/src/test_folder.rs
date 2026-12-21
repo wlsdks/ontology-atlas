@@ -48,6 +48,10 @@ impl TestFolder {
 
     /// As `canonical`, for a vault whose search index the test builds: the index lives under
     /// `TestIndexRoot` while this folder does.
+    #[expect(
+        clippy::used_underscore_binding,
+        reason = "the field only holds the index folder alive, so its name keeps the unread-field lint quiet"
+    )]
     pub(crate) fn indexed(label: &str) -> Self {
         let mut folder = Self::canonical(label);
         folder._index = Some(TestIndexRoot::hold());

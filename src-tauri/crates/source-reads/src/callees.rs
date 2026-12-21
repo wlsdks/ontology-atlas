@@ -375,6 +375,10 @@ fn unique(rows: Vec<DeclarationRow>) -> Vec<DeclarationRow> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Functions `text` (the body of `declaration` in `file`) calls that the repository declares.
 pub fn callees_of(
     context: &CalleeContext<'_>,

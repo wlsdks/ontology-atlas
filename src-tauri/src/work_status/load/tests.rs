@@ -868,6 +868,10 @@ mod step_cpu {
             self.mac.usage.remove(&pid);
         }
 
+        #[expect(
+            clippy::option_option,
+            reason = "the outer None is not asked or not read, the inner None is asked and empty"
+        )]
         /// Five seconds pass with each process using `cores` of its own, then one sample.
         fn tick(&mut self, cores: &[(u32, f64)]) -> Option<Option<f64>> {
             for (pid, used) in cores {

@@ -46,6 +46,10 @@ pub struct PushOnlyOutcome {
     guidance: Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Push exactly the displayed commit to its displayed branch destination, without recording files.
 #[tauri::command(async)]
 pub fn git_push_only(

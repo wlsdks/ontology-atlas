@@ -70,7 +70,7 @@ impl Transport for Scripted {
         let answer = |body: String| Answer {
             status: 200,
             body: body.into(),
-            headers: Default::default(),
+            headers: reqwest::header::HeaderMap::default(),
         };
         if call.url.ends_with("/api/show") {
             return Ok(answer(LOCAL_MODEL_SHOWN.into()));

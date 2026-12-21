@@ -224,8 +224,7 @@ fn collect_json_servers(node: Option<&Value>, source_id: &str) -> Found {
             // A declared `sse` stays `sse` so the screen can say why it cannot attach.
             (Some("sse"), _, _) => "sse",
             (Some("http" | "streamable-http"), _, _) => "http",
-            (Some("stdio"), _, _) => "stdio",
-            (_, Some(_), _) => "stdio",
+            (Some("stdio"), _, _) | (_, Some(_), _) => "stdio",
             (_, None, Some(_)) => "http",
             _ => {
                 unreadable += 1;

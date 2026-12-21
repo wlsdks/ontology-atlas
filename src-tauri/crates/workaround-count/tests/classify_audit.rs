@@ -35,6 +35,10 @@ struct TimerFixture {
     files: BTreeMap<String, String>,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Call {

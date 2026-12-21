@@ -581,6 +581,10 @@ fn rows_of<T>(mut rows: Vec<T>, limit: usize) -> RelationRows<T> {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The constellation as `documents` hold its members now.
 pub fn constellation_context<'a>(
     selection: &'a Selection<'a>,

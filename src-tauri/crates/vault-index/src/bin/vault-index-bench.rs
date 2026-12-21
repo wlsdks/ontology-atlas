@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 use vault_index::vectors::{self, Model, PrepareProgress};
 use vault_index::{Check, Progress, Searcher, canonical_vault_root, stored_bytes, sync};
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {

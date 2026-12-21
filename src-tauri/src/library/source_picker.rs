@@ -18,6 +18,10 @@ pub(super) fn remember_source_path(offer_key: String, canonical: PathBuf) {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a Tauri command; the WebView reads every pick as a Result"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread.
 #[tauri::command]
 pub fn pick_source_files(dialog_title: Option<String>) -> Result<Vec<String>, String> {

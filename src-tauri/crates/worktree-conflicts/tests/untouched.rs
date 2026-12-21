@@ -39,6 +39,10 @@ impl Planted {
     }
 
     /// `f.txt` of `folder` looks changed until Git reads it, so `status` runs its clean filter.
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn look_changed(&self, folder: &Path) {
         let file = folder.join("f.txt");
         let text = std::fs::read_to_string(&file).expect("file");

@@ -59,6 +59,10 @@ pub(super) struct Message {
     pub content: Option<Content>,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub(super) struct Usage {
@@ -72,14 +76,14 @@ impl Usage {
     /// A turn's context, `None` when `input_tokens` is missing: the other two default to zero, as
     /// the token script reads them.
     pub fn context(&self) -> Option<u64> {
-        let input = Number::value(&self.input_tokens)?;
-        let read = Number::value(&self.cache_read_input_tokens).unwrap_or(0.0);
-        let created = Number::value(&self.cache_creation_input_tokens).unwrap_or(0.0);
+        let input = Number::value(self.input_tokens.as_ref())?;
+        let read = Number::value(self.cache_read_input_tokens.as_ref()).unwrap_or(0.0);
+        let created = Number::value(self.cache_creation_input_tokens.as_ref()).unwrap_or(0.0);
         Some((input + read + created).min(MAX_NUMBER) as u64)
     }
 
     pub fn output(&self) -> u64 {
-        Number::value(&self.output_tokens).unwrap_or(0.0) as u64
+        Number::value(self.output_tokens.as_ref()).unwrap_or(0.0) as u64
     }
 }
 
@@ -176,7 +180,7 @@ pub(super) const MAX_NUMBER: f64 = 9_007_199_254_740_992.0;
 
 impl Number {
     /// The number clamped to `[0, 2^53]`, so no file can overflow a sum; `None` when not finite.
-    pub fn value(number: &Option<Self>) -> Option<f64> {
+    pub fn value(number: Option<&Self>) -> Option<f64> {
         number
             .as_ref()
             .map(|n| n.0)

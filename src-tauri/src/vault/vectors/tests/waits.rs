@@ -24,7 +24,9 @@ fn a_folder_quit_mid_job_continues_by_itself_after_the_quiet_wait() {
     // Only the launch's status calls: no index pass, no change noted, no prepare.
     arm();
     let entry = entry(&harness, &root);
-    harness.clock.set(UPDATE_QUIET - Duration::from_millis(1));
+    harness
+        .clock
+        .set(UPDATE_QUIET.checked_sub(Duration::from_millis(1)).unwrap());
     arm();
     harness.vectors.tick();
     assert!(entry.wait_idle(Duration::ZERO));
@@ -59,9 +61,11 @@ fn a_quiet_update_waits_thirty_quiet_seconds() {
     harness.clock.set(Duration::from_secs(20));
     harness.vectors.note_change(&entry);
 
-    harness
-        .clock
-        .set(Duration::from_secs(20) + UPDATE_QUIET - Duration::from_millis(1));
+    harness.clock.set(
+        (Duration::from_secs(20) + UPDATE_QUIET)
+            .checked_sub(Duration::from_millis(1))
+            .unwrap(),
+    );
     harness.vectors.tick();
     assert!(entry.running_run().is_none() && entry.wait_idle(Duration::ZERO));
     assert!(!sent_rewritten(harness.model()));

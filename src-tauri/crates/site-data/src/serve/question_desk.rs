@@ -171,6 +171,10 @@ fn reason(reason: LeadReason) -> &'static str {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The app's question desk job over the held snapshot `snapshot`, its files carried by path.
 pub(crate) fn question_desk(
     snapshots: &HeldSnapshots,

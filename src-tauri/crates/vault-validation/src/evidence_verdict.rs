@@ -48,6 +48,10 @@ pub struct Judgement {
 /// One (document commit, cited file) pair.
 pub type EvidencePair = (String, String);
 
+#[expect(
+    clippy::implicit_hasher,
+    reason = "every caller passes the default hasher; a hasher parameter would add nothing"
+)]
 /// Judges a concept from the commit that dates its document, the date of that commit, and each
 /// cited path. A gone path beats a moved file, which beats anything undated; a moved folder is
 /// never `stale`, since a folder changes on almost any commit. A file the dates call moved is not

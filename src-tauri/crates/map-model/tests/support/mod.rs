@@ -48,8 +48,8 @@ pub fn held_relations(concept_rows: &[ConceptRow], relation_rows: &[RelationRow]
         .collect();
     let kind = |id: &str| kinds.get(id).copied();
     let rank = |holder: &str, held: &str| match (kind(holder)?, kind(held)?) {
-        (ConceptKind::Domain, ConceptKind::Capability) => Some(0),
-        (ConceptKind::Capability, ConceptKind::Element) => Some(0),
+        (ConceptKind::Domain, ConceptKind::Capability)
+        | (ConceptKind::Capability, ConceptKind::Element) => Some(0),
         (ConceptKind::Domain, ConceptKind::Element) => Some(1),
         _ => None,
     };

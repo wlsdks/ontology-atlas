@@ -80,7 +80,13 @@ mod tests {
         keeper.question(at(1000));
         keeper.job_ended(at(1060));
         assert!(!keeper.due(at(1060)));
-        assert!(!keeper.due(at(1000) + RELEASE_AFTER - Duration::from_millis(1)));
+        assert!(
+            !keeper.due(
+                (at(1000) + RELEASE_AFTER)
+                    .checked_sub(Duration::from_millis(1))
+                    .unwrap()
+            )
+        );
         assert!(keeper.due(at(1000) + RELEASE_AFTER));
         assert!(!keeper.due(at(5000)), "released once");
 

@@ -206,6 +206,10 @@ pub(super) fn sessions_read(
 /// comes every 2 s, or one late, never lets them go, and another page's stepless ask never does.
 pub(crate) const STEPS_LEASE: Duration = Duration::from_secs(10);
 
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "each flag is an independent fact the caller has already measured"
+)]
 /// Whether an ask reads the session files: with each list read, at once when the steps read
 /// changed, and on the 5 s pace only for an ask that reads steps.
 fn files_due(list_read: bool, steps_changed: bool, with_steps: bool, records_due: bool) -> bool {

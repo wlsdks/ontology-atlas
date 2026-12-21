@@ -102,6 +102,11 @@ const fn location(
 
 /// Every file this reader opens, in the order pane 2 lists them within a tool.
 pub(super) fn scope_locations(platform: Platform) -> [Location; 9] {
+    use Base::{ClaudeManaged, CodexSystem, Home, LocalCheckout, Repository};
+    use Format::{ClaudeSettings, CodexConfig, CodexHooks};
+    use Scope::{Local, Managed, Project, System, User};
+    use Tool::{ClaudeCode, Codex};
+
     let (managed_relative, system_relative): (&'static [&'static str], &'static [&'static str]) =
         match platform {
             Platform::Macos => (
@@ -117,10 +122,6 @@ pub(super) fn scope_locations(platform: Platform) -> [Location; 9] {
                 &["OpenAI", "Codex", "hooks.json"],
             ),
         };
-    use Base::{ClaudeManaged, CodexSystem, Home, LocalCheckout, Repository};
-    use Format::{ClaudeSettings, CodexConfig, CodexHooks};
-    use Scope::{Local, Managed, Project, System, User};
-    use Tool::{ClaudeCode, Codex};
     [
         location(
             "claude-project",
@@ -198,9 +199,9 @@ pub(super) fn system_base(
 ) -> Option<String> {
     match (platform, base) {
         (Platform::Macos, Base::ClaudeManaged) => Some("/Library/Application Support".into()),
-        (Platform::Linux, Base::ClaudeManaged) => Some("/etc".into()),
+        (Platform::Linux, Base::ClaudeManaged)
+        | (Platform::Macos | Platform::Linux, Base::CodexSystem) => Some("/etc".into()),
         (Platform::Windows, Base::ClaudeManaged) => Some("C:\\Program Files".into()),
-        (Platform::Macos | Platform::Linux, Base::CodexSystem) => Some("/etc".into()),
         (Platform::Windows, Base::CodexSystem) => {
             Some(program_data.unwrap_or("C:\\ProgramData").to_string())
         }

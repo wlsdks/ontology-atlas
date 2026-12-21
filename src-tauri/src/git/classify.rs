@@ -15,6 +15,10 @@ pub(super) struct GitErrorInfo {
     pub(super) guidance: Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Git's own words are English: every app `git` is pointed away from its translations
 /// (`runner::untranslated`).
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {

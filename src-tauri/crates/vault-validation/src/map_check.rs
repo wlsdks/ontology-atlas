@@ -343,6 +343,10 @@ fn descriptions_behind(
     .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The check of `documents` against the history that ends at `from`, the commit `HEAD` names;
 /// `None` before the first commit, when nothing can be dated. `unreadable` names the notes that are
 /// there and could not be read: each is counted as a concept that was not compared, and so is one

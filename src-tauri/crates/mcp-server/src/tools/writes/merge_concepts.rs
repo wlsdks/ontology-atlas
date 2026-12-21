@@ -67,6 +67,10 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .or_else(|| too_much_before_asking(&call.from_guard, &from_slug, &from))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Call {
         from_name,

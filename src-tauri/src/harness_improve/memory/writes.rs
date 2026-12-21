@@ -161,7 +161,7 @@ fn retire(
                 )?;
                 return Ok(Retired::Edited);
             }
-            Err(rustix::io::Errno::EXIST) => continue,
+            Err(rustix::io::Errno::EXIST) => {}
             Err(rustix::io::Errno::XDEV) => {
                 // Another volume: copy, then remove the note only if it is still Atlas's.
                 let copied = create_first_free_entry_with(
@@ -415,6 +415,10 @@ fn without_line(current: &[u8], write: &KeepWrite, version: Option<&[u8]>) -> Op
     Some(out)
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// What an Undo did: its answer, and the index it left when it changed the index, `Some(None)`
 /// when Keep had made the index and Undo took it away. An edited note (`noteEdited`) still leaves
 /// the index restored.
@@ -434,6 +438,10 @@ pub(crate) fn undo_reporting_with(
     Undone { result, index_left }
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 fn undo_steps(
     write: &KeepWrite,
     versions: &Path,

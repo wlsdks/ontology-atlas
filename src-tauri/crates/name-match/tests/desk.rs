@@ -422,6 +422,10 @@ fn folder_of_leads(claims: &[&Value], hits: &[&Value]) -> (Vec<Page>, Vec<Source
     (pages, sources)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Replays the recorded calls of `deskWordLeads`, `deskMeaningLeads` and `fuseDeskLeads`.
 fn replay_steps(calls: &Value) -> (usize, usize) {
     let mut compared = 0;

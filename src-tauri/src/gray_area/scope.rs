@@ -408,6 +408,10 @@ fn admitted_names(
     }
     Ok(names)
 }
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[cfg(unix)]
 fn capture_directory(
     handle: &fs::File,

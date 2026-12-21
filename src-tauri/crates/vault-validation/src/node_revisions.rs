@@ -280,10 +280,10 @@ pub fn node_revisions(
     stop: &dyn Fn() -> bool,
 ) -> NodeRevisions {
     let mut found = NodeRevisions::default();
-    let cut_at = if let Ok(cut_at) = repository.shallow_commits() {
-        cut_at
-    } else {
-        slugs.iter().for_each(|slug| found.not_read(slug));
+    let Ok(cut_at) = repository.shallow_commits() else {
+        for slug in slugs {
+            found.not_read(slug);
+        }
         return found;
     };
     for (index, slug) in slugs.iter().enumerate() {

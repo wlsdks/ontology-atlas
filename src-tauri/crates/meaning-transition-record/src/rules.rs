@@ -269,6 +269,10 @@ fn rows_of(record: &Object) -> &[Json] {
         .unwrap_or_default()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn validate(record: &Object) -> Result<(), &'static str> {
     let field = |key: &str| record.get(key);
     let decision = field("meaningDecision");

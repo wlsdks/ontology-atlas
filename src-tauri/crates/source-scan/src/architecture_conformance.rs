@@ -173,6 +173,10 @@ fn rule_for(profile: &ArchitectureProfile, from_role: &str, to_role: &str) -> De
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Measures the edges of `scan` against `profile`.
 pub fn evaluate_architecture_conformance(
     profile: &ArchitectureProfile,

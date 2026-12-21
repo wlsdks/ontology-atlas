@@ -346,6 +346,10 @@ pub struct GoScan {
     pub credential_named_files: usize,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// `scoped_folders` limits the files to those inside one of the folders (a census lists only the
 /// folders the scan's own walk reaches); `None` reads the whole module.
 pub fn scan_go_packages(

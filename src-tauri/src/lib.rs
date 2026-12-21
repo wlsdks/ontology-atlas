@@ -160,6 +160,10 @@ pub fn run_embed_worker() -> i32 {
     llm::embed::builtin::worker::run()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();

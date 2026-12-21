@@ -253,8 +253,9 @@ mod tests {
     /// whether it joins the constant or gets a branch of its own.
     #[test]
     fn mcp_is_the_only_destination_the_door_answers() {
-        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
         const ALPHABET: [char; 6] = ['m', 'c', 'p', '/', 'M', '.'];
+
+        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
         let mut destinations = vec![String::new()];
         let mut shorter = vec![String::new()];
         for _ in 0..5 {
@@ -409,7 +410,7 @@ mod tests {
             Self {
                 app,
                 plugin,
-                answered: Default::default(),
+                answered: std::sync::Arc::default(),
             }
         }
 
@@ -470,7 +471,7 @@ mod tests {
             .invoke_handler(tauri::generate_handler![take_install_link])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
-        tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, Default::default())
+        tauri::WebviewWindowBuilder::new(&app, MAIN_WINDOW_LABEL, tauri::WebviewUrl::default())
             .build()
             .unwrap()
     }
@@ -493,7 +494,7 @@ mod tests {
                 .parse()
                 .unwrap(),
                 body: tauri::ipc::InvokeBody::default(),
-                headers: Default::default(),
+                headers: reqwest::header::HeaderMap::default(),
                 invoke_key: tauri::test::INVOKE_KEY.to_string(),
             },
         )

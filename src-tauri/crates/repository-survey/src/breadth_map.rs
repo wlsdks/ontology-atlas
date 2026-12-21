@@ -288,6 +288,10 @@ fn unread_counts(collection: &Collection) -> (usize, usize) {
         })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The same map as plain rows, which is what the agent reads: one line per unit (or per area)
 /// instead of an indented object per field keeps a 400-file repository near 12 KB. Main files are
 /// written relative to their unit or area; join them to its path.
@@ -705,6 +709,10 @@ fn fit_breadth_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRo
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The default `analyze_repo_structure` response: one flat map of every unit when it fits, else
 /// the map by area.
 pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -> Survey {

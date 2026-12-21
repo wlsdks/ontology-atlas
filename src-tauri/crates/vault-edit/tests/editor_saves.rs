@@ -125,7 +125,7 @@ mod json {
                 members.push((key, self.value()));
                 self.space();
                 match self.next() {
-                    ',' => continue,
+                    ',' => {}
                     '}' => return Json::Object(members),
                     other => panic!("malformed JSON object at {}: {other:?}", self.at),
                 }
@@ -144,7 +144,7 @@ mod json {
                 items.push(self.value());
                 self.space();
                 match self.next() {
-                    ',' => continue,
+                    ',' => {}
                     ']' => return Json::List(items),
                     other => panic!("malformed JSON list at {}: {other:?}", self.at),
                 }

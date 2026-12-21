@@ -192,6 +192,10 @@ fn function_kind(place: Place) -> DeclarationKind {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn script<'tree>(
     parsed: &ParsedSource<'_>,
     node: Node<'tree>,

@@ -289,11 +289,22 @@ struct Walk {
     order: Vec<usize>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The walk of the plan's rules over `nodes` nodes and `arrows`, with explicit stacks so a long
 /// process cannot overflow the call stack: a depth-first walk that marks returns, then the longest
 /// way over every other arrow in topological order. Linear in nodes and arrows, with a sort of
 /// each node's arrows.
 fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
+    #[derive(Clone, Copy, PartialEq)]
+    enum State {
+        New,
+        OnTheWay,
+        Done,
+    }
+
     let mut out: Vec<Vec<usize>> = vec![Vec::new(); nodes];
     let mut pointed = vec![false; nodes];
     // A step every arrow into which carries an `if` is entered only in some cases: where every
@@ -325,12 +336,6 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
                 .is_some_and(|arrow| arrow.has(Basis::Written));
             (!written, first_index(at))
         });
-    }
-    #[derive(Clone, Copy, PartialEq)]
-    enum State {
-        New,
-        OnTheWay,
-        Done,
     }
     let mut state = vec![State::New; nodes];
     let mut returns = vec![false; arrows.len()];
@@ -517,6 +522,10 @@ impl<'a> FlowReading<'a> {
             .any(|row| row.slug == slug && row.says == says)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn flow(&self, process: usize, steps: &[usize]) -> ProcessFlow {
         let process_slug = self.slug(process);
         // The process's nodes: its steps only. A `then` between the process and a step is set

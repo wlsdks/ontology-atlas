@@ -58,6 +58,10 @@ impl From<&str> for FetchError {
     }
 }
 impl FetchError {
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     pub(super) fn failure(self) -> Option<PullLookupFailure> {
         match self {
             Self::RateLimited(retry_at) => Some(PullLookupFailure {

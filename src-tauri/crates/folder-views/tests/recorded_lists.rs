@@ -52,6 +52,10 @@ fn positions(list: &[Option<u32>]) -> Vec<i64> {
     list.iter().copied().map(or_none).collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
     let held = input.graph("en");
     let census = map_census(&held);

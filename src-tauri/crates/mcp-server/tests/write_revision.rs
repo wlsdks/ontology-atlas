@@ -1209,6 +1209,8 @@ fn the_first_answers_of_a_project_need_no_guard() {
 /// guard makes that right; a key still changes.
 #[test]
 fn a_body_longer_than_a_read_shows_is_never_replaced() {
+    type Call = fn(Value) -> Value;
+
     let lines: Vec<String> = (0..2200)
         .map(|number| format!("person line {number} with words"))
         .collect();
@@ -1216,7 +1218,6 @@ fn a_body_longer_than_a_read_shows_is_never_replaced() {
         "Body of other",
         &format!("{}\nBody of other", lines.join("\n")),
     );
-    type Call = fn(Value) -> Value;
     let calls: [(&str, Call); 3] = [
         ("patch_concept", |guard| {
             with(json!({"slug": "other", "body": "The agent's body."}), guard)

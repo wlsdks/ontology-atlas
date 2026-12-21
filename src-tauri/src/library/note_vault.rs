@@ -286,6 +286,10 @@ pub(crate) fn scan_remembered_vault(
 
 type Offers = Vec<(String, SourceOffer)>;
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The scan and the offers it makes, or `None` when it was stopped. Each offer's key starts with
 /// `key_prefix`, so a Find-documents or drop offer of the same file, keyed by its bare path, never
 /// takes a vault offer's place, nor a vault offer its.

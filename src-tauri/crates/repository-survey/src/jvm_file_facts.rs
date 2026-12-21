@@ -813,6 +813,10 @@ fn is_package(spec: &str, packages: &[&str]) -> bool {
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Every class a file declares, read once.
 pub fn read_jvm_file(path: &str, text: &str) -> JvmFileFacts {
     let kotlin = path.ends_with(".kt");

@@ -312,6 +312,14 @@ pub(super) fn reduced(text: &str, extension: &str) -> Option<String> {
     Some(scan.out.finish())
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 struct Quote<'mark> {
     quote: &'mark str,
     reads_escapes: bool,

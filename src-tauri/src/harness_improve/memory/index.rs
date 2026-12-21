@@ -40,6 +40,10 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     lower_hex(&Sha256::digest(bytes))
 }
 
+#[expect(
+    clippy::naive_bytecount,
+    reason = "three newline counts do not justify the bytecount dependency"
+)]
 /// Lines as Claude Code counts them: each line ending, plus a last line without one.
 #[cfg(target_os = "macos")]
 pub(crate) fn line_count(bytes: &[u8]) -> u32 {
@@ -48,6 +52,10 @@ pub(crate) fn line_count(bytes: &[u8]) -> u32 {
     u32::try_from(endings + tail).unwrap_or(u32::MAX)
 }
 
+#[expect(
+    clippy::naive_bytecount,
+    reason = "three newline counts do not justify the bytecount dependency"
+)]
 /// The index facts in one pass over `MEMORY.md` under `memory_folder`; `None` without an index.
 pub fn index_facts(fs: &dyn ConfigFs, memory_folder: &Path) -> Result<Option<IndexFacts>, Reason> {
     let mut file = match fs.open_read(&memory_folder.join(MEMORY_INDEX)) {

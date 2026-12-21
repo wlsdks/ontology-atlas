@@ -69,6 +69,10 @@ fn text(value: &Text) -> String {
     scalar(&value.written())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn step_fields(step: &Step) -> Vec<(Field, String)> {
     let word = |value: &str| value.to_string();
     let mut fields = Vec::new();

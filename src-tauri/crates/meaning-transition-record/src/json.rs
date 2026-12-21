@@ -144,8 +144,7 @@ impl Json {
 /// `left === right`, `undefined` being `None`. Two objects or arrays are never the same value.
 pub(crate) fn strict_eq(left: Option<&Json>, right: Option<&Json>) -> bool {
     match (left, right) {
-        (None, None) => true,
-        (Some(Json::Null), Some(Json::Null)) => true,
+        (None, None) | (Some(Json::Null), Some(Json::Null)) => true,
         (Some(Json::Bool(left)), Some(Json::Bool(right))) => left == right,
         (Some(Json::Number(left)), Some(Json::Number(right))) => left == right,
         (Some(Json::String(left)), Some(Json::String(right))) => left == right,

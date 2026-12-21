@@ -32,6 +32,10 @@ pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File,
     })
 }
 
+#[expect(
+    clippy::unnecessary_debug_formatting,
+    reason = "the quoted form keeps spaces and odd bytes in the path visible"
+)]
 pub(crate) fn open_or_create_relative_directory(
     root: &fs::File,
     relative_path: &Path,

@@ -289,6 +289,10 @@ const LAYER_NODES: &[Step] = &[Step::Key("layers"), Step::Each, Step::Key("nodes
 const PATH_ROWS: &[Step] = &[Step::Key("paths"), Step::Key("rows")];
 const EDGE_ROWS: &[Step] = &[Step::Key("edges"), Step::Key("rows")];
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn shape_of(operation: &str) -> Option<Shape> {
     let shape = match operation {
         "project_scope" => Shape {

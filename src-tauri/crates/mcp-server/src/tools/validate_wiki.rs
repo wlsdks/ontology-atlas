@@ -446,6 +446,10 @@ struct Request {
     caller_limit: Option<usize>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// One page of the failing pages, in path order. Passing pages are counted, never listed; each
 /// listed page says whether it is `blocking`, and the summary samples blocking pages first.
 fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolError> {

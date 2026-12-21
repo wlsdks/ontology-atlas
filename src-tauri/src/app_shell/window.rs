@@ -314,6 +314,10 @@ pub(crate) fn read_saved_window_state(app: &AppHandle) -> Option<SavedWindowStat
     serde_json::from_value(parsed.get(MAIN_WINDOW_LABEL)?.clone()).ok()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Records whether the geometry came from a restored file, the config default or the
 /// harness. Written to `log::info!` for installed builds and to the harness line.
 ///
@@ -900,6 +904,10 @@ mod window_geometry_tests {
             "a recentred window must not hang off the bottom"
         );
     }
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     fn saved(width: f64, height: f64, maximized: bool) -> Option<SavedSize> {
         Some(SavedSize {
             width,

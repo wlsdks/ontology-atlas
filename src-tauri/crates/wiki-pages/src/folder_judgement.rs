@@ -48,6 +48,10 @@ struct Partners {
     more: usize,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The problems of every page, in the order the pages are given.
 pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
     let entries: Vec<Entry<'_>> = pages

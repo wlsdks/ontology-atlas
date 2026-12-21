@@ -448,7 +448,6 @@ fn string_open_after(line: &[u8], mut open: Option<MultiLine>) -> Option<MultiLi
                 open = None;
                 3
             }
-            Some(_) => 1,
             None if byte == b'#' => return None,
             None if rest.starts_with(b"\"\"\"") => {
                 open = Some(MultiLine::Basic);
@@ -460,7 +459,7 @@ fn string_open_after(line: &[u8], mut open: Option<MultiLine>) -> Option<MultiLi
             }
             None if byte == b'"' => 1 + string_end(after, b'"', true),
             None if byte == b'\'' => 1 + string_end(after, b'\'', false),
-            None => 1,
+            Some(_) | None => 1,
         };
         rest = rest.get(step..).unwrap_or_default();
     }

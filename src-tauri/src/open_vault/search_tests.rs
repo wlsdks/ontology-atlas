@@ -526,6 +526,10 @@ fn snapshot_totals(totals: &[(String, u32)]) -> BTreeMap<String, u32> {
     by_kind
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The path the app runs, end to end: the WebView's snapshot bytes, decoded, prepared and asked
 /// what each kind-chip set, tree filter and near-title check asks. The `unknown` chip lists the
 /// concepts of that kind only since snapshot format 2.
@@ -731,7 +735,7 @@ fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
         ])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
-    tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
         .build()
         .unwrap()
 }
@@ -756,7 +760,7 @@ fn invoke(
             .parse()
             .unwrap(),
             body,
-            headers: Default::default(),
+            headers: reqwest::header::HeaderMap::default(),
             invoke_key: tauri::test::INVOKE_KEY.to_string(),
         },
     )

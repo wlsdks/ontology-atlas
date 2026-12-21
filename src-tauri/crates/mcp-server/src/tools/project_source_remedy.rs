@@ -27,6 +27,10 @@ struct Remedy {
     infer_root: bool,
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// The remedy of each action the receipt names; `Some(None)` is an action that needs no call.
 fn remedy_of(action_id: &str) -> Option<Option<Remedy>> {
     let connect = |infer_root| Remedy {
@@ -80,6 +84,10 @@ struct Undo<'a> {
     tool: Call<'a>,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Serialize)]
 pub struct ProjectSourceRemedy<'a> {
     contract: &'static str,

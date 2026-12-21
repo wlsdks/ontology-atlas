@@ -183,12 +183,13 @@ fn append_after_open(
 
     #[cfg(unix)]
     let created = {
+        use std::os::unix::fs::MetadataExt;
+
         let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
         let (parent, name) = crate::confined_files::open_entry_parent(&root_handle, &relative)?;
         after_open();
         // The FD pins the destination. A replaced name must not be reported as
         // the file we wrote, even when the old directory is still inside the vault.
-        use std::os::unix::fs::MetadataExt;
         let pinned = parent.metadata().map_err(|error| error.to_string())?;
         let named_path = root.join(ARCHIVE_DIRECTORY);
         let named = fs::symlink_metadata(&named_path).map_err(|error| error.to_string())?;

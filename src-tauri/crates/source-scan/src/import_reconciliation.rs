@@ -300,6 +300,11 @@ fn code_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Vec<(String, C
 
 /// Diffs `module_edges` against the vault's `depends_on` edges.
 pub fn reconcile_import_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Reconciliation {
+    fn sorted<T>(mut rows: Vec<(String, T)>) -> Vec<T> {
+        rows.sort_by(|left, right| compare_text(&left.0, &right.0));
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
     let canonical = |slug: &str| -> String {
         vault
             .aliases
@@ -389,10 +394,6 @@ pub fn reconcile_import_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -
         ));
     }
 
-    fn sorted<T>(mut rows: Vec<(String, T)>) -> Vec<T> {
-        rows.sort_by(|left, right| compare_text(&left.0, &right.0));
-        rows.into_iter().map(|(_, row)| row).collect()
-    }
     Reconciliation {
         in_both: sorted(in_both),
         in_code_missing_from_vault: sorted(missing),

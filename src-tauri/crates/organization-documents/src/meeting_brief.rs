@@ -485,6 +485,10 @@ fn naming_commitments<'a, 'b>(
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The brief of the folder on `today` for the seats named in `room`. Linear in the folder's
 /// claims for the reading, then in seats times the overview's lists for each seat's line count.
 pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &Day) -> MeetingBrief {

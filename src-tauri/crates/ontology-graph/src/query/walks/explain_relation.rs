@@ -153,6 +153,10 @@ fn neighbor_edges<'a>(
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn explain_relation<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

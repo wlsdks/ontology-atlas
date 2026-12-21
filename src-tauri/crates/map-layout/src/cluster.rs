@@ -123,6 +123,10 @@ pub(crate) fn spiral_seed(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) -> LocalCluster {
     let ClusterInput {
         domain_id,

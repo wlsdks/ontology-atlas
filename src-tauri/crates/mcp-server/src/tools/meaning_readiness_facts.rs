@@ -79,6 +79,10 @@ fn project_facts(
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// The assessment of every project of the vault, ordered by slug; empty for a vault with none.
 pub fn meaning_readiness_facts(
     call: &CallContext<'_>,

@@ -45,6 +45,10 @@ impl Repo {
         repo
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn git(&self, cwd: &Path, args: &[&str]) -> String {
         let out = Command::new("git")
             .args(args)

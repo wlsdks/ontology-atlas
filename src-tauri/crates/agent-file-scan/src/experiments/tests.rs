@@ -114,6 +114,10 @@ fn the_fixture_folder_reads_as_the_contract_says() {
     assert_eq!(hangul.metrics[0].name, "걸린_분");
 }
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "the names follow the notation of the formula the code computes"
+)]
 #[test]
 fn follow_up_marks_only_the_record_holding_the_line() {
     let a = record(

@@ -305,9 +305,8 @@ pub(crate) fn run_fetch(
             loop {
                 let line = match read_bounded_line(&mut reader, MAX_STDERR_LINE_BYTES) {
                     Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
-                    Ok(None) => break,
                     Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
-                    Err(_) => break,
+                    Ok(None) | Err(_) => break,
                 };
                 let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
                 if kept.len() == KEPT_STDERR_LINES {

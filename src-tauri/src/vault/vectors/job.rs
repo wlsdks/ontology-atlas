@@ -127,6 +127,10 @@ impl Run {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Default)]
 struct EntryState {
     running: bool,

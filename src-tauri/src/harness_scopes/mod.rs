@@ -494,6 +494,10 @@ pub(crate) fn read_harness_scopes(
     })
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a Tauri command; the WebView reads every pick as a Result"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread.
 #[tauri::command]
 pub(crate) fn pick_harness_scope_file(dialog_title: Option<String>) -> Result<PickOutcome, String> {

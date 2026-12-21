@@ -341,6 +341,10 @@ pub(crate) fn past_due(
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The signals of `documents`, given in slug order, on `today` (`YYYY-MM-DD`).
 pub fn signals(documents: &[SignalDocument<'_>], today: &Day) -> Signals {
     let ended = ended_on(documents);

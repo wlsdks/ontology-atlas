@@ -408,12 +408,13 @@ fn write_noting_conflict(
 
     #[cfg(unix)]
     let written = {
+        use std::os::unix::fs::PermissionsExt;
+
         let root = canonical_root(root_path)?;
         let relative = normalize_relative_path(relative_path)?;
         let parent_relative = relative.parent().unwrap_or_else(|| Path::new(""));
         let parent_relative = parent_relative.to_string_lossy();
         resolve_directory_target_inside(root_path, &parent_relative)?;
-        use std::os::unix::fs::PermissionsExt;
         let target = root.join(&relative);
         let existing_mode = match fs::symlink_metadata(&target) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
@@ -1364,6 +1365,8 @@ mod atomic_write_tests {
     #[cfg(unix)]
     #[test]
     fn a_fifo_at_the_name_is_a_conflict_and_the_save_returns() {
+        use std::os::unix::fs::FileTypeExt;
+
         let vault = scratch("kept-text-fifo");
         std::fs::create_dir_all(&vault).unwrap();
         let note = vault.join("note.md");
@@ -1383,7 +1386,6 @@ mod atomic_write_tests {
         .unwrap_err();
 
         assert!(refused.starts_with("Vault conflict:"), "{refused}");
-        use std::os::unix::fs::FileTypeExt;
         assert!(
             std::fs::symlink_metadata(&note)
                 .unwrap()

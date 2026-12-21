@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"

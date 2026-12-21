@@ -388,6 +388,10 @@ fn handoff_prompt(
     .join("\n")
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn agent_brief<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

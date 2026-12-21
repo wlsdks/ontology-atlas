@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
@@ -55,6 +59,10 @@ pub struct PublicPullOmission {
     pub reason: &'static str,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicPullInventory {
@@ -271,6 +279,10 @@ fn pull(
     ))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn collect_until(
     scan: &mut Scan,
     mut get: impl FnMut(&str, usize, Instant) -> Result<Page, PageError>,

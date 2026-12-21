@@ -53,6 +53,10 @@ struct SummaryRow {
     unclassified: usize,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 #[derive(Serialize)]
 struct Head<'a> {
     ok: bool,
@@ -186,6 +190,10 @@ fn dry_run_message(plan: &AbsorptionPlan, blocked: &[String]) -> String {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let file_path = required_non_blank_text(arguments, "filePath")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);

@@ -460,12 +460,13 @@ pub fn documented_abilities(
     files: &[VocabularyFile<'_>],
     index: &DeclarationIndex,
 ) -> Vec<AbilityRow> {
-    let vocabulary = code_vocabulary(files, index);
     struct Source<'a> {
         path: &'a str,
         levels: &'static [usize],
         one_word_levels: &'static [usize],
     }
+
+    let vocabulary = code_vocabulary(files, index);
     let mut sources: Vec<Source<'_>> = Vec::new();
     // A one-word heading names a feature as a README section or a page's own title, never as a
     // section deep in a page.

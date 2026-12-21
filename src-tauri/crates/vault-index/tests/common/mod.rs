@@ -190,10 +190,9 @@ pub fn page_text(i: usize, rng: &mut Lcg) -> String {
     let mut words = Vec::new();
     for _ in 0..(40 + rng.next() % 60) {
         let word = match (i % 3, rng.next() % 10) {
-            (0, _) => rng.pick(EN).to_string(),
             (1, 0) => format!("{}{}{}", rng.pick(KO), rng.pick(KO), rng.pick(JOSA)),
             (1, _) | (2, 6..=9) => format!("{}{}", rng.pick(KO), rng.pick(JOSA)),
-            (2, 0..=3) => rng.pick(EN).to_string(),
+            (0, _) | (2, 0..=3) => rng.pick(EN).to_string(),
             _ => format!("{}{}", rng.pick(MIX), rng.pick(JOSA)),
         };
         words.push(word);

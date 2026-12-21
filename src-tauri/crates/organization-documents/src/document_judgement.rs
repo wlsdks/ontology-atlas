@@ -136,6 +136,10 @@ pub fn cited_sources(document: &OrganizationDocument) -> impl Iterator<Item = &s
         .filter_map(|claim| claim.text("source"))
 }
 
+#[expect(
+    clippy::implicit_hasher,
+    reason = "every caller passes the default hasher; a hasher parameter would add nothing"
+)]
 /// Judges `document`, whose slug is `slug`, against the shape. Linear in its claims, with one
 /// hash look per target, speaker and source; a quote is found with a linear substring search.
 pub fn judge_document(
@@ -374,6 +378,10 @@ fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, Strin
     name
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// One claim judged, claim `index` of the document `slug`: the claim, and what a measure word's
 /// claim carries beside it.
 fn judge_claim(
@@ -809,6 +817,10 @@ mod tests {
         );
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     #[test]
     fn each_claim_rule_has_its_own_code_and_leaves_the_claim_out() {
         let long_quote = format!("\"{}\"", "a".repeat(QUOTE_MAX_CHARS + 1));
@@ -1292,6 +1304,10 @@ mod tests {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     #[test]
     fn each_measure_rule_sets_the_claim_aside_with_its_own_code_beside_a_neighbour_that_passes() {
         let name_of = |chars: usize| "n".repeat(chars);

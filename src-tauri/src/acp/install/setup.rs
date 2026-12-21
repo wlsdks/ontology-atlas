@@ -92,6 +92,10 @@ impl Step {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -250,6 +254,10 @@ fn exe(name: &str) -> String {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Builds the plan. `Err("unsupported")` for a runtime Atlas does not set up, or a computer
 /// without a pinned Node when Node is missing.
 pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {

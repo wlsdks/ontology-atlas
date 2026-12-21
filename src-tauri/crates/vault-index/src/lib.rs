@@ -743,6 +743,10 @@ fn prepare(root: &Path, volume: &Volume, work: &Work, slot: usize) -> Prepared {
     }
 }
 
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
+)]
 /// Keeps the first `TEXT_CAP_BYTES` and hashes everything.
 fn read_hashing(
     file: &mut std::fs::File,

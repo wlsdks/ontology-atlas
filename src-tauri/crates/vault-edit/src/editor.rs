@@ -46,11 +46,11 @@ fn stored(change: &KeyChange) -> KeyChange {
         KeyChange::Set {
             value: Setting::Null,
             key,
-        } => KeyChange::remove(key.clone()),
+        }
+        | KeyChange::Remove { key } => KeyChange::remove(key.clone()),
         KeyChange::Set { key, value } => {
             KeyChange::set(key.clone(), stored_setting(key, value.clone()))
         }
-        KeyChange::Remove { key } => KeyChange::remove(key.clone()),
     }
 }
 

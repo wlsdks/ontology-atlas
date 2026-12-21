@@ -227,6 +227,10 @@ fn appending_adds_a_line_ending_only_when_the_index_lacks_one() {
 
 // ---- Discovery ----
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 struct Home {
     home: PathBuf,
     config: PathBuf,

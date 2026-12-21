@@ -258,6 +258,10 @@ mod tests {
         summary(tool, &arguments(text), None)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// Each expected line is what the JavaScript server's `describeWrite` returns for the call.
     #[test]
     fn each_tool_says_what_it_will_do_in_the_words_the_card_already_shows() {

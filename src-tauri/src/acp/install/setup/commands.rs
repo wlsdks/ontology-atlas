@@ -428,9 +428,8 @@ fn run_install_command(
             loop {
                 let text = match read_bounded_line(&mut reader, MAX_ERROR_LINE_BYTES) {
                     Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
-                    Ok(None) => break,
                     Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
-                    Err(_) => break,
+                    Ok(None) | Err(_) => break,
                 };
                 if text.is_empty() {
                     continue;

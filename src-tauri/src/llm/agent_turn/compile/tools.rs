@@ -286,6 +286,10 @@ impl<'a, W: Surroundings> Tools<'a, W> {
         failed(path, summary, reply)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// The path is judged by its shape, then by the folder's list, then by its format; only then
     /// is a file opened. O(file), and O(text of every page) at the turn's first read.
     fn read_source(&mut self, path: Option<&Json>) -> ToolExecution {

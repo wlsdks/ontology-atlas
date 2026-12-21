@@ -71,6 +71,10 @@ fn record(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let replace_with = arguments
         .read::<Sent>("replaceWith")?
@@ -271,6 +275,10 @@ fn read_replacement(
 
 /// The edge that goes and the one that comes, as the source node holds them, and the notes about
 /// both nodes.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 struct Edges {
     old: String,
     new: String,

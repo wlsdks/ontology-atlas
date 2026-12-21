@@ -77,6 +77,10 @@ fn neighbour_list(bodies: &[Body], gap: f64, reach: f64, stop: &Stop<'_>) -> Opt
     Some(NeighbourList { start, to })
 }
 
+#[expect(
+    clippy::many_single_char_names,
+    reason = "the names follow the notation of the formula the code computes"
+)]
 /// Pushes two bodies apart until they keep `gap`, a fixed one never moving; reports whether they
 /// overlapped.
 fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {

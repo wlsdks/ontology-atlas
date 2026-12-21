@@ -155,6 +155,10 @@ fn non_empty(text: Option<&String>) -> Option<String> {
     text.filter(|text| !text.is_empty()).cloned()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn similar_nodes<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

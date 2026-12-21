@@ -429,6 +429,10 @@ enum Stopped {
     AtReceipt { binding_written: bool },
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// What a finalize had written when its binding or its receipt could not be: the body or not, and
 /// the revision the call may answer for it.
 struct Unfinished<'a> {

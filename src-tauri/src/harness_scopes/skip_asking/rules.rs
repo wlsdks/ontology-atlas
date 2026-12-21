@@ -381,10 +381,11 @@ pub(crate) fn project_mcp(folder: &Folder) -> Answer {
 ///   `refuse` elsewhere still wins. An unknown value in managed means `refuse`.
 /// - Unset: delivered while the receiving session prompts for permissions.
 pub(crate) fn inbound(folder: &Folder) -> Answer {
+    type Odd = (Option<String>, Option<JsonType>);
+
     const FIELD: &str = "crossSessionInbound";
     let mut marks = Vec::new();
     // (value, source, the unknown value), in the order ties are decided.
-    type Odd = (Option<String>, Option<JsonType>);
     let mut candidates: Vec<(Inbound, Source, Odd)> = Vec::new();
     let trusted = folder.in_order(INBOUND_TRUSTED).find_map(|slot| {
         slot.fields

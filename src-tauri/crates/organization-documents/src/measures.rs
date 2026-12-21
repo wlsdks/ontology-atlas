@@ -331,6 +331,10 @@ fn by_day(claims: &mut [&MeasureClaim]) {
     });
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The measure of `claims` on a goal; `unbalanced` holds the titles of the goals that pull
 /// against it and have no measure.
 fn measure(

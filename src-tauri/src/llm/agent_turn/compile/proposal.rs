@@ -229,6 +229,10 @@ fn section(name: &str, entries: &[String], bullet: &str, between: &str) -> Strin
     out
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The page the fields make and everything wrong with it. The page is kept either way, so the
 /// card shows the text that was judged.
 /// O(text + citations x sources read): a turn reads a handful of sources.

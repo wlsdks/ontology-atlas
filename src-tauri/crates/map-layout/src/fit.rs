@@ -622,6 +622,10 @@ fn place_graph(
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The picture from each domain's centre and member offsets: the project, then per domain its
 /// disc, its items and their element fans, then the orphans in the roomiest corner, every
 /// concept in the order it is first placed. O(D + C + E + orphans · D).

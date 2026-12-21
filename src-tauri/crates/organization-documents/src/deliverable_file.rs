@@ -217,10 +217,7 @@ pub(crate) fn read_deliverable(
     read.mine = mine;
     read.sections = shape_problem(&frontmatter, &read, headings.len(), preamble).map_or_else(
         || {
-            let states = read
-                .kind
-                .map(DeliverableKind::sections_state)
-                .unwrap_or(&[]);
+            let states = read.kind.map_or(&[][..], DeliverableKind::sections_state);
             Ok(headings
                 .into_iter()
                 .zip(states)

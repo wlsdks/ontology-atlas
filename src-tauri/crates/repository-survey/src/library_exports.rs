@@ -328,6 +328,10 @@ struct ExportedName {
     from: Option<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Names a library entry file exports, each with the module the file imports it from when it
 /// says: `__all__` and `from .x import A`, or `export { A } from`, `export class` and
 /// `export * from` (followed up to three files deep).

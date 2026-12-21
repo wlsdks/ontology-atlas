@@ -141,6 +141,10 @@ fn selected_scope(
     Ok((result, contained))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[tauri::command(async)]
 pub fn read_gray_area_evidence(
     vault_path: String,

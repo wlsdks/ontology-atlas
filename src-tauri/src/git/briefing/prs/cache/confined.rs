@@ -1,3 +1,7 @@
+#![allow(
+    clippy::wildcard_imports,
+    reason = "a file split out of its parent reads the parent names as its own; `expect` here is reported unfulfilled"
+)]
 use super::*;
 use crate::directory_handles::{
     entry_names, open_file_at, open_with_at, remove_file_at, try_lock_exclusive,

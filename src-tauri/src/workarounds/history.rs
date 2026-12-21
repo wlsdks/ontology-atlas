@@ -27,6 +27,10 @@ const EIGHT_WEEKS_AGO: usize = 8;
 /// Bytes asked of Git in one batch, under its 64 MiB bound with room for the headers.
 const BATCH_BYTES: u64 = 32 * 1024 * 1024;
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 /// The weeks and what the page compares with.
 #[derive(Debug, Default)]
 pub(super) struct History {

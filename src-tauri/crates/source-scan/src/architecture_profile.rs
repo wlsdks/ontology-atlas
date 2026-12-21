@@ -180,6 +180,10 @@ fn parse_dependency_usages(value: Option<&Value>) -> Result<Vec<String>, SourceS
     Ok(usages)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn parse_architecture_profile(
     frontmatter: &Frontmatter,
     document_slug: &str,

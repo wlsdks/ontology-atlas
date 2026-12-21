@@ -259,6 +259,10 @@ impl<'a> DeliverableReading<'a> {
             .collect()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn cite(&self, citation: &Citation) -> JudgedCite<'a> {
         let folder = self.folder();
         let at = self.reading.position(&citation.slug).filter(|at| {

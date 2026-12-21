@@ -302,6 +302,10 @@ fn members_in_blocks(
     inside
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn check_case(name: &'static str) {
     let case = read_case(name);
     assert_eq!(

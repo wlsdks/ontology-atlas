@@ -263,12 +263,6 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
 
 #[test]
 fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
-    let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
-    let mut provider = Provider {
-        answers: vec![anthropic(&json!([read_call("c1")]), "tool_use")],
-        bodies: Vec::new(),
-        tool_lists: Vec::new(),
-    };
     struct Failing<'a>(&'a mut Provider);
     impl Outbound for Failing<'_> {
         fn send(&mut self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
@@ -278,6 +272,13 @@ fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
             self.0.send(send)
         }
     }
+
+    let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
+    let mut provider = Provider {
+        answers: vec![anthropic(&json!([read_call("c1")]), "tool_use")],
+        bodies: Vec::new(),
+        tool_lists: Vec::new(),
+    };
     let request = AgentTurnRequest {
         conversation_id: "conversation-1".into(),
         vault_path: "/vault".into(),

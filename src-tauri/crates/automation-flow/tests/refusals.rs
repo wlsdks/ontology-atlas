@@ -67,6 +67,10 @@ fn the_neighbour_every_case_starts_from_is_accepted() {
     assert_eq!(refusals_of(&text), []);
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn each_refusal_names_the_block_and_the_field() {
     let chain = ["go -> read", "read -> think", "think -> today"];

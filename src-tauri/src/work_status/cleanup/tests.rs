@@ -108,6 +108,10 @@ impl Repo {
         self.git(&["fetch", "-q", "origin"]);
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn commit_in(&self, cwd: &Path, file: &str) -> String {
         fs::write(cwd.join(file), file).unwrap();
         git_in(cwd, &["add", file]);

@@ -202,6 +202,7 @@ impl Narrowing {
     }
 
     /// These filters with `more` added, each value once.
+    #[must_use]
     pub fn with(&self, more: &[FilterValue]) -> Self {
         let mut values = self.values.clone();
         for value in more {

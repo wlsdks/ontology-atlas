@@ -318,6 +318,10 @@ fn adapter_command(
     command
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[tauri::command(async)]
 pub(crate) fn acp_start(
     app: AppHandle,
@@ -1247,7 +1251,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "bound-session",
                 vault.join("inside.md").to_str()
             ),
@@ -1256,7 +1260,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "bound-session",
                 outside.to_str()
             ),
@@ -1265,7 +1269,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "caller-invented-session",
                 outside.to_str()
             ),
@@ -1329,7 +1333,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "vault-session",
                 fix.worktree.join("app.ts").to_str()
             ),
@@ -1338,7 +1342,7 @@ mod tests {
         assert_eq!(
             permission_verdict_for_session(
                 &sessions,
-                &Default::default(),
+                &crate::workarounds::fix_worktree::FixStarts::default(),
                 "vault-session",
                 fix.elsewhere.join("inside.md").to_str()
             ),

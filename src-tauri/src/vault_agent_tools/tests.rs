@@ -43,6 +43,10 @@ pub(crate) fn fake_program() -> Result<Program, String> {
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Answers `initialize` and echoes each `tools/call`, but only inside a child this module started:
 /// the cleared environment holds the two variables the bridge sets and nothing else.
 #[test]

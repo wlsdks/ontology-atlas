@@ -30,6 +30,10 @@ fn head_of(repo: &Path) -> CommitId {
     CommitId::new(&plain_git(repo, &["rev-parse", "HEAD"])).expect("a commit id")
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn every_read_answers_what_git_says_about_a_repository() {
     let base = TempDir::new("typed-answers");

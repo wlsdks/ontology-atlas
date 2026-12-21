@@ -92,12 +92,13 @@ fn write_library_collections_blocking(
     expected_content: Option<&String>,
     content: String,
 ) -> Result<LibraryCollectionsWriteResult, String> {
+    const RELATIVE_PATH: &str = ".ontology-atlas/library-collections.json";
+
     static WRITE_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
     let _guard = WRITE_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
         .map_err(|_| "library collection write lock is unavailable".to_string())?;
-    const RELATIVE_PATH: &str = ".ontology-atlas/library-collections.json";
     if content.len() > 1024 * 1024 {
         return Err("library collection preferences exceed the 1 MiB limit".into());
     }

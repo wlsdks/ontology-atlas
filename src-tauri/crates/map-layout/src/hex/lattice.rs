@@ -145,6 +145,10 @@ const fn place_of(cell: Cell, offset: (i32, i32)) -> (i32, i32) {
 }
 
 impl Lattice {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// O(cells of the board's window). Empty for an empty board and for one past
     /// [`WINDOW_CELLS_MAX`].
     pub fn of(tiles: &[Tile]) -> Self {

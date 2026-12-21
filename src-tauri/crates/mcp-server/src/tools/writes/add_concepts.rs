@@ -472,6 +472,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     ))
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn nothing_written(output: crate::answer::ToolOutput) -> Result<WriteDone, ToolError> {
     Ok(WriteDone {
         output,

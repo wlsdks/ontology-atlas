@@ -358,6 +358,10 @@ fn an_answer_of_the_other_kind_applies_nothing() {
 #[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
     // The type: the only function that sends takes a line `llm_audit::reserve` already wrote.
+    #[expect(
+        clippy::no_effect_underscore_binding,
+        reason = "naming the constant makes the test fail to build if the one sending door is renamed"
+    )]
     let _door = super::outbound::SEND_LOGGED;
     let files = door_scan::production_files();
     assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));
@@ -1132,7 +1136,7 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     let url = "http://127.0.0.1:9/api/chat";
     let logged = r#"{"model":"qwen3:8b","messages":[]}"#;
     let rewritten = r#"{"model":"qwen3:8b","messages":[{"role":"user","content":"more"}]}"#;
-    let transport = CountingTransport(Default::default());
+    let transport = CountingTransport(std::sync::atomic::AtomicUsize::default());
     for (body, posts) in [(rewritten, 0), (logged, 1)] {
         let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(url, logged))
             .unwrap();
@@ -1166,6 +1170,10 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     assert!(last_line_is_final(&folder));
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
     let escaped: String = KEY_MARKER
@@ -1421,7 +1429,7 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
     let folder = vault("line-host");
     let logged = "http://127.0.0.1:11434/api/chat";
     let body = r#"{"model":"qwen3:8b","messages":[]}"#;
-    let transport = CountingTransport(Default::default());
+    let transport = CountingTransport(std::sync::atomic::AtomicUsize::default());
     for (url, posts) in [
         ("https://elsewhere.example/api/chat", 0),
         ("http://127.0.0.1:11435/api/chat", 0),

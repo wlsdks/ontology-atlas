@@ -234,6 +234,10 @@ impl<'a> ToolBranches<'a> {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     pub(crate) fn run(&mut self, call: &NormalizedToolCall, ports: &mut impl CallPorts) -> CallEnd {
         let Some(tool) = self.tools.iter().find(|tool| tool.name == call.name) else {
             let names = self
@@ -300,14 +304,14 @@ impl<'a> ToolBranches<'a> {
                     Vec::new(),
                 ));
             }
-            return self.sent(&call.name, args, ports);
+            return Self::sent(&call.name, args, ports);
         }
 
         let asks_preview = matches!(args.get("confirm"), Some(Json::Bool(false)));
         let preview_allowed = tool.previews && may_preview;
         // A preview the model asked for changes nothing, so it goes like a read.
         if tool.previews && asks_preview && preview_allowed {
-            return self.sent(&call.name, args, ports);
+            return Self::sent(&call.name, args, ports);
         }
         if !asks_preview && apply {
             return match ports.call_server(&call.name, args) {
@@ -369,7 +373,7 @@ impl<'a> ToolBranches<'a> {
         ))
     }
 
-    fn sent(&self, name: &str, args: &Json, ports: &mut impl CallPorts) -> CallEnd {
+    fn sent(name: &str, args: &Json, ports: &mut impl CallPorts) -> CallEnd {
         match ports.call_server(name, args) {
             Ok(reply) => CallEnd::Done(answered(name, args, &reply)),
             Err(message) => CallEnd::Failed(message),

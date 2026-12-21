@@ -70,8 +70,10 @@ must_use_candidate = "allow"
 missing_errors_doc = "allow"
 # Non-test code may not panic (`unwrap_used`, `panic` below), so there is no panic to document.
 missing_panics_doc = "allow"
-# A rule read top to bottom in one function stays whole; splitting it by line count scatters it.
-too_many_lines = "allow"
+# Until each narrowing or rounding cast outside map-layout takes `TryFrom`, `From` or one named
+# helper; map-layout expects both lints itself, since its float math casts on purpose.
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
 # `write!` into a String returns a Result that cannot fail, so every site would gain an ignored one.
 format_push_string = "allow"
 format_collect = "allow"

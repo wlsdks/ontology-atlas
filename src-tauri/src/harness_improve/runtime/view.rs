@@ -78,6 +78,10 @@ pub(crate) fn row_for(store: &Store, key: &str, keep: &LedgerKeep) -> KeptRow {
     kept_row(keep, &ledger, &edited)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Improve's state for `root` from the store under `store`.
 pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState {
     let key = repo_key(root);

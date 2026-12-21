@@ -484,6 +484,10 @@ fn stale_summary_steps<'a>(
 /// How many candidates each generator scans when the plan is narrowed to touched nodes.
 const TOUCHED_SCAN_LIMIT: usize = 500;
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn maintenance_plan<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

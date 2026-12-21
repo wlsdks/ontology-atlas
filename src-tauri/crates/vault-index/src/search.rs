@@ -101,6 +101,10 @@ fn still_describes_disk(root: &Path, candidate: &Candidate, volume: &Volume) -> 
             .is_some_and(|sha| sha.as_slice() == candidate.sha.as_slice())
 }
 
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
+)]
 fn file_sha(root: &Path, relative: &str) -> Option<Sha> {
     let (mut file, _) = confine::open(root, relative)?;
     let mut hasher = Sha256::new();

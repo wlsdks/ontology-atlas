@@ -26,6 +26,10 @@ pub(super) fn split_stem_and_extension(name: &str) -> (String, String) {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// Indexed by content hash so the same bytes under another name are recognised.
 pub(super) fn existing_file_hashes(
     root: &Path,

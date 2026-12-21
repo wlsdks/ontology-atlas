@@ -532,6 +532,10 @@ fn break_cycles(docs: &mut [Doc]) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
     let count = docs.len();
     let mut members = vec![Vec::new(); count];
@@ -595,7 +599,7 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
         let mut next = 0;
         while let Some(&at) = component.get(next) {
             next += 1;
-            for &other in neighbours.get(at).map(Vec::as_slice).unwrap_or(&[]) {
+            for &other in neighbours.get(at).map_or(&[][..], Vec::as_slice) {
                 if homeless(other) && !seen.get(other).copied().unwrap_or(true) {
                     if let Some(flag) = seen.get_mut(other) {
                         *flag = true;
@@ -676,6 +680,10 @@ fn column_offset(start: f64, columns: &[Vec<(f64, f64)>]) -> f64 {
     c
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn build_tile(hub: usize, members: &[usize], docs: &[Doc], pull: &[f64]) -> Tile {
     let doc = |at: usize| docs.get(at);
     let pull_of = |at: usize| pull.get(at).copied().unwrap_or(0.0);
@@ -921,6 +929,10 @@ impl Row {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Step 2: a top-level unit's family, a row at a time. The top-level unit stands at the origin;
 /// each child goes out on its side with its own children further out (a chain). When that row
 /// would be wider than `limit`, the chains that do not fit go to rows under it, packed left to
@@ -1309,7 +1321,7 @@ fn place_groups(plans: &[GroupPlan], links: &[GroupLink], fit_cost: f64) -> Vec<
             *slot = Some(at);
         }
         order.push(next);
-        for &link in links_of.get(next).map(Vec::as_slice).unwrap_or(&[]) {
+        for &link in links_of.get(next).map_or(&[][..], Vec::as_slice) {
             let Some(l) = links.get(link) else {
                 continue;
             };
@@ -1328,6 +1340,10 @@ fn place_groups(plans: &[GroupPlan], links: &[GroupLink], fit_cost: f64) -> Vec<
     offset.into_iter().map(|at| at.unwrap_or(ORIGIN)).collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn best_spot(
     next: usize,
     plans: &[GroupPlan],
@@ -1362,8 +1378,7 @@ fn best_spot(
     // Each of its links to a placed group: its own end about its origin, the other end in place.
     let mine: Vec<(Point, Point, usize)> = links_of
         .get(next)
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
+        .map_or(&[][..], Vec::as_slice)
         .iter()
         .filter_map(|&link| {
             let l = links.get(link)?;
@@ -1820,6 +1835,10 @@ fn unlinked_column(docs: &[Doc], unlinked: &[usize], grid: &Grid) -> Vec<(usize,
     places
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn arrange(
     docs: &[Doc],
     pairs: &[(usize, usize)],
@@ -1832,7 +1851,7 @@ fn arrange(
     let mut tiles: Vec<Option<Tile>> = (0..count).map(|_| None).collect();
     for (at, doc) in docs.iter().enumerate() {
         if doc.hub {
-            let members = structure.members.get(at).map(Vec::as_slice).unwrap_or(&[]);
+            let members = structure.members.get(at).map_or(&[][..], Vec::as_slice);
             if let Some(slot) = tiles.get_mut(at) {
                 *slot = Some(build_tile(at, members, docs, pull));
             }
@@ -1911,8 +1930,7 @@ fn arrange(
         };
         let linked: Vec<Point> = neighbours
             .get(lone)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+            .map_or(&[][..], Vec::as_slice)
             .iter()
             .filter_map(|&other| at.get(other).copied())
             .collect();
@@ -2114,6 +2132,10 @@ fn hold(docs: &[Doc], at: &mut [Point], side: &mut [TitleSide]) -> Point {
     shift
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The organization map's positions by unit (module docs, steps 1 to 7).
 pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
     let mut sorted: Vec<&UnitLayoutDocument> = input.documents.iter().collect();

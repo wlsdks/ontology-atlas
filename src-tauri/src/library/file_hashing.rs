@@ -12,6 +12,10 @@ use sha2::{Digest, Sha256};
 use crate::lower_hex::lower_hex;
 use crate::resolve_existing_inside;
 
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
+)]
 /// 64 KiB chunks keep a 200 MB scan out of resident memory.
 pub(super) fn copy_hashing(
     input: &mut impl std::io::Read,

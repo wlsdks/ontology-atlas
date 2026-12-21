@@ -131,6 +131,10 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .or_else(|| too_much_before_asking(&call.target_guard, &target, &replaced))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     if arguments.get("newKind").is_some() {
         return change_kind(permit, &read_kind_change(arguments)?);
@@ -373,6 +377,10 @@ fn looks_like_generated_starter(body: &str, kind: &str) -> bool {
     markers.iter().any(|marker| lowered.contains(marker))
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// What a call with `newKind` asks for, each argument checked.
 struct KindChange {
     slug: String,
@@ -543,6 +551,10 @@ impl<'a> NextDomain<'a> {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, ToolError> {
     let slug = call.slug.as_str();
     let new_kind = &call.new_kind;

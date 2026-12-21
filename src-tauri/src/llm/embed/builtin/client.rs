@@ -377,7 +377,7 @@ impl BuiltinModel {
             let state = self.state.clone();
             let on_end = move || mark_ended(&state, generation);
             let opened = Connection::open(&*self.launch, limits, generation, on_end)
-                .and_then(|connection| self.load(connection, limits));
+                .and_then(|connection| Self::load(connection, limits));
             match opened {
                 Ok((connection, runtime)) => {
                     *slot = Some(connection);
@@ -397,7 +397,6 @@ impl BuiltinModel {
     /// Loads the model in a fresh worker; a worker that does not load in time is
     /// killed, one that refuses is asked to exit.
     fn load(
-        &self,
         mut connection: Connection,
         limits: Limits,
     ) -> Result<(Connection, Runtime), EmbedError> {

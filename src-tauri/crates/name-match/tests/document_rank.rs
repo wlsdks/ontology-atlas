@@ -174,6 +174,10 @@ fn snapshot_document(doc: &Value) -> SearchDocument {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn every_ranking_the_unit_tests_asked_for_answers_as_the_typescript_did() {
     let calls = recorded(TEST_CALLS);

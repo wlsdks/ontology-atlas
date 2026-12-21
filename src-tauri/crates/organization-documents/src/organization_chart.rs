@@ -491,6 +491,10 @@ fn order_goals(goals: Vec<Goal>, pulls: &[(usize, usize)]) -> Vec<Goal> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The org chart of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims, plus the
 /// claims of each holding's document once per holder.
 pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart {
@@ -1280,6 +1284,13 @@ mod tests {
 
     #[test]
     fn a_goals_stances_say_who_wants_and_opposes_it_and_which_are_known_only_secondhand() {
+        fn stances(stances: &[Stance]) -> Vec<(&str, bool)> {
+            stances
+                .iter()
+                .map(|stance| (stance.who.slug.as_str(), stance.secondhand_only))
+                .collect()
+        }
+
         let speed = "organization/goals/speed";
         let found = chart(vec![document(
             speed,
@@ -1292,12 +1303,6 @@ mod tests {
             ],
         )]);
         let speed = goal(&found, speed);
-        fn stances(stances: &[Stance]) -> Vec<(&str, bool)> {
-            stances
-                .iter()
-                .map(|stance| (stance.who.slug.as_str(), stance.secondhand_only))
-                .collect()
-        }
         assert_eq!(stances(&speed.wanted_by), [(TEAM, false), (FINANCE, true)]);
         assert_eq!(stances(&speed.opposed_by), [(OFFICE, true)]);
         assert!(speed.tension);

@@ -19,6 +19,10 @@ fn many(prefix: &str, count: usize) -> Vec<WantedPath> {
         .collect()
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn dated_by(number: usize) -> Option<DatingCommit> {
     Some(DatingCommit {
         commit: commit_id(number),
@@ -26,6 +30,10 @@ fn dated_by(number: usize) -> Option<DatingCommit> {
     })
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn one_commit_dates_all(
     _: &Repository,
     _: &CommitId,

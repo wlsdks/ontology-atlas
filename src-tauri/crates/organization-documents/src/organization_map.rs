@@ -380,6 +380,10 @@ fn usable(position: &HeldPosition) -> bool {
         .all(|value| value.is_finite() && value.abs() <= HELD_LIMIT_PX)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// `graph` placed, keeping every `held` position whose slug is still a document and whose
 /// coordinates are usable. Fails, rather than send a coordinate that is not a finite number.
 pub fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<OrganizationMap, String> {

@@ -93,6 +93,10 @@ pub(crate) struct QuestionDesks {
 }
 
 impl QuestionDesks {
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     /// The window's kept reads for `root_path`; another folder's are dropped first.
     pub(crate) fn folder(
         &self,

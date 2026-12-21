@@ -580,6 +580,10 @@ pub(super) struct MovedTextAsked {
     updates: Vec<KeyUpdate>,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn moved_text(asked: &MovedTextAsked) -> Result<String, String> {
     Ok(editor_moved_self(
         &asked.text,
@@ -596,6 +600,10 @@ pub(super) struct DescriptionAsked {
     description: String,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn description(asked: &DescriptionAsked) -> Result<String, String> {
     Ok(editor_describe(&asked.text, &asked.description))
 }
@@ -607,6 +615,10 @@ pub(super) struct EvidenceMarkAsked {
     commit: String,
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn evidence_mark(asked: &EvidenceMarkAsked) -> Result<Option<String>, String> {
     Ok(mark_evidence_checked(&asked.text, &asked.commit))
 }

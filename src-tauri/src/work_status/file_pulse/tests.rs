@@ -350,7 +350,7 @@ fn only_a_file_made_written_renamed_or_removed_counts() {
         EventKind::Modify(ModifyKind::Name(RenameMode::Any)),
         EventKind::Remove(RemoveKind::Any),
     ] {
-        assert!(is_counted_kind(&kind), "{kind:?}");
+        assert!(is_counted_kind(kind), "{kind:?}");
     }
     for kind in [
         EventKind::Create(CreateKind::Folder),
@@ -359,7 +359,7 @@ fn only_a_file_made_written_renamed_or_removed_counts() {
         EventKind::Access(AccessKind::Any),
         EventKind::Any,
     ] {
-        assert!(!is_counted_kind(&kind), "{kind:?}");
+        assert!(!is_counted_kind(kind), "{kind:?}");
     }
 }
 
