@@ -408,6 +408,24 @@ fn argument_mistakes() -> Vec<Situation> {
             INVALID,
         ),
         refused(
+            "more wiki pages than one call names",
+            "validate_wiki",
+            |_| json!({"paths": (0..51).map(|page| format!("wiki/p{page}.md")).collect::<Vec<_>>()}),
+            INVALID,
+        ),
+        refused(
+            "more source reads than one call holds",
+            "analyze_repo_structure",
+            |_| json!({"sourceReads": vec![json!({"path": "a.ts"}); 17]}),
+            INVALID,
+        ),
+        refused(
+            "a source read by symbol that also names a start line",
+            "analyze_repo_structure",
+            |_| json!({"sourceReads": [{"path": "a.ts", "symbol": "a", "startLine": 1}]}),
+            INVALID,
+        ),
+        refused(
             "a filter that cannot be read",
             "list_concepts",
             |_| json!({"filter": "((("}),

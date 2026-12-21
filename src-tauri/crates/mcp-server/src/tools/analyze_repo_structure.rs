@@ -37,13 +37,10 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         if target.reads_census() {
             return Err(ToolError::failed(CENSUS_HOLDS_NO_SELECTED_READS));
         }
-        let selectors = parse_source_reads(&selectors).map_err(|refusal| {
-            if refusal.names_a_wrong_value {
-                ToolError::invalid(refusal.message)
-            } else {
-                ToolError::failed(refusal.message)
-            }
-        })?;
+        // Every refused selector is the call's to fix: a wrong value, too many or none, or two
+        // keys that exclude each other.
+        let selectors = parse_source_reads(&selectors)
+            .map_err(|refusal| ToolError::invalid(refusal.message))?;
         let read = read_source_evidence(target.source_root(), &selectors, &ignore, &|| {
             context.was_cancelled()
         });
