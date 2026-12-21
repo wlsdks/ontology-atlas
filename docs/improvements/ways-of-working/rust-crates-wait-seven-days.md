@@ -40,7 +40,9 @@ back. It gave the same lock file, but it parsed a file format Cargo does not pro
 
 Without the wait, a bad release that is found and pulled within a week can still reach the lock
 file if a refresh runs in that week. Reading the release notes of a network, parsing or
-unsafe-heavy library before taking it, and `cargo audit` before every release, are what remain. The pnpm wait (`minimumReleaseAge`) is a separate setting and was not changed.
+unsafe-heavy library before taking it, and `cargo audit` before every release, are what remain. The
+pnpm wait (`minimumReleaseAge`) was removed the same day for the same reason
+([its file](javascript-packages-wait-seven-days.md)).
 
 ## Where the idea came from
 

@@ -94,34 +94,42 @@ Releases published before attestations began have only their `.sha256` files.
 
 ## Dependency installs
 
-The root `pnpm-workspace.yaml` carries three install settings. They need
-pnpm 10.26 or later; `packageManager` in the root `package.json` pins the
-version, and every CI job activates that version through Corepack.
+An official release of a dependency may be taken the day it is published:
+neither pnpm nor Cargo waits for a version to age. Official means stable, never
+a pre-release, a release candidate or a yanked version. What guards an install
+is the following.
 
-- **`minimumReleaseAge: 10080`.** pnpm will not resolve a version published
-  less than seven days ago, so a compromised release has a week to be found and
-  pulled before it can enter a lockfile here. An install from the committed
-  lockfile (`pnpm install --frozen-lockfile`) resolves nothing and is not
-  affected.
-- **`trustPolicy: no-downgrade`.** pnpm refuses a version published with less
-  trust evidence (provenance or a trusted publisher) than an earlier version of
-  the same package, the usual mark of a release made from a stolen token rather
-  than the project's own pipeline.
-- **`blockExoticSubdeps: true`.** A transitive dependency must come from the
-  registry; one that points at a Git repository or a tarball URL is refused.
+- **The committed lockfile.** `pnpm-lock.yaml` names every version and its
+  integrity hash, and every CI job installs with `pnpm install
+  --frozen-lockfile`, which resolves nothing and fails when `package.json` and
+  the lockfile disagree. A new version arrives only as a lockfile change in a
+  pull request.
+- **`trustPolicy: no-downgrade`** in the root `pnpm-workspace.yaml`. pnpm
+  refuses a version published with less trust evidence (provenance or a
+  trusted publisher) than an earlier version of the same package, the usual
+  mark of a release made from a stolen token rather than the project's own
+  pipeline.
+- **`blockExoticSubdeps: true`** in the same file. A transitive dependency must
+  come from the registry; one that points at a Git repository or a tarball URL
+  is refused.
+- **Advisory checks.** `pnpm audit --prod --audit-level=high` runs on a ready
+  pull request that changes `package.json` or `pnpm-lock.yaml`, on every merge to
+  `main` (`.github/workflows/dependency-audit.yml`) and again before a release
+  (`.github/workflows/release-macos.yml`), where `cargo audit` checks
+  `src-tauri/Cargo.lock` too.
 
-Cargo has no such wait. `cargo update` takes the newest official release of
-each crate in `src-tauri/Cargo.lock` (never a pre-release or a yanked version)
-on the day it runs, and a build with `--locked` resolves nothing.
+The two pnpm settings need pnpm 10.26 or later; `packageManager` in the root
+`package.json` pins the version, and every CI job activates that version
+through Corepack. `cargo update` takes the newest official release of each
+crate in `src-tauri/Cargo.lock` on the day it runs, and a build with `--locked`
+resolves nothing.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`, so the root file carries exact excludes for versions that were
-already locked when these settings arrived.
+already locked when the trust policy arrived.
 
 | Exclude | Setting | Why | Remove |
 |---|---|---|---|
-| `icu-minify@4.15.2`, `use-intl@4.15.1` | `minimumReleaseAgeExclude` | Locked before the cool-down; younger than seven days | After 2026-11-19 11:17 UTC |
-| `@eloqnt/config@0.1.2`, `@eloqnt/format-json@0.1.1`, `@eloqnt/format-po@0.1.2` | `minimumReleaseAgeExclude` | Locked before the cool-down; younger than seven days | After 2026-11-22 14:13 UTC |
 | `eslint-import-resolver-typescript@3.10.1` | `trustPolicyExclude` | A 3.x maintenance release published by the same maintainer account after 4.x had started carrying provenance | When the direct development dependency moves to 4.x |
 | `semver@6.3.1` | `trustPolicyExclude` | A 6.x maintenance release published from an npm CLI maintainer's own account, after 7.x releases came with provenance from the npm CLI team's release automation; `@babel/core`, `eslint-plugin-react` and `node-exports-info` require 6.x | When nothing locked requires 6.x |
 
@@ -130,25 +138,15 @@ names a whole package.
 
 ### An urgent security bump
 
-When the fix for a published advisory is younger than seven days, name that
-exact version in `minimumReleaseAgeExclude` in the root `pnpm-workspace.yaml`.
-Install, commit the lockfile, and name the advisory in the same pull request.
-Remove the entries once the version is seven days old. Naming the version rather than the package keeps every later release
-of that package under the cool-down.
+Take the fixed version as soon as it is published:
+`pnpm update <package>@<version>` for a package, or
+`cargo update -p <crate> --precise <version>` for a crate. Commit the lockfile
+and name the advisory in the same pull request.
 
-For a crate, take that exact version with
-`cargo update -p <crate> --precise <version>` and name the advisory in the same
-pull request.
-
-A package published as a family needs every sibling it pins at that exact
-version, each listed exactly. A framework package that pins its own `@scope/env`
-and eight platform binaries published together fails on the first sibling
-when only the framework is listed, and a pattern such as `@scope/*@1.2.3` is
-rejected because a name pattern cannot carry a version. Each sibling is a line
-of its own, `name@version`, scoped names in quotes.
-
-`npm view <package>@<version> dependencies optionalDependencies` lists the
-siblings to name; pnpm names the next missing one if any is left out.
+When the trust policy refuses the fix because it was published with less trust
+evidence than an earlier version, check who published it before going on. Only
+then name that exact version, `name@version` with a scoped name in quotes, in
+`trustPolicyExclude` and add its row to the table above.
 
 ## Supported versions
 

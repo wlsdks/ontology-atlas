@@ -195,7 +195,7 @@ pnpm checks:changed -- --run
 
 検査の選び方、プッシュ前の検査と CI、マージ、レーンの予算、リポジトリのコマンド一覧は[開発チェック](docs/DEVELOPMENT-CHECKS.md)にまとまっています。
 
-インストール時には、公開から 7 日未満の依存パッケージのバージョンを拒否します。設定と、急ぎのセキュリティ修正でこの待ち時間を省く方法は [SECURITY.md](SECURITY.md#dependency-installs) にあります。
+インストール時には、同じパッケージの以前のバージョンより信頼の裏付けが少ない形で公開されたバージョンと、Git や URL から取得する依存パッケージを拒否します。設定と、急ぎのセキュリティ修正の取り込み方は [SECURITY.md](SECURITY.md#dependency-installs) にあります。
 
 ## Moru
 
