@@ -19,11 +19,12 @@ use crate::folder_tree::TreeFile;
 use crate::main_files::main_files_of;
 use crate::readme_purpose::{ReadmePurpose, readme_purpose};
 use crate::source_class::SourceClass;
+use crate::source_class::UnreadReason;
 use crate::survey_areas::{Area, AreaLocator, abilities_by_area, survey_areas};
 use crate::survey_files::SurveyFiles;
 use crate::survey_text::{format_count, repo_text};
 use crate::unit_collection::{
-    CollectOptions, Collection, SurveyedFile, UnitScope, collect_source_units,
+    CollectOptions, Collection, MAX_INDEXED_BYTES, SurveyedFile, UnitScope, collect_source_units,
 };
 use crate::unit_exports::{EXPORTS_PER_UNIT, exports_of_text};
 use crate::unit_imports::{IMPORTS_PER_UNIT, unit_imports};
@@ -87,6 +88,10 @@ pub struct Size {
     pub units: usize,
     pub outside: IndexMap<&'static str, (usize, usize)>,
     pub truncated: bool,
+    /// Source files listed and not read, over the size a read allows and failed.
+    pub unread: (usize, usize),
+    /// Product files over [`MAX_INDEXED_BYTES`], read only in part.
+    pub read_in_part: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -235,6 +240,54 @@ fn area_lines(areas: &[AreaRow]) -> Vec<String> {
     lines
 }
 
+/// What the counts leave out because a file was not read, or read only in part.
+fn cut_note(size: &Size) -> String {
+    let plural = |count: usize, one: &str, many: &str| {
+        format!(
+            "{} {}",
+            format_count(count),
+            if count == 1 { one } else { many }
+        )
+    };
+    let mut parts: Vec<String> = Vec::new();
+    let (over, failed) = size.unread;
+    if over + failed > 0 {
+        let why = match (over, failed) {
+            (_, 0) => "over the size a read allows".to_string(),
+            (0, _) => "the read failed".to_string(),
+            _ => format!(
+                "{} over the size a read allows, {} the read failed",
+                format_count(over),
+                format_count(failed)
+            ),
+        };
+        parts.push(format!(
+            "; {} not read ({why})",
+            plural(over + failed, "file", "files")
+        ));
+    }
+    if size.read_in_part > 0 {
+        parts.push(format!(
+            "; {} over {} KiB read only in part (no declarations; signals from the start)",
+            plural(size.read_in_part, "product file", "product files"),
+            MAX_INDEXED_BYTES / 1024
+        ));
+    }
+    parts.concat()
+}
+
+/// The source files listed and not read: over the size a read allows, and failed.
+fn unread_counts(collection: &Collection) -> (usize, usize) {
+    collection
+        .files
+        .iter()
+        .fold((0, 0), |(over, failed), file| match file.class {
+            SourceClass::Unread(UnreadReason::OverSizeLimit) => (over + 1, failed),
+            SourceClass::Unread(UnreadReason::Failed) => (over, failed + 1),
+            _ => (over, failed),
+        })
+}
+
 /// The same map as plain rows, which is what the agent reads: one line per unit (or per area)
 /// instead of an indented object per field keeps a 400-file repository near 12 KB. Main files are
 /// written relative to their unit or area; join them to its path.
@@ -262,8 +315,9 @@ pub fn render_breadth_map(map: &BreadthMap) -> String {
     } else {
         ""
     };
+    let cut = cut_note(size);
     let mut lines = vec![format!(
-        "Breadth map of {}: {} product units, {} lines in {} files{outside_note}{truncated}.",
+        "Breadth map of {}: {} product units, {} lines in {} files{outside_note}{truncated}{cut}.",
         repo_text(&map.root_path, 400),
         size.units,
         format_count(size.product_lines),
@@ -745,6 +799,15 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
             units: units.len(),
             outside,
             truncated: collection.truncated,
+            unread: unread_counts(&collection),
+            read_in_part: collection
+                .product_files_listed()
+                .filter(|file| {
+                    file.reading
+                        .as_ref()
+                        .is_some_and(|reading| reading.read_in_part)
+                })
+                .count(),
         },
         units,
         areas: None,
@@ -786,6 +849,8 @@ mod tests {
                 units: 0,
                 outside: IndexMap::new(),
                 truncated: false,
+                unread: (0, 0),
+                read_in_part: 0,
             },
             units: Vec::new(),
             areas: None,

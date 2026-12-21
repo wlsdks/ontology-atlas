@@ -7,10 +7,11 @@ use super::{ProjectSourceInspection, run_source_git, source_digest};
 use crate::git;
 use crate::lower_hex::lower_hex;
 use crate::vault::scope::{canonical_root, canonical_source_root, normalize_relative_path};
+use confined_files::{EntryKind, ProbeFolder, is_within, real_path};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 
 const CONTINUITY_MAX_FILES: usize = 16000;
@@ -39,50 +40,94 @@ struct ContinuityInventory {
     truncated: bool,
 }
 
-/// `std::io::copy` needs a writer; digest 0.11 hashers do not implement `io::Write`.
-struct HashingWriter<'a>(&'a mut Sha256);
+/// Where the folder holding a listed name lies once its links are resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Inside,
+    Gone,
+    Outside,
+}
 
-impl std::io::Write for HashingWriter<'_> {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.update(bytes);
-        Ok(bytes.len())
+/// The source as continuity reads it. The index can still list `docs/x.md` after the work tree
+/// turned `docs` into a link to a folder nobody granted; a check of the last part alone would open
+/// the file behind that link. So each listed name's folder is resolved first and must lie inside
+/// the source, and the name itself is read as the receipt probe reads it: a link by its own target
+/// text, a file by a handle that refuses a link.
+struct ConfinedSource {
+    folder: ProbeFolder,
+    /// Each folder already judged, by its name below the source.
+    places: HashMap<String, Place>,
+}
+
+impl ConfinedSource {
+    fn open(root: &Path) -> Result<Self, String> {
+        Ok(Self {
+            folder: ProbeFolder::open(root).map_err(|err| err.to_string())?,
+            places: HashMap::new(),
+        })
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
+    fn place_of(&mut self, relative: &str) -> Result<Place, String> {
+        let Some((parent, _)) = relative.rsplit_once('/') else {
+            return Ok(Place::Inside);
+        };
+        if let Some(place) = self.places.get(parent) {
+            return Ok(*place);
+        }
+        let root = self.folder.path();
+        let place = match real_path(&root.join(parent)) {
+            Ok(real) if is_within(root, &real) => Place::Inside,
+            Ok(_) => Place::Outside,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Place::Gone,
+            Err(err) => return Err(err.to_string()),
+        };
+        self.places.insert(parent.to_string(), place);
+        Ok(place)
     }
 }
 
 fn hash_continuity_file(
-    path: &Path,
+    source: &mut ConfinedSource,
     relative: &str,
     inventory: &mut ContinuityInventory,
     hash_content: bool,
 ) -> Result<(), String> {
-    let metadata = match fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(err.to_string()),
+    match source.place_of(relative)? {
+        Place::Inside => {}
+        Place::Gone => return Ok(()),
+        Place::Outside => {
+            return Err(
+                "meaning transition continuity refused a file behind a link out of the source"
+                    .into(),
+            );
+        }
+    }
+    let Some(facts) = source
+        .folder
+        .facts(relative)
+        .map_err(|err| err.to_string())?
+    else {
+        return Ok(());
     };
-    let file_type = metadata.file_type();
-    if !file_type.is_file() && !file_type.is_symlink() {
+    if !matches!(facts.kind, EntryKind::File | EntryKind::Symlink) {
         return Ok(());
     }
 
     inventory.files.push(relative.to_string());
     inventory.hasher.update(relative.as_bytes());
     inventory.hasher.update([0]);
-    inventory.hasher.update(metadata.len().to_le_bytes());
+    inventory.hasher.update(facts.size.to_le_bytes());
 
     if !hash_content {
         return Ok(());
     }
 
-    if file_type.is_symlink() {
+    if facts.kind == EntryKind::Symlink {
         // A tracked symlink is evidence, not permission to read outside the root.
-        let target = fs::read_link(path).map_err(|err| err.to_string())?;
-        let target = target.to_string_lossy();
-        let bytes = target.as_bytes();
+        let bytes = source
+            .folder
+            .link_target(relative)
+            .map_err(|err| err.to_string())?;
         let remaining = CONTINUITY_MAX_HASH_BYTES.saturating_sub(inventory.hashed_bytes);
         let copied = remaining.min(bytes.len() as u64) as usize;
         inventory
@@ -100,12 +145,13 @@ fn hash_continuity_file(
         inventory.truncated = true;
         return Ok(());
     }
-    let file = fs::File::open(path).map_err(|err| err.to_string())?;
-    let mut limited = Read::take(file, remaining);
-    let copied = std::io::copy(&mut limited, &mut HashingWriter(&mut inventory.hasher))
+    let bytes = source
+        .folder
+        .read_prefix(relative, remaining)
         .map_err(|err| err.to_string())?;
-    inventory.hashed_bytes += copied;
-    if copied < metadata.len() {
+    inventory.hasher.update(&bytes);
+    inventory.hashed_bytes += bytes.len() as u64;
+    if (bytes.len() as u64) < facts.size {
         inventory.truncated = true;
     }
     Ok(())
@@ -179,9 +225,10 @@ fn git_continuity_observation(
     };
     inventory.hasher.update(b"continuity-v1");
     inventory.hasher.update([0]);
+    let mut source = ConfinedSource::open(repo_root)?;
     for relative in paths.iter().take(CONTINUITY_MAX_FILES) {
         hash_continuity_file(
-            &repo_root.join(relative),
+            &mut source,
             relative,
             &mut inventory,
             dirty_paths.contains(relative),

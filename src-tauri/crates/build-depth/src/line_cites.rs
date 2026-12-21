@@ -87,48 +87,72 @@ pub(crate) fn line_cites(body: &str, source: Option<&dyn SourceFiles>) -> Vec<Ci
         .collect()
 }
 
-/// A small source file the vault names, or `None`: another kind of file, a name the scan may not
-/// open, a file over the size a read allows.
-pub(crate) fn read_small_source(source: &dyn SourceFiles, path: &str) -> Option<String> {
-    let extension = extension_of(path.rsplit('/').next().unwrap_or(path))?.to_ascii_lowercase();
-    if !UNIT_SOURCE_EXTENSIONS.contains(&extension.as_str()) || !exists_as_file(source, path) {
-        return None;
+/// What a check holds of a file the vault names. A file it did not open is not a file of no lines:
+/// a cite into it is neither right nor wrong as far as the check knows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum CitedFile {
+    /// The text of a small source file.
+    Text(String),
+    /// No regular file of the repository is at the name.
+    Absent,
+    /// A file the check does not open: not one of the source kinds it reads, over
+    /// [`SMALL_SOURCE_BYTES`], or one the read refused.
+    NotRead,
+}
+
+impl CitedFile {
+    fn size(&self) -> usize {
+        match self {
+            Self::Text(text) => text.len(),
+            Self::Absent | Self::NotRead => 0,
+        }
     }
-    let text = source.read_text(Path::new(path)).ok()?;
-    (text.len() <= SMALL_SOURCE_BYTES).then(|| text.into_owned())
+}
+
+/// The text of a small source file the vault names, or why there is none.
+pub(crate) fn read_small_source(source: &dyn SourceFiles, path: &str) -> CitedFile {
+    if !exists_as_file(source, path) {
+        return CitedFile::Absent;
+    }
+    let is_source =
+        extension_of(path.rsplit('/').next().unwrap_or(path)).is_some_and(|extension| {
+            UNIT_SOURCE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+        });
+    if !is_source {
+        return CitedFile::NotRead;
+    }
+    match source.read_text(Path::new(path)) {
+        Ok(text) if text.len() <= SMALL_SOURCE_BYTES => CitedFile::Text(text.into_owned()),
+        Ok(_) | Err(_) => CitedFile::NotRead,
+    }
 }
 
 /// The small files a call has read for its cites, by path; a file that could not be read is
 /// remembered too.
 #[derive(Default)]
 pub(crate) struct CitedText {
-    files: HashMap<String, Option<String>>,
+    files: HashMap<String, CitedFile>,
     kept_bytes: usize,
 }
 
 impl CitedText {
-    /// Runs `decide` over the text of `path`, reading the file only the first time.
+    /// Runs `decide` over what the check holds of `path`, reading the file only the first time.
     pub(crate) fn with_text<T>(
         &mut self,
         source: &dyn SourceFiles,
         path: &str,
-        decide: impl FnOnce(Option<&str>) -> T,
+        decide: impl FnOnce(&CitedFile) -> T,
     ) -> T {
         if let Some(known) = self.files.get(path) {
-            return decide(known.as_deref());
+            return decide(known);
         }
-        let text = read_small_source(source, path);
-        let size = text.as_ref().map_or(0, String::len);
+        let file = read_small_source(source, path);
+        let size = file.size();
         if self.kept_bytes + size > CITED_TEXT_CACHE_BYTES {
-            return decide(text.as_deref());
+            return decide(&file);
         }
         self.kept_bytes += size;
-        decide(
-            self.files
-                .entry(path.to_string())
-                .or_insert(text)
-                .as_deref(),
-        )
+        decide(self.files.entry(path.to_string()).or_insert(file))
     }
 }
 
@@ -155,8 +179,8 @@ pub(crate) fn cited_lines_exist(
     texts: &mut CitedText,
     cite: &Cite,
 ) -> bool {
-    texts.with_text(source, &cite.path, |text| {
-        text.is_some_and(|text| source_reads::line_count(text) >= cite.end_line)
+    texts.with_text(source, &cite.path, |file| {
+        matches!(file, CitedFile::Text(text) if source_reads::line_count(text) >= cite.end_line)
     })
 }
 
@@ -262,8 +286,8 @@ mod tests {
         };
         let mut texts = CitedText::default();
         for _ in 0..5 {
-            assert!(texts.with_text(&source, &cite.path, |text| {
-                text.is_some_and(|text| text.contains("throw"))
+            assert!(texts.with_text(&source, &cite.path, |file| {
+                matches!(file, CitedFile::Text(text) if text.contains("throw"))
             }));
         }
         assert_eq!(source.opened.get(), 1);

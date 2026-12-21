@@ -72,7 +72,7 @@ pub(crate) fn measure_reads(
         .filter_map(|document| {
             let body = body_of(document);
             let read = line_cites(&body, source).iter().any(|cite| {
-                served_lines(reads, cite) && cited_lines_decide(source, &mut texts, cite)
+                served_lines(reads, cite) && cited_lines_decide(source, &mut texts, cite).decides()
             });
             (!read).then(|| row_of(document, &body))
         })
@@ -111,7 +111,7 @@ pub(crate) fn measure_rules(
         }
         let exact = line_cites(&body, source).iter().any(|cite| {
             judged.is_none_or(|reads| served_lines(reads, cite))
-                && cited_lines_decide(source, &mut texts, cite)
+                && cited_lines_decide(source, &mut texts, cite).decides()
         });
         if !exact {
             uncited.push(row_of(document, &body));
