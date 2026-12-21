@@ -15,7 +15,7 @@ use serde::Serialize;
 
 use crate::git::refusal_status;
 
-use super::agent_processes::{AgentProcess, AgentTool};
+use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
 use super::git_read::{GitFailure, git_read, read_admin_file, read_first_line};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
@@ -81,6 +81,9 @@ pub(crate) struct WorktreeProcess {
     tool: AgentTool,
     /// Seconds since the epoch.
     started_at: Option<i64>,
+    /// The terminal program it runs in, from its ancestors' kernel names; `None` when none is in
+    /// the closed list (tmux, a launchd job, an unknown program).
+    terminal: Option<TerminalProgram>,
 }
 
 pub(super) struct RepositoryRead {
@@ -525,6 +528,7 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
             pid: process.pid,
             tool: process.tool,
             started_at: process.started_at,
+            terminal: process.terminal,
         });
     }
     for row in rows.iter_mut() {

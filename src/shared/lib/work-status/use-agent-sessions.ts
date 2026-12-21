@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   readAgentSessions,
   setAgentSessionsRead,
@@ -51,15 +51,21 @@ const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow 
  * hidden screen asks nothing, and each answer tells `watch` the screen was watching. Switched off,
  * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
  * here and in `watch`. With names off Rust is told too, and no row handed on carries a name,
- * whatever an answer holds.
+ * whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
+ * them, so every other screen leaves it off and no session file is read for it.
  */
 export function useAgentSessions(
   root: string | null,
   enabled: boolean,
   namesOn: boolean = true,
   watch?: SessionListWatch,
+  steps = false,
 ): SessionListRead {
   const [read, setRead] = useState<HeldRead>(NOT_ASKED);
+  const stepsRef = useRef(steps);
+  useEffect(() => {
+    stepsRef.current = steps;
+  }, [steps]);
 
   useEffect(() => {
     if (enabled) return;
@@ -78,7 +84,7 @@ export function useAgentSessions(
     let heldSerial: number | null = null;
     const ask = async () => {
       if (document.visibilityState === 'visible') {
-        const answer = await readAgentSessions(root, heldSerial).catch((error: unknown): typeof FAILED_ASK => {
+        const answer = await readAgentSessions(root, heldSerial, stepsRef.current).catch((error: unknown): typeof FAILED_ASK => {
           reportWebviewError('unhandledrejection', error);
           return FAILED_ASK;
         });

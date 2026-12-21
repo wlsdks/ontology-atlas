@@ -37,6 +37,7 @@ export {
   useMappingSessions,
   useMappingStage,
   useAutomationsStage,
+  useWaitsStage,
   useMeaningProgress,
   useFolderWorkRun,
   useScheduledRuns,

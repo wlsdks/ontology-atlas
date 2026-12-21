@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
-use super::pace::{CHANGE_GAP, Pace, STEADY_GAP};
+use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
@@ -107,6 +107,7 @@ fn only_claude_code_programs_are_sessions() {
         tool,
         started_at: Some(5),
         folder: PathBuf::from(folder),
+        terminal: None,
     };
     let sessions = claude_sessions(&[
         process(9, AgentTool::ClaudeCode, "/repo/b"),
@@ -228,6 +229,41 @@ fn a_steady_hour_reads_at_most_once_in_ten_seconds() {
         reads
             .windows(2)
             .all(|pair| pair[1] - pair[0] >= STEADY_GAP.as_secs())
+    );
+}
+
+/// The page asks every 2 s; the files are read on their own 5 s pace, apart from the list's 10 s,
+/// so a step's record reaches the page within 6 s of being written.
+#[test]
+fn the_session_files_are_read_every_five_seconds_apart_from_the_list() {
+    let start = Instant::now();
+    let mut pace = RecordsPace::default();
+    let mut reads = vec![];
+    for second in (0..3600).step_by(2) {
+        let now = start + Duration::from_secs(second);
+        if pace.due(now) {
+            pace.read_at(now);
+            reads.push(second);
+        }
+    }
+    assert_eq!(
+        reads.len(),
+        600,
+        "one read in six seconds of two-second asks"
+    );
+    assert!(
+        reads
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] >= RECORDS_GAP.as_secs())
+    );
+    assert!(
+        reads.windows(2).all(|pair| pair[1] - pair[0] <= 6),
+        "lags at most 6 s"
+    );
+    pace.forget();
+    assert!(
+        pace.due(start + Duration::from_secs(3600)),
+        "switched on: read at the next ask"
     );
 }
 
@@ -455,40 +491,48 @@ mod with_posix_paths {
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
         let mut reader = Reader::default();
         reader.take(ReadStatus::Read, waiting());
-        let first = reader.answer(&sessions, &worktrees, None);
+        let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
         let held = first.read_serial;
 
-        let same = reader.answer(&sessions, &worktrees, Some(held));
+        let same = reader.answer(&sessions, &worktrees, Some(held), true);
         assert_eq!(
             serde_json::to_value(&same).expect("an answer serializes"),
             json!({"status": "read", "readSerial": held})
         );
         assert!(
             reader
-                .answer(&sessions, &worktrees, Some(held - 1))
+                .answer(&sessions, &worktrees, Some(held - 1), true)
                 .rows
                 .is_some()
         );
-        assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
+        assert!(
+            reader
+                .answer(&sessions, &worktrees, None, true)
+                .rows
+                .is_some()
+        );
 
         reader.take(ReadStatus::Read, waiting());
-        assert_eq!(reader.answer(&sessions, &worktrees, Some(held)).rows, None);
+        assert_eq!(
+            reader.answer(&sessions, &worktrees, Some(held), true).rows,
+            None
+        );
 
         let mut working = waiting();
         working[0].state = SessionState::Working;
         reader.take(ReadStatus::Read, working);
-        let changed = reader.answer(&sessions, &worktrees, Some(held));
+        let changed = reader.answer(&sessions, &worktrees, Some(held), true);
         assert!(changed.read_serial > held && changed.rows.is_some());
 
         let held = changed.read_serial;
-        let gone = reader.answer(&[], &worktrees, Some(held));
+        let gone = reader.answer(&[], &worktrees, Some(held), true);
         assert!(gone.read_serial > held);
         assert_eq!(gone.rows, Some(vec![]));
 
         let held = gone.read_serial;
         reader.take(ReadStatus::TimedOut, vec![]);
-        assert!(reader.answer(&[], &worktrees, Some(held)).read_serial > held);
+        assert!(reader.answer(&[], &worktrees, Some(held), true).read_serial > held);
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that
@@ -1108,4 +1152,27 @@ mod each_config_home {
             println!("{} {:?}", session.folder.display(), session.state);
         }
     }
+}
+
+#[test]
+fn the_five_second_pace_holds_for_steps_asks_only() {
+    let reads_with = |with_steps: bool| {
+        let start = Instant::now();
+        let mut pace = RecordsPace::default();
+        let mut reads = 0;
+        for second in (0..3600).step_by(2) {
+            let now = start + Duration::from_secs(second);
+            if super::files_due(second % 10 == 0, false, with_steps, pace.due(now)) {
+                pace.read_at(now);
+                reads += 1;
+            }
+        }
+        reads
+    };
+    assert_eq!(reads_with(false), 360, "only with each 10 s list read");
+    assert!(reads_with(true) >= 600, "{}", reads_with(true));
+    assert!(
+        super::files_due(false, true, false, false),
+        "a change reads at once"
+    );
 }

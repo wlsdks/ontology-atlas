@@ -236,7 +236,7 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toHaveCount(0);
   });
 
-  test("Workshop's header counts the pairs and opens the tab", async ({ page }) => {
+  test("Running's worktrees line counts the pairs and opens the tab", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }), { path: "/en/work-status/" });
     const link = page.getByTestId("work-status-conflicts");
     await expect(link).toHaveText("1 conflict", { timeout: 30_000 });
@@ -246,9 +246,9 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toContainText("1 pair of branches collides");
   });
 
-  test("Workshop's header says nothing when no pair collides", async ({ page }) => {
+  test("Running's worktrees line says nothing when no pair collides", async ({ page }) => {
     await open(page, read(), { path: "/en/work-status/" });
-    await expect(page.getByTestId("work-status-arrange")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("running-worktrees-toggle")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
   });
