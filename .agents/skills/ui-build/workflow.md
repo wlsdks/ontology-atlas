@@ -117,9 +117,14 @@ imagination before looking at it.
 3. Capture the same route and widths again and open the PNG. Write down what is
    wrong with the picture before you read any audit output: a defect count read
    first is what gets judged.
-4. If the pixels raise a geometry question, add `--audit` or measure the DOM's
+4. When the slice changes what stands out, as a new or regrouped screen does,
+   hold the capture against the designer's mockup with the same two counts
+   the designer made: `pnpm ui:values -- <capture.png>`, whose light value
+   holds the hero alone, and `pnpm ui:count -- <URL>`, which must not exceed
+   the mockup's count without a reason.
+5. If the pixels raise a geometry question, add `--audit` or measure the DOM's
    computed styles and rects in the browser.
-5. Fix the observed defect before starting the next slice, then repeat.
+6. Fix the observed defect before starting the next slice, then repeat.
 
 Keep baseline, material checkpoint, and final capture paths. A material
 checkpoint is the smallest visual result that can be judged on its own, not

@@ -110,7 +110,7 @@ fixed lightness step; no element carries both a border and a wide soft shadow.
 On a working screen, a visual direction may lend only type, palette, density
 and one signature move; layout, navigation and controls stay the standard
 ones, and no costume of a terminal or cockpit (S4). Name the move in one
-sentence, such as service health drawn as a transit map (S4), and be able to
+sentence (our example: every agent on one shared clock), and be able to
 point to where it appears (S10). Then cover the product's name: the screen
 should still read as a product of its kind and let the task be done (S4).
 
