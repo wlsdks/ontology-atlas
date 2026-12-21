@@ -24,7 +24,7 @@ function row(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
   };
 }
 
-const working = (id: string) => row(id, { agentProcesses: [{ pid: 7, tool: 'codex', startedAt: NOW_MS / 1000 - 3600 }] });
+const working = (id: string) => row(id, { agentProcesses: [{ pid: 7, tool: 'codex', startedAt: NOW_MS / 1000 - 3600, terminal: null }] });
 
 function plan(worktrees: WorktreeRow[]): RoomPlan {
   const snapshot: WorkStatusSnapshot = { status: 'ready', root: '/repo', repository: 'owner/repo', host: 'github.com', baseBranch: 'main', worktrees };

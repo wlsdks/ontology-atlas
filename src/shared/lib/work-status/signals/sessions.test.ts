@@ -35,7 +35,7 @@ function row(id: string, pids: number[] = [], patch: Partial<WorktreeRow> = {}):
     lastCommitAuthor: 'stark',
     lock: null,
     acpPid: null,
-    agentProcesses: pids.map(pid => ({ pid, tool: 'claudeCode' as const, startedAt: pid })),
+    agentProcesses: pids.map(pid => ({ pid, tool: 'claudeCode' as const, startedAt: pid, terminal: null })),
     ...patch,
   };
 }
@@ -78,7 +78,7 @@ describe('withAgentSessions', () => {
   });
 
   it('keeps a room at work while another tool works beside a session that has replied', () => {
-    const shared = row('shared', [1], { agentProcesses: [{ pid: 1, tool: 'claudeCode', startedAt: 1 }, { pid: 9, tool: 'codex', startedAt: 9 }] });
+    const shared = row('shared', [1], { agentProcesses: [{ pid: 1, tool: 'claudeCode', startedAt: 1, terminal: null }, { pid: 9, tool: 'codex', startedAt: 9, terminal: null }] });
     expect(stateOf(withAgentSessions(tracksOf([shared]), [said('shared', 1, 'replied')]), 'shared')).toMatchObject({ kind: 'working' });
   });
 
@@ -100,7 +100,7 @@ describe('withAgentSessions', () => {
   });
 
   it("redraws a room when its session's files say something new, and only then", () => {
-    const run: SubagentRun = { type: 'reviewer', model: 'claude-fable-5-2', worktreeId: null, startedAtMs: NOW_MS - 60_000, lastRecordAtMs: NOW_MS - 5_000, toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] };
+    const run: SubagentRun = { type: 'reviewer', number: 1, model: 'claude-fable-5-2', worktreeId: null, startedAtMs: NOW_MS - 60_000, lastRecordAtMs: NOW_MS - 5_000, toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] };
     const read = (patch: Partial<AgentSessionRow>): AgentSessionRow => ({
       ...said('a', 1, 'working'),
       model: 'claude-opus-5-5',
@@ -212,7 +212,7 @@ describe('session lines', () => {
 
   it('says a session the list places in another folder only runs commands here', () => {
     const elsewhere = row('elsewhere', [5]);
-    const visited = row('visited', [9], { agentProcesses: [{ pid: 9, tool: 'claudeCode', startedAt: 9 }, { pid: 5, tool: 'claudeCode', startedAt: 5 }] });
+    const visited = row('visited', [9], { agentProcesses: [{ pid: 9, tool: 'claudeCode', startedAt: 9, terminal: null }, { pid: 5, tool: 'claudeCode', startedAt: 5, terminal: null }] });
     const rows = [said('elsewhere', 5, 'working'), said('visited', 9, 'replied')];
     const { lines } = linesIn([elsewhere, visited], rows, 'visited');
     expect(lines.map(line => [line.pid, line.state])).toEqual([[9, 'replied'], [5, 'workingHere']]);

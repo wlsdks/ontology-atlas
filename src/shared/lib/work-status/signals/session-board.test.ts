@@ -27,7 +27,7 @@ function row(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
   };
 }
 
-const claude = (pid: number) => ({ pid, tool: 'claudeCode' as const, startedAt: NOW_S - 3600 + pid });
+const claude = (pid: number) => ({ pid, tool: 'claudeCode' as const, startedAt: NOW_S - 3600 + pid, terminal: null });
 const lockBy = (pid: number) => ({ state: 'live' as const, tool: 'claudeCode' as const, agentId: null, pid, sessionStartedAt: NOW_S - 7200, lockedAt: NOW_MS - 60_000 });
 const said = (worktreeId: string, pid: number, state: AgentSessionRow['state'], name?: string): AgentSessionRow => ({ worktreeId, pid, state, name });
 
@@ -43,7 +43,7 @@ describe('sessionBoardOf', () => {
   it('draws each session once from what the rooms already hold, and counts the folders no session works in', () => {
     const board = boardOf([
       row('main', { mainCheckout: true, branch: 'main', standing: 'base', ahead: 0, agentProcesses: [claude(1), claude(2)] }),
-      row('w1', { lock: lockBy(3), agentProcesses: [{ pid: 9, tool: 'codex', startedAt: NOW_S - 100 }] }),
+      row('w1', { lock: lockBy(3), agentProcesses: [{ pid: 9, tool: 'codex', startedAt: NOW_S - 100, terminal: null }] }),
       ...['w2', 'w3', 'w4', 'w5'].map(id => row(id, { lock: lockBy(3) })),
       row('atlas', { acpPid: 7 }),
       row('left', { lock: { ...lockBy(4), state: 'stale' } }),

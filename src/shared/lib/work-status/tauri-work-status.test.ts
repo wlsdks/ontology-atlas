@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   pauseFilePulse,
   readAgentSessions,
+  readCommandLine,
   readFilePulse,
   readLoad,
   setFilePulseRead,
   setLoadRead,
   setSessionNamesRead,
+  setStepsRead,
 } from './tauri-work-status';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
@@ -27,6 +29,8 @@ describe('Work status bridge', () => {
     await setFilePulseRead(true);
     await pauseFilePulse();
     await setLoadRead(true);
+    await setStepsRead(true);
+    expect(await readCommandLine('git push origin HEAD')).toBeNull();
     expect(tauri.invoke).not.toHaveBeenCalled();
   });
 
@@ -47,6 +51,20 @@ describe('Work status bridge', () => {
       ['work_status_load', { repositoryPath: '/repo', sessionPids: pids.slice(0, 64) }],
       ['work_status_set_load', { on: false }],
       ['work_status_set_session_names', { on: false }],
+    ]);
+  });
+
+  it('sends the steps switch, a command to reduce, and step starts only for the session pids sent', async () => {
+    tauri.isTauri.mockReturnValue(true);
+    tauri.invoke.mockResolvedValue(null);
+    await setStepsRead(false);
+    await readCommandLine('git push origin HEAD');
+    const pids = Array.from({ length: 70 }, (_, index) => 100 + index);
+    await readLoad('/repo', pids, { 100: 1_700_000_000_000, 169: 5, 7: 9, 101: 1.5 });
+    expect(tauri.invoke.mock.calls).toEqual([
+      ['work_status_set_steps_read', { on: false }],
+      ['work_status_command_line', { command: 'git push origin HEAD' }],
+      ['work_status_load', { repositoryPath: '/repo', sessionPids: pids.slice(0, 64), stepStartsMs: { 100: 1_700_000_000_000 } }],
     ]);
   });
 
