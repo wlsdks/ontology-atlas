@@ -35,6 +35,7 @@ more than the run; no comparison has been made for either yet.
 | the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance; and the design partner for a screen or flow change | `product-planner` | Opus · high | 250 |
 | who a page or feature is for and what Atlas should be remembered for: segment, target, persona, journey stage, one-sentence message; never edits | `marketer` | Opus · high | 150 |
 | split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `work-splitter` | Opus · high | 200 |
+| the engineering design of a change: data structure and complexity at real input size, types, errors, crates, boundaries; settles a contested design by building and measuring the alternatives; never writes a slice's branch | `principal-engineer` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
 | draws a screen from real data with the design trio, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
