@@ -27,9 +27,10 @@ no pre-release, no release candidate, no yanked version.
 
 ## What it saved
 
-Not measured. While it was set it held back what the next refresh then took: 31 newer versions and
-two new packages, among them the async runtime tokio 1.55.0, zip 9.10.0, libc 0.2.192 and
-plist 1.11.0, each published between 2026-12-17 and 2026-12-20.
+Not measured. While it was set it held back what the next refresh then took: 31 newer versions,
+among them the async runtime tokio 1.55.0, zip 9.10.0, libc 0.2.192 and plist 1.11.0, each
+published between 2026-12-17 and 2026-12-20; a third version of windows-link beside the two already
+locked; and one package new to the lock, android_system_properties.
 
 ## What we compared it with
 
