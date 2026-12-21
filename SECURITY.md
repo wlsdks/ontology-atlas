@@ -141,7 +141,9 @@ of that package under the cool-down.
 
 For a crate, take that exact version with
 `cargo update -p <crate> --precise <version> --config 'registry.global-min-publish-age="0"'`
-and name the advisory in the same pull request; the setting itself stays.
+and name the advisory in the same pull request; the setting itself stays. That
+command lifts the wait for everything it resolves, so check that the lock file's
+diff names only that crate.
 
 A package published as a family needs every sibling it pins at that exact
 version, each listed exactly. A framework package that pins its own `@scope/env`
