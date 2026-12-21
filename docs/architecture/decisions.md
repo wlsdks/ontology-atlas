@@ -204,6 +204,7 @@ other) stays in force except as D1 amends it.
 | `docs/specs/2026-12-01-atlas-core-architecture.md` | `status: superseded`, one line pointing here, a line in its Revisions log | D9 |
 | `.claude/rules/surface-exceptions*.md` | the act log's file name (D6); a section for the turn socket (D8); a slug marker for each exception an operation names | the exceptions are the authority for what Atlas reads and writes outside the vault |
 | `.claude/rules/local-first.md` | the act log added to what Atlas keeps beside the user's files (D6) | promise 3 lists them |
+| `docs/specs/2026-12-21-running-tab.md` | its Windows row says "worktrees only" until a process source exists, in place of "worktrees and agents" (`:423`); the code shows no agents there, and S26 makes it say why | a spec and the code disagree; the code is the fact |
 | `docs/research/` | nothing to file: the three research files of 2026-12-21 are already there (section 5). The `styles` and `systems` files passed their citation check before they merged | `docs/research/README.md` |
 
 ## 4. Clean room

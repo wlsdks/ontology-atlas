@@ -43,7 +43,9 @@ Record `4ad7e639` and its test stay as they are.
 
 **Why this outer shape.** One program split into parts with enforced boundaries, each owning its
 data, is the shape that can be split further later, where systems that start distributed often go
-wrong (SOURCE styles S11, S23). The same team's later account of its boundary checker is the
+wrong (SOURCE styles S11, S23). Atlas is one app on one computer: separate services would add wires
+between parts that have no second machine to run on, while its real fault is the tangle inside one
+crate (N18). The same team's later account of its boundary checker is the
 warning this file is built on: violations were reported faster than they were fixed, grouping by
 name instead of by real dependency failed, and what held was a base with no dependencies, kept by CI
 (SOURCE styles S24). So every rule here is a test that fails, never a report, and every list only

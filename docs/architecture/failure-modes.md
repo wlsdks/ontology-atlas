@@ -421,6 +421,8 @@ ordinary tests never reach and what a coding agent adding a feature cannot check
 - Core spec 9.4 already requires that timed behaviour is tested with a clock the test owns, and the
   fold from hook words is already tested by swapping adjacent words (PRIOR E18, E25).
 - SOURCE runtime S28: a fleet gate with scripted agents, where an incomplete run is not a pass.
+  Atlas's tests today never reach a sleep, a reused process id or a crash between two steps, so a
+  run that exercised none of them must not read as a pass.
 - The repository's own rule: a slow check runs once and a flaky test never blocks; C produces
   neither, B produces both.
 - For the owner's first goal: a coding agent that adds a source gets the drop-one, duplicate and

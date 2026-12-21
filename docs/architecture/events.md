@@ -315,8 +315,10 @@ when any of them is slow, restarts or misses a message.
   (`surfaces.md`), the tail's `skipped` (`tail.rs:32-34`), "an ask finding it held answers `None`"
   (`agent_sessions.rs:111-113`), and the core spec's principles 4, 5 and 9.
 - SOURCE runtime S14: a window subscribes to the smallest part it needs and writers mark which
-  ids changed, held at scale by a ratchet. SOURCE runtime S10 and S24: a coordinator that ends its turn and is
-  woken by the runtime; our supervisor sleeping on a slot is the same idea in our own shape.
+  ids changed, held at scale by a ratchet. Atlas's page today asks again on timers whether or not
+  anything changed (N17); a revision per topic lets it ask only for its part. SOURCE runtime S10 and S24: a coordinator that ends its turn and is
+  woken by the runtime; our supervisor sleeping on a slot is the same idea in our own shape, so a run with nothing to do
+calls no model (J9).
 - SOURCE styles S2: "event-driven" names four different patterns. Atlas uses the first,
   notification, whose known cost is that the overall flow is not visible in the code. That is why
   ordered work goes through one supervisor ([bot.md](bot.md)) and never through a chain of signals.
@@ -325,7 +327,9 @@ when any of them is slow, restarts or misses a message.
 - SOURCE styles S28: the framework's events are one-way and not acknowledged, while a command
   returns a result. So nothing that must arrive is sent as a bare event.
 - SOURCE styles S4, S30: a log that state is rebuilt from needs fenced side effects, snapshots and
-  schema upgrades; a study of 19 such systems lists five standing difficulties.
+  schema upgrades; a study of 19 such systems lists five standing difficulties. Those costs are why
+  an event log lost here: every owner would become a fold over the log and every format change an
+  upgrade, while in Atlas the files and the sources are already the truth.
 - SOURCE systems S22: one agent toolkit did rebuild its conversation state as an append-only log and
   measured it (0.20 ms to store an event, 4.1 ms to replay a conversation). For Atlas that log
   already exists: it is the agent program's own session file, so a copy would be a second one.

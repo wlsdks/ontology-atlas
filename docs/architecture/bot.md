@@ -198,7 +198,9 @@ check refuses, and is refused. A new guardrail is one file, one line in the list
 
 The first three follow guardrails that SOURCE runtime S10, S24, S25 and S26 report for a product that runs
 many agents: a depth limit, a breaker after failed starts, a task agent that reports once, and a
-coordinator that ends its turn and is woken. Our numbers are our own (Q20) and stricter on depth.
+coordinator that ends its turn and is woken. Atlas needs them for the same fault: without them a
+planner could start agents without end and retry a failed start for ever, and only a check in code,
+not a prompt, makes the fourth try impossible. Our numbers are our own (Q20) and stricter on depth.
 
 **Which runner a planner uses.** Either. A planner on the API runner makes its tool calls in
 process, as the row "Turn, in process" of [acts.md](acts.md), section 6, says; a planner on the
@@ -242,7 +244,6 @@ ledger's intent-then-outcome lines give the one property a transaction would hav
 
 **Evidence.** Section 1. Invariant I15's test needs no model, which only C allows. M9: 73 releases
 in 30 days, so a run meets an update as a matter of course; 2.3 makes that survivable from files.
-SOURCE runtime S10, S24 to S26 and S12, as cited above.
 
 Outside evidence on the shape:
 

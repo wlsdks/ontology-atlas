@@ -395,7 +395,8 @@ place (`src-tauri/clippy.toml:9-16`, `:26-33` keep every network send inside `se
 already proves with a planted bypass that a write cannot skip its check
 (`confined-files/tests/family_boundary.rs:824-900`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change
-under the caller's identity, with its reference generated from the schemas. SOURCE runtime S25, S34: a state
+under the caller's identity, with its reference generated from the schemas. Atlas's gap is the one
+section 1 measures: no command knows its caller, and a change can be made with no log line. SOURCE runtime S25, S34: a state
 that cannot be established is kept open, and a send that cannot be confirmed is not repeated.
 
 Three more sources, each on one part of C:

@@ -65,7 +65,8 @@ ever see.
 **A failure tells an agent what to do next.** Every failure code carries one plain line for the
 caller: what was wrong and what to do instead. One agent runtime sends errors such as bad input or
 a missing tool back to the model as an ordinary reply, so the model corrects itself and goes on
-(SOURCE systems S25). It costs one string per code and helps every agent that calls Atlas.
+(SOURCE systems S25). Today a refused call gives an agent of Atlas a bare code, so it retries blindly
+or gives up. One string per code fixes that for every agent that calls Atlas.
 
 ### 1.1 A query, whole
 
@@ -199,7 +200,8 @@ exception adds that section's marker; test T10 holds the two together.
 Each has a Why block as [README.md](README.md) section 5 defines: the problem, the alternatives, the
 matrix, the evidence, and what would make us switch.
 
-Three outside findings stand behind 2.1 to 2.4 together. Projects whose interfaces age well put
+The problem 2.1 to 2.4 share is that one ability of Atlas is declared in several places that drift
+apart (N15: about 22 files for a model provider). Three outside findings stand behind them together. Projects whose interfaces age well put
 every caller through one typed, self-describing interface that only grows (SOURCE systems S12).
 One editor generates both sides of its extension interface from one definition (SOURCE systems S9).
 And extensions declare what they add before any code runs, while the host keeps the dangerous work
@@ -422,7 +424,8 @@ Two checks belong to the catalogue:
 - An operation name in a playbook that the catalogue does not hold is named and skipped when the playbook is
   loaded. It is never guessed and never matched loosely.
 - A planner is given the catalogue of the running build, never a hand-kept copy (SOURCE runtime S22,
-  supported: a short stub, with the full guide coming from the installed version).
+  supported: a short stub, with the full guide coming from the installed version). A hand-kept list
+  drifts from the build, and a planner would then propose operations that no longer exist.
 
 **Would make us switch.** Three playbooks that need the same branching the brief cannot express.
 
@@ -515,7 +518,8 @@ Rules that keep the generated files honest:
    commits in the last 30 days (M12); a single generated file would be a queue.
 2. **A normal build links no generator** (core spec 9.2, kept).
 3. **An input refuses fields it does not know.** The generator test fails an input schema that allows
-   extra properties (SOURCE runtime S23).
+   extra properties (SOURCE runtime S23). An input that silently drops a misspelled field makes the
+   caller believe a setting took effect when it did not.
 4. **A name is typed in one place.** Section 6, test T2.
 
 ### 3.1 Typed fakes, without a flag day

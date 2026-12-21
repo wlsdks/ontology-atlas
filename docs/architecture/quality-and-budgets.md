@@ -211,7 +211,8 @@ holds no real agent, no network and no timing: tests own the clock.
 1. It compares the candidate with the last release on the same fixture, by counts: source reads per
    beat, Git processes, signals per change, page calls per minute, bytes per fact sheet.
 2. A run whose workload did not happen is *incomplete*, and incomplete is a failure, never a pass
-   (SOURCE runtime S28).
+   (SOURCE runtime S28). Otherwise a gate that started no agents would show green on a fleet it
+   never ran.
 3. Each added agent may add at most a fixed number of bytes to the app process, counted by a counting
    allocator in the test. The number is set by S08 from its first measurement (*proposed*).
 

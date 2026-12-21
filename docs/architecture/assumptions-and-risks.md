@@ -77,6 +77,7 @@ One falsifier per decision that matters most. Each is a result we could observe,
 - What people say in public about the open-source workspace the research describes was not read,
   by the research rules; the research file says so itself.
 - The owner decided D3, D5 and D7 on 2026-12-21 ([decisions.md](decisions.md), section 2). D5 keeps
-  today's scope, so what a run may do without a press is still to be decided when the bot slices are
-  built.
-- This is a design. No slice is scheduled, and none starts until the owner says so.
+  today's scope: in S22 every act a run asks for, but a vault Markdown write, is a card. Widening a
+  cell is a one-way change with a record of its own.
+- This is a design; the refactor follows [migration.md](migration.md) slice by slice once the
+  package is reviewed.
