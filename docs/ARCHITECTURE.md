@@ -865,6 +865,17 @@ agent process exits; when the person cancels or stops the turn it is answered
 request that arrives afterwards. A queued request whose turn has ended is
 refused and never applied without a card.
 
+A reload leaves no card to answer, so Rust ends what would wait forever.
+`acp_start` records the label of the window that started each session, and
+the agent's stdout pump records every request the agent sends before the page
+sees it; `acp_send` clears one once the line answering it is written. When a
+window's page starts loading, `AcpSessions::end_window`
+(`src-tauri/src/acp/session.rs`) marks that window's sessions, a fix's
+included, orphaned and ends by process key each one with an unanswered
+request. An orphaned agent still working runs on until it next asks, and that
+request ends it. Request ids compare as written: a number never matches a
+string.
+
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete
 trusted reads distinguish absent values from unavailable ones; shape changes and

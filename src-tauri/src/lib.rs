@@ -286,6 +286,15 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                // Its coding agents lose their screen: one waiting on an answer ends now, off the
+                // loading page's thread since an agent gets a moment to exit.
+                let app = webview.app_handle().clone();
+                let label = webview.label().to_string();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if let Err(err) = app.state::<AcpSessions>().end_window(&label) {
+                        log::warn!("acp sessions of reloaded window {label} kept running: {err}");
+                    }
+                });
                 webview
                     .state::<open_vault::session::HeldFolders>()
                     .forget_window(webview.label());

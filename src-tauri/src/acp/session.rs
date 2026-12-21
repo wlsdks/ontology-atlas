@@ -11,11 +11,13 @@ use crate::acp;
 use crate::child_process::process_key::ProcessKey;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
 use crate::{connectors, git};
-use serde::Serialize;
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::{mpsc, oneshot};
@@ -38,12 +40,68 @@ pub(crate) struct AcpSessions(Mutex<std::collections::HashMap<String, Arc<AcpSes
 
 struct AcpSessionHandle {
     key: ProcessKey,
+    /// The label of the window whose page started the session; only that page holds its stream.
+    window: String,
+    exchange: Mutex<Exchange>,
     /// Normalized by `acp_start`; the screen cannot reselect it.
     vault_root: PathBuf,
     /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
     fix: Option<fix_scope::FixSession>,
     /// To the session's writer thread, the only code that touches its stdin.
     lines: mpsc::Sender<QueuedLine>,
+}
+
+/// What the agent waits on from its window, and whether a page still holds the conversation.
+#[derive(Default)]
+struct Exchange {
+    /// Requests the agent sent that no line written to it has answered yet.
+    unanswered: HashSet<RequestId>,
+    holder: Holder,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Holder {
+    #[default]
+    Page,
+    /// The page reloaded: no screen will answer the agent's next request.
+    Orphaned,
+}
+
+/// A JSON-RPC request id as written: a number and a string never name the same request.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[serde(untagged)]
+enum RequestId {
+    Number(serde_json::Number),
+    Text(String),
+}
+
+/// The parts of a JSON-RPC message that say whether it asks or answers.
+#[derive(Deserialize)]
+struct Envelope {
+    id: Option<RequestId>,
+    method: Option<IgnoredAny>,
+}
+
+enum Message {
+    Request(RequestId),
+    Response(RequestId),
+    Other,
+}
+
+impl Message {
+    fn read(line: &str) -> Self {
+        match serde_json::from_str::<Envelope>(line) {
+            Ok(Envelope {
+                id: Some(id),
+                method: Some(_),
+            }) => Self::Request(id),
+            Ok(Envelope {
+                id: Some(id),
+                method: None,
+            }) => Self::Response(id),
+            _ => Self::Other,
+        }
+    }
 }
 
 struct QueuedLine {
@@ -91,6 +149,7 @@ impl AcpSessions {
         self.insert_with_fix(
             session_id,
             ProcessKey::fixture(pid),
+            "main".to_string(),
             vault_root,
             None,
             stdin,
@@ -101,6 +160,7 @@ impl AcpSessions {
         &self,
         session_id: String,
         key: ProcessKey,
+        window: String,
         vault_root: PathBuf,
         fix: Option<fix_scope::FixSession>,
         stdin: W,
@@ -114,6 +174,8 @@ impl AcpSessions {
                 session_id,
                 Arc::new(AcpSessionHandle {
                     key,
+                    window,
+                    exchange: Mutex::default(),
                     vault_root,
                     fix,
                     lines,
@@ -172,16 +234,24 @@ impl AcpSessions {
         self.end_fix_with(fix_id, acp::session::agent_process::terminate_tree)
     }
 
-    /// Stops every session of the fix, whether or not one fails, and forgets only those that
-    /// stopped: a failed one stays, so a retry and the quit drain still reach it. Answers the
-    /// first failure.
     fn end_fix_with(
         &self,
         fix_id: &str,
         terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
+        let ending = self.mark_fix_ended(fix_id)?;
+        self.end_each(ending, terminate)
+    }
+
+    /// Stops every listed session, whether or not one fails, and forgets only those that stopped:
+    /// a failed one stays, so a retry and the quit drain still reach it. Answers the first failure.
+    fn end_each(
+        &self,
+        ending: Vec<(String, ProcessKey)>,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
         let mut first_failure = None;
-        for (session_id, key) in self.mark_fix_ended(fix_id)? {
+        for (session_id, key) in ending {
             match terminate(key) {
                 Ok(()) => self.forget_stopped(&session_id, key)?,
                 Err(err) => {
@@ -192,6 +262,79 @@ impl AcpSessions {
         first_failure.map_or(Ok(()), Err)
     }
 
+    /// The page of `window` is reloading, so its conversations have no screen. Each session of the
+    /// window, a fix's included, is marked orphaned; one that waits on an answer is ended now, and
+    /// one still working is ended when it next asks (`agent_said`).
+    pub(crate) fn end_window(&self, window: &str) -> Result<(), String> {
+        self.end_window_with(window, acp::session::agent_process::terminate_tree)
+    }
+
+    fn end_window_with(
+        &self,
+        window: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let waiting = {
+            let map = self
+                .0
+                .lock()
+                .map_err(|_| "session-registry-poisoned".to_string())?;
+            map.iter()
+                .filter(|(_, handle)| handle.window == window)
+                .filter_map(|(id, handle)| {
+                    let mut exchange = handle.exchange();
+                    exchange.holder = Holder::Orphaned;
+                    (!exchange.unanswered.is_empty()).then(|| (id.clone(), handle.key))
+                })
+                .collect()
+        };
+        self.end_each(waiting, terminate)
+    }
+
+    /// Notes a request in a line the agent wrote, before the page can see and answer it; a request
+    /// from an orphaned session ends that session instead, since no screen will answer it.
+    fn agent_said(
+        &self,
+        session_id: &str,
+        line: &str,
+        terminate: impl Fn(ProcessKey) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Message::Request(id) = Message::read(line) else {
+            return Ok(());
+        };
+        let Some(handle) = self.handle(session_id)? else {
+            return Ok(());
+        };
+        let holder = {
+            let mut exchange = handle.exchange();
+            exchange.unanswered.insert(id);
+            exchange.holder
+        };
+        match holder {
+            Holder::Page => Ok(()),
+            Holder::Orphaned => {
+                self.end_each(vec![(session_id.to_string(), handle.key)], terminate)
+            }
+        }
+    }
+
+    /// A line written to the agent that answers one of its requests closes that request.
+    fn screen_answered(&self, session_id: &str, id: &RequestId) -> Result<(), String> {
+        if let Some(handle) = self.handle(session_id)? {
+            handle.exchange().unanswered.remove(id);
+        }
+        Ok(())
+    }
+
+    fn handle(&self, session_id: &str) -> Result<Option<Arc<AcpSessionHandle>>, String> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())?
+            .get(session_id)
+            .cloned())
+    }
+
     /// Queues the line behind the session's earlier ones and waits until it is written, or
     /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
     async fn send_line(
@@ -200,6 +343,10 @@ impl AcpSessions {
         line: String,
         deadline: Duration,
     ) -> Result<(), String> {
+        let answers = match Message::read(&line) {
+            Message::Response(id) => Some(id),
+            Message::Request(_) | Message::Other => None,
+        };
         // The registry lock is let go before the wait, so a stalled agent cannot stop other
         // sessions, exit cleanup or the shutdown drain.
         let lines = {
@@ -222,7 +369,11 @@ impl AcpSessions {
         };
         tokio::time::timeout(deadline, delivery)
             .await
-            .map_err(|_| WRITE_TIMEOUT.to_string())?
+            .map_err(|_| WRITE_TIMEOUT.to_string())??;
+        match answers {
+            Some(id) => self.screen_answered(session_id, &id),
+            None => Ok(()),
+        }
     }
 
     fn contains(&self, session_id: &str) -> bool {
@@ -292,6 +443,13 @@ impl AcpSessions {
     }
 }
 
+impl AcpSessionHandle {
+    /// A panic while the lock was held leaves a set and a holder, both still whole.
+    fn exchange(&self) -> std::sync::MutexGuard<'_, Exchange> {
+        self.exchange.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// A counter, not the pid, which the OS reuses.
 static ACP_SESSION_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -332,6 +490,7 @@ fn adapter_command(
 #[tauri::command(async)]
 pub(crate) fn acp_start(
     app: AppHandle,
+    webview: tauri::Webview,
     sessions: State<'_, AcpSessions>,
     runtime_id: String,
     cwd: String,
@@ -475,6 +634,19 @@ pub(crate) fn acp_start(
         let stdout = child.stdout.take().ok_or("stdout-unavailable")?;
         let stderr = child.stderr.take().ok_or("stderr-unavailable")?;
 
+        // Register before the exit thread starts, or a child that dies at once is removed
+        // first and its reused pid could be killed at shutdown; and before the stdout pump, so
+        // the agent's first request is noted.
+        let window = webview.label().to_string();
+        if let Err(err) =
+            sessions.insert_with_fix(session_id.clone(), key, window, root, fix, stdin)
+        {
+            // Unregistered, nothing would ever end it.
+            let _ = acp::session::agent_process::terminate_tree(key);
+            let _ = child.wait();
+            return Err(err);
+        }
+
         // The first stderr lines go to the exit log; silence is itself the clue.
         let early_stderr: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let started_at = Instant::now();
@@ -482,23 +654,17 @@ pub(crate) fn acp_start(
             on_event.clone(),
             stdout,
             |line| AcpStreamEvent::Message { line },
-            None,
+            LineWatch::Requests {
+                app: app.clone(),
+                session_id: session_id.clone(),
+            },
         );
         spawn_acp_line_pump(
             on_event.clone(),
             stderr,
             |line| AcpStreamEvent::Stderr { line },
-            Some(early_stderr.clone()),
+            LineWatch::EarlyLines(early_stderr.clone()),
         );
-
-        // Register before the exit thread starts, or a child that dies at once is removed
-        // first and its reused pid could be killed at shutdown.
-        if let Err(err) = sessions.insert_with_fix(session_id.clone(), key, root, fix, stdin) {
-            // Unregistered, nothing would ever end it.
-            let _ = acp::session::agent_process::terminate_tree(key);
-            let _ = child.wait();
-            return Err(err);
-        }
 
         // The exit thread announces termination and unregisters, or sends go to a dead session.
         {
@@ -606,12 +772,47 @@ fn clip_for_log(line: &str) -> String {
     format!("{kept}…")
 }
 
+/// What a pump reads in each line besides passing it to the page.
+enum LineWatch {
+    /// The agent's stdout: each request is noted before the page sees it (`agent_said`).
+    Requests { app: AppHandle, session_id: String },
+    /// A child that dies at once leaves nothing else to quote.
+    EarlyLines(Arc<Mutex<Vec<String>>>),
+}
+
+impl LineWatch {
+    fn read(&self, line: &str) {
+        match self {
+            Self::Requests { app, session_id } => {
+                let Some(sessions) = app.try_state::<AcpSessions>() else {
+                    return;
+                };
+                if let Err(err) = sessions.agent_said(
+                    session_id,
+                    line,
+                    acp::session::agent_process::terminate_tree,
+                ) {
+                    log::warn!(
+                        "acp session {session_id} asked with no screen and kept running: {err}"
+                    );
+                }
+            }
+            Self::EarlyLines(sink) => {
+                if let Ok(mut held) = sink.lock()
+                    && held.len() < DEAD_SESSION_LOG_LINES
+                {
+                    held.push(clip_for_log(line));
+                }
+            }
+        }
+    }
+}
+
 fn spawn_acp_line_pump<R: std::io::Read + Send + 'static>(
     on_event: AcpStream,
     stream: R,
     event: fn(String) -> AcpStreamEvent,
-    // A child that dies at once leaves nothing else to quote.
-    early_lines: Option<Arc<Mutex<Vec<String>>>>,
+    watch: LineWatch,
 ) {
     std::thread::spawn(move || {
         let mut reader = std::io::BufReader::new(stream);
@@ -622,12 +823,7 @@ fn spawn_acp_line_pump<R: std::io::Read + Send + 'static>(
             ) {
                 Ok(Some(bytes)) => {
                     let line = acp_line_text(bytes);
-                    if let Some(sink) = early_lines.as_ref()
-                        && let Ok(mut held) = sink.lock()
-                        && held.len() < DEAD_SESSION_LOG_LINES
-                    {
-                        held.push(clip_for_log(&line));
-                    }
+                    watch.read(&line);
                     let _ = on_event.send(event(line));
                 }
                 Ok(None) => break,
@@ -1184,6 +1380,7 @@ mod tests {
                 .insert_with_fix(
                     id.to_string(),
                     ProcessKey::fixture(pid),
+                    "main".to_string(),
                     fix.worktree.clone(),
                     Some(fix.session()),
                     ControlledWriter::recording(),
@@ -1208,6 +1405,85 @@ mod tests {
         assert!(!sessions.contains("fix-b"));
         assert_eq!(sessions.end_fix_with(&fix_id, |_| Ok(())), Ok(()));
         assert!(!sessions.contains("fix-a"));
+    }
+
+    /// A reloaded page answers nothing more. Its agent that waits on an answer is ended at once;
+    /// the one still working runs on until it next asks; another window's agent is untouched.
+    #[test]
+    fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
+        let sessions = AcpSessions::default();
+        for (id, pid, window) in [
+            ("waiting", 81, "main"),
+            ("working", 82, "main"),
+            ("elsewhere", 83, "second"),
+        ] {
+            sessions
+                .insert_with_fix(
+                    id.to_string(),
+                    ProcessKey::fixture(pid),
+                    window.to_string(),
+                    PathBuf::from("/vault"),
+                    None,
+                    ControlledWriter::recording(),
+                )
+                .unwrap();
+        }
+        let ended = Mutex::new(Vec::new());
+        let record = |key: ProcessKey| {
+            ended.lock().unwrap().push(key.pid());
+            Ok(())
+        };
+        let ask = |session: &str, id: &str| {
+            sessions.agent_said(
+                session,
+                &format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"session/request_permission","params":{{}}}}"#),
+                record,
+            )
+        };
+
+        ask("waiting", "0").unwrap();
+        ask("working", r#""fs-1""#).unwrap();
+        ask("elsewhere", "4").unwrap();
+        assert_eq!(
+            send(
+                &sessions,
+                "working",
+                r#"{"jsonrpc":"2.0","id":"fs-1","result":null}"#,
+                HANG_DETECTOR
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            send(
+                &sessions,
+                "waiting",
+                r#"{"jsonrpc":"2.0","id":"0","result":null}"#,
+                HANG_DETECTOR
+            ),
+            Ok(()),
+            "a string id answers no numeric request"
+        );
+        sessions
+            .agent_said(
+                "working",
+                r#"{"jsonrpc":"2.0","method":"session/update","params":{}}"#,
+                record,
+            )
+            .unwrap();
+
+        assert_eq!(sessions.end_window_with("main", record), Ok(()));
+        assert_eq!(*ended.lock().unwrap(), vec![81]);
+        assert!(!sessions.contains("waiting"));
+        assert!(sessions.contains("working"), "a working agent was ended");
+        assert!(sessions.contains("elsewhere"));
+
+        ask("working", "2").unwrap();
+        assert_eq!(*ended.lock().unwrap(), vec![81, 82]);
+        assert!(!sessions.contains("working"));
+        assert!(
+            sessions.contains("elsewhere"),
+            "another window's agent ended"
+        );
     }
 
     #[test]
@@ -1302,6 +1578,7 @@ mod tests {
             .insert_with_fix(
                 "fix-session".to_string(),
                 ProcessKey::fixture(34),
+                "main".to_string(),
                 fix.worktree.clone(),
                 Some(fix.session()),
                 ControlledWriter::recording(),
