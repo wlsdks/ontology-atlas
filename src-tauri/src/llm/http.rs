@@ -344,7 +344,7 @@ fn prepare(call: &Call<'_>) -> Result<Prepared, Failure> {
 }
 
 fn client(call: &Call<'_>, url: &reqwest::Url) -> Result<reqwest::Client, Failure> {
-    install_crypto_provider();
+    install_tls_provider();
     let mut builder = reqwest::Client::builder()
         .redirect(redirect_policy(call.redirects))
         .https_only(call.https_only)
@@ -416,16 +416,13 @@ fn redirect_policy(redirects: Redirects) -> reqwest::redirect::Policy {
     }
 }
 
-/// rustls is linked with `ring` only (the updater's choice); without a process default reqwest
-/// would panic on the first https call.
-#[expect(
-    deprecated,
-    reason = "rustls 0.23.48 deprecates `ring` for lacking post-quantum key exchange; `ring` is the only provider linked"
-)]
-fn install_crypto_provider() {
+/// reqwest, here and in the updater plugin, links rustls with no provider of its own and panics
+/// on its first client without a process default. The app installs it as it starts; a caller that
+/// never ran the app's start, such as a test, installs it here.
+pub(crate) fn install_tls_provider() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         // Losing a race to another installer leaves an equal provider in place.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     }
 }
 
