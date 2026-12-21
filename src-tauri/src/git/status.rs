@@ -61,57 +61,59 @@ pub struct GitStatusResult {
 /// Reports `initialized:false` outside a repo instead of an error, since auto-init is forbidden.
 #[tauri::command(async)]
 pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let Some(repo_root) = find_repo_root(&vault_dir)? else {
-        return Ok(GitStatusResult {
-            initialized: false,
-            repo_root: None,
-            branch: None,
-            upstream: None,
-            changed_count: 0,
-            staged_outside_vault: Vec::new(),
-            ahead: None,
-            behind: None,
-            ahead_hashes: None,
-            ahead_ids_cut: None,
-            ahead_without_merges: None,
-            ahead_in_folder: None,
-            has_origin: false,
-            detached: false,
-            head_short_hash: None,
-            head_hash: None,
-            operation: None,
-        });
-    };
-    let pathspec = vault_pathspec(&repo_root, &vault_dir);
-    let rows = get_porcelain_status(&repo_root, &pathspec)?;
-    let full_rows = get_full_porcelain_status(&repo_root);
-    let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
-    let upstream = get_upstream_ref(&repo_root);
-    let (ahead, behind) = match upstream.as_deref() {
-        Some(_) => divergence_counts(&repo_root),
-        None => (None, None),
-    };
-    let only_here = read_only_here(&repo_root, &pathspec, ahead);
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let Some(repo_root) = find_repo_root(&vault_dir)? else {
+            return Ok(GitStatusResult {
+                initialized: false,
+                repo_root: None,
+                branch: None,
+                upstream: None,
+                changed_count: 0,
+                staged_outside_vault: Vec::new(),
+                ahead: None,
+                behind: None,
+                ahead_hashes: None,
+                ahead_ids_cut: None,
+                ahead_without_merges: None,
+                ahead_in_folder: None,
+                has_origin: false,
+                detached: false,
+                head_short_hash: None,
+                head_hash: None,
+                operation: None,
+            });
+        };
+        let pathspec = vault_pathspec(&repo_root, &vault_dir);
+        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        let full_rows = get_full_porcelain_status(&repo_root);
+        let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
+        let upstream = get_upstream_ref(&repo_root);
+        let (ahead, behind) = match upstream.as_deref() {
+            Some(_) => divergence_counts(&repo_root),
+            None => (None, None),
+        };
+        let only_here = read_only_here(&repo_root, &pathspec, ahead);
 
-    Ok(GitStatusResult {
-        initialized: true,
-        repo_root: Some(repo_root.to_string_lossy().into_owned()),
-        branch: get_current_branch(&repo_root),
-        upstream,
-        changed_count: rows.len(),
-        staged_outside_vault: staged_outside,
-        ahead,
-        behind,
-        ahead_hashes: only_here.hashes,
-        ahead_ids_cut: only_here.cut,
-        ahead_without_merges: only_here.without_merges,
-        ahead_in_folder: only_here.in_folder,
-        has_origin: get_remote_url(&repo_root, "origin").is_some(),
-        detached: is_head_detached(&repo_root),
-        head_short_hash: get_head_short_hash(&repo_root),
-        head_hash: get_head_hash(&repo_root),
-        operation: operation_in_progress(&repo_root),
+        Ok(GitStatusResult {
+            initialized: true,
+            repo_root: Some(repo_root.to_string_lossy().into_owned()),
+            branch: get_current_branch(&repo_root),
+            upstream,
+            changed_count: rows.len(),
+            staged_outside_vault: staged_outside,
+            ahead,
+            behind,
+            ahead_hashes: only_here.hashes,
+            ahead_ids_cut: only_here.cut,
+            ahead_without_merges: only_here.without_merges,
+            ahead_in_folder: only_here.in_folder,
+            has_origin: get_remote_url(&repo_root, "origin").is_some(),
+            detached: is_head_detached(&repo_root),
+            head_short_hash: get_head_short_hash(&repo_root),
+            head_hash: get_head_hash(&repo_root),
+            operation: operation_in_progress(&repo_root),
+        })
     })
 }
 

@@ -88,6 +88,15 @@ where
     .map_err(|error| error.to_string())?
 }
 
+/// Runs `work` where it stands and tells the runtime first that this thread is about to wait, so
+/// the other tasks of an async worker move to another thread. For the body of a command that is not
+/// an `async fn`: `#[tauri::command(async)]` runs it on a worker of the async runtime, and once as
+/// many of them wait on a disk or a program as there are workers, nothing else on the runtime
+/// moves. Outside the runtime, as in a test, it only calls `work`.
+pub(crate) fn in_place<T>(work: impl FnOnce() -> T) -> T {
+    tokio::task::block_in_place(work)
+}
+
 /// Starts `work` on the blocking pool for nobody to await: the last work of a quit, which [`drain`]
 /// gives its bounded time. Refused, like any other, once the app is closing.
 pub(crate) fn start_blocking(work: impl FnOnce() + Send + 'static) {
@@ -126,7 +135,7 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLOSING, InFlight, Ticket, drain_state, new_state, run_blocking};
+    use super::{CLOSING, InFlight, Ticket, drain_state, in_place, new_state, run_blocking};
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -146,6 +155,49 @@ mod tests {
         received
             .recv_timeout(HANG_DETECTOR)
             .expect("the drain returned")
+    }
+
+    /// Every worker waits in place for a word that only another task of the same runtime can
+    /// send. Without the hand-over no worker is left to run that task, and nothing ever arrives.
+    #[test]
+    fn work_waiting_in_place_leaves_the_runtime_its_workers() {
+        const WORKERS: usize = 2;
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(WORKERS)
+            .build()
+            .expect("a runtime starts");
+        let (released_to, released) = mpsc::channel();
+        let waiting: Vec<_> = (0..WORKERS)
+            .map(|_| {
+                let (word_to, word) = mpsc::channel::<()>();
+                let released_to = released_to.clone();
+                let task = runtime.spawn(async move {
+                    in_place(|| word.recv_timeout(HANG_DETECTOR).is_ok())
+                        && released_to.send(()).is_ok()
+                });
+                (word_to, task)
+            })
+            .collect();
+        let (words, tasks): (Vec<_>, Vec<_>) = waiting.into_iter().unzip();
+        runtime.spawn(async move {
+            for word in words {
+                let _ = word.send(());
+            }
+        });
+        for _ in 0..WORKERS {
+            released
+                .recv_timeout(HANG_DETECTOR)
+                .expect("the task that frees the waiting workers ran");
+        }
+        for task in tasks {
+            assert!(runtime.block_on(task).expect("the waiting task ended"));
+        }
+    }
+
+    #[test]
+    fn work_in_place_outside_a_runtime_is_only_called() {
+        let caller = std::thread::current().id();
+        assert_eq!(in_place(|| std::thread::current().id()), caller);
     }
 
     #[test]

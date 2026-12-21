@@ -81,9 +81,11 @@ pub(crate) fn scan_agent_files(
     project_slug: String,
     progress: Channel<ScanProgress>,
 ) -> Result<AgentFileScan, String> {
-    scan_bound(&vault_path, &project_slug, |step| {
-        // A page that has gone has no use for the steps.
-        let _ = progress.send(step);
+    crate::blocking::in_place(|| {
+        scan_bound(&vault_path, &project_slug, |step| {
+            // A page that has gone has no use for the steps.
+            let _ = progress.send(step);
+        })
     })
 }
 
@@ -95,8 +97,10 @@ pub(crate) fn read_harness_experiments(
     vault_path: String,
     project_slug: String,
 ) -> Result<ExperimentRecords, String> {
-    let root = authorized_source_root(&vault_path, &project_slug)?;
-    read_experiment_records(&root)
+    crate::blocking::in_place(|| {
+        let root = authorized_source_root(&vault_path, &project_slug)?;
+        read_experiment_records(&root)
+    })
 }
 
 /// The text of the one record selected in Harness › Experiments, by its file name in
@@ -107,6 +111,8 @@ pub(crate) fn read_harness_experiment_text(
     project_slug: String,
     file: String,
 ) -> Result<ExperimentText, String> {
-    let root = authorized_source_root(&vault_path, &project_slug)?;
-    read_experiment_text(&root, &file)
+    crate::blocking::in_place(|| {
+        let root = authorized_source_root(&vault_path, &project_slug)?;
+        read_experiment_text(&root, &file)
+    })
 }

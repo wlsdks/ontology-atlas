@@ -50,21 +50,23 @@ pub(crate) fn inspect_project_source(
     root_path: String,
     vault_root: Option<String>,
 ) -> Result<ProjectSourceInspection, String> {
-    let selected_root = canonical_source_root(&root_path)?;
-    let probe = project_source::inspect_project_source(
-        &selected_root,
-        vault_root.as_deref().map(Path::new),
-    )
-    .map_err(|error| error.to_string())?;
-    Ok(ProjectSourceInspection {
-        root_path: probe.root_path,
-        source_id: probe.source_id,
-        kind: probe.kind.word().to_string(),
-        revision: probe.revision,
-        fingerprint: probe.fingerprint,
-        dirty: probe.dirty,
-        truncated: probe.truncated,
-        files: probe.files,
+    crate::blocking::in_place(|| {
+        let selected_root = canonical_source_root(&root_path)?;
+        let probe = project_source::inspect_project_source(
+            &selected_root,
+            vault_root.as_deref().map(Path::new),
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(ProjectSourceInspection {
+            root_path: probe.root_path,
+            source_id: probe.source_id,
+            kind: probe.kind.word().to_string(),
+            revision: probe.revision,
+            fingerprint: probe.fingerprint,
+            dirty: probe.dirty,
+            truncated: probe.truncated,
+            files: probe.files,
+        })
     })
 }
 

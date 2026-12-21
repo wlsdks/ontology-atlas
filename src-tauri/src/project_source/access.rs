@@ -14,14 +14,16 @@ fn grant_selected_source(path: &Path) -> Result<String, String> {
 
 #[tauri::command(async)]
 pub fn pick_source_directory(dialog_title: Option<String>) -> Result<Option<String>, String> {
-    let title = dialog_title
-        .as_deref()
-        .unwrap_or("Select connected code folder");
-    rfd::FileDialog::new()
-        .set_title(title)
-        .pick_folder()
-        .map(|path| grant_selected_source(&path))
-        .transpose()
+    crate::blocking::in_place(|| {
+        let title = dialog_title
+            .as_deref()
+            .unwrap_or("Select connected code folder");
+        rfd::FileDialog::new()
+            .set_title(title)
+            .pick_folder()
+            .map(|path| grant_selected_source(&path))
+            .transpose()
+    })
 }
 
 #[cfg(test)]

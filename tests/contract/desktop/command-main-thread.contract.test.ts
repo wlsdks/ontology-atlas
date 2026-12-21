@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
  * also delivers emitted progress events. Commands that wait on network, subprocess or filesystem
  * must be async; `pick_vault_directory` stays sync because `NSOpenPanel` needs the main thread.
  * Every command that stays sync is named below with its reason, so a new one is a decision.
+ * A command that is `(async)` on a plain `fn` runs on a worker of the async runtime instead, and
+ * hands that worker on before it waits.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -235,6 +237,35 @@ const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
 ];
 const MAIN_THREAD_DEBT_BASELINE = 5;
 
+/**
+ * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
+ * worker as they are. Any other hands the worker on with `crate::blocking::in_place` before it
+ * waits: once as many commands wait as the runtime has workers, nothing else on it moves.
+ */
+const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = [
+  { file: 'acp/session.rs', fn: 'acp_permission_verdict', because: 'reads the verdict the session map already holds' },
+  { file: 'audit_read.rs', fn: 'audit_read_cancel', because: 'drops one reader from the registry in memory' },
+  { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads the round out of texts the page sent' },
+  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_prepare', because: 'checks and prints one record from its input' },
+  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_verify', because: 'checks one record text' },
+  { file: 'meaning_transition_archive/record.rs', fn: 'meaning_transition_parse', because: 'parses one record text' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits the frontmatter of a text the page sent' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_moved_text', because: 'rewrites a text the page sent for its new name' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_description', because: 'edits the description of a text the page sent' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_evidence_mark', because: 'marks the evidence of a text the page sent' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_patch_preview', because: 'previews a patch over a text the page sent' },
+  { file: 'vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
+  { file: 'vault/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
+  { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
+  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_plan', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
+  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_run', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
+  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_put_back', because: 'where no cleanup exists, only says so; elsewhere it hands on' },
+  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan in memory' },
+  { file: 'work_status/mod.rs', fn: 'work_status_set_agent_sessions_read', because: 'sets one switch in memory' },
+  { file: 'work_status/mod.rs', fn: 'work_status_set_session_names', because: 'sets one switch in memory' },
+  { file: 'work_status/mod.rs', fn: 'work_status_set_load', because: 'sets one switch in memory' },
+];
+
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */
 const LAUNCH_STEPS: { file: string; fn: string }[] = [{ file: 'app_shell/tray.rs', fn: 'install_native_tray' }];
 
@@ -259,6 +290,8 @@ interface CommandDefinition {
   file: string;
   fn: string;
   sync: boolean;
+  /** `(async)` on a plain `fn`: Tauri runs the body on a worker of the async runtime. */
+  onWorker: boolean;
 }
 
 /** Every command in `body`, and how many command attributes it holds, so none escapes the parse. */
@@ -267,6 +300,7 @@ function commandsOf(file: string, body: string): { commands: CommandDefinition[]
     file,
     fn: match[3],
     sync: !match[1]?.includes('async') && !match[2],
+    onWorker: Boolean(match[1]?.includes('async')) && !match[2],
   }));
   return { commands, attributes: body.match(COMMAND_ATTRIBUTE)?.length ?? 0 };
 }
@@ -325,6 +359,17 @@ function blockingCallsOf(body: string, fn: string): string[] {
   return scanned.flatMap(({ name, code }) =>
     BLOCKING_CALLS.filter(({ pattern }) => pattern.test(code)).map(({ waitsOn }) => `${name} waits on ${waitsOn}`),
   );
+}
+
+/** Each body of command `fn` that does not hand its worker on, with what it or a helper beside it waits on. */
+function bodiesHoldingAWorker(body: string, fn: string): { waits: string[] }[] {
+  const bodies = functionBodies(body, fn);
+  return bodies
+    .filter((own) => !/\bin_place\(/.test(codeOnly(own)))
+    .map((own) => {
+      const withoutItsTwins = bodies.filter((twin) => twin !== own).reduce((text, twin) => text.replace(twin, ''), body);
+      return { waits: blockingCallsOf(withoutItsTwins, fn) };
+    });
 }
 
 /** The attribute immediately above the definition, or null when the function is not a command. */
@@ -413,6 +458,53 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
   });
 });
 
+describe('a command that waits hands its async worker on', () => {
+  const onWorker = everyCommand().commands.filter((command) => command.onWorker);
+  const listed = new Set(NEVER_WAIT_ON_A_WORKER.map(({ file, fn }) => `${file}::${fn}`));
+
+  it('reads the commands that run on a worker', () => {
+    expect(onWorker.length, 'no `(async)` command on a plain fn was found').toBeGreaterThan(100);
+  });
+
+  it('hands the worker on in every command that is not listed as staying in memory', () => {
+    const holding = onWorker
+      .filter(({ file, fn }) => !listed.has(`${file}::${fn}`) && bodiesHoldingAWorker(source(file), fn).length > 0)
+      .map(({ file, fn }) => `${file}::${fn}`);
+
+    expect(
+      [...new Set(holding)],
+      'wrap the body in `crate::blocking::in_place(|| { … })`, or, when no call leaves memory, name the ' +
+        'command under NEVER_WAIT_ON_A_WORKER with what it does',
+    ).toEqual([]);
+  });
+
+  it('lists only commands that still run on a worker as they are, none of which waits', () => {
+    const stale = NEVER_WAIT_ON_A_WORKER.filter(
+      ({ file, fn }) =>
+        !onWorker.some((command) => command.file === file && command.fn === fn) || bodiesHoldingAWorker(source(file), fn).length === 0,
+    ).map(({ file, fn }) => `${file}::${fn}`);
+    const contradicted = NEVER_WAIT_ON_A_WORKER.flatMap(({ file, fn }) =>
+      bodiesHoldingAWorker(source(file), fn).flatMap(({ waits }) => waits.map((call) => `${file}::${fn}: ${call}`)),
+    );
+
+    expect(stale, 'these hand the worker on, or are no `(async)` command on a plain fn; drop them from the list').toEqual([]);
+    expect(contradicted, 'a command that waits hands its worker on').toEqual([]);
+  });
+
+  it('tells a body that hands on from one that does not, and reads what the second waits on', () => {
+    const handsOn = [
+      '#[tauri::command(async)]',
+      'pub fn read(path: String) -> Result<String, String> {',
+      '    crate::blocking::in_place(|| fs::read_to_string(path).map_err(|err| err.to_string()))',
+      '}',
+    ].join('\n');
+    const holds = handsOn.replace('crate::blocking::in_place(|| ', '// in_place( only in a comment\n    (').replace('to_string()))', 'to_string())');
+
+    expect(bodiesHoldingAWorker(handsOn, 'read')).toEqual([]);
+    expect(bodiesHoldingAWorker(holds, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
+  });
+});
+
 describe('the main-thread detector', () => {
   it('reads every command of a file, async or not, between attributes and comments', () => {
     const body = [
@@ -429,9 +521,9 @@ describe('the main-thread detector', () => {
     expect(commandsOf('example.rs', body)).toEqual({
       attributes: 3,
       commands: [
-        { file: 'example.rs', fn: 'plain', sync: true },
-        { file: 'example.rs', fn: 'spawned', sync: false },
-        { file: 'example.rs', fn: 'awaited', sync: false },
+        { file: 'example.rs', fn: 'plain', sync: true, onWorker: false },
+        { file: 'example.rs', fn: 'spawned', sync: false, onWorker: true },
+        { file: 'example.rs', fn: 'awaited', sync: false, onWorker: false },
       ],
     });
   });

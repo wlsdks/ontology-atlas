@@ -57,7 +57,7 @@ fn jev_secret_set_blocking(secret: String) -> Result<JevSecretStatus, String> {
 
 #[tauri::command(async)]
 pub fn jev_secret_status() -> Result<JevSecretStatus, String> {
-    match entry()?.get_password() {
+    crate::blocking::in_place(|| match entry()?.get_password() {
         Ok(secret) => Ok(JevSecretStatus {
             stored: true,
             last4: Some(tail4(&secret)),
@@ -67,7 +67,7 @@ pub fn jev_secret_status() -> Result<JevSecretStatus, String> {
             last4: None,
         }),
         Err(err) => Err(keyring_failure("keychain-unavailable", &err)),
-    }
+    })
 }
 
 #[tauri::command]
@@ -292,17 +292,19 @@ where
 /// as the `secret_verify` command does in `llm/`.
 #[tauri::command(async)]
 pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, String> {
-    // The judgment writes an audit line under the vault and sends the payload out, so
-    // the vault must be a granted root — checked before the keychain is touched.
-    let vault = crate::canonical_root(&vault_path)?;
-    validate_payload(&payload)?;
-    let secret = entry()?
-        .get_password()
-        .map_err(|_| coded("secret-missing", "Jev"))?;
-    if secret.contains(['\r', '\n']) {
-        return Err(coded("secret-has-newline", ""));
-    }
-    judge_with(&vault, &payload, &secret, send_judgment)
+    crate::blocking::in_place(|| {
+        // The judgment writes an audit line under the vault and sends the payload out, so
+        // the vault must be a granted root — checked before the keychain is touched.
+        let vault = crate::canonical_root(&vault_path)?;
+        validate_payload(&payload)?;
+        let secret = entry()?
+            .get_password()
+            .map_err(|_| coded("secret-missing", "Jev"))?;
+        if secret.contains(['\r', '\n']) {
+            return Err(coded("secret-has-newline", ""));
+        }
+        judge_with(&vault, &payload, &secret, send_judgment)
+    })
 }
 
 /// The judgment's one send.

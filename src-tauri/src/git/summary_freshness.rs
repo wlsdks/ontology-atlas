@@ -198,11 +198,13 @@ pub(crate) fn summary_freshness(
     slugs: Vec<String>,
     request: u64,
 ) -> Result<SummaryFreshnessAnswer, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    if !NEWEST_REQUESTS.begin(&vault_dir, request) {
-        return Err(coded("cancelled", ""));
-    }
-    judge(&vault_dir, &slugs, &|| {
-        !NEWEST_REQUESTS.is_newest(&vault_dir, request)
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        if !NEWEST_REQUESTS.begin(&vault_dir, request) {
+            return Err(coded("cancelled", ""));
+        }
+        judge(&vault_dir, &slugs, &|| {
+            !NEWEST_REQUESTS.is_newest(&vault_dir, request)
+        })
     })
 }

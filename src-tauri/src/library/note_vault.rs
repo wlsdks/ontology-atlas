@@ -204,19 +204,21 @@ pub fn scan_note_vault(
     scan_id: String,
     progress: tauri::ipc::Channel<NoteVaultScanProgress>,
 ) -> Result<NoteVaultScan, String> {
-    let last_sent = std::cell::Cell::new(None::<std::time::Instant>);
-    let report = |files: usize| {
-        let now = std::time::Instant::now();
-        if last_sent
-            .get()
-            .is_some_and(|at| now.duration_since(at) < PROGRESS_INTERVAL)
-        {
-            return;
-        }
-        last_sent.set(Some(now));
-        let _ = progress.send(NoteVaultScanProgress { files });
-    };
-    scan_remembered_vault(&root_path, &vault_key, scan_id, &report)
+    crate::blocking::in_place(|| {
+        let last_sent = std::cell::Cell::new(None::<std::time::Instant>);
+        let report = |files: usize| {
+            let now = std::time::Instant::now();
+            if last_sent
+                .get()
+                .is_some_and(|at| now.duration_since(at) < PROGRESS_INTERVAL)
+            {
+                return;
+            }
+            last_sent.set(Some(now));
+            let _ = progress.send(NoteVaultScanProgress { files });
+        };
+        scan_remembered_vault(&root_path, &vault_key, scan_id, &report)
+    })
 }
 
 /// Stops the scan `scan_id` before its next entry; `false` when no such scan runs.

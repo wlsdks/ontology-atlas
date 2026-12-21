@@ -41,26 +41,28 @@ fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize
 /// Opt-in. Missing upstream, conflict and non-fast-forward return a clean `Err`.
 #[tauri::command(async)]
 pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
 
-    let Some(upstream) = get_upstream_ref(&repo_root) else {
-        let branch = get_current_branch(&repo_root).unwrap_or_else(|| "<branch>".into());
-        return Err(coded("no-upstream", format!("git push -u origin {branch}")));
-    };
+        let Some(upstream) = get_upstream_ref(&repo_root) else {
+            let branch = get_current_branch(&repo_root).unwrap_or_else(|| "<branch>".into());
+            return Err(coded("no-upstream", format!("git push -u origin {branch}")));
+        };
 
-    // `--no-rebase`: a branch with commits on both sides merges instead of failing on git's
-    // "how to reconcile" default, and Atlas never rewrites history the user already has.
-    let before = get_head_hash(&repo_root);
-    let out = run_network_git(&repo_root, &["pull", "--no-rebase"])?;
-    if !out.success {
-        let info = classify_git_error(&git_error_text(&out), "pull");
-        return Err(classified_error_string(&info));
-    }
-    Ok(GitPullResult {
-        ok: true,
-        upstream,
-        changed_files: files_changed_since(&repo_root, before),
+        // `--no-rebase`: a branch with commits on both sides merges instead of failing on git's
+        // "how to reconcile" default, and Atlas never rewrites history the user already has.
+        let before = get_head_hash(&repo_root);
+        let out = run_network_git(&repo_root, &["pull", "--no-rebase"])?;
+        if !out.success {
+            let info = classify_git_error(&git_error_text(&out), "pull");
+            return Err(classified_error_string(&info));
+        }
+        Ok(GitPullResult {
+            ok: true,
+            upstream,
+            changed_files: files_changed_since(&repo_root, before),
+        })
     })
 }
 
@@ -79,34 +81,36 @@ pub struct GitFetchResult {
 /// Receives only; the working tree is untouched. Runs only when the user presses it.
 #[tauri::command(async)]
 pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let Some(upstream) = get_upstream_ref(&repo_root) else {
-        return Ok(GitFetchResult {
-            ok: false,
-            upstream: String::new(),
-            ahead: None,
-            behind: None,
-            // A code, not a sentence: `nativeErrors` holds the wording.
-            summary: "remote-no-upstream".to_string(),
-        });
-    };
-    let out = run_network_git(&repo_root, &["fetch", "--prune"])?;
-    if !out.success {
-        // Keep git's reason and the next step; a failure without them cannot be fixed.
-        let info = classify_git_error(&out.stderr, "fetch");
-        return Err(classified_error_string(&info));
-    }
-    let (ahead, behind) = divergence_counts(&repo_root);
-    Ok(GitFetchResult {
-        ok: true,
-        upstream,
-        ahead,
-        behind,
-        summary: match (ahead, behind) {
-            (Some(0), Some(0)) => "remote-in-sync".to_string(),
-            (_, _) => "remote-diverged".to_string(),
-        },
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let Some(upstream) = get_upstream_ref(&repo_root) else {
+            return Ok(GitFetchResult {
+                ok: false,
+                upstream: String::new(),
+                ahead: None,
+                behind: None,
+                // A code, not a sentence: `nativeErrors` holds the wording.
+                summary: "remote-no-upstream".to_string(),
+            });
+        };
+        let out = run_network_git(&repo_root, &["fetch", "--prune"])?;
+        if !out.success {
+            // Keep git's reason and the next step; a failure without them cannot be fixed.
+            let info = classify_git_error(&out.stderr, "fetch");
+            return Err(classified_error_string(&info));
+        }
+        let (ahead, behind) = divergence_counts(&repo_root);
+        Ok(GitFetchResult {
+            ok: true,
+            upstream,
+            ahead,
+            behind,
+            summary: match (ahead, behind) {
+                (Some(0), Some(0)) => "remote-in-sync".to_string(),
+                (_, _) => "remote-diverged".to_string(),
+            },
+        })
     })
 }
 
@@ -162,28 +166,30 @@ pub struct GitSetRemoteResult {
 /// Only addresses the user entered; nothing is guessed. No push happens here.
 #[tauri::command(async)]
 pub fn git_set_remote(vault_path: String, url: String) -> Result<GitSetRemoteResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let clean = validate_remote_url(&url)?;
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let clean = validate_remote_url(&url)?;
 
-    let existing = get_remote_url(&repo_root, "origin");
-    // `add` fails when origin exists.
-    let subcommand = if existing.is_some() { "set-url" } else { "add" };
-    let out = run_git(
-        &repo_root,
-        &["remote", subcommand, "origin", clean.as_str()],
-    )?;
-    if !out.success {
-        let info = classify_git_error(&git_error_text(&out), "remote");
-        return Err(classified_error_string(&info));
-    }
+        let existing = get_remote_url(&repo_root, "origin");
+        // `add` fails when origin exists.
+        let subcommand = if existing.is_some() { "set-url" } else { "add" };
+        let out = run_git(
+            &repo_root,
+            &["remote", subcommand, "origin", clean.as_str()],
+        )?;
+        if !out.success {
+            let info = classify_git_error(&git_error_text(&out), "remote");
+            return Err(classified_error_string(&info));
+        }
 
-    let replaced = existing.filter(|prev| prev != &clean);
+        let replaced = existing.filter(|prev| prev != &clean);
 
-    Ok(GitSetRemoteResult {
-        ok: true,
-        remote: "origin".into(),
-        url: clean,
-        replaced,
+        Ok(GitSetRemoteResult {
+            ok: true,
+            remote: "origin".into(),
+            url: clean,
+            replaced,
+        })
     })
 }

@@ -232,30 +232,32 @@ fn not_yet_held(vault: &VaultRoot, vault_path: &str, candidates: &mut Vec<Source
 /// folders its projects are bound to; O(their files down to the walk's depth and cap).
 #[tauri::command(async)]
 pub fn discover_source_candidates(vault_path: String, label: String) -> SourceDiscoveryReport {
-    let vault = crate::canonical_root(&vault_path)
-        .ok()
-        .and_then(|root| VaultRoot::open(&root).ok());
-    let Some(vault) = vault else {
-        return SourceDiscoveryReport {
-            unreadable_roots: vec![label],
-            ..SourceDiscoveryReport::default()
+    crate::blocking::in_place(|| {
+        let vault = crate::canonical_root(&vault_path)
+            .ok()
+            .and_then(|root| VaultRoot::open(&root).ok());
+        let Some(vault) = vault else {
+            return SourceDiscoveryReport {
+                unreadable_roots: vec![label],
+                ..SourceDiscoveryReport::default()
+            };
         };
-    };
-    let mut roots = vec![DiscoveryRoot {
-        root_path: vault_path.clone(),
-        label,
-        skip_relative: vec![VAULT_SOURCES_DIR.to_string()],
-        open_folder: true,
-    }];
-    roots.extend(bound_roots(vault.path()));
-    let mut report = walk_roots(&roots);
-    not_yet_held(&vault, &vault_path, &mut report.candidates);
-    report.walked_roots = roots
-        .into_iter()
-        .filter(|root| !root.open_folder)
-        .map(|root| root.label)
-        .collect();
-    report
+        let mut roots = vec![DiscoveryRoot {
+            root_path: vault_path.clone(),
+            label,
+            skip_relative: vec![VAULT_SOURCES_DIR.to_string()],
+            open_folder: true,
+        }];
+        roots.extend(bound_roots(vault.path()));
+        let mut report = walk_roots(&roots);
+        not_yet_held(&vault, &vault_path, &mut report.candidates);
+        report.walked_roots = roots
+            .into_iter()
+            .filter(|root| !root.open_folder)
+            .map(|root| root.label)
+            .collect();
+        report
+    })
 }
 
 #[cfg(test)]
