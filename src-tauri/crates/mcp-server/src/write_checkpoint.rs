@@ -22,6 +22,7 @@
     reason = "this file is the one place a write path and a plan are made from the vault"
 )]
 
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
@@ -248,7 +249,18 @@ impl<'a> Permit<'a> {
             after_check: Some(&crate::planted_edits::after_check),
             ..options
         };
-        apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
+        apply_all_or_nothing(plan, &options).map_err(|error| {
+            // Files a rollback could not put back hold this call's content: they landed.
+            if let WriteError::Inconsistent { unrecovered, .. } = &error {
+                self.note_landed(
+                    outcomes
+                        .iter()
+                        .filter(|(file, _)| unrecovered.iter().any(|left| left == file.as_path()))
+                        .map(|(file, _)| file.clone()),
+                );
+            }
+            failure_answer(error)
+        })?;
         self.note_landed(outcomes.iter().map(|(file, _)| file.clone()));
         #[cfg(feature = "test-hooks")]
         crate::planted_edits::after_commit(outcomes.first().map(|(file, _)| file.as_path()));
@@ -327,7 +339,12 @@ impl<'a> Permit<'a> {
 }
 
 /// A failed write as the agent reads it: the public code of its class and the words of the error.
+/// A rollback that could not finish is no refusal, whatever stopped the write: the vault is left
+/// changed, so it is a `tool_error` that names the files to look at.
 fn failure_answer(error: WriteError) -> ToolError {
+    if let WriteError::Inconsistent { cause, unrecovered } = &error {
+        return ToolError::failed(left_changed(cause, unrecovered));
+    }
     let code = match error.class() {
         WriteErrorClass::VaultConflict => ErrorCode::VaultConflict,
         WriteErrorClass::AlreadyExists => ErrorCode::AlreadyExists,
@@ -336,10 +353,40 @@ fn failure_answer(error: WriteError) -> ToolError {
     ToolError::new(code, error.to_string())
 }
 
+/// What a write whose rollback could not finish says: the vault is left changed, the files that
+/// hold this call's content, how to see and restore them, then the step that failed. A refusal's
+/// own words ("the vault is unchanged") are not repeated, since here they are not true.
+fn left_changed(cause: &WriteError, unrecovered: &[PathBuf]) -> String {
+    let listed = |paths: &[PathBuf]| {
+        paths
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    };
+    let failed = match cause {
+        WriteError::ChangedOnDisk(paths) => format!(
+            "another program changed or deleted these files while the call wrote them:\n  {}",
+            listed(paths)
+        ),
+        WriteError::Appeared(paths) => format!(
+            "these files appeared while the call was to create them:\n  {}",
+            listed(paths)
+        ),
+        other => other.to_string(),
+    };
+    format!(
+        "The write stopped partway and its rollback could not finish, so the vault is left changed: \
+these files still hold what this call wrote:\n  {}\n\
+Read them before writing again; if the vault is a git repository, `git diff` shows exactly what \
+changed and `git checkout -- <path>` restores it. The step failed because {failed}",
+        listed(unrecovered)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use std::io;
-    use std::path::PathBuf;
 
     use confined_files::{IoFailure, ReservedForPerson, VaultConflict};
 
@@ -386,5 +433,16 @@ mod tests {
             .code(),
             ErrorCode::AlreadyExists
         );
+        let left = failure_answer(WriteError::Inconsistent {
+            cause: Box::new(stale()),
+            unrecovered: vec![PathBuf::from("b.md")],
+        });
+        assert_eq!(left.code(), ErrorCode::ToolError);
+        assert!(
+            left.message().contains("left changed"),
+            "{}",
+            left.message()
+        );
+        assert!(left.message().contains("\n  b.md\n"), "{}", left.message());
     }
 }

@@ -1130,7 +1130,7 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `too_large` | A title, `why` or body is over its cap, the body to replace is longer than a full read shows, or the unread frontmatter text a write takes out is longer than an answer carries | Shorten it, or split it into linked nodes; patch keys of the longer body; leave the unread text to the person |
 | `read_only` | The server runs with `OATLAS_READ_ONLY` | Stop; no write runs in this session |
 | `not_found` | No file has that slug | Look the slug up |
-| `tool_error` | Anything else, such as a file that cannot be read | Follow the message |
+| `tool_error` | Anything else, such as a file that cannot be read, or a write whose rollback could not finish: whatever stopped it, the vault is left changed and the message names the files | Follow the message |
 
 A write is done once its files are written. What it reads after that (the
 vault again, for the share of the code and the `coverage` line) never turns it

@@ -388,3 +388,38 @@ fn a_finalize_stopped_after_its_body_names_what_landed_and_the_call_that_finishe
         );
     }
 }
+
+/// A write whose step fails and whose rollback cannot put a file back (another program changed it
+/// since the step) leaves the vault changed: its answer is no clean refusal, says so, names the file,
+/// and the call leaves its line.
+#[test]
+fn a_write_whose_rollback_cannot_finish_says_the_vault_is_left_changed_and_leaves_its_line() {
+    let mut vault = Vault::start(&[("notes.md", NOTES), ("third.md", THIRD)], &[]);
+    let guard = revision(&mut vault, "third");
+    let notes = vault.path("vault/notes.md");
+    let third = vault.path("vault/third.md");
+    vault.plant(
+        "orders/before-entry-1",
+        &format!("{}\nsomeone else\n", notes.display()),
+    );
+    vault.plant(
+        "orders/after-check-1",
+        &format!("{}\nanother\n", third.display()),
+    );
+    let answer = vault.call(
+        "merge_concepts",
+        &json!({"fromSlug": "third", "intoSlug": "notes", "confirm": true, "expected_revision": guard}),
+    );
+    assert!(orders_left(&vault).is_empty(), "{:?}", orders_left(&vault));
+    let message = answer.body["error"].as_str().unwrap_or_default();
+    assert!(answer.is_error, "{:?}", answer.body);
+    assert_eq!(answer.body["errorCode"], "tool_error", "{:?}", answer.body);
+    assert!(message.contains("left changed"), "{message}");
+    assert!(message.contains(&notes.display().to_string()), "{message}");
+    assert!(!message.contains("unchanged"), "{message}");
+    let lines = activity_lines(&vault);
+    assert!(
+        lines.iter().any(|line| line["tool"] == "merge_concepts"),
+        "{lines:?}"
+    );
+}
