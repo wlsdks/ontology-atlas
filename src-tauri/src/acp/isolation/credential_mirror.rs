@@ -3,6 +3,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
+use super::keychain::keychain_command;
+#[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_output, bounded_success};
 #[cfg(any(target_os = "macos", test))]
 use crate::terminal_profiles::terminal_profile_homes;
@@ -220,7 +222,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
         let mut carriers: Vec<CredentialCarrier> = Vec::new();
         let mut documents: Vec<PathBuf> = Vec::new();
         for (service, document) in terminal_login_services(home) {
-            let mut read = std::process::Command::new("security");
+            let mut read = keychain_command();
             read.args(["find-generic-password", "-s", &service, "-w"]);
             let Some(secret) = bounded_output(read, KEYCHAIN_PROBE_TIMEOUT) else {
                 continue;
@@ -229,7 +231,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             if secret.is_empty() {
                 continue;
             }
-            let mut show = std::process::Command::new("security");
+            let mut show = keychain_command();
             show.args(["find-generic-password", "-s", &service]);
             let attributes = bounded_output(show, KEYCHAIN_PROBE_TIMEOUT);
             let written = attributes.as_deref().and_then(parse_keychain_written);
@@ -266,7 +268,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             let account = mirror_account(&carriers, home);
             // Skip when identical so a locked keychain is not prompted. Reads are
             // account-qualified, or `security` answers with whichever item it reaches first.
-            let mut read_app = std::process::Command::new("security");
+            let mut read_app = keychain_command();
             read_app.args([
                 "find-generic-password",
                 "-s",
@@ -281,7 +283,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                 log::info!("acp login already matches {}", carrier.label);
                 mirrored = true;
             } else {
-                let mut write = std::process::Command::new("security");
+                let mut write = keychain_command();
                 write.args([
                     "add-generic-password",
                     "-U",
@@ -307,7 +309,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             }
             if mirrored && account != LEGACY_MIRROR_ACCOUNT {
                 // The old-account copy is never read and makes unqualified reads ambiguous.
-                let _ = std::process::Command::new("security")
+                let _ = keychain_command()
                     .args([
                         "delete-generic-password",
                         "-s",
