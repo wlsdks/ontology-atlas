@@ -1,6 +1,4 @@
 use super::*;
-#[cfg(unix)]
-use crate::child_process::process_key::ProcessKey;
 
 #[test]
 fn bounded_line_reader_splits_lines_and_tolerates_crlf() {
@@ -196,4 +194,61 @@ fn terminating_an_already_dead_process_is_not_an_error() {
     let key = ProcessKey::of_child(&child).expect("an unwaited child's start is readable");
     let _ = child.wait();
     assert!(terminate_tree(key).is_ok());
+}
+
+/// Waits until `path` exists, so a stand-in is known to have started before it is ended.
+#[cfg(windows)]
+fn wait_for(path: &std::path::Path, within: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + within;
+    while std::time::Instant::now() < deadline {
+        if path.exists() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    path.exists()
+}
+
+/// The agent starts a program and exits; its End must still end that program, which `taskkill /T`
+/// no longer finds once its parent is gone. The grandchild marks that it runs, then marks again
+/// four seconds later unless it was ended.
+#[cfg(windows)]
+#[test]
+fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
+    use std::process::{Command, Stdio};
+
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let running = folder.path().join("running");
+    let late = folder.path().join("late");
+    let grandchild = format!(
+        "Set-Content -LiteralPath ''{}'' -Value up; Start-Sleep -Seconds 4; \
+         Set-Content -LiteralPath ''{}'' -Value late",
+        running.display(),
+        late.display()
+    );
+    let agent = format!(
+        "Start-Process -WindowStyle Hidden -FilePath powershell \
+         -ArgumentList '-NoProfile','-NonInteractive','-Command','{grandchild}'"
+    );
+    let mut command = Command::new("powershell");
+    command
+        .args(["-NoProfile", "-NonInteractive", "-Command", &agent])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    let (mut child, key) = start(&mut command).expect("the agent starts");
+    let exited = child.wait().expect("the agent exits");
+    assert!(exited.success(), "the stand-in agent failed: {exited}");
+    assert!(
+        wait_for(&running, std::time::Duration::from_secs(20)),
+        "the grandchild never ran, so the test proves nothing"
+    );
+    let ended_at = std::time::Instant::now();
+    terminate_tree(key).expect("the agent's End succeeds");
+    std::thread::sleep(std::time::Duration::from_secs(6).saturating_sub(ended_at.elapsed()));
+    assert!(
+        !late.exists(),
+        "the grandchild of an exited agent outlived its End"
+    );
 }

@@ -65,6 +65,23 @@ pub fn next_atomic_temporary_name(file_name: &str) -> String {
     atomic_temporary_name(file_name, std::process::id(), clock_nonce(), sequence)
 }
 
+/// [`next_atomic_temporary_name`] whose nonce no other program can predict: two hashes under
+/// fresh `RandomState` keys, which the standard library seeds from the system's random source. A
+/// write that creates its temporary in a folder others may write in uses it, so nothing can be
+/// planted at the name ahead of it.
+pub fn next_unguessable_temporary_name(file_name: &str) -> String {
+    use std::hash::{BuildHasher, RandomState};
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let half = || u128::from(RandomState::new().hash_one(sequence));
+    atomic_temporary_name(
+        file_name,
+        std::process::id(),
+        (half() << 64) | half(),
+        sequence,
+    )
+}
+
 /// A fresh create-only name, as [`next_atomic_temporary_name`] picks one.
 pub fn next_create_temporary_name() -> String {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -153,6 +170,18 @@ mod tests {
             next_atomic_temporary_name("a.md"),
             next_atomic_temporary_name("a.md")
         );
+    }
+
+    /// The nonce comes from the system's random source, not the clock: two names made in the same
+    /// instant share no nonce, and the sweep still recognizes each.
+    #[test]
+    fn an_unguessable_name_draws_a_fresh_random_nonce() {
+        let nonce = |name: &str| name.rsplit('-').nth(1).map(str::to_owned);
+        let first = next_unguessable_temporary_name("note.md");
+        let second = next_unguessable_temporary_name("note.md");
+        assert!(is_atlas_temporary(&first), "{first}");
+        assert!(first.starts_with(".note.md.oatlas-tmp-"), "{first}");
+        assert_ne!(nonce(&first), nonce(&second), "{first} {second}");
     }
 
     #[test]

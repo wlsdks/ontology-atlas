@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -17,6 +17,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(2);
 /// running holds them then (a hook's background job, an ssh connection kept for reuse), and what
 /// that writes is not git's answer: waiting for it would last as long as that process does.
 const STREAM_CLOSE_GRACE: Duration = Duration::from_secs(2);
+
+/// A call with `git` as soon as it is spawned ([`GitInvocation::on_spawn`]). On Windows `git`
+/// starts suspended, so the hook sees it before its first instruction and must let it run
+/// (`ResumeThread` on `ChildExt::main_thread_handle`): the app places it in a job first, which ends
+/// every program `git` starts. Elsewhere `git` is already running. An error kills `git` and ends
+/// the run with [`GitRunError::Spawn`].
+#[derive(Clone, Copy)]
+pub struct ResumeSuspended<'a>(pub &'a dyn Fn(&Child) -> std::io::Result<()>);
 
 /// What to run, and what to bound.
 pub struct GitInvocation<'a> {
@@ -42,6 +50,8 @@ pub struct GitInvocation<'a> {
     /// stop is ended by calling this with that group's id, so every hook, `ssh` or helper it
     /// started ends with it. `None` keeps `git` in the caller's group and kills `git` alone.
     pub kill_group: Option<&'a dyn Fn(u32)>,
+    /// Called with `git` as soon as it is spawned ([`ResumeSuspended`]).
+    pub on_spawn: Option<ResumeSuspended<'a>>,
     /// The environment to start from. `None` is this process's own; callers that must not
     /// depend on it (tests, a spawned child's chosen environment) pass theirs.
     pub environment: Option<Vec<(OsString, OsString)>>,
@@ -59,6 +69,7 @@ impl<'a> GitInvocation<'a> {
             stop: None,
             stdin: None,
             kill_group: None,
+            on_spawn: None,
             environment: None,
         }
     }
@@ -104,12 +115,19 @@ pub enum GitRunError {
     Stopped,
 }
 
-/// A Windows child must not open a console window.
+/// `CREATE_NO_WINDOW`: a Windows child must not open a console window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// `CREATE_SUSPENDED`: the child's first thread waits until it is resumed.
+#[cfg(windows)]
+const CREATE_SUSPENDED: u32 = 0x0000_0004;
+
 pub(crate) fn hide_console(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
+        command.creation_flags(CREATE_NO_WINDOW);
     }
     #[cfg(not(windows))]
     {
@@ -176,15 +194,29 @@ impl StreamReader {
     }
 }
 
-/// Starts `command` in a process group of its own when the run can end that group.
-fn own_group(command: &mut Command, kill_group: Option<&dyn Fn(u32)>) {
+/// Starts `command` where the run can reach what it starts: on Unix in a process group of its own
+/// when the run can end that group, on Windows suspended when a spawn hook will place it.
+fn prepare_tree(
+    command: &mut Command,
+    kill_group: Option<&dyn Fn(u32)>,
+    on_spawn: Option<ResumeSuspended<'_>>,
+) {
     #[cfg(unix)]
     if kill_group.is_some() {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    #[cfg(not(unix))]
-    let _ = (command, kill_group);
+    #[cfg(windows)]
+    if on_spawn.is_some() {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
+    }
+    #[cfg(unix)]
+    let _ = on_spawn;
+    #[cfg(windows)]
+    let _ = kill_group;
+    #[cfg(not(any(unix, windows)))]
+    let _ = (command, kill_group, on_spawn);
 }
 
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
@@ -233,8 +265,16 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    own_group(&mut command, invocation.kill_group);
+    prepare_tree(&mut command, invocation.kill_group, invocation.on_spawn);
     let mut child = command.spawn().map_err(GitRunError::Spawn)?;
+    if let Some(Err(error)) = invocation
+        .on_spawn
+        .map(|ResumeSuspended(hook)| hook(&child))
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(GitRunError::Spawn(error));
+    }
 
     let input = invocation.stdin.map(<[u8]>::to_vec);
     // Not waited for: a `git` that exits before reading everything closes the pipe, and that is
@@ -269,7 +309,7 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
                 .then_some(GitRunError::TimedOut)
         };
         if let Some(ended) = ended {
-            // Off Unix git has no group of its own, so only git itself is killed.
+            // Off Unix git has no group of its own: what holds its tree there is the spawn hook's.
             if let Some(kill_group) = invocation.kill_group.filter(|_| cfg!(unix)) {
                 kill_group(child.id());
             }
@@ -290,4 +330,32 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         stdout,
         stderr,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A spawn hook that cannot hold `git` ends the run before `git` answers: on Windows `git` is
+    /// still suspended then, so it never runs.
+    #[test]
+    fn a_spawn_hook_that_refuses_ends_the_run_with_the_spawn_error() {
+        let cwd = std::env::temp_dir();
+        let args = ["version".to_string()];
+        let seen = std::cell::Cell::new(None);
+        let refuse = |git: &Child| {
+            seen.set(Some(git.id()));
+            Err(std::io::Error::other("no job"))
+        };
+        let mut invocation = GitInvocation::new(&cwd, &args);
+        invocation.on_spawn = Some(ResumeSuspended(&refuse));
+
+        let ended = run_git(invocation);
+
+        assert!(
+            matches!(&ended, Err(GitRunError::Spawn(error)) if error.to_string() == "no job"),
+            "{ended:?}"
+        );
+        assert!(seen.get().is_some(), "the hook was never called");
+    }
 }

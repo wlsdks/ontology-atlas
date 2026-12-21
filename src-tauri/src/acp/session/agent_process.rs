@@ -1,4 +1,6 @@
-use crate::child_process::process_key::{ActError, ProcessKey};
+#[cfg(unix)]
+use crate::child_process::process_key::ActError;
+use crate::child_process::process_key::ProcessKey;
 
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
 /// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
@@ -105,8 +107,110 @@ fn signal_group_or_leader(
     }
 }
 
-/// SIGTERM, up to one second, then SIGKILL. Windows uses `taskkill /T` without a
-/// Job Object, so a grandchild may remain there.
+/// Why [`start`] gave no process.
+#[derive(Debug)]
+pub(crate) enum StartFailure {
+    Spawn(std::io::Error),
+    /// The child started but its key could not be read; it was killed.
+    Key(crate::child_process::process_key::KeyError),
+}
+
+impl std::fmt::Display for StartFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Spawn(error) => error.fmt(f),
+            Self::Key(error) => error.fmt(f),
+        }
+    }
+}
+
+/// Starts a program whose tree [`terminate_tree`] can end: an agent, an agent install, an adapter
+/// fetch. On Unix it leads a process group of its own; on Windows it starts suspended and then
+/// runs in a job kept here under its key, so even a grandchild whose parent has exited is found.
+/// The key is read before anything can wait for the child.
+pub(crate) fn start(
+    command: &mut std::process::Command,
+) -> Result<(std::process::Child, ProcessKey), StartFailure> {
+    #[cfg(unix)]
+    let mut child = {
+        use std::os::unix::process::CommandExt;
+        command
+            .process_group(0)
+            .spawn()
+            .map_err(StartFailure::Spawn)?
+    };
+    #[cfg(windows)]
+    let (mut child, job) =
+        crate::child_process::job::spawn_held(command).map_err(StartFailure::Spawn)?;
+    #[cfg(not(any(unix, windows)))]
+    let mut child = command.spawn().map_err(StartFailure::Spawn)?;
+    match ProcessKey::of_child(&child) {
+        Ok(key) => {
+            #[cfg(windows)]
+            held_jobs::keep(key, job);
+            Ok((child, key))
+        }
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(StartFailure::Key(err))
+        }
+    }
+}
+
+/// The job of each process [`start`] spawned on Windows. An entry outlives its job: once the job
+/// has been ended, or nothing in it runs, only the key is kept, so ending it again is no error
+/// while a key [`start`] never gave is one. A key is a few bytes, one per start in the app's life.
+#[cfg(windows)]
+mod held_jobs {
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use crate::child_process::job::TreeJob;
+    use crate::child_process::process_key::ProcessKey;
+
+    enum Held {
+        Running(TreeJob),
+        Ended,
+    }
+
+    static JOBS: Mutex<Vec<(ProcessKey, Held)>> = Mutex::new(Vec::new());
+
+    fn jobs() -> MutexGuard<'static, Vec<(ProcessKey, Held)>> {
+        JOBS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps `job` under `key`, and lets go of each job whose processes have all exited, so a
+    /// process that ended alone leaves no handle behind.
+    pub(super) fn keep(key: ProcessKey, job: TreeJob) {
+        let mut jobs = jobs();
+        for (_, held) in jobs.iter_mut() {
+            if matches!(held, Held::Running(job) if job.is_empty()) {
+                *held = Held::Ended;
+            }
+        }
+        jobs.push((key, Held::Running(job)));
+    }
+
+    /// Ends the job of `key`.
+    pub(super) fn end(key: ProcessKey) -> Result<(), String> {
+        let mut jobs = jobs();
+        let Some((_, held)) = jobs.iter_mut().find(|(kept, _)| *kept == key) else {
+            return Err(format!(
+                "process {} was not started in a job, so its tree cannot be ended",
+                key.pid()
+            ));
+        };
+        match std::mem::replace(held, Held::Ended) {
+            Held::Running(job) => job
+                .end()
+                .map_err(|err| format!("failed to end the job of {}: {err}", key.pid())),
+            Held::Ended => Ok(()),
+        }
+    }
+}
+
+/// SIGTERM, up to one second, then SIGKILL. On Windows the agent's job ends at once with every
+/// process in it.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
@@ -122,23 +226,7 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        use crate::child_process::no_console::hide_console;
-
-        // Held open across `taskkill`, so the number it is given cannot pass to another process.
-        let _pinned = match target.pin() {
-            Ok(pinned) => pinned,
-            Err(ActError::Gone | ActError::Reused) => return Ok(()),
-            Err(err) => return Err(format!("failed to open process {}: {err}", target.pid())),
-        };
-        let status = hide_console(&mut std::process::Command::new("taskkill"))
-            .args(["/PID", &target.pid().to_string(), "/T", "/F"])
-            .status()
-            .map_err(|err| format!("taskkill failed: {err}"))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("taskkill exited with {status}"))
-        }
+        held_jobs::end(target)
     }
     #[cfg(not(any(unix, windows)))]
     {

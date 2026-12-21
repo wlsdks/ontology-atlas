@@ -208,7 +208,12 @@ fn kill_group(group: u32) {
 }
 
 /// One run through `hardened_git::run_git` in a process group of its own, killed with the group
-/// at `deadline`; a process it leaves running cannot hold the answer.
+/// at `deadline`; a process it leaves running cannot hold the answer. On Windows the group is a
+/// job `git` is placed in before its first instruction ([`TreeJob`]): a run that times out or is
+/// stopped ends the job and every program in it, and any other run leaves what it started running,
+/// as the Unix group is left.
+///
+/// [`TreeJob`]: crate::child_process::job::TreeJob
 fn run_in_group(
     cwd: &Path,
     args: &[&str],
@@ -226,6 +231,28 @@ fn run_in_group(
     environment.retain(|(present, _)| present != name);
     environment.push((name.into(), value.into()));
     invocation.environment = Some(environment);
+    #[cfg(windows)]
+    {
+        use crate::child_process::job::TreeJob;
+        let job = std::cell::OnceCell::new();
+        let hold = |git: &std::process::Child| {
+            let _ = job.set(TreeJob::hold(git)?);
+            Ok(())
+        };
+        invocation.on_spawn = Some(hardened_git::ResumeSuspended(&hold));
+        let answer = hardened_git::run_git(invocation);
+        if let Some(job) = job.into_inner() {
+            let ended = match &answer {
+                Err(GitRunError::TimedOut | GitRunError::Stopped) => job.end(),
+                _ => job.release(),
+            };
+            if let Err(error) = ended {
+                log::warn!("git's job could not be closed as asked: {error}");
+            }
+        }
+        answer
+    }
+    #[cfg(not(windows))]
     hardened_git::run_git(invocation)
 }
 

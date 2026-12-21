@@ -1,8 +1,7 @@
 use super::{MeaningTransitionRootIdentity, checked_root};
 use std::fs;
 #[cfg(unix)]
-use std::io::Read;
-use std::io::Write;
+use std::io::{Read, Write};
 #[cfg(not(unix))]
 use std::path::Path;
 
@@ -66,6 +65,7 @@ pub(super) fn publish_confined(
 }
 
 /// The vault-open sweep removes a leftover only under a name it recognises.
+#[cfg(any(unix, test))]
 pub(super) fn temporary_name() -> String {
     ::confined_files::next_create_temporary_name()
 }
@@ -286,54 +286,18 @@ fn open_existing_parent(
     Ok((current, file_name))
 }
 
+/// Refuses as `observe_meaning_transition_root` does on this platform, which no archive call
+/// gets past, so no member is ever written here by its path.
 #[cfg(not(unix))]
 pub(super) fn publish_confined(
-    root_path: &str,
+    _root_path: &str,
     _root: &Path,
-    expected: &MeaningTransitionRootIdentity,
-    relative: &str,
-    bytes: &[u8],
-    limit: usize,
+    _expected: &MeaningTransitionRootIdentity,
+    _relative: &str,
+    _bytes: &[u8],
+    _limit: usize,
 ) -> Result<bool, String> {
-    use std::fs::OpenOptions;
-    if bytes.len() > limit {
-        return Err("archive payload exceeds byte budget".into());
-    }
-    let parent_relative = Path::new(relative)
-        .parent()
-        .ok_or_else(|| "meaning transition path has no parent".to_string())?;
-    let parent_relative = parent_relative
-        .to_str()
-        .ok_or_else(|| "meaning transition path is not UTF-8".to_string())?;
-    let directory = crate::resolve_directory_target_inside(root_path, parent_relative)?;
-    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    crate::ensure_inside_canonical(root_path, &directory)?;
-    let target = crate::resolve_write_target_inside(root_path, relative)?;
-    checked_root(root_path, expected)?;
-    let temporary = target.with_file_name(temporary_name());
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)
-        .map_err(|e| e.to_string())?;
-    file.write_all(bytes).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())?;
-    let result = match fs::hard_link(&temporary, &target) {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            if fs::read(&target).map_err(|e| e.to_string())? == bytes {
-                Ok(false)
-            } else {
-                Err("meaning transition identity conflict; existing bytes were preserved".into())
-            }
-        }
-        Err(error) => Err(error.to_string()),
-    };
-    // As on Unix: once linked, the member is published and a leftover is the sweep's.
-    if let Err(error) = fs::remove_file(&temporary) {
-        log::warn!("could not remove a meaning transition temporary: {error}");
-    }
-    result
+    Err(super::UNAVAILABLE.into())
 }
 
 #[cfg(not(unix))]
