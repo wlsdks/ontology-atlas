@@ -4,7 +4,6 @@
 //! it against the updater key, keeps it in the Downloads folder and hands the page the one command
 //! that installs it. A file that fails the check is deleted before anything else sees it.
 
-use base64::Engine as _;
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, Write};
@@ -14,7 +13,7 @@ use std::time::{Duration, Instant};
 use tauri::ipc::{CapabilityBuilder, Channel};
 use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::coded_error::coded;
 use crate::llm::http::{self, Call, Flow, Receive, Stop};
@@ -240,24 +239,17 @@ fn remove_stale_staged(folder: &Path, format: PackageFormat) {
     }
 }
 
-fn decode_minisign_text(base64_text: &str) -> Option<String> {
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(base64_text.trim())
-        .ok()?;
-    String::from_utf8(bytes).ok()
-}
-
-/// The updater plugin's own check: the feed's base64 minisign signature against the base64 key in
-/// `tauri.conf.json`, legacy signatures allowed as the plugin allows them.
-fn verify_package(bytes: &[u8], signature: &str, pubkey: &str) -> Result<(), String> {
-    let key = decode_minisign_text(pubkey)
-        .and_then(|text| minisign_verify::PublicKey::decode(&text).ok())
-        .ok_or_else(|| coded("update-key-unreadable", ""))?;
-    let signature = decode_minisign_text(signature)
-        .and_then(|text| minisign_verify::Signature::decode(&text).ok())
-        .ok_or_else(|| coded("package-signature-unreadable", ""))?;
-    key.verify(bytes, &signature, true)
-        .map_err(|error| coded("package-signature-invalid", error))
+/// The updater plugin's own check of a package, so a deb or rpm passes exactly what an update
+/// the plugin installs passes: the offer's signature under the key in `tauri.conf.json`, made for
+/// the version the feed announced.
+fn checked_as_the_updater_checks(update: Update) -> impl FnOnce(&[u8]) -> Result<(), String> {
+    use tauri_plugin_updater::Error;
+    move |bytes| {
+        update.verify(bytes).map_err(|refused| match refused {
+            Error::Base64(_) | Error::SignatureUtf8(_) => coded("package-signature-unreadable", ""),
+            refused => coded("package-signature-invalid", refused),
+        })
+    }
 }
 
 /// `name.deb`, then `name-1.deb`, `name-2.deb`: an existing file of the same name is never replaced.
@@ -272,21 +264,20 @@ fn numbered_name(file_name: &str, number: usize) -> String {
 }
 
 /// Checks the staged download through its own open handle and keeps it under `file_name` in its
-/// folder, or deletes it. A file that fails the signature or is not a package of `format` never
-/// takes the name.
+/// folder, or deletes it. A file `check` refuses or that is not a package of `format` never takes
+/// the name.
 fn keep_verified_package(
     mut staged: StagedPackage,
     file_name: &str,
     format: PackageFormat,
-    signature: &str,
-    pubkey: &str,
+    check: impl FnOnce(&[u8]) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let saving = |error: io::Error| coded("package-save-failed", error);
     staged.file.sync_all().map_err(saving)?;
     staged.file.rewind().map_err(saving)?;
     let mut bytes = Vec::new();
     staged.file.read_to_end(&mut bytes).map_err(saving)?;
-    verify_package(&bytes, signature, pubkey)?;
+    check(&bytes)?;
     if !format.opens_as_package(&bytes) {
         return Err(coded("package-not-a-package", format.extension()));
     }
@@ -538,8 +529,7 @@ fn save_package(
     folder: &Path,
     file_name: &str,
     format: PackageFormat,
-    signature: &str,
-    pubkey: &str,
+    check: impl FnOnce(&[u8]) -> Result<(), String>,
     download: impl FnOnce(&mut File) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let _one = OneDownload::begin(running)?;
@@ -547,13 +537,7 @@ fn save_package(
     let mut staged = StagedPackage::create(folder, file_name)
         .map_err(|error| coded("package-save-failed", error))?;
     download(&mut staged.file)?;
-    keep_verified_package(staged, file_name, format, signature, pubkey)
-}
-
-fn updater_pubkey(app: &AppHandle) -> Option<String> {
-    let config = app.config();
-    let pubkey = config.plugins.0.get("updater")?.get("pubkey")?.as_str()?;
-    Some(pubkey.to_owned())
+    keep_verified_package(staged, file_name, format, check)
 }
 
 /// For a deb or rpm build: asks the feed again, downloads the package it names for this format,
@@ -581,11 +565,10 @@ pub(crate) async fn update_download_package(
     };
     let file_name = package_file_name(&update.download_url, format)
         .ok_or_else(|| coded("package-not-a-package", format.extension()))?;
-    let pubkey = updater_pubkey(&app).ok_or_else(|| coded("update-key-unreadable", ""))?;
     let folder =
         downloads_folder().ok_or_else(|| coded("package-save-failed", "no home folder"))?;
     let url = update.download_url.to_string();
-    let signature = update.signature.clone();
+    let check = checked_as_the_updater_checks(update.clone());
     let path = tauri::async_runtime::spawn_blocking(move || {
         let report = |sent: PackageProgress| {
             let _ = progress.send(sent);
@@ -595,8 +578,7 @@ pub(crate) async fn update_download_package(
             &folder,
             &file_name,
             format,
-            &signature,
-            &pubkey,
+            check,
             |file| download_into(file, &url, &report),
         )
     })
@@ -615,10 +597,6 @@ mod tests {
     use super::*;
     use crate::test_folder::TestFolder;
 
-    /// A key pair made for these tests alone (`tauri signer generate`), never the release key.
-    const TEST_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE3NTNDNkQwRkRCNEIzMjcKUldRbnM3VDkwTVpURndJQ3ZWODdpMWd4U2NKd1dHR2NOTU52aHZXR05xYkEvRHJJUzlaQTNQbncK";
-    /// `PACKAGE` signed with the test key by `tauri signer sign`, as `sign-linux` signs a release.
-    const PACKAGE_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbnM3VDkwTVpURi9xWi9SOFliaFVpMG44a2UzSkFzK0ZXY3F2UkxSaUxBdGNiQkhlcm5iTmdWSXVVaXljQU9Wd2NoTWlYRnVQWmdsTzlucDRCZ0ZIK0hvVERQNEc1aVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDE4MDgzCWZpbGU6cGFja2FnZS5kZWIKWC9sVjRjTDN0TGFQZDNuUkJZVXRkakRlNHpWMlMxeVpjM01qajNlUkpUQk1oSm1oN3RmU2dvM055d0lucWRCKzRhL0M0aVM1SmwrK0RZTnROeE1HQnc9PQo=";
     const PACKAGE: &[u8] = b"!<arch>\ndebian-binary   a test package, not an install";
     const FILE_NAME: &str = "ontology-atlas_2.11.0_amd64.deb";
 
@@ -637,18 +615,21 @@ mod tests {
         names
     }
 
+    fn passes(_bytes: &[u8]) -> Result<(), String> {
+        Ok(())
+    }
+
     #[test]
-    fn a_signed_package_is_verified_and_saved_under_its_own_name() {
+    fn a_package_that_passes_the_check_is_saved_under_its_own_name() {
         let folder = TestFolder::new("package-update");
         let staged = staged_with(&folder, PACKAGE);
-        let saved = keep_verified_package(
-            staged,
-            FILE_NAME,
-            PackageFormat::Deb,
-            PACKAGE_SIGNATURE,
-            TEST_PUBKEY,
-        )
+        let mut checked = Vec::new();
+        let saved = keep_verified_package(staged, FILE_NAME, PackageFormat::Deb, |bytes| {
+            checked.extend_from_slice(bytes);
+            Ok(())
+        })
         .unwrap();
+        assert_eq!(checked, PACKAGE, "the check reads the staged bytes");
         assert_eq!(saved, folder.join(FILE_NAME));
         assert_eq!(fs::read(&saved).unwrap(), PACKAGE);
         assert_eq!(entries(&folder), vec![FILE_NAME.to_owned()]);
@@ -663,18 +644,12 @@ mod tests {
     }
 
     #[test]
-    fn a_tampered_package_is_deleted_and_nothing_is_saved() {
+    fn a_package_the_check_refuses_is_deleted_and_nothing_is_saved() {
         let folder = TestFolder::new("package-update");
-        let mut tampered = PACKAGE.to_vec();
-        *tampered.last_mut().unwrap() ^= 1;
-        let staged = staged_with(&folder, &tampered);
-        let refused = keep_verified_package(
-            staged,
-            FILE_NAME,
-            PackageFormat::Deb,
-            PACKAGE_SIGNATURE,
-            TEST_PUBKEY,
-        )
+        let staged = staged_with(&folder, PACKAGE);
+        let refused = keep_verified_package(staged, FILE_NAME, PackageFormat::Deb, |_| {
+            Err(coded("package-signature-invalid", "refused"))
+        })
         .unwrap_err();
         assert!(
             refused.starts_with("package-signature-invalid"),
@@ -684,35 +659,14 @@ mod tests {
     }
 
     #[test]
-    fn a_package_signed_by_another_key_is_deleted() {
-        let folder = TestFolder::new("package-update");
-        let staged = staged_with(&folder, PACKAGE);
-        let release_key = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5QjYzODY2NDk5MzhDRTQKUldUa2pKTkpaamkyS1k4YmpYSko0RFNQRkVycSs2b2Y4WmxLSFpmQmt5V3dJcWJENlFwakJlbDgK";
-        let refused = keep_verified_package(
-            staged,
-            FILE_NAME,
-            PackageFormat::Deb,
-            PACKAGE_SIGNATURE,
-            release_key,
-        )
-        .unwrap_err();
-        assert!(
-            refused.starts_with("package-signature-invalid"),
-            "{refused}"
-        );
-        assert!(entries(&folder).is_empty());
-    }
-
-    #[test]
-    fn a_signed_file_of_another_format_is_deleted() {
+    fn a_checked_file_of_another_format_is_deleted() {
         let folder = TestFolder::new("package-update");
         let staged = staged_with(&folder, PACKAGE);
         let refused = keep_verified_package(
             staged,
             "ontology-atlas-2.11.0-1.x86_64.rpm",
             PackageFormat::Rpm,
-            PACKAGE_SIGNATURE,
-            TEST_PUBKEY,
+            passes,
         )
         .unwrap_err();
         assert!(refused.starts_with("package-not-a-package"), "{refused}");
@@ -724,14 +678,7 @@ mod tests {
         let folder = TestFolder::new("package-update");
         fs::write(folder.join(FILE_NAME), b"the person's own file").unwrap();
         let staged = staged_with(&folder, PACKAGE);
-        let saved = keep_verified_package(
-            staged,
-            FILE_NAME,
-            PackageFormat::Deb,
-            PACKAGE_SIGNATURE,
-            TEST_PUBKEY,
-        )
-        .unwrap();
+        let saved = keep_verified_package(staged, FILE_NAME, PackageFormat::Deb, passes).unwrap();
         assert_eq!(saved, folder.join("ontology-atlas_2.11.0_amd64-1.deb"));
         assert_eq!(
             fs::read(folder.join(FILE_NAME)).unwrap(),
@@ -865,8 +812,7 @@ mod tests {
                     &folder_path,
                     FILE_NAME,
                     PackageFormat::Deb,
-                    PACKAGE_SIGNATURE,
-                    TEST_PUBKEY,
+                    passes,
                     |file| {
                         started.send(()).unwrap();
                         wait_finish.recv().unwrap();
@@ -880,8 +826,7 @@ mod tests {
                 &folder,
                 FILE_NAME,
                 PackageFormat::Deb,
-                PACKAGE_SIGNATURE,
-                TEST_PUBKEY,
+                passes,
                 |file| {
                     file.write_all(b"other bytes")
                         .map_err(|error| error.to_string())
