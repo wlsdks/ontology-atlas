@@ -101,14 +101,21 @@ and is never lost while both ends live.
 | Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
 | Ledger line | supervisor → the vault | exactly once per reservation | file order | a reservation names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
 
+**R-EVT-1. An exit notice is never lost: on overflow the lane sends a gap and the next full read
+settles each tracked key, and "ended" is never unset for a process key.** *Held by.* A suite with
+a full inbox during an exit.
+**R-EVT-2. A session list that fails or times out is "no list", never an empty list.** *Held by.*
+The lane's result type and a suite.
+
+
 ## 4. Observations and gaps
 
 A lane stamps each observation with the awake clock and the wall clock as it arrives (I17). An owner
 folds it into its present. Three rules make the fold safe:
 
-1. **The same observation twice gives the same present.** Reasons, dirty marks and tracked keys are
+1. **R-EVT-3. The same observation twice gives the same present.** Reasons, dirty marks and tracked keys are
    sets; full reads and lists replace.
-2. **Two observations a few milliseconds apart give the same present in either order**, except for
+2. **R-EVT-4. Two observations a few milliseconds apart give the same present in either order**, except for
    pairs on a committed list with the reason each cannot swap (core spec 3.7 already keeps this list
    for hook words; it becomes the resolver's).
 3. **A lost observation gives the same present or unknown, never another definite value.** This is
@@ -126,6 +133,10 @@ a gap: it makes facts "known as of" for at most one pace of their source (sectio
 | `TimedOut` | a lane's read passed its deadline | that source's facts; the lane backs off |
 | `SwitchedOff` | the person turned a read off in Settings | that source's facts, for as long as it is off |
 
+**R-EVT-5. A lane raises only these five gaps; a wake is not a gap.** *Held by.* The type: the
+lane's gap has five variants.
+
+
 Every inbox is made by one constructor that takes its bound and its overflow rule: `Coalesce` (keep
 the newest), `Gap` (drop and say so) or `Refuse` (the sender is told `busy`). There is no fourth
 rule and no unbounded inbox (I10).
@@ -142,8 +153,9 @@ rule and no unbounded inbox (I10).
   result line becomes a receipt `Unsettled`.
 - **`Unsettled` is a result.** It means Atlas cannot tell whether the effect happened. The door never
   runs such an act again. An observation or the person closes it.
-- **A signal announces the result.** The owner whose fact the act changed raises its revision when it
-  *observes* the change, not when the act returns. So a screen redraws from what is true.
+- **R-EVT-6. A signal announces the result: the owner whose fact the act changed raises its
+  revision when it observes the change, never when the act returns.** So a screen redraws from what
+  is true. *Held by.* The door suite.
 
 ## 6. Signals and the hub
 
@@ -165,6 +177,12 @@ The hub is a table, not a queue.
 - **Revisions restart with the app process.** A subscriber's knowledge is tied to its stream: a new
   stream starts from the present and the old numbers are forgotten.
 
+**R-EVT-7. An owner raises a topic's revision in the same step as the change; revisions only rise,
+and one not newer than the one seen is ignored.** *Held by.* The owner's type and a suite.
+**R-EVT-8. The hub keeps one slot per topic per subscriber, and at most one frame is on its way to a
+page.** *Held by.* A suite: a hundred changes while the subscriber is busy leave one slot.
+
+
 ## 7. Back-pressure, channel by channel
 
 Nothing in Atlas waits without a bound for a slower party.
@@ -182,6 +200,10 @@ Nothing in Atlas waits without a bound for a slower party.
 | Git processes | Q4 | dirty worktrees wait as a set, so a worktree is listed once however long it waits |
 | system notifications | one per agent per reason | a newer state replaces one not yet shown |
 
+**R-EVT-9. A line being written to an agent when its deadline passes is `Unsettled`, never
+"failed".** *Held by.* A suite: a send whose write passes its deadline mid-line.
+
+
 ## 8. What is kept on disk, and why it is not a second store
 
 | File | Where | What it is | Read when | Why it is not a second truth |
@@ -190,6 +212,10 @@ Nothing in Atlas waits without a bound for a slower party.
 | **Ledger** | the vault, `.ontology-atlas/` | a file of the vault: what standing jobs reserved and did | by the supervisor, to know what is due and what was reserved | it is a vault file, so it is the truth by Atlas's own rule (`surfaces.md`, "Only the vault is shared") |
 | **A line per live hosted agent** | app data | which worktrees have a hosted agent now | at start, to find keepers and to say what stopped | already one of the things `local-first.md` lets Atlas keep; a cache, for display only: keepers are found from their sockets |
 | Consent and settings | app data, keychain | the person's choices | always | choices are not facts about the world |
+
+**R-EVT-10. Only the record reader and the door's start step open the act log; no fact about the
+world is answered from it.** *Held by.* An architecture test.
+
 
 **Nothing else is written.** There is no log of observations and no stored status.
 

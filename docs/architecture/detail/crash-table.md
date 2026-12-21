@@ -44,6 +44,10 @@ Git can roll the file back; a second computer can pull it.
 
 ## 2. Starting attempt n of task t, step by step
 
+**R-STATE-1. A run reserves a step in its counters, under the keyed hash, before the step, and a
+counter only rises.** *Held by.* The type: the supervisor can build a request id only from a
+`Reservation` the counters returned; the suite of invariant I15.
+
 | # | Who | Step | Durable? |
 |---|---|---|---|
 | 1 | supervisor | C: raise the mark to (n, start, try 1). Refused in code if n is past Q20 or the breaker is open | full flush |
@@ -62,6 +66,12 @@ Git can roll the file back; a second computer can pull it.
 
 The app process ends (a crash, a forced quit, an update). At the next start the door reads A once,
 then the supervisor reads C and folds L. "Reads the receipt" is the query; it never starts anything.
+
+**R-STATE-2. At start the door makes a receipt for every request id in its kept log, and a run's
+receipt stays until the run acknowledges it.** *Held by.* T21, with a crash after each step.
+**R-STATE-3. After a restart a supervisor reads receipts; it never sends a reserved id again.**
+*Held by.* The type: a `Reservation` is not rebuilt from a ledger line, and only `counters.reserve`
+makes one; the scripted run.
 
 | Crash after | C | L | A | W | The door holds | The supervisor does | Agents started in total |
 |---|---|---|---|---|---|---|---|
@@ -96,6 +106,11 @@ of [joints.md](joints.md), J8, enumerates 864 crash and power-cut scenarios: non
 loses a finished act or passes the limit; 104 power cuts start two agents in total.
 
 ## 4. When the files disagree for another reason
+
+**R-STATE-4. Every ledger line carries the installation's id, and a fold uses only its own
+installation's lines for state.** *Held by.* The type: the line constructor takes the id.
+**R-STATE-5. Where the counters and the ledger disagree beyond the newest reservation, the counters
+win and the run pauses with one sentence.** *Held by.* One suite case per row of this table.
 
 | What the supervisor finds | Cause | What it does |
 |---|---|---|
@@ -135,21 +150,6 @@ Each follows section 2: reservation in C, line in L, act through the door, line 
   a run holds at most Q20's width plus one. A run whose vault is never opened again keeps them
   until its folder is unlisted, when its state is deleted with the folder's.
 
-## 7. Rules
+## 7. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-STATE-1 | A run reserves a step in its counters, under the keyed hash, before the step; a counter only rises | crash-table.md 1, 2 | type (the supervisor can build a request id only from a `Reservation` the counters returned), suite (I15: a ledger with its failed-attempt lines removed still refuses the attempt past Q20) | "this step has no reservation: call counters.reserve(step) and use the id it returns" | planned: S22 |
-| R-STATE-2 | At start the door makes a receipt for every request id in its kept log; a run's receipt stays until acknowledged | crash-table.md 3 | suite T21: a crash after each step, then the same id is asked about, and the effect port reads at most one | "T21: the effect ran twice for one request id after a crash at step N" | planned: S10 |
-| R-STATE-3 | After a restart a supervisor reads receipts; it never sends a reserved id again | crash-table.md 3, 4 | type (`Reservation` is not rebuilt from a ledger line; only `counters.reserve` makes one, and it returns only a new id), suite (the scripted run) | "a reserved id is asked about, never sent again: read its receipt" | planned: S19 |
-| R-STATE-4 | Every ledger line carries the installation's id; a fold uses only its own installation's lines for state | crash-table.md 4 | type (the line constructor takes the id), suite (a ledger with another id's "started" line resumes nothing) | "this ledger line has no installation id: build it with Line::new" | planned: S22 |
-| R-STATE-5 | Where the counters and the ledger disagree beyond the newest reservation, the counters win and the run pauses with one sentence | crash-table.md 4 | suite (one case per row of section 4) | "the fold shows less than the counters: pause the run, do not continue" | planned: S22 |
-
-## 8. Numbers this file needs
-
-| Provisional id | What | Value | Kind |
-|---|---|---|---|
-| ct-1 | one flushed write with Rust's `sync_all` on this Mac | 4.1 ms median, 7.9 ms at the 95th percentile, 14.8 ms at most (200 appends); `sync_data` the same | measured |
-| ct-2 | unacknowledged receipts a run may hold | Q20's width plus one | bound |
-| ct-3 | T21's new assertion | after a crash at each step the same id is asked about; the effect port reads at most one | test |
-| ct-4 | I15's new case | a ledger with its failed-attempt lines removed still refuses the attempt past Q20 | test |
+This file's numbers (`ct-1` to `ct-4`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

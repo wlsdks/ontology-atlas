@@ -1,12 +1,14 @@
 ---
 title: "Answers to the review: honest counts, unsourced budgets, three parts that could go, the first operations placed"
 doc_type: architecture
-status: draft
+status: historical
 area: architecture
 date: 2026-12-21
 ---
 
 # Answers to the review, for the extension design
+
+**A record of the review of 2026-12-21.** Each answer here was written into the file it names, which owns it from then on and wins wherever the two differ. This file is kept as the reasoning of its day and is not updated.
 
 **In one minute.** This file answers the review's findings about the "add one" claim (I12 and the section "The
 AI-extension claim"), the unsourced budgets (I14), the three parts that could go, and two of the

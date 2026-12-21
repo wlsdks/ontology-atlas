@@ -69,6 +69,9 @@ The owners never call each other (invariant I13). The process lane hands the sam
 `machine-facts` and `agent-facts`, so both speak of the same instant. Where one answer needs two
 owners, as the Running board does, a composition in the app crate joins two queries' answers.
 
+**R-FACT-1. The process lane makes one full read per round and hands it to both owners that use
+it.** *Held by.* A suite with a counting process source (Q3).
+
 ### 2.2 The lanes and their pace
 
 **There is no beat actor.** Until the review of 2026-12-21 one actor paced every lane; each of its
@@ -86,6 +89,11 @@ slept" (invariant I17; [state-and-recovery.md](state-and-recovery.md) owns what 
 own deadline. A due time that finds the lane busy is skipped and counted (Q26): reads never queue
 behind a slow one. When a read ends, the lane hands the result to every owner that uses it. A read that passes its deadline hands the gap `TimedOut` (invariant I16), and the owner says unknown with that reason for what the source would have told. A read that fails hands nothing: the lane backs off, what the source fed is "known as of" with the basis `Behind`, and past the source's bound it is `Unknown(Silent)`.
 
+**R-FACT-2. A lane runs one read at a time; a due read that finds it busy is skipped and counted,
+never queued.** *Held by.* The lane's type and a suite with a slow scripted source (Q26).
+**R-FACT-3. A read past its deadline hands the gap `TimedOut`; a read that fails hands nothing,
+and the lane backs off.** *Held by.* A suite with a scripted source that hangs, then fails.
+
 Why lanes and not "one reader reads each source in turn": the deadlines differ a thousandfold. A listing takes
 2.4 ms (M1); the session list may take 10 s (`agent_sessions.rs:119`); Git may take its whole
 deadline (Q5). A round that ended only when its reads ended would make process facts as stale as the
@@ -96,6 +104,10 @@ A file notice marks one worktree dirty. The repository's lane reads its dirty wo
 batch, with a bound on Git processes at once across the app, and at most once per worktree in a
 short window (Q4, Q7). Each Git process has its own deadline, so a hung worktree costs one slot for
 that long and nothing else. One repository's lane never waits on another's.
+
+**R-FACT-4. Git is never read on a timer: a file notice marks a worktree dirty, the repository's
+lane reads its dirty worktrees as one batch, and one repository's lane never waits on another's.**
+*Held by.* A suite on the 50-worktree fixture (Q4).
 
 ### 2.3 Leases
 
@@ -117,6 +129,10 @@ changed; the door gets that revision back. So the door, the page and an agent ne
 answers to one fact: the fresh read is one more reading by the one owner (invariant I1), and the
 receipt names the revision every consumer will see.
 
+**R-FACT-5. A fresh read is not a lease: verify and settle call the owner's own read function for
+one target, the owner folds the result into its present, and the door gets the revision back.**
+*Held by.* The door suite with counting sources.
+
 **How this fits "read only while visible".** While only screens hold leases, the behaviour those
 three records promise is kept exactly, and it gains the test it lacked: counting sources see no read
 once the lease is gone (invariant I9, budget Q2). What those records do not cover is a bot that
@@ -128,6 +144,11 @@ says it may ([decisions.md](decisions.md), D3).
 Today's Settings switches still win: with the session-list switch off, no lease of any holder reads
 it, and a run sees unknown.
 
+**R-FACT-6. A run's lease ends at once when the run ends, is paused or is stopped.** *Held by.*
+A suite with counting sources.
+**R-FACT-7. A Settings switch that turns a source off wins over every lease.** *Held by.* A suite:
+with the switch off, no holder's lease reads the source.
+
 **What the person loses while hidden, and gets back.** An outside agent that ends while nothing is
 leased is not seen at that moment. On return the first read of its session file carries the
 records' own times, so the row says when it finished, and the stretch with no reading is drawn as
@@ -136,7 +157,8 @@ engine pushes their observations, hidden or not.
 
 **Exit notices end with the lease.** A registered exit notice for an outside agent is a standing
 subscription in the kernel. Kept while Running is hidden, it would tell Atlas of an outside agent's
-end while hidden, which record `236a2b21` rules out. So the notices are dropped with the lease. On
+end while hidden, which record `236a2b21` rules out. **R-FACT-8. Exit notices for outside agents are dropped with the lease.** *Held by.* A suite:
+after the last lease ends, zero watchers (Q6). On
 return the full read and one probe per tracked process key settle each
 ([state-and-recovery.md](state-and-recovery.md), section 5.1).
 
@@ -150,12 +172,18 @@ return the full read and one probe per tracked process key settle each
 - The same query serves the page, a run and, where the authority table allows, an agent in a turn.
   No caller has its own copy ([acts.md](acts.md), section 2).
 
+**R-FACT-9. A reply older than what the consumer has seen is dropped.** *Held by.* The client's
+suite.
+**R-FACT-10. A fact sheet has a ceiling in bytes; what grows without one is a stream or a fetch.**
+*Held by.* A count on the fleet fixture (Q9).
+
 ### 2.5 Keys
 
 Every tower topic is keyed by `RepositoryId`, which Consent mints when a checkout is granted (core
 spec 3.6). Until that id exists (S07 adds it), owners key by the canonical granted root, which Rust
 already proves on every call (`work_status/mod.rs:58`). The key is never "the current repository":
-Rust has no such thing.
+Rust has no such thing. **R-FACT-11. A tower topic is keyed by `RepositoryId`, the canonical
+granted root until S07, never by "the current repository".** *Held by.* The type.
 
 ## 3. Why
 

@@ -245,11 +245,14 @@ one to write is what lets a run, a test and the page see the same value. *Held b
 architecture test for file reads (only the settings owner names the file) and the lint that
 already confines the page's storage to one helper.
 
-**R-CFG-3. A setting always has a value: its default.** A missing key, a value of the wrong type
+**R-CFG-3. A setting always has a value: its default. The default of anything that sends, starts
+or allows is off, with one exception: the update check ships on and can be turned off.** A missing
+key, a value of the wrong type
 and a value out of range each read as the default, and the second and third are counted and shown
 in diagnostics. A setting is never "unknown". *Why:* a setting is the person's wish, not a fact
-about the world; when the wish cannot be read, the safe wish is the default, and the default of
-anything that sends, starts or allows is **off**.
+about the world; when the wish cannot be read, the safe wish is the default. The update check is
+the one transfer that runs unasked and can be turned off (`.claude/rules/local-first.md`); a second
+exception needs a decision record. *Held by.* A table test over the `settings` list.
 
 ### 5.2 The file, and how a setting changes shape
 
@@ -299,43 +302,6 @@ does with another format is [persistence.md](persistence.md), section 2.1.**
 
 ---
 
-## 8. Rules of this file, in the rulebook's form
+## 8. Numbers
 
-| Id | Rule in one sentence | Mechanism | State | Binds |
-|---|---|---|---|---|
-| R-VAL-1 | Every transport runs the six checks in one order, through the dispatcher | type; suite of bad frames | planned, S04 (page), S17 (turn socket) | new, then each moved family |
-| R-VAL-2 | An input field's type states its limit | generator test | planned, S04 | new |
-| R-VAL-3 | An input over a limit is refused; a cut output says so | review (input); generator test (output) | planned, S04 | new |
-| R-VAL-4 | A bad input is `invalid-input` with field, rule and limit, never the value | type | planned, S04 | new |
-| R-VAL-5 | A path is lexical at decode and resolved inside its grant by the port | lint (enforced: `canonicalize`, family file); generator test | enforced in part; planned, S04 | all |
-| R-VAL-6 | Before the grants are read, a path is refused with `starting` | test | planned, S04 | all |
-| R-SER-1 to R-SER-10 | The ten wire rules | generator test per domain | planned, S04; counts vc-7 to vc-10 only fall | new, then each moved family |
-| R-SER-11 | A file states its format and its kind decides the reader | inventory test | planned, S04 | all |
-| R-CFG-1 | A setting has one home, on one list | generated-and-compared | planned, S04 | new, then touched |
-| R-CFG-2 | A Rust-held setting is read by a query and changed by one act | architecture test | planned, S10 | new |
-| R-CFG-3 | A setting always has a value; what sends or allows defaults to off | table test | planned, S04 | all |
-| R-CFG-4 to R-CFG-8 | Add with a default; a new meaning is a new key; unknown keys kept; a damaged file is set aside | table test over committed old files | planned, S04 | all |
-| R-CFG-9 | Every page key is listed and goes through the helper | key test (enforced for 26 keys); lint | enforced in part; ratcheted | all |
-
-## 9. Numbers this file needs
-
-Provisional ids; the integrator assigns final ones.
-
-| Id | What | Value | Source |
-|---|---|---|---|
-| vc-1 | one page call's input | 1 MiB unless the operation names its own | *proposed*; none today |
-| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault_agent_tools.rs:50` |
-| vc-3 | one keeper frame | the agent line's ceiling plus a header | *proposed*; only with a keeper |
-| vc-4 | a `Name` | 200 characters | today, two places |
-| vc-5 | a search text | 4,096 bytes | today |
-| vc-6 | a `RelativePath` | 1,024 bytes | today's lower value |
-| vc-7 | untagged wire enums | 31 today; only falls | MEASURED |
-| vc-8 | `skip_serializing_if` on a wire field | 300 today; only falls | MEASURED |
-| vc-9 | hand overrides of a generated type | 28 today; only falls | MEASURED |
-| vc-10 | `flatten` in a wire type | 50 today; only falls | MEASURED |
-| vc-11 | inputs clamped or cut short | 3 places today; to 0 | VERIFIED |
-| vc-12 | page keys not on the list | about 29 of 55 today; to 0 | MEASURED |
-
-**Not settled here.** Whether `Text<N>` is a const-generic type or one newtype per limit is a
-choice for the slice that writes `atlas-contract`: the generator must be able to read the limit,
-and that was not tried.
+This file's numbers (`vc-1` to `vc-12`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

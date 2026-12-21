@@ -52,7 +52,9 @@ log_line!(Warn, "lane-read-timed-out", source = SourceKind::SessionList, after_m
   any error type.
 - One `log_line!` call is one log line. A value never contains a line break, by its type.
 
-**What is never logged**, and why the type holds it:
+**R-OBS-6. A secret, vault text, a name, a path, a program's error output and an error's text are
+never logged.** The type holds it, and a contract test reads the generated log-line list for a
+field named like text:
 
 | Never | Why it cannot happen |
 |---|---|
@@ -96,7 +98,7 @@ timing nested work across threads that counters cannot show.
 
 ## 4. Where lines go, and how large
 
-**R-OBS-3. Every log has a cap and is on the list of files.**
+Every log is a file that grows, so it has a cap and is on the list of files (R-PERS-10, [persistence.md](persistence.md), section 7). **R-OBS-3. Withdrawn: stated by R-PERS-10.**
 
 | Log | Where | Cap | Holds |
 |---|---|---|---|
@@ -183,24 +185,6 @@ integers in memory cost nothing to keep and one query to read.
 | failures | the level comes from the failure class; the fields from `errors.md` R-ERR-10 |
 | tests | an in-memory sink; a test asserts on codes and fields, never on text |
 
-## 8. Rules
+## 8. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-OBS-1 | A log line has a fixed code and typed fields; free text cannot be logged | observability.md 2 | type (`LogValue`), lint (`disallowed-macros` for the `log` macros and `println!`) | "use log_line!: free text may carry the person's data" | ratcheted: ob-4 |
-| R-OBS-2 | Four levels with fixed meanings; an idle app writes no line; a repeated event is counted | observability.md 3 | suite (an idle fixture writes 0 lines in 60 s; a program failing each second writes 2 lines in 10 s) | "this event fires per beat: lower it to debug or count it" | planned: S05 |
-| R-OBS-3 | Every log has a cap and is on the list of files | observability.md 4 | generated-and-compared (`app-files.toml`, `persistence.md` R-PERS-10) | "add a cap to app-files.toml, and name what trims it" | enforced for the app log's size (`lib.rs:111`); planned for the rest: S04 |
-| R-OBS-4 | Every event an ask causes carries its request id | observability.md 5 | suite (the dispatcher's suite, per operation), type (`log_line!` inside an ask takes the id from `Ask`) | "this event has no request id: raise it through ask.log_line!" | planned: S04 |
-| R-OBS-5 | Counts live in memory and are read by one query; nothing is exported | observability.md 6 | architecture test (no outbound host for counters: the outbound inventory test that exists), suite | "counters stay on this computer: read them through diagnostics.counters" | enforced for "no export" (`outbound-inventory.contract.test.ts`); planned for the query: S05 |
-| R-OBS-6 | A secret, vault text, a name, a path, a program's error output and an error's text are never logged | observability.md 2 | type (no `LogValue` for text); a contract test greps the generated log-line list for a field named like text | "this field is text: log an id Atlas made" | planned: S04 |
-
-## 9. Numbers this file needs
-
-| Provisional id | What | Value today or proposed | Kind |
-|---|---|---|---|
-| ob-1 | the app log's size per file | 5 MiB (today, `lib.rs:111`) | budget |
-| ob-2 | old app log files kept | 3 (*proposed*; today 1) | budget |
-| ob-3 | the window in which a repeated log line is counted | 10 s (*proposed*) | budget |
-| ob-4 | free-text log calls in the app crate | 79 (15 error, 37 warn, 26 info, 1 debug) | ratchet, to 0 |
-| ob-5 | lines an idle app writes in 60 s | 0 | budget, test |
-| ob-6 | a keeper's counts file | 4 KiB, replaced (*proposed*) | budget |
+This file's numbers (`ob-1` to `ob-6`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

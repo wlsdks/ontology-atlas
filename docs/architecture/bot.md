@@ -69,6 +69,11 @@ The split follows one rule: **a limit is code** (invariant I15). A prompt may as
 after three tries; only the supervisor can make the fourth impossible. SOURCE runtime S12 draws the same
 line in its own product's security page, between what the app enforces and what the model is told.
 
+**R-BOT-1. The supervisor never calls a model; its transitions are pure functions in `run-plan`.**
+*Held by.* A dependency check: `run-plan` is a rule crate.
+**R-BOT-2. The planner never acts directly: every proposal is a turn tool call the supervisor
+checks.** *Held by.* The authority table.
+
 ### 2.2 The run, step by step
 
 1. **Start.** A trigger the definition names fires. A trigger is one of a closed list in `run-plan`
@@ -77,9 +82,11 @@ line in its own product's security page, between what the app enforces and what 
    sleeps on the clock port until its next due time, at most Q51 of awake time, then reads the wall
    clock again, so a missed start is seen within Q51 of a wake and catches up once) and no watcher (the fact owners hold them). The supervisor then checks the allowance
    against the current bytes of the definition and of every playbook it names: a changed definition or
-   a changed playbook has no allowance (core spec 8).
+   a changed playbook has no allowance (core spec 8). **R-BOT-3. A trigger is one of a closed list,
+   decided by `fires`, and adds no timer and no watcher of its own.** **R-BOT-5. An allowance covers
+   the current bytes of the definition and of every playbook it names.**
 
-   **A trigger is never a reason to read.** A topic trigger fires only from topics something else
+   **R-BOT-4. A trigger is never a reason to read.** A topic trigger fires only from topics something else
    already holds a lease on: a visible screen, or another allowed run of that repository; the bot's
    definition says so where the person allows it ("starts when this changes while Atlas is reading
    this repository"). A run a time trigger starts with no press holds no lease (record D3), so it
@@ -93,7 +100,8 @@ line in its own product's security page, between what the app enforces and what 
    and the person allowed exactly that.
 3. **Admit.** Before each attempt the supervisor asks `machine-facts`: is the computer overloaded,
    is there memory for one more agent (Q21), are fewer task agents alive than the limit (Q20)? If
-   not, the task waits; nothing is started and no model is called.
+   not, the task waits; nothing is started and no model is called. **R-BOT-6. No attempt starts
+   before admission says yes.**
 4. **Attempt.** Ledger line "attempt 2 of task 3 will start", then `worktree_add` and
    `agent_start` through the door, with a request id derived from run, task, attempt, step and try.
    By record D5 each of these is a card that waits for the person, until a later record widens it.
@@ -101,18 +109,18 @@ line in its own product's security page, between what the app enforces and what 
    D3). It wakes on three things only: a report or a question arrives in the report queue, the
    agent's status changes to ended or unknown-for-too-long, or a ceiling is reached. For an agent
    unknown for too long the supervisor ends it (a stop act) and waits for its exit proof, or asks
-   the person. It never starts a second attempt beside the first.
-6. **Report.** A task agent reports once, through a turn tool. `report` is an act, and its effect
+   the person. **R-BOT-7. The supervisor never starts a second attempt beside the first.**
+6. **Report.** **R-BOT-8. A task agent reports once, through a turn tool.** `report` is an act, and its effect
    is one line appended to the ledger: "reported". The agent is told "received" only after that
    line is on disk. The report queue is therefore not memory: it is the ledger's "reported" lines
    that have no outcome line yet (invariant I16). A queue held only in memory would lose a report in
    a crash, the agent would not repeat it, and a second report is refused by rule, so the attempt
    would wait for a ceiling. The planner is
-   woken with the queue's content and proposes the next step. With an empty queue no model is
-   called (Q20).
+   woken with the queue's content and proposes the next step. **R-BOT-9. With an empty queue no model is
+   called** (Q20).
 7. **End.** All tasks done, the breaker open, a ceiling reached, or the person stopped it. The
-   ledger says which. Worktrees a run made are removed only if merged or clean; else they are left
-   and listed for the person.
+   ledger says which. **R-BOT-10. Worktrees a run made are removed only if merged or clean; else they are left
+   and listed for the person.**
 
 ### 2.3 What is in files, and why a cut attempt is not a lost run
 
@@ -152,7 +160,7 @@ rebuilds every run:
   worktree, on the same branch, and asked to load the same session id. If the agent program cannot
   resume, the attempt restarts from the branch as it stands, and that does count as one attempt.
 
-A resume has four conditions, each checked in Rust before the new agent starts:
+**R-BOT-11. A resume has four conditions, each checked in Rust before the new agent starts:**
 
 | Condition | Why |
 |---|---|
@@ -177,6 +185,10 @@ update no longer cuts every attempt, M9); the files make every case correct.
 | quiet | no model call with an empty report queue | the planner is a conversation the supervisor prompts; it has no timer |
 | one answer | a question a task agent asks is answered once; the first answer wins | the `request_answer` act's verify step |
 | reports | one per attempt; a second is refused | the report queue keys by attempt |
+
+**R-BOT-12. Once the breaker is open, no operation of a run or an agent closes it; only the
+person's act does.** *Held by.* The authority table.
+
 
 **Where a guardrail is written.** Depth is a cell of the authority table, and "one answer" is the
 act's verify step. The other seven are the supervisor's, and they are one ordered list of pure
@@ -206,6 +218,10 @@ The allowance's hash covers the definition and the bytes of every playbook it na
 has no allowance until the person gives one. And a playbook can only narrow: the supervisor takes the
 smaller of each ceiling and the intersection of the tools the definition and the playbook name. Playbooks
 that ship with Atlas are in the app's bundle, not the vault.
+
+**R-BOT-13. A playbook only narrows: the supervisor takes the smaller of each ceiling and the
+intersection of the tools the definition and the playbook name.** *Held by.* A table test of
+`allow`.
 
 ## 3. Why
 

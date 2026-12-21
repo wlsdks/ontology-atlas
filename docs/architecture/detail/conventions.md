@@ -54,7 +54,7 @@ which is cheap exactly because today's code already passes.
 | **R-NAME-4** | An operation's name is snake_case, at least two words, **subject first**. A query or a fetch is a noun phrase for what it returns (`listening_ports`, `git_history`); it never starts with `get_`, `read_`, `list_` or `fetch_`. An act is `<target>_<verb>` (`dev_server_end`, `worktree_remove`) | Subject first sorts a domain's operations together in the catalogue, in a diff and in an agent's tool list, and today's largest families already do it (1.1). A query's kind is known from its trait, so a verb in front adds nothing and `read_` would suggest I/O a query never does. Rejected: verb first (`end_dev_server`), which scatters one subject over the alphabet; a dotted form (`agent.ports`), which is not a Rust identifier and would change today's names | test T4 in the generator: "`get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" |
 | **R-NAME-5** | An act's last word is one of a closed list of verbs, each with one meaning: `start`, `end` (a program or an agent); `add`, `remove` (a thing in Git or on disk); `write` (a vault file); `set`, `clear` (a setting); `grant`, `withdraw` (consent); `prompt`, `cancel`, `answer` (a turn and its requests); `pause`, `resume` (a run); `report` (a task agent's one report); `seen`, `dismiss` (Atlas's own view); `put_back` (undo of a removal) | One verb, one meaning (`architecture.md:89-93`), made checkable. An agent choosing among tools reads the verb first, so `stop`, `kill`, `end` and `terminate` for one thing is four chances to pick wrong. Rejected: free verbs with review; a verb per authority class (too coarse: `set` and `grant` differ in what the person is asked) | T4: "`dev_server_kill` ends in `kill`, which is not an act verb: use `end`, or add the verb to `ACT_VERBS` in `atlas-contract` with its one meaning" |
 | **R-NAME-6** | An operation's types are named from its name: the type `ListeningPorts`, its input `ListeningPortsInput`, its failures `ListeningPortsFailure`. Its output is a domain noun (`PortRow`) | The scaffold writes them, a reader finds them without a search, and the generated TypeScript gets the same names for free. Rejected: `Request` and `Response` suffixes (they describe transport, and one operation has four transports); free naming | T4: "`ListeningPorts::NAME` is `agent_port_list`: the name is the type in snake_case, `listening_ports`" |
-| **R-NAME-7** | A failure code is kebab-case and names what is wrong as `<thing>-<state>` (`agent-unknown`, `worktree-dirty`). It never contains `error`, `failed` or `invalid` alone, never names a remedy, and never reuses a door-level code | The page turns a code into a sentence and an agent reads the code first; "what is wrong" is stable while "what to do" changes with the caller. Kept from `coded_error.rs:1-4` (at `abd83933b4`). The shape of a failure is `errors.md`'s | the catalogue suite (testing.md): "`ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" |
+| **R-NAME-7** | A failure code names what is wrong as `<thing>-<state>` (`agent-unknown`, `worktree-dirty`). It never contains `error`, `failed` or `invalid` alone and never names a remedy. That it is kebab-case, unique and not a door-level code is errors.md's (R-ERR-2) | The page turns a code into a sentence and an agent reads the code first; "what is wrong" is stable while "what to do" changes with the caller. Kept from `coded_error.rs:1-4` (at `abd83933b4`). The shape of a failure is `errors.md`'s | the catalogue suite (testing.md): "`ListeningPortsFailure::Failed` has the code `failed`: say what is wrong, as `<thing>-<state>`" |
 | **R-NAME-8** | A topic is an UpperCamel noun for the facts it covers (`Machine`, `Worktrees`); a stream is the singular of what flows (`conversation`). Nothing is announced to the page by a named event | A signal is declared only through `topics!` (invariant I7). The seven event names of today are the old road; a new one is a second way to do one thing. Rejected: keeping named events for "small" notices, which is how seven of them appeared | architecture test: "`emit(\"x-changed\")` outside the signal hub: declare a topic in `topics!`". A count that only falls for the 7 |
 | **R-NAME-9** | An id is a newtype whose name ends in `Id` (`AgentId`, `WorktreeId`); a process is a `ProcessKey`. A signature or a wire type never carries an id as a bare `String` or integer | Two ids of different things cannot be swapped when they are different types, and invariant I5 depends on a process never being a bare number. Rejected: type aliases (they do not stop a swap); bare strings with careful naming | the generator test: "field `agentId: String` in a wire type: use `AgentId`" |
 | **R-NAME-10** | A port is a trait named for what is needed, as a noun (`Grants`, `Clock`, `AgentLink`), with no `I` prefix and no `Port`, `Trait` or `Impl` suffix. Its real implementation is named for the thing behind it (`KernelProcesses`, `SystemClock`); its one fake is `Scripted<Port>` | A reader should see the need at the call site and the mechanism at the wiring. One fake per port needs one predictable name (testing.md). Rejected: `FooPort` and `FooImpl`, which name the pattern instead of the thing | architecture test over `ports.rs` and the fakes: "trait `ClockPort`: name the need, `Clock`" |
@@ -81,9 +81,8 @@ page words for the code     messages: failure.agent-unknown   (four locales)
 One name, spelled by rule in each place. A person who knows `listening_ports` can write every other
 line of this table without opening a file, and so can an agent.
 
-The package's worked example calls its act `dev_server_end`. Under R-NAME-5 it is `dev_server_end`:
-the glossary says a program *ends*, and `stop` is reserved for the stop acts as a group. The
-integrator renames it at the merge.
+The package's worked example, `dev_server_end`, follows R-NAME-5: the glossary says a program
+*ends*, and `stop` is reserved for the stop acts as a group.
 
 ### 1.4 Names that already exist
 
@@ -131,7 +130,7 @@ file. What can be checked is the shape.
 | Id | Rule | Why, and what was rejected | Held by, and what it prints |
 |---|---|---|---|
 | **R-SIZE-1** | A file over 800 lines is on a committed list by name, with one line saying why it is one job. The count only falls | Splitting for length produces files that must be read together anyway. A named list makes each long file a decision someone made. Rejected: a hard cap (it would force exactly the split the rule file forbids); no rule (16 files in the app crate are over the line and nothing notes a seventeenth) | ratchet R9: "`x.rs` crossed 800 lines: split it by job (`architecture.md`, 'When to split a file'), or add it to the list with its one-sentence job" |
-| **R-SIZE-2** | A file under `operations/` holds one operation | T3 | T3 |
+| **R-SIZE-2** | Withdrawn: stated by R-NAME-16 (one operation, wholly in one file) | | |
 | **R-SIZE-3** | A function takes at most seven arguments | More than seven is a missing type. This is clippy's own default, on today because CI denies warnings | `clippy::too_many_arguments` (enforced; VERIFIED `linux-check.yml:174`, `-D warnings`) |
 | **R-SIZE-4** | An operation's definition, as an agent receives it, stays under its byte budget | A long tool definition is paid for by every turn that is offered it | the generator test, against Q36 |
 
@@ -148,8 +147,8 @@ extracting helpers that are called once, which `architecture.md:102-103` forbids
 | **R-DOC-1** | Withdrawn. A file says what it owns by its place: one operation per file under `operations/`, the crate's kind and domain in its manifest ([layers.md](../layers.md), 4.3) | `.claude/rules/architecture.md` keeps a doc comment only when the name and signature leave a caller guessing; a `//!` in every file is the restating comment that rule deletes. Rejected: keeping both rules, which would make one of them a lie in every file | none |
 | **R-DOC-2** | Every field of a type an agent reads (a tool's input or output) has a `///` line, which the generator publishes as the field's description. An operation has no other description than its `SUMMARY` | The agent is the caller the repository's comment rule names: it sees only the schema, so the name and type alone leave it guessing. Written once, in the place that cannot drift from the field. Rejected: a separate description file per operation (a second place to keep in step); a `///` on every wire field, which the page's generated types do not need | the generator test: "[R-DOC-2] field `agent` of `ListeningPortsInput` has no doc line: an agent reads it to fill the field in" |
 | **R-DOC-3** | A comment states a present constraint or a reason the code cannot show, in at most three lines. It never restates the code, tells history, or keeps code that was commented out | Kept from `.claude/rules/architecture.md:105-116` (at `abd83933b4` it reads: no comment by default; a comment stays for a safety argument, a license marker, a marker a gate reads, or a constraint or reason no name or type can express, in at most three lines). History lives in a record, cited by its path | review; `pnpm docs:comment-refs` holds cited paths; `pnpm source:language` holds the language. Listed in the rulebook as held by review: a tool cannot tell a reason from a restatement |
-| **R-DOC-4** | An `unsafe` block says why it is sound, and `unsafe` exists only in the crates that touch the OS | Today's rule, kept: `undocumented_unsafe_blocks = "deny"` (VERIFIED `src-tauri/Cargo.toml:62-72`) and `unsafe_confined.rs`. New: every new crate except `machine-calls` states `#![forbid(unsafe_code)]` | the lint; `family_boundary.rs`: "crate `x` does not forbid unsafe code: add `#![forbid(unsafe_code)]`, or add it to the list of crates that touch the OS, with a record" |
-| **R-DOC-5** | Text that reaches a person is never written in Rust. Rust sends a code and details; the page owns the words in four locales | Kept from `coded_error.rs:1-4` (at `abd83933b4`): "Rust cannot know the reader's locale". The one English sentence Rust holds per failure code is for an agent caller, and it is fixed text | the catalogue suite: every failure code has page words in all four locales (testing.md) |
+| **R-DOC-4** | An `unsafe` block says why it is sound, and `unsafe` exists only in the crates that touch the OS | Today's rule, kept: `undocumented_unsafe_blocks = "deny"` (VERIFIED `src-tauri/Cargo.toml:62-72`) and `unsafe_confined.rs`. The `forbid` line of a new crate is R-LINT-6 | the lint and `unsafe_confined.rs`, both enforced today |
+| **R-DOC-5** | Withdrawn: stated by R-ERR-3 (a failure carries typed details and no text) and R-ERR-12 (the person reads a sentence the page owns) | | |
 
 **Example.**
 
@@ -184,7 +183,7 @@ checks it.
 |---|---|---|---|
 | **R-LINT-1** | A crate has no lint table of its own. Its lints are the workspace's, plus the one lint file of its kind | Thirty-six of 36 crates do this today. A crate with its own exceptions is a crate with its own rules. Rejected: per-crate tuning | `family_boundary.rs` (enforced for the shared file); extended: "crate `x` has its own `[lints]`: use `workspace = true`" |
 | **R-LINT-2** | Opting out of a lint is `#[expect(lint, reason = "…")]` on the smallest item. Never `#[allow]`, never without a reason | `expect` fails when the lint no longer fires, so an opt-out cannot outlive its cause; `allow` stays forever. Today: 226 `expect` against 86 `allow`, 16 of those with a reason. Rejected: `allow` with a reason (still immortal) | clippy `allow_attributes` and `allow_attributes_without_reason`: "use `#[expect(…, reason = \"…\")]`". On for a new crate; a count that only falls elsewhere (86) |
-| **R-LINT-3** | The lints that hold the error rules (no `unwrap`, `expect`, `panic!`, `todo!`, indexing, printing) are `errors.md`'s; a new crate turns all of them on | One owner per rule. This file only says where they are switched on: the workspace table | `errors.md`, area ERR |
+| **R-LINT-3** | Withdrawn: held by R-LINT-1 (a crate inherits the workspace table) and R-ERR-7 (the error lints); printing is R-OBS-1's | | |
 | **R-LINT-4** | Formatting is `cargo fmt` with no configuration, and ESLint with no warnings allowed | No format is ever discussed in review. Today's rule (VERIFIED `windows-beta-check.yml:222`; `pnpm lint` runs with `--max-warnings 0`) | CI, enforced |
 | **R-LINT-5** | A service crate carries the service lint file, which adds to the shared one: no thread spawn, no unbounded channel, no blocking in place, no clock read | These are invariants I10 and I17 and rules C1 to C5 of `concurrency.md`, switched on in one file | `family_boundary.rs` holds the copies equal and proves each line can fail, as it does today for the shared file |
 | **R-LINT-6** | Every service and rule crate starts with `#![forbid(unsafe_code)]`; `unsafe` lives only in the foundation crates that wrap system calls, each block under the existing `undocumented_unsafe_blocks` rule | The door's proofs are types an act cannot build, and `unsafe` is the one way around a private field: `mem::zeroed()` makes a `Logged` that never touched the log ([detail/joints.md](joints.md), J2). Rejected: `deny`, which an item can lift with `allow` | `family_boundary.rs`: "crate `x` is a service crate and does not forbid `unsafe_code`" |
@@ -229,8 +228,8 @@ One loop, in this order. Each step is a command that exists today unless marked 
 |---|---|---|---|
 | **R-CHECK-1** | Every check that holds a rule prints the rule's id first: `[R-NAME-4] …` | A person or an agent who meets a failure can look the rule up, and a script can tell which rules have a check. Rejected: ids only in documents (the failure and the rule then drift apart) | a test of the rulebook itself: every rule marked enforced or ratcheted has exactly one check that prints its id, and every id a check prints is in the rulebook: "check prints `[R-NAME-40]`, which the rulebook does not hold" |
 | **R-CHECK-2** | A pull request that adds an operation, an agent program, a provider or a playbook is made from its scaffold | The scaffold is the only place where the file list of budget Q24 is kept true. Rejected: a written checklist (it goes stale, and the always-loaded instructions have 3 bytes left, M11) | T15 |
-| **R-CHECK-3** | A new or changed check is proven before it is trusted: one planted case fails with the right message, the real tree passes, and the check fails if it read nothing | Today's method (`/gate-probe`), required for every rule in the rulebook. A check that reads no files passes forever | the rulebook's own test: each check has a planted case and an idle guard (testing.md) |
-| **R-CHECK-4** | The pull request names the rule ids it touches when it adds an opt-out, a list entry or a switch | These are the three places a rule can be weakened quietly. Rejected: naming every rule that applies (noise that nobody reads) | `pnpm review:facts` lists new `#[expect]` lines, new entries on any committed list and new switches; a person reads that list |
+| **R-CHECK-3** | Withdrawn: stated by R-TEST-14 ([testing.md](testing.md), section 8), which owns how a check is proven | | |
+| **R-CHECK-4** | The pull request names the rule ids it touches when it adds an opt-out, a list entry or a switch | These are the three places a rule can be weakened quietly. Rejected: naming every rule that applies (noise that nobody reads) | `pnpm review:facts` lists new `#[expect]` lines, new entries on any committed list and new switches; a person reads that list. Today's tool sees `#[allow(` and not `#[expect(` (`scripts/harness/weakened-checks.mjs:11`); S04 adds `#[expect(` to its silenced patterns, so it sees the one opt-out form R-LINT-2 allows |
 
 ---
 
@@ -251,66 +250,6 @@ across every boundary, applied by a generator and never by hand.
 
 ---
 
-## 9. Rules of this file, in the rulebook's form
+## 9. Numbers
 
-State is `enforced` (a check exists today), `ratcheted` (a count that only falls; today's count
-given) or `planned` (the slice that adds the check). "Binds" says what the rule applies to on the
-day its check lands.
-
-| Id | Rule in one sentence | Mechanism | State | Binds |
-|---|---|---|---|---|
-| R-NAME-1 | A crate is kebab-case and named for what it owns | architecture test | planned, S04; 0 offenders today | all |
-| R-NAME-2 | A file is named for what it owns, never a kind or a label | architecture test | planned, S04; ratchet from 1 | all |
-| R-NAME-3 | No new `mod.rs` | architecture test | planned, S04; ratchet from 65 | new |
-| R-NAME-4 | An operation is subject first; a query is a noun phrase | generator test (T4) | planned, S04 | new |
-| R-NAME-5 | An act ends in a verb from the closed list | generator test (T4) | planned, S10 | new |
-| R-NAME-6 | An operation's types are named from its name | generator test (T4) | planned, S04 | new |
-| R-NAME-7 | A failure code is `<thing>-<state>` in kebab-case | suite | enforced for every shipped file under `src-tauri/src` (`coded-failure-sentences.contract.test.ts:167-171,235-238`); the catalogue suite from S04 | new |
-| R-NAME-8 | No named event; topics only | architecture test | planned, S04; ratchet from 7 | new |
-| R-NAME-9 | An id is a newtype ending in `Id` | generator test | planned, S04 | new |
-| R-NAME-10 | A port is a noun; its fake is `Scripted<Port>` | architecture test | planned, S05 | new |
-| R-NAME-11 | No type ends in Manager, Service, Handler, Helper, Util, Impl | architecture test | planned, S04; ratchet from 1 | new |
-| R-NAME-12 | A quantity's name carries its unit | generator test (wire types); review elsewhere | planned, S04 | new |
-| R-NAME-13 | A function's first word has one meaning | review | planned: no check can hold it | new |
-| R-NAME-14 | A test's name is a sentence, without `test_` | architecture test | planned, S04; ratchet from 1 | all |
-| R-NAME-15 | Another product's name only in its adapter or row | T13 | planned, S14; ratchet | touched |
-| R-NAME-16 | One operation, wholly in one file | T1, T3 | planned, S04 | new |
-| R-NAME-17 | `operations.rs`, a service `lib.rs` and `ports.rs` hold one kind of line | architecture test | planned, S04 | new |
-| R-NAME-18 | A limit is a named constant in `limits.rs` and cites its budget | architecture test | planned, S04 | new |
-| R-NAME-19 | `pub` only on what `lib.rs` exports | T19 | planned, S05 | new |
-| R-SIZE-1 | A file over 800 lines is on the list by name | ratchet R9 | ratcheted, 16 | all |
-| R-SIZE-2 | One operation per file | T3 | planned, S04 | new |
-| R-SIZE-3 | At most seven arguments | clippy | enforced | all |
-| R-SIZE-4 | A definition stays under its byte budget | generator test | planned, S16 | new |
-| R-DOC-1 | Withdrawn: a file says what it owns by its place | none | withdrawn | none |
-| R-DOC-2 | Every field of a type an agent reads has a doc line | generator test | planned, S04 | new |
-| R-DOC-3 | A comment gives a reason, in three lines at most | review | enforced in part (`docs:comment-refs`, `source:language`) | all |
-| R-DOC-4 | `unsafe` is explained and confined | lint, `unsafe_confined.rs`; `forbid` in new crates | enforced; the `forbid` check planned, S04 | all |
-| R-DOC-5 | No sentence for a person is written in Rust | suite | planned, S04 | new |
-| R-LINT-1 | No crate has its own lint table | `family_boundary.rs` | enforced for the shared file; the table check planned, S04 | all |
-| R-LINT-2 | An opt-out is `#[expect]` with a reason | clippy | planned, S04; ratchet from 86 | new, then touched |
-| R-LINT-3 | The error lints are on in every new crate | see `errors.md` | see `errors.md` | new |
-| R-LINT-4 | Default formatting; no lint warning | CI | enforced | all |
-| R-LINT-5 | A service crate carries the service lint file | `family_boundary.rs` | planned, S05 | new |
-| R-LINT-6 | A service or rule crate forbids `unsafe_code` | `family_boundary.rs` | planned, S04 | new |
-| R-FLAG-1 | No product behaviour behind a feature or a variable | architecture test | planned, S04; 0 offenders today | all |
-| R-FLAG-2 | Every environment variable read is on one list | architecture test | planned, S04 | all |
-| R-FLAG-3 | A migration switch is one enum variant that names its end | architecture test | planned, S14 | new |
-| R-FLAG-4 | Unfinished code is not registered | T1 | planned, S04 | new |
-| R-CHECK-1 | A check prints its rule's id | the rulebook's test | planned, S04 | new |
-| R-CHECK-2 | An addition starts from its scaffold | T15 | planned, S04 | new |
-| R-CHECK-3 | A check is proven by a planted case and an idle guard | the rulebook's test | enforced as a method (`/gate-probe`); as a test planned, S04 | new |
-| R-CHECK-4 | A pull request names the rules it weakens | `review:facts`, then a person | planned, S04 | all |
-
-## 10. Numbers this file needs
-
-Provisional ids; the integrator assigns final ones in `quality-and-budgets.md`.
-
-| Id | What | Value | Source |
-|---|---|---|---|
-| cv-1 | `mod.rs` files | 65 today; only falls | MEASURED |
-| cv-3 | `#[allow]` attributes | 86 today (11 in the app crate, 75 in the crates), 16 with a reason; only falls | MEASURED |
-| cv-4 | migration switches at once | at most 3 | *proposed* |
-| cv-5 | event names sent to the page | 7 today; only falls (N20 holds the same count) | MEASURED |
-| cv-6 | files named for a kind; types named for a pattern; tests named `test_` | 1; 1; 1 today; each to 0 | MEASURED |
-| cv-7 | Cargo features | 6 in 5 crates, all for tests or generators; the list is closed | MEASURED |
+This file's numbers (`cv-1` to `cv-7`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

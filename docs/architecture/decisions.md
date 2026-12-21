@@ -199,7 +199,7 @@ other) stays in force except as D1 amends it.
 
 | File | Change | Why |
 |---|---|---|
-| `docs/ARCHITECTURE.md` | its Rust sections (the tool server, runtime module ownership, where computation runs, crates, the derived index, the undo store) shrink to a pointer here; it keeps routes, the page's layers, the URL and languages; the sentence on a `cli/` folder, which does not exist, is removed | `git.md`: restructuring changes this file; one question, one owner |
+| `docs/ARCHITECTURE.md` | done on this branch: it points here for the target and keeps what runs today, the routes, the page's layers, the URL and languages; each slice updates the sections it changes | `git.md`: restructuring changes this file; today and the target each have one owner |
 | `AGENTS.md` | the authority table's row for architecture names this package. The always-loaded set has 3 bytes left (M11), so a sentence must be shortened to make room | `git.md` |
 | `docs/specs/2026-12-01-atlas-core-architecture.md` | `status: superseded`, one line pointing here, a line in its Revisions log | D9 |
 | `.claude/rules/surface-exceptions*.md` | the act log's file name (D6); a section for the turn socket (D8); a slug marker for each exception an operation names | the exceptions are the authority for what Atlas reads and writes outside the vault |

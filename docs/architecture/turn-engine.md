@@ -62,9 +62,9 @@ engine is built on, and the method the protocol runner's move repeats.
 
 The actor owns the conversation's state: its items (what was said, tool calls, their results), the
 open turn, the open requests, the mandate. The state is a fold of items, so a consumer that
-attaches late gets a snapshot and then the items after it. Nothing outside the actor changes it.
-The actor is never restarted by the restart guard: if it fails, the conversation ends as failed and
-says so (Q11).
+attaches late gets a snapshot and then the items after it. **R-TURN-1. Nothing outside the actor changes a conversation's state.**
+**R-TURN-2. The actor is never restarted by the restart guard: if it fails, the conversation ends
+as failed and says so** (Q11).
 
 It publishes two things. A **stream**, `conversation { id }`, for whoever draws it. And
 **observations** to `agent-facts` (turn open, waiting for the person, last sign), so Running knows
@@ -91,13 +91,14 @@ lives in the adapter's *requests* part: pure functions from that program's lines
 `Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails
 if one does.
 
-The engine composes every line an agent receives. `acp_send(line)` is deleted: the page can no
+**R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)` is deleted: the page can no
 longer hand Rust text to pass on, and connector secrets are resolved inside the engine, at the last
 step before the link.
 
 ### 2.3 The mandate and the judge
 
-A **mandate** is fixed when a turn starts and cannot widen during it, across a restart included: who started the turn (a
+**R-TURN-4. A mandate is fixed when a turn starts and cannot widen during it, across a restart
+included.** It holds who started the turn (a
 person, a run), the vault and worktree it may write in, the answer rule (ask before every write, or
 allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
 it is offered (Q25), and its ceilings.
@@ -110,25 +111,27 @@ pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdic
 ```
 
 It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
-answers the file-path part in Rust. It has no I/O: `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+answers the file-path part in Rust. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 
-It is the only reader of a mandate. It answers two kinds of request with one rule: an agent
+**R-TURN-6. The judge is the only reader of a mandate, and a `Never` cell is refused before it is
+asked.** It answers two kinds of request with one rule: an agent
 program's own permission question, which its adapter turns into a `Request`, and an act or a read
 that an agent in a turn calls as a turn tool, whose cell in the authority table is `Judge`
 ([acts.md](acts.md), section 5, where the door's admit step calls it with the act's offer). So the
 answer to "may this agent write here without the person" cannot depend on which road the agent
-took. A cell that is `Never` is refused before the judge is asked.
+took.
 
-A fact the judge needs and cannot know never allows. Each field of `JudgeFacts` is known or unknown
+**R-TURN-7. A fact the judge needs and cannot know never allows.** Each field of `JudgeFacts` is known or unknown
 with a reason ([state-and-recovery.md](state-and-recovery.md), section 4); a rule that would allow
 on a known value answers `AskPerson` on an unknown one, and `Refuse` when no person can be asked
 (a run's task agent whose run has no open card slot). Undo not yet ready is unknown, so a write
 waits for the person rather than applying without undo.
 
-Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is ever chosen
-for the person, and an agent started elsewhere is never answered (record `0b5b52b6`).
+**R-TURN-8. Two rules are fixed in the judge and cannot be set by a mandate: no lasting allow is
+ever chosen for the person, and an agent started elsewhere is never answered** (record
+`0b5b52b6`).
 
 ### 2.4 A request that needs the person
 
@@ -137,7 +140,8 @@ agent. The card is a level: it stays in the conversation until answered,
 whatever the page does (invariant I16). The conversation screen and Running's *Needs you* both draw it from the
 same state, and both answer through the same act, `request_answer`, whose verify step checks that
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
-section 4). Whichever answer arrives first wins; the second gets `already-so`.
+section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
+answer arrives first wins, and the second gets `already-so`.**
 
 **Stopping never queues.** `turn_cancel` and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule.
@@ -147,9 +151,9 @@ behind the agent's output; [processes.md](processes.md), section 4, owns the rul
 If the app process stops under a turn, the turn ends as *interrupted*. What happens next is owned by
 [processes.md](processes.md) (what a keeper held) and [state-and-recovery.md](state-and-recovery.md)
 (what Atlas says). The engine's part: history comes from the agent's own session load, which the
-page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`),
-and a request the agent made before the interruption is answered "interrupted" unless its act is
-proven not to have started; it is never run a second time.
+page client already uses today (VERIFIED `acp-client.ts:366-368`, `connection/open-session.ts:113`).
+**R-TURN-10. A request the agent made before the interruption is answered "interrupted" unless
+its act is proven not to have started; it is never run a second time.**
 
 ## 3. What moves out of the page, and what stays
 

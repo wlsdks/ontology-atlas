@@ -484,35 +484,6 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 needed (then a typed cause chain is added to `Defect`). Or two failure classes the page has treated
 identically for a year (then they merge).
 
-## 13. Rules
+## 13. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-ERR-1 | A failure means it did not happen; "cannot tell" is `Unknown`, `AsOf` or `Unsettled`, never `Err` | errors.md 2 | type (one `Outcome` with three values; one reply with four kinds, two of them for acts only) and suite T21 | "this failure may have happened: answer Outcome::Unsettled instead of Err" | planned: S10 |
-| R-ERR-2 | Every failure has one of seven failure classes, by a required method | errors.md 3.1 | type (no default method), lint (no wildcard arm in a failure module) | "class() has no arm for this variant: say who must act" | planned: S04 |
-| R-ERR-3 | A failure carries typed details and no text | errors.md 3.2 | type (`Detail` bound), generated-and-compared | "a failure field must be a Detail: use an id, a number, a closed enum or Label" | planned: S04 |
-| R-ERR-4 | Every ask has one request id, on its reply and on every log event it causes | errors.md 3.3 | suite (the dispatcher's suite checks every reply and event) | "this reply has no request id: take it from the Ask" | planned: S04 |
-| R-ERR-5 | Errors are typed enums; `String`, boxed and `anyhow` errors are refused outside tests | errors.md 4 | lint (`disallowed-types`), ratchet | "use a typed error enum: see errors.md R-ERR-5" | ratcheted: er-1; none allowed in a service crate |
-| R-ERR-6 | A lower error becomes a failure by a written match | errors.md 4 | architecture test (no blanket `From` for a failure enum) | "map this error to a code by hand, or declare it a defect" | planned: S04 |
-| R-ERR-7 | No `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, indexing or slicing outside tests | errors.md 5 | lint (Clippy with `-D warnings`) | Clippy's own message, then "return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing`, `panic` (`Cargo.toml:62-65`); ratcheted for `expect_used`: er-2 |
-| R-ERR-8 | The app unwinds; a panic stops at one of four named edges | errors.md 5 | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "catch_unwind belongs to the four edges of errors.md R-ERR-8" | planned: S05, S10 |
-| R-ERR-9 | A `Result` is returned, turned into a value, or dropped through `ignore` with a reason | errors.md 6 | lint (`let_underscore_must_use`), ratchet | "a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted: er-3 |
-| R-ERR-10 | An error is logged once, at the edge where it stops being an error | errors.md 6 | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | "log at the edge that answers, not here" | planned: S04 |
-| R-ERR-11 | Only the outermost caller retries, by failure class; a failure before the log step leaves no receipt | errors.md 7 | suite (scripted run, door suite) | "retry belongs to the caller: return the failure" | planned: S10, S22 |
-| R-ERR-12 | The person reads a sentence the page owns, in three parts; Rust sends none | errors.md 8 | generated-and-compared (a sentence and an agent line per code, four locales) | "code X has no sentence in ko: add failures.X" | planned: S04 |
-| R-ERR-13 | An operation's failure reaches an agent as a readable result, never a protocol error | errors.md 10 | suite (engine suite, the tool server's contract tests) | "answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 |
-
-## 14. Numbers this file needs
-
-| Provisional id | What | Value today or proposed | Kind |
-|---|---|---|---|
-| er-1 | `Result<_, String>` signatures in the app crate | 507 (lower bound) | ratchet, to 0 |
-| er-2 | `.expect(` outside tests: app crate, tool server, other crates | 27, 11, 83 | ratchet, to 0 |
-| er-3 | `let _ =` outside tests in the app crate | 199 | ratchet, to 0 |
-| er-4 | string literals returned as an error that are English sentences | 110 | ratchet, to 0 |
-| er-5 | repeats of a `not-now` query or fetch by the page's link helper | at most 3 (*proposed*) | budget |
-| er-6 | `afterMs` when no detail gives a number | 1,000 ms (*proposed*) | budget |
-| er-7 | outside text | at most 512 bytes, one line (*proposed*) | budget |
-| er-8 | a `Label` | at most 120 characters (*proposed*) | budget |
-| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:31-53`) | ratchet, to 0 |
-| er-10 | places that catch a panic in a service crate | 4 named edges | count held by an architecture test |
+This file's numbers (`er-1` to `er-10`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

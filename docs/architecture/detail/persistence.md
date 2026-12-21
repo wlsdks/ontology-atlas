@@ -311,29 +311,6 @@ app-files.toml, and name what trims it").
 | a keeper | writes its lock file and its counts file, nothing else (invariant I12) |
 | tests | one in-memory double of the file port that can fail at each step; no test writes outside a folder the test owns |
 
-## 9. Rules
+## 9. Numbers
 
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-PERS-1 | Atlas writes in five places; each file has one writer, on one committed list | persistence.md 2 | generated-and-compared (inventory test against `app-files.toml`) | "this path is not in app-files.toml: add its line with an owner and a kind" | planned: S04 |
-| R-PERS-2 | A file is replaced whole or appended to; never written in place | persistence.md 3 | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "write through confined_files::write_atomically or the log port" | ratcheted: ps-1 |
-| R-PERS-3 | A write to an existing file names the version it read; a mismatch is `changed`, never an overwrite | persistence.md 3.1 | type (`write_atomically` takes an `Expectation`) | "say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) |
-| R-PERS-4 | An append is one whole line in one write, with the flush its kind needs | persistence.md 3.2 | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "build the whole line, then append once" | planned: S10 |
-| R-PERS-5 | Every reader accepts what a crash can leave: a temporary, the old file, a torn last line | persistence.md 4 | suite (one crash suite over every file kind on the list) | "add app-files.toml's new kind to the crash suite" | planned: S10; the sweep is enforced (`temporary_name.rs`) |
-| R-PERS-6 | A lock is advisory, short, never held across a wait, never deleted, and never the only guard | persistence.md 5 | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "release the lock before waiting; correctness comes from the expectation check" | planned: S05 |
-| R-PERS-7 | Atlas's own files are UTF-8, line feeds, JSON Lines or sorted JSON; the person's files are never normalised | persistence.md 6 | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 |
-| R-PERS-8 | What Atlas creates is readable only by the person (`0700`, `0600`) | persistence.md 7 | suite (the inventory test checks the mode of every file it finds) | "create this file through the port: it sets 0600" | planned: S04 |
-| R-PERS-9 | A scratch file comes from `scratch-files`; earlier starts' scratch is removed at start | persistence.md 7 | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "ask scratch-files for a folder: it is removed at the next start" | ratcheted: ps-7 |
-| R-PERS-10 | Every file that grows has a cap and something that enforces it | persistence.md 7 | generated-and-compared (inventory test) | "add a cap to app-files.toml, and name what trims it" | planned: S04 |
-
-## 10. Numbers this file needs
-
-| Provisional id | What | Value today or proposed | Kind |
-|---|---|---|---|
-| ps-1 | plain `fs::write(` outside tests: app crate, other crates | 8, 12 (lower bounds) | ratchet, to 0 in service crates |
-| ps-2 | `from_utf8_lossy` outside tests: app crate, other crates | 28, 60 (lower bounds) | ratchet; allowed only in the process port |
-| ps-3 | one appended line | at most 4 KiB (*proposed*) | budget |
-| ps-4 | wait for an append lock | at most 2 s (*proposed*) | budget |
-| ps-5 | cost of one act's "will do" line with a full flush | 4.0 ms median, 7.1 ms at the 95th percentile, measured here; budget 15 ms at the 95th percentile (*proposed*) | measured, budget |
-| ps-6 | cost of an append with no flush | 0.003 ms at the median, measured here | measured |
-| ps-7 | scratch files made by hand under the system's temporary folder | 4 sites | ratchet, to 0 |
+This file's numbers (`ps-1` to `ps-7`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

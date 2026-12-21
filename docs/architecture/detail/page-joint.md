@@ -17,8 +17,7 @@ says so and removes what it cannot confirm. An act is sent once per press, and i
 from the fact it changed, never guessed. This file decides only the page's side. The failure's own
 shape is [errors.md](errors.md)'s, the wire rules are
 [validation-and-config.md](validation-and-config.md)'s, the fake is [testing.md](testing.md)'s.
-Words: [glossary.md](../glossary.md). Every rule is listed once more in section 14, in the
-rulebook's row form.
+Words: [glossary.md](../glossary.md). Every rule is indexed in [rulebook.md](rulebook.md).
 
 Marks, the five criteria of a "Why" table and the citation form are the package's
 ([README.md](../README.md), "How each choice is argued"). Budgets and counts keep their ids; a
@@ -826,64 +825,6 @@ six things that reach the page.
 
 ---
 
-## 13. Numbers this file adds
+## 13. Numbers
 
-Their home is [quality-and-budgets.md](../quality-and-budgets.md), section 8.
-
-| Id | Kind | What | Today | Target | Counted by |
-|---|---|---|---|---|---|
-| pj-1 | count, ratchet | page files, tests excluded, that name a helper turning a failure into text: `codedFailure` 40, `failureCodeOf` 33, `useFailureSentence` 24, `useNativeErrorLookup` 10, `parseNativeError` 8, `toErrorMessage` 5, `nativeErrorMessage` 5 | as listed | one road: `useFailureSentence` and `FailureLine` | `grep -rl` under `src` |
-| pj-2 | count | sentences in the `failures` catalogue | 122 (VERIFIED at `abd83933b4`) | one per failure code | keys of `messages/en.json` |
-| pj-3 | count | lines typed `number \| null` in `tauri-work-status.ts` (357 lines) | 23 | the file is gone | `grep -c` |
-| pj-4 | ratchet | page files that read the window's visibility | 27 | 1 | `grep -rl` for `visibilitychange`, `document.visibilityState` |
-| pj-5 | ratchet | `invoke` call sites outside the client | 270 in 69 files (N5) | shell bridges only | N5's count |
-| pj-6 | ratchet | page modules that compute a fact from facts | 9 files in `signals/` | 0 | file count |
-| pj-7 | budget | give-up bound: a held fact with no answered ask | 10 s for search (`SEARCH_GIVE_UP_MS`) | 10 s for every fact | the client's test |
-| pj-8 | budget | repeats of one call by the client on `not-now` | none | at most 5, and never past pj-7 (*proposed*) | the client's test |
-| pj-9 | budget | hand-written lines of the client, tests excluded | 0 | at most 800 (*proposed*) | line count in the slice |
-| pj-10 | budget | naming bound: `unconfirmed` or first ask before the screen says so | 400 ms for search (`SEARCH_WAIT_NAMED_AFTER_MS`) | 400 ms for every fact | the client's test |
-| pj-11 | ratchet | imports of the generic spinner outside `fact-state/` | not counted | falls | counted when its slice starts |
-
-**What this file needs from the package's files**, each written there in the fix round:
-
-| Of | What | Why |
-|---|---|---|
-| [acts.md](../acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
-| [facts.md](../facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
-| [events.md](../events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
-| [ai-extension.md](../ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
-
-**Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
-the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
-That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
-examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
-to the old handler list: part of the probe of assumption A2.
-
----
-
-## 14. Rules
-
-| Id | Rule | Why | Mechanism | Failure message | State |
-|---|---|---|---|---|---|
-| R-PAGE-1 | The page reaches an operation only through the client. | page-joint.md 3 | lint; ratchet | "`invoke` is imported outside the client: call the operation with `call`, `useFact` or `useAct` from `@/shared/lib/atlas-client`" | ratcheted: 270 sites, pj-5 |
-| R-PAGE-2 | No hand-written type mirrors a wire type. | page-joint.md 3 | generated-and-compared; ratchet | "the generated files differ: `ATLAS_WRITE_CATALOGUE=1 cargo test -p <crate> catalogue`" | ratcheted: 348 types, R2 |
-| R-PAGE-3 | The page validates no reply at run time; compiled examples prove the types. | page-joint.md 3 | generated-and-compared; type | "`<operation>` has no example of code `<code>`: add it to the examples in its operation's file" | planned: S04 |
-| R-PAGE-4 | An answer is one tagged value (ok, failed, and for acts unsettled or waiting), and no screen catches an operation's rejection. | page-joint.md 4 | type; lint | "the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned: S04 |
-| R-PAGE-5 | A failure the page makes comes from the closed page list. | page-joint.md 4 | architecture test; ratchet | "`codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted: 40 files, pj-1 |
-| R-PAGE-6 | A failure's sentence comes from its code and details through one table. | page-joint.md 5 | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S04 |
-| R-PAGE-7 | A screen treats a failure by its failure class, through `treatmentOf`. | page-joint.md 5 | lint | "the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned: S04 |
-| R-PAGE-8 | Only the client repeats a call, and only as `retry` says. | page-joint.md 5 | architecture test; suite | "a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned: S04 |
-| R-PAGE-9 | A `Known` value is read through `whenKnown` or `KnownValue`, both arms given. | page-joint.md 6 | lint; type | "a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned: S08 |
-| R-PAGE-10 | `null` means "known, none", a whole reply is never `null`, and `undefined` never crosses. | page-joint.md 6 | generated-and-compared | the wire rule's message (validation-and-config.md 4) | planned: S04 |
-| R-PAGE-11 | The page computes no fact from facts. | page-joint.md 6 | ratchet; review, because no lint can tell arithmetic that formats from arithmetic that decides | "`signals/` gained a file: compute it in the fact owner and send the field" | ratcheted: 9 files, pj-6 |
-| R-PAGE-12 | A fact on screen is held by `useFact`, one copy per question. | page-joint.md 7 | architecture test | "`useEffect` in `<file>` calls `call(` for a query: use `useFact`, which also listens for the signal" | planned: S08 |
-| R-PAGE-13 | A signal says when to ask; the page never polls. | page-joint.md 7 | suite; ratchet | "a page timer asks for a fact: hold it with `useFact`; the signal says when" | ratcheted: 18 timers, R3 |
-| R-PAGE-14 | The page has one timer that asks and one ticker that draws; no threshold is crossed on the page. | page-joint.md 7 | lint; ratchet | "a screen keeps no timer: ask with `useFact`, word an age with `useNow`" | ratcheted: 27 files, pj-4 |
-| R-PAGE-15 | A value is drawn as current only while it is confirmed; it is named unconfirmed, then removed. | page-joint.md 7 | suite | "row `<n>` of the four conditions does not hold: `<what was still drawn>`" | planned: S08 |
-| R-PAGE-16 | A press sends one act with one request id, and the control's state is the request's. | page-joint.md 9 | suite | "two presses sent two calls: read `state` from `useAct`" | planned: S10 |
-| R-PAGE-17 | An offer and a card are drawn by `OfferCard` from the one offer shape. | page-joint.md 9 | suite | "`<act>`'s example offer does not render: an offer has one shape (acts.md 4)" | planned: S10 |
-| R-PAGE-18 | An act's result is drawn from the fact it changed. | page-joint.md 9 | type; suite | "the control went idle before the fact reached revision `<n>`: `useAct` waits for the receipt's revisions" | planned: S10 |
-| R-PAGE-19 | "Cannot tell" offers Check again with the same request id, never Try again. | page-joint.md 9 | type; suite | "the unsettled state offers a new request: use `checkAgain`" | planned: S10 |
-| R-PAGE-20 | After a reload the page asks what is pending and stores no request id. | page-joint.md 9 | architecture test | "`sessionStorage` is written in `<file>`: pending work is asked from Rust with `pending_for_window`" | planned: S10 |
-| R-PAGE-21 | First ask, none, unknown and failed each have one component. | page-joint.md 8 | ratchet; review, because "is a wait" cannot be told by a lint | "a screen draws its own wait: compose `FactView`" | planned: S08 |
-| R-PAGE-22 | A stream is consumed through the client, in order or from a new snapshot. | page-joint.md 10 | suite; lint | "`Channel` is imported outside the client: use `openStream`" | planned: S15 |
+This file's numbers (`pj-1` to `pj-11`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

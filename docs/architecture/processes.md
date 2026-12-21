@@ -62,7 +62,7 @@ login.
 
 ## 3. Actors in the app process
 
-A query never waits on an actor. Each fact owner publishes its present as an immutable value; a
+**R-PROC-1. A query never waits on an actor.** Each fact owner publishes its present as an immutable value; a
 query reads the last one published. So a busy, restarting or failed owner still answers at once, and
 when it has failed its present says *unknown* (a query never blocks).
 
@@ -84,10 +84,10 @@ read by links ([events.md](events.md) 6). It has no inbox to fill and nothing to
 ### 3.1 The restart guard
 
 - It starts every actor and watches each one's task. A panic or an early return is a failure.
-- A failed actor is started again, at most Q11 times in Q11's window. Past that it is **failed for
-  good**: its topics stay unknown, Settings names the actor and its last error code, and one press
+- **R-PROC-2. A failed actor is started again at most Q11 times in Q11's window; past that it is
+  failed for good.** Its topics stay unknown, Settings names the actor and its last error code, and one press
   starts it again. A guard that restarts without limit hides a defect and burns a core.
-- **Restart means "read again"**, never "continue from where it was". This holds because of one rule
+- **R-PROC-3. Restart means "read again", never "continue from where it was".** This holds because of one rule
   on actors, checked by the inventory test of I11: an actor keeps no state it cannot rebuild from a
   source or a file. Two actors have state a restart cannot rebuild, and each has its own answer: a
   conversation ends as failed; a supervisor is rebuilt from the plan and the ledger.
@@ -131,7 +131,7 @@ Two mechanisms make that rule true:
   token only, never of its caller. The caller waits for the result; if the caller is gone (a page
   reloaded, a supervisor restarted by the restart guard) the act still reaches its record step. A
   panic inside it is caught at that task's edge and recorded as `Unsettled`.
-- **A stop never waits in a queue.** Each conversation and each run has a cancel handle beside its
+- **R-PROC-4. A stop never waits in a queue.** Each conversation and each run has a cancel handle beside its
   inbox. Cancel and End go in a fixed order: set the handle, write the synced log line, signal
   by process key. They do not pass through the inbox or the agent's pipe, so a stuck agent, a full
   inbox or a busy actor cannot hold them. The handle only marks the turn as stopping; the signal is
@@ -204,14 +204,14 @@ answered with a code, and a hand-written committed frame for every message of ev
 | `end`: close the pipes, then end the agent by the rule of core spec 7.7 | `ended`: how many programs were ended and how many still run |
 | (terminal sessions) `resize`, `attach`, `detach` | (terminal sessions) bytes with their position |
 
-**One frame acknowledges and checkpoints.** The checkpoint names `upto`, the last line it folds,
+**R-PROC-5. One frame acknowledges and checkpoints.** The checkpoint names `upto`, the last line it folds,
 and is the only acknowledgement. An engine that restarts takes the stored checkpoint and skips any
 redelivered line at or below `upto`, so a death at any moment neither repeats nor loses a line. Two
 separate frames, an acknowledgement and a checkpoint, were measured and fail at the moment between
 them: folding every redelivered line duplicates some, and acknowledging first loses some. The one
 frame was exact under every kill ([detail/joints.md](detail/joints.md), J10).
 
-**Flow.** The keeper reads the agent's output only while its unacknowledged lines are under Q18. At
+**R-PROC-6. A keeper never drops a line.** The keeper reads the agent's output only while its unacknowledged lines are under Q18. At
 the cap it stops reading; the pipe fills and the agent waits. Nothing is dropped, so there is never
 a stretch of the conversation nobody saw. One whole line is always admitted, even if it is larger
 than the cap (N21).
@@ -226,7 +226,7 @@ development build keeps its install key in memory only, so its keepers end with 
    agent (the one file `local-first.md` already allows) is a cache of what the proving below found:
    it speeds the first paint and is rebuilt when missing.
 2. For each socket it connects and runs the proof. The keeper also gives the hash of the mandate it
-   holds, so empty app data cannot widen a kept turn: with the mandate gone, the turn is interrupted. **A keeper is alive when the proof succeeds, never because a file is there** (core spec
+   holds, so empty app data cannot widen a kept turn: with the mandate gone, the turn is interrupted. **R-PROC-7. A keeper is alive when the proof succeeds, never because a file is there** (core spec
    7.9).
 3. The greeting gives the agent's state. The process on the other end of the socket is read from the
    transport (M5) and must be the process the greeting names.
@@ -235,9 +235,9 @@ development build keeps its install key in memory only, so its keepers end with 
    without Atlas" and offers End. This End is an ordinary Process act: its target is verified by
    process key as any other.
 
-A process id read from a file is used only to *ask* whether that process still exists. A signal is
-sent only to a process named by the kernel: the peer of a proven socket, or the holder of the
-keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
+**R-PROC-8. A process id read from a file is used only to ask whether that process still exists;
+a signal is sent only to a process named by the kernel**: the peer of a proven socket, or the
+holder of the keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
 
 ### 6.5 Rebuilding a conversation after the app restarts
 
@@ -262,10 +262,10 @@ keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
 ```
 
 - The checkpoint also holds a hash of the mandate the turn began with; the mandate itself is in the
-  line per live hosted agent. The rebuilt actor judges redelivered requests under that mandate,
-  never under today's settings. A missing mandate, or a hash that does not match, ends the turn as
+  line per live hosted agent. **R-PROC-9. The rebuilt actor judges redelivered requests under that
+  mandate, never under today's settings.** A missing mandate, or a hash that does not match, ends the turn as
   interrupted.
-- The engine writes the checkpoint **before** it writes a prompt, so a crash between the two leaves
+- **R-PROC-10. The engine writes the checkpoint before it writes a prompt.** A crash between the two leaves
   a prompt Atlas cannot vouch for. That send is `Unsettled` until the agent says anything for it or
   the person cancels; it is never sent again by itself.
 - The engine holds back its acknowledgement of the open turn's lines while they are under half of
@@ -289,7 +289,7 @@ keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
 
 ### 6.6 Life, upgrade and the app that never returns
 
-- **Start.** Only inside a start act, after its log line. A keeper that fails to start fails that
+- **R-PROC-11. A keeper starts only inside a start act, after its log line.** A keeper that fails to start fails that
   act; nothing retries.
 - **The app is away.** The keeper holds. It ends nothing, starts nothing and answers nobody. An
   agent with no judge can only wait, and the cap makes that literal.
@@ -298,7 +298,7 @@ keeper's lock file (core spec 7.9, "End all agents", kept per keeper).
   anyway; the next start then finds no keeper and takes step 4 of 6.4.
 - **The app never returns.** Keepers of living agents stay until logout, like any program the person
   started; the next start of Atlas lists every one. No keeper is ever unseen (core spec 7.9).
-- **Upgrade.** A keeper never upgrades and never hands its handles to another program. It runs the
+- **R-PROC-12. A keeper never upgrades and never hands its handles to another program.** It runs the
   code it was born with until its agent ends. The app reads every released wire number (the
   committed frames). At M9's pace of releases this is the property that matters: with no hand-over
   there is no hand-over defect.

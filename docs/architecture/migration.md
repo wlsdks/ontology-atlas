@@ -56,6 +56,9 @@ and its pull request names any that moved since.
    sentence the person sees there ([layers.md](layers.md), section 8; R-STATE-6).
 9. **It deletes what it replaces.** Each slice's "Deletes" row names the code that leaves in the
    same pull request; "nothing" is written when nothing does.
+10. **Today's description moves with the code.** A slice updates the sections of
+    `docs/ARCHITECTURE.md` that describe what it changed, in the same pull request, so that file
+    keeps saying what runs today.
 
 Sizes are estimates, not measured (assumption A9): S is days, M is one to two weeks, L is longer
 and is already split as far as it can ship.
@@ -165,7 +168,7 @@ make the common case cheap.
 
 | | **S04. The catalogue, the dispatcher in front of the handler list, and the first typed queries** |
 |---|---|
-| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's seven reads as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds the `topics!` list with its compile-fail test. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
+| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's seven reads as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds the `topics!` list with its compile-fail test. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
 | Owns | two new crates; `src-tauri/src/transports/page.rs`; `src/shared/contract/`; `src/shared/lib/work-status/tauri-work-status.ts` (its 29 hand types deleted) |
 | Keeps | every command name and its JSON, so no page call site and no browser fake changes |
 | Fails today | (0) the inventory test of R-PERS-1 fails on day one for each file [detail/persistence.md](detail/persistence.md) 2.1 lists and the walk finds, until its line is written; (1) the probe: three fall-through commands, one with a `Channel` argument, one with a raw-bytes reply, one that is not `async`, answer byte for byte as before through the composed handler; (2) the generator test compares the committed TypeScript with the Rust types, and a renamed Rust field fails it; today a renamed field compiles and the page gets an empty row; (3) `pnpm operation:new --dry-run` lists what Q24 allows |

@@ -118,7 +118,9 @@ a `Fresh`, from the owner's fresh read of the target. It answers happened, did n
 with a reason; the door turns that into the outcome and attaches the revision the fresh read
 carried, so no act can state a revision ([detail/errors.md](detail/errors.md), section 3.0, owns
 `Outcome`). A `settled` that reads elsewhere does not build ([detail/joints.md](detail/joints.md),
-J2 and J3).
+J2 and J3). `Revision` itself is a plain number, not sealed against the door: the door's own code
+could write one by hand. The door suite holds that half with a planted door that does, whose receipt
+names a revision no owner raised and fails.
 
 ## 4. The door, step by step
 

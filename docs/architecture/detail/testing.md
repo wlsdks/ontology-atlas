@@ -218,7 +218,7 @@ test of environment writes (`unsafe_confined.rs`), kept.
 
 | Id | Rule | Held by |
 |---|---|---|
-| **R-TEST-9** | A test's name is a sentence: the behaviour and its condition (conventions.md, R-NAME-14) | architecture test |
+| **R-TEST-9** | Withdrawn: stated by R-NAME-14 (conventions.md 1.2) | |
 | **R-TEST-10** | A test lives beside what it tests: `<name>_tests.rs` beside `<name>.rs`, included with `#[cfg(test)] mod`. A crate's `tests/` folder holds only what must see the crate from outside: `catalogue.rs` and the architecture tests | architecture test: "[R-TEST-10] `tests/ports.rs` tests one module from outside: move it beside the module". Today the app crate has four placements (102 `tests.rs`, 31 `*_tests.rs`, 50 in a folder, 74 inline); new files use the one, old ones move when touched |
 | **R-TEST-11** | A golden file is rewritten by one switch, `ATLAS_WRITE_GOLDENS=1`, and every golden test's failure names the exact command | architecture test over golden tests: "[R-TEST-11] this golden's failure does not name its rewrite command". Today 21 different switches; they are folded in as each generator is touched |
 | **R-TEST-12** | A property test states its law in its name and commits the seeds of past failures | review; the regressions file is committed by the library |
@@ -259,7 +259,7 @@ adds the first four, tried on paper in a compile-only sketch outside the reposit
 reaches for another class's port, a proof kept after the call, a proof built outside the door, and
 a query that tries to cause an effect each fail to compile, with rustc's `E0609`, `E0521` and
 `E0451`.
-*Held by.* The rulebook's own test (conventions.md, R-CHECK-1 and R-CHECK-3).
+*Held by.* The rulebook's own test (conventions.md, R-CHECK-1).
 
 ---
 
@@ -270,44 +270,12 @@ Unchanged, and stated so nobody re-derives them: checks run by what changed
 is not investigated inline (at most 10 entries, 14 days), and browser specs run nightly and at
 release. One addition:
 
-**R-TEST-15. A new crate's tests finish within the budget for a first green check (Q37), measured
-in the slice that creates it.** A suite that cannot is split by layer, never skipped.
+**R-TEST-15. Withdrawn: the time to a first green check is evidence written into a slice's walk,
+not a gate (quality-and-budgets.md 6).** A suite too slow for its layer is split by layer, never
+skipped.
 
 ---
 
-## 10. Rules of this file, in the rulebook's form
+## 10. Numbers
 
-| Id | Rule in one sentence | Mechanism | State | Binds |
-|---|---|---|---|---|
-| R-TEST-1 | A part is tested in the style of its layer | lint files per kind; ratchet R15 | planned, S04, S05 | new |
-| R-TEST-2 | A joint has one suite, fed to both sides from one committed file | the joint map's test | enforced for package contracts (24 case tables); planned for the rest, S04 to S19 | new |
-| R-TEST-3 | Each operation commits examples; the page has one typed fake | generator test; ratchet R15 | planned, S04 | new, then each moved family |
-| R-TEST-4 | A port has one fake, `Scripted<Port>`, beside the port | architecture test | planned, S05 | new |
-| R-TEST-5 | A fake and the real thing pass one table of cases | suite | planned, S05 | new |
-| R-TEST-6 | No test reads a real clock or sleeps | service lint file; count ts-1 | planned, S05; ratcheted from 68 | new, then touched |
-| R-TEST-7 | No real agent program; a real program only in its port's crate | family lint file (enforced outside tests); count ts-2 | ratcheted from 167 | new, then touched |
-| R-TEST-8 | A test shares nothing | `unsafe_confined.rs` | enforced | all |
-| R-TEST-9 | A test's name is a sentence | architecture test | planned, S04; 1 offender | all |
-| R-TEST-10 | A test lives beside what it tests | architecture test | planned, S04 | new, then touched |
-| R-TEST-11 | One switch rewrites goldens, and the failure names the command | architecture test | planned, S04; ratcheted from 21 switches | new, then touched |
-| R-TEST-12 | A property test names its law | review: a tool cannot judge a law's name | planned | new |
-| R-TEST-13 | A slice adds its named tests | the scaffold writes the stubs; review of the pull request | planned, S04 | new |
-| R-TEST-14 | A check is proven by a planted failure, a green tree and an idle guard | the rulebook's test | enforced as a method; planned as a test, S04 | new |
-| R-TEST-15 | A new crate's tests meet the first-green budget | measured per slice | planned, S04 | new |
-
-## 11. Numbers this file needs
-
-Provisional ids; the integrator assigns final ones.
-
-| Id | What | Value | Source |
-|---|---|---|---|
-| ts-1 | sleeps in Rust tests | 68 in 42 files today; only falls | MEASURED |
-| ts-2 | places in Rust tests that start a real program | 167 in 89 files today (81 run `git`); only falls | MEASURED |
-| ts-3 | fakes of a port not named `Scripted…` | counted when the first port lands; no new one | not yet counted: today's traits are not yet ports |
-| ts-4 | switches that rewrite a golden | 21 today; to 1 | MEASURED |
-| ts-5 | compile-fail cases | 0 today; 4 with the act door | MEASURED; the sketch |
-| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; only falls (R15, N27 hold the same) | MEASURED |
-| ts-7 | joints with no suite | 3 named by the review; to 0 | the review of this package |
-
-**Not settled here.** Which library runs compile-fail cases was not chosen: none is in the lock
-file today, so adding one is a new dependency and needs its reason in the pull request.
+This file's numbers (`ts-1` to `ts-7`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.

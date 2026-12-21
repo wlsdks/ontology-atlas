@@ -18,7 +18,7 @@ a count or a size on a fixture and names the slice that must first meet it. Slic
 
 ## 1. Measured on 2026-12-21
 
-One Mac, 18 cores, 64 GB, while other builds ran on it, so times are upper readings. The two probe
+One Mac, 18 cores, 48 GB, while other builds ran on it, so times are upper readings. The two probe
 programs are C, about 30 lines each, kept with this package's working files; they call only the
 kernel and change nothing.
 
@@ -273,3 +273,151 @@ written and moves here unchanged when the package lands. This package changes th
 | Reliability: a page reload | a conversation survives it, from S15 (today it is lost) |
 | Reliability: an update, a crash | an attempt of a run resumes from files, from S19; hosted agents themselves survive both, from S21 (core spec: after two betas, terminals only) |
 | Energy | reads follow leases; the bot adds a second kind of lease holder, by record D3 |
+
+## 8. The detail files' own numbers
+
+Each detail file names the counts and limits only it uses with a prefix of its own (`er-` errors, `pj-` the page joint, `ps-` persistence, `ct-` the crash table, `lc-` lifecycle, `ob-` observability, `vc-` validation and settings, `ts-` testing, `cv-` conventions). They are kept here so that every number of the package has one home.
+
+### 8.1 [detail/errors.md](detail/errors.md)
+
+| Provisional id | What | Value today or proposed | Kind |
+|---|---|---|---|
+| er-1 | `Result<_, String>` signatures in the app crate | 507 (lower bound) | ratchet, to 0 |
+| er-2 | `.expect(` outside tests: app crate, tool server, other crates | 27, 11, 83 | ratchet, to 0 |
+| er-3 | `let _ =` outside tests in the app crate | 199 | ratchet, to 0 |
+| er-4 | string literals returned as an error that are English sentences | 110 | ratchet, to 0 |
+| er-5 | repeats of a `not-now` query or fetch by the page's link helper | at most 3 (*proposed*) | budget |
+| er-6 | `afterMs` when no detail gives a number | 1,000 ms (*proposed*) | budget |
+| er-7 | outside text | at most 512 bytes, one line (*proposed*) | budget |
+| er-8 | a `Label` | at most 120 characters (*proposed*) | budget |
+| er-9 | signatures in the page's table that guesses a code from OS text | 4 lists (`failure-code.ts:31-53`) | ratchet, to 0 |
+| er-10 | places that catch a panic in a service crate | 4 named edges | count held by an architecture test |
+
+### 8.2 [detail/page-joint.md](detail/page-joint.md)
+
+Their home is [quality-and-budgets.md](quality-and-budgets.md), section 8.
+
+| Id | Kind | What | Today | Target | Counted by |
+|---|---|---|---|---|---|
+| pj-1 | count, ratchet | page files, tests excluded, that name a helper turning a failure into text: `codedFailure` 40, `failureCodeOf` 33, `useFailureSentence` 24, `useNativeErrorLookup` 10, `parseNativeError` 8, `toErrorMessage` 5, `nativeErrorMessage` 5 | as listed | one road: `useFailureSentence` and `FailureLine` | `grep -rl` under `src` |
+| pj-2 | count | sentences in the `failures` catalogue | 122 (VERIFIED at `abd83933b4`) | one per failure code | keys of `messages/en.json` |
+| pj-3 | count | lines typed `number \| null` in `tauri-work-status.ts` (357 lines) | 23 | the file is gone | `grep -c` |
+| pj-4 | ratchet | page files that read the window's visibility | 27 | 1 | `grep -rl` for `visibilitychange`, `document.visibilityState` |
+| pj-5 | ratchet | `invoke` call sites outside the client | 270 in 69 files (N5) | shell bridges only | N5's count |
+| pj-6 | ratchet | page modules that compute a fact from facts | 9 files in `signals/` | 0 | file count |
+| pj-7 | budget | give-up bound: a held fact with no answered ask | 10 s for search (`SEARCH_GIVE_UP_MS`) | 10 s for every fact | the client's test |
+| pj-8 | budget | repeats of one call by the client on `not-now` | none | at most 5, and never past pj-7 (*proposed*) | the client's test |
+| pj-9 | budget | hand-written lines of the client, tests excluded | 0 | at most 800 (*proposed*) | line count in the slice |
+| pj-10 | budget | naming bound: `unconfirmed` or first ask before the screen says so | 400 ms for search (`SEARCH_WAIT_NAMED_AFTER_MS`) | 400 ms for every fact | the client's test |
+| pj-11 | ratchet | imports of the generic spinner outside `fact-state/` | not counted | falls | counted when its slice starts |
+
+**What this file needs from the package's files**, each written there in the fix round:
+
+| Of | What | Why |
+|---|---|---|
+| [acts.md](acts.md), section 4 | a done act's receipt carries the `(topic, revision)` pairs at which its owner showed the effect | R-PAGE-18 |
+| [facts.md](facts.md) | a query `pending_for_window`: the receipts not yet read and the cards open for this window | R-PAGE-20 |
+| [events.md](events.md), section 6 | the signal stream's first frame carries a stream id | R-PAGE-13 |
+| [ai-extension.md](ai-extension.md), section 3 | the generated file list gains `<domain>.examples.ts` and `reply.ts` | R-PAGE-2, R-PAGE-3 |
+
+**Not proven.** That a selector lint can catch every read of a `Known` (R-PAGE-9): ASSUMED until
+the first fact sheet moves; plan B is an opaque branded type whose only reader is `whenKnown`.
+That `ts-rs` writes rule-conforming unions for every wire type without an override: ASSUMED; the
+examples (R-PAGE-3) are what catches a miss. That a header reaches a command that falls through
+to the old handler list: part of the probe of assumption A2.
+
+### 8.3 [detail/persistence.md](detail/persistence.md)
+
+| Provisional id | What | Value today or proposed | Kind |
+|---|---|---|---|
+| ps-1 | plain `fs::write(` outside tests: app crate, other crates | 8, 12 (lower bounds) | ratchet, to 0 in service crates |
+| ps-2 | `from_utf8_lossy` outside tests: app crate, other crates | 28, 60 (lower bounds) | ratchet; allowed only in the process port |
+| ps-3 | one appended line | at most 4 KiB (*proposed*) | budget |
+| ps-4 | wait for an append lock | at most 2 s (*proposed*) | budget |
+| ps-5 | cost of one act's "will do" line with a full flush | 4.0 ms median, 7.1 ms at the 95th percentile, measured here; budget 15 ms at the 95th percentile (*proposed*) | measured, budget |
+| ps-6 | cost of an append with no flush | 0.003 ms at the median, measured here | measured |
+| ps-7 | scratch files made by hand under the system's temporary folder | 4 sites | ratchet, to 0 |
+
+### 8.4 [detail/crash-table.md](detail/crash-table.md)
+
+| Provisional id | What | Value | Kind |
+|---|---|---|---|
+| ct-1 | one flushed write with Rust's `sync_all` on this Mac | 4.1 ms median, 7.9 ms at the 95th percentile, 14.8 ms at most (200 appends); `sync_data` the same | measured |
+| ct-2 | unacknowledged receipts a run may hold | Q20's width plus one | bound |
+| ct-3 | T21's new assertion | after a crash at each step the same id is asked about; the effect port reads at most one | test |
+| ct-4 | I15's new case | a ledger with its failed-attempt lines removed still refuses the attempt past Q20 | test |
+
+### 8.5 [detail/lifecycle.md](detail/lifecycle.md)
+
+| Provisional id | What | Value today or proposed | Kind |
+|---|---|---|---|
+| lc-1 | `Command::new` outside the process port: app crate, other crates | 30, 3 (lower bounds; N11 counts 50 with tests) | ratchet, to 0 |
+| lc-2 | time for Atlas's helper programs to be gone at shutdown | 1 s (*proposed*) | budget |
+| lc-3 | wait between TERM and KILL for Atlas's own program with an effect | 2 s (*proposed*, equal to Q22) | budget |
+| lc-4 | Windows: a job object per started program in place of `taskkill /T /F` | not built | planned |
+| lc-5 | unbounded `.output()` and `wait_with_output()` in the app crate | 13 (lower bound) | ratchet, to 0 |
+| lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | planned: S03 |
+
+### 8.6 [detail/observability.md](detail/observability.md)
+
+| Provisional id | What | Value today or proposed | Kind |
+|---|---|---|---|
+| ob-1 | the app log's size per file | 5 MiB (today, `lib.rs:111`) | budget |
+| ob-2 | old app log files kept | 3 (*proposed*; today 1) | budget |
+| ob-3 | the window in which a repeated log line is counted | 10 s (*proposed*) | budget |
+| ob-4 | free-text log calls in the app crate | 79 (15 error, 37 warn, 26 info, 1 debug) | ratchet, to 0 |
+| ob-5 | lines an idle app writes in 60 s | 0 | budget, test |
+| ob-6 | a keeper's counts file | 4 KiB, replaced (*proposed*) | budget |
+
+### 8.7 [detail/validation-and-config.md](detail/validation-and-config.md)
+
+Provisional ids; the integrator assigns final ones.
+
+| Id | What | Value | Source |
+|---|---|---|---|
+| vc-1 | one page call's input | 1 MiB unless the operation names its own | *proposed*; none today |
+| vc-2 | one turn-socket line | 8 MiB | today's RPC readers, `vault_agent_tools.rs:50` |
+| vc-3 | one keeper frame | the agent line's ceiling plus a header | *proposed*; only with a keeper |
+| vc-4 | a `Name` | 200 characters | today, two places |
+| vc-5 | a search text | 4,096 bytes | today |
+| vc-6 | a `RelativePath` | 1,024 bytes | today's lower value |
+| vc-7 | untagged wire enums | 31 today; only falls | MEASURED |
+| vc-8 | `skip_serializing_if` on a wire field | 300 today; only falls | MEASURED |
+| vc-9 | hand overrides of a generated type | 28 today; only falls | MEASURED |
+| vc-10 | `flatten` in a wire type | 50 today; only falls | MEASURED |
+| vc-11 | inputs clamped or cut short | 3 places today; to 0 | VERIFIED |
+| vc-12 | page keys not on the list | about 29 of 55 today; to 0 | MEASURED |
+
+**Not settled here.** Whether `Text<N>` is a const-generic type or one newtype per limit is a
+choice for the slice that writes `atlas-contract`: the generator must be able to read the limit,
+and that was not tried.
+
+### 8.8 [detail/testing.md](detail/testing.md)
+
+Provisional ids; the integrator assigns final ones.
+
+| Id | What | Value | Source |
+|---|---|---|---|
+| ts-1 | sleeps in Rust tests | 68 in 42 files today; only falls | MEASURED |
+| ts-2 | places in Rust tests that start a real program | 167 in 89 files today (81 run `git`); only falls | MEASURED |
+| ts-3 | fakes of a port not named `Scripted…` | counted when the first port lands; no new one | not yet counted: today's traits are not yet ports |
+| ts-4 | switches that rewrite a golden | 21 today; to 1 | MEASURED |
+| ts-5 | compile-fail cases | 0 today; 4 with the act door | MEASURED; the sketch |
+| ts-6 | page test files that fake Rust by hand | 71 unit files and 30 browser files today; only falls (R15, N27 hold the same) | MEASURED |
+| ts-7 | joints with no suite | 3 named by the review; to 0 | the review of this package |
+
+**Not settled here.** Which library runs compile-fail cases was not chosen: none is in the lock
+file today, so adding one is a new dependency and needs its reason in the pull request.
+
+### 8.9 [detail/conventions.md](detail/conventions.md)
+
+Provisional ids; the integrator assigns final ones in `quality-and-budgets.md`.
+
+| Id | What | Value | Source |
+|---|---|---|---|
+| cv-1 | `mod.rs` files | 65 today; only falls | MEASURED |
+| cv-3 | `#[allow]` attributes | 86 today (11 in the app crate, 75 in the crates), 16 with a reason; only falls | MEASURED |
+| cv-4 | migration switches at once | at most 3 | *proposed* |
+| cv-5 | event names sent to the page | 7 today; only falls (N20 holds the same count) | MEASURED |
+| cv-6 | files named for a kind; types named for a pattern; tests named `test_` | 1; 1; 1 today; each to 0 | MEASURED |
+| cv-7 | Cargo features | 6 in 5 crates, all for tests or generators; the list is closed | MEASURED |
