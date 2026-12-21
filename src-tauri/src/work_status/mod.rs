@@ -200,10 +200,11 @@ pub fn work_status_set_steps_read(on: bool) {
 
 /// A command reduced by the one rule the session files' steps use: the lead-in dropped, whole
 /// arguments, secret-named values masked, at most 160 characters shown and 4,096 kept, its kind
-/// when certain, and the target of an explicit `git push`. Pure: nothing is run or kept.
-#[tauri::command]
+/// when certain, and the target of an explicit `git push`. Pure: nothing is run or kept; off the
+/// main thread, since a command may be 256 KiB.
+#[tauri::command(async)]
 pub fn work_status_command_line(command: String) -> command_line::CommandLineRead {
-    command_line::read_command(&command, None)
+    crate::blocking::in_place(|| command_line::read_command(&command, None))
 }
 
 /// The person switched session names on or off. Off holds in Rust: the list is read without
