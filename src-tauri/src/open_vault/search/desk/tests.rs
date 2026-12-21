@@ -300,7 +300,7 @@ fn a_folder_without_a_grant_is_refused() {
         .to_string();
     assert_eq!(
         answered(&vaults, &desks, &missing, &Mutex::new(Vec::new())),
-        Err(OpenVaultError::ReadFailed)
+        Err(OpenVaultError::VaultRootNotGranted)
     );
 }
 

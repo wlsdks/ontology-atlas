@@ -479,7 +479,7 @@ mod tests {
 
     fn shell(script: &str) -> Command {
         let mut command = Command::new("/bin/sh");
-        command
+        crate::child_process::no_console::hide_console(&mut command)
             .arg("-c")
             .arg(script)
             .stdin(std::process::Stdio::null())
