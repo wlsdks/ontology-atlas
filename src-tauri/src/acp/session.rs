@@ -36,6 +36,9 @@ use tauri::{AppHandle, Manager, State};
 /// (`CALL_TIMEOUT_MS` in `acp-client.ts`), so its "not responding" message stays true.
 const SEND_DEADLINE: Duration = Duration::from_secs(45);
 
+/// The page that asked for the session reloaded or closed while it started.
+const PAGE_GONE: &str = "page-gone";
+
 /// A counter, not the pid, which the OS reuses.
 static ACP_SESSION_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -72,6 +75,8 @@ pub(crate) fn acp_start(
     on_event: AcpStream,
 ) -> Result<String, String> {
     crate::blocking::in_place(|| {
+        // Read before the slow work below, so a reload during it is seen at registration.
+        let page = sessions.page_of(webview.label());
         let (root, fix) = match fix_id {
             None => {
                 let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
@@ -211,14 +216,22 @@ pub(crate) fn acp_start(
         // Register before the exit thread starts, or a child that dies at once is removed
         // first and its reused pid could be killed at shutdown; and before the stdout pump, so
         // the agent's first request is noted.
-        let window = webview.label().to_string();
-        if let Err(err) =
-            sessions.insert_with_fix(session_id.clone(), key, window, root, fix, stdin)
-        {
-            // Unregistered, nothing would ever end it.
-            let _ = acp::session::agent_process::terminate_tree(key);
-            let _ = child.wait();
-            return Err(err);
+        match sessions.insert_with_fix(session_id.clone(), key, page, root, fix, stdin) {
+            Ok(registry::Registered::ForPage) => {}
+            // The page that asked is gone and the session has no turn, so nothing needs it.
+            Ok(registry::Registered::Orphaned) => {
+                let ending = ending::Ending::one(&session_id, key);
+                let ended = sessions.end_each(ending, acp::session::agent_process::terminate_tree);
+                let _ = child.wait();
+                ended?;
+                return Err(PAGE_GONE.to_string());
+            }
+            Err(err) => {
+                // Unregistered, nothing would ever end it.
+                let _ = acp::session::agent_process::terminate_tree(key);
+                let _ = child.wait();
+                return Err(err);
+            }
         }
 
         // The first stderr lines go to the exit log; silence is itself the clue.

@@ -80,7 +80,8 @@ impl AcpSessions {
         // sessions, exit cleanup or the shutdown drain.
         let lines = {
             let map = self.map()?;
-            map.get(session_id)
+            map.sessions
+                .get(session_id)
                 .ok_or("session-not-found")?
                 .lines
                 .clone()

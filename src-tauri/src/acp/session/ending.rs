@@ -84,6 +84,7 @@ impl AcpSessions {
     fn mark_fix_ended(&self, fix_id: &str) -> Result<Ending, String> {
         Ok(Ending(
             self.map()?
+                .sessions
                 .iter()
                 .filter_map(|(id, handle)| {
                     let fix = handle.fix.as_ref().filter(|fix| fix.fix_id == fix_id)?;
@@ -99,8 +100,11 @@ impl AcpSessions {
     /// since no page reattaches to it. One still working on a prompt is ended when it next asks
     /// (`agent_said`), and so is one whose end here fails.
     pub(super) fn orphan_window(&self, window: &str, gone: PageGone) -> Result<Ending, String> {
+        let mut registry = self.map()?;
+        registry.page_gone(window);
         Ok(Ending(
-            self.map()?
+            registry
+                .sessions
                 .iter()
                 .filter(|(_, handle)| handle.window == window)
                 .filter_map(|(id, handle)| {
@@ -138,14 +142,23 @@ impl AcpSessions {
     /// Removes the session if it is still the process that stopped.
     fn forget_stopped(&self, session_id: &str, key: ProcessKey) -> Result<(), String> {
         let mut map = self.map()?;
-        if map.get(session_id).is_some_and(|handle| handle.key == key) {
-            map.remove(session_id);
+        if map
+            .sessions
+            .get(session_id)
+            .is_some_and(|handle| handle.key == key)
+        {
+            map.sessions.remove(session_id);
         }
         Ok(())
     }
 
     pub(super) fn drain_keys(&self) -> Result<Vec<ProcessKey>, String> {
-        Ok(self.map()?.drain().map(|(_, handle)| handle.key).collect())
+        Ok(self
+            .map()?
+            .sessions
+            .drain()
+            .map(|(_, handle)| handle.key)
+            .collect())
     }
 }
 

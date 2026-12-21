@@ -57,6 +57,7 @@ fn a_logged_line_is_trimmed_and_capped() {
 
 use super::ending::PageGone;
 use super::permission_verdict::connected_code_folder;
+use super::registry::{Registered, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use std::io::Write;
@@ -344,7 +345,7 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
             .insert_with_fix(
                 id.to_string(),
                 ProcessKey::fixture(pid),
-                "main".to_string(),
+                sessions.page_of("main"),
                 fix.worktree.clone(),
                 Some(fix.session()),
                 ControlledWriter::recording(),
@@ -379,7 +380,7 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
             .insert_with_fix(
                 id.to_string(),
                 ProcessKey::fixture(pid),
-                window.to_string(),
+                sessions.page_of(window),
                 PathBuf::from("/vault"),
                 None,
                 ControlledWriter::recording(),
@@ -550,6 +551,84 @@ fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
     assert!(!sessions.contains("working"));
 }
 
+/// An orphan kept for its turn is ended once the agent answers its last prompt: no page will
+/// send it another. One with a second prompt still in flight runs on.
+#[test]
+fn an_orphan_is_ended_when_the_agent_answers_its_last_prompt() {
+    let sessions = sessions_in_windows(&[("one-turn", 87, "main"), ("two-turns", 88, "main")]);
+    let ended = Mutex::new(Vec::new());
+    let record = |key: ProcessKey| {
+        ended.lock().unwrap().push(key.pid());
+        Ok(())
+    };
+    for (session, id) in [("one-turn", "1"), ("two-turns", "1"), ("two-turns", "2")] {
+        let prompt = request(id, "session/prompt");
+        assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
+    }
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert_eq!(sessions.end_each(ending, record), Ok(()));
+    assert_eq!(ended_pids(&ended), Vec::<u32>::new());
+
+    sessions
+        .agent_said("one-turn", &response("1"), record)
+        .unwrap();
+    sessions
+        .agent_said("two-turns", &response("1"), record)
+        .unwrap();
+    assert_eq!(ended_pids(&ended), vec![87]);
+    assert!(
+        sessions.contains("two-turns"),
+        "an orphan still mid-turn was ended"
+    );
+    sessions
+        .agent_said("two-turns", &response("2"), record)
+        .unwrap();
+    assert_eq!(ended_pids(&ended), vec![87, 88]);
+}
+
+/// A start the old page asked for that registers after its window reloaded belongs to no page:
+/// it is registered orphaned. A start the new page asks for is its own.
+#[test]
+fn a_start_that_raced_a_reload_is_registered_orphaned() {
+    let sessions = AcpSessions::default();
+    let old_page = sessions.page_of("main");
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));
+    let register = |id: &str, pid: u32, page: WindowPage| {
+        sessions
+            .insert_with_fix(
+                id.to_string(),
+                ProcessKey::fixture(pid),
+                page,
+                PathBuf::from("/vault"),
+                None,
+                ControlledWriter::recording(),
+            )
+            .unwrap()
+    };
+    assert_eq!(register("late", 89, old_page), Registered::Orphaned);
+    assert_eq!(
+        register("fresh", 90, sessions.page_of("main")),
+        Registered::ForPage
+    );
+
+    let ended = Mutex::new(Vec::new());
+    let record = |key: ProcessKey| {
+        ended.lock().unwrap().push(key.pid());
+        Ok(())
+    };
+    for session in ["late", "fresh"] {
+        sessions
+            .agent_said(session, &request("0", "session/request_permission"), record)
+            .unwrap();
+    }
+    assert_eq!(
+        ended_pids(&ended),
+        vec![89],
+        "the new page's agent was ended"
+    );
+}
+
 /// The real stdout reader records an agent's request before it hands the line to the page, so
 /// an answer can never arrive ahead of its record.
 #[test]
@@ -685,7 +764,7 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
         .insert_with_fix(
             "fix-session".to_string(),
             ProcessKey::fixture(34),
-            "main".to_string(),
+            sessions.page_of("main"),
             fix.worktree.clone(),
             Some(fix.session()),
             ControlledWriter::recording(),

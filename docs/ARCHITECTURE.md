@@ -876,8 +876,11 @@ the agent answers that id. When a window's page starts loading,
 window's sessions, a fix's included, orphaned on the loading thread, then ends
 by process key, off that thread, each one with an unanswered request or no
 prompt in flight. An orphaned agent still mid-prompt runs on until it next
-asks, and that request ends it; otherwise the quit ends it. A closed window
-has no page to return, so every session it started ends, waiting or working.
+asks or answers its last prompt, and either ends it. Each window counts its
+page loads: `acp_start` reads the count when it begins, and a session whose
+page went while it started is registered orphaned and ended at once. A closed
+window has no page to return, so every session it started ends, waiting or
+working.
 Request ids compare as written: a number never matches a string.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps

@@ -3,7 +3,7 @@
 
 use super::AcpSessions;
 use super::ending::Ending;
-use super::registry::{Exchange, Holder};
+use super::registry::{Exchange, Holder, Turn};
 use crate::child_process::process_key::ProcessKey;
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -68,7 +68,8 @@ impl AcpSessions {
     }
 
     /// Notes a line the agent wrote, before the page can see it: a request is recorded, or ends an
-    /// orphaned session, since no screen will answer it; an answer to a prompt ends that turn.
+    /// orphaned session, since no screen will answer it; an answer to a prompt ends that turn, and
+    /// an orphan's last turn ends the orphan, since no page will prompt it again.
     pub(super) fn agent_said(
         &self,
         session_id: &str,
@@ -92,9 +93,22 @@ impl AcpSessions {
                     }
                 }
             }
-            Message::Response(id) => self
-                .with_exchange(session_id, |exchange| exchange.prompts.remove(&id))
-                .map(drop),
+            Message::Response(id) => {
+                let Some(handle) = self.handle(session_id)? else {
+                    return Ok(());
+                };
+                let no_turn_left = {
+                    let mut exchange = handle.exchange();
+                    exchange.prompts.remove(&id)
+                        && exchange.holder == Holder::Orphaned
+                        && exchange.turn() == Turn::Idle
+                };
+                if no_turn_left {
+                    self.end_each(Ending::one(session_id, handle.key), terminate)
+                } else {
+                    Ok(())
+                }
+            }
             Message::Other => Ok(()),
         }
     }
