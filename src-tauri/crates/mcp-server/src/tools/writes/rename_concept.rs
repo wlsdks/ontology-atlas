@@ -203,7 +203,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .unwrap_or_default(),
         &new_slug,
     ) {
-        return Err(ToolError::failed(issue));
+        return Err(ToolError::invalid(issue));
     }
     match &target {
         Some(target) => target_guard.check(
@@ -419,7 +419,7 @@ fn read_kind_change(arguments: &Arguments) -> Result<KindChange, ToolError> {
         Some(_) => return Err(ToolError::invalid("body must be a string.")),
     };
     if matches!(new_kind.as_str(), "capability" | "element") && !matches!(domain, Some(Some(_))) {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "domain is required when changing the kind to \"{new_kind}\"."
         )));
     }
@@ -450,7 +450,7 @@ impl NextBody {
         }
         let new_slug = call.new_slug.as_deref().unwrap_or(slug);
         if let Some(issue) = flat_slug_issue(&call.new_kind, new_slug) {
-            return Err(ToolError::failed(issue));
+            return Err(ToolError::invalid(issue));
         }
         if let Some(body) = &call.body {
             return Ok(Self::Sent(body.clone()));

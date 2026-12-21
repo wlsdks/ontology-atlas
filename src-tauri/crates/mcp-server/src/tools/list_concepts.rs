@@ -105,9 +105,8 @@ fn has_kind(document: &LoadedDocument, wanted: &str) -> bool {
 
 fn filter_refusal(error: FilterError) -> ToolError {
     match error {
-        // A filter that cannot be read is a failure of the tool's own language, as it always was
-        // answered; only a name the filter does not allow is an invalid argument.
-        FilterError::Unreadable(message) => ToolError::failed(message),
+        // A filter that cannot be read is the call's to fix, like a name the filter does not allow.
+        FilterError::Unreadable(message) => ToolError::invalid(message),
         // A filter too large to read safely names the argument, like any refused argument.
         FilterError::TooLarge(message) => ToolError::invalid(message),
         FilterError::NotAllowed {

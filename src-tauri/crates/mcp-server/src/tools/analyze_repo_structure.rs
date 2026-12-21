@@ -28,7 +28,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     let ignore = optional_text_list(arguments, "ignore", IGNORE_MAX_ITEMS)?.unwrap_or_default();
     let source_only = optional_boolean(arguments, "sourceOnly")?.unwrap_or(false);
     if source_only && arguments.get("sourceReads").is_none() {
-        return Err(ToolError::failed(
+        return Err(ToolError::invalid(
             "sourceOnly requires sourceReads with 1\u{2013}16 exact selectors.",
         ));
     }

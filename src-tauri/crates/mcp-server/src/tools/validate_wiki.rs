@@ -224,7 +224,7 @@ struct Named {
 }
 
 fn invalid_cursor() -> ToolError {
-    ToolError::failed(
+    ToolError::invalid(
         "validate_wiki: `afterPath` is a page path, copied from the last reply's `nextCall`.",
     )
 }
@@ -264,12 +264,12 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         Some(_) => return Err(invalid_cursor()),
     };
     if cursor.is_some() && offset.is_some() {
-        return Err(ToolError::failed(
+        return Err(ToolError::invalid(
             "validate_wiki: `afterPath` resumes where the last reply stopped and `offset` counts from the start; pass one or the other.",
         ));
     }
     if paths.is_some() && (offset.is_some() || limit.is_some() || cursor.is_some()) {
-        return Err(ToolError::failed(
+        return Err(ToolError::invalid(
             "validate_wiki: `offset`, `limit` and `afterPath` page the whole folder; with `paths` every named page is returned, so pass one or the other.",
         ));
     }

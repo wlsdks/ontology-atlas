@@ -466,7 +466,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .document(&slug)
         .filter(|document| document.frontmatter().text("kind") == Some("project"))
     else {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "{TOOL} requires a kind: project node; received \"{slug}\"."
         )));
     };

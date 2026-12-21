@@ -167,7 +167,7 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     }
     let kind = one_of(row.get("kind"), "kind", &CREATABLE_KINDS)?.to_string();
     if domains.is_some() && kind != "project" {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "domains lists a project's domains; a {kind} names its one parent domain in `domain`."
         )));
     }
@@ -274,7 +274,7 @@ fn add_one<'p>(
         ));
     }
     if let Some(issue) = flat_slug_issue(&node.kind, &node.slug) {
-        return Err(ToolError::failed(issue));
+        return Err(ToolError::invalid(issue));
     }
     check_node_identity(view.documents(), &node.slug, &fields)
         .map_err(|refusal| identity_refusal(&refusal))?;

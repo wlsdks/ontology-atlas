@@ -1126,7 +1126,7 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `guard_required` | The call replaces text and sent no guard | Read `current`, then send the call with `currentRevision` |
 | `vault_conflict` | The file is not the one that was read: a stale guard, or an edit while the call was reading or writing | Merge into the text on disk, then send the call again; a read is simply sent again |
 | `already_exists` | A slug, rename target or backup name is taken | Patch that node, or choose another name |
-| `invalid_arguments` | The call itself is wrong: a type, two identical slugs, a repeated row, `slug` beside `patches`, an ambiguous or unsafe slug | Fix the call |
+| `invalid_arguments` | The call itself is wrong: a type, two identical slugs, a repeated row, `slug` beside `patches`, an ambiguous or unsafe slug, a slug that nests a path under its kind's folder, two arguments that exclude each other, a project argument that names another kind, a `rootPath` that is no folder, a filter that cannot be read | Fix the call |
 | `too_large` | A title, `why` or body is over its cap, the body to replace is longer than a full read shows, or the unread frontmatter text a write takes out is longer than an answer carries | Shorten it, or split it into linked nodes; patch keys of the longer body; leave the unread text to the person |
 | `read_only` | The server runs with `OATLAS_READ_ONLY` | Stop; no write runs in this session |
 | `not_found` | No file has that slug | Look the slug up |
