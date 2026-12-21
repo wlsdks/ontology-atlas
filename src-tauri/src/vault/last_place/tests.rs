@@ -105,7 +105,10 @@ fn an_invalid_or_other_version_record_is_refused_and_reads_as_none() {
     assert!(store.read(root).is_none());
     let planted = json!({ "v": 1, "places": { key_of(root): { "v": 1, "savedAt": 1, "place": { "workbench": "edit" }, "cameras": {} } } });
     std::fs::write(&path, planted.to_string()).unwrap();
-    assert!(store.read(root).is_none(), "a key outside the place reads as no record");
+    assert!(
+        store.read(root).is_none(),
+        "a key outside the place reads as no record"
+    );
     std::fs::write(&path, b"{ not json").unwrap();
     assert!(store.read(root).is_none());
     // And a write over a damaged file starts it again.
