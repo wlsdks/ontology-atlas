@@ -18,8 +18,14 @@ describe('errorRepair', () => {
   it.each([
     ['rejected', 'openModels'],
     ['cloud-model', 'openModels'],
+    ['key-unreadable', 'openModels'],
+    ['model-invalid', 'openModels'],
+    ['model-unknown', 'openModels'],
     ['rate-limited', 'askAgain'],
     ['network-failed', 'askAgain'],
+    ['provider-error', 'askAgain'],
+    ['answer-unrecorded', 'askAgain'],
+    ['model-stopped', 'askAgain'],
   ] as const)('repairs %s by %s', (code, repair) => {
     expect(errorRepair(code)).toBe(repair);
   });

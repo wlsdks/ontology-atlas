@@ -12,12 +12,13 @@ use super::provider::AgentTool;
 pub(super) const WRITE_ENV: &str = "ATLAS_WRITE_AGENT_TURN_GOLDENS";
 const DEPARTURES: &str = "rust-departures.json";
 /// The golden files the departures may name.
-const GOLDEN_FILES: [&str; 5] = [
+const GOLDEN_FILES: [&str; 6] = [
     "bodies.json",
     "responses.json",
     "citations.json",
     "next-steps.json",
     "turns.json",
+    "compile-endings.json",
 ];
 
 pub(super) fn goldens_dir() -> PathBuf {

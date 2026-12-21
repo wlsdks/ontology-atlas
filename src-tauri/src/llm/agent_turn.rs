@@ -26,6 +26,8 @@ mod bindings_tests;
 #[cfg(test)]
 mod citation_tests;
 #[cfg(test)]
+mod endings_tests;
+#[cfg(test)]
 mod golden_tests;
 #[cfg(test)]
 mod next_step_tests;

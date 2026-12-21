@@ -2040,13 +2040,46 @@
         },
         {
           "seq": 30,
-          "kind": "notice",
-          "code": "round-cap",
-          "round": 1,
-          "cap": 6
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 120006,
+          "auditCount": 2
         },
         {
           "seq": 31,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "From what was read: each turn runs in Rust and reads the folder through the bundled server's tools [[capabilities/vault-conversation-agent]].",
+              "citations": [
+                "capabilities/vault-conversation-agent"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "capabilities/vault-conversation-agent",
+            "elements/llm-provider-adapter",
+            "elements/agent-tool-catalog",
+            "elements/agent-system-prompt",
+            "capabilities/mcp-tool-server",
+            "capabilities/wiki-pages",
+            "domains/agent-access",
+            "domains/meaning-layer",
+            "domains/code-evidence",
+            "domains/human-workbench"
+          ],
+          "nextStep": null
+        },
+        {
+          "seq": 32,
+          "kind": "notice",
+          "code": "round-cap",
+          "round": 2,
+          "cap": 6
+        },
+        {
+          "seq": 33,
           "kind": "done"
         }
       ]
@@ -2956,8 +2989,8 @@
         {
           "seq": 2,
           "kind": "error",
-          "code": "network-failed",
-          "detail": null
+          "code": "provider-error",
+          "detail": "HTTP 500: An internal error has occurred."
         }
       ]
     },

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::citation::extract_citations;
 use super::next_step::split_next_step;
-use super::notice::{error_code_for, failure_code};
+use super::notice::{answered_error, failure_code, send_failure_error, shown_message};
 use super::ordered_json::Json;
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, NoticeCode, ToolArgs,
@@ -29,7 +29,8 @@ pub(crate) const AGENT_ROUND_CAP: u32 = 6;
 pub(crate) const CONSTRUCTION_ROUND_CAP: u32 = 24;
 /// Tool calls one round may make; the rest are answered without running.
 pub(crate) const AGENT_TOOL_CALLS_PER_ROUND: usize = 16;
-/// Folder characters one turn may send before it stops reading.
+/// Folder characters after which a turn stops reading: once a round's reads pass it, the model
+/// is asked once more, with no tools, to answer from what it has read.
 pub(crate) const AGENT_TURN_VAULT_CHAR_CAP: usize = 40_000;
 
 /// One send of one body, with the scope its audit line declares.
@@ -46,13 +47,35 @@ pub(crate) struct Echo {
     pub body: String,
     /// The answer repeats the key, as written or inside a decoded string: none of it is read.
     pub key_echoed: bool,
+    /// The answer holds the key's first characters somewhere: no part of an error is shown.
+    pub mentions_key: bool,
 }
 
+/// Why a send brought back no answer the turn can read. Each failure names its cause where it
+/// happens; the turn's error code is chosen from it (`notice::send_failure_error`), never from
+/// a message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SendFailure {
     /// Stop dropped the request.
     Cancelled,
-    /// Nothing came back: `<code>: <detail>` as Rust's send words it.
+    /// Nothing was sent: the key store gave no key.
+    KeyUnreadable,
+    /// Nothing was sent: the model name is empty or holds characters its place does not allow.
+    ModelInvalid,
+    /// Nothing was sent: the model runs on the local runner's servers.
+    CloudModel,
+    /// Nothing was sent: the runner did not confirm that the model runs on this computer.
+    CloudModelUnconfirmed,
+    /// Nothing was sent: the audit line could not be written.
+    AuditBlocked,
+    /// Sent, and the host was never reached or the exchange broke off.
+    Unreachable,
+    /// Sent, and no answer came within the limit.
+    TimedOut,
+    /// The provider answered, and the audit line could not be finished: the leading code of why.
+    AnswerUnrecorded(String),
+    /// Any other failure, as its `<code>: <detail>`: a request the client refused to build, or an
+    /// answer over the size limit.
     Failed(String),
 }
 
@@ -222,11 +245,10 @@ fn send_round<O: Outbound, K: Sink>(
     let echo = match echo {
         Ok(echo) => echo,
         Err(_) if stop.is_requested() => return Err(RoundEnd::Cancelled),
-        Err(SendFailure::Cancelled) => return Err(RoundEnd::Cancelled),
-        Err(SendFailure::Failed(message)) => {
-            return Err(RoundEnd::Failed {
-                code: error_code_for(None, &message),
-                detail: None,
+        Err(failure) => {
+            return Err(match send_failure_error(&failure) {
+                Some((code, detail)) => RoundEnd::Failed { code, detail },
+                None => RoundEnd::Cancelled,
             });
         }
     };
@@ -238,10 +260,8 @@ fn send_round<O: Outbound, K: Sink>(
         return Err(RoundEnd::Cancelled);
     }
     if !(200..300).contains(&echo.status) {
-        return Err(RoundEnd::Failed {
-            code: error_code_for(Some(echo.status), &echo.body),
-            detail: None,
-        });
+        let (code, detail) = answered_error(echo.status, &echo.body, echo.mentions_key);
+        return Err(RoundEnd::Failed { code, detail });
     }
     if echo.key_echoed {
         return Err(RoundEnd::Failed {
@@ -261,6 +281,20 @@ fn send_round<O: Outbound, K: Sink>(
         }),
         _ => Ok(parsed),
     }
+}
+
+/// The error for an answer that stopped for a reason the turn does not know and has nothing to
+/// show: neither words nor a call. `None` for any other answer.
+fn stopped_with_nothing(parsed: &NormalizedResponse) -> Option<AgentTurnEventBody> {
+    let NormalizedStop::Other(reason) = &parsed.stop else {
+        return None;
+    };
+    (parsed.tool_calls.is_empty() && super::js_text::trim(&parsed.text).is_empty()).then(|| {
+        AgentTurnEventBody::Error {
+            code: TurnErrorCode::ModelStopped,
+            detail: reason.as_deref().and_then(shown_message),
+        }
+    })
 }
 
 /// Runs one turn to its terminal event: `done`, `cancelled` or `error`.
@@ -365,6 +399,22 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             }),
         }
 
+        // A reply cut at the output limit is shown as cut, and a call it holds never runs: its
+        // arguments may be cut too.
+        if parsed.stop == NormalizedStop::Length {
+            if !super::js_text::trim(&parsed.text).is_empty() {
+                events.emit(text_event(&parsed.text, &count));
+            }
+            events.emit(AgentTurnEventBody::Notice {
+                code: NoticeCode::OutputLimit,
+                round: totals.rounds,
+                cap: round_cap,
+            });
+            finish!(AgentTurnEventBody::Done);
+        }
+        if let Some(error) = stopped_with_nothing(&parsed) {
+            finish!(error);
+        }
         if parsed.tool_calls.is_empty() {
             events.emit(text_event(&parsed.text, &count));
             // A turn that never called a tool says so, as the cap does; a finish after tools does not.
@@ -435,17 +485,13 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
         if stop.is_requested() {
             finish!(AgentTurnEventBody::Cancelled);
         }
+        // Past the folder budget the turn reads no more, and answers from what it has read.
         if count.vault_chars() > AGENT_TURN_VAULT_CHAR_CAP {
-            events.emit(AgentTurnEventBody::Notice {
-                code: NoticeCode::RoundCap,
-                round: totals.rounds,
-                cap: round_cap,
-            });
-            finish!(AgentTurnEventBody::Done);
+            break;
         }
     }
 
-    // The cap is reached: ask once more, with no tools, for a wrap-up.
+    // A cap is reached: ask once more, with no tools, for a wrap-up.
     if !stop.is_requested() {
         let assembly = TurnAssembly {
             model: &model,
@@ -477,8 +523,18 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
                 })
             }
         }
+        if let Some(error) = stopped_with_nothing(&parsed) {
+            finish!(error);
+        }
         if !super::js_text::trim(&parsed.text).is_empty() {
             events.emit(text_event(&parsed.text, &count));
+        }
+        if parsed.stop == NormalizedStop::Length {
+            events.emit(AgentTurnEventBody::Notice {
+                code: NoticeCode::OutputLimit,
+                round: totals.rounds,
+                cap: round_cap,
+            });
         }
     }
     if stop.is_requested() {

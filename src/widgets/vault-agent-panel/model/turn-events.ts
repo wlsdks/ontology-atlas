@@ -9,15 +9,22 @@ import type { AgentTurnEvent, TurnErrorCode } from '@/shared/lib/llm-connection/
 export interface VaultAgentNotices {
   roundCap: string;
   noToolCall: (args: { round: number; cap: number }) => string;
+  outputLimit: string;
   aborted: string;
   networkFailed: string;
   timedOut: string;
   rateLimited: string;
   rejected: string;
+  providerError: string;
+  modelUnknown: string;
+  keyUnreadable: string;
+  modelInvalid: string;
   auditBlocked: string;
+  answerUnrecorded: string;
   cloudModel: string;
   cloudModelUnconfirmed: string;
   providerRefused: string;
+  modelStopped: string;
   failed: string;
 }
 
@@ -26,10 +33,16 @@ const ERROR_NOTICE: Record<TurnErrorCode, keyof Omit<VaultAgentNotices, 'noToolC
   'timed-out': 'timedOut',
   'rate-limited': 'rateLimited',
   rejected: 'rejected',
+  'provider-error': 'providerError',
+  'model-unknown': 'modelUnknown',
+  'key-unreadable': 'keyUnreadable',
+  'model-invalid': 'modelInvalid',
   'audit-blocked': 'auditBlocked',
+  'answer-unrecorded': 'answerUnrecorded',
   'cloud-model': 'cloudModel',
   'cloud-model-unconfirmed': 'cloudModelUnconfirmed',
   'provider-refused': 'providerRefused',
+  'model-stopped': 'modelStopped',
   failed: 'failed',
 };
 
@@ -77,9 +90,7 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
         : withEvent(landed);
     }
     case 'notice':
-      return withEvent(event.code === 'round-cap'
-        ? { kind: 'notice', code: 'round-cap', text: notices.roundCap }
-        : { kind: 'notice', code: 'no-tool-call', text: notices.noToolCall({ round: event.round, cap: event.cap }) });
+      return withEvent(runnerNotice(event, notices));
     case 'done':
       return { ...turn, status: 'done' };
     case 'cancelled':
@@ -90,6 +101,18 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
     }
     case 'writeHeld':
       return turn;
+  }
+}
+
+/** A quiet line the runner ends with, in the screen's words. */
+function runnerNotice(event: Extract<AgentTurnEvent, { kind: 'notice' }>, notices: VaultAgentNotices): AgentEvent {
+  switch (event.code) {
+    case 'round-cap':
+      return { kind: 'notice', code: 'round-cap', text: notices.roundCap };
+    case 'no-tool-call':
+      return { kind: 'notice', code: 'no-tool-call', text: notices.noToolCall({ round: event.round, cap: event.cap }) };
+    case 'output-limit':
+      return { kind: 'notice', code: 'output-limit', text: notices.outputLimit };
   }
 }
 

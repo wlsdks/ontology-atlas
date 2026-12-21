@@ -90,7 +90,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
     serde_json::from_str(&body).map_err(|_| "model-unavailable".into())
 }
 fn capacity(audit: &Path, base_url: &str, model: &str) -> Result<SourceModelCapacity, String> {
-    validate_model_id(model, model_placement(LOCAL_PROVIDER))?;
+    validate_model_id(model, model_placement(ProviderName::Local))?;
     refuse_cloud_name(model)?;
     let base = endpoint(base_url)?;
     let request = json!({"model":model}).to_string();
@@ -248,7 +248,7 @@ pub async fn source_briefing_chat(
         require_same_capacity(&actual_capacity, &expected_capacity)?;
         let body = request_body(&packet, &model, &locale, actual_capacity.input_byte_limit)?;
         let result = chat_with(
-            LOCAL_PROVIDER,
+            ProviderName::Local,
             &audit,
             &model,
             None,

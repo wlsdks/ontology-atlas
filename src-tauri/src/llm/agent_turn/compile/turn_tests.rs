@@ -385,8 +385,17 @@ fn a_cloud_model_and_an_address_elsewhere_are_refused_before_a_chat() {
         "",
         "file:///etc/passwd",
     ] {
+        // Nothing was sent, so the address's own refusal is what the card shows, never the
+        // network's.
         let run = start("compile-address", request(&folder, address));
-        assert_eq!(run.end(), failed(TurnErrorCode::NetworkFailed), "{address}");
+        let Ok(CompileTurnEnd::Failed { code, detail }) = run.end() else {
+            panic!("{address}: the turn went on");
+        };
+        assert_eq!(code, TurnErrorCode::Failed, "{address}");
+        assert!(
+            detail.is_some_and(|detail| detail.starts_with("endpoint-")),
+            "{address}"
+        );
     }
     assert_eq!(provider.connections(), 0);
     assert!(
@@ -575,11 +584,8 @@ fn a_damaged_oversized_or_hostile_reply_writes_nothing_and_leaves_nowhere() {
     let oversized = format!("{{\"choices\":[{}]}}", " ".repeat(4 * 1024 * 1024));
     let cut = &read_plan()[..60];
     for (label, body, ending) in [
-        (
-            "oversized",
-            oversized.as_str(),
-            TurnErrorCode::NetworkFailed,
-        ),
+        // The host answered, with more than a reply may hold: not a network failure.
+        ("oversized", oversized.as_str(), TurnErrorCode::Failed),
         ("cut", cut, TurnErrorCode::Failed),
         ("deep", &"[".repeat(200_000), TurnErrorCode::Failed),
         ("empty", "", TurnErrorCode::Failed),

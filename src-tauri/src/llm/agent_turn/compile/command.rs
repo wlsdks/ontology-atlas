@@ -32,7 +32,7 @@ const MAX_NAME_BYTES: usize = 4 * 1024;
 struct NoKeys;
 
 impl Keys for NoKeys {
-    fn key(&self, _provider: &'static str) -> Result<String, String> {
+    fn key(&self, _provider: ProviderName) -> Result<String, String> {
         Err(coded("no-key", ""))
     }
 }

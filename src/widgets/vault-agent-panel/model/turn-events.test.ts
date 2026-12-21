@@ -34,15 +34,22 @@ const departures = readGolden<{ departures: Departure[] }>('rust-departures.json
 const NOTICES: VaultAgentNotices = {
   roundCap: '<notice:roundCap>',
   noToolCall: ({ round, cap }) => `<notice:noToolCall round=${round} cap=${cap}>`,
+  outputLimit: '<notice:outputLimit>',
   aborted: '<notice:aborted>',
   networkFailed: '<notice:networkFailed>',
   timedOut: '<notice:timedOut>',
   rateLimited: '<notice:rateLimited>',
   rejected: '<notice:rejected>',
+  providerError: '<notice:providerError>',
+  modelUnknown: '<notice:modelUnknown>',
+  keyUnreadable: '<notice:keyUnreadable>',
+  modelInvalid: '<notice:modelInvalid>',
   auditBlocked: '<notice:auditBlocked>',
+  answerUnrecorded: '<notice:answerUnrecorded>',
   cloudModel: '<notice:cloudModel>',
   cloudModelUnconfirmed: '<notice:cloudModelUnconfirmed>',
   providerRefused: '<notice:providerRefused>',
+  modelStopped: '<notice:modelStopped>',
   failed: '<notice:failed>',
 };
 
@@ -112,5 +119,20 @@ describe('a tool row stands from the moment its call starts', () => {
     const landedRows = landed.events.filter((event) => event.kind === 'toolLine');
     expect(landedRows).toHaveLength(1);
     expect(landedRows[0]).not.toHaveProperty('running');
+  });
+});
+
+describe('a reply cut at the output limit', () => {
+  it('keeps the words that arrived and says under them that they stop short, and the turn ends done', () => {
+    const entry = recorded.find((candidate) => candidate.provider === 'anthropic' && candidate.name === 'tool-call-and-citation')!;
+    const events: AgentTurnEvent[] = [
+      { seq: 0, kind: 'text', paragraphs: [{ text: 'The first half of', citations: [] }], grounding: 'unread', sources: [], nextStep: null },
+      { seq: 1, kind: 'notice', code: 'output-limit', round: 1, cap: 6 },
+      { seq: 2, kind: 'done' },
+    ];
+    const turn = events.reduce((folded, event) => foldTurnEvent(folded, event, NOTICES), started(entry));
+    expect(turn.status).toBe('done');
+    expect(turn.events.slice(-2).map((event) => event.kind)).toEqual(['assistant', 'notice']);
+    expect(turn.events.at(-1)).toEqual({ kind: 'notice', code: 'output-limit', text: '<notice:outputLimit>' });
   });
 });

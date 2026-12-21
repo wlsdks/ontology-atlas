@@ -8,20 +8,35 @@ export const ERROR_COPY_KEY: Record<TurnErrorCode, string> = {
   'timed-out': 'timedOut',
   'rate-limited': 'rateLimited',
   rejected: 'rejected',
+  'provider-error': 'providerError',
+  'model-unknown': 'modelUnknown',
+  'key-unreadable': 'keyUnreadable',
+  'model-invalid': 'modelInvalid',
   'audit-blocked': 'auditBlocked',
+  'answer-unrecorded': 'answerUnrecorded',
   'cloud-model': 'cloudModel',
   'cloud-model-unconfirmed': 'cloudModelUnconfirmed',
   'provider-refused': 'providerRefused',
+  'model-stopped': 'modelStopped',
   failed: 'failed',
 };
+
+/** The codes whose repair is in Agent setup › Models: the key, or which model is asked. */
+const REPAIRED_IN_MODELS: ReadonlySet<TurnErrorCode> = new Set<TurnErrorCode>([
+  'rejected',
+  'cloud-model',
+  'key-unreadable',
+  'model-invalid',
+  'model-unknown',
+]);
 
 export function isTurnErrorCode(code: string): code is TurnErrorCode {
   return Object.hasOwn(ERROR_COPY_KEY, code);
 }
 
-/** A key the provider refused or a model that runs elsewhere is repaired in Agent setup › Models; the rest by asking again. */
+/** A key or a model name is repaired in Agent setup › Models; the rest by asking again. */
 export function errorRepair(code: TurnErrorCode): 'openModels' | 'askAgain' {
-  return code === 'rejected' || code === 'cloud-model' ? 'openModels' : 'askAgain';
+  return REPAIRED_IN_MODELS.has(code) ? 'openModels' : 'askAgain';
 }
 
 /**

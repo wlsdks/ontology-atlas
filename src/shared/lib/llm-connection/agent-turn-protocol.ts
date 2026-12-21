@@ -80,12 +80,12 @@ export type ShownKind = "preview" | "arguments";
 /**
  * A quiet notice the turn ends with before `done`.
  */
-export type NoticeCode = "round-cap" | "no-tool-call";
+export type NoticeCode = "round-cap" | "no-tool-call" | "output-limit";
 
 /**
  * Why a turn failed; the panel chooses the sentence (`vaultAgentPanel.notice.*`).
  */
-export type TurnErrorCode = "network-failed" | "timed-out" | "rate-limited" | "rejected" | "audit-blocked" | "cloud-model" | "cloud-model-unconfirmed" | "provider-refused" | "failed";
+export type TurnErrorCode = "network-failed" | "timed-out" | "rate-limited" | "rejected" | "provider-error" | "model-unknown" | "key-unreadable" | "model-invalid" | "audit-blocked" | "answer-unrecorded" | "cloud-model" | "cloud-model-unconfirmed" | "provider-refused" | "model-stopped" | "failed";
 
 /**
  * Tool arguments as the model wrote them, in their own key order.

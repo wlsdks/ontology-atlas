@@ -37,12 +37,19 @@
     "timedOut": "The model did not answer within the time limit. Narrow the question or try a faster model.",
     "rateLimited": "You have hit the rate limit for now. Try again shortly.",
     "rejected": "The key was rejected. Check it in Agent setup › Models.",
+    "providerError": "The provider answered with an error.",
+    "modelUnknown": "The provider does not know this model.",
+    "keyUnreadable": "Nothing was sent: the key could not be read.",
+    "modelInvalid": "Nothing was sent: the model name is empty or not valid.",
     "auditBlocked": "Nothing was sent, because the record could not be written.",
+    "answerUnrecorded": "The answer arrived, but its record could not be finished, so it is not shown.",
     "cloudModel": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agent setup › Models.",
     "cloudModelUnconfirmed": "Nothing was sent: the runner did not confirm that this model runs on this computer. Try again, or choose another model.",
     "providerRefused": "This request was declined.",
+    "modelStopped": "The model stopped without an answer.",
     "failed": "Something went wrong.",
-    "noToolCall": "The agent stopped at attempt {round} of {cap} without reading this folder even once. Try asking again."
+    "noToolCall": "The agent stopped at attempt {round} of {cap} without reading this folder even once. Try asking again.",
+    "outputLimit": "The model stopped at its output limit, so this answer is cut short."
   },
   "degraded": {
     "noVaultTitle": "Open a document folder first",
@@ -144,9 +151,29 @@
       "title": "{destination} did not accept this key",
       "hint": "Replace the key in Agent setup › Models, then ask again."
     },
+    "providerError": {
+      "title": "{destination} answered with an error",
+      "hint": "Nothing was changed. Ask again in a moment; if it repeats, what {destination} said is under Details."
+    },
+    "modelUnknown": {
+      "title": "{destination} does not know this model",
+      "hint": "Check the model name in Agent setup › Models. A model for this computer has to be downloaded to its runner first."
+    },
+    "keyUnreadable": {
+      "title": "Nothing was sent: Atlas could not read the key for {destination}",
+      "hint": "Unlock the keychain, or allow Atlas when the system asks. If the key was removed, save it again in Agent setup › Models. Then ask again."
+    },
+    "modelInvalid": {
+      "title": "Nothing was sent: the model name is empty or not valid",
+      "hint": "Fix the model name in Agent setup › Models, then ask again."
+    },
     "auditBlocked": {
       "title": "Nothing was sent: the log could not be written",
       "hint": "Atlas sends only after writing {path}. Check that this folder can be written to, then ask again."
+    },
+    "answerUnrecorded": {
+      "title": "{destination} answered, but the log could not be finished",
+      "hint": "The question was sent and answered. Atlas shows an answer only once it is recorded in {path}, so this one is not shown. Check that this folder can be written to, then ask again."
     },
     "cloudModel": {
       "title": "Nothing was sent: this model runs on Ollama's servers",
@@ -159,6 +186,10 @@
     "providerRefused": {
       "title": "{destination} declined this request",
       "hint": "Reword it, or ask about something else."
+    },
+    "modelStopped": {
+      "title": "{destination} stopped without an answer",
+      "hint": "Nothing was changed. Ask again, or reword the question. The reason it gave is under Details."
     },
     "failed": {
       "title": "The turn ended on an error",
