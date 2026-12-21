@@ -286,6 +286,12 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
+                // Its coding agents lose their screen: one waiting on an answer or idle ends.
+                acp::session::page_gone(
+                    webview.app_handle(),
+                    webview.label(),
+                    acp::session::PageGone::Reloaded,
+                );
                 webview
                     .state::<open_vault::session::HeldFolders>()
                     .forget_window(webview.label());
@@ -787,6 +793,8 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
+            // No page returns under this label, so every coding agent it started ends.
+            acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
