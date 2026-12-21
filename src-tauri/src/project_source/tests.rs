@@ -234,6 +234,101 @@ fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
     );
 }
 
+fn committed_repository(root: &std::path::Path) {
+    for args in [
+        vec!["init"],
+        vec!["config", "user.email", "atlas@example.invalid"],
+        vec!["config", "user.name", "Atlas Test"],
+        vec!["add", "."],
+        vec!["commit", "-m", "initial"],
+    ] {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+/// The index still lists `docs/x.md`; the work tree replaced `docs` with a link to a folder
+/// nobody granted. Only the last part of the name is a plain file, so a check of that part alone
+/// would open the file behind the link.
+#[cfg(unix)]
+#[test]
+fn continuity_refuses_a_listed_file_behind_a_linked_folder_that_leaves_the_source() {
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let outside_temp = tempfile::tempdir().expect("a folder nobody granted");
+    let root = root_temp.path().join("repo");
+    let vault = root.join("vault");
+    fs::create_dir_all(vault.join("capabilities")).unwrap();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(vault.join("capabilities/refund.md"), "meaning\n").unwrap();
+    fs::write(root.join("docs/x.md"), "granted\n").unwrap();
+    committed_repository(&root);
+    fs::write(outside_temp.path().join("x.md"), "not granted\n").unwrap();
+    fs::remove_dir_all(root.join("docs")).unwrap();
+    std::os::unix::fs::symlink(outside_temp.path(), root.join("docs")).unwrap();
+
+    let observed = inspect_project_source_continuity(
+        root.to_string_lossy().to_string(),
+        vault.to_string_lossy().to_string(),
+        "capabilities/refund".into(),
+    );
+    assert!(
+        observed.is_err(),
+        "a file behind a link out of the source was hashed: {observed:?}"
+    );
+}
+
+/// A link inside the source that stays inside it is no way out, so the file behind it still counts.
+#[cfg(unix)]
+#[test]
+fn continuity_still_reads_a_listed_file_behind_a_link_that_stays_inside() {
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("repo");
+    let vault = root.join("vault");
+    fs::create_dir_all(vault.join("capabilities")).unwrap();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::create_dir_all(root.join("kept")).unwrap();
+    fs::write(vault.join("capabilities/refund.md"), "meaning\n").unwrap();
+    fs::write(root.join("docs/x.md"), "granted\n").unwrap();
+    committed_repository(&root);
+    fs::write(root.join("kept/x.md"), "moved inside\n").unwrap();
+    fs::remove_dir_all(root.join("docs")).unwrap();
+    std::os::unix::fs::symlink(root.join("kept"), root.join("docs")).unwrap();
+    let observe = || {
+        inspect_project_source_continuity(
+            root.to_string_lossy().to_string(),
+            vault.to_string_lossy().to_string(),
+            "capabilities/refund".into(),
+        )
+        .expect("a link inside the source is read")
+    };
+    let before = observe();
+    fs::write(root.join("kept/x.md"), "changed inside\n").unwrap();
+    assert_ne!(observe().source.fingerprint, before.source.fingerprint);
+}
+
+#[test]
+fn a_source_git_run_past_its_deadline_is_stopped_and_said() {
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("repo");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("a.md"), "a\n").unwrap();
+    committed_repository(&root);
+    let error = run_source_git_within(&root, &["status"], std::time::Duration::ZERO)
+        .expect_err("a zero deadline ends the run");
+    assert_eq!(
+        error,
+        "git source inspection failed: git did not finish in time"
+    );
+}
+
 #[test]
 fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_noise() {
     let root_temp = tempfile::tempdir().expect("a temporary folder");
