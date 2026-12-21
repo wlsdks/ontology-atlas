@@ -478,7 +478,11 @@ impl Receiver for Page {
     }
 }
 
-fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
+/// The folder on disk the page named, refused as `vault-root-not-granted` when the person gave it
+/// no access and as `read-failed` otherwise. Every read of the open folder from a path the page
+/// sends comes here, so each says the same of the same folder.
+pub(super) fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
+    // `canonical_root` answers its refusals as text; this is the one place that text is read.
     let root = canonical_root(root_path).map_err(|reason| {
         let not_granted = OpenVaultError::VaultRootNotGranted;
         if reason == not_granted.code() {

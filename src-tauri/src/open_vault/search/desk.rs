@@ -430,8 +430,8 @@ pub(crate) fn answer_desk(
 }
 
 /// Reads for the question desk, or answers its question, on the revision the request names. Fails
-/// with a code: `search-malformed`, `stale-open`, `stale-revision`, `cancelled`, `read-failed` or
-/// `search-failed`.
+/// with a code: `search-malformed`, `stale-open`, `stale-revision`, `cancelled`, `read-failed`,
+/// `vault-root-not-granted` or `search-failed`.
 #[tauri::command]
 pub(crate) async fn open_vault_question_desk<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
