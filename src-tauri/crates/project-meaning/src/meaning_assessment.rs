@@ -317,12 +317,39 @@ fn witness_problems(
     out
 }
 
+/// Where one competency question stands: the answer its row gives (`None`, written
+/// `unassessed`, when no row answers it) and whether the row's witnesses resolve.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct QuestionState {
     pub id: String,
-    pub status: &'static str,
+    #[serde(serialize_with = "answer_word")]
+    pub status: Option<AnswerStatus>,
     #[serde(rename = "witnessStatus")]
-    pub witness_status: &'static str,
+    pub witness_status: WitnessStatus,
+}
+
+impl QuestionState {
+    /// Answered, with every witness in the project.
+    fn answered_and_resolved(&self) -> bool {
+        self.status == Some(AnswerStatus::Answered)
+            && self.witness_status == WitnessStatus::Resolved
+    }
+}
+
+/// Whether a row's witnesses are all in the project; `unavailable` for a question no row answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WitnessStatus {
+    Resolved,
+    Missing,
+    Unavailable,
+}
+
+fn answer_word<S: serde::Serializer>(
+    status: &Option<AnswerStatus>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(status.map_or("unassessed", AnswerStatus::word))
 }
 
 struct NormalizedQuestions<'a> {
@@ -354,10 +381,6 @@ fn row_shape_is_valid(row: &QuestionRow) -> bool {
         && row.unresolved.iter().all(|value| safe_opaque(value))
 }
 
-fn status_word(status: AnswerStatus) -> &'static str {
-    status.word()
-}
-
 fn normalize_questions(competency: Option<&CompetencyBlock>) -> NormalizedQuestions<'_> {
     let absent = competency.is_none();
     let inventory = normalize_inventory(competency.and_then(|block| block.inventory.as_ref()));
@@ -379,16 +402,16 @@ fn normalize_questions(competency: Option<&CompetencyBlock>) -> NormalizedQuesti
         };
         let held = witness_problems(contract, row, &inventory);
         let witness_status = if held.is_empty() {
-            "resolved"
+            WitnessStatus::Resolved
         } else {
-            "missing"
+            WitnessStatus::Missing
         };
         problems.insert(row.id.clone(), held);
         by_id.insert(
             contract.id,
             QuestionState {
                 id: row.id.clone(),
-                status: status_word(row.status),
+                status: Some(row.status),
                 witness_status,
             },
         );
@@ -398,8 +421,8 @@ fn normalize_questions(competency: Option<&CompetencyBlock>) -> NormalizedQuesti
         .map(|question| {
             by_id.remove(question.id).unwrap_or_else(|| QuestionState {
                 id: question.id.to_string(),
-                status: "unassessed",
-                witness_status: "unavailable",
+                status: None,
+                witness_status: WitnessStatus::Unavailable,
             })
         })
         .collect();
@@ -426,7 +449,10 @@ pub fn unresolved_competency_rows(competency: &CompetencyBlock) -> Vec<Unresolve
     normalized
         .questions
         .iter()
-        .filter(|row| row.status == "answered" && row.witness_status != "resolved")
+        .filter(|row| {
+            row.status == Some(AnswerStatus::Answered)
+                && row.witness_status != WitnessStatus::Resolved
+        })
         .map(|row| UnresolvedRow {
             id: row.id.clone(),
             problems: normalized.problems.remove(&row.id).unwrap_or_default(),
@@ -590,7 +616,7 @@ fn assessed(
     let answered = normalized
         .questions
         .iter()
-        .all(|row| row.status == "answered" && row.witness_status == "resolved");
+        .all(QuestionState::answered_and_resolved);
     let competency = input.competency;
     let inventory = competency.and_then(|block| block.inventory.as_ref());
     Assessment {
@@ -791,7 +817,7 @@ pub fn derive_meaning_assessment(input: &AssessmentInput<'_>) -> Assessment {
     if let Some(incomplete) = normalized
         .questions
         .iter()
-        .find(|row| row.status != "answered" || row.witness_status != "resolved")
+        .find(|row| !row.answered_and_resolved())
     {
         return judged(
             "needs_evidence",
@@ -886,6 +912,54 @@ mod tests {
                 "evidence `src/gone.ts` is not a measured source witness",
             ]
         );
+    }
+
+    /// The words each question's state is written in, which the tool's answer schema lists: an
+    /// answered row whose witnesses resolve, one whose witnesses do not, a partial one, and the
+    /// questions no row answers. Only the second refuses finalize.
+    #[test]
+    fn each_question_state_is_written_in_its_schema_words_and_only_an_unresolved_answer_refuses() {
+        let mut partial = row("domains", &["shop"], &["README.md"]);
+        partial.status = AnswerStatus::Partial;
+        let mut gap = row("abilities", &["shop"], &["README.md"]);
+        gap.status = AnswerStatus::VisibleGap;
+        let competency = block(vec![
+            row("scope", &["shop"], &["README.md"]),
+            partial,
+            gap,
+            row("evidence", &["ghost"], &["README.md"]),
+        ]);
+        let source = source();
+        let assessment = derive_meaning_assessment(&AssessmentInput {
+            project_slug: "shop",
+            graph_hash: Some(HASH),
+            structure_status: Some("ready"),
+            source: &source,
+            competency: Some(&competency),
+        });
+        let questions = serde_json::to_value(&assessment.dimensions.competency).unwrap();
+        assert_eq!(
+            questions,
+            serde_json::json!({
+                "status": "needs_evidence",
+                "questions": [
+                    { "id": "scope", "status": "answered", "witnessStatus": "resolved" },
+                    { "id": "domains", "status": "partial", "witnessStatus": "missing" },
+                    { "id": "abilities", "status": "visible-gap", "witnessStatus": "missing" },
+                    { "id": "evidence", "status": "answered", "witnessStatus": "missing" },
+                    { "id": "impact", "status": "unassessed", "witnessStatus": "unavailable" },
+                ],
+            })
+        );
+        assert_eq!(
+            assessment.top_gap.and_then(|gap| gap.question_id),
+            Some("domains".to_string())
+        );
+        let refusing: Vec<String> = unresolved_competency_rows(&competency)
+            .into_iter()
+            .map(|row| row.id)
+            .collect();
+        assert_eq!(refusing, ["evidence"]);
     }
 
     #[test]
