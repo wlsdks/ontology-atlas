@@ -15,7 +15,8 @@ pub(super) struct GitErrorInfo {
     pub(super) guidance: Option<String>,
 }
 
-/// Git's own words are English: every app `git` runs with `LC_ALL=C` (`runner.rs`).
+/// Git's own words are English: every app `git` is pointed away from its translations
+/// (`runner::untranslated`).
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
     let first_line = first_nonempty_line(raw);
