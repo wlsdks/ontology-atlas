@@ -279,11 +279,18 @@ the road taken. Whoever answers the program's permission question, the judge or 
 it with the act `request_answer`, so an automatic Allow passes the door and leaves its line in the
 act log as a press does (Q55). "What did Atlas allow without me?" is then a read of one log.
 **An automatic Allow carries the judge's proof, and an agent can never answer its own request.**
-`turn-judge`'s `Allow` alone makes a `JudgedAllow` for one request id: a type with no public
-constructor, no `Deserialize` and no `Clone`, made in the conversation actor and never reachable
-from the turn socket. The engine sends `request_answer` with it, and the door's admit takes the
-proof in place of the cell and does not ask the judge again; verify, log, do, settle and record
-run as for any act. Without the proof, an agent in a turn meets its cell for class Agent, `Never`,
+`turn-judge`'s `Allow` alone makes a `JudgedAllow`: a type with no public constructor, no
+`Deserialize` and no `Clone`, made in the conversation actor and never reachable from the turn
+socket. It binds the permission request it answers, not the door's request id: the conversation,
+the agent's own request number (a JSON-RPC number, which repeats across conversations, so never
+alone), the chosen option, the hash of what was shown, and the revision of the mandate it was
+judged under. The engine sends `request_answer` with it, and the door's admit takes the proof in
+place of the cell and does not ask the judge again. The door answers from the proof, never from the
+act's input, so a proof made for a read cannot answer a write. Verify checks that this request is
+still open with that hash, and that the mandate's revision is still the proof's: a proof older
+than the mandate is refused, and the request goes back to the judge (R-TURN-4). Log, do, settle and
+record run as for any act. A judged answer keeps no Q12 receipt: no caller ever sends it again, so
+busy automatic reads cannot push a person's closed receipts out early. Without the proof, an agent in a turn meets its cell for class Agent, `Never`,
 so a `request_answer` from the turn socket is refused even when a mandate names it. Opening that
 cell would let an agent approve its own request, past Ask before every write and R-TURN-8; making
 it `Judge` would ask the judge twice for one request. A vault write in a hosted conversation is the first

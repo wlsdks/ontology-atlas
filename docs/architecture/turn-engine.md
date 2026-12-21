@@ -97,8 +97,13 @@ step before the link.
 
 ### 2.3 The mandate and the judge
 
-**R-TURN-4. A mandate is fixed when a turn starts and cannot widen during it, across a restart
-included.** It holds who started the turn (a
+**R-TURN-4. A mandate is fixed when a turn starts; during the turn it may narrow at once and never
+widens, across a restart included.** The person's switch to Ask before every write narrows every
+open turn at once, as today's page does by checking the setting again at each request
+(`src/features/acp-session/model/permissions/ask-permission.ts:120`, `:224`, `:234`). A mandate
+carries a revision that each narrowing raises; a `JudgedAllow` carries the revision it was judged
+under, and the door's verify refuses an older one and sends the request back to the judge, which
+answers `AskPerson` under the narrowed mandate ([acts.md](acts.md), section 5). It holds who started the turn (a
 person, a run), the vault and worktree it may write in, the answer rule (ask before every write, or
 allow writes in the vault while undo is ready, as `AGENTS.md` states today's rule), the turn tools
 it is offered (Q25), and its ceilings.
@@ -129,8 +134,9 @@ follow from the proof. It cannot loop: the door's admit takes the proof in place
 never calls the judge, so a judged answer does not come back to the judge. It cannot bypass Ask
 before every write: under that mandate the judge answers `AskPerson` for every write and makes no
 proof, and an agent's own `request_answer` from the turn socket meets `Never`. S16's suite holds
-the three: a read asked on both roads, as the program's permission question and as a turn tool,
-gets one verdict, one judge call each; the judge's Allow leaves one `request_answer` line; a
+the three: `get_concepts`, which an agent of the protocol runner calls as the tool server's tool,
+its program asking the permission question first, and the API runner calls as a turn tool, gets
+one verdict on each road, one judge call each; the judge's Allow leaves one `request_answer` line; a
 turn-socket `request_answer` is refused even when the mandate names it.
 
 **R-TURN-7. A fact the judge needs and cannot know never allows.** Each field of `JudgeFacts` is known or unknown

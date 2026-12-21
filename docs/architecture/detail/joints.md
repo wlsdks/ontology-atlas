@@ -212,7 +212,8 @@ written but not shown, or still to be built, and the slice that closes it.
   - One word: pass. Mandate, judge, verdict, card.
   - One way: pass at the door. The door's admit step asks the judge; a test refuses a second way to
     admit. The other road, the program's own permission question, is a gap until S16's suite asks
-    one read on both roads and sees one verdict, sees the judge's Allow leave one
+    `get_concepts` on both roads (the protocol runner's permission question and the API runner's
+    turn tool) and sees one verdict, sees the judge's Allow leave one
     `request_answer` line with no second judge call, and sees a turn-socket `request_answer`
     refused. A vault write has only the first road.
   - One failure form: pass. `Refuse(code)` of class `not-allowed`.
