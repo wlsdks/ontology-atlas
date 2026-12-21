@@ -308,9 +308,10 @@ fn the_count_now_is_the_working_tree_and_places_compare_with_eight_weeks_ago() {
 
 #[test]
 fn a_recount_and_each_week_classify_only_versions_not_seen_before() {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+
     let Made { repository, .. } = made();
     // The classifier is a `'static` function, as the real one is; only this test reads the count.
-    static CALLS: AtomicUsize = AtomicUsize::new(0);
     let counting = |path: &str, text: &str| {
         CALLS.fetch_add(1, Ordering::SeqCst);
         marked(path, text)

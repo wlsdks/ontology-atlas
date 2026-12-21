@@ -65,12 +65,6 @@ export const rules = [
     ],
   },
   {
-    order: 910,
-    command: 'node scripts/perf/perf-vault.mjs 10',
-    reason: 'vault parser perf smoke changed',
-    matches: [/^scripts\/perf\/perf-vault\.mjs$/],
-  },
-  {
     order: 920,
     command: 'node --test scripts/perf/perf-graph.test.mjs',
     reason: 'graph compiler/query perf audit helper contract changed',

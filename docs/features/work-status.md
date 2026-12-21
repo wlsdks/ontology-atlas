@@ -136,7 +136,9 @@ session list, and on macOS Work status reads it:
 step, the agent's name after it; then the command as written; then the answer.
 An Atlas conversation's request is answered in the row with **Allow once** and
 **Deny**, the two options its own card offers, sent through that card; a request
-that needs its card (a change to review) offers **Open there**. Focus moves to
+that needs its card (a change to review) offers **Open there**, and so does a
+command or path the row cannot show to its end (cut, or wider than the row), so
+Allow never approves words the person cannot see. Focus moves to
 Deny only when the row first appears and nothing else holds focus. A plain
 `git push` of the worktree's own commits asks **Push 2 commits to origin?**
 with what a yes does (**Only the 2 commits go up. 3 uncommitted files stay.**),

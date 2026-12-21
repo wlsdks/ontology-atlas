@@ -294,9 +294,9 @@ impl Before {
         let listed = folders
             .into_iter()
             .map(|dir| {
-                let names = std::fs::read_dir(&dir)
-                    .map(|entries| entries.flatten().map(|entry| entry.file_name()).collect())
-                    .unwrap_or_default();
+                let names = std::fs::read_dir(&dir).map_or_default(|entries| {
+                    entries.flatten().map(|entry| entry.file_name()).collect()
+                });
                 (dir, names)
             })
             .collect();
@@ -326,9 +326,7 @@ impl Before {
         {
             node::remove_node_install(&plan.app_data, &artifact, self.node_root_existed);
         }
-        if !self.prefix_existed {
-            let _ = std::fs::remove_dir_all(&self.prefix);
-        } else {
+        if self.prefix_existed {
             // Deepest first, so a scope folder this run made is emptied before its parent is read.
             for (dir, names) in self.listed.iter().rev() {
                 let Ok(entries) = std::fs::read_dir(dir) else {
@@ -347,6 +345,8 @@ impl Before {
                     let _ = removed;
                 }
             }
+        } else {
+            let _ = std::fs::remove_dir_all(&self.prefix);
         }
         if let Some((entry, false)) = &self.entry {
             let _ = std::fs::remove_dir_all(entry);

@@ -83,7 +83,7 @@ impl<'a> Lines<'a> {
     }
 
     /// The lines from 0-based `start` up to, not including, `end`, each clamped to the run.
-    pub fn between(&self, start: usize, end: usize) -> Lines<'a> {
+    pub fn between(&self, start: usize, end: usize) -> Self {
         let start = start.min(self.len());
         let end = end.clamp(start, self.len());
         Lines {

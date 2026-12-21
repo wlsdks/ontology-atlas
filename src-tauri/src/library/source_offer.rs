@@ -121,6 +121,10 @@ pub(super) fn open_offered_file(offer: &SourceOffer) -> Result<fs::File, &'stati
     Ok(file)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn open_failure_reason(error: std::io::Error) -> &'static str {
     #[cfg(unix)]
     if error.raw_os_error() == Some(libc::ELOOP) {
@@ -141,14 +145,14 @@ fn offers_by_key() -> &'static Mutex<HashMap<String, SourceOffer>> {
 pub(crate) fn remember_source_offer(offer_key: String, offer: SourceOffer) {
     offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(offer_key, offer);
 }
 
 pub(crate) fn forget_source_offers(offer_keys: &[String]) {
     let mut offers = offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for key in offer_keys {
         offers.remove(key);
     }
@@ -157,7 +161,7 @@ pub(crate) fn forget_source_offers(offer_keys: &[String]) {
 pub(super) fn take_source_offer(offer_key: &str) -> Option<SourceOffer> {
     offers_by_key()
         .lock()
-        .unwrap_or_else(|err| err.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .remove(offer_key)
 }
 

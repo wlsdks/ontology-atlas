@@ -180,6 +180,10 @@ fn parse_dependency_usages(value: Option<&Value>) -> Result<Vec<String>, SourceS
     Ok(usages)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn parse_architecture_profile(
     frontmatter: &Frontmatter,
     document_slug: &str,
@@ -345,8 +349,7 @@ pub fn parse_architecture_profile(
             paths: role_paths
                 .iter()
                 .find(|(known, _)| known == id)
-                .map(|(_, paths)| paths.clone())
-                .unwrap_or_default(),
+                .map_or_default(|(_, paths)| paths.clone()),
         })
         .collect();
     Ok(ArchitectureProfile {

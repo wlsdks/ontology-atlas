@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn the_windows_navigation_is_answered_by_this_rule() {
         let app = tauri::test::mock_app();
-        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", tauri::WebviewUrl::default())
             .build()
             .unwrap();
         let mut plugin = plugin::<tauri::test::MockRuntime>();

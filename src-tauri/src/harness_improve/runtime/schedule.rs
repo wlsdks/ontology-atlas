@@ -29,7 +29,7 @@ pub(crate) enum Trigger {
 impl Trigger {
     /// Whether load can hold or pause this check.
     pub(crate) fn heeds_load(self) -> bool {
-        matches!(self, Trigger::Background { overdue: false })
+        matches!(self, Self::Background { overdue: false })
     }
 }
 

@@ -118,6 +118,10 @@ pub(crate) struct Subagent {
     pub(crate) left_at_ms: Option<i64>,
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SubagentRun {

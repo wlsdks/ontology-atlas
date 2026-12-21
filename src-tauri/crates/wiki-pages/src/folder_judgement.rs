@@ -48,6 +48,10 @@ struct Partners {
     more: usize,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The problems of every page, in the order the pages are given.
 pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
     let entries: Vec<Entry<'_>> = pages
@@ -98,8 +102,7 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
         let primary = entry.primary?;
         let mut linked: HashSet<&str> = inbound
             .get(entry.slug)
-            .map(|slugs| slugs.iter().copied().collect())
-            .unwrap_or_default();
+            .map_or_default(|slugs| slugs.iter().copied().collect());
         for (target, _) in entry.links {
             if by_slug.contains_key(target.as_str()) {
                 linked.insert(target.as_str());

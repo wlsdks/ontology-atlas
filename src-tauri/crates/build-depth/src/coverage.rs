@@ -81,6 +81,10 @@ pub struct ReadSummary {
     pub not_read: usize,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` hands over a reference"
+)]
 fn is_zero(count: &usize) -> bool {
     *count == 0
 }

@@ -1,5 +1,9 @@
 //! The Harness tab's one pass over a project's connected repository (`agent-file-scan`), each
 //! question answered through `harness_source`'s checked reads.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::{Path, PathBuf};
 

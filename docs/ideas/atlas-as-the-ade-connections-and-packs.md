@@ -4,7 +4,7 @@ doc_type: idea
 status: draft
 area: product
 date: 2026-12-20
-description: "Parked 2026-12-20: what to connect next (API contracts, PR reasons, CI, Confluence), when to invite it, and updating one rules pack across many projects."
+description: "Parked 2026-12-20: what to connect next (API contracts, PR reasons, CI, Confluence), when to invite it, and updating one rules pack across many projects; 2026-12-21: Jira tickets filed by an agent and worked from."
 ---
 
 # Atlas as the ADE: connections that feed the map, and one pack for many projects
@@ -303,6 +303,38 @@ many repos with local edits worth keeping.
    build. See the lead's decision 2 above.
 
 
+## Jira as where work comes from and goes to (owner, 2026-12-21)
+
+The owner wants, later, an Atlas agent that files Jira tickets itself and works from them. Part B
+row 5 only reads tickets; this adds writing a ticket and starting work from one.
+
+Possible today, per Atlassian's own pages (not yet tried from Atlas):
+
+- Atlassian's hosted Rovo MCP server lists `createJiraIssue` among its Jira tools, with OAuth 2.1
+  or an API token ([supported tools](https://support.atlassian.com/atlassian-rovo-mcp-server/docs/supported-tools/));
+  token authentication must first be allowed by the organization admin
+  ([announcement](https://community.atlassian.com/forums/discussion/3197014/announcing-authentication-via-api-token-for-atlassian-rovo-mcp-server)).
+  So the agent the person already runs would talk to Jira through that server, and Atlas holds no
+  Jira secret: the extension mechanism `forbidden.md` already names.
+- A ticket that reads as filed by a bot, not by the person, needs an Atlassian service account with
+  a scoped API token, created by an admin
+  ([service account tokens](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts));
+  with a personal token every ticket is the person's.
+- Atlas has no server, so no Jira webhook can reach it: work starts on a press, or on a poll while
+  the app is open (Automations), never while it is closed.
+
+The loop: Atlas finds work with evidence (a failing check, drift between code and map, a rebuilt
+way of working's next step) → drafts a ticket the person sees before it is filed → a ticket the
+person assigns becomes a brief → an agent works in its own worktree → the pull request carries the
+ticket key → the ticket moves when the pull request lands.
+
+Must hold before it is built: every filed ticket is shown first and logged locally (Layer 2
+promises 2 and 3); a new outbound row and a decision record (an agent writing outside the
+machine is one-way); ticket text is untrusted input, never an instruction, since anyone who can
+edit a ticket could steer an agent; no ticket without evidence and a duplicate check, or the bot
+becomes a source of noise rather than its cure. Unproven: that the in-app agent session passes the
+token header to a remote server (the Confluence row's open question).
+
 ## Later (ranked)
 
 1. Before-PR view of the specs and decisions a branch touches; a one-press brief of a concept's
@@ -311,7 +343,8 @@ many repos with local edits worth keeping.
 3. Packs view (Part D). Until then, a read-only drift table.
 4. Handler-vs-spec drift and break levels for API contracts. Next when contract invitations are used.
 5. Confluence. Next when the in-app session is measured sending a token header.
-6. Sentry, Linear, chat. Next when a token path is verified, or on observed demand.
+6. Jira writing and working from tickets, after Confluence proves the token header.
+7. Sentry, Linear, chat. Next when a token path is verified, or on observed demand.
 
 ## What would prove it wrong
 

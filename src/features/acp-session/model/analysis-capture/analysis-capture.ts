@@ -254,8 +254,9 @@ export function createAnalysisTurnObserver(
       try {
         const basis = await startingBasis;
         record = await buildAnalysisRun(completion, captured, { id, graphHash: basis.graphHash! });
-        const capturedRoot = captured.handle ? getTauriVaultRootPath(captured.handle) : null;
-        if (!capturedRoot || start.vaultRoot !== capturedRoot
+        const capturedHandle = captured.handle;
+        const capturedRoot = capturedHandle ? getTauriVaultRootPath(capturedHandle) : null;
+        if (!capturedHandle || !capturedRoot || start.vaultRoot !== capturedRoot
           || completion.vaultRoot !== start.vaultRoot || completion.sessionId !== start.sessionId
           || completion.runtimeId !== start.runtimeId || completion.userEventId !== start.userEventId
           || completion.text !== start.text || completion.startedAt !== start.startedAt) {
@@ -272,8 +273,7 @@ export function createAnalysisTurnObserver(
           const state = compareAnalysisBasis(record.basis, basis);
           if (state.status !== 'current') record.qualification = { status: 'unverified', reasons: [...new Set([...record.qualification.reasons, ...state.reasons])] };
         }
-        if (!captured.handle) throw new Error('No writable ontology folder was captured.');
-        await appendAnalysisRecord(captured.handle, record, captured.writable);
+        await appendAnalysisRecord(capturedHandle, record, captured.writable);
         onState({ status: 'saved', id, handle: captured.handle, record, error: null });
       } catch (error) {
         const lastAnswer = [...completion.events].reverse().find((event) => event.kind === 'agent');

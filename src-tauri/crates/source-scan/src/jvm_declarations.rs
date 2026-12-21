@@ -34,6 +34,10 @@ pub struct JvmFile {
     pub type_references: Vec<String>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The file's package, imports, declarations and type references. `file_name` is its last path
 /// segment, to name the public type (Java) or the facade class (Kotlin). Refused when the time the
 /// parse had runs out first.

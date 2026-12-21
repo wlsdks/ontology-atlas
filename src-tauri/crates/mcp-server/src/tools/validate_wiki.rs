@@ -282,28 +282,25 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         ));
     }
     let judged = judge_pages(context, paths.as_deref())?;
-    match paths {
-        Some(_) => {
-            let failing = judged.iter().filter(|page| !page.ok()).count();
-            ToolOutput::json(&Named {
-                page_count: judged.len(),
-                failing_count: failing,
-                pages: judged
-                    .iter()
-                    .map(|page| shown_page(page, PROBLEMS_PER_PAGE))
-                    .collect(),
-            })
-        }
-        None => {
-            let page = Request {
-                offset: offset.unwrap_or(0),
-                cursor,
-                limit: limit.unwrap_or(DEFAULT_LIMIT),
-                budgeted: limit.is_none(),
-                caller_limit: limit,
-            };
-            ToolOutput::json(&page_failures(&judged, &page)?)
-        }
+    if paths.is_some() {
+        let failing = judged.iter().filter(|page| !page.ok()).count();
+        ToolOutput::json(&Named {
+            page_count: judged.len(),
+            failing_count: failing,
+            pages: judged
+                .iter()
+                .map(|page| shown_page(page, PROBLEMS_PER_PAGE))
+                .collect(),
+        })
+    } else {
+        let page = Request {
+            offset: offset.unwrap_or(0),
+            cursor,
+            limit: limit.unwrap_or(DEFAULT_LIMIT),
+            budgeted: limit.is_none(),
+            caller_limit: limit,
+        };
+        ToolOutput::json(&page_failures(&judged, &page)?)
     }
 }
 
@@ -449,6 +446,10 @@ struct Request {
     caller_limit: Option<usize>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// One page of the failing pages, in path order. Passing pages are counted, never listed; each
 /// listed page says whether it is `blocking`, and the summary samples blocking pages first.
 fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolError> {
@@ -464,25 +465,24 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
     let mut rows: Vec<(String, CodeRow)> = Vec::new();
     for page in &blocking_first {
         for code in page.codes() {
-            let at = match rows.iter().position(|(held, _)| held == code) {
-                Some(at) => at,
-                None => {
-                    let severity = if is_advisory_code(code) {
-                        "warning"
-                    } else {
-                        "error"
-                    };
-                    rows.push((
-                        code.to_string(),
-                        CodeRow {
-                            severity,
-                            count: 0,
-                            files: Vec::new(),
-                            files_omitted: None,
-                        },
-                    ));
-                    rows.len() - 1
-                }
+            let at = if let Some(at) = rows.iter().position(|(held, _)| held == code) {
+                at
+            } else {
+                let severity = if is_advisory_code(code) {
+                    "warning"
+                } else {
+                    "error"
+                };
+                rows.push((
+                    code.to_string(),
+                    CodeRow {
+                        severity,
+                        count: 0,
+                        files: Vec::new(),
+                        files_omitted: None,
+                    },
+                ));
+                rows.len() - 1
             };
             if let Some((_, row)) = rows.get_mut(at) {
                 row.count += 1;
@@ -605,7 +605,7 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
     // bisection: a logarithmic number of serializations of at most one page of text.
     let (mut fitting, mut over) = (0usize, slice.len());
     while over - fitting > 1 {
-        let middle = (fitting + over) / 2;
+        let middle = usize::midpoint(fitting, over);
         if fits(&build(middle, None, summary_of()))? {
             fitting = middle;
         } else {
@@ -621,7 +621,7 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
     };
     let (mut kept, mut too_many) = (0usize, first.problem_count().min(PROBLEMS_PER_PAGE) + 1);
     while too_many - kept > 1 {
-        let middle = (kept + too_many) / 2;
+        let middle = usize::midpoint(kept, too_many);
         if fits(&build(1, Some(shown_page(first, middle)), summary_of()))? {
             kept = middle;
         } else {

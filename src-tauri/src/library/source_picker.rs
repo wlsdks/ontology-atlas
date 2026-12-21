@@ -1,4 +1,8 @@
 //! Offers the files a person picks in the native dialog.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::PathBuf;
 
@@ -8,13 +12,16 @@ use super::source_offer::{SourceOffer, remember_source_offer};
 pub(super) fn remember_source_path(offer_key: String, canonical: PathBuf) {
     let relative = canonical
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     if let Some(offer) = SourceOffer::of_file(canonical, relative) {
         remember_source_offer(offer_key, offer);
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a Tauri command; the WebView reads every pick as a Result"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread.
 #[tauri::command]
 pub fn pick_source_files(dialog_title: Option<String>) -> Result<Vec<String>, String> {

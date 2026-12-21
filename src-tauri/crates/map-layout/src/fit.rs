@@ -8,14 +8,14 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::cluster::{
-    element_fan_radius, estimate_footprint, layout_cluster, ClusterInput, LocalCluster, Partner,
+    ClusterInput, LocalCluster, Partner, element_fan_radius, estimate_footprint, layout_cluster,
 };
-use crate::domains::{place_domains, spread_domains, Spread};
+use crate::domains::{Spread, place_domains, spread_domains};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
 use crate::stop::{Stop, Stopped};
 use crate::{
-    direct_item_id, grow, AreaPx, Bounds, CapabilityDependency, Cluster, DialModel, FittedScales,
-    FlatLayout, Frame, Item, LayoutTokens, OrderedPoints, Pins, Point, Title,
+    AreaPx, Bounds, CapabilityDependency, Cluster, DialModel, FittedScales, FlatLayout, Frame,
+    Item, LayoutTokens, OrderedPoints, Pins, Point, Title, direct_item_id, grow,
 };
 
 const MIN_ASPECT: f64 = 0.6;
@@ -168,22 +168,21 @@ fn lay_out(input: &LayoutInput<'_>, stop: &Stop<'_>) -> FlatLayout {
         (Some(p), Some(rows)) if p.compact_titles => rows,
         _ => full,
     };
-    if let Some((pins, fitted)) = pins.and_then(|p| p.fitted_at.map(|f| (p, f))) {
-        if fitted.area_width_px == area.map(|a| a.width)
-            && fitted.area_height_px == area.map(|a| a.height)
-        {
-            let mut layout = place_graph(
-                &basis,
-                tokens,
-                Some(pins),
-                titled,
-                fitted.world_per_px,
-                fitted.member_world_per_px,
-            );
-            layout.compact_titles = pins.compact_titles;
-            layout.fitted_at = Some(fitted);
-            return layout;
-        }
+    if let Some((pins, fitted)) = pins.and_then(|p| p.fitted_at.map(|f| (p, f)))
+        && fitted.area_width_px == area.map(|a| a.width)
+        && fitted.area_height_px == area.map(|a| a.height)
+    {
+        let mut layout = place_graph(
+            &basis,
+            tokens,
+            Some(pins),
+            titled,
+            fitted.world_per_px,
+            fitted.member_world_per_px,
+        );
+        layout.compact_titles = pins.compact_titles;
+        layout.fitted_at = Some(fitted);
+        return layout;
     }
     let Some(name_rows) = name_rows else {
         return fit_graph(&basis, tokens, pins, full).layout;
@@ -426,10 +425,10 @@ fn graph_basis<'a>(
         if let Some(list) = from.and_then(|d| dependencies.get_mut(d)) {
             list.push(dep);
         }
-        if let Some(to) = to.filter(|&t| Some(t) != from) {
-            if let Some(list) = dependencies.get_mut(to) {
-                list.push(dep);
-            }
+        if let Some(to) = to.filter(|&t| Some(t) != from)
+            && let Some(list) = dependencies.get_mut(to)
+        {
+            list.push(dep);
         }
     }
     let origin = Point { x: 0.0, y: 0.0 };
@@ -441,8 +440,7 @@ fn graph_basis<'a>(
             let outward = outward_of(model, id, c);
             let mut partners: Vec<(&str, f64)> = weights
                 .get(id)
-                .map(|w| w.iter().map(|(&k, &v)| (k, v)).collect())
-                .unwrap_or_default();
+                .map_or_default(|w| w.iter().map(|(&k, &v)| (k, v)).collect());
             partners.sort_by(|a, b| by_id(a.0, b.0));
             let partners = partners
                 .into_iter()
@@ -624,6 +622,10 @@ fn place_graph(
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The picture from each domain's centre and member offsets: the project, then per domain its
 /// disc, its items and their element fans, then the orphans in the roomiest corner, every
 /// concept in the order it is first placed. O(D + C + E + orphans · D).

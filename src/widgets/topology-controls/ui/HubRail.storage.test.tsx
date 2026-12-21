@@ -6,21 +6,9 @@ import { TooltipProvider } from '@/shared/ui';
 import { HubRail } from './HubRail';
 import type { Project } from '@/entities/project';
 
-// jsdom has neither scrollIntoView nor matchMedia; stubbed so effects do not throw.
+// jsdom has no scrollIntoView; stubbed so effects do not throw.
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
-}
-if (typeof window.matchMedia !== 'function') {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
 }
 
 function project(overrides: Partial<Project> = {}): Project {

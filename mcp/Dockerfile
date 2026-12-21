@@ -37,7 +37,7 @@
 # Both stages are pinned by digest, so a moved tag cannot change what the published image is built
 # from or runs on. Each index resolved 2026-11-28 (linux/amd64, linux/arm64); bump it on purpose,
 # and the Rust tag together with `rust-toolchain.toml`.
-FROM rust:1.100.0-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS build
+FROM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS build
 
 WORKDIR /src
 # Alpine's Rust targets musl, so the program is one static file with no libc to match at run time.

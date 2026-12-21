@@ -93,7 +93,7 @@ impl Record {
             list.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
             list
         };
-        Record {
+        Self {
             reg: record.reg,
             seeds: sorted(&record.seeds),
             cells: sorted(&record.cells),

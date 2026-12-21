@@ -256,6 +256,10 @@ impl Downloader<'_> {
         remove_if_present(&marker)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn one(
         &mut self,
         file: &PinnedFile,

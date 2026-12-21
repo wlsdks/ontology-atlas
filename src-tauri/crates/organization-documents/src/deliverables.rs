@@ -247,8 +247,7 @@ impl<'a> DeliverableReading<'a> {
             .folder()
             .documents
             .get(at)
-            .map(|read| read.judgement.claims.as_slice())
-            .unwrap_or_default();
+            .map_or_default(|read| read.judgement.claims.as_slice());
         let fact_key = fact_name(says).map(fact_name_key);
         claims
             .iter()
@@ -260,6 +259,10 @@ impl<'a> DeliverableReading<'a> {
             .collect()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     fn cite(&self, citation: &Citation) -> JudgedCite<'a> {
         let folder = self.folder();
         let at = self.reading.position(&citation.slug).filter(|at| {
@@ -268,9 +271,7 @@ impl<'a> DeliverableReading<'a> {
                 .get(*at)
                 .is_some_and(|read| read.judgement.kind.is_some())
         });
-        let claims = at
-            .map(|at| self.claims_cited(at, &citation.says))
-            .unwrap_or_default();
+        let claims = at.map_or_default(|at| self.claims_cited(at, &citation.says));
         let says = claims
             .first()
             .map_or(citation.says.as_str(), |claim| claim.says.as_str());
@@ -397,8 +398,7 @@ impl<'a> DeliverableReading<'a> {
         let claims = self
             .reading
             .position(role)
-            .map(|at| self.claims_cited(at, HELD_BY))
-            .unwrap_or_default();
+            .map_or_default(|at| self.claims_cited(at, HELD_BY));
         for claim in claims {
             if !holders.contains(&claim.answer.as_str()) {
                 holders.push(claim.answer.as_str());
@@ -431,7 +431,7 @@ impl<'a> DeliverableReading<'a> {
             .iter()
             .map(|cite| cite.cite.state)
             .min()
-            .or(states.then_some(Mark::Unsupported));
+            .or_else(|| states.then_some(Mark::Unsupported));
         let mut numbers_not_found: Vec<String> = Vec::new();
         if states || !judged.is_empty() {
             for (written, compared) in numbers_in(&line.own_text) {
@@ -619,7 +619,7 @@ mod tests {
         } else {
             "value"
         };
-        let by = by.map(|by| format!("    by: {by}\n")).unwrap_or_default();
+        let by = by.map_or_default(|by| format!("    by: {by}\n"));
         format!(
             "  - says: {says}\n    {key}: \"{answer}\"\n    basis: {basis}\n{by}    when: 2026-11-12\n    source: sources/notes.md\n    quote: \"{quote}\"\n"
         )
@@ -635,7 +635,7 @@ mod tests {
         )
     }
 
-    fn ruled_out(claim: String) -> String {
+    fn ruled_out(claim: &str) -> String {
         format!("{claim}    ruled_out: 2026-11-21\n")
     }
 
@@ -659,7 +659,7 @@ mod tests {
                 "Lead",
                 &[
                     written("held_by", "Rui"),
-                    ruled_out(written("held_by", "Sora")),
+                    ruled_out(&written("held_by", "Sora")),
                 ],
             ),
             document(CLERK, "Clerk", &[written("held_by", "Mina")]),
@@ -684,7 +684,7 @@ mod tests {
                         Some(CLERK),
                         "Fifty-five a day, I count.",
                     ),
-                    ruled_out(written("fact:queue", "10")),
+                    ruled_out(&written("fact:queue", "10")),
                     claim(
                         "fact:queue",
                         "20",
@@ -694,9 +694,9 @@ mod tests {
                     ),
                     written("steps", "3 steps"),
                     claim("steps", "3 steps", "seen", None, "Three steps on screen."),
-                    ruled_out(written("takes", "2 days")),
+                    ruled_out(&written("takes", "2 days")),
                     written("fact:보류 사유 1위", "허브 회신 대기"),
-                    ruled_out(written("fact:top 3 reasons", "waiting on the hub")),
+                    ruled_out(&written("fact:top 3 reasons", "waiting on the hub")),
                 ],
             ),
             document(REVIEW, "Q4 review", &[written("fact:owner", "the clerk")]),
@@ -973,10 +973,7 @@ mod tests {
         ];
         assert_eq!(
             found,
-            expected.map(|named| named
-                .iter()
-                .map(|text| text.to_string())
-                .collect::<Vec<_>>())
+            expected.map(|named| named.iter().map(ToString::to_string).collect::<Vec<_>>())
         );
     }
 

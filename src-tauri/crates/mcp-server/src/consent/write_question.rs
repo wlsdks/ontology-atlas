@@ -258,6 +258,10 @@ mod tests {
         summary(tool, &arguments(text), None)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "kept whole until the function-size follow-up splits it"
+    )]
     /// Each expected line is what the JavaScript server's `describeWrite` returns for the call.
     #[test]
     fn each_tool_says_what_it_will_do_in_the_words_the_card_already_shows() {
@@ -292,7 +296,7 @@ mod tests {
                 r#"{"relations":[{"from":"a"},{"from":"b"}]}"#,
                 "Add 2 relation(s)",
             ),
-            (AddRelations, r#"{}"#, "Add relations"),
+            (AddRelations, r"{}", "Add relations"),
             (AddRelation, r#"{"from":"a","to":"b"}"#, "Link a \u{2192} b"),
             (AddRelation, r#"{"from":"a"}"#, "Add one relation"),
             (
@@ -382,7 +386,7 @@ mod tests {
                 r#"{"fromSlug":"a","intoSlug":"b"}"#,
                 "Merge a into b",
             ),
-            (DeleteConcept, r#"{}"#, "Delete one concept"),
+            (DeleteConcept, r"{}", "Delete one concept"),
             (
                 AbsorbDocument,
                 r#"{"filePath":"/tmp/a b.md"}"#,
@@ -390,7 +394,7 @@ mod tests {
             ),
             (
                 ConnectProjectSource,
-                r#"{}"#,
+                r"{}",
                 "Connect a source folder to this vault",
             ),
             (
@@ -405,7 +409,7 @@ mod tests {
             ),
             (
                 DisconnectProjectSource,
-                r#"{}"#,
+                r"{}",
                 "Disconnect a source folder from this vault",
             ),
             (

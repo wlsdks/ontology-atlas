@@ -703,12 +703,11 @@ mod tests {
         answer
             .pointer(pointer)
             .and_then(Value::as_array)
-            .map(|rows| {
+            .map_or_default(|rows| {
                 rows.iter()
                     .filter_map(|row| row[key].as_str().map(str::to_string))
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     #[test]

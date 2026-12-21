@@ -139,7 +139,7 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
          New code: `{worktree}`, the fix.\n\n\
          The checks the fix added or changed:\n"
     );
-    for file in check_files.iter() {
+    for file in *check_files {
         let _ = writeln!(text, "- `{file}`");
     }
     let _ = write!(

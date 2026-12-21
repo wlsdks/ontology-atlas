@@ -62,7 +62,7 @@ impl Events {
         let (list, _) = self
             .added
             .wait_timeout_while(list, WITHIN, |list| !list.iter().any(|(_, s)| found(s)))
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         list.iter().any(|(_, status)| found(status))
     }
 }
@@ -123,8 +123,7 @@ impl Gate {
                     tokens = self
                         .changed
                         .wait_timeout(tokens, Duration::from_millis(20))
-                        .map(|(tokens, _)| tokens)
-                        .unwrap_or_else(|poisoned| poisoned.into_inner().0);
+                        .map_or_else(|poisoned| poisoned.into_inner().0, |(tokens, _)| tokens);
                     *lock(&self.waiting) -= 1;
                 }
             }
@@ -137,7 +136,7 @@ impl Gate {
         let (_tokens, _) = self
             .changed
             .wait_timeout_while(tokens, WITHIN, |_| *lock(&self.waiting) == 0)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         *lock(&self.waiting) > 0
     }
 }
@@ -224,7 +223,9 @@ impl FakeModel {
             })
             .collect();
         let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);
-        vector.iter_mut().for_each(|v| *v /= norm);
+        for v in &mut vector {
+            *v /= norm;
+        }
         vector
     }
 
@@ -269,15 +270,16 @@ impl EmbedSession for FakeSession<'_> {
         {
             return Err(EmbedError::Cancelled);
         }
-        if self.model.panic_batch.swap(false, Ordering::SeqCst) {
-            panic!("a fault inside the job");
-        }
+        assert!(
+            !self.model.panic_batch.swap(false, Ordering::SeqCst),
+            "a fault inside the job"
+        );
         if let Some(error) = lock(&self.model.batch_error).clone() {
             return Err(error);
         }
         let _worker = lock(&self.model.worker);
         lock(&self.model.log).push("batch");
-        lock(&self.model.sent).extend(passages.iter().map(|text| text.to_string()));
+        lock(&self.model.sent).extend(passages.iter().map(ToString::to_string));
         Ok(passages
             .iter()
             .map(|text| self.model.vector(text))
@@ -292,7 +294,7 @@ impl EmbedSession for FakeSession<'_> {
 }
 
 impl Embedder for FakeModel {
-    fn model(&self) -> &str {
+    fn model(&self) -> &'static str {
         "fake"
     }
 

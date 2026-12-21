@@ -53,7 +53,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
     // A local turn over the loopback model, its model check included.
     let recorded = Recorded::named("local", "tool-call-and-citation");
     let folder = vault("line-first-local");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     provider.watch_audit(&folder);
     let mut run = start(
@@ -73,7 +73,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
     // A vendor turn: its key header reaches the provider, after the line.
     let recorded = Recorded::named("anthropic", "tool-call-and-citation");
     let folder = vault("line-first-vendor");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     provider.watch_audit(&folder);
     let mut run = start(
@@ -193,7 +193,7 @@ fn collect_slugs(value: &Value, slugs: &mut Vec<String>) {
 fn each_line_scope_equals_a_recount_of_the_body_the_provider_received() {
     let recorded = Recorded::named("local", "tool-call-and-citation");
     let folder = vault("recount");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     let mut run = start(
         "recount",
@@ -271,7 +271,7 @@ fn the_request_cannot_declare_a_scope() {
         .unwrap();
     let parameters: Vec<&str> = signature
         .split(',')
-        .map(|parameter| parameter.trim())
+        .map(str::trim)
         .filter(|parameter| !parameter.is_empty())
         .collect();
     assert_eq!(
@@ -358,6 +358,10 @@ fn an_answer_of_the_other_kind_applies_nothing() {
 #[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
     // The type: the only function that sends takes a line `llm_audit::reserve` already wrote.
+    #[expect(
+        clippy::no_effect_underscore_binding,
+        reason = "naming the constant makes the test fail to build if the one sending door is renamed"
+    )]
     let _door = super::outbound::SEND_LOGGED;
     let files = door_scan::production_files();
     assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));
@@ -550,7 +554,7 @@ fn stop_during_a_tool_call_does_not_send_its_reply() {
     let folder = vault("stop-tool");
     script_server(
         &folder,
-        json!([{"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}"), "holdMs": 1500}]),
+        &json!([{"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}"), "holdMs": 1500}]),
     );
     let provider = FakeProvider::start(vec![
         Reply::ok(&anthropic_tool_use(&[(
@@ -757,7 +761,7 @@ fn no_event_carries_a_tool_reply_or_the_key() {
     let folder = vault("private");
     script_server(
         &folder,
-        json!([
+        &json!([
             {"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}")},
             {"text": format!("{{\"ok\":true,\"preview\":true,\"message\":\"{PREVIEW_MARKER}\"}}")}
         ]),
@@ -975,15 +979,12 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
 
         let window = format!("runner-{provider_name}");
         let ran = vault(&window);
-        script_server(&ran, recorded.server_replies());
+        script_server(&ran, &recorded.server_replies());
         for answer in recorded.answers() {
             provider.add(Reply::ok(&answer));
         }
         let (request, deps) = if local {
-            (
-                recorded.request(&ran, "c1", Some(base_url.clone())),
-                local_deps(),
-            )
+            (recorded.request(&ran, "c1", Some(base_url)), local_deps())
         } else {
             (
                 recorded.request(&ran, "c1", None),
@@ -1047,7 +1048,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
     let folder = vault(window);
     script_server(
         &folder,
-        json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
+        &json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
     );
     let provider = FakeProvider::start(vec![
         Reply::ok(&anthropic_tool_use(&[(
@@ -1135,7 +1136,7 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     let url = "http://127.0.0.1:9/api/chat";
     let logged = r#"{"model":"qwen3:8b","messages":[]}"#;
     let rewritten = r#"{"model":"qwen3:8b","messages":[{"role":"user","content":"more"}]}"#;
-    let transport = CountingTransport(Default::default());
+    let transport = CountingTransport(std::sync::atomic::AtomicUsize::default());
     for (body, posts) in [(rewritten, 0), (logged, 1)] {
         let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(url, logged))
             .unwrap();
@@ -1169,6 +1170,10 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     assert!(last_line_is_final(&folder));
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
     let escaped: String = KEY_MARKER
@@ -1424,7 +1429,7 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
     let folder = vault("line-host");
     let logged = "http://127.0.0.1:11434/api/chat";
     let body = r#"{"model":"qwen3:8b","messages":[]}"#;
-    let transport = CountingTransport(Default::default());
+    let transport = CountingTransport(std::sync::atomic::AtomicUsize::default());
     for (url, posts) in [
         ("https://elsewhere.example/api/chat", 0),
         ("http://127.0.0.1:11435/api/chat", 0),

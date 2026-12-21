@@ -21,7 +21,8 @@ thread_local! {
 }
 
 fn rung() -> MutexGuard<'static, u64> {
-    RUNG.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    RUNG.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Wakes every turn waiter to look again.
@@ -84,7 +85,7 @@ fn wait<T>(deadline: Option<Instant>, look: &mut impl FnMut() -> Option<T>) -> O
         rung = match deadline {
             None => CHANGED
                 .wait_while(rung, |now| *now == seen)
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
             Some(deadline) => {
                 let left = deadline.saturating_duration_since(Instant::now());
                 if left.is_zero() {
@@ -92,7 +93,7 @@ fn wait<T>(deadline: Option<Instant>, look: &mut impl FnMut() -> Option<T>) -> O
                 }
                 CHANGED
                     .wait_timeout_while(rung, left, |now| *now == seen)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .0
             }
         };

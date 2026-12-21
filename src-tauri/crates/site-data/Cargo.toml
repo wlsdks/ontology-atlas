@@ -2,7 +2,8 @@
 name = "site-data"
 version = "0.1.0"
 description = "The site-data program: answers a Flat layout request, reads a source's text, searches a folder's names, and validates a vault and reads its notes for the scripts, outside the app"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

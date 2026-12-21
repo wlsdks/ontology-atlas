@@ -552,9 +552,9 @@ mod tests {
         std::fs::read_to_string(vault.path().join(SIDECAR_FOLDER).join(name)).expect("file")
     }
 
-    fn unsafe_reason(result: Result<(), SidecarError>) -> Option<Unsafe> {
+    fn unsafe_reason(result: &Result<(), SidecarError>) -> Option<Unsafe> {
         match result {
-            Err(SidecarError::Unsafe(reason)) => Some(reason),
+            Err(SidecarError::Unsafe(reason)) => Some(*reason),
             _ => None,
         }
     }
@@ -672,7 +672,7 @@ mod tests {
         let sidecar = sidecar(&vault);
         for name in ["", ".", "..", "a/b", "../x", "/etc/passwd"] {
             assert_eq!(
-                unsafe_reason(sidecar.append_line(name, "x")),
+                unsafe_reason(&sidecar.append_line(name, "x")),
                 Some(Unsafe::NotOneName),
                 "{name:?}"
             );
@@ -680,7 +680,7 @@ mod tests {
         #[cfg(windows)]
         for name in ["a\\b", "C:x", "..\\x"] {
             assert_eq!(
-                unsafe_reason(sidecar.append_line(name, "x")),
+                unsafe_reason(&sidecar.append_line(name, "x")),
                 Some(Unsafe::NotOneName),
                 "{name:?}"
             );
@@ -698,7 +698,7 @@ mod tests {
         let folder = vault.path().join(SIDECAR_FOLDER);
         std::fs::hard_link(folder.join("log.jsonl"), vault.path().join("alias.md")).expect("link");
         assert_eq!(
-            unsafe_reason(sidecar.append_line("log.jsonl", "two")),
+            unsafe_reason(&sidecar.append_line("log.jsonl", "two")),
             Some(Unsafe::EntryNotPlainFile)
         );
         assert!(matches!(
@@ -727,14 +727,14 @@ mod tests {
         )
         .expect("link");
         assert_eq!(
-            unsafe_reason(sidecar(&linked_file).append_line("activity.jsonl", "evil")),
+            unsafe_reason(&sidecar(&linked_file).append_line("activity.jsonl", "evil")),
             Some(Unsafe::EntryNotPlainFile)
         );
 
         let linked_folder = vault();
         symlink(outside.path(), linked_folder.path().join(SIDECAR_FOLDER)).expect("link");
         assert_eq!(
-            unsafe_reason(sidecar(&linked_folder).append_line("activity.jsonl", "evil")),
+            unsafe_reason(&sidecar(&linked_folder).append_line("activity.jsonl", "evil")),
             Some(Unsafe::FolderIsLink)
         );
         assert!(matches!(
@@ -910,7 +910,7 @@ mod tests {
             .status()
             .expect("cmd runs");
         assert!(status.success());
-        assert!(unsafe_reason(sidecar(&vault).append_line("activity.jsonl", "evil")).is_some());
+        assert!(unsafe_reason(&sidecar(&vault).append_line("activity.jsonl", "evil")).is_some());
         assert!(!outside.path().join("activity.jsonl").exists());
     }
     #[test]

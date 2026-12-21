@@ -90,7 +90,7 @@ impl Display {
                 && area.right() <= frame.right() + TOLERANCE_PT
                 && area.bottom() <= frame.bottom() + TOLERANCE_PT
         });
-        let visible = trusted.unwrap_or(MonitorRect {
+        let visible = trusted.unwrap_or_else(|| MonitorRect {
             x: frame.x,
             y: frame.y + MACOS_MENU_BAR_RESERVE_PT,
             width: frame.width,
@@ -314,6 +314,10 @@ pub(crate) fn read_saved_window_state(app: &AppHandle) -> Option<SavedWindowStat
     serde_json::from_value(parsed.get(MAIN_WINDOW_LABEL)?.clone()).ok()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Records whether the geometry came from a restored file, the config default or the
 /// harness. Written to `log::info!` for installed builds and to the harness line.
 ///
@@ -388,21 +392,21 @@ pub(crate) fn fit_main_window_to_display(
         let _ = window.maximize();
         let line = format!("[ontology-atlas-window-verify] fit source={source} maximized=true");
         log::info!("{line}");
-        write_verify_line(line);
+        write_verify_line(&line);
         return;
     }
 
-    let current = match (window.inner_size(), window.outer_position()) {
-        (Ok(inner), Ok(position)) => WindowGeometry {
+    let current = if let (Ok(inner), Ok(position)) = (window.inner_size(), window.outer_position())
+    {
+        WindowGeometry {
             x: position.to_logical::<f64>(scale).x,
             y: position.to_logical::<f64>(scale).y,
             width: inner.to_logical::<f64>(scale).width,
             height: inner.to_logical::<f64>(scale).height,
-        },
-        _ => {
-            log::warn!("window geometry unreadable; leaving it untouched");
-            return;
         }
+    } else {
+        log::warn!("window geometry unreadable; leaving it untouched");
+        return;
     };
     // Measured rather than assumed: the `Overlay` title bar draws inside the content,
     // so a fixed 28pt would leave a band of that height under a filled window.
@@ -449,7 +453,7 @@ pub(crate) fn fit_main_window_to_display(
             title_bar
         );
         log::info!("{line}");
-        write_verify_line(line);
+        write_verify_line(&line);
         return;
     }
 
@@ -480,7 +484,7 @@ pub(crate) fn fit_main_window_to_display(
         sanitized.repositioned
     );
     log::info!("{line}");
-    write_verify_line(line);
+    write_verify_line(&line);
 }
 
 pub(crate) fn schedule_show_main_window(app: AppHandle) {
@@ -490,7 +494,7 @@ pub(crate) fn schedule_show_main_window(app: AppHandle) {
         apply_verify_window_size(&app);
         let main = app.clone();
         let _ = app.run_on_main_thread(move || {
-            crate::app_shell::title_bar::place_main_window_buttons(&main)
+            crate::app_shell::title_bar::place_main_window_buttons(&main);
         });
     });
 }
@@ -900,6 +904,10 @@ mod window_geometry_tests {
             "a recentred window must not hang off the bottom"
         );
     }
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     fn saved(width: f64, height: f64, maximized: bool) -> Option<SavedSize> {
         Some(SavedSize {
             width,

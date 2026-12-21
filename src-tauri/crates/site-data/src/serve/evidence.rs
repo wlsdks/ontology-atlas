@@ -7,11 +7,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use folder_answers::evidence::{
-    self, cited_by, CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
-    EvidenceRows, GitFacts,
+    self, CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
+    EvidenceRows, GitFacts, cited_by,
 };
 use serde::Deserialize;
-use vault_validation::{is_same_code, PathChange};
+use vault_validation::{PathChange, is_same_code};
 
 /// What a `open_vault_evidence_states` line carries beside `at`.
 #[derive(Debug, Deserialize)]

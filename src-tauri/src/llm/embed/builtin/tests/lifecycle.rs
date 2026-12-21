@@ -463,7 +463,7 @@ fn a_conversion_in_a_worker_passes_its_progress_on_and_honours_a_stop() {
     launch.gate.open();
     seen.clear();
     convert_in_worker(&launch, QUICK, &never(), &mut |done, total| {
-        seen.push((done, total))
+        seen.push((done, total));
     })
     .unwrap();
     assert_eq!(seen, [(1, 2), (2, 2)]);

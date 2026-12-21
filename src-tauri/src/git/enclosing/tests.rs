@@ -34,7 +34,7 @@ impl Project {
         let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         grant_source_root(&root);
-        Project {
+        Self {
             root,
             vault,
             _scope: scope,

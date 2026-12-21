@@ -168,7 +168,7 @@ impl Containment {
                 owned.push(element);
             }
         }
-        Containment {
+        Self {
             project: graph.of_kind(ConceptKind::Project).next(),
             domains: graph.of_kind(ConceptKind::Domain).collect(),
             capabilities: graph.of_kind(ConceptKind::Capability).collect(),

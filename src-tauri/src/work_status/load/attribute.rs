@@ -117,6 +117,10 @@ pub(crate) struct WorktreeLoad {
     pub(crate) agents_elsewhere: Vec<AgentElsewhere>,
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// One session's own command tree, whichever folders it works in.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -431,7 +431,7 @@ fn not_now_returns_at_half_again_a_second_doubles_the_bar_and_never_stops() {
 
     let never = dismiss(Kind::LongSession, DismissMode::Never, NOW, net, &[]);
     assert_eq!(never.bar, None);
-    let mut huge = found.clone();
+    let mut huge = found;
     huge.proposals[0].net_share = 1.0;
     assert!(shown(&huge.proposals, &[never]).0.is_empty());
     assert_eq!(

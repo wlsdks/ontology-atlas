@@ -91,7 +91,7 @@ pub fn strong_components<T>(successors: &[Vec<T>], successor: impl Fn(&T) -> usi
                 match walk.order.get(to).copied() {
                     Some(UNSEEN) => walk.visit(to),
                     Some(reached) if walk.on_stack.get(to) == Some(&true) => {
-                        walk.lower(node, reached)
+                        walk.lower(node, reached);
                     }
                     _ => {}
                 }

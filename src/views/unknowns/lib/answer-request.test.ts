@@ -42,12 +42,6 @@ describe('buildAnswerRequest', () => {
     });
   }
 
-  it('asks for no name and keeps the question when the answer contradicts the code', () => {
-    const text = buildAnswerRequest({ ...input, locale: 'en' });
-    expect(text).toContain("Do not ask for or write anyone's name.");
-    expect(text).toContain('keep the question, add the answer beneath it as given');
-  });
-
   for (const locale of ['en', 'ko']) {
     it(`records a run's result as data, and removes the run line (${locale})`, () => {
       const text = buildAnswerRequest({ ...input, question: 'Run the approval suite.', subject: 'run', locale });

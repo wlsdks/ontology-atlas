@@ -153,8 +153,7 @@ impl Parts for StepParts {
         let stem = file
             .path
             .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|stem| stem.to_string_lossy().into_owned());
         Ok(SessionRow {
             session8: stem.chars().take(8).collect(),
             started_at_ms: file.changed_at_ms,
@@ -601,6 +600,10 @@ impl World {
     }
 
     /// A main session file in `folder` whose first `cwd` is `cwd`.
+    #[expect(
+        clippy::unused_self,
+        reason = "a step of the fixture, called on it like the others"
+    )]
     fn session_in(
         &self,
         folder: &Path,

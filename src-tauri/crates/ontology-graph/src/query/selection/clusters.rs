@@ -269,6 +269,10 @@ pub struct CommunitiesAnswer<'a> {
     cross_community_edges: CrossEdges<'a>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn communities<'a>(
     graph: &'a CompiledGraph,
     request: &QueryRequest,

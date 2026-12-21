@@ -312,6 +312,14 @@ pub(super) fn reduced(text: &str, extension: &str) -> Option<String> {
     Some(scan.out.finish())
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 struct Quote<'mark> {
     quote: &'mark str,
     reads_escapes: bool,
@@ -458,15 +466,12 @@ impl<'text> Scan<'text> {
             let rest = self.rest(at);
             let close = rest.find("*/")?;
             let nested = rest.get(..=close).filter(|_| is_nested);
-            match nested.and_then(|before| before.find("/*")) {
-                Some(open) => {
-                    depth += 1;
-                    at += open + 2;
-                }
-                None => {
-                    depth -= 1;
-                    at += close + 2;
-                }
+            if let Some(open) = nested.and_then(|before| before.find("/*")) {
+                depth += 1;
+                at += open + 2;
+            } else {
+                depth -= 1;
+                at += close + 2;
             }
             if depth == 0 {
                 return Some(at);

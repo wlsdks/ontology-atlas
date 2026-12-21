@@ -492,8 +492,10 @@ impl Step {
     /// Branch, an Ask me and a send leave no result).
     pub fn result(&self) -> Option<ResultShape> {
         match self {
-            Self::Start { .. } | Self::Branch { .. } | Self::AskMe { .. } => None,
-            Self::Connect(Connect::Send { .. } | Connect::SendToAddress { .. }) => None,
+            Self::Start { .. }
+            | Self::Branch { .. }
+            | Self::AskMe { .. }
+            | Self::Connect(Connect::Send { .. } | Connect::SendToAddress { .. }) => None,
             Self::Connect(Connect::Fetch { .. }) => Some(ResultShape::List),
             Self::Read { what } => Some(match what {
                 ReadWhat::Process { .. } | ReadWhat::NamedFile { .. } => ResultShape::Text,

@@ -11,8 +11,8 @@ pub enum OrderedJson {
     Bool(bool),
     Number(serde_json::Number),
     Text(String),
-    List(Vec<OrderedJson>),
-    Object(IndexMap<String, OrderedJson>),
+    List(Vec<Self>),
+    Object(IndexMap<String, Self>),
 }
 
 impl OrderedJson {

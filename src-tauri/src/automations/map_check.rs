@@ -33,7 +33,7 @@ mod tests;
 const FOLDER_UNREADABLE: &str = "map-check-folder-unreadable";
 const GIT_FAILED: &str = "map-check-git-failed";
 /// A run past this ends with nothing kept.
-const TIME_LIMIT: Duration = Duration::from_secs(5 * 60);
+const TIME_LIMIT: Duration = Duration::from_mins(5);
 /// Findings one answer carries; `total_findings` counts them all.
 const MAX_FINDINGS: usize = 5_000;
 /// Concepts one answer names as left out; `not_dated` counts them all.

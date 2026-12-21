@@ -243,6 +243,10 @@ impl KeptDates {
             .collect()
     }
 
+    #[expect(
+        clippy::option_option,
+        reason = "the outer None is not asked or not read, the inner None is asked and empty"
+    )]
     /// Keeps what was read under `state` and drops what the same repository kept under another
     /// history. The least recently asked repository makes room; a path past the bounds is left out
     /// and dated again when asked.
@@ -257,13 +261,12 @@ impl KeptDates {
         let same = repositories
             .iter()
             .position(|kept| kept.root == root && kept.state == *state);
-        let mut current = match same {
-            Some(at) => repositories.remove(at),
-            None => {
-                repositories.retain(|kept| kept.root != root);
-                let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
-                KeptRepository::new(root, state.clone(), id)
-            }
+        let mut current = if let Some(at) = same {
+            repositories.remove(at)
+        } else {
+            repositories.retain(|kept| kept.root != root);
+            let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+            KeptRepository::new(root, state.clone(), id)
         };
         if repositories.len() >= MAX_KEPT_REPOSITORIES {
             repositories.remove(0);
@@ -315,6 +318,10 @@ fn without_history(
     })
 }
 
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is not asked or not read, the inner None is asked and empty"
+)]
 /// Walks for `wanted` 512 at a time on at most [`WALK_THREADS`] threads. A path whose walk did not
 /// finish is `None`; `Err` only when `git` cannot start.
 fn walk_in_chunks(

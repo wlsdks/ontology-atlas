@@ -286,6 +286,10 @@ fn endpoint_modelling(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The packet for the candidate after `after_review_id` (the first when `None`), or `None` when
 /// the queue is exhausted.
 pub fn build_next_relation_review(
@@ -456,6 +460,6 @@ mod tests {
         );
         let lost = build_next_relation_review(&found, Some("import-review:x:y"), "/repo")
             .expect_err("unknown cursor");
-        assert!(lost.code() == ScanErrorCode::NotFound);
+        assert_eq!(lost.code(), ScanErrorCode::NotFound);
     }
 }

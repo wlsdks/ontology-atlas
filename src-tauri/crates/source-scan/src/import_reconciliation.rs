@@ -259,9 +259,7 @@ fn code_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Vec<(String, C
             .get(&key)
             .and_then(|at| merged.get(*at))
             .map(|(_, edge)| edge);
-        let mut evidence: Vec<ImportEdge> = previous
-            .map(|edge| edge.evidence.clone())
-            .unwrap_or_default();
+        let mut evidence: Vec<ImportEdge> = previous.map_or_default(|edge| edge.evidence.clone());
         for row in &stats.evidence {
             if evidence.len() >= EVIDENCE_LIMIT {
                 break;
@@ -274,15 +272,11 @@ fn code_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Vec<(String, C
             to,
             count,
             source_role_counts: add_roles(
-                previous
-                    .map(|edge| edge.source_role_counts)
-                    .unwrap_or_default(),
+                previous.map_or_default(|edge| edge.source_role_counts),
                 stats.source_role_counts,
             ),
             import_usage_counts: add_usages(
-                previous
-                    .map(|edge| edge.import_usage_counts)
-                    .unwrap_or_default(),
+                previous.map_or_default(|edge| edge.import_usage_counts),
                 stats.import_usage_counts,
             ),
             product_value_count: previous.map_or(0, |edge| edge.product_value_count)
@@ -292,16 +286,13 @@ fn code_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Vec<(String, C
                 || count > evidence.len(),
             evidence,
         };
-        match index.get(&key).copied() {
-            Some(at) => {
-                if let Some(slot) = merged.get_mut(at) {
-                    slot.1 = next;
-                }
+        if let Some(at) = index.get(&key).copied() {
+            if let Some(slot) = merged.get_mut(at) {
+                slot.1 = next;
             }
-            None => {
-                index.insert(key.clone(), merged.len());
-                merged.push((key, next));
-            }
+        } else {
+            index.insert(key.clone(), merged.len());
+            merged.push((key, next));
         }
     }
     merged
@@ -309,6 +300,11 @@ fn code_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Vec<(String, C
 
 /// Diffs `module_edges` against the vault's `depends_on` edges.
 pub fn reconcile_import_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -> Reconciliation {
+    fn sorted<T>(mut rows: Vec<(String, T)>) -> Vec<T> {
+        rows.sort_by(|left, right| compare_text(&left.0, &right.0));
+        rows.into_iter().map(|(_, row)| row).collect()
+    }
+
     let canonical = |slug: &str| -> String {
         vault
             .aliases
@@ -398,10 +394,6 @@ pub fn reconcile_import_edges(module_edges: &[ModuleEdge], vault: &VaultFacts) -
         ));
     }
 
-    fn sorted<T>(mut rows: Vec<(String, T)>) -> Vec<T> {
-        rows.sort_by(|left, right| compare_text(&left.0, &right.0));
-        rows.into_iter().map(|(_, row)| row).collect()
-    }
     Reconciliation {
         in_both: sorted(in_both),
         in_code_missing_from_vault: sorted(missing),

@@ -58,19 +58,19 @@ pub(crate) enum RequestKind {
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 12] = [
-        RequestKind::Layout,
-        RequestKind::HexLayout,
-        RequestKind::NeuralLayout,
-        RequestKind::Search,
-        RequestKind::IndexFilter,
-        RequestKind::DocumentsFilter,
-        RequestKind::SimilarTitle,
-        RequestKind::Projects,
-        RequestKind::Documents,
-        RequestKind::DocumentBodies,
-        RequestKind::DeskRead,
-        RequestKind::Desk,
+    pub(crate) const ALL: [Self; 12] = [
+        Self::Layout,
+        Self::HexLayout,
+        Self::NeuralLayout,
+        Self::Search,
+        Self::IndexFilter,
+        Self::DocumentsFilter,
+        Self::SimilarTitle,
+        Self::Projects,
+        Self::Documents,
+        Self::DocumentBodies,
+        Self::DeskRead,
+        Self::Desk,
     ];
 }
 
@@ -111,31 +111,31 @@ pub(crate) enum OpenVaultError {
 
 impl OpenVaultError {
     #[cfg(test)]
-    pub(crate) const ALL: [OpenVaultError; 10] = [
-        OpenVaultError::SnapshotMalformed,
-        OpenVaultError::StaleOpen,
-        OpenVaultError::StaleRevision,
-        OpenVaultError::Cancelled,
-        OpenVaultError::LayoutMalformed,
-        OpenVaultError::LayoutFailed,
-        OpenVaultError::SearchFailed,
-        OpenVaultError::SearchMalformed,
-        OpenVaultError::ReadFailed,
-        OpenVaultError::VaultRootNotGranted,
+    pub(crate) const ALL: [Self; 10] = [
+        Self::SnapshotMalformed,
+        Self::StaleOpen,
+        Self::StaleRevision,
+        Self::Cancelled,
+        Self::LayoutMalformed,
+        Self::LayoutFailed,
+        Self::SearchFailed,
+        Self::SearchMalformed,
+        Self::ReadFailed,
+        Self::VaultRootNotGranted,
     ];
 
     pub(crate) fn code(self) -> &'static str {
         match self {
-            OpenVaultError::SnapshotMalformed => "snapshot-malformed",
-            OpenVaultError::StaleOpen => "stale-open",
-            OpenVaultError::StaleRevision => "stale-revision",
-            OpenVaultError::Cancelled => "cancelled",
-            OpenVaultError::LayoutMalformed => "layout-malformed",
-            OpenVaultError::LayoutFailed => "layout-failed",
-            OpenVaultError::SearchFailed => "search-failed",
-            OpenVaultError::SearchMalformed => "search-malformed",
-            OpenVaultError::ReadFailed => "read-failed",
-            OpenVaultError::VaultRootNotGranted => "vault-root-not-granted",
+            Self::SnapshotMalformed => "snapshot-malformed",
+            Self::StaleOpen => "stale-open",
+            Self::StaleRevision => "stale-revision",
+            Self::Cancelled => "cancelled",
+            Self::LayoutMalformed => "layout-malformed",
+            Self::LayoutFailed => "layout-failed",
+            Self::SearchFailed => "search-failed",
+            Self::SearchMalformed => "search-malformed",
+            Self::ReadFailed => "read-failed",
+            Self::VaultRootNotGranted => "vault-root-not-granted",
         }
     }
 }

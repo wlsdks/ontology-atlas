@@ -80,6 +80,10 @@ fn assert_clean(text: &str, place: &str) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 #[test]
 fn no_planted_text_leaves_any_improve_store() {
     let world = World::new("planted");

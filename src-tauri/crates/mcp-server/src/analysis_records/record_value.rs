@@ -14,8 +14,8 @@ pub enum RecordValue {
     Bool(bool),
     Number(f64),
     Text(String),
-    List(Vec<RecordValue>),
-    Object(IndexMap<String, RecordValue>),
+    List(Vec<Self>),
+    Object(IndexMap<String, Self>),
 }
 
 impl RecordValue {
@@ -26,14 +26,14 @@ impl RecordValue {
         }
     }
 
-    pub fn as_list(&self) -> Option<&[RecordValue]> {
+    pub fn as_list(&self) -> Option<&[Self]> {
         match self {
             Self::List(items) => Some(items),
             _ => None,
         }
     }
 
-    pub fn as_object(&self) -> Option<&IndexMap<String, RecordValue>> {
+    pub fn as_object(&self) -> Option<&IndexMap<String, Self>> {
         match self {
             Self::Object(entries) => Some(entries),
             _ => None,
@@ -41,7 +41,7 @@ impl RecordValue {
     }
 
     /// The value of `key` when this is an object that has it.
-    pub fn get(&self, key: &str) -> Option<&RecordValue> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         self.as_object()?.get(key)
     }
 

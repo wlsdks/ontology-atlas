@@ -79,11 +79,7 @@ impl MeaningReadiness {
         let mut unresolved = projects.iter().filter(|facts| !facts.is_current());
         let first = unresolved.next()?;
         let count = 1 + unresolved.count();
-        let note = first
-            .source_now
-            .as_ref()
-            .map(source_note)
-            .unwrap_or_default();
+        let note = first.source_now.as_ref().map_or_default(source_note);
         let message = format!(
             "{count} project meaning assessment(s) require review; first {}: {} ({}). {}{note}",
             first.project_slug,

@@ -82,7 +82,7 @@ mod unix {
             .expect("run mkfifo");
         assert!(status.success(), "mkfifo failed");
         let (sender, receiver) = mpsc::channel();
-        let root = planted.root.clone();
+        let root = planted.root;
         std::thread::spawn(move || {
             let _ = sender.send(root.read_top_file(NAME).is_err());
         });

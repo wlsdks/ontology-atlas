@@ -208,7 +208,9 @@ impl PlacesStore {
 
     /// The folder's record, or `None` when it has none or the one kept is not valid.
     pub(crate) fn read(&self, root: &Path) -> Option<LastPlace> {
-        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _held = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.load()
             .places
             .remove(&key_of(root))
@@ -231,7 +233,9 @@ impl PlacesStore {
         }
         .bounded()
         .ok_or_else(|| "last-place-too-large".to_string())?;
-        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _held = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut file = self.load();
         file.v = VERSION;
         file.places.retain(|_, kept| kept.valid());
@@ -253,7 +257,9 @@ impl PlacesStore {
 
     /// Deletes the folder's record; a file without one is left as it is.
     pub(crate) fn forget(&self, root: &Path) -> Result<(), String> {
-        let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _held = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut file = self.load();
         if file.places.remove(&key_of(root)).is_none() {
             return Ok(());

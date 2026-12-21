@@ -137,7 +137,7 @@ impl Room {
     fn forget_old(&mut self, now_ms: i64) {
         let now_step = now_ms.div_euclid(STEP_MS);
         self.steps.retain(|step, _| *step > now_step - STEPS_KEPT);
-        for (step, entry) in self.steps.iter_mut() {
+        for (step, entry) in &mut self.steps {
             if *step < now_step - STEPS_DEDUPLICATED {
                 entry.counted = HashSet::new();
             }

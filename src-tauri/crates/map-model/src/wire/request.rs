@@ -169,11 +169,15 @@ fn end(mut out: Writer, view: View, scope: Option<&[u32]>, beside: &[&str]) -> W
     out.flag(scope.is_some());
     if let Some(scope) = scope {
         out.count(scope.len());
-        scope.iter().for_each(|&place| out.u32(place));
+        for &place in scope {
+            out.u32(place);
+        }
     }
     if view != View::Model {
         out.count(beside.len());
-        beside.iter().for_each(|id| out.string(id));
+        for id in beside {
+            out.string(id);
+        }
     }
     out
 }

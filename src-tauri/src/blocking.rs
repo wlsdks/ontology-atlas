@@ -57,7 +57,7 @@ struct Ticket(&'static InFlight);
 impl Ticket {
     fn take(state: &'static InFlight) -> Result<Self, String> {
         state.running.fetch_add(1, Ordering::SeqCst);
-        let ticket = Ticket(state);
+        let ticket = Self(state);
         if state.closing.load(Ordering::SeqCst) {
             return Err(CLOSING.into());
         }
@@ -68,7 +68,11 @@ impl Ticket {
 impl Drop for Ticket {
     fn drop(&mut self) {
         if self.0.running.fetch_sub(1, Ordering::SeqCst) == 1 {
-            let _guard = self.0.lock.lock().unwrap_or_else(|e| e.into_inner());
+            let _guard = self
+                .0
+                .lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             self.0.finished.notify_all();
         }
     }
@@ -118,7 +122,10 @@ pub(crate) fn drain(limit: Duration) -> usize {
 fn drain_state(state: &InFlight, limit: Duration) -> usize {
     state.closing.store(true, Ordering::SeqCst);
     let deadline = Instant::now() + limit;
-    let mut guard = state.lock.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = state
+        .lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     loop {
         let running = state.running.load(Ordering::SeqCst);
         let now = Instant::now();
@@ -128,7 +135,7 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
         guard = state
             .finished
             .wait_timeout(guard, deadline - now)
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .0;
     }
 }
@@ -246,7 +253,12 @@ mod tests {
                 std::thread::yield_now();
             }
             // The drain holds this lock until it waits, so taking it means the drain is waiting.
-            drop(state.lock.lock().unwrap_or_else(|e| e.into_inner()));
+            drop(
+                state
+                    .lock
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
             drop(ticket);
         });
         assert_eq!(

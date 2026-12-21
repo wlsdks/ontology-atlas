@@ -40,7 +40,7 @@ describe('WaitStage', () => {
     expect(list.className).toContain('grid-flow-col');
     expect(list.querySelectorAll('li')).toHaveLength(5);
     const fill = document.querySelector('[data-work-fill]') as HTMLElement;
-    expect(fill.style.transform).toBe('scaleX(0.3333333333333333)');
+    expect(fill.style.transform).toBe('scaleX(0.333333)');
     expect(fill.style.width).toBe('');
   });
 

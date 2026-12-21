@@ -372,8 +372,7 @@ fn file_line(
         .map(|field| {
             let (literal, wrong_type) = file
                 .fields
-                .map(|fields| shown_value(fields, field))
-                .unwrap_or_default();
+                .map_or_default(|fields| shown_value(fields, field));
             FieldShown {
                 field,
                 literal,

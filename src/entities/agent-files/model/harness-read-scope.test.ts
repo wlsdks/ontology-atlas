@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { harnessListClass, harnessReadClass } from './harness-read-scope';
+import { harnessReadClass } from './harness-read-scope';
 
 describe('harnessReadClass', () => {
   it('reads the guide files and projects the configs by their class', () => {
@@ -31,14 +31,5 @@ describe('harnessReadClass', () => {
   it('rejects a path that leaves the folder', () => {
     expect(harnessReadClass('../outside.md')).toBe('invalid');
     expect(harnessReadClass('a\\b.md')).toBe('invalid');
-  });
-});
-
-describe('harnessListClass', () => {
-  it('lists every plain folder and only the named dot folders', () => {
-    expect(harnessListClass('')).toBe('listable');
-    expect(harnessListClass('src/features/cart')).toBe('listable');
-    expect(harnessListClass('.claude/rules')).toBe('listable');
-    expect(harnessListClass('.vscode/settings.json')).toBe('not-allowed');
   });
 });

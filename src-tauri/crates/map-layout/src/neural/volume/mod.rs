@@ -9,8 +9,8 @@
 mod pack;
 mod turn;
 
-use super::{length, Point3, FIT_RADIUS, FOCAL, REST_PITCH, REST_YAW};
-use pack::{pack_discs, pack_pair_over_loose, reads_poorly, Footprint, Pack};
+use super::{FIT_RADIUS, FOCAL, Point3, REST_PITCH, REST_YAW, length};
+use pack::{Footprint, Pack, pack_discs, pack_pair_over_loose, reads_poorly};
 
 /// A cluster's radius in cloud units: room for its domain plus the square root of its members.
 const RADIUS_BASE: f64 = 12.0;
@@ -237,7 +237,10 @@ impl Clusters {
                 high[axis] = high[axis].max(at[i][axis] + radius * scale[i]);
             }
         }
-        let mid = [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0];
+        let mid = [
+            f64::midpoint(low[0], high[0]),
+            f64::midpoint(low[1], high[1]),
+        ];
         let (cy, sy) = (libm::cos(REST_YAW), libm::sin(REST_YAW));
         let (cp, sp) = (libm::cos(REST_PITCH), libm::sin(REST_PITCH));
         let mut farthest = 0.0_f64;

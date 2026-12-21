@@ -1,5 +1,9 @@
 //! App-owned immutable meaning-transition evidence. Callers select a vault,
 //! never an archive path; artifacts become durable before a record is visible.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 pub(crate) mod append;
 mod confined;

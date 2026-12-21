@@ -60,6 +60,42 @@ rust-version = "1.100"
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
 [workspace.lints.clippy]
+# Clippy's opinionated group, so CI's `-D warnings` holds the idioms it checks. An allow here hides
+# every future finding, so only a lint whose fix makes this code worse everywhere is allowed, each
+# with its reason; any other exception is an `#[expect]` at the code it excuses.
+pedantic = { level = "warn", priority = -1 }
+# No crate is published: `#[must_use]` on every pure function restates what each one caller does.
+must_use_candidate = "allow"
+# The error enums document their variants where declared; a section per function repeats them.
+missing_errors_doc = "allow"
+# Non-test code may not panic (`unwrap_used`, `panic` below), so there is no panic to document.
+missing_panics_doc = "allow"
+# Until each narrowing or rounding cast outside map-layout takes `TryFrom`, `From` or one named
+# helper; map-layout expects both lints itself, since its float math casts on purpose.
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+# Until the follow-up fixes each site (rust-followup-lints): signed casts take `TryFrom` or a
+# type that cannot be negative, and similar names are renamed or expected at the site.
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+similar_names = "allow"
+# `write!` into a String returns a Result that cannot fail, so every site would gain an ignored one.
+format_push_string = "allow"
+format_collect = "allow"
+# Which files count as Markdown, code or an Office part is a case-sensitive rule the tests pin.
+case_sensitive_file_extension_comparisons = "allow"
+# Comments name products and formats (SpreadsheetML, FSEvents), not code.
+doc_markdown = "allow"
+# `assert_eq!(x, [])` needs a typed empty array where `assert!(x.is_empty())` reads plainly; 246
+# findings, nearly all in tests.
+assert_is_empty = "allow"
+# Layouts are byte-identical by design, so exact float equality is what rules and tests assert.
+float_cmp = "allow"
+# Nursery lints whose findings here are sound. `needless_collect` is not among them: it asks to
+# drop the `collect` that spawns every thread before the first join.
+redundant_clone = "warn"
+use_self = "warn"
+or_fun_call = "warn"
 unwrap_used = "warn"
 indexing_slicing = "warn"
 panic = "warn"
@@ -96,6 +132,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
+tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
@@ -243,13 +281,16 @@ wiki-pages = { path = "crates/wiki-pages" }
 vault-edit = { path = "crates/vault-edit" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl", "unicode-gencat"] }
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
-# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
-# safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
-# already in the graph through tauri and parses the download's redirect targets.
+# The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; safetensors is
+# the copy candle already resolves; url is already in the graph through tauri and parses the
+# download's redirect targets. tokenizers 1 is a second copy beside the 0.23 candle-core 0.11 still
+# names; it keeps what bge-m3's `tokenizer.json` needs: the Unigram model, the Precompiled
+# normalizer, `regex` (pure-Rust fancy-regex) for its `Replace`, and `convert`, which reads the
+# file's legacy 1.0 layout. `parallelism` keeps batches encoding across threads as 0.23 did.
 candle-core = "=0.11.1"
 candle-nn = "=0.11.1"
 candle-transformers = "=0.11.1"
-tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+tokenizers = { version = "=1.0.0", default-features = false, features = ["convert", "normalizers", "parallelism", "regex", "unigram"] }
 safetensors = "=0.8.0"
 url = "2"
 # The model worker finds the model where the app keeps it, by the rule Tauri's
@@ -311,11 +352,12 @@ candle-transformers = { version = "=0.11.1", features = ["metal", "accelerate"] 
 # Credential Manager under the target name `{account}.{service}` (the default delimiters), where
 # the keys earlier releases saved must stay found. No `search`: the app looks keys up by name.
 windows-native-keyring-store = { version = "1.1", default-features = false }
-# Already in the resolved graph (0.61.2, through tokio, tauri and others): no new crate. The audit
-# log needs `LockFileEx`, `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std
-# does not expose, to hold the same before-send guarantee on Windows as `openat` does on Unix.
+# The newest release, one copy beside the 0.61 that tokio, tauri and others still link; the three
+# workspace crates that name it share it. The audit log needs `LockFileEx`,
+# `GetFinalPathNameByHandleW` and `GetFileInformationByHandle`, which std does not expose, to hold
+# the same before-send guarantee on Windows as `openat` does on Unix.
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
 # The Secret Service: no per-app access (the key box says so); an item another program wrote with
 # the same service and username, in any collection, makes the read ambiguous. zbus on async-io, as

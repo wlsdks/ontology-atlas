@@ -30,9 +30,9 @@ pub enum Exit {
 impl Exit {
     pub fn code(self) -> i32 {
         match self {
-            Exit::Answered => 0,
-            Exit::Refused => 1,
-            Exit::Usage => 2,
+            Self::Answered => 0,
+            Self::Refused => 1,
+            Self::Usage => 2,
         }
     }
 }
@@ -48,8 +48,8 @@ pub fn run(
 ) -> Exit {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let answered = match words.as_slice() {
-        ["layout"] => layout::answer(input, layout::Placement::Settled),
-        ["layout", "--seeded"] => layout::answer(input, layout::Placement::Seeded),
+        ["layout"] => layout::answer(input, &layout::Placement::Settled),
+        ["layout", "--seeded"] => layout::answer(input, &layout::Placement::Seeded),
         ["serve"] => {
             return match serve::answer_lines(&mut BufReader::new(input), output) {
                 Ok(()) => Exit::Answered,
@@ -57,7 +57,7 @@ pub fn run(
                     let _ = writeln!(errors, "site-data: serve ended early: {error}");
                     Exit::Refused
                 }
-            }
+            };
         }
         _ => {
             let _ = errors.write_all(USAGE.as_bytes());

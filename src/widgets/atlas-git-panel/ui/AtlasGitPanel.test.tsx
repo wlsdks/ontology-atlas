@@ -2817,7 +2817,7 @@ describe("AtlasGitPanel — the concepts lens reads what changed", () => {
     const facts = screen.getByTestId("atlas-git-concept-facts");
     const history = await screen.findByTestId("atlas-git-document-history");
     const shownReader = screen.getByTestId("atlas-git-concept-diff");
-    // jsdom has no matchMedia, so the screen is wide: the document's other steps and the facts
+    // jsdom loads no stylesheet, so the screen is wide: the document's other steps and the facts
     // stand in the context column beside the reader, in that order.
     const context = screen.getByTestId("atlas-git-context");
     expect(context.contains(facts) && context.contains(history)).toBe(true);

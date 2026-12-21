@@ -140,7 +140,7 @@ fn a_change_of_another_revision_or_open_is_never_applied() {
     opened
         .folder
         .resync(&Cancellation::default(), &mut |message: FolderMessage| {
-            sent.push(message)
+            sent.push(message);
         });
     assert!(matches!(sent[0].event, FolderEvent::Reset));
     for message in &sent {
@@ -259,7 +259,7 @@ fn folders_and_skipped_folders_come_and_go_with_what_they_hold() {
         vault.write("prose.md", "# Prose\n", SAVED_AT);
     });
     step("that note gone", &["prose.md"], &|| {
-        vault.remove("prose.md")
+        vault.remove("prose.md");
     });
     step("build output", &["dist/a.js"], &|| {
         vault.write("dist/a.js", "1", SAVED_AT);

@@ -1,6 +1,10 @@
 //! Git for the scheduled recheck (`docs/specs/2026-11-27-stale-concept-recheck.md`): whether a
 //! run may commit here, what changed in each cited file, one commit holding exactly the documents
 //! the run marked, its put-back when Git refuses, and the undo of a run or one concept.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -502,12 +506,7 @@ impl Vault {
     }
 
     fn write_over(&self, relative: &str, text: &str, over: Over<'_>) -> Result<(), String> {
-        write_vault_text_file_blocking(
-            self.root.clone(),
-            relative.to_string(),
-            text.to_string(),
-            over,
-        )
+        write_vault_text_file_blocking(self.root.clone(), relative.to_string(), text, over)
     }
 
     /// The blob at `revision:repo_path` as Git stores it, at most `DOCUMENT_MAX_BYTES`.
@@ -606,7 +605,7 @@ impl Vault {
         ::confined_files::VaultSidecar::new(PathBuf::from(&self.root))
             .create_folder()
             .ok()?;
-        ensure_vault_directory_blocking(self.root.clone(), parent).ok()?;
+        ensure_vault_directory_blocking(&self.root.clone(), &parent).ok()?;
         self.write_over(&target, text, Over::NewFile).ok()?;
         Some(format!("{folder}/"))
     }

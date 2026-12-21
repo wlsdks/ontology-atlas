@@ -33,10 +33,10 @@ pub(crate) enum StepKind {
 impl StepKind {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
-            StepKind::Node => "node",
-            StepKind::Cli => "cli",
-            StepKind::Connector => "connector",
-            StepKind::SignIn => "sign-in",
+            Self::Node => "node",
+            Self::Cli => "cli",
+            Self::Connector => "connector",
+            Self::SignIn => "sign-in",
         }
     }
 }
@@ -59,7 +59,7 @@ pub(crate) enum Action {
 impl Action {
     /// The program and arguments of an existing command builder, so the plan cannot restate them.
     fn of_command(command: &std::process::Command, env: Vec<(String, PathBuf)>) -> Self {
-        Action::Run {
+        Self::Run {
             program: PathBuf::from(command.get_program()),
             args: command
                 .get_args()
@@ -92,6 +92,10 @@ impl Step {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -166,7 +170,7 @@ fn package_size(package: &str) -> Option<StepSize> {
         .map(|(_, _, size)| *size)
 }
 
-/// Measured 2026-12-20 from the npm registry for the pinned versions: each tarball's
+/// Measured 2026-12-22 from the npm registry for the pinned versions: each tarball's
 /// `Content-Length` and `dist.unpackedSize`, the package plus its platform package (for the
 /// connector also `@anthropic-ai/claude-agent-sdk`; its three small dependencies are left out).
 /// A pinned version's files never change, so only a bump changes a row; a test holds the rows to
@@ -205,35 +209,35 @@ pub(crate) const PACKAGE_SIZES: &[(&str, &str, StepSize)] = &[
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "darwin-arm64",
         StepSize {
-            download: 156_077_928,
-            disk: 334_158_904,
+            download: 162_030_475,
+            disk: 346_709_096,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "darwin-x64",
         StepSize {
-            download: 155_198_101,
-            disk: 314_178_448,
+            download: 161_193_325,
+            disk: 325_513_152,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "win-x64",
         StepSize {
-            download: 163_796_818,
-            disk: 324_268_240,
+            download: 170_234_938,
+            disk: 335_880_528,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.118.1",
+        "@agentclientprotocol/claude-agent-acp@0.119.0",
         "linux-x64",
         StepSize {
-            download: 161_555_429,
-            disk: 322_167_101,
+            download: 167_308_223,
+            disk: 333_782_893,
         },
     ),
 ];
@@ -250,6 +254,10 @@ fn exe(name: &str) -> String {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Builds the plan. `Err("unsupported")` for a runtime Atlas does not set up, or a computer
 /// without a pinned Node when Node is missing.
 pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
@@ -331,8 +339,7 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         managed_node_bin.as_deref(),
     );
     let path_env = std::env::join_paths(dirs_after.iter())
-        .map(|joined| joined.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|joined| joined.to_string_lossy().into_owned());
 
     if cli_now.is_none() {
         let npm = resolve_command("npm", &dirs_after, &after).ok_or_else(unsupported)?;
@@ -466,8 +473,7 @@ pub(crate) fn rendered_command(command: &std::process::Command, named_env: &[&st
             .get_envs()
             .find(|(key, _)| *key == OsStr::new(name))
             .and_then(|(_, value)| value)
-            .map(|value| quote(&value.to_string_lossy()))
-            .unwrap_or_default();
+            .map_or_default(|value| quote(&value.to_string_lossy()));
         format!("{name}={value}")
     });
     env.chain(std::iter::once(quote(
