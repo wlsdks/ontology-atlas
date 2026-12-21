@@ -313,24 +313,6 @@
     }
   }
 
-  /* Agent panel waiting dot — reuses same heartbeat syntax (slow low-contrast cycle).
-     Only opacity moves, not glow, and this is **not fake progress**:
-     turns on only while actual round-trip runs, and the fact of progress is told by the tool row below. prefers-reduced-motion automatically stops it via base layer global rule below — dot remains visible and "thinking · N sec" text beside it continues telling same fact, so information does not decrease at all. */
-  @keyframes agentPendingPulse {
-    0%,
-    100% {
-      opacity: 0.35;
-    }
-
-    50% {
-      opacity: 1;
-    }
-  }
-
-  .agent-pending-dot {
-    animation: agentPendingPulse calc(var(--motion-settle) * 10) ease-in-out infinite;
-  }
-
   /*
    * `linear`, at twice the period of the other work sweeps: the band crosses words being read and a
    * shorter period flickered. `src/widgets/acp-chat-panel/ui/working-ink.ts` owns which states wear
