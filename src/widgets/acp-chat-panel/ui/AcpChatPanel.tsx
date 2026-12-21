@@ -532,7 +532,7 @@ export function AcpChatPanelBody({
     stopSessionTurn();
   };
   const liveSession = useLatestRef({ draft, error, diagnostics, stopRequestTurn });
-  const mappingRequest = pending ? turnRequestOf(pending.request, vaultRoot) : null;
+  const mappingRequest = pending ? { ...turnRequestOf(pending.request, vaultRoot), waitKey: askSummary ? chatWaitKeyOf(pending.request, sessionId) : null } : null;
   const mappingWork = useMappingWork(
     busy && lastUserEventIndex >= 0
       ? turnWork?.activity ?? turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving)
@@ -1018,13 +1018,14 @@ function useMappingWork(
   const target = rawTarget && vaultRoot && rawTarget.startsWith(`${vaultRoot}/`) ? rawTarget.slice(vaultRoot.length + 1) : rawTarget;
   const requestAction = asking ? request?.action ?? null : null;
   const requestTarget = asking ? request?.target ?? null : null;
+  const waitKey = asking ? request?.waitKey ?? null : null;
   return useMemo(() => (kind === null ? null : {
     kind,
     label: labelKind === null ? null : { kind: labelKind, text: labelText ?? '' },
     target,
     asking,
-    request: requestAction === null ? null : { action: requestAction, target: requestTarget },
-  }), [asking, kind, labelKind, labelText, requestAction, requestTarget, target]);
+    request: requestAction === null ? null : { action: requestAction, target: requestTarget, waitKey },
+  }), [asking, kind, labelKind, labelText, requestAction, requestTarget, target, waitKey]);
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */

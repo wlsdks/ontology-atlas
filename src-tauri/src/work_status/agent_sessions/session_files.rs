@@ -11,6 +11,7 @@ mod subagents;
 mod tail;
 #[cfg(test)]
 mod tests;
+mod trail;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use records::{Record, read_record};
 use steps::ToolUseSteps;
 use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids};
 use tail::{Cursor, read_within};
+use trail::{AgentSteps, Trail};
 
 pub(crate) use homes::config_homes;
 use steps::ToolUseStep;
@@ -79,6 +81,9 @@ pub(crate) struct SessionFacts {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) tool_uses: Vec<ToolUseStep>,
     pub(crate) subagents: SubagentsRead,
+    /// The session's last steps; absent while the steps read is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) steps: Option<AgentSteps>,
 }
 
 impl SessionFacts {
@@ -91,6 +96,7 @@ impl SessionFacts {
                 running: vec![],
                 unknown: 0,
             },
+            steps: None,
         }
     }
 }
@@ -108,6 +114,8 @@ pub(crate) struct Target<'a> {
 #[derive(Default)]
 pub(crate) struct Follower {
     sessions: HashMap<SessionKey, Followed>,
+    /// The person switched the steps read off: no tool name, input or result is read.
+    steps_off: bool,
 }
 
 impl Follower {
@@ -125,11 +133,24 @@ impl Follower {
             still_kept(&mut followed.left_at_ms, keys.contains(key), now_ms)
         });
         let mut changed = false;
+        let steps = !self.steps_off;
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
-            changed |= followed.read(target, homes, worktrees, now_ms);
+            changed |= followed.read(target, homes, worktrees, now_ms, steps);
         }
         changed
+    }
+
+    /// Whether the steps read is on. A change forgets every session followed, so the next read
+    /// starts from each file's last 256 KiB: with the read on it finds the steps there, and with
+    /// it off nothing read with steps stays in memory. Whether the choice changed.
+    pub(crate) fn set_steps(&mut self, on: bool) -> bool {
+        if self.steps_off != on {
+            return false;
+        }
+        self.steps_off = !on;
+        self.sessions.clear();
+        true
     }
 
     pub(crate) fn facts(&self, key: &SessionKey) -> Option<&SessionFacts> {
@@ -146,6 +167,8 @@ struct Followed {
     /// One per config home whose `projects/` holds a folder of the session's name.
     files: Vec<SessionFile>,
     subagents: HashMap<String, Subagent>,
+    /// Each subagent's number, in start order from 1, kept while the session is followed.
+    numbers: Numbers,
     facts: Option<SessionFacts>,
     /// The first read that found it no longer a target.
     left_at_ms: Option<i64>,
@@ -168,6 +191,8 @@ struct SessionFile {
     verdict: Verdict,
     model: Option<PlainText>,
     tool_uses: ToolUseSteps,
+    /// With steps: its last steps.
+    trail: Trail,
     ended: HashSet<String>,
     /// Subagent ids a notification ended with a status Atlas does not know.
     odd: HashSet<String>,
@@ -183,6 +208,7 @@ impl Followed {
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
+        steps: bool,
     ) -> bool {
         let mut budget = SESSION_READ_CAP_BYTES;
         let has_accepted = self
@@ -204,7 +230,7 @@ impl Followed {
             Verdict::Pending
         };
         for file in self.files.iter_mut().filter(|file| file.verdict == due) {
-            file.read(target.worktree_id, worktrees, now_ms, &mut budget);
+            file.read(target.worktree_id, worktrees, now_ms, steps, &mut budget);
             if file.verdict == Verdict::Accepted {
                 break;
             }
@@ -223,12 +249,14 @@ impl Followed {
                 tool_uses: file.tool_uses.read(now_ms),
                 subagents: read_subagents(
                     &mut self.subagents,
+                    &mut self.numbers,
                     file,
                     &file.folder.join(target.key.file_stem()).join("subagents"),
                     worktrees,
-                    now_ms,
+                    &Reading { now_ms, steps },
                     &mut budget,
                 ),
+                steps: steps.then(|| file.trail.steps(true)),
             },
         };
         let changed = self.facts.as_ref() != Some(&facts);
@@ -246,6 +274,7 @@ impl SessionFile {
             verdict: Verdict::Pending,
             model: None,
             tool_uses: ToolUseSteps::default(),
+            trail: Trail::default(),
             ended: HashSet::new(),
             odd: HashSet::new(),
             unread_before_ms: None,
@@ -259,6 +288,7 @@ impl SessionFile {
         worktree_id: &str,
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
+        steps: bool,
         budget: &mut u64,
     ) {
         let Some(appended) = read_within(&self.transcript, &mut self.cursor, budget) else {
@@ -267,7 +297,7 @@ impl SessionFile {
         let records: Vec<Record> = appended
             .lines
             .split(|byte| *byte == b'\n')
-            .filter_map(read_record)
+            .filter_map(|line| read_record(line, steps))
             .collect();
         if appended.skipped {
             let first_time = records.iter().find_map(|record| record.at_ms);
@@ -303,6 +333,7 @@ impl SessionFile {
                 self.tool_uses.add(at_ms, now_ms);
             }
         }
+        self.trail.take(&record);
         if let Some(end) = record.task_end {
             let into = if end.known_status {
                 &mut self.ended
@@ -325,12 +356,14 @@ const SYNTHETIC_MODEL: &str = "<synthetic>";
 /// folder means none ran. O(listed + followed × followed).
 fn read_subagents(
     followed: &mut HashMap<String, Subagent>,
+    numbers: &mut Numbers,
     file: &SessionFile,
     folder: &Path,
     worktrees: &[(PathBuf, String)],
-    now_ms: i64,
+    reading: &Reading,
     budget: &mut u64,
 ) -> SubagentsRead {
+    let now_ms = reading.now_ms;
     let mut read = SubagentsRead {
         status: SubagentsStatus::Read,
         running: vec![],
@@ -357,7 +390,9 @@ fn read_subagents(
         Some(before) => seen.is_some_and(|seen| seen >= before),
     };
     let mut candidates: Vec<(String, Option<i64>)> = vec![];
-    for id in listed_ids(folder, SUBAGENT_LISTING_CAP) {
+    let listed = listed_ids(folder, SUBAGENT_LISTING_CAP);
+    numbers.number(folder, &listed);
+    for id in listed {
         if file.ended.contains(&id) {
             continue;
         }
@@ -378,18 +413,60 @@ fn read_subagents(
         let subagent = followed.entry(id.clone()).or_default();
         // Quiet since before the first notification read: its end may lie in the unread part.
         if !recent_enough(seen) {
-            if subagent.read_meta(folder, &id, worktrees) != MetaSays::Finished {
+            if subagent.read_meta(folder, &id, worktrees, reading.steps) != MetaSays::Finished {
                 read.unknown += 1;
             }
             continue;
         }
-        match subagent.read(folder, &id, worktrees, now_ms, budget) {
+        match subagent.read(folder, &id, worktrees, reading, budget) {
             MetaSays::Finished => {}
             // A notification with a status Atlas does not know leaves it unknown.
-            MetaSays::Running if !file.odd.contains(&id) => runs.extend(subagent.run(now_ms)),
+            MetaSays::Running if !file.odd.contains(&id) => {
+                let number = numbers.of(&id);
+                runs.extend(subagent.run(number, reading));
+            }
             MetaSays::Running | MetaSays::Unknown => read.unknown += 1,
         }
     }
     read.running = in_order(runs);
     read
+}
+
+/// One read's clock and whether its steps are read.
+pub(crate) struct Reading {
+    pub(crate) now_ms: i64,
+    pub(crate) steps: bool,
+}
+
+/// Each subagent's number among all of a session's subagents, in start order from 1: when its
+/// meta file was made, then its id. A number once given never changes; one listed later takes the
+/// next number. At most `SUBAGENT_LISTING_CAP` ids are listed per read.
+#[derive(Default)]
+pub(crate) struct Numbers {
+    by_id: HashMap<String, u32>,
+}
+
+impl Numbers {
+    /// Numbers the ids in `listed` that have none yet, one stat of each new meta file.
+    /// O(new × log new).
+    fn number(&mut self, folder: &Path, listed: &[String]) {
+        let mut new: Vec<(Option<i64>, &String)> = listed
+            .iter()
+            .filter(|id| !self.by_id.contains_key(*id))
+            .map(|id| (subagents::created_ms(&subagents::meta_path(folder, id)), id))
+            .collect();
+        new.sort_by(|a, b| {
+            a.0.unwrap_or(i64::MAX)
+                .cmp(&b.0.unwrap_or(i64::MAX))
+                .then_with(|| a.1.cmp(b.1))
+        });
+        for (_, id) in new {
+            let next = u32::try_from(self.by_id.len() + 1).unwrap_or(u32::MAX);
+            self.by_id.insert(id.clone(), next);
+        }
+    }
+
+    fn of(&self, id: &str) -> u32 {
+        self.by_id.get(id).copied().unwrap_or(0)
+    }
 }

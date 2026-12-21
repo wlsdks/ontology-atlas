@@ -8,14 +8,14 @@ mod activity;
 mod agent_processes;
 mod agent_sessions;
 pub(crate) mod cleanup;
+mod command_line;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
 mod load;
-mod merged_count;
 mod worktrees;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -171,21 +171,22 @@ pub fn work_status_activity(
     })
 }
 
-/// How many changes the base branch took in since `since_epoch_s`, merges and squashed commits
-/// alike; the page passes the start of the person's day. One `git rev-list --count`.
+/// The person switched the steps read on or off (on by default). Off holds in Rust: the session
+/// files are read without tool names, inputs or results, and every step held leaves memory.
 #[tauri::command(async)]
-pub fn work_status_merged_count(
-    repository_path: String,
-    base_branch: String,
-    since_epoch_s: i64,
-) -> Option<u32> {
+pub fn work_status_set_steps_read(on: bool) {
     crate::blocking::in_place(|| {
-        merged_count::read_merged_count(
-            &granted_root(&repository_path).ok()?,
-            &base_branch,
-            since_epoch_s,
-        )
+        agent_sessions::set_steps_read(on);
     })
+}
+
+/// A command reduced by the one rule the session files' steps use: the lead-in dropped, whole
+/// arguments, secret-named values masked, at most 160 characters shown and 4,096 kept, its kind
+/// when certain, and the target of an explicit `git push`. Pure: nothing is run or kept; off the
+/// main thread, since a command may be 256 KiB.
+#[tauri::command(async)]
+pub fn work_status_command_line(command: String) -> command_line::CommandLineRead {
+    crate::blocking::in_place(|| command_line::read_command(&command, None))
 }
 
 /// The person switched session names on or off. Off holds in Rust: the list is read without
@@ -244,12 +245,14 @@ pub fn work_status_set_file_pulse(on: bool) {
 }
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
-/// and GPU, sampled at most once in 4 s. `None` while switched off, while a sample runs, and on every platform but macOS.
+/// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
+/// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while switched off, while a sample runs, and on every platform but macOS.
 #[tauri::command(async)]
 pub fn work_status_load(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
     session_pids: Option<Vec<u32>>,
+    step_starts_ms: Option<HashMap<u32, i64>>,
 ) -> Option<load::LoadRead> {
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
@@ -258,10 +261,14 @@ pub fn work_status_load(
             .iter()
             .map(|(pid, _)| *pid)
             .collect();
+        let session_pids = session_pids.unwrap_or_default();
         load::load_read(
             &agent_sessions::worktree_folders(&root),
-            &acp_pids,
-            &session_pids.unwrap_or_default(),
+            load::Asked {
+                acp_pids: &acp_pids,
+                session_pids: &session_pids,
+                step_starts_ms: step_starts_ms.as_ref(),
+            },
         )
     })
 }

@@ -153,6 +153,8 @@ export type RunningAsk =
       terminal: TerminalProgram | null;
       folder: string;
       question: string | null;
+      /** `ask.push`: its waiting command is a plain push of commits no remote holds, as for an Atlas request. */
+      push: { count: number; remote: string } | null;
       step: RunningStep | null;
       sinceMs: number | null;
     };
@@ -206,8 +208,6 @@ export interface RunningBoard {
   /** Only groups with an agent, in `RUNNING_GROUP_ORDER`. */
   groups: RunningGroup[];
   counts: { agents: number; subagents: number; worktrees: number };
-  /** One agent: the word beside its name says its state; else the group headings do. */
-  stateSaidBy: 'heading' | 'word';
 }
 
 /** An Atlas conversation's open request, as `chatWaits` holds it, with its key. */
@@ -294,6 +294,21 @@ export function rememberLoad(memory: RunningMemory, sample: RunningLoadSample): 
   return { ...memory, hands };
 }
 
+/**
+ * Every command Running asks Rust to read: each Atlas request's, and the open step of each session
+ * waiting for approval, so a plain push asks the same question wherever the agent runs. O(waits + sessions).
+ */
+export function commandsToRead(waits: readonly RunningWait[], sessions: readonly AgentSessionRow[]): string[] {
+  const commands = new Set<string>();
+  for (const wait of waits) if (wait.answer?.kind === 'command') commands.add(wait.answer.command);
+  for (const session of sessions) {
+    if (session.state !== 'waitingApproval') continue;
+    const full = openStepOf(session.steps?.recent)?.line.full;
+    if (full) commands.add(full);
+  }
+  return [...commands];
+}
+
 /** By session pid: when its step now started, for `readLoad`'s `stepStartsMs`. */
 export function stepStartsOf(sessions: readonly AgentSessionRow[]): Record<number, number> {
   const starts: Record<number, number> = {};
@@ -360,19 +375,25 @@ export function plainPushRemote(read: CommandLineRead | undefined, branch: strin
   return push.refspecs.length === 0 || (push.refspecs.length === 1 && own(push.refspecs[0])) ? push.remote : null;
 }
 
+/** The push a waiting command makes, when it is a plain push of the worktree's own commits no remote holds. */
+function pushOf(command: string | null | undefined, worktree: WorktreeRow, input: RunningBoardInput): { count: number; remote: string } | null {
+  if (!command) return null;
+  const remote = plainPushRemote(input.commandReads.get(command), worktree.branch);
+  const unpushed = input.activity.get(worktree.id)?.unpushed ?? null;
+  return remote !== null && unpushed !== null && unpushed > 0 ? { count: unpushed, remote } : null;
+}
+
 function askOfWait(wait: RunningWait, worktree: WorktreeRow, input: RunningBoardInput): RunningAsk {
   const answer = wait.answer ?? null;
   const activity = input.activity.get(worktree.id);
   const base = { kind: 'atlas' as const, waitKey: wait.key, sinceMs: wait.since, line: null, command: null, path: null, notCommitted: null };
   if (answer?.kind === 'command') {
     const read = input.commandReads.get(answer.command);
-    const remote = plainPushRemote(read, worktree.branch);
-    const unpushed = activity?.unpushed ?? null;
-    const push = remote !== null && unpushed !== null && unpushed > 0;
+    const push = pushOf(answer.command, worktree, input);
     const notCommitted = activity?.uncommitted ?? null;
     return {
       ...base,
-      question: push ? { kind: 'push', count: unpushed, remote } : { kind: 'command' },
+      question: push ? { kind: 'push', ...push } : { kind: 'command' },
       line: read?.line ?? null,
       command: answer.command,
       notCommitted: push && notCommitted !== null && notCommitted > 0 ? notCommitted : null,
@@ -629,7 +650,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     }
   }
 
-  const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null);
+  const ask = candidate.wait ? askOfWait(candidate.wait, home, input) : outsideAskOf(candidate, state, liftedBy?.state === 'waiting' ? liftedBy.step : open ? runningStep(open, hand) : null, input);
   const stoppedAtMs = state === 'asks' ? (candidate.wait?.since ?? null) : state === 'waitingApproval' || state === 'waitingAnswer' ? (open?.startedAtMs ?? null) : state === 'quiet' ? lastSignAtMs : null;
   const leadLane: LaneInput = { steps: laneSteps(recent), startedAtMs: candidate.startedAtMs, stoppedAtMs, cpuAtMs, fileAtMs };
   const hands: SilhouetteHand[] = [
@@ -709,7 +730,7 @@ function leadLineOf(facts: {
   return { kind: 'noStep', sinceMs: last?.endedAtMs ?? null };
 }
 
-function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: RunningStep | null): RunningAsk | null {
+function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: RunningStep | null, input: RunningBoardInput): RunningAsk | null {
   if (state !== 'waitingApproval' && state !== 'waitingAnswer') return null;
   if (candidate.tool === 'atlas') return null;
   return {
@@ -719,6 +740,7 @@ function outsideAskOf(candidate: Candidate, state: RunningAgentState, step: Runn
     terminal: candidate.terminal,
     folder: candidate.home.path,
     question: candidate.session?.steps?.question ?? null,
+    push: state === 'waitingApproval' ? pushOf(step?.step.line.full, candidate.home, input) : null,
     step,
     sinceMs: step?.running ? step.step.startedAtMs : null,
   };
@@ -814,7 +836,6 @@ export function runningBoardOf(input: RunningBoardInput, memory: RunningMemory):
       subagents: built.reduce((sum, entry) => sum + entry.agent.allSubagents.length, 0),
       worktrees: new Set(input.worktrees.map(worktree => worktree.id)).size,
     },
-    stateSaidBy: agents.length === 1 ? 'word' : 'heading',
   };
   return {
     board,

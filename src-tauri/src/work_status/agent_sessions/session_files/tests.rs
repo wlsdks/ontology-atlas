@@ -36,12 +36,20 @@ fn line(value: Value) -> String {
     format!("{value}\n")
 }
 
+/// A tool use's id, one per name and input: `toolu_` and a hash, as Claude Code's are shaped.
+fn tool_use_id(name: &str, input: &Value) -> String {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    (name, input.to_string()).hash(&mut hasher);
+    format!("toolu_{:016x}", hasher.finish())
+}
+
 /// A tool-use block with its keys in Claude Code's order (`serde_json` here sorts an object's
 /// keys, and `name` must come before `input`).
 fn tool_use_block(name: &str, input: &Value) -> String {
     format!(
         r#"{{"type":"tool_use","id":{},"name":{},"input":{input},"caller":{{"type":"direct"}}}}"#,
-        json!(PLANTED),
+        json!(tool_use_id(name, input)),
         json!(name)
     )
 }
@@ -72,6 +80,18 @@ fn tool_use(cwd: &Path, at_ms: i64, name: &str, input: Value) -> String {
             &format!("{text_block},{}", tool_use_block(name, &input))
         )
     )
+}
+
+/// A tool result for the planted tool-use id, its content and `toolUseResult` planted.
+fn tool_result(cwd: &Path, at_ms: i64, id: &str, is_error: bool) -> String {
+    line(json!({
+        "type": "user", "cwd": cwd, "timestamp": stamp(at_ms),
+        "message": {"role": "user", "content": [{
+            "type": "tool_result", "tool_use_id": id, "is_error": is_error,
+            "content": PLANTED
+        }]},
+        "toolUseResult": {"stdout": PLANTED, "stderr": PLANTED}
+    }))
 }
 
 fn user_text(cwd: &Path, at_ms: i64, text: &str) -> String {
@@ -145,7 +165,7 @@ struct Plants {
 
 fn meta(agent_type: &str, extra: Value) -> String {
     let mut meta = json!({
-        "agentType": agent_type, "description": PLANTED, "isBuiltIn": false,
+        "agentType": agent_type, "description": "Find the cause", "isBuiltIn": false,
         "pickedEffortModel": PLANTED, "requestNonInteractive": false, "requestShape": PLANTED,
         "spawnDepth": 1, "toolUseId": PLANTED, "model": "claude-fable-5-2", "finished": false
     });
@@ -179,7 +199,7 @@ fn plant(name: &str) -> Plants {
         &repo,
         now_ms - 45 * MINUTE_MS,
         "Agent",
-        json!({"description": PLANTED, "prompt": PLANTED, "subagent_type": "type-a"}),
+        json!({"description": "Survey the map", "prompt": PLANTED, "subagent_type": "type-a"}),
     );
     transcript += &quoted_end(&repo, now_ms - 3 * MINUTE_MS, "d04");
     transcript += &user_text(
@@ -193,12 +213,10 @@ fn plant(name: &str) -> Plants {
         "Write",
         json!({"file_path": "src/lib.rs", "content": PLANTED}),
     );
-    transcript += &tool_use(
-        &repo,
-        now_ms - 1000,
-        "Bash",
-        json!({"command": "git status", "description": PLANTED}),
-    );
+    let status =
+        json!({"command": format!("API_TOKEN={PLANTED} git status"), "description": "Show status"});
+    transcript += &tool_use(&repo, now_ms - 1000, "Bash", status.clone());
+    transcript += &tool_result(&repo, now_ms - 500, &tool_use_id("Bash", &status), true);
     scratch.write(&session_file, &transcript);
 
     let subagents = own.join(SESSION_ID).join("subagents");
@@ -212,8 +230,8 @@ fn plant(name: &str) -> Plants {
             &repo,
             last_ms - MINUTE_MS,
             "Read",
-            json!({"file_path": PLANTED}),
-        ) + &tool_use(&repo, last_ms, "Grep", json!({"pattern": PLANTED}));
+            json!({"file_path": repo.join("src/a.rs")}),
+        ) + &tool_use(&repo, last_ms, "Grep", json!({"pattern": "fn main"}));
         scratch.write(&file, &records);
         set_modified(&file, last_ms);
     };
@@ -229,7 +247,7 @@ fn plant(name: &str) -> Plants {
     agent(
         "e05",
         "type-e",
-        json!({"description": PLANTED}),
+        json!({"description": "Second task"}),
         now_ms - 5000,
     );
     agent("f06", "type-f", json!({"mood": PLANTED}), now_ms - 5000);
@@ -378,6 +396,7 @@ fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
         "x-y",
         "dot-claude",
         "a01",
+        "toolu_",
     ] {
         assert!(!text.contains(secret), "{secret} reached {text}");
     }
@@ -747,7 +766,7 @@ fn only_tool_use_blocks_are_counted_and_no_input_is_read() {
         ),
     );
     assert_eq!(
-        read_record(record.as_bytes()).map(|record| record.tool_uses),
+        read_record(record.as_bytes(), false).map(|record| record.tool_uses),
         Some(2)
     );
 }
@@ -773,14 +792,14 @@ fn a_model_of_41_characters_or_none_left_is_no_model() {
     };
     let mut file = super::SessionFile::new(PathBuf::from("/nowhere"), &key());
     for model in ["claude-opus-5-5", "<synthetic>"] {
-        let read = read_record(record(model).as_bytes()).expect("a record");
+        let read = read_record(record(model).as_bytes(), false).expect("a record");
         file.take(read, now_ms());
     }
     assert_eq!(
         file.model.as_ref().map(PlainText::text),
         Some("claude-opus-5-5")
     );
-    let read = read_record(record(&format!("{forty}x")).as_bytes()).expect("a record");
+    let read = read_record(record(&format!("{forty}x")).as_bytes(), false).expect("a record");
     file.take(read, now_ms());
     assert_eq!(file.model, None);
 }
@@ -793,7 +812,7 @@ fn key() -> super::SessionKey {
 fn only_a_notification_of_the_users_own_text_ends_a_subagent() {
     let end = |content: Value, kind: &str| {
         let text = json!({"type": kind, "message": {"content": content}}).to_string();
-        read_record(text.as_bytes())
+        read_record(text.as_bytes(), false)
             .and_then(|record| record.task_end)
             .map(|end| (end.id, end.known_status))
     };
@@ -864,4 +883,214 @@ fn tool_uses_count_per_20_seconds_for_the_last_hour() {
         ])
     );
     assert_eq!(steps.read(now + 61 * MINUTE_MS), vec![]);
+}
+
+fn subagent_run<'a>(row: &'a Value, kind: &str) -> &'a Value {
+    row["subagents"]["running"]
+        .as_array()
+        .and_then(|runs| runs.iter().find(|run| run["type"] == kind))
+        .expect("that subagent")
+}
+
+fn step_words(step: &Value) -> Vec<String> {
+    step["line"]["words"]
+        .as_array()
+        .expect("words")
+        .iter()
+        .map(|word| word.as_str().expect("a word").to_string())
+        .collect()
+}
+
+/// Acceptance criterion 1 and question 1 of the spec: each step's tool, line, times and failed
+/// mark; a subagent's number, task and steps.
+#[test]
+fn the_planted_steps_read_with_their_times_and_failed_mark() {
+    let plants = plant("steps");
+    let rows = read_rows(&plants, &mut Follower::default());
+    let row = &payload(&rows)[0];
+    let recent = row["steps"]["recent"].as_array().expect("recent steps");
+    let tools: Vec<&str> = recent
+        .iter()
+        .filter_map(|step| step["tool"].as_str())
+        .collect();
+    assert_eq!(tools, ["Agent", "Write", "Bash"]);
+    assert_eq!(step_words(&recent[0]), ["type-a"]);
+    assert_eq!(recent[0]["line"]["description"], "Survey the map");
+    assert_eq!(
+        step_words(&recent[1]),
+        ["src/lib.rs"],
+        "a file by its path in the folder"
+    );
+    assert_eq!(recent[1]["line"]["full"], Value::Null);
+    let bash = &recent[2];
+    assert_eq!(
+        step_words(bash),
+        ["git", "status"],
+        "the lead-in assignment is dropped"
+    );
+    assert_eq!(bash["line"]["description"], "Show status");
+    assert_eq!(bash["line"]["full"], "API_TOKEN=•••• git status");
+    assert_eq!(bash["failed"], true);
+    let started = bash["startedAtMs"].as_i64().expect("a start");
+    let ended = bash["endedAtMs"].as_i64().expect("an end");
+    assert!(
+        ended >= started && ended - started <= 1000,
+        "{started} {ended}"
+    );
+    assert_eq!(
+        recent[0]["endedAtMs"],
+        Value::Null,
+        "no result: still running"
+    );
+    assert_eq!(row["steps"]["question"], Value::Null);
+    assert_eq!(row["steps"]["background"], json!([]));
+
+    let a = subagent_run(row, "type-a");
+    assert_eq!(a["task"], "Find the cause");
+    let sub_steps = a["steps"]["recent"].as_array().expect("its steps");
+    assert_eq!(step_words(&sub_steps[0]), ["src/a.rs"]);
+    assert_eq!(
+        step_words(&sub_steps[1]),
+        ["fn main"],
+        "a pattern is one word"
+    );
+    assert_eq!(
+        a["steps"]["question"],
+        Value::Null,
+        "a subagent asks no question"
+    );
+    assert_eq!(subagent_run(row, "type-e")["task"], "Second task");
+
+    let mut numbers: Vec<i64> = row["subagents"]["running"]
+        .as_array()
+        .expect("runs")
+        .iter()
+        .filter_map(|run| run["number"].as_i64())
+        .collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    assert_eq!(numbers.len(), 4, "each running subagent its own number");
+    assert!(
+        numbers.iter().all(|number| (1..=6).contains(number)),
+        "{numbers:?}"
+    );
+}
+
+#[test]
+fn a_subagents_number_is_its_start_order_and_never_changes() {
+    let plants = plant("numbers");
+    let mut follower = Follower::default();
+    let first = payload(&read_rows(&plants, &mut follower));
+    let number_of = |rows: &Value, kind: &str| subagent_run(&rows[0], kind)["number"].clone();
+    let subagents = plants.session_file.with_extension("").join("subagents");
+    std::thread::sleep(Duration::from_millis(20));
+    plants.scratch.write(
+        &subagents.join("agent-h08.meta.json"),
+        &meta("type-h", json!({})),
+    );
+    plants.scratch.write(
+        &subagents.join("agent-h08.jsonl"),
+        &tool_use(
+            &plants.repo,
+            plants.now_ms,
+            "Read",
+            json!({"file_path": "x"}),
+        ),
+    );
+    let second = payload(&read_rows(&plants, &mut follower));
+    for kind in ["type-a", "type-c", "type-d", "type-e"] {
+        assert_eq!(number_of(&first, kind), number_of(&second, kind), "{kind}");
+    }
+    assert_eq!(
+        number_of(&second, "type-h"),
+        7,
+        "the seventh subagent of the session"
+    );
+}
+
+/// Acceptance criterion 7: with the switch off no step is read, and switching it off forgets
+/// every step held.
+#[test]
+fn with_the_steps_read_off_no_step_is_read() {
+    let plants = plant("steps-off");
+    let mut follower = Follower::default();
+    let on = payload(&read_rows(&plants, &mut follower));
+    assert!(on[0].get("steps").is_some());
+
+    assert!(follower.set_steps(false));
+    assert!(
+        !follower.set_steps(false),
+        "the same choice again changes nothing"
+    );
+    let off = payload(&read_rows(&plants, &mut follower));
+    let text = off.to_string();
+    let row = &off[0];
+    assert!(row.get("steps").is_none());
+    for run in row["subagents"]["running"].as_array().expect("runs") {
+        assert!(
+            run.get("steps").is_none() && run.get("task").is_none(),
+            "{run}"
+        );
+        assert!(run["number"].as_i64().is_some(), "a number needs no step");
+    }
+    for word in [
+        "Survey the map",
+        "git status",
+        "src/lib.rs",
+        "Show status",
+        "Find the cause",
+        "fn main",
+        "Bash",
+    ] {
+        assert!(
+            !text.contains(word),
+            "{word} read with the switch off: {text}"
+        );
+    }
+
+    let line = tool_use(
+        &plants.repo,
+        plants.now_ms,
+        "Bash",
+        json!({"command": "ls", "description": "x"}),
+    );
+    let record = read_record(line.as_bytes(), false).expect("a record");
+    assert_eq!(record.tool_uses, 1, "still counted");
+    assert!(record.uses.is_empty(), "no tool name or input read");
+    let result = tool_result(&plants.repo, plants.now_ms, "toolu_x", true);
+    assert!(
+        read_record(result.as_bytes(), false)
+            .expect("a record")
+            .results
+            .is_empty()
+    );
+}
+
+/// Acceptance criterion 7, and "no string says a test passed": only Atlas's own words and the
+/// fields of the closed list reach a payload.
+#[test]
+fn no_result_message_or_written_content_reaches_the_steps() {
+    let plants = plant("steps-leak");
+    let id = tool_use_id("Bash", &json!({"command": "cargo test"}));
+    let result = line(json!({
+        "type": "user", "cwd": plants.repo, "timestamp": stamp(plants.now_ms),
+        "message": {"role": "user", "content": [{
+            "type": "tool_result", "tool_use_id": id,
+            "content": [{"type": "text", "text": "test result: ok. 13 passed"}]
+        }]},
+        "toolUseResult": {"stdout": "13 passed"}
+    }));
+    plants.scratch.append(
+        &plants.session_file,
+        &(tool_use(
+            &plants.repo,
+            plants.now_ms - 900,
+            "Bash",
+            json!({"command": "cargo test"}),
+        ) + &result),
+    );
+    let rows = read_rows(&plants, &mut Follower::default());
+    let text = format!("{} {rows:?}", payload(&rows));
+    assert!(!text.contains("passed"), "{text}");
+    assert!(!text.contains(PLANTED), "{text}");
 }

@@ -43,6 +43,7 @@ export function useTurnHandover({
   const target = now?.target ?? null;
   const requestAction = asking ? request?.action ?? null : null;
   const requestTarget = asking ? request?.target ?? null : null;
+  const waitKey = asking ? request?.waitKey ?? null : null;
   useEffect(() => {
     if (!onTurnWorkChange) return;
     onTurnWorkChange(kind === null ? null : {
@@ -50,10 +51,10 @@ export function useTurnHandover({
       label: labelKind === null ? null : { kind: labelKind, text: labelText ?? '' },
       target,
       asking,
-      request: requestAction === null ? null : { action: requestAction, target: requestTarget },
+      request: requestAction === null ? null : { action: requestAction, target: requestTarget, waitKey },
       stopping,
     });
-  }, [onTurnWorkChange, asking, kind, labelKind, labelText, target, requestAction, requestTarget, stopping]);
+  }, [onTurnWorkChange, asking, kind, labelKind, labelText, target, requestAction, requestTarget, waitKey, stopping]);
   useEffect(() => () => onTurnWorkChange?.(null), [onTurnWorkChange]);
 
   useEffect(() => {

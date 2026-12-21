@@ -1,2 +1,2 @@
-export { ComputerRow } from './ui/ComputerRow';
-export { ModelsInUse } from './ui/ModelsInUse';
+export { BranchName } from './ui/BranchName';
+export { ComputerPanel } from './ui/ComputerPanel';

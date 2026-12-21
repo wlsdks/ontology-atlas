@@ -71,6 +71,8 @@ pub(crate) fn worktree_of<'a>(
 #[derive(Debug, Clone)]
 pub(crate) struct Measured {
     pub(crate) pid: u32,
+    /// Seconds since the epoch.
+    pub(crate) started_at: Option<i64>,
     pub(crate) parent: u32,
     pub(crate) tool: Option<AgentTool>,
     pub(crate) name: String,
@@ -123,6 +125,10 @@ pub(crate) struct SessionLoad {
     pub(crate) cpu_cores: Option<f64>,
     /// Every group with a process in the tree, heaviest by memory first.
     pub(crate) groups: Vec<LoadGroup>,
+    /// Cores of the programs its step started (`load::step_cores`): absent when the page sent no
+    /// step starts, `null` for a session without a step or on the first sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) step_cpu_cores: Option<Option<f64>>,
 }
 
 #[derive(Default)]
@@ -292,6 +298,7 @@ pub(crate) fn by_session(measured: &[Measured], sent: &HashSet<u32>) -> BTreeMap
                 memory_bytes: tally.memory_bytes,
                 cpu_cores: tally.cpu_cores,
                 groups: tally.sorted_groups(),
+                step_cpu_cores: None,
             };
             (pid, load)
         })

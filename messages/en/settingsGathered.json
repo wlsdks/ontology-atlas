@@ -19,17 +19,11 @@
     "openLabel": "Open Running",
     "openCaption": "Open it here or with g w.",
     "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
-    "arrangeGroup": "Arrangement",
-    "arrangeLabel": "Arrange by",
-    "arrangeCaption": "One room per folder, or one block per session.",
-    "arrangeFolder": "By folder",
-    "arrangeSession": "By session",
-    "arrangeKeywords": "arrange layout folder session rooms building workshop",
     "readsGroup": "What Running reads",
     "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
       "label": "Session status",
-      "caption": "Shows which session waits for your answer.",
+      "caption": "Shows which agent waits for your answer.",
       "keywords": "session status claude code waiting answer workshop read"
     },
     "names": {
@@ -39,13 +33,18 @@
     },
     "pulse": {
       "label": "File changes",
-      "caption": "Lights the room and counts changes as files change.",
+      "caption": "Shows when files last changed in each worktree.",
       "keywords": "file changes pulse activity light workshop read"
     },
     "load": {
       "label": "Memory, CPU, GPU",
-      "caption": "Shows use per room and for this whole computer.",
+      "caption": "Shows use per agent and for this whole computer.",
       "keywords": "memory cpu gpu load usage workshop read"
+    },
+    "steps": {
+      "label": "What each agent is doing",
+      "caption": "Shows each agent's and subagent's step now and how long it has run.",
+      "keywords": "steps subagents commands tools time running read"
     }
   },
   "library": {

@@ -5,6 +5,7 @@ import {
   RUNNING_GROUP_ORDER,
   boardAgents,
   plainPushRemote,
+  commandsToRead,
   rememberLoad,
   runningBoardOf,
   stepStartsOf,
@@ -193,17 +194,15 @@ describe('groups', () => {
     const { board, memory } = boardOf({ worktrees, sessions, seen });
     expect(board.groups.map(group => group.key)).toEqual(RUNNING_GROUP_ORDER);
     expect(board.groups.map(group => group.agents.map(agent => agent.pid))).toEqual([[4], [3], [2, 6], [1], [5]]);
-    expect(board.stateSaidBy).toBe('heading');
 
     // A row keeps its place in its group when the others change.
     const later = runningBoardOf(input({ worktrees, sessions: sessions.map(row => (row.pid === 2 ? { ...row, steps: { ...row.steps!, recent: [step('pnpm lint', NOW - S)] } } : row)), seen }), memory);
     expect(later.board.groups.find(group => group.key === 'working')?.agents.map(agent => agent.pid)).toEqual([2, 6]);
   });
 
-  it('draws no empty group and says the state by the word beside one agent', () => {
+  it('draws no empty group', () => {
     const { board } = boardOf({ worktrees: [worktree('a', { agentProcesses: [claude(1)] })], sessions: [session(1, 'a', [step('pnpm test', NOW - S)])] });
     expect(board.groups.map(group => group.key)).toEqual(['working']);
-    expect(board.stateSaidBy).toBe('word');
   });
 
   it('moves a finished agent to Idle once seen, and shows a later finish again', () => {
@@ -319,6 +318,16 @@ describe('asks', () => {
     expect(agent.ask).toMatchObject({ waitKey: 'session-1:a' });
   });
 
+  it('asks the same push question of an agent started outside Atlas, and reads its waiting command', () => {
+    const waiting = session(10, 'x', [step('git push -u origin x', NOW - 30 * S)], { state: 'waitingApproval' });
+    const outsideTree = [tree[0], worktree('x', { branch: 'x', agentProcesses: [claude(10, 'iterm')] })];
+    expect(commandsToRead([wait()], [waiting, session(11, 'x', [step('pnpm test', NOW - S)])])).toEqual(['git push -u origin x']);
+    const agent = only({ worktrees: outsideTree, sessions: [waiting], commandReads: new Map([['git push -u origin x', push]]), activity: files });
+    expect(agent.ask).toMatchObject({ kind: 'outside', push: { count: 2, remote: 'origin' }, terminal: 'iterm' });
+    const unread = only({ worktrees: outsideTree, sessions: [waiting], activity: files });
+    expect(unread.ask).toMatchObject({ kind: 'outside', push: null });
+  });
+
   it('ignores a wait in a folder outside the repository', () => {
     const { board } = boardOf({ worktrees: [worktree('x', { branch: 'x' })], waits: [wait({ folderRoot: '/elsewhere', answer: { kind: 'outsideAccess', path: '/etc/hosts' } })] });
     expect(board.counts.agents).toBe(0);
@@ -326,7 +335,7 @@ describe('asks', () => {
 
   it('tells an outside agent waiting where to answer, with no choice', () => {
     const agent = only({ worktrees: [worktree('a', { agentProcesses: [claude(10, 'iterm')] })], sessions: [session(10, 'a', [step('AskUserQuestion', NOW - 20 * S, null, { tool: 'AskUserQuestion' })], { state: 'waitingAnswer', steps: { recent: [], background: [], question: 'Which branch?', contextTokens: null } })] });
-    expect(agent.ask).toEqual({ kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: 'iterm', folder: '/repo/.claude/worktrees/a', question: 'Which branch?', step: null, sinceMs: null });
+    expect(agent.ask).toEqual({ kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: 'iterm', folder: '/repo/.claude/worktrees/a', question: 'Which branch?', push: null, step: null, sinceMs: null });
   });
 });
 

@@ -415,6 +415,20 @@ describe('chat panel: Running answers the open request through the card\'s own a
     await waitFor(() => expect(document.querySelector('[data-tool-outcome="declined"]')).not.toBeNull());
   });
 
+  it('a press on Running in the frame after the card answered says it was answered there', async () => {
+    await bootSession();
+    emit(permissionRequest('/somewhere/else.md', 95, 'read'));
+    await waitFor(() => expect(chatWaits.read().get('s-1:95')?.answer?.kind).toBe('outsideAccess'));
+    let fromRunning: string | undefined;
+    act(() => {
+      fireEvent.click(screen.getByTestId('acp-permission-allow'));
+      fromRunning = chatWaits.respond('s-1:95', 'reject_once');
+    });
+    expect(fromRunning).toBe('answeredThere');
+    await waitFor(() => expect(answerFor(95)).toEqual({ outcome: 'selected', optionId: 'allow' }));
+    expect(bridge.sent.filter((m) => m.id === 95 && 'result' in m)).toHaveLength(1);
+  });
+
   it('a write is opened there: Running has nothing to send', async () => {
     await bootSession();
     emit(permissionRequest('/somewhere/else.md', 92));

@@ -68,6 +68,8 @@ export function usePermissionReview({
       ? {
           ...pendingHeld,
           resolve: (optionId: string | null) => {
+            // Closed before the answer goes out: Running's press in the same frame finds nothing open.
+            if (livePendingRef.current === pendingHeld) livePendingRef.current = null;
             noteVerdict(pendingHeld.request, optionId);
             pendingHeld.resolve(optionId);
             setAnswerHold((count) => count + 1);
