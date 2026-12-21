@@ -42,6 +42,10 @@ const COMMIT_DEADLINE: Duration = Duration::from_secs(60);
 const MARKS_MAX: usize = 4096;
 const DOCUMENT_MAX_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked:";
+/// The journal format this build writes; a journal names it in `format`, and one without it is 1.
+const JOURNAL_FORMAT: u64 = 1;
+const NEWER_JOURNAL: &str = "recheck-journal-newer: a run journal written by a newer Atlas is kept \
+    as it is; open this folder in that Atlas to finish its run";
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -396,6 +400,33 @@ pub struct RecheckDocument {
     after: String,
 }
 
+/// The folder's run journal as this build finds it.
+enum Journal {
+    Absent,
+    Run(PendingRun),
+    /// Of a larger `format`: read, replaced and deleted by no build but a newer one.
+    Newer,
+    /// Not a journal this build can read and of no larger format: set aside, never deleted.
+    Damaged,
+}
+
+#[derive(Deserialize)]
+struct JournalFormat {
+    #[serde(default)]
+    format: Option<u64>,
+}
+
+impl Journal {
+    fn parse(text: &str) -> Self {
+        let newer = serde_json::from_str::<JournalFormat>(text)
+            .is_ok_and(|named| named.format.is_some_and(|format| format > JOURNAL_FORMAT));
+        if newer {
+            return Self::Newer;
+        }
+        serde_json::from_str(text).map_or(Self::Damaged, Self::Run)
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PendingRun {
@@ -576,6 +607,9 @@ impl Vault {
 
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
         let journal = self.journal.as_ref().ok_or("recheck-journal-missing")?;
+        if matches!(self.read_journal(), Journal::Newer) {
+            return Err(NEWER_JOURNAL.into());
+        }
         if let Some(parent) = journal.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -585,8 +619,25 @@ impl Vault {
             .map_err(|error| error.to_string())
     }
 
-    fn read_pending(&self) -> Option<String> {
-        std::fs::read_to_string(self.journal.as_ref()?).ok()
+    fn read_journal(&self) -> Journal {
+        self.journal
+            .as_ref()
+            .and_then(|journal| std::fs::read_to_string(journal).ok())
+            .map_or(Journal::Absent, |text| Journal::parse(&text))
+    }
+
+    /// Moves a journal this build cannot read beside itself, so nothing it held is lost.
+    fn set_aside_pending(&self) {
+        let Some(journal) = &self.journal else {
+            return;
+        };
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_millis());
+        let aside = journal.with_extension(format!("damaged-{stamp}"));
+        if let Err(error) = std::fs::rename(journal, &aside) {
+            log::warn!("a recheck journal this build cannot read was left in place: {error}");
+        }
     }
 
     fn remove_pending(&self) {
@@ -786,7 +837,8 @@ pub struct RecheckRecovered {
 
 /// After Atlas quit between writing a run's documents and committing them: puts back each that
 /// still holds what Atlas wrote and was never committed. `None` when no run was left open.
-/// Only the journal this app wrote is read; a file in the opened folder is never trusted.
+/// Only the journal this app wrote is read; a file in the opened folder is never trusted. A newer
+/// Atlas's journal is left for it, and one this build cannot read is set aside.
 #[tauri::command(async)]
 pub fn git_recheck_recover(
     app: tauri::AppHandle,
@@ -799,10 +851,13 @@ pub fn git_recheck_recover(
 }
 
 fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
-    let text = vault.read_pending()?;
-    let Ok(pending) = serde_json::from_str::<PendingRun>(&text) else {
-        vault.remove_pending();
-        return None;
+    let pending = match vault.read_journal() {
+        Journal::Run(pending) => pending,
+        Journal::Absent | Journal::Newer => return None,
+        Journal::Damaged => {
+            vault.set_aside_pending();
+            return None;
+        }
     };
     let mut restored = Vec::new();
     for document in &pending.documents {

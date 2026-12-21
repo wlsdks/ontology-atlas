@@ -868,3 +868,52 @@ fn a_renamed_files_source_name_marks_no_other_path_changed() {
         vec!["zz/one.md".to_string(), "new.md".to_string()]
     );
 }
+
+const NEWER_JOURNAL: &[u8] =
+    include_bytes!("../../../tests/fixtures/format-plus-one/recheck-pending/journal.json");
+
+#[test]
+fn a_newer_recheck_journal_is_kept_as_it_is() {
+    let (scratch, vault) = vault_in_repository("recheck-newer-journal");
+    let opened = journaled(&scratch, &vault);
+    let journal = opened.journal.clone().unwrap();
+    fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    fs::write(&journal, NEWER_JOURNAL).unwrap();
+    assert!(recover_run(&opened).is_none());
+    assert_eq!(fs::read(&journal).unwrap(), NEWER_JOURNAL);
+
+    let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
+    let refused = commit_documents(
+        &opened,
+        "round-2",
+        "pass-2",
+        &head,
+        "docs: recheck concepts against the code",
+        vec![document("capabilities/pay.md", "pay")],
+        || {},
+    )
+    .unwrap_err();
+    assert!(refused.contains("newer Atlas"), "{refused}");
+    assert_eq!(fs::read(&journal).unwrap(), NEWER_JOURNAL);
+    assert_eq!(
+        read(&scratch, "docs/capabilities/pay.md"),
+        STALE.replace("Pay", "pay")
+    );
+}
+
+#[test]
+fn a_damaged_recheck_journal_is_set_aside_and_never_deleted() {
+    let (scratch, vault) = vault_in_repository("recheck-damaged-journal");
+    let opened = journaled(&scratch, &vault);
+    let journal = opened.journal.clone().unwrap();
+    fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    fs::write(&journal, b"{ cut short").unwrap();
+    assert!(recover_run(&opened).is_none());
+    assert!(!journal.exists());
+    let aside: Vec<Vec<u8>> = fs::read_dir(journal.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|entry| fs::read(entry.path()).unwrap())
+        .collect();
+    assert_eq!(aside, vec![b"{ cut short".to_vec()]);
+}
