@@ -545,7 +545,11 @@ bus and an event log. This rule is the page's half: the consumer re-reads the le
 
 **Held by.** Two tests, one style on each side. The client's property test on the fake: for any
 order of frames and replies, the value shown is never built from a lower revision than one already
-shown, and after the last frame the page shows the last revision. And committed frames: the Rust
+shown, and after the last frame the page shows the last revision. Step 4 has a test of its own,
+because it carries the rule: in a replay of 20,000 steps with replies out of order, about as many
+older replies arrived as frames, and without the compare the page ended on a stale value
+([joints.md](joints.md), J4). The test plants a reply built from revision 40 after one from 41 and
+asserts that 41 stays. And committed frames: the Rust
 side's signal frames, with their acknowledgements and one restart, are recorded once by a Rust test
 and replayed in the page's tests, so the joint is tested from both sides against one file (the
 method is [testing.md](testing.md)'s). Ratchet R3: page timers that ask for facts, 18 to 1. The

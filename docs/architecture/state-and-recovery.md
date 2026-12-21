@@ -158,7 +158,7 @@ the kernel's.
 | # | Agent kind | If | Then `waiting` is |
 |---|---|---|---|
 | W1 | conversation | always, while the engine holds every line; after a restart with a keeper, `Unknown(Restarted)` until the buffer is read | the conversation's open cards |
-| W2 | terminal session | a word has arrived | the fold's open reasons (core spec 3.7), those raised only by a notice marked so |
+| W2 | terminal session | a word has arrived and no key was pressed since | the fold's open reasons (core spec 3.7), those raised only by a notice marked so |
 | W3 | terminal session | no word yet | `Unknown(NotReadYet)`: "Look at its terminal" |
 | W4 | terminal session | a key was pressed and no word came since | `Unknown(KeyPressed)` |
 | W5 | outside agent whose program has a session list | the list speaks | from its state: waiting for approval, waiting for an answer, or nothing open |
@@ -172,7 +172,7 @@ the kernel's.
 | G1 | conversation | always, while the engine holds every line; after a restart with a keeper, `Unknown(Restarted)` until the buffer is read | `Working` while a turn is open, else `Replied` |
 | G2 | terminal session | a word has arrived and no key is unheard | the fold's answer |
 | G3 | outside agent with a list | the list speaks | `Working` when it says working; `Replied` for its other four states |
-| G4 | the same | the list does not speak, the session files speak, and no `Skipped` gap is open | `Working` when the last record opens a step that no later record closes, and no record of a kind Atlas does not know follows it (one does: `Unknown(Skipped)`, so a newer program's closing record never leaves a step open); `Replied` when the last record ends a reply |
+| G4 | the same | the list has never spoken or is silent past its bound (rule 3 of 5.5), the session files speak, and no `Skipped` gap is open | `Working` when the last record opens a step that no later record closes, and no record of a kind Atlas does not know follows it (one does: `Unknown(Skipped)`, so a newer program's closing record never leaves a step open); `Replied` when the last record ends a reply |
 | G5 | the same | a `Skipped` gap is open | `Unknown(Skipped)` until a record closes the question |
 | G6 | any other case | | `Unknown`, with the reason of the best source that failed |
 
@@ -190,7 +190,7 @@ are decided in `docs/specs/2026-12-21-running-tab.md` ("Working right now": Q39,
 that cites that spec; changing one is a change to the spec first. Where this file says a sign is
 "young" or "old" it means those limits.
 
-### 5.5 Two rules across the tables
+### 5.5 Four rules across the tables
 
 1. **A level corrects an edge.** A number kept from edges (subagents started and finished, core
    spec 3.7) is replaced whenever a level source states it (the session files list the subagents).
@@ -198,6 +198,14 @@ that cites that spec; changing one is a change to the spec first. Where this fil
 2. **Two sources of the same rank that disagree in one beat give the more careful answer**: waiting
    over not waiting, unknown over a value. A row that wrongly says "needs you" costs a glance; one
    that wrongly says "working" costs an hour.
+3. **A gap is not silence.** A source in an open gap answers `Unknown` with the gap's reason, and
+   that answer stands. A weaker row decides only when the stronger source has never spoken or is
+   silent past its bound. Letting the session files decide while the list was in an open
+   `Overflow` gap flipped `doing` in 75 of 2,000 scripted runs ([detail/joints.md](detail/joints.md),
+   J11).
+4. **One source, one whole level.** The turn engine hands `agent-facts` one value of a conversation
+   (turn open, open cards, last sign) at a time, never one field after another; field by field, a
+   fold between two pushes saw a turn closed with its card still open in 71 runs.
 
 ### 5.6 The headline
 
@@ -209,10 +217,11 @@ The resolver computes a closed headline; the page translates it. First match win
 | 2 | `waiting` holds a reason | needs you, and why |
 | 3 | `life` is `Unknown` | "Atlas cannot tell whether it is running", and the reason |
 | 4 | `waiting` is `Unknown` and `doing` is not `Working` | "Atlas cannot tell whether it waits", and the reason |
-| 5 | `doing` is `Working`, `last_sign` is young | working |
-| 6 | `doing` is `Working`, `last_sign` is old | says it is working; no sign for N minutes |
-| 7 | `doing` is `Replied` | replied |
-| 8 | `doing` is `Unknown` | running; Atlas cannot tell what it is doing |
+| 5 | `doing` is `Working`, `last_sign` is `Unknown` | "says it is working; Atlas cannot see signs of work", and the reason |
+| 6 | `doing` is `Working`, `last_sign` is young | working |
+| 7 | `doing` is `Working`, `last_sign` is old | says it is working; no sign for N minutes |
+| 8 | `doing` is `Replied` | replied |
+| 9 | `doing` is `Unknown` | running; Atlas cannot tell what it is doing |
 
 A ring is raised when a row's headline becomes "needs you" and the **last known** headline of that
 row was not "needs you" for the same reason. Unknown is skipped over, not compared with. A row whose

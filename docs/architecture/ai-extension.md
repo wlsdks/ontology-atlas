@@ -367,7 +367,7 @@ at all, it is the API runner with a model provider (section 2.6).
 
 **Would make us switch.** A part that two programs cannot fill through the same trait.
 
-### 2.6 A model provider is a row; a dialect is code
+### 2.6 A model provider is one variant that returns its row; a dialect is code
 
 **Problem.** A provider's name, host and request shape are stated wherever they are used.
 
@@ -375,7 +375,7 @@ at all, it is the API runner with a model provider (section 2.6).
 |---|---|---|---|---|---|
 | **A. Keep today's** | − | 0 | ++ | 0 | −− |
 | **B. One trait implementation per provider** | + | 0 | 0 | + | 0 |
-| **C. A dialect is a module with goldens; a provider is one row that names its dialect; the lists are generated from the rows** (chosen) | ++ | 0 | + | ++ | ++ |
+| **C. A dialect is a module with goldens; a provider is data that names its dialect; the lists are generated from it** (chosen; its shape below) | ++ | 0 | + | ++ | ++ |
 
 **Evidence.** Twelve lists name providers (trace, VERIFIED sample: `secrets.rs:17`;
 `llm/agent_turn/protocol.rs:15-20`; `src/shared/lib/llm-connection/tauri-secrets.ts:15,22`). Nothing
@@ -383,7 +383,20 @@ ties the keychain's allow-list to the provider enum; a mismatch would show only 
 three request shapes today, and a provider that speaks an existing one differs only in data: host, key
 slot, default model, how a rejected key looks. B would repeat the same body builder for each.
 
-A row makes a provider cheap to add. It does not make one decided: `secrets.rs:15-16` records that a
+**The shape of C: one enum whose one match returns the row.** Three shapes were built with three
+providers and one dialect each, and a fourth added ([detail/joints.md](detail/joints.md), DC1).
+
+| Shape | Edits to add a provider | What the compiler refuses | What it lets through |
+|---|---|---|---|
+| a table of rows keyed by a string id | 1 | a missing field | a misspelled id compiles and is absent at run time; two rows with one id need a test |
+| an enum with one `match` per field | 9 | a missing arm | a new variant left out of the list of all providers compiles, and every generated list lacks it |
+| **an enum whose one `match` returns the whole row** (chosen) | 3 | a missing field or a missing arm | nothing found: the list of all providers is that same match, so a provider cannot be left out |
+
+So a provider is one variant of `Provider` and its row, in one file; the keychain allow-list, the
+page's lists and the icons are generated from `Provider::row`. It is also the shape of today's enum
+(`llm/agent_turn/protocol.rs:15-20`), so the migration adds rows to what exists.
+
+A provider is cheap to add. It is not thereby decided: `secrets.rs:15-16` records that a
 fourth named vendor needs evidence of demand, and that stays a decision.
 
 **Would make us switch.** A provider whose request cannot be described as a dialect plus data.
@@ -491,7 +504,7 @@ the catalogue itself.
 | | the definition of a turn tool | nothing new: the app embeds the JSON and the turn engine reads it |
 | an act's `type Authority` | its row in the authority table | the test prints the row; a person or an agent commits it (I14) |
 | an adapter's file | the page's list of agent programs | a test in `agent-programs` |
-| a provider's row | the keychain allow-list and the page's provider list; the outbound line stays by hand (section 5.8) | a test in `model-providers` |
+| a provider's variant and row | the keychain allow-list and the page's provider list; the outbound line stays by hand (section 5.8) | a test in `model-providers` |
 | a tool's line in `surface/tools.json` | the sets, the closed list of tool names, the page's policy table | a test in `mcp-server` |
 | a topic's line in `topics!` | the page's topic names | the contract crate's test |
 
@@ -532,7 +545,7 @@ to run. Each has a test.
 |---|---|---|
 | `pnpm operation:new -- --domain=<d> --kind=query\|fetch\|act --name=<n>` | the operation's file and its test file; one line in the domain's `operations.rs` | fill in `answer`; run `cargo test -p <crate> <n>`; then `ATLAS_WRITE_CATALOGUE=1 cargo test -p <crate> catalogue` |
 | `pnpm agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
-| `pnpm provider:new -- --id=<id> --dialect=<d>` | one row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
+| `pnpm provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | `pnpm playbook:new -- --name=<n>` | one Markdown file from the template | `pnpm playbook:check <file>` names any operation the catalogue does not hold |
 | `pnpm screen:new -- --route=<r>` | the route file, the view folder, the destination row, four locale entries, the feature document | fill in the copy; a route needs a decision record (`pnpm record:new`) |
 
@@ -623,7 +636,7 @@ public contract.
 
 | | Today | Target |
 |---|---|---|
-| Rust | the keychain list, the verify call, the chat route, the enum, the body builder and parser, the audit word, goldens, a host fixture (about 13 files) | one row; two golden files. A new request shape adds one dialect module |
+| Rust | the keychain list, the verify call, the chat route, the enum, the body builder and parser, the audit word, goldens, a host fixture (about 13 files) | one variant and its row, in one file; two golden files. A new request shape adds one dialect module |
 | Page | five lists and an icon map (about 9 files) | generated |
 | What leaves the computer | a host added by hand to `outbound-paths.ts:46` | the same line, by hand, on purpose (section 5.8); the inventory test fails when a provider's host has none |
 | Policy | a named fourth vendor needs evidence of demand (`secrets.rs:15-16`) | the same |
@@ -668,7 +681,7 @@ addition from the scaffold and the failing tests alone. Budget Q24 is stated aga
 | an agent tool | 1 name in a playbook or a tool set | always | none | 1 | the tool definition | `pnpm playbook:check` |
 | a vault tool for outside agents | 4 | always: it changes a public contract | none | 4 | none | `pnpm docs:surface:check` |
 | an agent program | 2 new files, 1 line | it speaks the protocol with no quirk and keeps no session files | session files: a parser. Goldens recorded from the real program. Until ratchet R12 is zero, the old lists as well. Typically 4 to 6 files | 9 | 1 file | the adapter suite |
-| a model provider | 1 row, 2 golden files, 1 outbound line | it speaks an existing dialect with its sign-in | a new dialect: its module, request and stream forms, sign-in and suite: 3 to 5 files. The next provider is of this kind (`secrets.rs:15-16`) | 3 for a row; 7 for a dialect | the provider lists | the provider suite |
+| a model provider | 1 variant with its row, 2 golden files, 1 outbound line | it speaks an existing dialect with its sign-in | a new dialect: its module, request and stream forms, sign-in and suite: 3 to 5 files. The next provider is of this kind (`secrets.rs:15-16`) | 3 for a row; 7 for a dialect | the provider lists | the provider suite |
 | a playbook | 1 Markdown file | always | none | 1 | none | `pnpm playbook:check` |
 | a screen | about 11 files, all written by `pnpm screen:new` | always | none | 4 | none | `pnpm typecheck`, then its spec |
 

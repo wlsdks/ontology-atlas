@@ -98,7 +98,7 @@ One request, top to bottom:
 | `turn-judge` | rule | conversations | the judge: a request and a mandate in, an answer out | the page's wording |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |
 | `agent-programs` | rule | agent-setup | one adapter per agent program ([ai-extension.md](ai-extension.md), section 2.5) | a process start: it describes one, it never runs one |
-| `model-providers` | rule | conversations | the provider rows and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
+| `model-providers` | rule | conversations | the `Provider` enum, whose one match returns each provider's row, and one module per dialect ([ai-extension.md](ai-extension.md), section 2.6) | a network call, a key |
 | `machine-facts` | service | machine | the owner of load, long programs and ports ([facts.md](facts.md)) | a Git read |
 | `repository-state` | service | repository | the owner of worktrees and their state | a process listing |
 | `agent-facts` | service | machine | the owner of agents: it joins observations through `agent-status` | a status rule of its own |
