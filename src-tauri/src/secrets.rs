@@ -198,7 +198,7 @@ fn platform_answer(platform: &keyring_core::error::PlatformError) -> Option<Stor
     let status: i32 = shown
         .strip_prefix("Error { code")?
         .strip_prefix(": ")?
-        .split(|ch: char| ch == ',' || ch == ' ')
+        .split([',', ' '])
         .next()?
         .parse()
         .ok()?;
