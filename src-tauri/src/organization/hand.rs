@@ -21,7 +21,10 @@ use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::save_over::SaveOver;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
+use crate::vault::write::{
+    CheckedWriteError, ensure_vault_directory, remove_vault_entry_checked,
+    write_vault_text_file_checked,
+};
 
 /// A later file of a call failed and an earlier one could not be taken back: the paths left as the
 /// call wrote them.
@@ -111,15 +114,12 @@ async fn write_one(root_path: &str, file: &FileWrite) -> Result<(), String> {
             let over = SaveOver::Text(before.clone());
             let (root, path) = (root_path.to_string(), path.clone());
             let done = match after {
-                Some(text) => write_vault_text_file(root, path, text.clone(), over).await,
-                None => remove_vault_entry(root, path, over).await,
+                Some(text) => write_vault_text_file_checked(root, path, text.clone(), over).await,
+                None => remove_vault_entry_checked(root, path, over).await,
             };
-            done.map_err(|error| {
-                if error.starts_with("Vault conflict") {
-                    changed()
-                } else {
-                    error
-                }
+            done.map_err(|error| match error {
+                CheckedWriteError::Conflict(_) => changed(),
+                CheckedWriteError::Other(words) => words,
             })
         }
         (None, None) => Ok(()),
