@@ -73,7 +73,9 @@ describe('Work status bridge', () => {
     tauri.invoke.mockResolvedValue(null);
     for (const held of [7, null, -1, 1.5, Number.NaN, 2 ** 60]) await readAgentSessions('/repo', held);
     expect(tauri.invoke.mock.calls.map(([, args]) => args.readSerial)).toEqual([7, null, null, null, null, null]);
-    expect(tauri.invoke.mock.calls[0]).toEqual(['work_status_agent_sessions', { repositoryPath: '/repo', readSerial: 7 }]);
+    expect(tauri.invoke.mock.calls[0]).toEqual(['work_status_agent_sessions', { repositoryPath: '/repo', readSerial: 7, steps: false }]);
+    await readAgentSessions('/repo', null, true);
+    expect(tauri.invoke.mock.calls.at(-1)?.[1]).toMatchObject({ steps: true });
   });
 
   it('applies switch commands one after another, in the order the page sent them', async () => {

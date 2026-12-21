@@ -39,7 +39,7 @@ describe('useAgentSessions', () => {
 
     await settle(SESSIONS_ASK_MS);
     expect(result.current.status).toBe('read');
-    expect(native.readAgentSessions).toHaveBeenLastCalledWith('/repo', null);
+    expect(native.readAgentSessions).toHaveBeenLastCalledWith('/repo', null, false);
   });
 
   it('asks nothing while the read is off, however long the screen stays open', async () => {
@@ -87,11 +87,20 @@ describe('useAgentSessions', () => {
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
     const held = result.current;
-    expect(native.readAgentSessions.mock.calls[0]).toEqual(['/repo', null]);
+    expect(native.readAgentSessions.mock.calls[0]).toEqual(['/repo', null, false]);
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1 });
     await settle(SESSIONS_ASK_MS);
-    expect(native.readAgentSessions.mock.calls[1]).toEqual(['/repo', 1]);
+    expect(native.readAgentSessions.mock.calls[1]).toEqual(['/repo', 1, false]);
     expect(result.current).toBe(held);
+  });
+
+  it('asks for steps only when its screen shows them, and follows the switch without starting over', async () => {
+    const { rerender } = renderHook(({ steps }: { steps: boolean }) => useAgentSessions('/repo', true, true, undefined, steps), { initialProps: { steps: true } });
+    await settle(0);
+    expect(native.readAgentSessions.mock.calls[0]).toEqual(['/repo', null, true]);
+    rerender({ steps: false });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.readAgentSessions.mock.calls.at(-1)?.[2]).toBe(false);
   });
 
   it('keeps what it had while Rust answers that a read is running', async () => {

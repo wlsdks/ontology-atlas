@@ -184,9 +184,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
     target.isTauri = true;
 
-    /** Steps off: Rust reads no step, so no answer carries one. */
-    const withoutSteps = (each: Row): Row => {
-      if (calls.stepsOn !== false) return each;
+    /** Steps off, or an ask that did not ask for them (every screen but Running): no answer carries one. */
+    const withoutSteps = (each: Row, asked: unknown): Row => {
+      if (calls.stepsOn !== false && asked === true) return each;
       const { steps: _steps, ...rest } = each;
       const subagents = rest.subagents as { running?: Row[] } | undefined;
       if (!subagents?.running) return rest;
@@ -246,7 +246,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       if (command === "work_status_agent_sessions") {
         calls.asks += 1;
         // Names off: Rust keeps none, so no answer carries one.
-        const listed = structuredClone(sessions).map((each) => withoutSteps(calls.namesOn === false ? { ...(each as Row), name: undefined } : (each as Row)));
+        const listed = structuredClone(sessions).map((each) => withoutSteps(calls.namesOn === false ? { ...(each as Row), name: undefined } : (each as Row), args.steps));
         // Rust raises the serial when what it says changes, and leaves the rows out for the serial the page holds.
         const said = JSON.stringify({ status: state.sessionStatus, rows: listed });
         if (said !== sessionsSaid) {

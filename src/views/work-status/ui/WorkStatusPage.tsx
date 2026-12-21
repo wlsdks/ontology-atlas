@@ -131,7 +131,7 @@ export function WorkStatusPage() {
   const loadOn = useLoadReadEnabled();
   const stepsOn = useStepsReadEnabled();
   useStepsReadSwitch(stepsOn);
-  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn);
+  const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn, undefined, stepsOn);
   const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),

@@ -267,10 +267,10 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
  * `heldSerial` is the `readSerial` of the answer the caller holds, sent only as a plain integer: an
  * answer unchanged since comes without rows.
  */
-export async function readAgentSessions(repositoryPath: string, heldSerial: number | null): Promise<AgentSessionsRead | null> {
+export async function readAgentSessions(repositoryPath: string, heldSerial: number | null, steps = false): Promise<AgentSessionsRead | null> {
   if (!isWorkStatusAvailable()) return null;
   const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
-  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial });
+  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial, steps });
 }
 
 /**
