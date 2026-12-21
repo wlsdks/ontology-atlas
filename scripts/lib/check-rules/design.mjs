@@ -34,8 +34,8 @@ export const rules = [
   {
     order: 110,
     command: 'pnpm test:ui:audit',
-    reason: 'the rendered audit collector or numerical judge changed',
-    matches: UI_AUDIT_PATHS,
+    reason: 'the rendered audit collector, its numerical judge or the screen count changed',
+    matches: [...UI_AUDIT_PATHS, /^scripts\/design\/ui-count(?:\.test)?\.mjs$/],
   },
   {
     order: 115,

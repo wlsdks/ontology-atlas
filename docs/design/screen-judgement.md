@@ -20,6 +20,17 @@ when a new rejection teaches something the list does not already say.
   [persona panel](persona-panel.md) asks all three.
 - **A busy screen tires even sharp people.** Count what competes in the first second. One thing
   wins.
+- **Nothing told apart hurts to look at.** The first Running sketch (2026-12-21) put a name, a
+  command, the command before it, subagents and branches on one left edge at nearly one size:
+  "nothing is told apart, so it hurts my eyes". Two agents took 81 pieces of text. Redrawn with
+  one surface per agent and the lesser facts on the opened side, five agents took 36. Blur the
+  picture: the items must still count.
+- **Concrete is not the same as everything.** The same day the owner asked that the real command
+  and file stay visible. Keep the concrete fact and cut how many stand at once; do not trade it
+  for a softer word.
+- **Tidy is not finished.** The legible redraw of that sketch got "it doesn't have a wow
+  feeling". It was a column of cards beside a detail pane, a shape the owner had already turned
+  down on this screen. Legibility is the floor; one memorable thing made of real data stands on it.
 
 ## The hero
 
