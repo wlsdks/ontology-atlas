@@ -16,8 +16,9 @@ import {
  * reading context; Rust's file is what outlives the run.
  *
  * Write rule: a camera is sent `CAMERA_REST_MS` after the last input of a gesture, its target, not
- * where it is drawn; a pointer release, a change of place and the page hiding send at once. One write
- * is in flight at a time and the newest record follows it, so the last one wins.
+ * where it is drawn, and a change of place likewise after its last change; a pointer release and the
+ * page hiding send at once. One write is in flight at a time and the newest record follows it, so
+ * the last one wins.
  */
 export const CAMERA_REST_MS = 150;
 
@@ -160,12 +161,23 @@ function send(root: string, folder: FolderPlace): void {
   });
 }
 
-/** The place on the address changed: sent at once when it differs from the one kept. */
+/**
+ * The place on the address changed: sent `CAMERA_REST_MS` after the last change, so a held arrow key
+ * walking the selection is one write, like a gesture.
+ */
 export function noteLastPlace(root: string, place: LastPlace): void {
   const folder = folderOf(root);
   if (folder.place !== null && samePlace(folder.place, place)) return;
   folder.place = { ...place };
-  send(root, folder);
+  sendAtRest(root, folder);
+}
+
+function sendAtRest(root: string, folder: FolderPlace): void {
+  folder.timer?.();
+  folder.timer = afterRest(() => {
+    folder.timer = null;
+    send(root, folder);
+  }, CAMERA_REST_MS);
 }
 
 /**
@@ -185,11 +197,7 @@ export function noteLastPlaceCamera(root: string, view: MapCameraView, camera: L
     send(root, folder);
     return;
   }
-  folder.timer?.();
-  folder.timer = afterRest(() => {
-    folder.timer = null;
-    send(root, folder);
-  }, CAMERA_REST_MS);
+  sendAtRest(root, folder);
 }
 
 /** Sends every write still waiting for its rest; the page is going away or out of sight. */
@@ -197,8 +205,3 @@ export function flushLastPlaces(): void {
   for (const [root, folder] of folders) if (folder.timer) send(root, folder);
 }
 
-/** Test-only: forgets every folder. */
-export function clearLastPlaces(): void {
-  for (const folder of folders.values()) folder.timer?.();
-  folders.clear();
-}

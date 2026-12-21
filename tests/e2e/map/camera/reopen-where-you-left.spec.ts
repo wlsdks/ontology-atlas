@@ -387,7 +387,7 @@ test("a stored place that lost a concept drops only what is gone, without a toas
   expect(onScreen, "at least one concept is on screen").toBeGreaterThan(0);
 });
 
-test("a wheel gesture sends one write within 150 ms and a frame of its end, with the camera target; a selection sends one at once", async ({ page }) => {
+test("a wheel gesture sends one write within 150 ms and a frame of its end, with the camera target; a selection sends one within the same 150 ms", async ({ page }) => {
   test.setTimeout(120_000);
   await setUp(page, "flat");
   await mountDesktopVault(page, "en");
@@ -413,7 +413,7 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   await expect.poll(async () => (await lastPlaceWrites(page)).length, { timeout: 5_000 }).toBe(before + 2);
   const selection = (await lastPlaceWrites(page))[before + 1]!;
   expect(selection.record.place.p).toBe(chosen);
-  expect(selection.at - selectedAt, "a selection is sent at once").toBeLessThan(100);
+  expect(selection.at - selectedAt, "a selection is sent within the write rule's rest").toBeLessThanOrEqual(150 + 17);
 });
 
 /** A second folder of three concepts none of the sample's ids name. */
