@@ -1,0 +1,173 @@
+{
+  "held-write-unknown": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/vault-agent-panel/model/approval-outcome.ts",
+        "sentence": "vaultAgentPanel.approval.callFailed"
+      }
+    ],
+    "why": "The held id is spent before any send, so the tool did not run and the write is no longer held: the approval card's own sentence is true."
+  },
+  "no-key": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/library/ui/compile/compile-failure-reason.ts",
+        "sentence": "library.localCompile.failure.failed"
+      }
+    ],
+    "why": "A page defect with no remedy on the person's side; a local model never asks for a key."
+  },
+  "package-download-busy": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again; not true when a download is already running, which needs its own sentence and toast title (spec Later 7)."
+  },
+  "package-download-failed": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-download-refused": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-install-not-packaged": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-not-a-package": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-save-failed": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-signature-invalid": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "package-signature-unreadable": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "repository-unreadable": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/entities/workarounds/model/use-workarounds-report.ts"
+      }
+    ],
+    "why": "Nothing was pressed: the Workarounds lens stops offering its count."
+  },
+  "request-invalid": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/vault-agent-panel/ui/AgentTranscript.tsx",
+        "sentence": "vaultAgentPanel.error.failed.hint"
+      },
+      {
+        "file": "src/views/library/ui/compile/compile-failure-reason.ts",
+        "sentence": "library.localCompile.failure.failed"
+      }
+    ],
+    "why": "A name or conversation id the page sent wrong: a page defect with no remedy on the person's side."
+  },
+  "tool-arguments-invalid": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/vault-agent-panel/model/approval-outcome.ts",
+        "sentence": "vaultAgentPanel.approval.callFailed"
+      }
+    ],
+    "why": "Held arguments that no longer parse never reach the tool, so nothing was written and the write is no longer held; inside a turn the model reads it as the tool's result."
+  },
+  "tool-not-allowed": {
+    "reader": "model",
+    "read": [
+      {
+        "file": "src-tauri/src/llm/agent_turn/tool_branches.rs"
+      }
+    ],
+    "why": "Held writes passed the same static allow-list, so Apply cannot meet it; inside a turn the model reads it as the tool's result."
+  },
+  "tools-refused": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/vault-agent-panel/model/approval-outcome.ts",
+        "sentence": "vaultAgentPanel.approval.callFailed"
+      }
+    ],
+    "why": "A JSON-RPC error means the tool did not run, and the held id was spent before the send: nothing was written and the write is no longer held."
+  },
+  "update-key-unreadable": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/features/app-update/ui/UpdateToast.tsx",
+        "sentence": "appUpdate.failedBodyLinuxPackage"
+      }
+    ],
+    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
+  },
+  "vault-unreadable": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/entities/workarounds/model/use-workarounds-report.ts"
+      }
+    ],
+    "why": "Nothing was pressed: the Workarounds lens stops offering its count."
+  }
+}
