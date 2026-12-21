@@ -207,6 +207,10 @@ fn kill_group(group: u32) {
     let _ = group;
 }
 
+fn verb_of<'a>(args: &'a [&str]) -> &'a str {
+    hardened_git::subcommand_of(args).unwrap_or("command")
+}
+
 /// One run through `hardened_git::run_git` in a process group of its own, killed with the group
 /// at `deadline`; a process it leaves running cannot hold the answer.
 fn run_in_group(
@@ -237,7 +241,7 @@ fn run_in_own_group(
     deadline: Duration,
     timeout_code: &str,
 ) -> Result<GitRun, String> {
-    let label = hardened_git::subcommand_of(args).unwrap_or("command");
+    let label = verb_of(args);
     match run_in_group(cwd, args, network, deadline) {
         Ok(output) => Ok(GitRun {
             success: output.success(),
