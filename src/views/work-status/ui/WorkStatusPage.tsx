@@ -5,6 +5,7 @@ import { BrushCleaning, FolderGit2, RefreshCw } from 'lucide-react';
 
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
+import { useWaitsStage } from '@/features/work-run';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
@@ -150,6 +151,8 @@ export function WorkStatusPage() {
   const [held, setHeld] = useState(false);
   const board = useRunningBoard(input, loadMemory.hands, held);
   const agents = useMemo(() => boardAgents(board), [board]);
+  // An Atlas request on the board is answered here: the work card asking the same steps aside.
+  useWaitsStage(visible && agents.some(agent => agent.ask?.kind === 'atlas'));
   const pids = useMemo(() => [...new Set(agents.flatMap(agent => (agent.pid === null ? [] : [agent.pid])))].sort((a, b) => a - b), [agents]);
   const pidsKey = pids.join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same pids in a new array ask nothing new

@@ -360,7 +360,8 @@
     },
     "worktrees": "工作树 {count}",
     "worktreesSummary": "没有智能体 {free}，已合并 {merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "recording": "从现在开始记录"
   },
   "group": {
     "working": "工作中",

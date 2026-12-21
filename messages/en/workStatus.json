@@ -360,7 +360,8 @@
     },
     "worktrees": "Worktrees {count}",
     "worktreesSummary": "{free} without an agent, {merged} merged",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "recording": "Recording from now"
   },
   "group": {
     "working": "Working",

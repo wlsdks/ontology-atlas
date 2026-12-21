@@ -54,7 +54,8 @@ export interface ComputerPanelProps {
 
 /**
  * This computer's CPU on the clock: from where Running's record starts to now, smoothed over three
- * samples, with how long it has recorded once a sample exists. A gap stays a gap.
+ * samples, with how long it has recorded; before two samples, a baseline saying it records from
+ * now, never a blank. A gap stays a gap.
  */
 function CpuFigure({ cpu, nowMs, width, coreCount, height }: { cpu: CpuHistory; nowMs: number; width: number; coreCount: number | null; height: number }) {
   const t = useTranslations('workStatus.computer');
@@ -76,15 +77,21 @@ function CpuFigure({ cpu, nowMs, width, coreCount, height }: { cpu: CpuHistory; 
   if (last.length > 0) last.push({ x: width, y: last.at(-1)!.y });
   const firstX = clockX(cpu.startedAtMs, nowMs, width);
   const drawn = coreCount !== null && height > 0 ? runs.filter(run => run.length > 1) : [];
+  if (drawn.length === 0) {
+    // Not two samples yet: the clock's baseline, and the words ending at now.
+    return (
+      <div data-testid="running-cpu-recording" className="absolute left-4 flex items-end" style={{ top, height, width }}>
+        <span className="w-full whitespace-nowrap border-b border-[color:var(--color-border-soft)] pb-1 text-right text-body leading-body text-[color:var(--color-text-tertiary)]">{t('recording')}</span>
+      </div>
+    );
+  }
   return (
     <>
-      {drawn.length > 0 ? (
-        <svg aria-hidden width={width} height={height + 1} className="pointer-events-none absolute left-4" style={{ top }}>
-          {drawn.map(run => (
-            <path key={run[0]!.x} d={`M${run[0]!.x},${height} ${run.map(point => `L${point.x},${point.y}`).join(' ')} L${run.at(-1)!.x},${height} Z`} className="fill-[var(--work-run-silhouette)]" />
-          ))}
-        </svg>
-      ) : null}
+      <svg aria-hidden width={width} height={height + 1} className="pointer-events-none absolute left-4" style={{ top }}>
+        {drawn.map(run => (
+          <path key={run[0]!.x} d={`M${run[0]!.x},${height} ${run.map(point => `L${point.x},${point.y}`).join(' ')} L${run.at(-1)!.x},${height} Z`} className="fill-[var(--work-run-silhouette)]" />
+        ))}
+      </svg>
       <span className="absolute whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]" style={{ top: PAD, left: 16 + Math.min(firstX, Math.max(0, width - 96)) }}>
         {t('recorded', { age: age('minutes', { minutes: Math.max(1, Math.floor(recorded / 60_000)) }) })}
       </span>

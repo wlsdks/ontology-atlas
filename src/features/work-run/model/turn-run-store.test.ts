@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { libraryRingRun } from './use-work-run';
+import { libraryRingRun, seatRuns } from './use-work-run';
 import { workRuns } from './work-run-store';
 import { turnScreen, type TurnRun } from './turn-run';
 
@@ -49,6 +49,17 @@ describe('a Library turn that may write, held by the app session', () => {
       vaultRoot: ROOT,
     }, 2_000);
     expect(turn(id)).toMatchObject({ phase: 'answered', beyond: true, written: [] });
+  });
+
+  it('steps an asking card aside while Running shows the request, and brings it back after', () => {
+    const id = begin();
+    const seated = () => seatRuns(workRuns.read()).map((entry) => entry.key);
+    workRuns.showWaits(true);
+    expect(seated()).toEqual([`turn:${id}`]);
+    workRuns.observeTurnWork(id, asking('wiki/a.md'), 5_000);
+    expect(seated()).toEqual([]);
+    workRuns.showWaits(false);
+    expect(seated()).toEqual([`turn:${id}`]);
   });
 
   it('brings a hidden card back when a request waits, keeping when the wait began', () => {

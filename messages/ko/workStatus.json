@@ -360,7 +360,8 @@
     },
     "worktrees": "워크트리 {count}",
     "worktreesSummary": "에이전트 없는 것 {free}, 머지된 것 {merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "recording": "지금부터 기록하는 중"
   },
   "group": {
     "working": "작업 중",

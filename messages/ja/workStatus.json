@@ -360,7 +360,8 @@
     },
     "worktrees": "ワークツリー{count}",
     "worktreesSummary": "エージェントなし{free}、マージ済み{merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "recording": "今から記録しています"
   },
   "group": {
     "working": "作業中",

@@ -21,6 +21,7 @@ export function useFolderWorkRun(folder: string): WorkRun | null {
 }
 
 function holdsSeat(entry: SeatRun, snapshot: WorkRunSnapshot): boolean {
+  if ((entry.kind === 'turn' || entry.kind === 'mapping') && entry.run.phase === 'asking' && snapshot.waitsShown) return false;
   if (entry.kind === 'turn') return entry.run.card === 'open' && snapshot.turnStage !== entry.run.owner;
   if (entry.kind === 'mapping') return entry.run.card === 'open' && snapshot.mappingStage !== entry.run.folder;
   const { run } = entry;
@@ -135,6 +136,15 @@ export function useAutomationsStage(shown: boolean) {
     if (!shown) return;
     workRuns.enterAutomations();
     return () => workRuns.leaveAutomations();
+  }, [shown]);
+}
+
+/** Registers Running as the stage of Atlas conversations' requests while its board shows one. */
+export function useWaitsStage(shown: boolean) {
+  useEffect(() => {
+    if (!shown) return;
+    workRuns.showWaits(true);
+    return () => workRuns.showWaits(false);
   }, [shown]);
 }
 
