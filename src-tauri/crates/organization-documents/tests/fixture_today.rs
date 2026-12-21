@@ -3,9 +3,13 @@
 //! `fixtures/organization-today.json` (the person last looked on 2026-12-01 and sits in the
 //! engineer's seat). Each rule's case sits beside a neighbour it does not hold for.
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{
     AnswerCertainty, FolderRead, Mine, NEW_SHOWN, OrganizationToday, RiskKind, Step,
     organization_certainty, organization_risks, organization_today, read_folder,
@@ -23,7 +27,7 @@ fn fixture_folder() -> FolderRead {
 }
 
 fn today_of(since: Option<&str>, seat: Option<&str>) -> OrganizationToday {
-    organization_today(&fixture_folder(), TODAY, since, seat)
+    organization_today(&fixture_folder(), &day(TODAY), since, seat)
 }
 
 fn json(value: &impl serde::Serialize) -> serde_json::Value {
@@ -48,7 +52,7 @@ fn how_sure_every_standing_answer_is_is_the_golden_file() {
     let golden: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/organization-certainty.json")).unwrap();
     assert_eq!(
-        json(&organization_certainty(&fixture_folder(), TODAY)),
+        json(&organization_certainty(&fixture_folder(), &day(TODAY))),
         golden
     );
 }
@@ -80,7 +84,7 @@ fn answer<'a>(
 
 #[test]
 fn each_rule_of_how_sure_holds_beside_a_neighbour_it_does_not_hold_for() {
-    let certainty = organization_certainty(&fixture_folder(), TODAY);
+    let certainty = organization_certainty(&fixture_folder(), &day(TODAY));
     let answers = certainty.answers.as_slice();
     let team = "organization/units/claims-team";
     let step = |slug: &str, says: &str, named: &str| answer(answers, slug, says, named).step;
@@ -146,7 +150,7 @@ fn each_rule_of_how_sure_holds_beside_a_neighbour_it_does_not_hold_for() {
 fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
     let today = today_of(Some(SINCE), Some(ENGINEER));
     assert_eq!(
-        organization_risks(&fixture_folder(), TODAY),
+        organization_risks(&fixture_folder(), &day(TODAY)),
         today_of(Some(SINCE), None).risks
     );
     let rows: Vec<(RiskKind, &str)> = today
@@ -369,7 +373,7 @@ fn on_the_first_open_new_counts_from_the_folders_first_read() {
     let today = today_of(None, Some(ENGINEER));
     assert!(today.new.from_first_read);
     assert_eq!(today.new.since.as_deref(), Some("2026-11-21"));
-    let every = organization_certainty(&fixture_folder(), TODAY)
+    let every = organization_certainty(&fixture_folder(), &day(TODAY))
         .answers
         .len();
     assert_eq!(today.new.total, every);

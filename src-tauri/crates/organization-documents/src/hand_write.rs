@@ -20,9 +20,10 @@ use crate::measures::organization_measures;
 use crate::organization_document::{ClaimsField, OrganizationDocument};
 use crate::read_log::{READ_LOG_PATH, append_read_entry};
 use crate::shape::{
-    AnswerKind, Basis, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED, MeasureWord,
-    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE, fact_name_key, is_date,
-    plain_number, positive_whole_number, type_of_document_slug, visible_text,
+    AnswerKind, Basis, Day, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED,
+    MeasureWord, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE,
+    fact_name_key, is_date, plain_number, positive_whole_number, type_of_document_slug,
+    visible_text,
 };
 use crate::source_text::{SourceText, squash};
 use crate::write_judgement::{CurrentFile, judge_write};
@@ -396,13 +397,10 @@ pub fn new_document(
     folder: &FolderRead,
     kind: &str,
     title: &str,
-    today: &str,
+    today: &Day,
     taken: impl Fn(&str) -> bool,
 ) -> Result<NewDocument, HandRefusal> {
     let kind = DocumentType::parse(kind).ok_or_else(|| HandRefusal::Type(kind.to_string()))?;
-    if !is_date(today) {
-        return Err(HandRefusal::When(today.to_string()));
-    }
     let title = visible_text(title);
     let length = title.chars().count();
     if length == 0 {
@@ -488,7 +486,7 @@ pub struct RelationRequest<'a> {
     pub by: Option<&'a str>,
     pub when: &'a str,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a relation rests on, and the write: the note created, `from`'s document with the
@@ -645,9 +643,9 @@ fn basis_and_speaker<'a>(
     Ok((basis, speaker))
 }
 
-/// `when` is a date on or before `today`, itself a date.
-fn day_up_to_today(when: &str, today: &str) -> Result<(), HandRefusal> {
-    if !is_date(today) || !is_date(when) || when > today {
+/// `when` is a date on or before `today`.
+fn day_up_to_today(when: &str, today: &Day) -> Result<(), HandRefusal> {
+    if !is_date(when) || when > today.as_str() {
         return Err(HandRefusal::When(when.to_string()));
     }
     Ok(())
@@ -689,7 +687,7 @@ fn claim_with_note(
     log: Option<&str>,
     note: ClaimNote<'_>,
     fields: &[(&str, String)],
-    today: &str,
+    today: &Day,
 ) -> Result<HandWrite, HandRefusal> {
     let ClaimNote {
         path: note,
@@ -712,7 +710,7 @@ fn claim_with_note(
         &read.judgement.problems,
         sources,
     )?;
-    let log_text = append_read_entry(log, today, &[note.to_string()], HAND_WRITER);
+    let log_text = append_read_entry(log, today.as_str(), &[note.to_string()], HAND_WRITER);
     Ok(HandWrite {
         files: vec![
             FileWrite {
@@ -747,7 +745,7 @@ pub struct ReadingRequest<'a> {
     pub when: &'a str,
     pub sample: Option<&'a str>,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a reading rests on, the measure's name as the reading carries it, and the write: the
@@ -861,7 +859,7 @@ pub struct TargetRequest<'a> {
     pub basis: &'a str,
     pub by: Option<&'a str>,
     pub sentence: &'a str,
-    pub today: &'a str,
+    pub today: &'a Day,
 }
 
 /// The note a target rests on, the measure's name as the target carries it, and the write: the
@@ -909,9 +907,6 @@ pub fn new_target(
         .find(|claim| fact_name_key(&claim.name) == key)
         .map(|claim| claim.name.clone())
         .ok_or_else(|| HandRefusal::NotAMeasure(name.to_string()))?;
-    if !is_date(today) {
-        return Err(HandRefusal::When(today.to_string()));
-    }
     let has_target = organization_measures(folder, today)
         .goals
         .iter()
@@ -935,7 +930,7 @@ pub fn new_target(
     };
     let (basis, speaker) = basis_and_speaker(folder, basis, by)?;
     let sentence = sentence_of(sentence)?;
-    let note = free_note(folder, today, &taken)?;
+    let note = free_note(folder, today.as_str(), &taken)?;
     let mut fields: Vec<(&str, String)> = vec![
         ("says", word.name().to_string()),
         ("name", double_quoted(&name)),
@@ -959,7 +954,7 @@ pub fn new_target(
         log,
         ClaimNote {
             path: &note,
-            when: today,
+            when: today.as_str(),
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
             sentence,
         },

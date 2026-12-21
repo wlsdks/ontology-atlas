@@ -29,7 +29,7 @@ use crate::measures::{
 };
 use crate::organization_chart::{Hold, HoldingType, days_between, held_by_no_one, missing_holder};
 use crate::overview::{OverviewAnswer, OverviewRelation, relations};
-use crate::shape::{self, DocumentType, FACT, STANCES, fact_name, fact_name_key};
+use crate::shape::{self, Day, DocumentType, FACT, STANCES, fact_name, fact_name_key};
 use crate::signals::Retired;
 
 const WANTED_BY: &str = "wanted_by";
@@ -459,7 +459,7 @@ fn measure_line(
 /// Each goal's measures that have a value, and how many have none.
 fn measure_lines(
     folder: &FolderRead,
-    today: &str,
+    today: &Day,
     spoken_sources: &HashSet<String>,
 ) -> (Vec<MeasureLine>, usize) {
     let mut lines = Vec::new();
@@ -613,7 +613,7 @@ fn place(
 
 /// The report of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims; the claims
 /// of a document are gathered into answers only when one of its relations is a finding.
-pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationReport {
+pub fn organization_report(folder: &FolderRead, today: &Day) -> OrganizationReport {
     let reading = Reading::new(folder, today);
     let signals = &reading.signals;
 
@@ -916,7 +916,7 @@ mod tests {
     use crate::folder_read::judge_folder;
     use crate::organization_chart::organization_chart;
     use crate::organization_document::OrganizationDocument;
-    use crate::shape::type_of_document_slug;
+    use crate::shape::{day, type_of_document_slug};
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
@@ -1072,7 +1072,7 @@ mod tests {
     }
 
     fn report(more: Vec<(String, String)>) -> OrganizationReport {
-        organization_report(&folder(more), TODAY)
+        organization_report(&folder(more), &day(TODAY))
     }
 
     fn places(findings: &[Finding]) -> Vec<(&str, &str)> {
@@ -1290,7 +1290,7 @@ mod tests {
                     said("decided_by", TEAM, LEAD),
                 ],
             )]),
-            TODAY,
+            &day(TODAY),
         );
         let place = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
         assert_eq!(answers(&place.paper), [(LEAD, None)]);
@@ -1696,7 +1696,7 @@ mod tests {
                 to: Some("2026-11-20".into()),
             }
         );
-        let empty = organization_report(&FolderRead::default(), TODAY);
+        let empty = organization_report(&FolderRead::default(), &day(TODAY));
         assert_eq!(
             empty.basis,
             Basis {
@@ -1717,8 +1717,8 @@ mod tests {
             document(CLERK, "Clerk", &[]),
         ];
         let read = folder(more);
-        let found = organization_report(&read, TODAY);
-        let tray: Vec<(String, HoldingType, Hold)> = organization_chart(&read, TODAY)
+        let found = organization_report(&read, &day(TODAY));
+        let tray: Vec<(String, HoldingType, Hold)> = organization_chart(&read, &day(TODAY))
             .held_by_no_one
             .into_iter()
             .map(|holding| (holding.slug, holding.kind, holding.hold))

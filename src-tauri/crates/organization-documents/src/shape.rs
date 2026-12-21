@@ -454,6 +454,35 @@ pub fn is_date(text: &str) -> bool {
     shaped && (1..=days_in_month).contains(&day)
 }
 
+/// The day a read is judged on or a write is dated with, made only by [`Day::parse`]: every
+/// builder takes one, so a day the page sent unpadded, with a time or another separator never
+/// reaches a comparison or a file, where it would order as text among the claims' days.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Day(String);
+
+impl Day {
+    /// `text` as a day, `None` when it is not a calendar day written `YYYY-MM-DD` ([`is_date`]).
+    pub fn parse(text: &str) -> Option<Self> {
+        is_date(text).then(|| Self(text.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for Day {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// A test's day, written right.
+#[cfg(test)]
+pub(crate) fn day(text: &str) -> Day {
+    Day::parse(text).expect("a calendar day written YYYY-MM-DD")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

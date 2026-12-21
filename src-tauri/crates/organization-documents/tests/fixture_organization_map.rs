@@ -7,9 +7,13 @@
     reason = "this test plants a temporary folder, and rewrites the bridge stub's answer on request"
 )]
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::organization_map::place;
 use organization_documents::{organization_graph, read_folder};
 
@@ -17,7 +21,7 @@ use organization_documents::{organization_graph, read_folder};
 fn the_fixture_folders_organization_map_graph_is_the_golden_file() {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
     let folder = read_folder(&VaultRoot::open(&folder_path).unwrap());
-    let graph = serde_json::to_value(organization_graph(&folder, "2026-11-25")).unwrap();
+    let graph = serde_json::to_value(organization_graph(&folder, &day("2026-11-25"))).unwrap();
     let golden: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/organization-map.json")).unwrap();
     assert_eq!(graph, golden);
@@ -30,7 +34,11 @@ fn the_fixture_folders_map_is_the_bridge_stubs_answer() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let vault =
         VaultRoot::open(&root.join("tests/fixtures/folder")).expect("fixture folder opened");
-    let map = place(organization_graph(&read_folder(&vault), "2026-11-25"), &[]).expect("placed");
+    let map = place(
+        organization_graph(&read_folder(&vault), &day("2026-11-25")),
+        &[],
+    )
+    .expect("placed");
     let answer = serde_json::to_value(&map).expect("serialised");
     let text = serde_json::to_string_pretty(&answer).expect("printed") + "\n";
     if std::env::var_os("ATLAS_WRITE_FIXTURE_MAP").is_some() {
@@ -57,7 +65,10 @@ fn a_folder_holding_only_its_template_and_log_answers_an_empty_map() {
     .expect("template written");
     std::fs::write(organization.join("_log.md"), "# Read log\n").expect("log written");
     let vault = VaultRoot::open(&root).expect("folder opened");
-    let map = place(organization_graph(&read_folder(&vault), "2026-12-05"), &[]);
+    let map = place(
+        organization_graph(&read_folder(&vault), &day("2026-12-05")),
+        &[],
+    );
     std::fs::remove_dir_all(&root).expect("folder removed");
     let map = map.expect("an empty folder is not a failure");
     let answer = serde_json::to_value(&map).expect("serialised");

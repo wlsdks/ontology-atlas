@@ -90,8 +90,8 @@ pub use ruling::{
     Ruled, RulingRefusal, refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out,
 };
 pub use shape::{
-    AnswerKind, Basis, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS, Relation,
-    is_date, plain_number, relation, type_of_document_slug,
+    AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,
+    Relation, is_date, plain_number, relation, type_of_document_slug,
 };
 pub use signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,

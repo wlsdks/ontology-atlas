@@ -1,9 +1,13 @@
 //! The deliverables of the committed fixture folder, today 2026-11-25, held to their golden
 //! files: the list, and each document the same read judged.
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{FolderRead, deliverables, read_folder};
 
 fn fixture_folder() -> FolderRead {
@@ -20,7 +24,7 @@ fn golden(text: &str) -> serde_json::Value {
 #[test]
 fn the_fixture_folders_deliverables_are_the_golden_files() {
     let folder = fixture_folder();
-    let read = deliverables(&folder, "2026-11-25");
+    let read = deliverables(&folder, &day("2026-11-25"));
     let list = serde_json::to_value(&read.items).unwrap();
     assert_eq!(
         list,
@@ -56,7 +60,7 @@ fn the_fixture_folders_deliverables_are_the_golden_files() {
 #[test]
 fn between_them_the_fixtures_deliverables_carry_every_mark_and_both_flags() {
     let folder = fixture_folder();
-    let lines: Vec<serde_json::Value> = deliverables(&folder, "2026-11-25")
+    let lines: Vec<serde_json::Value> = deliverables(&folder, &day("2026-11-25"))
         .documents
         .into_iter()
         .flat_map(|found| found.sections)

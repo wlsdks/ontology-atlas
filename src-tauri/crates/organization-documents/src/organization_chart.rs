@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, PROMISED_TO, Reading, only_answer};
-use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN, is_date};
+use crate::shape::{Basis, Day, DocumentType, ENDED, HELD_BY, IN, is_date};
 
 const PART_OF: &str = "part_of";
 const PULLS_AGAINST: &str = "pulls_against";
@@ -240,9 +240,9 @@ fn day_number(date: &str) -> Option<i64> {
     Some(era * 146_097 + day_of_era - 719_468)
 }
 
-/// The days from `from` to `to`, 0 when either is not a date.
-pub(crate) fn days_between(from: &str, to: &str) -> i64 {
-    match (day_number(from), day_number(to)) {
+/// The days from `from` (a claim's day) to `today`, 0 when `from` is not a date.
+pub(crate) fn days_between(from: &str, today: &Day) -> i64 {
+    match (day_number(from), day_number(today.as_str())) {
         (Some(from), Some(to)) => to - from,
         _ => 0,
     }
@@ -493,7 +493,7 @@ fn order_goals(goals: Vec<Goal>, pulls: &[(usize, usize)]) -> Vec<Goal> {
 
 /// The org chart of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims, plus the
 /// claims of each holding's document once per holder.
-pub fn organization_chart(folder: &FolderRead, today: &str) -> OrganizationChart {
+pub fn organization_chart(folder: &FolderRead, today: &Day) -> OrganizationChart {
     let reading = Reading::new(folder, today);
     let differs: HashSet<(&str, &str)> = reading
         .signals
@@ -668,7 +668,7 @@ mod tests {
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
     use crate::overview::overview;
-    use crate::shape::type_of_document_slug;
+    use crate::shape::{day, type_of_document_slug};
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
@@ -777,7 +777,7 @@ mod tests {
     }
 
     fn chart(more: Vec<(String, String)>) -> OrganizationChart {
-        organization_chart(&folder(more), TODAY)
+        organization_chart(&folder(more), &day(TODAY))
     }
 
     fn unit<'a>(chart: &'a OrganizationChart, slug: &str) -> &'a Unit {
@@ -841,13 +841,13 @@ mod tests {
             ),
         ];
         let read = folder(more);
-        let found = organization_chart(&read, TODAY);
+        let found = organization_chart(&read, &day(TODAY));
         let team = unit(&found, TEAM);
         assert_eq!(
             (team.part_of.as_deref(), team.part_of_differs),
             (Some(OFFICE), true)
         );
-        let first_in_the_overview = overview(&read, TODAY)
+        let first_in_the_overview = overview(&read, &day(TODAY))
             .documents
             .into_iter()
             .find(|document| document.slug == TEAM)
@@ -1269,12 +1269,13 @@ mod tests {
 
     #[test]
     fn days_late_count_calendar_days_across_months_and_leap_years() {
-        assert_eq!(days_between("2024-02-28", "2024-03-01"), 2);
-        assert_eq!(days_between("2023-02-28", "2023-03-01"), 1);
-        assert_eq!(days_between("2025-12-31", "2026-11-25"), 329);
-        assert_eq!(days_between("1970-01-01", "1970-01-01"), 0);
+        let day = |text: &str| Day::parse(text).unwrap();
+        assert_eq!(days_between("2024-02-28", &day("2024-03-01")), 2);
+        assert_eq!(days_between("2023-02-28", &day("2023-03-01")), 1);
+        assert_eq!(days_between("2025-12-31", &day("2026-11-25")), 329);
+        assert_eq!(days_between("1970-01-01", &day("1970-01-01")), 0);
         assert_eq!(day_number("1970-01-02"), Some(1));
-        assert_eq!(days_between("soon", "2026-11-25"), 0);
+        assert_eq!(days_between("soon", &day("2026-11-25")), 0);
     }
 
     #[test]

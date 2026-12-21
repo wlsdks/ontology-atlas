@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    CurrentFile, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
+    CurrentFile, Day, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport, Overview,
     READ_LOG_PATH, READ_LOG_SLUG, RulingRefusal, Unreadable, WriteJudgement, append_read_entry,
     deliverables, judge_write, meeting_brief, overview, read_folder, read_sources,
     refuse_outside_organization, restore_ruled_out, rule_out,
@@ -37,6 +37,15 @@ const FILE_CHANGED: &str = "organization-file-changed";
 const NOT_UTF8: &str = "organization-not-utf8";
 const NOT_A_DOCUMENT: &str = "organization-not-a-document";
 const RULING_REFUSED: &str = "organization-ruling-refused";
+/// The day sent is not a calendar day written `YYYY-MM-DD`, so nothing can be judged or dated on it.
+const BAD_TODAY: &str = "organization-bad-today";
+
+/// `today` as the day a command reads or writes on, or the coded refusal: every command that takes
+/// a day calls this first, so no builder ever compares or writes a day the page sent malformed.
+fn day_of(today: &str) -> Result<Day, String> {
+    Day::parse(today).ok_or_else(|| coded(BAD_TODAY, today))
+}
+
 fn open(root_path: &str) -> Result<VaultRoot, String> {
     let root = canonical_root(root_path)?;
     VaultRoot::open(&root).map_err(|error| error.to_string())
@@ -154,6 +163,7 @@ pub(crate) async fn organization_overview(
     root_path: String,
     today: String,
 ) -> Result<Overview, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(overview(&read_folder(&vault), &today))
@@ -170,6 +180,7 @@ pub(crate) async fn organization_meeting_brief(
     room: Vec<String>,
     today: String,
 ) -> Result<MeetingBrief, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(meeting_brief(&read_folder(&vault), &room, &today))
@@ -185,6 +196,7 @@ pub(crate) async fn organization_chart(
     root_path: String,
     today: String,
 ) -> Result<OrganizationChart, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_chart(
@@ -203,6 +215,7 @@ pub(crate) async fn organization_report(
     root_path: String,
     today: String,
 ) -> Result<OrganizationReport, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_report(
@@ -221,6 +234,7 @@ pub(crate) async fn organization_deliverables(
     root_path: String,
     today: String,
 ) -> Result<Deliverables, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(deliverables(&read_folder(&vault), &today))
@@ -257,7 +271,7 @@ fn prepare_rule(
     slug: &str,
     says: &str,
     answer: &str,
-    today: &str,
+    today: &Day,
 ) -> Result<PreparedWrite, String> {
     refuse_outside_organization(slug).map_err(ruling_error)?;
     let read = read_text(vault, slug)?
@@ -332,8 +346,9 @@ pub(crate) async fn organization_rule(
     answer: String,
     today: String,
 ) -> Result<Ruling, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
-    let on = today.clone();
+    let on = today.to_string();
     let prepared = run_on(Pool::Folder, move || {
         Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
     })
@@ -528,6 +543,104 @@ mod tests {
         assert!(answer.sources_unread.is_empty());
     }
 
+    /// A day sent unpadded, with another separator, a time-zone suffix, a five-digit year, a
+    /// non-ASCII digit or empty is refused by each of the sixteen commands that read or write on a
+    /// day, before anything is read or written: compared as text, `2026-12-1` would put every
+    /// December due date before the 10th past due, and a ruling would write it into the file.
+    #[test]
+    fn every_command_on_a_day_refuses_a_day_not_written_yyyy_mm_dd_and_writes_nothing() {
+        let folder = Folder::plant("bad-today");
+        let file = folder.path(&format!("{SLUG}.md"));
+        let wrong_days = [
+            "2026-12-1",
+            "2026/12/01",
+            "2026-12-01Z",
+            "12026-12-01",
+            "2026-12-0\u{661}",
+            "",
+        ];
+        for wrong in wrong_days {
+            let root = folder.root();
+            let day = || wrong.to_string();
+            let some = |text: &str| Some(text.to_string());
+            let answers: [Result<(), String>; 16] = [
+                block_on(organization_overview(root.clone(), day())).map(drop),
+                block_on(organization_meeting_brief(root.clone(), vec![], day())).map(drop),
+                block_on(organization_chart(root.clone(), day())).map(drop),
+                block_on(organization_report(root.clone(), day())).map(drop),
+                block_on(organization_deliverables(root.clone(), day())).map(drop),
+                rule_on(&folder, SLUG, "700", wrong).map(drop),
+                block_on(map::organization_map(root.clone(), day(), vec![])).map(drop),
+                block_on(map::organization_map_ways(
+                    root.clone(),
+                    day(),
+                    SLUG.into(),
+                    SLUG.into(),
+                ))
+                .map(drop),
+                block_on(flow::organization_flow(root.clone(), day())).map(drop),
+                block_on(measures::organization_measures(root.clone(), day())).map(drop),
+                block_on(today::organization_today(root.clone(), day(), None, None)).map(drop),
+                block_on(today::organization_certainty(root.clone(), day())).map(drop),
+                block_on(hand::organization_add_document(
+                    root.clone(),
+                    "decision".into(),
+                    "Vendor".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_add_relation(
+                    root.clone(),
+                    SLUG.into(),
+                    "decided_by".into(),
+                    SLUG.into(),
+                    "seen".into(),
+                    None,
+                    "2026-11-20".into(),
+                    "It was so.".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_add_reading(
+                    root.clone(),
+                    SLUG.into(),
+                    "Cases".into(),
+                    "3".into(),
+                    "seen".into(),
+                    None,
+                    "2026-11-20".into(),
+                    None,
+                    "Three cases.".into(),
+                    day(),
+                ))
+                .map(drop),
+                block_on(hand::organization_set_target(
+                    root.clone(),
+                    SLUG.into(),
+                    "Cases".into(),
+                    "at_most".into(),
+                    "3".into(),
+                    some("2026-11-20"),
+                    "seen".into(),
+                    None,
+                    "At most three.".into(),
+                    day(),
+                ))
+                .map(drop),
+            ];
+            for (at, answer) in answers.into_iter().enumerate() {
+                assert_eq!(
+                    answer,
+                    Err(coded(BAD_TODAY, wrong)),
+                    "command {at} on {wrong:?}"
+                );
+            }
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), RULED_DOCUMENT);
+        assert!(!folder.path(READ_LOG_PATH).exists());
+        assert!(!folder.path("organization/decisions/vendor.md").exists());
+    }
+
     #[test]
     fn a_slug_outside_an_organization_folder_is_neither_ruled_nor_restored() {
         let folder = Folder::plant("outside");
@@ -558,7 +671,8 @@ mod tests {
         let changed = coded(FILE_CHANGED, format!("{SLUG}.md"));
         let edited_by_an_agent = RULED_DOCUMENT.replace("title: Threshold", "title: Limit");
 
-        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", "2026-11-25").unwrap();
+        let day = Day::parse("2026-11-25").unwrap();
+        let prepared = prepare_rule(&vault, SLUG, "threshold", "700", &day).unwrap();
         rewrite_keeping_its_time(
             &folder.path(&format!("{SLUG}.md")),
             edited_by_an_agent.as_bytes(),

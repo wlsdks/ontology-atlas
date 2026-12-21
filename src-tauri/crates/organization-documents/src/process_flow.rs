@@ -46,7 +46,7 @@ use crate::folder_reading::{DocumentReference, Reading};
 use crate::measures::{
     MeasureValue, MeasureVerdictKind, OrganizationMeasure, TargetBound, organization_measures,
 };
-use crate::shape::{Basis, CHANGES, DocumentType, PART_OF, THEN};
+use crate::shape::{Basis, CHANGES, Day, DocumentType, PART_OF, THEN};
 
 const DONE_BY: &str = "done_by";
 const USES: &str = "uses";
@@ -905,7 +905,7 @@ fn flow_measure(measure: &OrganizationMeasure) -> FlowMeasure {
 /// its measures are linear in its claims (the measures' own cost aside); each process then walks
 /// its steps and arrows once, linear in them, and finds what each arrow without a written claim
 /// skips with two searches of the written way: arrows times (steps plus arrows) per process.
-pub fn organization_flow(folder: &FolderRead, today: &str) -> OrganizationFlow {
+pub fn organization_flow(folder: &FolderRead, today: &Day) -> OrganizationFlow {
     let mut measures: HashMap<String, Vec<OrganizationMeasure>> =
         organization_measures(folder, today)
             .goals
@@ -1019,6 +1019,7 @@ mod tests {
     use super::*;
     use crate::folder_read::judge_folder;
     use crate::organization_document::OrganizationDocument;
+    use crate::shape::day;
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-12-10";
@@ -1105,7 +1106,7 @@ mod tests {
                     &[link("part_of", "first"), link("then", "shared")],
                 ),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         assert_eq!(process(&flow, "first").count.steps, 2);
         assert_eq!(process(&flow, "second").count.steps, 1);
@@ -1121,7 +1122,7 @@ mod tests {
                 work("b", &[link("part_of", "loop"), link("then", "c")]),
                 work("c", &[link("part_of", "loop"), link("then", "a")]),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         let drawn = process(&flow, "loop");
         assert_eq!(drawn.steps.len(), 3);
@@ -1160,7 +1161,7 @@ mod tests {
                     &[link("part_of", "claims"), link("then", "check")],
                 ),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         let drawn = process(&flow, "claims");
         let numbered: Vec<(&str, Option<usize>)> = drawn
@@ -1205,7 +1206,7 @@ mod tests {
             }
             works.push(work(&format!("step-{index}"), &claims));
         }
-        let flow = organization_flow(&folder(&works), TODAY);
+        let flow = organization_flow(&folder(&works), &day(TODAY));
         let drawn = process(&flow, "long");
         assert_eq!(drawn.count.steps, 500);
         let mut layers: Vec<usize> = drawn.steps.iter().map(|step| step.layer).collect();
@@ -1242,7 +1243,7 @@ mod tests {
                     ],
                 ),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         let drawn = process(&flow, "timed");
         let step = |name: &str| {
@@ -1288,7 +1289,7 @@ mod tests {
             answer: "organization/work/claims".into(),
             ..then
         });
-        let flow = organization_flow(&read, TODAY);
+        let flow = organization_flow(&read, &day(TODAY));
         let drawn = process(&flow, "claims");
         let slugs: Vec<&str> = drawn.steps.iter().map(|step| step.slug.as_str()).collect();
         assert_eq!(slugs, ["organization/work/check", "organization/work/pay"]);
@@ -1325,7 +1326,7 @@ mod tests {
                 ],
                 &[role("clerk"), role("checker")],
             ),
-            TODAY,
+            &day(TODAY),
         );
         let one = process(&flow, "one-doer");
         let listed = one
@@ -1363,7 +1364,7 @@ mod tests {
                 work("pack", &[link("part_of", "orders"), link("then", "ship")]),
                 work("ship", &[link("part_of", "orders")]),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         let drawn = process(&flow, "orders");
         let steps: Vec<(&str, usize, Option<usize>)> = drawn
@@ -1397,7 +1398,7 @@ mod tests {
                 work("a", &[link("part_of", "kept"), link("then", "gone")]),
                 work("b", &[link("part_of", "kept")]),
             ]),
-            TODAY,
+            &day(TODAY),
         );
         let drawn = process(&flow, "kept");
         assert_eq!(drawn.count.steps, 2);

@@ -8,7 +8,9 @@ may land, what each line of a deliverable under `deliverables/` rests on
 (`docs/specs/2026-12-04-organization-deliverables.md`), and the one write a person makes: ruling a
 claim out, and its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
-through the vault's own write path. The clock is never read here: `today` is passed in.
+through the vault's own write path. The clock is never read here: `today` is passed in as a
+`Day` (`src/shape.rs`), which only a calendar day written `YYYY-MM-DD` makes, so a day sent
+unpadded or with a time never reaches a comparison or a file.
 
 | File | Owns |
 |---|---|

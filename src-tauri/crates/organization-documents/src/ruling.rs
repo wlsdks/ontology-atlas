@@ -6,7 +6,7 @@
 use crate::folder_read::FolderRead;
 use crate::organization_document::{OrganizationDocument, RawClaim};
 use crate::overview::folder_signals;
-use crate::shape::{RULED_OUT, type_of_document_slug};
+use crate::shape::{Day, RULED_OUT, type_of_document_slug};
 
 /// Why a ruling was not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +63,7 @@ pub fn rule_out(
     slug: &str,
     says: &str,
     answer: &str,
-    today: &str,
+    today: &Day,
 ) -> Result<Ruled, RulingRefusal> {
     refuse_outside_organization(slug)?;
     let Some((at, read)) = folder
@@ -108,7 +108,7 @@ pub fn rule_out(
 pub fn rule_claims_out(
     text: &str,
     claim_indexes: &[usize],
-    date: &str,
+    date: &Day,
 ) -> Result<Ruled, RulingRefusal> {
     let document = read(text)?;
     let lines = RegionLines::of(&document);
@@ -149,7 +149,7 @@ pub fn rule_claims_out(
         &document,
         &edited,
         |index| claim_indexes.contains(&index),
-        Some(date),
+        Some(date.as_str()),
     )?;
     Ok(Ruled {
         text: edited,
@@ -331,6 +331,7 @@ impl<'a> RegionLines<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shape::day;
 
     const SLUG: &str = "organization/decisions/refund-threshold";
 
@@ -339,7 +340,7 @@ mod tests {
 
     #[test]
     fn ruling_a_claim_out_adds_one_line_and_restoring_gives_back_the_same_bytes() {
-        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
+        let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25")).unwrap();
         assert_eq!(ruled.claims, [0]);
         let expected = HAND_EDITED.replace(
             "    quote: \"above 300 needs approval\" # copied\r\n",
@@ -353,7 +354,7 @@ mod tests {
 
     #[test]
     fn ruling_the_last_claim_inserts_before_the_closing_fence() {
-        let ruled = rule_claims_out(HAND_EDITED, &[2], "2026-11-25").unwrap();
+        let ruled = rule_claims_out(HAND_EDITED, &[2], &day("2026-11-25")).unwrap();
         assert!(
             ruled
                 .text
@@ -369,8 +370,8 @@ mod tests {
 
     #[test]
     fn a_claim_already_ruled_out_or_a_relation_with_no_ruling_changes_nothing() {
-        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
-        let again = rule_claims_out(&ruled.text, &[0], "2026-11-26").unwrap();
+        let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25")).unwrap();
+        let again = rule_claims_out(&ruled.text, &[0], &day("2026-11-26")).unwrap();
         assert_eq!(
             (again.claims.as_slice(), again.text.as_str()),
             (&[][..], ruled.text.as_str())
@@ -384,8 +385,8 @@ mod tests {
 
     #[test]
     fn undo_restores_only_the_claims_its_ruling_named_and_only_on_its_date() {
-        let day_one = rule_claims_out(HAND_EDITED, &[0], "2026-11-21").unwrap();
-        let day_five = rule_claims_out(&day_one.text, &[0, 1], "2026-11-25").unwrap();
+        let day_one = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-21")).unwrap();
+        let day_five = rule_claims_out(&day_one.text, &[0, 1], &day("2026-11-25")).unwrap();
         assert_eq!(day_five.claims, [1]);
         let undone =
             restore_ruled_out(SLUG, &day_five.text, &day_five.claims, "2026-11-25").unwrap();
@@ -399,14 +400,14 @@ mod tests {
     fn an_inline_claim_is_refused_rather_than_rewritten() {
         let inline = "---\ntype: decision\ntitle: T\nsummary: S\nclaims:\n  - {says: threshold, value: 1, basis: seen, when: 2026-11-20, source: sources/a.md, quote: x}\n---\n";
         assert_eq!(
-            rule_claims_out(inline, &[0], "2026-11-25"),
+            rule_claims_out(inline, &[0], &day("2026-11-25")),
             Err(RulingRefusal::InlineClaim(0))
         );
     }
 
     #[test]
     fn a_slug_outside_an_organization_folder_is_neither_ruled_nor_restored() {
-        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25")
+        let ruled = rule_claims_out(HAND_EDITED, &[0], &day("2026-11-25"))
             .unwrap()
             .text;
         for slug in [
@@ -421,7 +422,7 @@ mod tests {
             );
             let folder = FolderRead::default();
             assert_eq!(
-                rule_out(&folder, slug, "threshold", "700", "2026-11-25"),
+                rule_out(&folder, slug, "threshold", "700", &day("2026-11-25")),
                 Err(refusal)
             );
         }
@@ -456,10 +457,17 @@ mod tests {
             Vec::new(),
             std::collections::BTreeSet::new(),
         );
-        let ruled = rule_out(&folder, slug, "fact:Monthly claims", "3,500", "2026-11-25").unwrap();
+        let ruled = rule_out(
+            &folder,
+            slug,
+            "fact:Monthly claims",
+            "3,500",
+            &day("2026-11-25"),
+        )
+        .unwrap();
         assert_eq!(ruled.claims, [0]);
         assert!(matches!(
-            rule_out(&folder, slug, "fact", "3,500", "2026-11-25"),
+            rule_out(&folder, slug, "fact", "3,500", &day("2026-11-25")),
             Err(RulingRefusal::NotStanding { .. })
         ));
     }
@@ -514,7 +522,7 @@ mod tests {
             slug,
             "decided_by",
             "organization/roles/a",
-            "2026-11-25",
+            &day("2026-11-25"),
         );
         assert_eq!(on_relation.unwrap().claims, [1]);
         let on_fact = rule_out(
@@ -522,7 +530,7 @@ mod tests {
             slug,
             "fact:decided_by",
             "organization/roles/a",
-            "2026-11-25",
+            &day("2026-11-25"),
         );
         assert_eq!(on_fact.unwrap().claims, [3]);
     }

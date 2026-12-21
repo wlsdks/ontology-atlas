@@ -8,9 +8,13 @@
 //! doer stays in the not known row, and one of its steps no `then` touches, so its order is not
 //! stated.
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{
     Basis, FolderRead, OrganizationFlow, ProcessFlow, organization_flow, organization_graph,
     read_folder,
@@ -27,7 +31,7 @@ fn fixture_folder() -> FolderRead {
 }
 
 fn flow() -> OrganizationFlow {
-    organization_flow(&fixture_folder(), TODAY)
+    organization_flow(&fixture_folder(), &day(TODAY))
 }
 
 fn work(name: &str) -> String {
@@ -63,7 +67,7 @@ fn the_fixture_folders_flow_is_the_golden_file() {
 
 #[test]
 fn the_fixture_folders_map_draws_every_order_word_as_a_line() {
-    let graph = organization_graph(&fixture_folder(), TODAY);
+    let graph = organization_graph(&fixture_folder(), &day(TODAY));
     let golden: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/organization-flow-map.json")).unwrap();
     assert_eq!(serde_json::to_value(&graph).unwrap(), golden);

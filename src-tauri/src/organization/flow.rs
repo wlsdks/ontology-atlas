@@ -3,8 +3,7 @@
 
 use organization_documents::{OrganizationFlow, read_folder};
 
-use super::measures::checked_today;
-use super::open;
+use super::{day_of, open};
 use crate::open_vault::pool::{Pool, run_on};
 
 /// The flows of the granted folder at `root_path` on `today` (`YYYY-MM-DD`). A document that cannot
@@ -15,7 +14,7 @@ pub(crate) async fn organization_flow(
     root_path: String,
     today: String,
 ) -> Result<OrganizationFlow, String> {
-    checked_today(&today)?;
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_flow(

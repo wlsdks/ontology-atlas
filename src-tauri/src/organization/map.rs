@@ -8,7 +8,7 @@ use organization_documents::organization_map::{
 };
 use organization_documents::{Ways, organization_graph, read_folder, ways_between};
 
-use super::open;
+use super::{day_of, open};
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 
@@ -25,6 +25,7 @@ pub(crate) async fn organization_map(
     today: String,
     held: Vec<HeldPosition>,
 ) -> Result<OrganizationMap, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     run_on(Pool::Read, move || {
         Ok(place(
@@ -45,6 +46,7 @@ pub(crate) async fn organization_map_ways(
     from: String,
     to: String,
 ) -> Result<Ways, String> {
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     run_on(Pool::Read, move || {
         Ok(ways_between(

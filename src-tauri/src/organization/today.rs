@@ -4,8 +4,7 @@
 
 use organization_documents::{OrganizationCertainty, OrganizationToday, is_date, read_folder};
 
-use super::measures::checked_today;
-use super::open;
+use super::{day_of, open};
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 
@@ -32,7 +31,7 @@ pub(crate) async fn organization_today(
     since: Option<String>,
     seat: Option<String>,
 ) -> Result<OrganizationToday, String> {
-    checked_today(&today)?;
+    let today = day_of(&today)?;
     checked_since(since.as_deref())?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
@@ -53,7 +52,7 @@ pub(crate) async fn organization_certainty(
     root_path: String,
     today: String,
 ) -> Result<OrganizationCertainty, String> {
-    checked_today(&today)?;
+    let today = day_of(&today)?;
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_certainty(

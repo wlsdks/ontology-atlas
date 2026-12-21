@@ -7,19 +7,26 @@
     reason = "the helpers plant, apply and read the files of a temporary copy of the fixture folder"
 )]
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{
-    AnswerKind, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal, HandWrite,
-    MeasureVerdictKind, MeasureWord, OrganizationDocument, READ_LOG_PATH, RELATIONS,
+    AnswerKind, Day, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal,
+    HandWrite, MeasureVerdictKind, MeasureWord, OrganizationDocument, READ_LOG_PATH, RELATIONS,
     ReadingRequest, RelationRequest, SourceText, TargetBound, TargetRequest, judge_folder,
     new_document, new_reading, new_relation, new_target, organization_measures, overview,
     read_folder, read_log_sources, relation, relation_choices, undo_hand_write,
 };
 
 const TODAY: &str = "2026-12-05";
+/// The day a request below is made on, built once so a request can hold it for good.
+static REQUEST_DAY: LazyLock<Day> = LazyLock::new(|| day(TODAY));
 const VENDOR: &str = "organization/decisions/vendor-choice";
 const LEAD: &str = "organization/roles/claims-team-lead";
 const GOAL: &str = "organization/goals/faster-refunds";
@@ -116,7 +123,7 @@ fn said(from: &'static str, says: &'static str, to: &'static str) -> RelationReq
         by: Some(LEAD),
         when: "2026-12-04",
         sentence: SENTENCE,
-        today: TODAY,
+        today: &REQUEST_DAY,
     }
 }
 
@@ -135,20 +142,27 @@ fn codes_of(folder: &FolderRead, slug: &str) -> Vec<String> {
 fn a_new_document_passes_the_shape_named_by_its_title_or_by_the_date_when_it_has_no_word() {
     let folder = Folder::copy();
     let read = folder.read();
-    let made = new_document(&read, "role", "Payments Officer", TODAY, folder.taken()).unwrap();
+    let made = new_document(
+        &read,
+        "role",
+        "Payments Officer",
+        &day(TODAY),
+        folder.taken(),
+    )
+    .unwrap();
     assert_eq!(made.slug, "organization/roles/payments-officer");
     folder.apply(&made.write);
     let korean = "\u{ACB0}\u{C81C} \u{B2F4}\u{B2F9}";
-    let named = new_document(&folder.read(), "role", korean, TODAY, folder.taken()).unwrap();
+    let named = new_document(&folder.read(), "role", korean, &day(TODAY), folder.taken()).unwrap();
     assert_eq!(
         named.slug,
         "organization/roles/\u{ACB0}\u{C81C}-\u{B2F4}\u{B2F9}"
     );
     folder.apply(&named.write);
-    let dated = new_document(&folder.read(), "role", "?!", TODAY, folder.taken()).unwrap();
+    let dated = new_document(&folder.read(), "role", "?!", &day(TODAY), folder.taken()).unwrap();
     assert_eq!(dated.slug, "organization/roles/role-2026-12-05");
     folder.apply(&dated.write);
-    let again = new_document(&folder.read(), "role", "...", TODAY, folder.taken());
+    let again = new_document(&folder.read(), "role", "...", &day(TODAY), folder.taken());
     assert_eq!(again.unwrap().slug, "organization/roles/role-2026-12-05-2");
 
     let after = folder.read();
@@ -175,7 +189,7 @@ fn a_new_document_passes_the_shape_named_by_its_title_or_by_the_date_when_it_has
             by: Some(named.slug.as_str()),
             when: "2026-12-04",
             sentence: SENTENCE,
-            today: TODAY,
+            today: &day(TODAY),
         };
         let drawn = new_relation(
             &folder.read(),
@@ -202,11 +216,17 @@ fn a_title_a_document_of_the_same_type_carries_is_refused_with_its_slug() {
         &read,
         "role",
         "  claims TEAM\u{200B} lead ",
-        TODAY,
+        &day(TODAY),
         folder.taken(),
     );
     assert_eq!(refused, Err(HandRefusal::TitleTaken(LEAD.into())));
-    let as_a_unit = new_document(&read, "unit", "Claims team lead", TODAY, folder.taken());
+    let as_a_unit = new_document(
+        &read,
+        "unit",
+        "Claims team lead",
+        &day(TODAY),
+        folder.taken(),
+    );
     assert_eq!(
         as_a_unit.unwrap().slug,
         "organization/units/claims-team-lead"
@@ -216,11 +236,11 @@ fn a_title_a_document_of_the_same_type_carries_is_refused_with_its_slug() {
         (" \u{200B} ", "title"),
         (&*"x".repeat(121), "title"),
     ] {
-        let refused = new_document(&read, "role", title, TODAY, folder.taken()).unwrap_err();
+        let refused = new_document(&read, "role", title, &day(TODAY), folder.taken()).unwrap_err();
         assert_eq!(refused.code(), code, "{title:?}");
     }
-    assert!(new_document(&read, "role", &"x".repeat(120), TODAY, folder.taken()).is_ok());
-    let refused = new_document(&read, "person", "Dana", TODAY, folder.taken()).unwrap_err();
+    assert!(new_document(&read, "role", &"x".repeat(120), &day(TODAY), folder.taken()).is_ok());
+    let refused = new_document(&read, "person", "Dana", &day(TODAY), folder.taken()).unwrap_err();
     assert_eq!(refused.code(), "type");
 }
 
@@ -380,7 +400,11 @@ fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
         before.document(LEAD).unwrap().judgement.claims.len() + 1
     );
     assert!(after.logged_sources.contains(&made.note));
-    assert!(!overview(&after, TODAY).sources_unread.contains(&made.note));
+    assert!(
+        !overview(&after, &day(TODAY))
+            .sources_unread
+            .contains(&made.note)
+    );
 }
 
 #[test]
@@ -452,7 +476,7 @@ fn a_document_made_by_hand_takes_a_relation_made_by_hand() {
         &folder.read(),
         "system",
         "Payment gateway",
-        TODAY,
+        &day(TODAY),
         folder.taken(),
     )
     .unwrap();
@@ -787,7 +811,7 @@ fn undo_of_a_new_document_is_refused_while_another_document_links_to_it() {
         &folder.read(),
         "role",
         "Payments officer",
-        TODAY,
+        &day(TODAY),
         folder.taken(),
     )
     .unwrap();
@@ -832,7 +856,7 @@ fn a_receipt_naming_a_file_no_hand_write_makes_is_refused() {
         &folder.read(),
         "goal",
         "Fewer chargebacks",
-        TODAY,
+        &day(TODAY),
         folder.taken(),
     )
     .unwrap();
@@ -848,6 +872,7 @@ fn a_receipt_naming_a_file_no_hand_write_makes_is_refused() {
 
 const DECISIONS_GOAL: &str = "organization/goals/faster-decisions";
 const MEASURES_TODAY: &str = "2026-12-20";
+static MEASURES_DAY: LazyLock<Day> = LazyLock::new(|| day(MEASURES_TODAY));
 const READING_SENTENCE: &str = "The export showed 9.5 days on average last week.";
 
 /// A value of 9.5 for the measures fixture's "days to decide a claim", seen on 2026-12-18.
@@ -861,7 +886,7 @@ fn seen_reading() -> ReadingRequest<'static> {
         when: "2026-12-18",
         sample: None,
         sentence: READING_SENTENCE,
-        today: MEASURES_TODAY,
+        today: &MEASURES_DAY,
     }
 }
 
@@ -872,7 +897,7 @@ fn measure_of(
     name: &str,
     today: &str,
 ) -> Option<organization_documents::OrganizationMeasure> {
-    organization_measures(folder, today)
+    organization_measures(folder, &day(today))
         .goals
         .into_iter()
         .find(|measured| measured.slug == goal)?
@@ -1007,7 +1032,7 @@ fn a_said_reading_under_a_new_name_makes_a_measure_with_one_reading_and_no_targe
         when: "2026-12-04",
         sample: None,
         sentence: "It was nine days to pay last week, she said.",
-        today: TODAY,
+        today: &day(TODAY),
     };
     let made = new_reading(&folder.read(), None, &request, folder.taken()).unwrap();
     folder.apply(&made.write);
@@ -1237,7 +1262,7 @@ fn a_goal_that_already_holds_a_bad_reading_takes_a_good_one() {
         when: "2026-12-04",
         sample: None,
         sentence: READING_SENTENCE,
-        today: TODAY,
+        today: &day(TODAY),
     };
     let made = new_reading(&read, None, &request, folder.taken());
     assert!(made.is_ok(), "{:?}", made.err());
@@ -1269,7 +1294,7 @@ fn seen_target() -> TargetRequest<'static> {
         basis: "seen",
         by: None,
         sentence: TARGET_SENTENCE,
-        today: MEASURES_TODAY,
+        today: &MEASURES_DAY,
     }
 }
 

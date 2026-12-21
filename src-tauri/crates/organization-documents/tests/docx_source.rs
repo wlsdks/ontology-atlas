@@ -6,10 +6,14 @@
     reason = "this test plants the files of a temporary folder, which the reader then walks"
 )]
 
+#[path = "support/day.rs"]
+mod day;
+
 use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
+use day::day;
 use organization_documents::{overview, read_folder};
 
 /// A ZIP of stored entries, built as `raw-source-text`'s own tests build theirs
@@ -88,7 +92,7 @@ fn a_quote_inside_a_docx_passes_and_one_that_is_not_there_is_refused() {
         decision("missing", "approved by the claims lead").as_bytes(),
     );
     let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
-    let answer = overview(&read, "2026-11-25");
+    let answer = overview(&read, &day("2026-11-25"));
     let problems: Vec<(&str, &str)> = answer
         .problems
         .iter()
@@ -121,7 +125,7 @@ fn a_quote_past_where_reading_stopped_says_the_document_was_cut_short() {
         decision("after", "approved by the finance lead").as_bytes(),
     );
     let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
-    let answer = overview(&read, "2026-11-25");
+    let answer = overview(&read, &day("2026-11-25"));
     let details: Vec<(&str, &str)> = answer
         .problems
         .iter()
@@ -163,7 +167,7 @@ fn a_workbook_quote_matches_whether_or_not_it_keeps_an_empty_cells_place() {
         );
     }
     let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
-    let answer = overview(&read, "2026-11-25");
+    let answer = overview(&read, &day("2026-11-25"));
     let problems: Vec<(&str, &str)> = answer
         .problems
         .iter()
