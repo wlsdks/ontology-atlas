@@ -5,8 +5,11 @@
 //! `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
-use rustix::process::{Pid, WaitId, WaitIdOptions};
+use rustix::process::Pid;
+#[cfg(target_os = "macos")]
+use rustix::process::{WaitId, WaitIdOptions};
 use std::io;
+#[cfg(target_os = "macos")]
 use std::process::Child;
 
 pub(crate) use rustix::process::Signal;
@@ -19,6 +22,7 @@ pub(super) fn pid(raw: u32) -> io::Result<Pid> {
 }
 
 /// How a child ended.
+#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Exit {
     /// It returned this code.
@@ -31,6 +35,7 @@ pub(crate) enum Exit {
 /// `Child::wait` the exited child keeps its number, and the group it leads keeps that number
 /// too, so a signal to its group after this reaches no process that took the number since;
 /// `Child::try_wait` would collect it and let the number go.
+#[cfg(target_os = "macos")]
 pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
     let status = rustix::process::waitid(
         WaitId::Pid(pid(child.id())?),
@@ -46,6 +51,7 @@ pub(crate) fn signal_group(group: u32, signal: Signal) -> io::Result<()> {
 
 /// Signal 0: whether `pid` exists and may be signalled. `EPERM` means it exists but belongs
 /// to someone else.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn probe_process(raw: u32) -> io::Result<()> {
     rustix::process::test_kill_process(pid(raw)?).map_err(io::Error::from)
 }
@@ -82,6 +88,7 @@ mod tests {
         assert!(process_is_signallable(std::process::id()));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn an_exit_read_without_collecting_leaves_the_child_and_its_number_held() {
         let mut child = std::process::Command::new("/bin/sh")
