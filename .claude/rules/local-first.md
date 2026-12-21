@@ -11,14 +11,14 @@
    map and editing; the website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
-   - what it can rebuild or ask again: folder records, grants, each
-     folder's last map place, preferences, its index;
+   - what it can rebuild or ask again: folder records, grants,
+     preferences, the app's index;
+   - each folder's last map place, lost without harm;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
    - a line per live hosted agent session (repository, worktree, tool, start
-     time), gone when it ends, is dismissed, or its place is ungranted or
-     unlisted;
+     time) until it ends, is dismissed, or its place is ungranted or unlisted;
    - a fix's worktree and `atlas/fix-*` branch until Discard or Remove;
    - what `surface-exceptions.md` names.
 4. **Single-person first.** One person's folder before any team.
@@ -30,15 +30,14 @@
   lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and can
   be turned off; a new unasked transfer needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
-  logs each transfer locally.
+  and logs each transfer locally.
 - ACP, external MCP and hosted agents talk to their own provider; never claim
-  `.ontology-atlas/llm-audit.jsonl` covers it.
-- Never send vault data anywhere without the user's knowledge.
+  `.ontology-atlas/llm-audit.jsonl` covers that traffic.
+- Never send vault data anywhere unknown to the user.
 
 ## While writing code
 
-- Can it work from vault files alone? If it seems to need a backend, make it
-  Markdown on disk.
+- Use vault files alone: what seems to need a backend is Markdown on disk.
 - File access goes in Rust (`src-tauri/src/open_vault/`); only
   `src/shared/lib/open-vault/` calls it, and the page reads no note.
 - Frontmatter is the schema; no second canonical store. IndexedDB holds only

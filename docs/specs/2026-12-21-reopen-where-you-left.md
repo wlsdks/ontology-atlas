@@ -168,12 +168,12 @@ lens or mode are a different picture.
   a restored value gets the same quiet drop. A camera showing nothing is rescued to the fit.
 - **Write rule.** The page sends the record to Rust 150 ms after the last input of a gesture
   (pointer up sends at once), with the camera's target, where it is heading, not where it is drawn;
-  and at once on every change of a place key. `pagehide` and `visibilitychange` to hidden send at
+  and 150 ms after the last change of a place key, so a held arrow key is one write. `pagehide` and `visibilitychange` to hidden send at
   once too. Rust writes `last-places.json` in the app's data folder beside the grants, through the
   blocking pool with a temporary file and rename, so `Exit`'s drain finishes a write in flight.
   Only a quit inside those 150 ms loses the last move.
-- **Store.** Keyed by the folder's absolute path, the folder record's identity, as the grants file
-  is. The build adds one clause to `.claude/rules/local-first.md` ("While writing code"): the map's
+- **Store.** Keyed by a SHA-256 hash of the folder's canonical absolute path, the folder record's
+  identity, so the file names no path. The build adds one clause to `.claude/rules/local-first.md` ("While writing code"): the map's
   last place per folder lives in the app's data folder beside the grants, written by Rust, because
   web storage may not reach disk before Cmd+Q. It remains something Atlas can lose without loss.
 - **Fit** clears the current view's stored camera. No setting in this slice (Later 6).
@@ -322,3 +322,6 @@ Later 2 and reverses this choice by adding the destination to the same record.
   named seams; the record moves from localStorage to a Rust-written file beside the grants with a
   150 ms target write, because Cmd+Q runs no page code and WKWebView's localStorage has no
   documented flush bound; criterion 8 quits within one second of the last move.
+- 2026-12-21: review fixes. Records are keyed by a hash of the path, not the path; a change of place
+  key is sent 150 ms after its last change, like a gesture; only the listed place keys are stored or
+  applied; a switch drops the last folder's concept keys before the next folder's place applies.
