@@ -83,12 +83,12 @@ doctest = false
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
 # Test folders the operating system names and removes when a test ends; already in the graph.
 tempfile = "3"
-tauri = { version = "2.11.6", features = ["test"] }
+tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
 # The pause points a test parks a racing edit at (`read_snapshot_pausing`); never in a release build.
@@ -104,12 +104,12 @@ folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [dependencies]
-# 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
-# (GHSA-w28w-mhc8-qvjv).
+# 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
+# read queued channel payloads (GHSA-w28w-mhc8-qvjv).
 # `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas
 # `backgroundColor` (`tauri.conf.json`) shows until the first paint, and `fullScreenEnabled` on.
 # Downloads are Developer ID builds (`docs/DESKTOP-MACOS.md`), not App Store ones.
-tauri = { version = "2.11.6", features = ["macos-private-api", "tray-icon"] }
+tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 uuid = { version = "1", features = ["v4"] }
@@ -143,7 +143,7 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-
 # under curl; it is hyper-util code already compiled, not a crate. No new crate enters the graph.
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
 rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
-tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 # A deb or rpm update is saved for the person to install (`update_install.rs`), verified first with the
 # updater's own verifier and decoding: the copies tauri-plugin-updater links. No new crate.
 minisign-verify = "0.2.5"
@@ -151,18 +151,18 @@ base64 = "0.22"
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"
-tauri-plugin-process = "2.3.1"
+tauri-plugin-process = "2.4.0"
 # A packaged `.app` has nowhere to print. Every `println!` in this crate is inside `#[cfg(test)]`,
 # so an installed build previously explained nothing after the fact — an owner reporting "the agent
 # stopped" left no evidence behind at all. This writes a rotating file into the OS log directory,
 # outside the vault, and mirrors to stderr under `tauri dev`. Vault content and secrets are never
 # logged; the LLM transfer ledger stays in `llm_audit.rs`, which this does not replace.
-tauri-plugin-log = "2.9.0"
+tauri-plugin-log = "2.10.2"
 # Restores the window the owner left, which a workbench owes them. The plugin restores size in
 # *physical* pixels with no monitor check of its own, so `sanitize_window_geometry` clamps every
 # launch — restored or not — and the plugin is not registered at all under the verification harness,
 # which must not inherit or write the owner's geometry.
-tauri-plugin-window-state = "2.4.1"
+tauri-plugin-window-state = "2.5.1"
 # log is a transitive dep already pulled by tauri (0.4, single version in Cargo.lock) — declaring it
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
@@ -265,19 +265,19 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 # a second launch a routine event, not an exotic one. Desktop-only by construction: the plugin does
 # not exist for mobile targets.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
-tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
+tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
 # Registers `ontology-atlas://` with the OS so a vendor page's "Add to Atlas" button can reach the
 # installed app. Official Tauri plugin, MIT OR Apache-2.0, same workspace and release train as the
 # updater, process, log, window-state and single-instance plugins already here — no new publisher.
 # `src-tauri/src/app_shell/deep_link.rs` answers exactly one grammar and drops everything else; the payload is
 # read by the same strict parser the web `?install=` address already feeds.
-tauri-plugin-deep-link = "2.4.10"
+tauri-plugin-deep-link = "2.6.3"
 # Tells the person an agent needs them while the window is in the background (`agent_attention.rs`).
 # Official Tauri plugin, MIT OR Apache-2.0, the publisher of the plugins above. Used from Rust only,
-# registered without its page script: the webview gets no `notification:` grant. 2.4 is the last release
-# on tauri 2.11; its desktop path is notify-rust (MIT OR Apache-2.0) over mac-notification-sys and
-# tauri-winrt-notification (both MIT OR Apache-2.0); zbus is already in the graph for Linux.
-tauri-plugin-notification = "2.4.0"
+# registered without its page script: the webview gets no `notification:` grant. Its desktop path
+# is notify-rust (MIT OR Apache-2.0) over mac-notification-sys and tauri-winrt-notification (both
+# MIT OR Apache-2.0); on Linux notify-rust 4.19 speaks D-Bus through zbus 6.
+tauri-plugin-notification = "2.8.1"
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
@@ -317,9 +317,8 @@ keyring = { version = "3", features = ["async-secret-service", "async-io", "cryp
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside
 # a granted vault. The plugin is not registered, so the WebView gets none of its commands and
 # no capability names it. macOS keeps `open -R` / `open -a Finder` and does not link it.
-# Pinned below 2.6, which requires tauri 2.12; a tauri upgrade can lift the pin.
 [target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
-tauri-plugin-opener = "~2.5.5"
+tauri-plugin-opener = "2.7.3"
 
 # Cargo's release defaults leave 16 codegen units, no cross-crate inlining, and full debug symbols.
 # Measured on this app: these three take the Rust half of the binary from 13.4 MB to 8.3 MB under fat

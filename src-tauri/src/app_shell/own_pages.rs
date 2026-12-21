@@ -2,7 +2,7 @@
 //! system browser (`open_external_url`), and the updater and the agent programs' sign-in pages never
 //! use this window.
 //!
-//! The limit: this rule sees only an address Rust can parse. `tauri-runtime-wry` 2.11.4 lets one it
+//! The limit: this rule sees only an address Rust can parse. `tauri-runtime-wry` 2.14.0 lets one it
 //! cannot parse through without asking.
 
 use tauri::plugin::{Builder, TauriPlugin};

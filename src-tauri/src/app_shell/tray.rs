@@ -72,8 +72,7 @@ pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
     let menu = tauri::menu::Menu::with_items(app, &[&open, &separator, &quit])?;
 
     TrayIconBuilder::with_id(NATIVE_TRAY_ID)
-        .icon(tauri::include_image!("icons/tray-template.png"))
-        .icon_as_template(true)
+        .icon_templated(tauri::include_image!("icons/tray-template.png"))
         .tooltip("Ontology Atlas")
         .menu(&menu)
         .show_menu_on_left_click(true)
