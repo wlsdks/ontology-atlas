@@ -46,6 +46,8 @@ pub enum BindingsRead {
     /// The file is behind a link or a folder that is not the vault's own.
     UnsafePath,
     Malformed,
+    /// A larger `contractVersion`: written by a newer Atlas, and replaced by no write here.
+    Newer,
     Ok(Vec<StoredBinding>),
 }
 
@@ -67,6 +69,7 @@ impl BindingsRead {
             Self::Missing => "missing",
             Self::UnsafePath => "unsafe_path",
             Self::Malformed => "malformed",
+            Self::Newer => "newer",
             Self::Ok(_) => "ok",
         }
     }
@@ -148,16 +151,8 @@ pub(crate) fn read_source_state_text(vault: &Path) -> SourceStateText {
     }
 }
 
-/// Which build's format the file holds; a newer one's is replaced by no write of this build.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Format {
-    ThisBuilds,
-    Newer,
-}
-
 struct Snapshot {
     read: BindingsRead,
-    format: Format,
     /// What a write made from this read replaces.
     replaces: Replaces,
 }
@@ -169,14 +164,12 @@ fn snapshot(vault: &Path) -> Snapshot {
         Err(SidecarError::Unsafe(_)) => {
             return Snapshot {
                 read: BindingsRead::UnsafePath,
-                format: Format::ThisBuilds,
                 replaces: Replaces::Unreadable,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: BindingsRead::Malformed,
-                format: Format::ThisBuilds,
                 replaces: Replaces::Unreadable,
             };
         }
@@ -184,18 +177,16 @@ fn snapshot(vault: &Path) -> Snapshot {
     let Some(stored) = stored else {
         return Snapshot {
             read: BindingsRead::Missing,
-            format: Format::ThisBuilds,
             replaces: Replaces::NoFile,
         };
     };
-    let (read, format) = match parse_state(&stored.text) {
-        Parsed::Current(bindings) => (BindingsRead::Ok(bindings), Format::ThisBuilds),
-        Parsed::Newer => (BindingsRead::Malformed, Format::Newer),
-        Parsed::Malformed => (BindingsRead::Malformed, Format::ThisBuilds),
+    let read = match parse_state(&stored.text) {
+        Parsed::Current(bindings) => BindingsRead::Ok(bindings),
+        Parsed::Newer => BindingsRead::Newer,
+        Parsed::Malformed => BindingsRead::Malformed,
     };
     Snapshot {
         read,
-        format,
         replaces: Replaces::Read(stored.revision),
     }
 }
@@ -238,6 +229,8 @@ struct State<'a> {
 pub enum BindingWriteFailure {
     UnsafePath,
     Malformed,
+    /// The file was written by a newer Atlas; `repair` does not replace it either.
+    Newer,
     Persistence,
 }
 
@@ -272,11 +265,9 @@ pub fn write_source_binding(
     repair: bool,
 ) -> Result<(), BindingWriteFailure> {
     let current = snapshot(vault);
-    if current.format == Format::Newer {
-        return Err(BindingWriteFailure::Malformed);
-    }
     let kept: Vec<&StoredBinding> = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
+        BindingsRead::Newer => return Err(BindingWriteFailure::Newer),
         BindingsRead::Malformed if !repair => return Err(BindingWriteFailure::Malformed),
         BindingsRead::Ok(bindings) => bindings
             .iter()
@@ -307,6 +298,7 @@ pub fn remove_source_bindings(
     let bindings = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
         BindingsRead::Malformed => return Err(BindingWriteFailure::Malformed),
+        BindingsRead::Newer => return Err(BindingWriteFailure::Newer),
         BindingsRead::Missing => return Ok(Removal::NotBound),
         BindingsRead::Ok(bindings) => bindings,
     };
@@ -429,18 +421,18 @@ mod tests {
         std::fs::write(&path, NEWER_SOURCES).expect("a newer build's bindings");
         assert!(matches!(
             read_source_bindings(vault.path()),
-            BindingsRead::Malformed
+            BindingsRead::Newer
         ));
         for repair in [false, true] {
             assert_eq!(
                 write_source_binding(vault.path(), &binding("a"), repair),
-                Err(BindingWriteFailure::Malformed),
+                Err(BindingWriteFailure::Newer),
                 "repair: {repair}"
             );
         }
         assert_eq!(
             remove_source_bindings(vault.path(), "atlas"),
-            Err(BindingWriteFailure::Malformed)
+            Err(BindingWriteFailure::Newer)
         );
         assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SOURCES);
     }
