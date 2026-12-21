@@ -93,6 +93,31 @@ fn a_ring_ten_thousand_long_blocks_the_order_and_is_no_cycle_within_the_depth() 
     assert_eq!(components["largestSize"], CHAIN);
 }
 
+/// The cycle search recurses once per step, so its depth is capped here and not only by the tool
+/// layer: asked for ten thousand hops around a ring that long, it searched ten thousand deep.
+#[test]
+fn a_cycle_search_asked_past_twenty_hops_searches_twenty() {
+    let graph = vault(CHAIN, |number| vec![(number + 1) % CHAIN]);
+    let hops = |operation: &str, max_hops: usize| QueryRequest {
+        max_hops: Some(max_hops),
+        search_budget: Some(ontology_graph::SEARCH_BUDGET_MAX),
+        ..request(operation)
+    };
+    let far = answer(&graph, &hops("cycles", CHAIN));
+    assert_eq!(far, answer(&graph, &hops("cycles", 20)));
+    assert_eq!(far["maxDepth"], 20);
+    assert_eq!(far["totalCycles"], 0);
+    assert_eq!(
+        answer(&graph, &hops("health", CHAIN)),
+        answer(&graph, &hops("health", 20))
+    );
+
+    // Under the cap nothing changes: a ring of twenty is found at twenty hops, not at nineteen.
+    let twenty = vault(20, |number| vec![(number + 1) % 20]);
+    assert_eq!(answer(&twenty, &hops("cycles", 20))["totalCycles"], 1);
+    assert_eq!(answer(&twenty, &hops("cycles", 19))["totalCycles"], 0);
+}
+
 #[test]
 fn a_small_ring_is_found_once_from_its_lowest_node() {
     let graph = vault(3, |number| vec![(number + 1) % 3]);

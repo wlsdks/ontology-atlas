@@ -188,11 +188,11 @@ fn anchor_line(anchor: &str) -> f64 {
 }
 
 fn by_score(a: f64, b: f64) -> Ordering {
-    b.partial_cmp(&a).unwrap_or(Ordering::Equal)
+    b.total_cmp(&a)
 }
 
 fn by_line(a: f64, b: f64) -> Ordering {
-    a.partial_cmp(&b).unwrap_or(Ordering::Equal)
+    a.total_cmp(&b)
 }
 
 /// BM25's inverse document frequency of each term's first `length` UTF-16 units among the

@@ -362,12 +362,28 @@ struct Work<'a> {
     racy_sha: Option<Vec<u8>>,
 }
 
+/// A row whose file is gone, unlisted or past the size cap, and the path it was read under: a
+/// writer that held no lock during the pass looks the row up again by that path.
+struct Removed {
+    id: i64,
+    path: String,
+}
+
+impl Removed {
+    fn of(row: Row, path: &str) -> Self {
+        Self {
+            id: row.id,
+            path: path.to_string(),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Plan<'a> {
     listed: usize,
     unchanged: usize,
     work: Vec<Work<'a>>,
-    removed: Vec<i64>,
+    removed: Vec<Removed>,
     stats: usize,
     oversized: Vec<&'a str>,
 }
@@ -378,7 +394,7 @@ impl<'a> Plan<'a> {
     fn file(&mut self, path: &'a str, stamp: Stamp, row: Option<Row>) {
         if u64::try_from(stamp.size).unwrap_or(u64::MAX) > VAULT_NOTE_MAX_BYTES {
             self.oversized.push(path);
-            self.removed.extend(row.map(|row| row.id));
+            self.removed.extend(row.map(|row| Removed::of(row, path)));
             return;
         }
         self.listed += 1;
@@ -439,10 +455,13 @@ fn stamp_pass<'a, F: Listed>(conn: &Connection, root: &Path, files: &'a [F]) -> 
         let row = rows.remove(path);
         match stamp {
             Some(stamp) => plan.file(path, stamp, row),
-            None => plan.removed.extend(row.map(|row| row.id)),
+            None => plan.removed.extend(row.map(|row| Removed::of(row, path))),
         }
     }
-    plan.removed.extend(rows.into_values().map(|row| row.id));
+    plan.removed.extend(
+        rows.into_iter()
+            .map(|(path, row)| Removed { id: row.id, path }),
+    );
     Ok(plan)
 }
 
@@ -488,10 +507,13 @@ fn changed_pass<'a>(conn: &Connection, root: &Path, paths: &'a [String]) -> Resu
             })?;
         match stamp {
             Some(stamp) => {
-                created += usize::from(row.is_none());
+                // A new note past the size cap is not listed and gets no row, so it adds none.
+                let is_new = row.is_none();
+                let listed_before = plan.listed;
                 plan.file(path, stamp, row);
+                created += usize::from(is_new && plan.listed > listed_before);
             }
-            None => plan.removed.extend(row.map(|row| row.id)),
+            None => plan.removed.extend(row.map(|row| Removed::of(row, path))),
         }
     }
     let listed_here = plan.listed;
@@ -583,15 +605,15 @@ fn stat_counted(root: &Path, files: &[&str]) -> (Vec<Option<Stamp>>, usize) {
     })
 }
 
-fn remove_rows(conn: &mut Connection, ids: &[i64]) -> Result<()> {
-    if ids.is_empty() {
+fn remove_rows(conn: &mut Connection, removed: &[Removed]) -> Result<()> {
+    if removed.is_empty() {
         return Ok(());
     }
     let tx = conn.transaction()?;
     {
         let mut terms = tx.prepare_cached("DELETE FROM terms WHERE rowid = ?1")?;
         let mut files = tx.prepare_cached("DELETE FROM files WHERE id = ?1")?;
-        for id in ids {
+        for Removed { id, .. } in removed {
             terms.execute([id])?;
             files.execute([id])?;
         }

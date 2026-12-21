@@ -18,8 +18,9 @@ use super::super::documents::{DOCUMENT_FILE_BYTES_MAX, is_visible_markdown};
 use super::{DeskListedSource, DeskProgress};
 use crate::open_vault::protocol::OpenVaultError;
 use crate::open_vault::requests::Cancellation;
+use crate::open_vault::session::granted_root;
 use crate::source_text::SourceFolder;
-use crate::vault::scope::{canonical_root, normalize_relative_path};
+use crate::vault::scope::normalize_relative_path;
 
 /// The most memory one window's kept pages and sources take. A file that would pass it is
 /// searched, and read again at the next question.
@@ -210,8 +211,7 @@ impl<T> Outcome<'_, T> {
 
 impl ReadFolder {
     fn root(&self) -> Result<VaultRoot, OpenVaultError> {
-        let root = canonical_root(&self.root_path).map_err(|_| OpenVaultError::ReadFailed)?;
-        VaultRoot::open(&root).map_err(|_| OpenVaultError::ReadFailed)
+        granted_root(&self.root_path)
     }
 
     /// The stamp of the visible Markdown file at `path` inside `root`, without opening it.

@@ -57,12 +57,7 @@ pub fn compare_steps(left: &Step<'_>, right: &Step<'_>) -> Ordering {
             let phases = ["validate", "repair", "link", "materialize", "review"];
             rank(&phases, left.phase).cmp(&rank(&phases, right.phase))
         })
-        .then_with(|| {
-            right
-                .score
-                .partial_cmp(&left.score)
-                .unwrap_or(Ordering::Equal)
-        })
+        .then_with(|| right.score.total_cmp(&left.score))
         .then_with(|| {
             compare_text(
                 &format!("{}:{}", left.kind, left.reason),
@@ -228,5 +223,32 @@ impl Serialize for Action<'_> {
             Subject::Review { node } => map.serialize_entry("node", node)?,
         }
         map.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A score that is not a number takes no part in the order of the others: before, it compared
+    /// equal to every score, so kind and reason decided and a 0.1 stayed above a 0.9.
+    #[test]
+    fn a_score_that_is_not_a_number_leaves_the_others_in_score_order() {
+        let step = |reason: &str, score: f64| Step {
+            phase: "repair",
+            kind: "k",
+            severity: "warn",
+            score,
+            reason: reason.to_string(),
+            subject: Subject::Review { node: None },
+        };
+        let mut steps = [step("a", 0.1), step("b", f64::NAN), step("c", 0.9)];
+        steps.sort_by(compare_steps);
+        let finite: Vec<&str> = steps
+            .iter()
+            .filter(|step| !step.score.is_nan())
+            .map(|step| step.reason.as_str())
+            .collect();
+        assert_eq!(finite, ["c", "a"]);
     }
 }

@@ -229,3 +229,17 @@ fn keys_compare_by_utf16_units_as_javascript_does() {
     assert!(utf16_order("\u{ffff}", "\u{10000}").is_gt());
     assert!("\u{ffff}" < "\u{10000}");
 }
+
+/// A score that is not a number takes no part in the order of the others: before, it compared
+/// equal to every score, so the keys decided and a 0.1 stayed above a 0.9.
+#[test]
+fn a_score_that_is_not_a_number_leaves_the_others_in_score_order() {
+    let found = fused(
+        vec![vec![claim("a", 0.1), claim("b", f64::NAN), claim("c", 0.9)]],
+        &EVEN,
+        no_fold,
+    );
+    let finite: Vec<&str> = ids(&found).into_iter().filter(|id| *id != "b").collect();
+    assert_eq!(finite, ["c", "a"]);
+    assert_eq!(found.len(), 3);
+}

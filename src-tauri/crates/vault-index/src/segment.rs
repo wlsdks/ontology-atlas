@@ -73,14 +73,7 @@ pub(crate) const MAX_QUERY_BYTES: usize = 512;
 pub(crate) const MAX_QUERY_TERMS: usize = 16;
 
 fn query_head(query: &str) -> &str {
-    if query.len() <= MAX_QUERY_BYTES {
-        return query;
-    }
-    let mut end = MAX_QUERY_BYTES;
-    while !query.is_char_boundary(end) {
-        end -= 1;
-    }
-    &query[..end]
+    &query[..query.floor_char_boundary(MAX_QUERY_BYTES)]
 }
 
 /// Each whitespace-separated term becomes a phrase of its tokens, and every term must match. A

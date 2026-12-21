@@ -165,6 +165,8 @@ fn bodies_are_read_inside_the_granted_folder_only() {
     assert_eq!(ledger.text, "The ledger close runs at midnight.");
 }
 
+/// Refused as an open of the same folder is: `vault-root-not-granted`, and `read-failed` for a
+/// folder that is not there.
 #[test]
 fn a_folder_without_a_grant_is_refused() {
     let granted = granted_folder();
@@ -175,8 +177,21 @@ fn a_folder_without_a_grant_is_refused() {
         root_path: granted.folder.to_string_lossy().into_owned(),
         documents: vec![0],
     });
+    assert_eq!(
+        ask(&vaults, &asked),
+        Err(OpenVaultError::VaultRootNotGranted)
+    );
 
-    assert_eq!(ask(&vaults, &asked), Err(OpenVaultError::ReadFailed));
+    let mut missing = request(identity, 2, "ledger");
+    missing.bodies = Some(DocumentBodiesRequest {
+        root_path: granted
+            .folder
+            .join("elsewhere")
+            .to_string_lossy()
+            .into_owned(),
+        documents: vec![0],
+    });
+    assert_eq!(ask(&vaults, &missing), Err(OpenVaultError::ReadFailed));
 }
 
 #[test]

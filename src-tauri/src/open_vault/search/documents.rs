@@ -19,8 +19,9 @@ use super::super::OpenVaults;
 use super::super::pool::{Pool, run_on};
 use super::super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::super::requests::Cancellation;
+use super::super::session::granted_root;
 use super::{NAME_QUERY_BYTES_MAX, SEARCH_LIMIT_MAX, as_count, bounded};
-use crate::vault::scope::{canonical_root, normalize_relative_path};
+use crate::vault::scope::normalize_relative_path;
 
 /// The most documents one request reads the text of: the hits the palette asks the index for.
 pub(crate) const DOCUMENT_BODIES_MAX: u32 = 15;
@@ -209,15 +210,14 @@ fn read_document(root: &::confined_files::VaultRoot, path: &str) -> Option<Strin
 }
 
 /// Reads each asked document once: O(total bytes read), at most [`DOCUMENT_BODIES_MAX`] files of at
-/// most [`DOCUMENT_FILE_BYTES_MAX`]. A folder without a grant is refused as `read-failed`.
+/// most [`DOCUMENT_FILE_BYTES_MAX`]. A folder without a grant is refused as `vault-root-not-granted`.
 fn read_bodies(
     names: &PreparedSnapshot,
     bodies: &DocumentBodiesRequest,
     query: &str,
     cancellation: &Cancellation,
 ) -> Result<BTreeMap<usize, DocumentBody>, OpenVaultError> {
-    let root = canonical_root(&bodies.root_path).map_err(|_| OpenVaultError::ReadFailed)?;
-    let root = ::confined_files::VaultRoot::open(&root).map_err(|_| OpenVaultError::ReadFailed)?;
+    let root = granted_root(&bodies.root_path)?;
     let mut read = BTreeMap::new();
     for &position in &bodies.documents {
         cancellation.check()?;
@@ -266,7 +266,7 @@ pub(crate) fn rank_documents(
 
 /// Answers one keystroke of the documents palette with ranked rows of the revision it was asked
 /// on. Fails with a code: `search-malformed`, `stale-open`, `stale-revision`, `cancelled`,
-/// `read-failed` or `search-failed`.
+/// `read-failed`, `vault-root-not-granted` or `search-failed`.
 #[tauri::command]
 pub(crate) async fn open_vault_rank_documents<R: tauri::Runtime>(
     webview: tauri::Webview<R>,

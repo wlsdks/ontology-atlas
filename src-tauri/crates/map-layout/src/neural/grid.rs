@@ -54,9 +54,11 @@ impl CollisionGrid {
         let own = radius[i as usize];
         let reach = (2.0 * own / self.cell_size).ceil() as i32;
         let [cx, cy, cz] = self.cells[i as usize];
-        for z in cz - reach..=cz + reach {
-            for y in cy - reach..=cy + reach {
-                for x in cx - reach..=cx + reach {
+        // A cell far out is held at the edge of `i32`, so the cells in reach stop there too.
+        let around = |at: i32| at.saturating_sub(reach)..=at.saturating_add(reach);
+        for z in around(cz) {
+            for y in around(cy) {
+                for x in around(cx) {
                     let mut q = self.buckets[self.bucket_of([x, y, z])];
                     while q != NO_POINT {
                         let j = q;
@@ -212,6 +214,19 @@ mod tests {
             pairs(&points, &radius).len() as f64
         };
         assert!(count(20) / count(10) < 12.0);
+    }
+
+    /// A cell past the range of `i32` is held at its edge, and the cells in reach stop there too:
+    /// before, the reach added past the edge, a panic here and, in a release build, an empty range
+    /// that skipped the pair.
+    #[test]
+    fn two_discs_past_the_cell_range_still_pair() {
+        let points = [[1e12, 0.0, 0.0], [1e12 + 1.0, 0.0, 0.0]];
+        let mut found = pairs(&points, &[2.0; 2]);
+        found.sort_unstable();
+        assert_eq!(found, [(0, 1)]);
+        let points = [[-1e12, 0.0, 0.0], [-1e12 - 1.0, 0.0, 0.0]];
+        assert_eq!(pairs(&points, &[2.0; 2]), [(0, 1)]);
     }
 
     #[test]

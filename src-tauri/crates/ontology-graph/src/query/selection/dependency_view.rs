@@ -9,6 +9,7 @@ use crate::compiled_graph::CompiledGraph;
 use crate::query::operation_defaults::{CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;
+use crate::query::request::DEPTH_MAX;
 use crate::query::walks::dependency_cycles::{CycleBounds, CycleRow, find_cycles};
 use crate::query::walks::dependency_order::{BlockedRow, order_dependencies};
 
@@ -24,8 +25,8 @@ pub struct CycleReport<'a> {
     pub cycles: Vec<CycleRow<'a>>,
 }
 
-/// The cycles among `types`, at most `limit` of them, up to `max_hops` edges long. Each name in
-/// `types` is judged under `argument`, the name the call gave it.
+/// The cycles among `types`, at most `limit` of them, up to `max_hops` edges long and never more
+/// than [`DEPTH_MAX`]. Each name in `types` is judged under `argument`, the name the call gave it.
 pub fn cycles<'a>(
     graph: &'a CompiledGraph,
     limit: usize,
@@ -38,7 +39,7 @@ pub fn cycles<'a>(
         graph,
         relations.as_ref(),
         CycleBounds {
-            max_depth: max_hops.unwrap_or(CYCLES_MAX_HOPS),
+            max_depth: max_hops.unwrap_or(CYCLES_MAX_HOPS).min(DEPTH_MAX),
             limit,
             search_budget: CYCLES_SEARCH_BUDGET,
             only_closing_steps: false,
