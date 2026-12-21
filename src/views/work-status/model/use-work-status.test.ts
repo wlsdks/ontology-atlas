@@ -28,7 +28,7 @@ describe('useWorkStatus', () => {
     vi.useFakeTimers();
     visibility = 'visible';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
-    bridge.readWorkStatus.mockResolvedValue({ status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', worktrees: [] });
+    bridge.readWorkStatus.mockResolvedValue({ status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, worktrees: [] });
     bridge.readWorkStatusFingerprint.mockResolvedValue('same');
   });
 

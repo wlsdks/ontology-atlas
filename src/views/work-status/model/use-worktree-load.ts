@@ -10,7 +10,7 @@ export const LOAD_SAMPLE_MS = 5000;
 
 /**
  * `failed`: the last sample failed, so no number stands and the header warns of nothing.
- * `unsupported`: Rust answered that this system has no load source, and it is not asked again.
+ * `unsupported`: Rust answered that this system has no load source, and it is not asked again while the screen stays visible.
  */
 export type LoadStatus = 'off' | 'pending' | 'read' | 'failed' | 'unsupported';
 

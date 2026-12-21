@@ -287,18 +287,15 @@ pub(crate) enum ProcessesRead {
     Unknown(Why),
 }
 
-impl std::ops::Deref for ProcessesRead {
-    type Target = [AgentProcess];
-
-    fn deref(&self) -> &[AgentProcess] {
+impl ProcessesRead {
+    /// The agents found; none when this system has no source, which is not the same as no agent.
+    pub(crate) fn rows(&self) -> &[AgentProcess] {
         match self {
             Self::Known(rows) => rows,
             Self::Unknown(_) => &[],
         }
     }
-}
 
-impl ProcessesRead {
     pub(crate) fn reading(&self) -> Reading {
         match self {
             Self::Known(_) => Reading::Known,
@@ -310,6 +307,15 @@ impl ProcessesRead {
 /// Agents at work now, plus folders an agent that still runs worked in within `RECENT_GRACE`.
 pub(crate) fn agent_processes(acp_pids: &[u32]) -> ProcessesRead {
     read_agent_processes(system_processes(), acp_pids)
+}
+
+/// What a read on this system answers before any is made: whether it has a source at all.
+pub(crate) const fn source_reading() -> Reading {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
+        Reading::Known
+    } else {
+        Reading::NO_SOURCE
+    }
 }
 
 /// `own` is the person's processes, or `None` on a system with no way to list them.
@@ -602,7 +608,7 @@ mod tests {
     fn a_system_with_no_process_source_answers_unknown_no_source_not_an_empty_list() {
         let read = read_agent_processes(None, &[]);
         assert_eq!(read, ProcessesRead::Unknown(Why::NoSource));
-        assert!(read.is_empty());
+        assert!(read.rows().is_empty());
         assert_eq!(
             serde_json::to_value(read.reading()).expect("serializes"),
             serde_json::json!({ "kind": "unknown", "why": "no-source" })

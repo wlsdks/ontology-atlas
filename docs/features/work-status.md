@@ -257,7 +257,7 @@ in use and the GPU's busy percentage. It never reads a command line, the
 environment or open files, spawns no program and needs no administrator
 rights. Where the system has no load source (Windows, Linux) the load answer is
 `{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
-unsupported (the This computer panel says `workStatus.tower.noLoadSource`) and does not ask again; `null` still means Rust holds load off or
+unsupported (the This computer panel says `workStatus.tower.noLoadSource`) and does not ask again while the screen stays visible (hiding and showing it asks once more); `null` still means Rust holds load off or
 another sample runs, and the page asks again. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 

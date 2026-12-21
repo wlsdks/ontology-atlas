@@ -610,7 +610,7 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let found = crate::work_status::agent_processes::agent_processes(&[]);
     let _ = child.kill();
     let _ = child.wait();
-    let read = read_repository(&repo.main, &[], &found).expect("repository reads");
+    let read = read_repository(&repo.main, &[], found.rows()).expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row

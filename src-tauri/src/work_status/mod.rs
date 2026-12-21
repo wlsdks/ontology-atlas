@@ -58,7 +58,7 @@ impl WorkStatusSnapshot {
             repository: String::new(),
             host: None,
             base_branch: None,
-            agent_processes_read: Reading::Known,
+            agent_processes_read: agent_processes::source_reading(),
             worktrees: vec![],
         }
     }
@@ -97,7 +97,7 @@ pub fn work_status_read(
         let acp_roots = sessions.session_roots();
         let acp_pids: Vec<u32> = acp_roots.iter().map(|(key, _)| key.pid()).collect();
         let processes = agent_processes::agent_processes(&acp_pids);
-        match worktrees::read_repository(&root, &acp_roots, &processes) {
+        match worktrees::read_repository(&root, &acp_roots, processes.rows()) {
             Ok(read) => WorkStatusSnapshot {
                 status: "ready".into(),
                 root: read.root.to_string_lossy().into_owned(),
@@ -123,7 +123,7 @@ pub fn work_status_fingerprint(
     crate::blocking::in_place(|| {
         let root = granted_root(&repository_path).ok()?;
         let acp_pids = acp_pids(&sessions);
-        fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
+        fingerprint::admin_fingerprint(&root, agent_processes::agent_processes(&acp_pids).rows())
     })
 }
 
@@ -148,7 +148,7 @@ pub fn work_status_agent_sessions(
         let acp_pids = acp_pids(&sessions);
         agent_sessions::sessions_read(
             &root,
-            &agent_processes::agent_processes(&acp_pids),
+            agent_processes::agent_processes(&acp_pids).rows(),
             &working_folder,
             read_serial,
             steps,
@@ -300,12 +300,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_snapshot_says_whether_the_agent_processes_were_read() {
+    fn an_unavailable_snapshot_says_what_this_system_can_read() {
         let sent =
             serde_json::to_value(WorkStatusSnapshot::unavailable("ungranted")).expect("serializes");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         assert_eq!(
             sent["agentProcessesRead"],
             serde_json::json!({ "kind": "known" })
+        );
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        assert_eq!(
+            sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
         );
     }
 }
