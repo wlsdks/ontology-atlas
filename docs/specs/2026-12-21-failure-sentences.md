@@ -137,26 +137,25 @@ a sentence).
 
 **Departure from the lead's position.** Proposed: gate over every Rust command code, 22 sentences,
 one lookup, raw page sites last. Recommended: gate over `coded()` and the `code:` field (the shapes
-a test derives exactly today), 6 sentences and 17 listed (as revised), five sites wired, raw page
+a test derives exactly today), 6 sentences and 16 listed (as revised), five sites wired, raw page
 sites second.
 Evidence: a sentence reaches a person only through a wired site, and the reader's fallback, not the
 Rust clean-up, removes developer English from a screen. Falsifier: a walk finds a listed code whose
 screen sentence sends the person the wrong way, or Later 1 finds raw text a wired reader misses.
 
-**Slice 1 codes** (22 today plus `tools-ended`). Own sentence (6): `agent-turn-running` (wait,
+**Slice 1 codes** (21 untranslated today, plus `tools-ended`). Own sentence (6): `agent-turn-running` (wait,
 then send again); `request-too-large` (shorten what is sent; one sentence true on the agent panel
 and Build from code); `tools-unavailable` (Atlas's MCP server did not start, nothing was written,
 install the app again if it keeps happening); `tools-timed-out` and `tools-ended` (not confirmed:
 the change may or may not be written; check the document, ask again only if it is missing);
-`reveal-failed`. Listed (17): `tool-not-allowed` `model` (held writes passed the same static
+`reveal-failed`. Listed (16): `tool-not-allowed` `model` (held writes passed the same static
 allow-list); `tool-arguments-invalid`, `tools-refused`, `held-write-unknown` `screen`, the
 approval card's `callFailed` (true for them: the tool did not run, the write is no longer held;
 in a turn the model reads them); `request-invalid`, `no-key` `screen`, `error.failed` and Build
 from code's failed line (page defects with no person-side remedy; `no-key` is unreachable for a
 local model); `package-download-busy`, `package-download-failed`, `package-download-refused`,
 `package-install-not-packaged`, `package-not-a-package`, `package-save-failed`,
-`package-signature-unreadable`, `package-signature-invalid`, `update-key-unreadable` (no longer
-minted once pull request #4853 lands; the list is derived from the source) `screen`,
+`package-signature-unreadable`, `package-signature-invalid` `screen`,
 `failedBodyLinuxPackage` (false today for `package-download-busy`; see Later 7);
 `repository-unreadable`, `vault-unreadable` `background` (the Workarounds count is not offered).
 
@@ -339,3 +338,5 @@ renaming the namespace, restoring the parentheses, or moving the data file.
   `agent-turn-running` is raised for the same window, not another; `update-key-unreadable` leaves
   with pull request #4853.
 - 2026-12-21: the two approval count lines only count; neither says where the reason is.
+- 2026-12-21: `update-key-unreadable` left the source with pull request #4853, so 16 codes are
+  listed; the gate's stale-entry check caught the list entry when `main` was merged.

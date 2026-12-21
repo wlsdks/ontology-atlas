@@ -8,7 +8,8 @@ import type {
   OverviewDocument,
   OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { Button, controlClass } from '@/shared/ui';
+import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
+import { Button, controlClass, useToast } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useGoalMeasures } from '../model/use-goal-measures';
@@ -77,6 +78,8 @@ export function OrganizationDetail({
   back?: { to: 'brief' | 'report'; onBack: () => void };
 }) {
   const t = useTranslations('organization');
+  const toast = useToast();
+  const revealFailure = useRevealFailure();
   const scrollerRef = useRef<HTMLElement | null>(null);
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
 
@@ -129,7 +132,7 @@ export function OrganizationDetail({
         {document.summary ? <p className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {rootPath ? (
-            <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`)} className={linkClass}>
+            <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`).catch((error: unknown) => toast.show(revealFailure(error), 'error'))} className={linkClass}>
               {t('reveal', { fileManager: fileManager() })}
             </button>
           ) : null}

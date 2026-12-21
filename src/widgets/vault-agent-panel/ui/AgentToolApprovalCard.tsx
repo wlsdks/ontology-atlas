@@ -76,7 +76,7 @@ export function AgentToolApprovalCard({
                 !failure
                   ? 'border-[color:var(--color-divider)]'
                   : failure.unconfirmed
-                    ? 'border-[color:var(--color-status-warning)]'
+                    ? 'border-[color:var(--color-amber-source-a35)]'
                     : 'border-[color:var(--color-danger-a32)]',
               )}
             >
@@ -104,7 +104,14 @@ export function AgentToolApprovalCard({
 
       {settled ? (
         <div className="flex flex-col gap-1">
-          <p data-testid="agent-tool-approval-outcome" className="flex flex-wrap gap-x-1.5 text-label tracking-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+          <p
+            data-testid="agent-tool-approval-outcome"
+            className={cn(
+              'flex flex-wrap gap-x-1.5 text-label tracking-label [word-break:keep-all]',
+              // What Apply left undone is the card's answer; a quiet line suits only a clean end.
+              approval.status === 'failed' ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]',
+            )}
+          >
             {approval.status === 'applied' ? (
               labels.applied
             ) : approval.status === 'failed' ? (

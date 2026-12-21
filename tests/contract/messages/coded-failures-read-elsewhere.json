@@ -151,16 +151,6 @@
     ],
     "why": "A JSON-RPC error means the tool did not run, and the held id was spent before the send: nothing was written and the write is no longer held."
   },
-  "update-key-unreadable": {
-    "reader": "screen",
-    "read": [
-      {
-        "file": "src/features/app-update/ui/UpdateToast.tsx",
-        "sentence": "appUpdate.failedBodyLinuxPackage"
-      }
-    ],
-    "why": "The Linux update toast says the update could not be installed and offers Try again or the download page, which is true and the whole remedy."
-  },
   "vault-unreadable": {
     "reader": "background",
     "read": [
