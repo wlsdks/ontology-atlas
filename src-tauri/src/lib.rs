@@ -286,15 +286,12 @@ pub fn run() {
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::agent_turn::command::end_window(Some(webview.label()));
-                // Its coding agents lose their screen: one waiting on an answer ends now, off the
-                // loading page's thread since an agent gets a moment to exit.
-                let app = webview.app_handle().clone();
-                let label = webview.label().to_string();
-                tauri::async_runtime::spawn_blocking(move || {
-                    if let Err(err) = app.state::<AcpSessions>().end_window(&label) {
-                        log::warn!("acp sessions of reloaded window {label} kept running: {err}");
-                    }
-                });
+                // Its coding agents lose their screen: one waiting on an answer or idle ends.
+                acp::session::page_gone(
+                    webview.app_handle(),
+                    webview.label(),
+                    acp::session::PageGone::Reloaded,
+                );
                 webview
                     .state::<open_vault::session::HeldFolders>()
                     .forget_window(webview.label());
@@ -797,12 +794,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 .state::<open_vault::search::desk::QuestionDesks>()
                 .forget_window(&label);
             // No page returns under this label, so every coding agent it started ends.
-            let app = app_handle.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                if let Err(err) = app.state::<AcpSessions>().close_window(&label) {
-                    log::warn!("acp sessions of closed window {label} kept running: {err}");
-                }
-            });
+            acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),

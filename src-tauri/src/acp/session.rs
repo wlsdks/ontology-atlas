@@ -14,7 +14,7 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use ending::terminate_all_acp_sessions;
+pub(crate) use ending::{PageGone, page_gone, terminate_all_acp_sessions};
 pub(crate) use registry::AcpSessions;
 pub(crate) use stream::AcpStreamEvent;
 
@@ -22,6 +22,7 @@ use crate::acp;
 use crate::child_process::process_key::ProcessKey;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
 use crate::{connectors, git};
+use permission_verdict::{PermissionVerdict, inside_code_folder, permission_verdict};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -234,7 +235,7 @@ pub(crate) fn acp_start(
             on_event.clone(),
             stderr,
             |line| AcpStreamEvent::Stderr { line },
-            LineWatch::EarlyLines(early_stderr.clone()),
+            LineWatch::<tauri::Wry>::EarlyLines(early_stderr.clone()),
         );
 
         // The exit thread announces termination and unregisters, or sends go to a dead session.
@@ -336,10 +337,8 @@ fn permission_verdict_for_session(
     starts: &crate::workarounds::fix_worktree::FixStarts,
     session_id: &str,
     file_path: Option<&str>,
-) -> acp::session::permission_verdict::PermissionVerdict {
-    use acp::session::permission_verdict::{
-        PermissionVerdict, inside_code_folder, permission_verdict,
-    };
+) -> PermissionVerdict {
+    use {PermissionVerdict, inside_code_folder, permission_verdict};
     // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
     match sessions.fix_session(session_id) {
         Ok(Some(fix)) => {
@@ -407,6 +406,31 @@ fn bound_projects(vault_root: &Path) -> Vec<String> {
     projects
 }
 
+fn command_reads_inside_project(
+    sessions: &AcpSessions,
+    session_id: &str,
+    command: &str,
+    cwd: Option<&str>,
+) -> bool {
+    let Ok(vault_root) = sessions.vault_root(session_id) else {
+        return false;
+    };
+    let code_root = connected_code_folder(&vault_root).unwrap_or_else(|| vault_root.clone());
+    let base = cwd.map_or_else(|| vault_root.clone(), PathBuf::from);
+    shell_lookup::is_read_only_lookup(&code_root, &vault_root, &base, command)
+}
+
+/// The exact strings `tauri-acp.ts` declares as `AcpPermissionVerdict`.
+fn verdict_wire_name(verdict: PermissionVerdict) -> &'static str {
+    match verdict {
+        PermissionVerdict::AllowInsideVault => "allow-inside-vault",
+        PermissionVerdict::AllowInsideVaultHidden => "allow-inside-vault-hidden",
+        PermissionVerdict::AllowInsideCodeFolder => "allow-inside-code-folder",
+        PermissionVerdict::AllowInsideFixWorktree => "allow-inside-fix-worktree",
+        PermissionVerdict::Ask => "ask",
+    }
+}
+
 /// Off the main thread: for a fix session the answer reads the fix again from Git.
 #[tauri::command(async)]
 pub(crate) fn acp_permission_verdict(
@@ -440,39 +464,6 @@ pub(crate) fn acp_command_verdict(
         PermissionVerdict::Ask
     })
     .to_string()
-}
-
-fn command_reads_inside_project(
-    sessions: &AcpSessions,
-    session_id: &str,
-    command: &str,
-    cwd: Option<&str>,
-) -> bool {
-    let Ok(vault_root) = sessions.vault_root(session_id) else {
-        return false;
-    };
-    let code_root = connected_code_folder(&vault_root).unwrap_or_else(|| vault_root.clone());
-    let base = cwd.map_or_else(|| vault_root.clone(), PathBuf::from);
-    acp::session::shell_lookup::is_read_only_lookup(&code_root, &vault_root, &base, command)
-}
-
-/// The exact strings `tauri-acp.ts` declares as `AcpPermissionVerdict`.
-fn verdict_wire_name(verdict: acp::session::permission_verdict::PermissionVerdict) -> &'static str {
-    match verdict {
-        acp::session::permission_verdict::PermissionVerdict::AllowInsideVault => {
-            "allow-inside-vault"
-        }
-        acp::session::permission_verdict::PermissionVerdict::AllowInsideVaultHidden => {
-            "allow-inside-vault-hidden"
-        }
-        acp::session::permission_verdict::PermissionVerdict::AllowInsideCodeFolder => {
-            "allow-inside-code-folder"
-        }
-        acp::session::permission_verdict::PermissionVerdict::AllowInsideFixWorktree => {
-            "allow-inside-fix-worktree"
-        }
-        acp::session::permission_verdict::PermissionVerdict::Ask => "ask",
-    }
 }
 
 /// How the screen starts the agent of fix session `session_id` so its commands run in the agent's

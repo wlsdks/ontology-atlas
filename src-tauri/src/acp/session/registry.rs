@@ -1,5 +1,5 @@
-//! Which agent programs run, for which window and folder, and what each still waits on from its
-//! page.
+//! Which agent programs run, for which window and folder, and what each side of the conversation
+//! still waits on.
 
 use super::fix_scope;
 use super::requests::RequestId;
@@ -11,9 +11,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::mpsc;
 
+type Registry = HashMap<String, Arc<AcpSessionHandle>>;
+
 /// Every remaining session ends at app shutdown.
 #[derive(Default)]
-pub(crate) struct AcpSessions(pub(super) Mutex<HashMap<String, Arc<AcpSessionHandle>>>);
+pub(crate) struct AcpSessions(Mutex<Registry>);
 
 pub(super) struct AcpSessionHandle {
     pub(super) key: ProcessKey,
@@ -28,23 +30,56 @@ pub(super) struct AcpSessionHandle {
     pub(super) lines: mpsc::Sender<QueuedLine>,
 }
 
-/// What the agent waits on from its window, and whether a page still holds the conversation.
+/// What each side waits on from the other, and whether a page still holds the conversation.
 #[derive(Default)]
 pub(super) struct Exchange {
     /// Requests the agent sent that no line written to it has answered yet.
     pub(super) unanswered: HashSet<RequestId>,
+    /// The page's `session/prompt` requests, recorded before they are written, that the agent
+    /// has not answered yet. Their ids are the page's own, apart from the agent's.
+    pub(super) prompts: HashSet<RequestId>,
     pub(super) holder: Holder,
+}
+
+/// Where a conversation stands, as far as its two waiting sets tell.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Turn {
+    /// The agent waits on an answer only a page can give.
+    WaitingOnPage,
+    /// A prompt is in flight and the agent asks nothing yet.
+    Working,
+    /// No prompt is in flight and nothing is asked.
+    Idle,
+}
+
+impl Exchange {
+    pub(super) fn turn(&self) -> Turn {
+        if !self.unanswered.is_empty() {
+            Turn::WaitingOnPage
+        } else if self.prompts.is_empty() {
+            Turn::Idle
+        } else {
+            Turn::Working
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Holder {
     #[default]
     Page,
-    /// The page reloaded: no screen will answer the agent's next request.
+    /// The page reloaded or closed: no screen will answer the agent's next request.
     Orphaned,
 }
 
 impl AcpSessions {
+    /// The registry, or `session-registry-poisoned` once a panic broke it.
+    pub(super) fn map(&self) -> Result<MutexGuard<'_, Registry>, String> {
+        self.0
+            .lock()
+            .map_err(|_| "session-registry-poisoned".to_string())
+    }
+
     #[cfg(test)]
     pub(super) fn insert<W: Write + Send + 'static>(
         &self,
@@ -74,28 +109,22 @@ impl AcpSessions {
     ) -> Result<(), String> {
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
         spawn_stdin_writer(key.pid(), stdin, queued)?;
-        self.0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?
-            .insert(
-                session_id,
-                Arc::new(AcpSessionHandle {
-                    key,
-                    window,
-                    exchange: Mutex::default(),
-                    vault_root,
-                    fix,
-                    lines,
-                }),
-            );
+        self.map()?.insert(
+            session_id,
+            Arc::new(AcpSessionHandle {
+                key,
+                window,
+                exchange: Mutex::default(),
+                vault_root,
+                fix,
+                lines,
+            }),
+        );
         Ok(())
     }
 
     pub(super) fn vault_root(&self, session_id: &str) -> Result<PathBuf, String> {
-        let map = self
-            .0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?;
+        let map = self.map()?;
         map.get(session_id)
             .map(|handle| handle.vault_root.clone())
             .ok_or_else(|| "session-not-found".to_string())
@@ -106,31 +135,18 @@ impl AcpSessions {
         &self,
         session_id: &str,
     ) -> Result<Option<fix_scope::FixSession>, String> {
-        let map = self
-            .0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?;
+        let map = self.map()?;
         map.get(session_id)
             .map(|handle| handle.fix.clone())
             .ok_or_else(|| "session-not-found".to_string())
     }
 
     pub(super) fn handle(&self, session_id: &str) -> Result<Option<Arc<AcpSessionHandle>>, String> {
-        Ok(self
-            .0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?
-            .get(session_id)
-            .cloned())
+        Ok(self.map()?.get(session_id).cloned())
     }
 
     pub(super) fn key(&self, session_id: &str) -> Result<Option<ProcessKey>, String> {
-        Ok(self
-            .0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?
-            .get(session_id)
-            .map(|handle| handle.key))
+        Ok(self.map()?.get(session_id).map(|handle| handle.key))
     }
 
     pub(super) fn contains(&self, session_id: &str) -> bool {
@@ -138,10 +154,7 @@ impl AcpSessions {
     }
 
     pub(super) fn remove(&self, session_id: &str) -> Result<(), String> {
-        self.0
-            .lock()
-            .map_err(|_| "session-registry-poisoned".to_string())?
-            .remove(session_id);
+        self.map()?.remove(session_id);
         Ok(())
     }
 

@@ -865,16 +865,19 @@ agent process exits; when the person cancels or stops the turn it is answered
 request that arrives afterwards. A queued request whose turn has ended is
 refused and never applied without a card.
 
-A reload leaves no card to answer, so Rust ends what would wait forever.
-`acp_start` records the label of the window that started each session, and
-the agent's stdout pump records every request the agent sends before the page
-sees it; `acp_send` clears one once the line answering it is written. When a
-window's page starts loading, `AcpSessions::end_window`
-(`src-tauri/src/acp/session/ending.rs`) marks that window's sessions, a fix's
-included, orphaned and ends by process key each one with an unanswered
-request. An orphaned agent still working runs on until it next asks, and that
-request ends it. A closed window has no page to return, so
-`AcpSessions::close_window` ends every session it started, waiting or working.
+A reload leaves no card to answer, and no page reattaches to a session, so
+Rust ends what would wait or idle forever. `acp_start` records the label of
+the window that started each session. The agent's stdout pump records every
+request the agent sends before the page sees it, and `acp_send` clears one
+once the line answering it is written; `acp_send` also records each
+`session/prompt` the page sends before writing it, and the pump clears it when
+the agent answers that id. When a window's page starts loading,
+`acp::session::page_gone` (`src-tauri/src/acp/session/ending.rs`) marks that
+window's sessions, a fix's included, orphaned on the loading thread, then ends
+by process key, off that thread, each one with an unanswered request or no
+prompt in flight. An orphaned agent still mid-prompt runs on until it next
+asks, and that request ends it; otherwise the quit ends it. A closed window
+has no page to return, so every session it started ends, waiting or working.
 Request ids compare as written: a number never matches a string.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps

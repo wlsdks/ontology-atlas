@@ -11,13 +11,13 @@ use tokio::sync::{mpsc, oneshot};
 pub(super) const WRITE_TIMEOUT: &str = "write-timeout";
 
 /// The writer thread ended before the line was written; only a panic while writing ends it early.
-pub(super) const WRITER_GONE: &str = "session-stdin-poisoned";
+const WRITER_GONE: &str = "session-stdin-poisoned";
 
 /// Lines one session holds while its agent reads an earlier one.
 pub(super) const QUEUED_LINES: usize = 16;
 
 /// The system refused the session's writer thread, so its agent can be sent nothing.
-pub(super) const WRITER_NOT_STARTED: &str = "stdin-writer-failed";
+const WRITER_NOT_STARTED: &str = "stdin-writer-failed";
 
 pub(super) struct QueuedLine {
     line: String,
@@ -55,23 +55,31 @@ pub(super) fn spawn_stdin_writer<W: Write + Send + 'static>(
 impl AcpSessions {
     /// Queues the line behind the session's earlier ones and waits until it is written, or
     /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
+    /// A prompt in it is in flight from before it is queued; an answer in it closes the agent's
+    /// request once written.
     pub(super) async fn send_line(
         &self,
         session_id: &str,
         line: String,
         deadline: Duration,
     ) -> Result<(), String> {
-        let answers = match Message::read(&line) {
-            Message::Response(id) => Some(id),
-            Message::Request(_) | Message::Other => None,
-        };
+        let message = Message::read(&line);
+        self.page_sending(session_id, &message)?;
+        let written = self.write_line(session_id, line, deadline).await;
+        self.page_sent(session_id, &message, &written)?;
+        written
+    }
+
+    async fn write_line(
+        &self,
+        session_id: &str,
+        line: String,
+        deadline: Duration,
+    ) -> Result<(), String> {
         // The registry lock is let go before the wait, so a stalled agent cannot stop other
         // sessions, exit cleanup or the shutdown drain.
         let lines = {
-            let map = self
-                .0
-                .lock()
-                .map_err(|_| "session-registry-poisoned".to_string())?;
+            let map = self.map()?;
             map.get(session_id)
                 .ok_or("session-not-found")?
                 .lines
@@ -87,10 +95,6 @@ impl AcpSessions {
         };
         tokio::time::timeout(deadline, delivery)
             .await
-            .map_err(|_| WRITE_TIMEOUT.to_string())??;
-        match answers {
-            Some(id) => self.screen_answered(session_id, &id),
-            None => Ok(()),
-        }
+            .map_err(|_| WRITE_TIMEOUT.to_string())?
     }
 }

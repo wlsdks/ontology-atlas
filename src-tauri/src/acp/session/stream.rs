@@ -5,7 +5,7 @@ use super::agent_process::{MAX_LINE_BYTES, read_bounded_line, terminate_tree};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 /// A channel fetches payloads of 8 KB or more; `app.emit` evaluates them as script.
 #[derive(Clone, Serialize)]
@@ -21,7 +21,7 @@ pub(super) type AcpStream = tauri::ipc::Channel<AcpStreamEvent>;
 
 pub(super) const DEAD_SESSION_WINDOW: Duration = Duration::from_secs(10);
 
-pub(super) const DEAD_SESSION_LOG_LINES: usize = 3;
+const DEAD_SESSION_LOG_LINES: usize = 3;
 
 pub(super) const DEAD_SESSION_LOG_CHARS: usize = 200;
 
@@ -36,14 +36,17 @@ pub(super) fn clip_for_log(line: &str) -> String {
 }
 
 /// What a pump reads in each line besides passing it to the page.
-pub(super) enum LineWatch {
+pub(super) enum LineWatch<R: Runtime> {
     /// The agent's stdout: each request is noted before the page sees it (`agent_said`).
-    Requests { app: AppHandle, session_id: String },
+    Requests {
+        app: AppHandle<R>,
+        session_id: String,
+    },
     /// A child that dies at once leaves nothing else to quote.
     EarlyLines(Arc<Mutex<Vec<String>>>),
 }
 
-impl LineWatch {
+impl<R: Runtime> LineWatch<R> {
     fn read(&self, line: &str) {
         match self {
             Self::Requests { app, session_id } => {
@@ -67,11 +70,11 @@ impl LineWatch {
     }
 }
 
-pub(super) fn spawn_acp_line_pump<R: std::io::Read + Send + 'static>(
+pub(super) fn spawn_acp_line_pump<R: Runtime, S: std::io::Read + Send + 'static>(
     on_event: AcpStream,
-    stream: R,
+    stream: S,
     event: fn(String) -> AcpStreamEvent,
-    watch: LineWatch,
+    watch: LineWatch<R>,
 ) {
     std::thread::spawn(move || {
         let mut reader = std::io::BufReader::new(stream);

@@ -55,9 +55,11 @@ fn a_logged_line_is_trimmed_and_capped() {
     assert!(clipped.ends_with('…'));
 }
 
+use super::ending::PageGone;
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use std::io::Write;
+use std::path::PathBuf;
 
 struct ControlledWriter {
     gate: Option<(
@@ -368,16 +370,10 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
     assert!(!sessions.contains("fix-a"));
 }
 
-/// A reloaded page answers nothing more. Its agent that waits on an answer is ended at once;
-/// the one still working runs on until it next asks; another window's agent is untouched.
-#[test]
-fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
+/// Three sessions, each with a writer that records, registered under the given windows.
+fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
     let sessions = AcpSessions::default();
-    for (id, pid, window) in [
-        ("waiting", 81, "main"),
-        ("working", 82, "main"),
-        ("elsewhere", 83, "second"),
-    ] {
+    for &(id, pid, window) in rows {
         sessions
             .insert_with_fix(
                 id.to_string(),
@@ -389,38 +385,55 @@ fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
             )
             .unwrap();
     }
+    sessions
+}
+
+fn request(id: &str, method: &str) -> String {
+    format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"{method}","params":{{}}}}"#)
+}
+
+fn response(id: &str) -> String {
+    format!(r#"{{"jsonrpc":"2.0","id":{id},"result":null}}"#)
+}
+
+fn ended_pids(ended: &Mutex<Vec<u32>>) -> Vec<u32> {
+    let mut pids = ended.lock().unwrap().clone();
+    pids.sort_unstable();
+    pids
+}
+
+/// A reloaded page answers nothing more. Its agent that waits on an answer is ended at once;
+/// the one still working on a prompt runs on until it next asks; another window's agent is
+/// untouched.
+#[test]
+fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
+    let sessions = sessions_in_windows(&[
+        ("waiting", 81, "main"),
+        ("working", 82, "main"),
+        ("elsewhere", 83, "second"),
+    ]);
     let ended = Mutex::new(Vec::new());
     let record = |key: ProcessKey| {
         ended.lock().unwrap().push(key.pid());
         Ok(())
     };
     let ask = |session: &str, id: &str| {
-        sessions.agent_said(
-            session,
-            &format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"session/request_permission","params":{{}}}}"#),
-            record,
-        )
+        sessions.agent_said(session, &request(id, "session/request_permission"), record)
     };
 
+    for session in ["waiting", "working"] {
+        let prompt = request("1", "session/prompt");
+        assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
+    }
     ask("waiting", "0").unwrap();
     ask("working", r#""fs-1""#).unwrap();
     ask("elsewhere", "4").unwrap();
     assert_eq!(
-        send(
-            &sessions,
-            "working",
-            r#"{"jsonrpc":"2.0","id":"fs-1","result":null}"#,
-            HANG_DETECTOR
-        ),
+        send(&sessions, "working", &response(r#""fs-1""#), HANG_DETECTOR),
         Ok(())
     );
     assert_eq!(
-        send(
-            &sessions,
-            "waiting",
-            r#"{"jsonrpc":"2.0","id":"0","result":null}"#,
-            HANG_DETECTOR
-        ),
+        send(&sessions, "waiting", &response(r#""0""#), HANG_DETECTOR),
         Ok(()),
         "a string id answers no numeric request"
     );
@@ -432,14 +445,15 @@ fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
         )
         .unwrap();
 
-    assert_eq!(sessions.end_window_with("main", record), Ok(()));
-    assert_eq!(*ended.lock().unwrap(), vec![81]);
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert_eq!(sessions.end_each(ending, record), Ok(()));
+    assert_eq!(ended_pids(&ended), vec![81]);
     assert!(!sessions.contains("waiting"));
     assert!(sessions.contains("working"), "a working agent was ended");
     assert!(sessions.contains("elsewhere"));
 
     ask("working", "2").unwrap();
-    assert_eq!(*ended.lock().unwrap(), vec![81, 82]);
+    assert_eq!(ended_pids(&ended), vec![81, 82]);
     assert!(!sessions.contains("working"));
     assert!(
         sessions.contains("elsewhere"),
@@ -447,49 +461,134 @@ fn a_reload_ends_the_waiting_agent_and_the_working_one_when_it_next_asks() {
     );
 }
 
-/// A closed window has no page to come back, so each of its agents ends at once, waiting or
-/// working; another window's agent is untouched.
+/// No page reattaches to a session, so one with no prompt in flight would idle until quit: a
+/// reload ends it, whether it never had a turn or its last turn was answered. Only a session
+/// mid-prompt is kept.
 #[test]
-fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
-    let sessions = AcpSessions::default();
-    for (id, pid, window) in [
-        ("waiting", 91, "second"),
-        ("working", 92, "second"),
-        ("elsewhere", 93, "main"),
-    ] {
-        sessions
-            .insert_with_fix(
-                id.to_string(),
-                ProcessKey::fixture(pid),
-                window.to_string(),
-                PathBuf::from("/vault"),
-                None,
-                ControlledWriter::recording(),
-            )
-            .unwrap();
-    }
+fn a_reload_ends_an_idle_agent_and_keeps_the_one_mid_prompt() {
+    let sessions = sessions_in_windows(&[
+        ("never-prompted", 84, "main"),
+        ("turn-answered", 85, "main"),
+        ("mid-prompt", 86, "main"),
+    ]);
     let ended = Mutex::new(Vec::new());
     let record = |key: ProcessKey| {
         ended.lock().unwrap().push(key.pid());
         Ok(())
     };
+    for session in ["turn-answered", "mid-prompt"] {
+        let prompt = request("7", "session/prompt");
+        assert_eq!(send(&sessions, session, &prompt, HANG_DETECTOR), Ok(()));
+    }
     sessions
-        .agent_said(
-            "waiting",
-            r#"{"jsonrpc":"2.0","id":0,"method":"fs/read_text_file","params":{}}"#,
-            record,
-        )
+        .agent_said("turn-answered", &response("7"), record)
         .unwrap();
 
-    assert_eq!(sessions.close_window_with("second", record), Ok(()));
-    let mut pids = ended.lock().unwrap().clone();
-    pids.sort_unstable();
-    assert_eq!(pids, vec![91, 92]);
+    let ending = sessions.orphan_window("main", PageGone::Reloaded).unwrap();
+    assert_eq!(sessions.end_each(ending, record), Ok(()));
+    assert_eq!(ended_pids(&ended), vec![84, 85]);
+    assert!(
+        sessions.contains("mid-prompt"),
+        "an agent mid-turn was ended"
+    );
+}
+
+/// A closed window has no page to come back, so each of its agents ends at once, waiting or
+/// working; another window's agent is untouched. One whose end failed is orphaned, so its next
+/// request tries again.
+#[test]
+fn closing_a_window_ends_its_waiting_and_working_agents_and_no_other() {
+    let sessions = sessions_in_windows(&[
+        ("waiting", 91, "second"),
+        ("working", 92, "second"),
+        ("elsewhere", 93, "main"),
+    ]);
+    let ended = Mutex::new(Vec::new());
+    let record = |key: ProcessKey| {
+        ended.lock().unwrap().push(key.pid());
+        Ok(())
+    };
+    let prompt = request("1", "session/prompt");
+    assert_eq!(send(&sessions, "working", &prompt, HANG_DETECTOR), Ok(()));
+    sessions
+        .agent_said("waiting", &request("0", "fs/read_text_file"), record)
+        .unwrap();
+
+    let ending = sessions.orphan_window("second", PageGone::Closed).unwrap();
+    let refuse_one = |key: ProcessKey| {
+        if key.pid() == 92 {
+            Err("failed to signal process group 92".to_string())
+        } else {
+            record(key)
+        }
+    };
+    assert!(sessions.end_each(ending, refuse_one).is_err());
+    assert_eq!(ended_pids(&ended), vec![91]);
     assert!(!sessions.contains("waiting"));
-    assert!(!sessions.contains("working"));
+    assert!(
+        sessions.contains("working"),
+        "a failed end forgot the agent"
+    );
     assert!(
         sessions.contains("elsewhere"),
         "another window's agent ended"
+    );
+
+    sessions
+        .agent_said(
+            "working",
+            &request("3", "session/request_permission"),
+            record,
+        )
+        .unwrap();
+    assert_eq!(
+        ended_pids(&ended),
+        vec![91, 92],
+        "the failed end was not retried"
+    );
+    assert!(!sessions.contains("working"));
+}
+
+/// The real stdout reader records an agent's request before it hands the line to the page, so
+/// an answer can never arrive ahead of its record.
+#[test]
+fn the_stdout_reader_records_a_request_before_the_page_sees_it() {
+    let app = tauri::test::mock_app();
+    app.manage(AcpSessions::default());
+    app.state::<AcpSessions>()
+        .insert(
+            "pumped".to_string(),
+            101,
+            PathBuf::from("/vault"),
+            ControlledWriter::recording(),
+        )
+        .unwrap();
+    let observer = app.handle().clone();
+    let (seen_tx, seen_rx) = std::sync::mpsc::channel();
+    let page = tauri::ipc::Channel::new(move |_line| {
+        let recorded = observer
+            .state::<AcpSessions>()
+            .handle("pumped")
+            .ok()
+            .flatten()
+            .is_some_and(|handle| !handle.exchange().unanswered.is_empty());
+        let _ = seen_tx.send(recorded);
+        Ok(())
+    });
+    let stdout = std::io::Cursor::new(format!("{}\n", request("9", "session/request_permission")));
+    super::stream::spawn_acp_line_pump(
+        page,
+        stdout,
+        |line| AcpStreamEvent::Message { line },
+        super::stream::LineWatch::Requests {
+            app: app.handle().clone(),
+            session_id: "pumped".to_string(),
+        },
+    );
+    assert_eq!(
+        seen_rx.recv_timeout(HANG_DETECTOR),
+        Ok(true),
+        "the page saw the request before it was recorded"
     );
 }
 
