@@ -1,5 +1,6 @@
 //! `organization/_log.md`, append-only: one entry per run of Read the new sources, in the form
-//! the wiki log uses, so a source that yielded no claim is not offered again.
+//! the wiki log uses, so a source that yielded no claim is not offered again. Names read back
+//! composed (NFC), as the folder compares every source path.
 //!
 //! ```text
 //! ## [2026-11-25T10:00:00Z] read | 2 sources | agent:claude
@@ -10,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::shape::is_date;
+use crate::source_text::composed_path;
 
 /// The log's slug: a file whose name starts with `_` is the folder's furniture, not a document.
 pub const READ_LOG_SLUG: &str = "organization/_log";
@@ -33,8 +35,8 @@ pub fn is_read_time(at: &str) -> bool {
             }))
 }
 
-/// Whether an entry can list `source` so that it reads back as written: no line break, which
-/// would end its line, and no white space at either end, which the reader trims.
+/// Whether an entry can list `source` so that it reads back as the same name: no line break,
+/// which would end its line, and no white space at either end, which the reader trims.
 pub fn reads_back_as_written(source: &str) -> bool {
     !source.is_empty() && !source.contains(['\n', '\r']) && source.trim() == source
 }
@@ -86,7 +88,7 @@ pub fn read_log_sources(log: &str) -> BTreeSet<String> {
         } else if line.starts_with('#') {
             in_read_entry = false;
         } else if let Some(path) = line.strip_prefix("- ").filter(|_| in_read_entry) {
-            sources.insert(path.trim().to_string());
+            sources.insert(composed_path(path.trim()).into_owned());
         }
     }
     sources
@@ -110,7 +112,7 @@ pub fn read_log_days(log: &str) -> BTreeMap<String, String> {
             entry_day = None;
         } else if let (Some(path), Some(day)) = (line.strip_prefix("- "), entry_day) {
             let first = days
-                .entry(path.trim().to_string())
+                .entry(composed_path(path.trim()).into_owned())
                 .or_insert_with(|| day.to_string());
             if day < first.as_str() {
                 *first = day.to_string();

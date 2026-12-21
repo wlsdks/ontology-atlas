@@ -13,6 +13,7 @@ use crate::signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,
     Signals, signals,
 };
+use crate::source_text::composed_path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,17 +108,19 @@ pub fn folder_signals(folder: &FolderRead, today: &Day) -> Signals {
 }
 
 /// The files under `sources/` that no claim cites and no read entry of the log names, in name
-/// order. Linear in the claims and the files.
+/// order, every name compared composed ([`composed_path`]). Linear in the claims and the files.
 pub(crate) fn sources_unread(folder: &FolderRead) -> Vec<String> {
-    let cited: BTreeSet<&str> = folder
+    let known: BTreeSet<String> = folder
         .documents
         .iter()
         .flat_map(|read| crate::document_judgement::cited_sources(&read.document))
+        .chain(folder.logged_sources.iter().map(String::as_str))
+        .map(|path| composed_path(path).into_owned())
         .collect();
     folder
         .source_files
         .iter()
-        .filter(|path| !cited.contains(path.as_str()) && !folder.logged_sources.contains(*path))
+        .filter(|path| !known.contains(composed_path(path).as_ref()))
         .cloned()
         .collect()
 }
@@ -568,5 +571,43 @@ mod tests {
             assert_eq!(codes, [code], "{wrong:?}");
             assert_eq!(past_due(&folder), Vec::<String>::new(), "{wrong:?}");
         }
+    }
+
+    /// macOS lists a Korean file name decomposed (NFD) while a claim's `source:` and a typed log
+    /// line are composed (NFC): a file cited, or named by the log, in the other form is not
+    /// offered as new.
+    #[test]
+    fn a_source_cited_or_logged_in_another_unicode_form_is_not_offered_as_new() {
+        let decomposed = |text: &str| {
+            icu_normalizer::DecomposingNormalizerBorrowed::new_nfd()
+                .normalize(text)
+                .into_owned()
+        };
+        let cited = "sources/회의록.md";
+        let logged = "sources/메모.md";
+        assert_ne!(decomposed(cited), cited);
+        let held_by = format!(
+            "  - says: held_by\n    value: Dana\n    basis: written\n    when: 2025-06-01\n    source: {cited}\n    quote: \"Dana leads\"\n"
+        );
+        let folder = judge_folder(
+            vec![(
+                LEAD.to_string(),
+                OrganizationDocument::read(document("role", &[held_by]))
+                    .map_err(|reason| reason.to_string()),
+            )],
+            |paths| {
+                paths
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            vec![
+                decomposed(cited),
+                decomposed(logged),
+                "sources/plain.md".to_string(),
+            ],
+            BTreeSet::from([logged.to_string()]),
+        );
+        assert_eq!(sources_unread(&folder), ["sources/plain.md"]);
     }
 }

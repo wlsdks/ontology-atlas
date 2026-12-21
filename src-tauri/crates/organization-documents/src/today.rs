@@ -16,6 +16,7 @@ use crate::organization_chart::days_between;
 use crate::overview::sources_unread;
 use crate::risks::{Risk, risks_of};
 use crate::shape::{Day, DocumentType};
+use crate::source_text::composed_path;
 
 /// At most this many questions are listed; the rest are counted.
 pub const QUESTIONS_SHOWN: usize = 4;
@@ -308,7 +309,10 @@ fn arrivals(
         for claim in reading.standing_claims(at) {
             let Some(day) = arrived_on(
                 &claim.when,
-                folder.logged_on.get(&claim.source).map(String::as_str),
+                folder
+                    .logged_on
+                    .get(composed_path(&claim.source).as_ref())
+                    .map(String::as_str),
                 today,
             ) else {
                 continue;
@@ -740,6 +744,53 @@ mod tests {
         assert_eq!(
             all.first().map(|answer| answer.arrived.as_str()),
             Some("2026-12-09")
+        );
+    }
+
+    /// The page logs a Korean source under the name the folder lists, decomposed on macOS, while
+    /// the claim cites it composed: the claim still arrives on the day the log read it.
+    #[test]
+    fn a_claim_arrives_on_its_read_day_when_the_log_names_its_source_in_another_unicode_form() {
+        let cited = "sources/회의록.md";
+        let listed = icu_normalizer::DecomposingNormalizerBorrowed::new_nfd()
+            .normalize(cited)
+            .into_owned();
+        assert_ne!(listed, cited);
+        let text = commitment("2026-12-20").replace("sources/notes.md", cited);
+        let role = "---\ntype: role\ntitle: Engineer\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+        let read = [
+            (SEAT.to_string(), role.to_string()),
+            ("organization/commitments/promise".to_string(), text),
+        ]
+        .into_iter()
+        .map(|(slug, text)| {
+            (
+                slug,
+                OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+            )
+        })
+        .collect();
+        let mut folder = judge_folder(
+            read,
+            |paths| {
+                paths
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        );
+        folder.logged_on = crate::read_log::read_log_days(&format!(
+            "# Read log\n\n## [2026-12-03T09:00:00Z] read | 1 source | agent:x\n- {listed}\n"
+        ));
+        let reading = Reading::new(&folder, &day(TODAY));
+        let certainty = certainty_of(&reading, &day(TODAY));
+        let all = arrivals(&reading, &certainty, Some("2026-12-01"), &day(TODAY));
+        assert!(!all.is_empty());
+        assert!(
+            all.iter().all(|answer| answer.arrived == "2026-12-03"),
+            "{all:?}"
         );
     }
 
