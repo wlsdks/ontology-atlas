@@ -654,6 +654,63 @@ fn a_failed_final_scan_keeps_the_turn_s_writes_for_the_next_close() {
     assert!(!outcome.changes.unrecorded);
 }
 
+/// Whether this process reads a folder with no permission bits (root does), which no test of an
+/// unreadable folder can plant.
+#[cfg(unix)]
+fn reads_without_permission() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let probe = tempfile::tempdir().unwrap();
+    fs::set_permissions(probe.path(), fs::Permissions::from_mode(0o000)).unwrap();
+    let read = fs::read_dir(probe.path()).is_ok();
+    fs::set_permissions(probe.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    read
+}
+
+/// A scan that cannot list a folder sees none of its notes. Were that taken as the agent deleting
+/// them, the next scan would take them as the agent creating them, and undoing that group alone
+/// would delete notes the turn never touched. The scan is refused, naming the folder, and the
+/// turn's writes close once the folder reads again.
+#[cfg(unix)]
+#[test]
+fn a_folder_a_scan_cannot_read_is_never_recorded_as_the_agent_s_change() {
+    use std::os::unix::fs::PermissionsExt;
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[("notes/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let notes = fixture.vault.join("notes");
+    let store = fixture.store();
+    let turn = store.begin_turn("locked", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "the agent's\n");
+    fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).unwrap();
+    let closed = store.close_group("locked", &turn, false);
+    fs::set_permissions(&notes, fs::Permissions::from_mode(0o755)).unwrap();
+    store.end_turn("locked", &turn, false).unwrap();
+
+    let changes = store.changes("locked").unwrap();
+    let latest = changes.groups.last().unwrap().id.clone();
+    store
+        .undo("locked", Some(&latest), &fixture.writer())
+        .unwrap();
+    assert_eq!(
+        fixture.read("notes/kept.md").as_deref(),
+        Some("the person's\n"),
+        "an undo must not delete a note the turn never touched"
+    );
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    let recorded: Vec<(&str, FileChange)> = changes
+        .groups
+        .iter()
+        .flat_map(|group| &group.files)
+        .map(|file| (file.path.as_str(), file.change))
+        .collect();
+    assert_eq!(recorded, [("a.md", FileChange::Modified)]);
+    match closed {
+        Err(UndoError::FolderUnreadable(folder)) => assert_eq!(folder, "notes"),
+        other => panic!("the scan that missed `notes` was not refused: {other:?}"),
+    }
+}
+
 /// Taking the folder off the list mid-turn lets the turn end; the store goes then.
 #[test]
 fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {

@@ -90,7 +90,8 @@ pub struct ScanCost {
     /// knew of it, so no group names it and no undo writes over it.
     pub oversized_files: usize,
     /// Why the vault walk listed part of the vault, as every walk of it says. A walk past its
-    /// entry budget refuses the scan instead (`VaultTooLarge`).
+    /// entry budget refuses the scan instead (`VaultTooLarge`), and so does one that could not list
+    /// a folder (`FolderUnreadable`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub partial: Option<WalkPartial>,
 }
@@ -328,6 +329,8 @@ pub fn tracks(root: &Path, relative: &str) -> bool {
 
 /// Every Markdown file the vault walk lists, then the binding files that exist, and why the walk
 /// listed part of the vault. A walk stopped by its entry budget is refused rather than half copied.
+/// So is one that could not list a folder: its files would read as deleted by the agent, and once
+/// the folder read again as created by it, so an undo would delete notes the turn never touched.
 fn tracked_files(root: &Path) -> Result<(Vec<String>, Option<WalkPartial>), UndoError> {
     let mut found = Vec::new();
     let outcome = walk_vault_files(root, &mut |file| {
@@ -342,6 +345,9 @@ fn tracked_files(root: &Path) -> Result<(Vec<String>, Option<WalkPartial>), Undo
     })?;
     if outcome.partial == Some(WalkPartial::Entries) {
         return Err(UndoError::VaultTooLarge);
+    }
+    if let Some(folder) = outcome.unreadable_folders.into_iter().next() {
+        return Err(UndoError::FolderUnreadable(folder));
     }
     for binding in BINDING_FILES {
         if Stamp::of_regular_file(&root.join(binding)).is_some() {

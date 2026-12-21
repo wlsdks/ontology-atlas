@@ -14,6 +14,9 @@ pub enum UndoError {
     TurnRunning,
     /// More Markdown files than the store copies.
     VaultTooLarge,
+    /// A folder of the vault (below the root, `/` separated) could not be listed, so a scan could
+    /// not tell which of its files changed.
+    FolderUnreadable(String),
     /// A file changed every time it was read.
     FileKeptChanging(String),
     /// A file larger than a note the walk reads (`VAULT_NOTE_MAX_BYTES`): it is not copied, so a
@@ -41,6 +44,7 @@ impl fmt::Display for UndoError {
             Self::NoOpenTurn => formatter.write_str("no-open-turn"),
             Self::TurnRunning => formatter.write_str("turn-running"),
             Self::VaultTooLarge => formatter.write_str("vault-too-large"),
+            Self::FolderUnreadable(folder) => write!(formatter, "folder-unreadable: {folder}"),
             Self::FileKeptChanging(path) => write!(formatter, "file-kept-changing: {path}"),
             Self::FileTooLarge(path) => write!(formatter, "file-too-large: {path}"),
             Self::UnknownConversation => formatter.write_str("unknown-conversation"),
