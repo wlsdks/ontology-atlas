@@ -875,3 +875,58 @@ fn calls_under_a_planted_socks_proxy() {
     let call = Call::get("https://atlas-remote.invalid/v1/models").total(Duration::from_secs(10));
     assert_eq!(send_text(&call, Stop::Never).unwrap_err(), expected);
 }
+
+/// The first record a client sends to `listener` when it believes the address speaks TLS.
+fn first_tls_record_sent_to(listener: TcpListener) -> mpsc::Receiver<Vec<u8>> {
+    const RECORD_HEAD: usize = 5;
+    let (record_out, record_in) = mpsc::channel();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut record = Vec::new();
+        let mut chunk = [0u8; 4096];
+        let whole = |record: &[u8]| {
+            record.len() >= RECORD_HEAD
+                && record.len()
+                    >= RECORD_HEAD + usize::from(u16::from_be_bytes([record[3], record[4]]))
+        };
+        while !whole(&record) {
+            match stream.read(&mut chunk) {
+                Ok(read) if read > 0 => record.extend_from_slice(&chunk[..read]),
+                _ => break,
+            }
+        }
+        let _ = record_out.send(record);
+    });
+    record_in
+}
+
+#[test]
+fn an_https_call_offers_a_post_quantum_key_exchange() {
+    const HANDSHAKE_RECORD: u8 = 0x16;
+    /// The key share of X25519MLKEM768: its TLS group number, then the length of its 1,216 bytes
+    /// (an ML-KEM-768 key and an X25519 key).
+    const X25519_MLKEM768_SHARE: [u8; 4] = [0x11, 0xEC, 0x04, 0xC0];
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("https://{}/", listener.local_addr().unwrap());
+    let record = first_tls_record_sent_to(listener);
+    let _ = send(
+        &Call::get(&url).total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    let hello = record.recv_timeout(Duration::from_secs(20)).unwrap();
+    assert_eq!(
+        hello.first(),
+        Some(&HANDSHAKE_RECORD),
+        "{} bytes",
+        hello.len()
+    );
+    assert!(
+        hello.windows(4).any(|head| head == X25519_MLKEM768_SHARE),
+        "the hello carries no post-quantum key share ({} bytes)",
+        hello.len()
+    );
+}

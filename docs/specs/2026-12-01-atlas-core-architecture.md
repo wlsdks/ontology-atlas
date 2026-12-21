@@ -1001,7 +1001,8 @@ In the first version there is no wire: `hosted-sessions` talks to the terminal h
   and run on both implementations**, the holder inside the app and the socket, so "nothing above the
   port changes" is a test and not a hope.
 
-No library is added for this: `serde_json` and `ring` are already in the lock file.
+No library is added for this: `serde_json` and the app's crypto library are already linked (`ring`
+when this was written, aws-lc-rs since 2026-12-21; see Revisions).
 
 #### 3. The boundaries that are JSON-RPC already
 
@@ -2732,3 +2733,8 @@ named step.
 - 2026-12-10: Workshop's exceptions moved to `.claude/rules/surface-exceptions-workshop.md`, so the
   `hosted-agent-terminal` marker that 5.9 and 9.2 look for in `surface-exceptions.md` now lives
   there; a check of markers reads both files.
+- 2026-12-21: the app's TLS moved from `ring` to aws-lc-rs, so a normal build no longer compiles
+  `ring` (`Cargo.lock` still names it as an option of rustls-webpki). The keeper's authenticated cipher and
+  the allowance's keyed hash come from aws-lc-rs, whose `aead` and `hmac` modules follow `ring`'s;
+  the per-MiB figures in the frame-locking section were taken with `ring` and are retaken when the
+  keeper is built. The `ring` and `untrusted` rows of the library table stand as measured then.
