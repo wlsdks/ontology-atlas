@@ -142,6 +142,17 @@ pub(crate) struct SubagentRun {
 }
 
 /// The ids of `agent-<id>.meta.json` files in `folder`, at most `cap`; empty when it is missing.
+impl SubagentRun {
+    /// The run as a stepless ask gets it: no task, no steps.
+    pub(crate) fn without_steps(&self) -> Self {
+        Self {
+            task: None,
+            steps: None,
+            ..self.clone()
+        }
+    }
+}
+
 pub(crate) fn listed_ids(folder: &Path, cap: usize) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return vec![];
@@ -236,8 +247,9 @@ impl Subagent {
             let (finished, known) = match bytes {
                 None => (false, None),
                 Some(bytes) if steps => meta_says::<Option<String>>(&bytes, worktrees, |task| {
-                    task.as_deref()
-                        .and_then(|task| PlainText::line(task, TASK_MAX_CHARS))
+                    task.as_deref().and_then(|task| {
+                        crate::work_status::command_line::masked_line(task, TASK_MAX_CHARS)
+                    })
                 }),
                 Some(bytes) => meta_says::<IgnoredAny>(&bytes, worktrees, |_| None),
             };

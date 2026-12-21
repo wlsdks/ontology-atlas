@@ -1094,3 +1094,144 @@ fn no_result_message_or_written_content_reaches_the_steps() {
     assert!(!text.contains("passed"), "{text}");
     assert!(!text.contains(PLANTED), "{text}");
 }
+
+/// Review: a subagent's task, written by the agent that started it, is masked like a command.
+#[test]
+fn a_secret_in_a_subagents_task_is_masked() {
+    let plants = plant("task-secret");
+    let meta_file = plants
+        .session_file
+        .with_extension("")
+        .join("subagents")
+        .join("agent-e05.meta.json");
+    std::fs::write(
+        &meta_file,
+        meta("type-e", json!({"description": "Rotate API_TOKEN=marker"})),
+    )
+    .expect("the meta");
+    let rows = read_rows(&plants, &mut Follower::default());
+    let row = &payload(&rows)[0];
+    assert_eq!(subagent_run(row, "type-e")["task"], "Rotate API_TOKEN=••••");
+    assert!(!row.to_string().contains("marker"));
+}
+
+mod steps_lease {
+    use std::time::{Duration, Instant};
+
+    use serde_json::Value;
+
+    use super::super::super::{Reader, STEPS_LEASE, SessionRow};
+    use super::{Plants, SESSION_ID};
+    use super::{SESSIONS, joined, listed, payload, plant, read_at, rows};
+
+    /// The rows an ask gets: with steps only for a steps ask.
+    fn answer(plants: &Plants, reader: &Reader, steps_ask: bool) -> Value {
+        let listed = listed(&plants.repo, SESSION_ID);
+        let worktrees = [(plants.repo.clone(), "main".to_string())];
+        let rows = rows(&joined(&listed, &SESSIONS, &worktrees), &reader.follower);
+        let rows: Vec<SessionRow> = if steps_ask {
+            rows
+        } else {
+            rows.into_iter().map(SessionRow::without_steps).collect()
+        };
+        payload(&rows)[0].clone()
+    }
+
+    fn has_steps(row: &Value) -> bool {
+        row.get("steps").is_some()
+            || row["subagents"]["running"]
+                .as_array()
+                .is_some_and(|runs| runs.iter().any(|run| run.get("steps").is_some()))
+    }
+
+    /// Running and the rail's Needs input count asking in turn every 2 s: the lease holds, the
+    /// cursors and counts stay, and no file is read again from its tail.
+    #[test]
+    fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {
+        let plants = plant("lease-alternate");
+        let mut reader = Reader::default();
+        let start = Instant::now();
+        assert_eq!(reader.steps_for_ask(true, start), (true, false));
+        assert!(read_at(&plants, &mut reader.follower, plants.now_ms));
+        let counts = answer(&plants, &reader, true)["toolUses"].clone();
+        for ask in 1..60u64 {
+            let steps_ask = ask % 2 == 0;
+            let now = start + Duration::from_secs(2 * ask);
+            assert_eq!(
+                reader.steps_for_ask(steps_ask, now),
+                (true, false),
+                "ask {ask}"
+            );
+            assert!(
+                !read_at(&plants, &mut reader.follower, plants.now_ms),
+                "ask {ask}: the cursors held, nothing read again"
+            );
+            let row = answer(&plants, &reader, steps_ask);
+            assert_eq!(has_steps(&row), steps_ask, "ask {ask}");
+            assert_eq!(row["toolUses"], counts, "ask {ask}");
+            assert!(row["subagents"]["running"].as_array().is_some_and(|runs| {
+                runs.iter()
+                    .all(|run| run.get("task").is_some() == steps_ask)
+            }));
+        }
+    }
+
+    /// Ten seconds with no steps ask, stepless asks or none, drop every step held.
+    #[test]
+    fn ten_seconds_with_no_steps_ask_drop_the_steps() {
+        let plants = plant("lease-ends");
+        let mut reader = Reader::default();
+        let start = Instant::now();
+        reader.steps_for_ask(true, start);
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        assert!(has_steps(&answer(&plants, &reader, true)));
+        let serial = reader.serial;
+        for second in [2, 4, 6, 8] {
+            let now = start + Duration::from_secs(second);
+            assert_eq!(reader.steps_for_ask(false, now), (true, false));
+        }
+        assert_eq!(
+            reader.steps_for_ask(false, start + STEPS_LEASE),
+            (false, true),
+            "the lease ran out"
+        );
+        assert_eq!(reader.serial, serial + 1);
+        assert!(!has_steps(&answer(&plants, &reader, true)), "nothing held");
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        assert!(
+            !has_steps(&answer(&plants, &reader, true)),
+            "read without steps"
+        );
+        assert_eq!(
+            reader.steps_for_ask(true, start + Duration::from_secs(12)),
+            (true, true),
+            "a steps ask renews it"
+        );
+    }
+
+    /// The switch going off drops every step held at once, lease or not.
+    #[test]
+    fn the_switch_going_off_drops_the_steps_at_once() {
+        let plants = plant("lease-switch");
+        let mut reader = Reader::default();
+        let start = Instant::now();
+        reader.steps_for_ask(true, start);
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        assert!(has_steps(&answer(&plants, &reader, true)));
+        reader.switch_steps(false);
+        assert!(
+            !has_steps(&answer(&plants, &reader, true)),
+            "dropped at once"
+        );
+        assert_eq!(
+            reader.steps_for_ask(true, start + Duration::from_secs(1)),
+            (false, false),
+            "a steps ask cannot turn it back on"
+        );
+        reader.switch_steps(true);
+        assert_eq!(
+            reader.steps_for_ask(true, start + Duration::from_secs(2)),
+            (true, true)
+        );
+    }
+}

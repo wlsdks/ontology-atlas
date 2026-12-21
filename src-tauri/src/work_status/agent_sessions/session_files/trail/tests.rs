@@ -205,3 +205,42 @@ fn a_tool_another_program_serves_shows_by_its_own_name_alone() {
             .contains("MARKER")
     );
 }
+
+/// Review: a question or a task description an agent writes is masked like a command.
+#[test]
+fn a_secret_in_a_question_or_a_task_description_is_masked() {
+    let mut trail = Trail::default();
+    take(
+        &mut trail,
+        uses(
+            AT,
+            json!([
+                tool(
+                    "toolu_task",
+                    "Task",
+                    json!({"description": "Rotate API_TOKEN=marker"})
+                ),
+                tool(
+                    "toolu_bash",
+                    "Bash",
+                    json!({"command": "ls", "description": "List API_TOKEN=marker"})
+                ),
+                tool(
+                    "toolu_ask",
+                    "AskUserQuestion",
+                    json!({"questions": [
+                    {"question": "Keep API_TOKEN=marker?", "options": []}]})
+                ),
+            ]),
+        ),
+    );
+    let steps = trail.steps(true);
+    let sent = serde_json::to_string(&steps).expect("serializes");
+    assert!(!sent.contains("marker"), "{sent}");
+    assert_eq!(
+        steps.question.as_ref().map(|question| question.text()),
+        Some("Keep API_TOKEN=••••"),
+        "the value runs to the next space"
+    );
+    assert_eq!(sent.matches("API_TOKEN=••••").count(), 3, "{sent}");
+}

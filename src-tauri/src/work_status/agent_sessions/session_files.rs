@@ -87,6 +87,26 @@ pub(crate) struct SessionFacts {
 }
 
 impl SessionFacts {
+    /// The facts as a stepless ask gets them: no steps, no subagent task or steps. What is held
+    /// stays as it is.
+    pub(crate) fn without_steps(&self) -> Self {
+        Self {
+            model: self.model.clone(),
+            tool_uses: self.tool_uses.clone(),
+            subagents: SubagentsRead {
+                status: self.subagents.status,
+                running: self
+                    .subagents
+                    .running
+                    .iter()
+                    .map(SubagentRun::without_steps)
+                    .collect(),
+                unknown: self.subagents.unknown,
+            },
+            steps: None,
+        }
+    }
+
     fn unknown() -> Self {
         Self {
             model: None,

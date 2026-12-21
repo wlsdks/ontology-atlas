@@ -76,6 +76,10 @@ pub(crate) struct PushTarget {
 pub(crate) struct CommandLineRead {
     pub(crate) line: StepLine,
     pub(crate) push: Option<PushTarget>,
+    /// The line shows the whole command: one simple command on one line, no chain, script,
+    /// heredoc or loop, nothing dropped (a lead-in, a wrapper, a duplicate or `/dev/null`
+    /// redirection, a comment), no file name shortened and no word cut. Masking keeps it whole.
+    pub(crate) whole: bool,
 }
 
 /// A command reduced by the rule, with the agent's own `description` when it gave one.
@@ -83,14 +87,24 @@ pub(crate) struct CommandLineRead {
 pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandLineRead {
     let command = cut_bytes(command, INPUT_MAX_BYTES);
     let masked = mask_secrets(command);
-    let description = description.and_then(|text| PlainText::line(text, DESCRIPTION_MAX_CHARS));
+    let description = description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS));
     let tokens = tokenize(&masked);
     let commands = split_commands(&tokens);
     let shown = reduce(&commands, &masked);
     let push = push_target(&shown.values);
+    let words = cut_words(&shown.words);
+    let whole = shown.script_lines.is_none()
+        && commands.len() == 1
+        && !masked.trim().contains('\n')
+        && !tokens
+            .iter()
+            .any(|token| matches!(token, Token::Operator | Token::Newline))
+        && !words.is_empty()
+        && single_spaced(&words.join(" ")) == single_spaced(&masked);
     CommandLineRead {
+        whole,
         line: StepLine {
-            words: cut_words(&shown.words),
+            words,
             full: Some(full_text(&masked)),
             description,
             script_lines: shown.script_lines,
@@ -102,6 +116,18 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
         },
         push,
     }
+}
+
+/// Prose an agent wrote (a description, a question, a task) as one masked line of at most
+/// `max_chars`: a secret it quotes is masked as in a command, before it is cleaned and cut.
+pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
+    PlainText::line(&mask_secrets(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
+}
+
+/// `text` with each run of white space one space: how the shown words are held against what was
+/// written.
+fn single_spaced(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The line of a step that is not a command: its one target (a file, pattern, address or query),
@@ -117,7 +143,7 @@ pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
                 .collect::<Vec<_>>(),
         ),
         full: None,
-        description: description.and_then(|text| PlainText::line(text, DESCRIPTION_MAX_CHARS)),
+        description: description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS)),
         script_lines: None,
         kind: None,
     }

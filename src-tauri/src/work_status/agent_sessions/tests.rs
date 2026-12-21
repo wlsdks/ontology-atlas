@@ -491,40 +491,48 @@ mod with_posix_paths {
         let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
         let mut reader = Reader::default();
         reader.take(ReadStatus::Read, waiting());
-        let first = reader.answer(&sessions, &worktrees, None);
+        let first = reader.answer(&sessions, &worktrees, None, true);
         assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
         let held = first.read_serial;
 
-        let same = reader.answer(&sessions, &worktrees, Some(held));
+        let same = reader.answer(&sessions, &worktrees, Some(held), true);
         assert_eq!(
             serde_json::to_value(&same).expect("an answer serializes"),
             json!({"status": "read", "readSerial": held})
         );
         assert!(
             reader
-                .answer(&sessions, &worktrees, Some(held - 1))
+                .answer(&sessions, &worktrees, Some(held - 1), true)
                 .rows
                 .is_some()
         );
-        assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
+        assert!(
+            reader
+                .answer(&sessions, &worktrees, None, true)
+                .rows
+                .is_some()
+        );
 
         reader.take(ReadStatus::Read, waiting());
-        assert_eq!(reader.answer(&sessions, &worktrees, Some(held)).rows, None);
+        assert_eq!(
+            reader.answer(&sessions, &worktrees, Some(held), true).rows,
+            None
+        );
 
         let mut working = waiting();
         working[0].state = SessionState::Working;
         reader.take(ReadStatus::Read, working);
-        let changed = reader.answer(&sessions, &worktrees, Some(held));
+        let changed = reader.answer(&sessions, &worktrees, Some(held), true);
         assert!(changed.read_serial > held && changed.rows.is_some());
 
         let held = changed.read_serial;
-        let gone = reader.answer(&[], &worktrees, Some(held));
+        let gone = reader.answer(&[], &worktrees, Some(held), true);
         assert!(gone.read_serial > held);
         assert_eq!(gone.rows, Some(vec![]));
 
         let held = gone.read_serial;
         reader.take(ReadStatus::TimedOut, vec![]);
-        assert!(reader.answer(&[], &worktrees, Some(held)).read_serial > held);
+        assert!(reader.answer(&[], &worktrees, Some(held), true).read_serial > held);
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that
@@ -1144,4 +1152,27 @@ mod each_config_home {
             println!("{} {:?}", session.folder.display(), session.state);
         }
     }
+}
+
+#[test]
+fn the_five_second_pace_holds_for_steps_asks_only() {
+    let reads_with = |with_steps: bool| {
+        let start = Instant::now();
+        let mut pace = RecordsPace::default();
+        let mut reads = 0;
+        for second in (0..3600).step_by(2) {
+            let now = start + Duration::from_secs(second);
+            if super::files_due(second % 10 == 0, false, with_steps, pace.due(now)) {
+                pace.read_at(now);
+                reads += 1;
+            }
+        }
+        reads
+    };
+    assert_eq!(reads_with(false), 360, "only with each 10 s list read");
+    assert!(reads_with(true) >= 600, "{}", reads_with(true));
+    assert!(
+        super::files_due(false, true, false, false),
+        "a change reads at once"
+    );
 }
