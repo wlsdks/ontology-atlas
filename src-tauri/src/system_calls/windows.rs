@@ -5,9 +5,9 @@
 
 use std::fs::File;
 use std::io;
-use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, FILETIME, GetLastError,
+    ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, FILETIME, GetLastError,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_NAME_NORMALIZED, FileBasicInfo,
@@ -144,50 +144,56 @@ pub(crate) fn usn_record(file: &File) -> Option<([u64; 64], usize)> {
     (ok != 0).then_some((record, returned as usize))
 }
 
-/// What `GetProcessTimes` says of one pid.
-pub(crate) enum ProcessCreation {
-    /// FILETIME ticks (100 ns) since 1601-01-01.
-    At(u64),
+/// Why a process could not be opened.
+pub(crate) enum OpenRefusal {
     /// The process exists but this user may not query it.
     Denied,
     Gone,
-    Unknown,
 }
 
-/// The creation time of `pid`, through a handle that may only query.
-pub(crate) fn process_creation(pid: u32) -> ProcessCreation {
-    // SAFETY: plain FFI call with plain values; a null handle is checked before any use.
-    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-    if handle.is_null() {
-        // SAFETY: reads this thread's last error, which `OpenProcess` just set.
-        return if unsafe { GetLastError() } == ERROR_ACCESS_DENIED {
-            ProcessCreation::Denied
-        } else {
-            ProcessCreation::Gone
+/// An open handle to a process that may only query it. While it is open Windows keeps the
+/// process object, so its pid passes to no other process.
+pub(crate) struct ProcessHandle(OwnedHandle);
+
+impl ProcessHandle {
+    pub(crate) fn open_query(pid: u32) -> Result<Self, OpenRefusal> {
+        // SAFETY: plain FFI call with plain values; a null handle is checked before any use.
+        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        if handle.is_null() {
+            // SAFETY: reads this thread's last error, which `OpenProcess` just set.
+            return Err(if unsafe { GetLastError() } == ERROR_ACCESS_DENIED {
+                OpenRefusal::Denied
+            } else {
+                OpenRefusal::Gone
+            });
+        }
+        // SAFETY: `OpenProcess` returned an open handle that nothing else owns, so `OwnedHandle`
+        // closes it exactly once.
+        Ok(Self(unsafe { OwnedHandle::from_raw_handle(handle) }))
+    }
+
+    /// FILETIME ticks (100 ns) since 1601-01-01.
+    pub(crate) fn creation_time(&self) -> io::Result<u64> {
+        let mut created = FILETIME::default();
+        let mut exited = FILETIME::default();
+        let mut kernel = FILETIME::default();
+        let mut user = FILETIME::default();
+        // SAFETY: the handle is open for as long as `self` lives and every out pointer is a
+        // live, writable FILETIME.
+        let read = unsafe {
+            GetProcessTimes(
+                self.0.as_raw_handle(),
+                &raw mut created,
+                &raw mut exited,
+                &raw mut kernel,
+                &raw mut user,
+            )
         };
+        if read == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok((u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
     }
-    let mut created = FILETIME::default();
-    let mut exited = FILETIME::default();
-    let mut kernel = FILETIME::default();
-    let mut user = FILETIME::default();
-    // SAFETY: the handle is open and every out pointer is a live, writable FILETIME.
-    let read = unsafe {
-        GetProcessTimes(
-            handle,
-            &raw mut created,
-            &raw mut exited,
-            &raw mut kernel,
-            &raw mut user,
-        )
-    };
-    // SAFETY: the handle came from `OpenProcess` above and is closed exactly once.
-    unsafe { CloseHandle(handle) };
-    if read == 0 {
-        return ProcessCreation::Unknown;
-    }
-    ProcessCreation::At(
-        (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime),
-    )
 }
 
 /// Puts the calling thread in background mode (lower CPU and I/O priority). False when the

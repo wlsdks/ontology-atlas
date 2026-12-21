@@ -623,14 +623,16 @@ fn the_payload_speaks_the_page_contract() {
 mod on_this_mac {
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, Stdio};
+
+    use crate::child_process::process_key::ProcessKey;
     use std::time::{Duration, Instant};
 
     use super::super::source::MacSource;
     use super::super::{Asked, holds_a_sample, load_read, sample, set_reading};
     use super::{MIB, PLANTED};
 
-    /// Children to kill with their trees, and one detached pid.
-    struct Killed(Vec<Child>, libc::pid_t);
+    /// Children to kill with their trees, and the group of a shell that left a detached sleeper.
+    struct Killed(Vec<Child>, ProcessKey);
 
     impl Drop for Killed {
         fn drop(&mut self) {
@@ -642,11 +644,10 @@ mod on_this_mac {
                 );
                 let _ = child.wait();
             }
-            // A pid this test started and printed; SIGKILL needs no cleanup.
-            let _ = crate::child_process::signal::signal_process(
-                self.1 as u32,
-                crate::child_process::signal::Signal::KILL,
-            );
+            // The sleeper keeps the shell's group, and with it the group's number, alive.
+            let _ = self
+                .1
+                .signal_group(crate::child_process::signal::Signal::KILL);
         }
     }
 
@@ -741,15 +742,14 @@ mod on_this_mac {
             .expect("the stand-in starts");
         // Started and left by a shell that ends, so its parent is launchd and no agent is above
         // it, even while this test runs under one.
-        let printed = Command::new("/bin/sh")
-            .args(["-c", "/bin/sleep 60 >/dev/null 2>&1 & echo $!"])
+        let mut shell = Command::new("/bin/sh")
+            .args(["-c", "/bin/sleep 60 >/dev/null 2>&1 &"])
             .current_dir(&worktree)
-            .output()
+            .process_group(0)
+            .spawn()
             .expect("an unrelated process");
-        let unrelated: libc::pid_t = String::from_utf8_lossy(&printed.stdout)
-            .trim()
-            .parse()
-            .expect("its pid");
+        let unrelated = ProcessKey::of_child(&shell).expect("the shell's start");
+        shell.wait().expect("the shell ends");
         let _guard = Killed(vec![spawned], unrelated);
 
         let worktrees = vec![(worktree, "a".to_string())];

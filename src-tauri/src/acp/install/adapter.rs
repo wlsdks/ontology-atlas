@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
 use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
+use crate::child_process::process_key::ProcessKey;
 
 /// What a request found; the screen needs only whether to go on to the session start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -56,8 +57,8 @@ pub(crate) const APP_CLOSING: &str = "adapter-fetch-failed:app closing";
 struct FetchJob {
     outcome: Mutex<Option<FetchOutcome>>,
     finished: Condvar,
-    /// The npx process group, so the app's exit can end it.
-    pid: Mutex<Option<u32>>,
+    /// The npx process group's leader, so the app's exit can end it.
+    process: Mutex<Option<ProcessKey>>,
     /// Requests blocked on this fetch; tests observe a join through it.
     waiters: std::sync::atomic::AtomicUsize,
 }
@@ -98,18 +99,18 @@ impl AdapterFetches {
     }
 
     /// Called by the running fetch once npx is spawned. A child spawned after `terminate_all`
-    /// collected the pids would miss it, so this ends the tree itself once the app is closing.
-    pub(crate) fn record_pid(&self, runtime_id: &str, pid: u32) {
+    /// collected the processes would miss it, so this ends the tree itself once the app is closing.
+    pub(crate) fn record_process(&self, runtime_id: &str, key: ProcessKey) {
         if let Some(job) = self
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(runtime_id)
         {
-            *job.pid.lock().unwrap_or_else(PoisonError::into_inner) = Some(pid);
+            *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
         }
         if self.closing.load(Ordering::SeqCst) {
-            let _ = terminate_tree(pid);
+            let _ = terminate_tree(key);
         }
     }
 
@@ -117,15 +118,15 @@ impl AdapterFetches {
     /// would download with the app closed, and the next launch's heal would delete under it.
     pub(crate) fn terminate_all(&self) {
         self.closing.store(true, Ordering::SeqCst);
-        let pids: Vec<u32> = self
+        let keys: Vec<ProcessKey> = self
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .values()
-            .filter_map(|job| *job.pid.lock().unwrap_or_else(PoisonError::into_inner))
+            .filter_map(|job| *job.process.lock().unwrap_or_else(PoisonError::into_inner))
             .collect();
-        for pid in pids {
-            let _ = terminate_tree(pid);
+        for key in keys {
+            let _ = terminate_tree(key);
         }
     }
 
@@ -284,18 +285,25 @@ pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, String> {
     Ok(command)
 }
 
-/// Runs the fetch in its own process group, hands its pid to `on_spawn`, and reports the bytes
+/// Runs the fetch in its own process group, hands its process to `on_spawn`, and reports the bytes
 /// in the cache entry about once a second.
 pub(crate) fn run_fetch(
     plan: &FetchPlan,
-    on_spawn: &dyn Fn(u32),
+    on_spawn: &dyn Fn(ProcessKey),
     report: &dyn Fn(u64),
 ) -> FetchOutcome {
     let mut child = fetch_command(plan)?
         .spawn()
         .map_err(|err| format!("adapter-fetch-failed:spawn {err}"))?;
-    let pid = child.id();
-    on_spawn(pid);
+    let key = match ProcessKey::of_child(&child) {
+        Ok(key) => key,
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("adapter-fetch-failed:spawn {err}"));
+        }
+    };
+    on_spawn(key);
 
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let pump = child.stderr.take().map(|pipe| {
@@ -326,7 +334,7 @@ pub(crate) fn run_fetch(
         }
         if started.elapsed() > FETCH_DEADLINE {
             // The whole group: a Volta or asdf shim would leave npm running after its own exit.
-            let _ = terminate_tree(pid);
+            let _ = terminate_tree(key);
             let _ = child.wait();
             return Err("adapter-fetch-failed:timed out".to_string());
         }

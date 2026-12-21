@@ -2,6 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::child_process::process_key::ProcessKey;
+
 use super::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
@@ -849,4 +851,31 @@ mod terminal {
             .expect("serializes");
         assert_eq!(sent, serde_json::json!(["iterm", "vscode"]));
     }
+}
+
+/// Two Atlas conversations in one worktree are two agents: the row lists both, ascending,
+/// and a session outside every worktree reaches none.
+#[test]
+fn two_conversations_in_one_worktree_both_show() {
+    let repo = Repo::new("two-conversations");
+    let held = repo.worktree("feat/two-agents");
+    let outside = repo.dir.join("elsewhere");
+    fs::create_dir_all(&outside).unwrap();
+    let read = read_repository(
+        &repo.main,
+        &[
+            (ProcessKey::fixture(42), held.join("src")),
+            (ProcessKey::fixture(41), held.clone()),
+            (ProcessKey::fixture(43), outside),
+        ],
+        &[],
+    )
+    .expect("repository reads");
+    let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();
+    assert_eq!(wire["acpPids"], serde_json::json!([41, 42]), "{wire}");
+    let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
+    assert_eq!(
+        serde_json::to_value(main).unwrap()["acpPids"],
+        serde_json::json!([])
+    );
 }

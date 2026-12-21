@@ -89,7 +89,8 @@ stalls or panics holds no place against the worktree reads that follow:
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Claude Agent in Atlas**; so does the main checkout while such a session
-  works there.
+  works there. Each session is its own agent, so two conversations in one
+  worktree show as two (`acpPids` on the worktree's row).
 
 ## Waiting for you
 
