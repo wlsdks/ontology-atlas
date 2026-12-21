@@ -111,10 +111,9 @@ every CI job activates that version through Corepack.
 - **`blockExoticSubdeps: true`.** A transitive dependency must come from the
   registry; one that points at a Git repository or a tarball URL is refused.
 
-Cargo has the same cool-down for `src-tauri/Cargo.lock`: `.cargo/config.toml`
-sets `global-min-publish-age = "7 days"`, so `cargo update` resolves no crate
-version published less than seven days ago and prints the newer one it passed
-over. A build with `--locked` resolves nothing and is not affected.
+Cargo has no such wait. `cargo update` takes the newest official release of
+each crate in `src-tauri/Cargo.lock` (never a pre-release or a yanked version)
+on the day it runs, and a build with `--locked` resolves nothing.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`, so the root file carries exact excludes for versions that were
@@ -140,10 +139,8 @@ days old. Naming the version rather than the package keeps every later release
 of that package under the cool-down.
 
 For a crate, take that exact version with
-`cargo update -p <crate> --precise <version> --config 'registry.global-min-publish-age="0"'`
-and name the advisory in the same pull request; the setting itself stays. That
-command lifts the wait for everything it resolves, so check that the lock file's
-diff names only that crate.
+`cargo update -p <crate> --precise <version>` and name the advisory in the same
+pull request.
 
 A package published as a family needs every sibling it pins at that exact
 version, each listed exactly. A framework package that pins its own `@scope/env`
