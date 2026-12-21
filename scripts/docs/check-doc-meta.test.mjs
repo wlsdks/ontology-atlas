@@ -236,7 +236,6 @@ test('instruction files cite no retired document; a live citation of a supersede
   const root = fixture({
     'docs/benchmark/OLD.md': doc('historical'),
     'docs/benchmark/NEW.md': doc('historical'),
-    'docs/benchmark/SPLIT.md': doc('current'),
     'docs/benchmark/GONE.md': doc('superseded', 'superseded_by: docs/benchmark/SPLIT.md\n'),
     'docs/history/2026.md': '# no frontmatter\n',
     'docs/DECISIONS.md': '# ledger\nSee `docs/benchmark/GONE.md` and `docs/benchmark/OLD.md`.\n',
@@ -248,6 +247,8 @@ test('instruction files cite no retired document; a live citation of a supersede
     // Passes: the successor is cited too; a draft; a historical doc may cite anything.
     'docs/features/good.md': `${doc('draft')}See [gone](../benchmark/GONE.md#x) and \`docs/benchmark/SPLIT.md\`.\n`,
     'docs/benchmark/FREE.md': `${doc('historical')}See \`docs/benchmark/GONE.md\`.\n`,
+    // Passes: the successor itself says what it replaces.
+    'docs/benchmark/SPLIT.md': `${doc('current')}It replaces \`docs/benchmark/GONE.md\`.\n`,
     // Passes: an instruction file citing a current doc.
     '.codex/probe.md': '# c\nSee `docs/benchmark/SPLIT.md`.\n',
   });

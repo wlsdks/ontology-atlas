@@ -315,7 +315,7 @@ export function citationProblems(root = ROOT) {
         problems.push({ file: repoPath, key: 'citation', message: `cites ${target}, which ${why}; instruction files cite only current documents` });
       }
       if (live && status === 'superseded') {
-        const missing = asList(successors).map(String).filter((successor) => !cited.has(successor));
+        const missing = asList(successors).map(String).filter((successor) => successor !== repoPath && !cited.has(successor));
         if (missing.length > 0) {
           problems.push({ file: repoPath, key: 'citation', message: `cites superseded ${target} without its successor ${missing.join(', ')}` });
         }
