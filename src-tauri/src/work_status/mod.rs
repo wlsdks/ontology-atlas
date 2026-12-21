@@ -70,24 +70,26 @@ pub fn work_status_read(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
 ) -> WorkStatusSnapshot {
-    let root = match granted_root(&repository_path) {
-        Ok(root) => root,
-        Err(status) => return WorkStatusSnapshot::unavailable(status),
-    };
-    let acp_roots = sessions.session_roots();
-    let acp_pids: Vec<u32> = acp_roots.iter().map(|(pid, _)| *pid).collect();
-    let processes = agent_processes::agent_processes(&acp_pids);
-    match worktrees::read_repository(&root, &acp_roots, &processes) {
-        Ok(read) => WorkStatusSnapshot {
-            status: "ready".into(),
-            root: read.root.to_string_lossy().into_owned(),
-            repository: read.repository,
-            host: read.host,
-            base_branch: read.base_branch,
-            worktrees: read.rows,
-        },
-        Err(status) => WorkStatusSnapshot::unavailable(status),
-    }
+    crate::blocking::in_place(|| {
+        let root = match granted_root(&repository_path) {
+            Ok(root) => root,
+            Err(status) => return WorkStatusSnapshot::unavailable(status),
+        };
+        let acp_roots = sessions.session_roots();
+        let acp_pids: Vec<u32> = acp_roots.iter().map(|(pid, _)| *pid).collect();
+        let processes = agent_processes::agent_processes(&acp_pids);
+        match worktrees::read_repository(&root, &acp_roots, &processes) {
+            Ok(read) => WorkStatusSnapshot {
+                status: "ready".into(),
+                root: read.root.to_string_lossy().into_owned(),
+                repository: read.repository,
+                host: read.host,
+                base_branch: read.base_branch,
+                worktrees: read.rows,
+            },
+            Err(status) => WorkStatusSnapshot::unavailable(status),
+        }
+    })
 }
 
 /// A digest of the Git administrative files that change when a worktree is added, removed,
@@ -98,13 +100,15 @@ pub fn work_status_fingerprint(
     sessions: State<'_, AcpSessions>,
     repository_path: String,
 ) -> Option<String> {
-    let root = granted_root(&repository_path).ok()?;
-    let acp_pids: Vec<u32> = sessions
-        .session_roots()
-        .iter()
-        .map(|(pid, _)| *pid)
-        .collect();
-    fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
+            .iter()
+            .map(|(pid, _)| *pid)
+            .collect();
+        fingerprint::admin_fingerprint(&root, &agent_processes::agent_processes(&acp_pids))
+    })
 }
 
 /// What each Claude Code session in the repository's worktrees says of itself (waiting for its
@@ -120,33 +124,37 @@ pub fn work_status_agent_sessions(
     repository_path: String,
     read_serial: Option<u64>,
 ) -> Option<agent_sessions::SessionsRead> {
-    let root = granted_root(&repository_path).ok()?;
-    let working_folder = app.path().app_data_dir().ok()?;
-    let acp_pids: Vec<u32> = sessions
-        .session_roots()
-        .iter()
-        .map(|(pid, _)| *pid)
-        .collect();
-    agent_sessions::sessions_read(
-        &root,
-        &agent_processes::agent_processes(&acp_pids),
-        &working_folder,
-        read_serial,
-    )
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let working_folder = app.path().app_data_dir().ok()?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
+            .iter()
+            .map(|(pid, _)| *pid)
+            .collect();
+        agent_sessions::sessions_read(
+            &root,
+            &agent_processes::agent_processes(&acp_pids),
+            &working_folder,
+            read_serial,
+        )
+    })
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the
 /// program, and the last list leaves memory.
 #[tauri::command(async)]
 pub fn work_status_set_agent_sessions_read(on: bool) {
-    agent_sessions::set_reading(on);
+    crate::blocking::in_place(|| {
+        agent_sessions::set_reading(on);
+    })
 }
 
 /// One stamp per worktree from stats of its `HEAD`, `index` and reflog; the page reads a
 /// worktree's activity again only when its stamp moves or on its beat. Spawns no process.
 #[tauri::command(async)]
 pub fn work_status_activity_stamps(repository_path: String) -> Option<BTreeMap<String, String>> {
-    activity::activity_stamps(&granted_root(&repository_path).ok()?)
+    crate::blocking::in_place(|| activity::activity_stamps(&granted_root(&repository_path).ok()?))
 }
 
 /// What one worktree is doing: its newest commit subjects beyond the base branch and its
@@ -157,8 +165,10 @@ pub fn work_status_activity(
     worktree_id: String,
     base_branch: Option<String>,
 ) -> Option<activity::WorktreeActivity> {
-    let root = granted_root(&repository_path).ok()?;
-    activity::read_activity(&root, &worktree_id, base_branch.as_deref())
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        activity::read_activity(&root, &worktree_id, base_branch.as_deref())
+    })
 }
 
 /// How many changes the base branch took in since `since_epoch_s`, merges and squashed commits
@@ -169,18 +179,22 @@ pub fn work_status_merged_count(
     base_branch: String,
     since_epoch_s: i64,
 ) -> Option<u32> {
-    merged_count::read_merged_count(
-        &granted_root(&repository_path).ok()?,
-        &base_branch,
-        since_epoch_s,
-    )
+    crate::blocking::in_place(|| {
+        merged_count::read_merged_count(
+            &granted_root(&repository_path).ok()?,
+            &base_branch,
+            since_epoch_s,
+        )
+    })
 }
 
 /// The person switched session names on or off. Off holds in Rust: the list is read without
 /// names and the names held leave memory at once; on, they return with the next list read.
 #[tauri::command(async)]
 pub fn work_status_set_session_names(on: bool) {
-    agent_sessions::set_names(on);
+    crate::blocking::in_place(|| {
+        agent_sessions::set_names(on);
+    })
 }
 
 /// How many files changed in each drawn worktree, per 10 s step for the last hour, and when the
@@ -192,35 +206,41 @@ pub fn work_status_file_pulse(
     repository_path: String,
     worktree_ids: Vec<String>,
 ) -> Option<file_pulse::PulseRead> {
-    #[cfg(target_os = "macos")]
-    {
-        let root = granted_root(&repository_path).ok()?;
-        file_pulse::pulse_read(
-            agent_sessions::worktree_folders(&root),
-            &worktree_ids,
-            crate::app_shell::open_file_limit::soft_open_file_limit(),
-            file_pulse::git_check,
-        )
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (repository_path, worktree_ids);
-        None
-    }
+    crate::blocking::in_place(|| {
+        #[cfg(target_os = "macos")]
+        {
+            let root = granted_root(&repository_path).ok()?;
+            file_pulse::pulse_read(
+                agent_sessions::worktree_folders(&root),
+                &worktree_ids,
+                crate::app_shell::open_file_limit::soft_open_file_limit(),
+                file_pulse::git_check,
+            )
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (repository_path, worktree_ids);
+            None
+        }
+    })
 }
 
 /// Work status was hidden: the watcher stops, and the counts wait for it to be shown again. Rust
 /// also ends a watcher nobody asked for in 10 s, so a page that vanished leaves none running.
 #[tauri::command(async)]
 pub fn work_status_pause_file_pulse() {
-    file_pulse::stop_watching();
+    crate::blocking::in_place(|| {
+        file_pulse::stop_watching();
+    })
 }
 
 /// The person switched the file-change pulse on or off. Off stops the watcher, drops every count,
 /// and holds in Rust, so no ask starts it again.
 #[tauri::command(async)]
 pub fn work_status_set_file_pulse(on: bool) {
-    file_pulse::set_watching(on);
+    crate::blocking::in_place(|| {
+        file_pulse::set_watching(on);
+    })
 }
 
 /// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
@@ -231,22 +251,26 @@ pub fn work_status_load(
     repository_path: String,
     session_pids: Option<Vec<u32>>,
 ) -> Option<load::LoadRead> {
-    let root = granted_root(&repository_path).ok()?;
-    let acp_pids: Vec<u32> = sessions
-        .session_roots()
-        .iter()
-        .map(|(pid, _)| *pid)
-        .collect();
-    load::load_read(
-        &agent_sessions::worktree_folders(&root),
-        &acp_pids,
-        &session_pids.unwrap_or_default(),
-    )
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
+            .iter()
+            .map(|(pid, _)| *pid)
+            .collect();
+        load::load_read(
+            &agent_sessions::worktree_folders(&root),
+            &acp_pids,
+            &session_pids.unwrap_or_default(),
+        )
+    })
 }
 
 /// Load is read now (switched on and the screen visible) or not. Off holds in Rust and drops every
 /// sample held, so the first sample after it has no CPU figure.
 #[tauri::command(async)]
 pub fn work_status_set_load(on: bool) {
-    load::set_reading(on);
+    crate::blocking::in_place(|| {
+        load::set_reading(on);
+    })
 }

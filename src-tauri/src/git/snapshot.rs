@@ -44,114 +44,117 @@ pub fn git_push_only(
     expected_upstream: Option<String>,
     set_upstream: bool,
 ) -> Result<PushOnlyOutcome, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let pathspec = vault_pathspec(&repo_root, &vault_dir);
-    if is_head_detached(&repo_root)
-        || get_current_branch(&repo_root).as_deref() != Some(expected_branch.as_str())
-        || get_head_hash(&repo_root).as_deref() != Some(expected_head.as_str())
-        || get_upstream_ref(&repo_root) != expected_upstream
-    {
-        return Err(coded("push-state-changed", ""));
-    }
-    if !get_porcelain_status(&repo_root, &pathspec)?.is_empty() {
-        return Err(coded("push-folder-changed", ""));
-    }
-
-    let (remote, target) = if let Some(upstream) = expected_upstream {
-        let remote = single_git_config(&repo_root, &format!("branch.{expected_branch}.remote"))?;
-        let target = single_git_config(&repo_root, &format!("branch.{expected_branch}.merge"))?;
-        if remote == "."
-            || !target.starts_with("refs/heads/")
-            || upstream != format!("{remote}/{}", &target["refs/heads/".len()..])
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let pathspec = vault_pathspec(&repo_root, &vault_dir);
+        if is_head_detached(&repo_root)
+            || get_current_branch(&repo_root).as_deref() != Some(expected_branch.as_str())
+            || get_head_hash(&repo_root).as_deref() != Some(expected_head.as_str())
+            || get_upstream_ref(&repo_root) != expected_upstream
         {
             return Err(coded("push-state-changed", ""));
         }
-        (remote, target)
-    } else if set_upstream && get_remote_url(&repo_root, "origin").is_some() {
-        // A missing tracking ref may mean the configured destination was not fetched.
-        for key in ["remote", "merge"] {
-            let setting = run_git(
-                &repo_root,
-                &[
-                    "config",
-                    "--get-all",
-                    &format!("branch.{expected_branch}.{key}"),
-                ],
-            )?;
-            if setting.success {
-                return Err(coded("push-existing-upstream", ""));
-            }
-            if !setting.stderr.trim().is_empty() {
+        if !get_porcelain_status(&repo_root, &pathspec)?.is_empty() {
+            return Err(coded("push-folder-changed", ""));
+        }
+
+        let (remote, target) = if let Some(upstream) = expected_upstream {
+            let remote =
+                single_git_config(&repo_root, &format!("branch.{expected_branch}.remote"))?;
+            let target = single_git_config(&repo_root, &format!("branch.{expected_branch}.merge"))?;
+            if remote == "."
+                || !target.starts_with("refs/heads/")
+                || upstream != format!("{remote}/{}", &target["refs/heads/".len()..])
+            {
                 return Err(coded("push-state-changed", ""));
             }
-        }
-        (
-            "origin".to_string(),
-            format!("refs/heads/{expected_branch}"),
-        )
-    } else {
-        return Err(coded("push-no-upstream", ""));
-    };
+            (remote, target)
+        } else if set_upstream && get_remote_url(&repo_root, "origin").is_some() {
+            // A missing tracking ref may mean the configured destination was not fetched.
+            for key in ["remote", "merge"] {
+                let setting = run_git(
+                    &repo_root,
+                    &[
+                        "config",
+                        "--get-all",
+                        &format!("branch.{expected_branch}.{key}"),
+                    ],
+                )?;
+                if setting.success {
+                    return Err(coded("push-existing-upstream", ""));
+                }
+                if !setting.stderr.trim().is_empty() {
+                    return Err(coded("push-state-changed", ""));
+                }
+            }
+            (
+                "origin".to_string(),
+                format!("refs/heads/{expected_branch}"),
+            )
+        } else {
+            return Err(coded("push-no-upstream", ""));
+        };
 
-    // Git sends to every configured push URL. Refuse ambiguous destinations before
-    // starting so an earlier destination cannot succeed while a later one fails.
-    let urls = run_git(
-        &repo_root,
-        &["remote", "get-url", "--push", "--all", &remote],
-    )?;
-    if !urls.success || urls.stdout.trim().is_empty() {
-        return Err(coded("push-state-changed", ""));
-    }
-    if urls.stdout.lines().count() != 1 {
-        return Err(coded("push-multiple-destinations", ""));
-    }
-    // An explicit object and destination ignore push.default and remote push refspecs;
-    // disable mirror and followTags so configuration cannot add unrelated refs.
-    let mirror = format!("remote.{remote}.mirror=false");
-    let refspec = format!("{expected_head}:{target}");
-    let out = run_network_git(
-        &repo_root,
-        &[
-            "-c",
-            &mirror,
-            "-c",
-            "push.pushOption=",
-            "push",
-            "--no-follow-tags",
-            "--recurse-submodules=no",
-            "--",
-            &remote,
-            &refspec,
-        ],
-    )?;
-    if !out.success {
-        let info = classify_git_error(&git_error_text(&out), "push");
-        return Ok(PushOnlyOutcome {
-            pushed: false,
-            upstream_set: false,
-            message: Some(classified_error_string(&info)),
-            guidance: info.guidance,
-        });
-    }
-    // A raw object refspec cannot set tracking with `push -u`; set it only after
-    // the send succeeded, and report the partial outcome if Git cannot do so.
-    let upstream_set = if set_upstream {
-        let tracking = format!("{remote}/{}", &target["refs/heads/".len()..]);
-        run_git(
+        // Git sends to every configured push URL. Refuse ambiguous destinations before
+        // starting so an earlier destination cannot succeed while a later one fails.
+        let urls = run_git(
             &repo_root,
-            &["branch", "--set-upstream-to", &tracking, &expected_branch],
-        )
-        .map(|result| result.success)
-        .unwrap_or(false)
-    } else {
-        true
-    };
-    Ok(PushOnlyOutcome {
-        pushed: true,
-        upstream_set,
-        message: (!upstream_set).then(|| coded("push-tracking-not-set", "")),
-        guidance: None,
+            &["remote", "get-url", "--push", "--all", &remote],
+        )?;
+        if !urls.success || urls.stdout.trim().is_empty() {
+            return Err(coded("push-state-changed", ""));
+        }
+        if urls.stdout.lines().count() != 1 {
+            return Err(coded("push-multiple-destinations", ""));
+        }
+        // An explicit object and destination ignore push.default and remote push refspecs;
+        // disable mirror and followTags so configuration cannot add unrelated refs.
+        let mirror = format!("remote.{remote}.mirror=false");
+        let refspec = format!("{expected_head}:{target}");
+        let out = run_network_git(
+            &repo_root,
+            &[
+                "-c",
+                &mirror,
+                "-c",
+                "push.pushOption=",
+                "push",
+                "--no-follow-tags",
+                "--recurse-submodules=no",
+                "--",
+                &remote,
+                &refspec,
+            ],
+        )?;
+        if !out.success {
+            let info = classify_git_error(&git_error_text(&out), "push");
+            return Ok(PushOnlyOutcome {
+                pushed: false,
+                upstream_set: false,
+                message: Some(classified_error_string(&info)),
+                guidance: info.guidance,
+            });
+        }
+        // A raw object refspec cannot set tracking with `push -u`; set it only after
+        // the send succeeded, and report the partial outcome if Git cannot do so.
+        let upstream_set = if set_upstream {
+            let tracking = format!("{remote}/{}", &target["refs/heads/".len()..]);
+            run_git(
+                &repo_root,
+                &["branch", "--set-upstream-to", &tracking, &expected_branch],
+            )
+            .map(|result| result.success)
+            .unwrap_or(false)
+        } else {
+            true
+        };
+        Ok(PushOnlyOutcome {
+            pushed: true,
+            upstream_set,
+            message: (!upstream_set).then(|| coded("push-tracking-not-set", "")),
+            guidance: None,
+        })
     })
 }
 
@@ -191,88 +194,91 @@ pub fn git_snapshot(
     push: Option<bool>,
     set_upstream: Option<bool>,
 ) -> Result<GitSnapshotResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let pathspec = vault_pathspec(&repo_root, &vault_dir);
-    let set_upstream = set_upstream.unwrap_or(false);
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let pathspec = vault_pathspec(&repo_root, &vault_dir);
+        let set_upstream = set_upstream.unwrap_or(false);
 
-    let rows = get_porcelain_status(&repo_root, &pathspec)?;
-    if rows.is_empty() {
-        // A requested push still sends already recorded steps when nothing is new.
+        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        if rows.is_empty() {
+            // A requested push still sends already recorded steps when nothing is new.
+            let push_outcome = if push.unwrap_or(false) {
+                Some(run_push(&repo_root, set_upstream))
+            } else {
+                None
+            };
+            return Ok(GitSnapshotResult {
+                committed: false,
+                reason: Some("no-changes".into()),
+                commit_hash: None,
+                subject: None,
+                summary: None,
+                counts: count_by_status(&[]),
+                files: Vec::new(),
+                staged_outside_vault: Vec::new(),
+                push: push_outcome,
+            });
+        }
+
+        let changes = build_change_summary(&rows, &repo_root, &vault_dir);
+        let auto_summary = format_snapshot_summary(&changes);
+        let custom = message.as_deref().map(str::trim).filter(|m| !m.is_empty());
+        let subject = custom.unwrap_or(&auto_summary).to_string();
+        let full_message =
+            build_commit_message(&subject, &auto_summary, &changes, custom.is_some());
+
+        let full_rows = get_full_porcelain_status(&repo_root);
+        let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
+
+        // Only untracked files inside the vault are added; tracked changes go through the
+        // pathspec partial commit without touching the index.
+        let untracked: Vec<&str> = rows
+            .iter()
+            .filter(|r| r.index == '?' && r.worktree == '?')
+            .map(|r| r.path.as_str())
+            .collect();
+        if !untracked.is_empty() {
+            let mut add_args: Vec<&str> = vec!["add", "--"];
+            add_args.extend_from_slice(&untracked);
+            let add_run = run_git(&repo_root, &add_args)?;
+            if !add_run.success {
+                let info = classify_git_error(&git_error_text(&add_run), "commit");
+                return Err(classified_error_string(&info));
+            }
+        }
+
+        let commit_run = run_git(
+            &repo_root,
+            &["commit", "-m", &full_message, "--", &pathspec],
+        )?;
+        if !commit_run.success {
+            let info = classify_git_error(&git_error_text(&commit_run), "commit");
+            return Err(classified_error_string(&info));
+        }
+
+        let commit_hash = get_head_hash(&repo_root);
+
+        let counts = count_by_status(&changes);
+
+        // `-u` only on the explicit send-this-branch press, never because an upstream is missing.
         let push_outcome = if push.unwrap_or(false) {
             Some(run_push(&repo_root, set_upstream))
         } else {
             None
         };
-        return Ok(GitSnapshotResult {
-            committed: false,
-            reason: Some("no-changes".into()),
-            commit_hash: None,
-            subject: None,
-            summary: None,
-            counts: count_by_status(&[]),
-            files: Vec::new(),
-            staged_outside_vault: Vec::new(),
+
+        Ok(GitSnapshotResult {
+            committed: true,
+            reason: None,
+            commit_hash,
+            subject: Some(subject),
+            summary: Some(auto_summary),
+            counts,
+            files: changes,
+            staged_outside_vault: staged_outside,
             push: push_outcome,
-        });
-    }
-
-    let changes = build_change_summary(&rows, &repo_root, &vault_dir);
-    let auto_summary = format_snapshot_summary(&changes);
-    let custom = message.as_deref().map(str::trim).filter(|m| !m.is_empty());
-    let subject = custom.unwrap_or(&auto_summary).to_string();
-    let full_message = build_commit_message(&subject, &auto_summary, &changes, custom.is_some());
-
-    let full_rows = get_full_porcelain_status(&repo_root);
-    let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
-
-    // Only untracked files inside the vault are added; tracked changes go through the
-    // pathspec partial commit without touching the index.
-    let untracked: Vec<&str> = rows
-        .iter()
-        .filter(|r| r.index == '?' && r.worktree == '?')
-        .map(|r| r.path.as_str())
-        .collect();
-    if !untracked.is_empty() {
-        let mut add_args: Vec<&str> = vec!["add", "--"];
-        add_args.extend_from_slice(&untracked);
-        let add_run = run_git(&repo_root, &add_args)?;
-        if !add_run.success {
-            let info = classify_git_error(&git_error_text(&add_run), "commit");
-            return Err(classified_error_string(&info));
-        }
-    }
-
-    let commit_run = run_git(
-        &repo_root,
-        &["commit", "-m", &full_message, "--", &pathspec],
-    )?;
-    if !commit_run.success {
-        let info = classify_git_error(&git_error_text(&commit_run), "commit");
-        return Err(classified_error_string(&info));
-    }
-
-    let commit_hash = get_head_hash(&repo_root);
-
-    let counts = count_by_status(&changes);
-
-    // `-u` only on the explicit send-this-branch press, never because an upstream is missing.
-    let push_outcome = if push.unwrap_or(false) {
-        Some(run_push(&repo_root, set_upstream))
-    } else {
-        None
-    };
-
-    Ok(GitSnapshotResult {
-        committed: true,
-        reason: None,
-        commit_hash,
-        subject: Some(subject),
-        summary: Some(auto_summary),
-        counts,
-        files: changes,
-        staged_outside_vault: staged_outside,
-        push: push_outcome,
+        })
     })
 }
 

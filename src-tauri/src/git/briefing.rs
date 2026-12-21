@@ -514,13 +514,15 @@ pub fn git_change_briefing(
     start_epoch: i64,
     end_epoch: i64,
 ) -> Result<ChangeBriefing, String> {
-    Ok(measure(
-        &vault_path,
-        &project_slug,
-        start_epoch,
-        end_epoch,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(measure(
+            &vault_path,
+            &project_slug,
+            start_epoch,
+            end_epoch,
+            || {},
+        ))
+    })
 }
 fn measure(
     vault: &str,
@@ -538,12 +540,14 @@ pub fn git_source_briefing(
     start_epoch: i64,
     end_epoch: i64,
 ) -> Result<ChangeBriefing, String> {
-    Ok(measure_identity(
-        || picked_identity(&source_path),
-        start_epoch,
-        end_epoch,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(measure_identity(
+            || picked_identity(&source_path),
+            start_epoch,
+            end_epoch,
+            || {},
+        ))
+    })
 }
 
 fn measure_identity(
@@ -633,13 +637,15 @@ pub fn git_change_release_span(
     base: Option<String>,
     tip: String,
 ) -> Result<ChangeBriefing, String> {
-    Ok(measure_span(
-        || identity(&vault_path, &project_slug),
-        &snapshot,
-        base.as_deref(),
-        &tip,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(measure_span(
+            || identity(&vault_path, &project_slug),
+            &snapshot,
+            base.as_deref(),
+            &tip,
+            || {},
+        ))
+    })
 }
 
 #[tauri::command(async)]
@@ -649,13 +655,15 @@ pub fn git_source_release_span(
     base: Option<String>,
     tip: String,
 ) -> Result<ChangeBriefing, String> {
-    Ok(measure_span(
-        || picked_identity(&source_path),
-        &snapshot,
-        base.as_deref(),
-        &tip,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(measure_span(
+            || picked_identity(&source_path),
+            &snapshot,
+            base.as_deref(),
+            &tip,
+            || {},
+        ))
+    })
 }
 
 /// The first-parent changes after `base` up to `tip`, both commits a release list issued; no
@@ -765,15 +773,17 @@ pub fn git_change_briefing_patch(
     tip: String,
     path: String,
 ) -> Result<ChangeBriefingPatch, String> {
-    Ok(read_patch(
-        &vault_path,
-        &project_slug,
-        &head,
-        base.as_deref(),
-        &tip,
-        &path,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(read_patch(
+            &vault_path,
+            &project_slug,
+            &head,
+            base.as_deref(),
+            &tip,
+            &path,
+            || {},
+        ))
+    })
 }
 fn read_patch(
     vault: &str,
@@ -802,14 +812,16 @@ pub fn git_source_briefing_patch(
     tip: String,
     path: String,
 ) -> Result<ChangeBriefingPatch, String> {
-    Ok(read_patch_identity(
-        || picked_identity(&source_path),
-        &head,
-        base.as_deref(),
-        &tip,
-        &path,
-        || {},
-    ))
+    crate::blocking::in_place(|| {
+        Ok(read_patch_identity(
+            || picked_identity(&source_path),
+            &head,
+            base.as_deref(),
+            &tip,
+            &path,
+            || {},
+        ))
+    })
 }
 
 fn read_patch_identity(

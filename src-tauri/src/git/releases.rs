@@ -235,12 +235,12 @@ pub fn git_change_releases(
     vault_path: String,
     project_slug: String,
 ) -> Result<ReleaseList, String> {
-    Ok(list_releases(|| identity(&vault_path, &project_slug)))
+    crate::blocking::in_place(|| Ok(list_releases(|| identity(&vault_path, &project_slug))))
 }
 
 #[tauri::command(async)]
 pub fn git_source_releases(source_path: String) -> Result<ReleaseList, String> {
-    Ok(list_releases(|| picked_identity(&source_path)))
+    crate::blocking::in_place(|| Ok(list_releases(|| picked_identity(&source_path))))
 }
 
 pub(super) fn list_releases(resolve: impl Fn() -> Result<Identity, String>) -> ReleaseList {
@@ -412,12 +412,14 @@ pub fn git_change_release_walk(
     tip: String,
     skip: usize,
 ) -> Result<ReleaseWalk, String> {
-    Ok(walk(
-        || identity(&vault_path, &project_slug),
-        &snapshot,
-        &tip,
-        skip,
-    ))
+    crate::blocking::in_place(|| {
+        Ok(walk(
+            || identity(&vault_path, &project_slug),
+            &snapshot,
+            &tip,
+            skip,
+        ))
+    })
 }
 
 #[tauri::command(async)]
@@ -427,12 +429,14 @@ pub fn git_source_release_walk(
     tip: String,
     skip: usize,
 ) -> Result<ReleaseWalk, String> {
-    Ok(walk(
-        || picked_identity(&source_path),
-        &snapshot,
-        &tip,
-        skip,
-    ))
+    crate::blocking::in_place(|| {
+        Ok(walk(
+            || picked_identity(&source_path),
+            &snapshot,
+            &tip,
+            skip,
+        ))
+    })
 }
 
 /// One step of the first-parent walk from `tip`: up to `WALK_STEP` commits after the first

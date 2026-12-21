@@ -40,21 +40,23 @@ pub fn git_enclosing_repository(
     vault_path: String,
     project_slug: String,
 ) -> Result<EnclosingRepository, String> {
-    let vault = validate_vault_dir(&vault_path)?;
-    let text = |path: PathBuf| Some(path.to_string_lossy().into_owned());
-    Ok(match enclosing(&vault, &project_slug) {
-        Enclosing::WorkTree(root) => EnclosingRepository {
-            root: text(root),
-            untracked_project: None,
-        },
-        Enclosing::UntrackedProject(project) => EnclosingRepository {
-            root: None,
-            untracked_project: text(project),
-        },
-        Enclosing::Nothing => EnclosingRepository {
-            root: None,
-            untracked_project: None,
-        },
+    crate::blocking::in_place(|| {
+        let vault = validate_vault_dir(&vault_path)?;
+        let text = |path: PathBuf| Some(path.to_string_lossy().into_owned());
+        Ok(match enclosing(&vault, &project_slug) {
+            Enclosing::WorkTree(root) => EnclosingRepository {
+                root: text(root),
+                untracked_project: None,
+            },
+            Enclosing::UntrackedProject(project) => EnclosingRepository {
+                root: None,
+                untracked_project: text(project),
+            },
+            Enclosing::Nothing => EnclosingRepository {
+                root: None,
+                untracked_project: None,
+            },
+        })
     })
 }
 
@@ -63,14 +65,16 @@ pub fn git_enclosing_repository(
 /// parent itself. It only inits; nothing is added, committed or configured.
 #[tauri::command(async)]
 pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitInitResult, String> {
-    let vault = validate_vault_dir(&vault_path)?;
-    if binding_stands(&vault, &project_slug) {
-        return Err(coded("git-init-project-unavailable", ""));
-    }
-    match enclosing(&vault, &project_slug) {
-        Enclosing::UntrackedProject(project) => init_repository(&project, &vault),
-        _ => Err(coded("git-init-project-unavailable", "")),
-    }
+    crate::blocking::in_place(|| {
+        let vault = validate_vault_dir(&vault_path)?;
+        if binding_stands(&vault, &project_slug) {
+            return Err(coded("git-init-project-unavailable", ""));
+        }
+        match enclosing(&vault, &project_slug) {
+            Enclosing::UntrackedProject(project) => init_repository(&project, &vault),
+            _ => Err(coded("git-init-project-unavailable", "")),
+        }
+    })
 }
 
 /// The project above an Atlas-made `<project>/atlas` (`project_root`, which also requires its

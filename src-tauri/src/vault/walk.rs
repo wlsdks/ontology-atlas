@@ -37,49 +37,51 @@ pub(crate) fn list_vault_directory(
     include_links: Option<bool>,
     with_stamps: Option<bool>,
 ) -> Result<Vec<TauriVaultEntry>, String> {
-    let dir = resolve_existing_inside(&root_path, &relative_path)?;
-    let volume = (with_stamps == Some(true)).then(|| Volume::of(&dir));
-    let entries = fs::read_dir(dir).map_err(|err| err.to_string())?;
-    let mut out = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|err| err.to_string())?;
-        let file_type = entry.file_type().map_err(|err| err.to_string())?;
-        let kind = if file_type.is_symlink() {
-            if include_links != Some(true) {
-                continue;
-            }
-            "symlink"
-        } else if file_type.is_dir() {
-            "directory"
-        } else if file_type.is_file() {
-            "file"
-        } else {
-            continue;
-        };
-        let (last_modified, size, file_id) = match &volume {
-            Some(volume) if kind == "file" => {
-                // `DirEntry::metadata` does not follow a link; a file gone since the listing is skipped.
-                let Ok(metadata) = entry.metadata() else {
+    crate::blocking::in_place(|| {
+        let dir = resolve_existing_inside(&root_path, &relative_path)?;
+        let volume = (with_stamps == Some(true)).then(|| Volume::of(&dir));
+        let entries = fs::read_dir(dir).map_err(|err| err.to_string())?;
+        let mut out = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|err| err.to_string())?;
+            let file_type = entry.file_type().map_err(|err| err.to_string())?;
+            let kind = if file_type.is_symlink() {
+                if include_links != Some(true) {
                     continue;
-                };
-                (
-                    signed_millis(&metadata),
-                    Some(metadata.len()),
-                    file_id(volume, &metadata),
-                )
-            }
-            _ => (None, None, None),
-        };
-        out.push(TauriVaultEntry {
-            name: entry.file_name().to_string_lossy().to_string(),
-            kind: kind.into(),
-            last_modified,
-            size,
-            file_id,
-        });
-    }
-    out.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(out)
+                }
+                "symlink"
+            } else if file_type.is_dir() {
+                "directory"
+            } else if file_type.is_file() {
+                "file"
+            } else {
+                continue;
+            };
+            let (last_modified, size, file_id) = match &volume {
+                Some(volume) if kind == "file" => {
+                    // `DirEntry::metadata` does not follow a link; a file gone since the listing is skipped.
+                    let Ok(metadata) = entry.metadata() else {
+                        continue;
+                    };
+                    (
+                        signed_millis(&metadata),
+                        Some(metadata.len()),
+                        file_id(volume, &metadata),
+                    )
+                }
+                _ => (None, None, None),
+            };
+            out.push(TauriVaultEntry {
+                name: entry.file_name().to_string_lossy().to_string(),
+                kind: kind.into(),
+                last_modified,
+                size,
+                file_id,
+            });
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(out)
+    })
 }
 
 /// The vault walk's rule lives in `confined-files`, shared with the agent's program and undo; the

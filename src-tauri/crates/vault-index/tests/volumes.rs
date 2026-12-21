@@ -77,7 +77,7 @@ fn set_modified(path: &Path, time: SystemTime) {
 
 /// Opens with rows and writes back what it read; returns the paths answered from rows.
 fn open_and_keep(root: &Path, files: &[String]) -> Vec<String> {
-    let (found, _) = rows::lookup(root, NS, files).unwrap();
+    let found = rows::lookup(root, NS, files).unwrap();
     let mut from_rows = Vec::new();
     let mut misses = Vec::new();
     for (path, found) in files.iter().zip(found) {

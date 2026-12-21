@@ -6,7 +6,6 @@ import {
   DESTINATION_IDS,
   RAIL_ORDER,
   destinationsForVaultShape,
-  FOLDER_OPTIONAL_DESTINATIONS,
   FOLDER_OPTIONAL_RAIL_DESTINATIONS,
   landingForVaultShape,
   railDestinationsForVaultShape,
@@ -55,15 +54,15 @@ function drawn(ids: ReadonlySet<DestinationId>): string {
 }
 
 describe('railDestinationsForVaultShape', () => {
-  it('draws Map, Harness, Domains, Wiki, then Needs input, Agents, Review, Git, with no setup Agents tile, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+  it('draws Map, Harness, Domains, Wiki, then Needs input, the board, Review, Git, then Agents, for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
-      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | forYou workStatus changes git');
+      expect(drawn(railDestinationsForVaultShape(parts))).toBe('map architecture projects library | forYou workStatus changes git | agents');
     }
   });
 
-  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last, and never setup Agents for a busy id', () => {
-    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations', 'agents']));
-    expect(drawn(busy)).toBe('map architecture projects library | forYou workStatus changes git | automations');
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, last', () => {
+    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set<DestinationId>(['automations']));
+    expect(drawn(busy)).toBe('map architecture projects library | forYou workStatus changes git | agents automations');
   });
 
   it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
@@ -80,9 +79,8 @@ describe('railDestinationsForVaultShape', () => {
 });
 
 describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
-  it('draws Wiki, then Agents and Review without a folder; the setup Agents page keeps its key', () => {
-    expect(drawn(FOLDER_OPTIONAL_RAIL_DESTINATIONS)).toBe('library | workStatus changes');
-    expect(FOLDER_OPTIONAL_DESTINATIONS.has('agents')).toBe(true);
+  it('draws Wiki, then the board and Review, then Agents without a folder', () => {
+    expect(drawn(FOLDER_OPTIONAL_RAIL_DESTINATIONS)).toBe('library | workStatus changes | agents');
   });
 });
 
@@ -90,20 +88,6 @@ describe('the Needs input and Agents keys', () => {
   it('opens Needs input on G Y, and the Agents address on G A', () => {
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.y!]).toEqual({ to: '/$locale/for-you/' });
     expect(DESTINATION_ADDRESS[DESTINATION_BY_KEY.a!]).toEqual({ to: '/$locale/agents/' });
-  });
-});
-
-describe('Agent setup on each rail', () => {
-  it('keeps its own tile on the wiki and organization rails, and leaves it to the Agents tile on a codebase rail', () => {
-    for (const parts of [shape({ wiki: true }), shape({ organization: true })]) {
-      expect(railDestinationsForVaultShape(parts).has('agents')).toBe(true);
-    }
-    for (const parts of [shape({ map: true }), shape({}), null]) {
-      const rail = railDestinationsForVaultShape(parts);
-      expect(rail.has('agents')).toBe(false);
-      expect(rail.has('workStatus')).toBe(true);
-      expect(destinationsForVaultShape(parts).has('agents')).toBe(true);
-    }
   });
 });
 

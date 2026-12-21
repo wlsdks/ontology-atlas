@@ -39,30 +39,32 @@ fn read_library_collections_file(path: &Path) -> Result<Option<String>, String> 
 
 #[tauri::command(async)]
 pub(crate) fn read_library_collections(root_path: String) -> Result<Option<String>, String> {
-    const DIRECTORY: &str = ".ontology-atlas";
-    const FILE_NAME: &str = "library-collections.json";
-    #[cfg(unix)]
-    {
-        let root = canonical_root(&root_path)?;
-        let root_handle = confined_files::open_absolute_directory_no_follow(&root)?;
-        let Some(parent) =
-            confined_files::open_relative_directory(&root_handle, Path::new(DIRECTORY))?
-        else {
-            return Ok(None);
-        };
-        let file_name = std::ffi::CString::new(FILE_NAME).map_err(|error| error.to_string())?;
-        confined_files::read_entry_text(&parent, &file_name)
-    }
-    #[cfg(not(unix))]
-    {
-        // A read must not create the sidecar folder via the write-target resolver.
-        let path = resolve_inside(&root_path, &format!("{DIRECTORY}/{FILE_NAME}"))?;
-        if !path.exists() {
-            return Ok(None);
+    crate::blocking::in_place(|| {
+        const DIRECTORY: &str = ".ontology-atlas";
+        const FILE_NAME: &str = "library-collections.json";
+        #[cfg(unix)]
+        {
+            let root = canonical_root(&root_path)?;
+            let root_handle = confined_files::open_absolute_directory_no_follow(&root)?;
+            let Some(parent) =
+                confined_files::open_relative_directory(&root_handle, Path::new(DIRECTORY))?
+            else {
+                return Ok(None);
+            };
+            let file_name = std::ffi::CString::new(FILE_NAME).map_err(|error| error.to_string())?;
+            confined_files::read_entry_text(&parent, &file_name)
         }
-        let path = ensure_inside_canonical(&root_path, &path)?;
-        read_library_collections_file(&path)
-    }
+        #[cfg(not(unix))]
+        {
+            // A read must not create the sidecar folder via the write-target resolver.
+            let path = resolve_inside(&root_path, &format!("{DIRECTORY}/{FILE_NAME}"))?;
+            if !path.exists() {
+                return Ok(None);
+            }
+            let path = ensure_inside_canonical(&root_path, &path)?;
+            read_library_collections_file(&path)
+        }
+    })
 }
 
 /// Serialized only within this process; external editors do not share the lock, so the file is

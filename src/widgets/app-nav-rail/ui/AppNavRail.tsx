@@ -49,8 +49,6 @@ export interface AppNavRailProps {
   contextAddresses?: NavRailContextAddresses | null;
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
-  /** Whether this computer has a coding agent installed; `null` until detection answers, or outside the app. */
-  agentInstalled?: boolean | null;
   /**
    * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
    * documents' rows. The rail adds Improve's proposals, so the Needs input tile carries the one
@@ -118,7 +116,6 @@ export function AppNavRail({
   hidden,
   gitDirtyCount = 0,
   agentsNoticeCount = 0,
-  agentInstalled = null,
   forYouCount = 0,
   workRuns = NO_WORK_RUNS,
   visibleDestinations = null,
@@ -140,19 +137,14 @@ export function AppNavRail({
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const waitingCount = forYouCount + harnessImproveCount;
-  const setupTileShown = !visibleDestinations || visibleDestinations.has("agents");
-  /** Where Agent setup has no tile, the Agents tile (the board) carries what an install finished elsewhere changed. */
-  const setupBadge = !setupTileShown && agentsNoticeCount > 0;
-  /** There the Agents tile opens Agent setup while that badge stands or no coding agent is installed. */
-  const boardOpensSetup = setupBadge || (!setupTileShown && agentInstalled === false);
 
-  const activeId = resolveActiveNavRailItem(pathname, visibleDestinations);
+  const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
   // The mark moves at the press, while the pane still fades: the route changes only once it has.
   const crossfadeTarget = useCrossfadeTarget();
   const shownActiveId: AppNavRailItemId | null = mapEntryPending
     ? "map"
-    : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!), visibleDestinations);
+    : crossfadeTarget === null ? activeId : resolveActiveNavRailItem(stripLocalePrefix(crossfadeTarget.split(/[?#]/, 1)[0]!));
 
   const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(
     shownActiveId,
@@ -196,12 +188,7 @@ export function AppNavRail({
       badgeCount: waitingCount,
       badgeLabel: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined,
     },
-    workStatus: {
-      id: "workStatus",
-      address: boardOpensSetup ? DESTINATION_ADDRESS.agents : DESTINATION_ADDRESS.workStatus,
-      label: t("workStatus"),
-      badgeCount: setupBadge ? agentsNoticeCount : undefined,
-    },
+    workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
   };
   const destinations = RAIL_ORDER.flatMap((id) => {
     const destination = byId[id];

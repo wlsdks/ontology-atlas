@@ -292,250 +292,255 @@ pub(crate) fn acp_start(
     fix_id: Option<String>,
     on_event: AcpStream,
 ) -> Result<String, String> {
-    let (root, fix) = match fix_id {
-        None => {
-            let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
-            if let Some(reason) = vault_root_rejection(&root) {
-                return Err(format!("vault-root-rejected:{reason}"));
+    crate::blocking::in_place(|| {
+        let (root, fix) = match fix_id {
+            None => {
+                let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+                if let Some(reason) = vault_root_rejection(&root) {
+                    return Err(format!("vault-root-rejected:{reason}"));
+                }
+                (root, None)
             }
-            (root, None)
-        }
-        Some(fix_id) => {
-            let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;
-            (folder, Some(fix))
-        }
-    };
+            Some(fix_id) => {
+                let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;
+                (folder, Some(fix))
+            }
+        };
 
-    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-    let probe = acp::detection::command_lookup::FsProbe {
-        is_executable: &is_executable,
-        list_dir: &list_dir,
-        read_text: &read_text,
-        login_ok: &login_ok,
-    };
-    let home = crate::home::home_folder();
-    // Include app installs, or the screen keeps asking for installation.
-    let app_data_for_paths = app.path().app_data_dir().ok();
-    let managed_bin = app_data_for_paths
-        .as_deref()
-        .map(acp::install::cli::managed_cli_bin_dir);
-    // Include the app's Node for the same reason.
-    let managed_node_bin = app_data_for_paths
-        .as_deref()
-        .and_then(acp::install::node::managed_node_bin_dir);
-    let mut launch = acp::launch::resolve_launch(
-        &runtime_id,
-        home.as_deref(),
-        std::env::var_os("PATH").as_deref(),
-        &probe,
-        managed_bin.as_deref(),
-        managed_node_bin.as_deref(),
-    )?;
-    let repo_root = git::find_repo_root(&root).ok().flatten();
-    launch.path_env = acp::detection::search_path::path_without_vault_node_modules_bin(
-        &launch.path_env,
-        &root,
-        repo_root.as_deref(),
-    );
+        let (is_executable, list_dir, read_text, login_ok) =
+            acp::detection::login_probe::real_probe();
+        let probe = acp::detection::command_lookup::FsProbe {
+            is_executable: &is_executable,
+            list_dir: &list_dir,
+            read_text: &read_text,
+            login_ok: &login_ok,
+        };
+        let home = crate::home::home_folder();
+        // Include app installs, or the screen keeps asking for installation.
+        let app_data_for_paths = app.path().app_data_dir().ok();
+        let managed_bin = app_data_for_paths
+            .as_deref()
+            .map(acp::install::cli::managed_cli_bin_dir);
+        // Include the app's Node for the same reason.
+        let managed_node_bin = app_data_for_paths
+            .as_deref()
+            .and_then(acp::install::node::managed_node_bin_dir);
+        let mut launch = acp::launch::resolve_launch(
+            &runtime_id,
+            home.as_deref(),
+            std::env::var_os("PATH").as_deref(),
+            &probe,
+            managed_bin.as_deref(),
+            managed_node_bin.as_deref(),
+        )?;
+        let repo_root = git::find_repo_root(&root).ok().flatten();
+        launch.path_env = acp::detection::search_path::path_without_vault_node_modules_bin(
+            &launch.path_env,
+            &root,
+            repo_root.as_deref(),
+        );
 
-    // Heal a half-downloaded npx entry just before launch (see `acp/npx_cache.rs`), never one
-    // the app's own adapter fetch is still writing: that entry is unfinished, not broken.
-    let fetching = app
-        .try_state::<acp::install::adapter::AdapterFetches>()
-        .is_some_and(|fetches| fetches.is_fetching(&runtime_id));
-    let npx_preflight = if fetching {
-        acp::launch::npx_cache::NpxCachePreflight::CacheUnknown
-    } else {
-        acp::launch::npx_cache::preflight_npx_cache(&launch, home.as_deref())
-    };
-
-    // Never inherit the user's global settings: pre-allowed entries bypass the gate.
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-    // No start without a verified app-owned boundary. Shadow checks need the CLI's
-    // absolute path because a GUI app's PATH differs from the shell's.
-    let isolation_cli = acp::registry::registry_agent(&runtime_id)
-        .and_then(|agent| agent.cli.as_deref())
-        .and_then(|name| {
-            let dirs = acp::detection::command_lookup::candidate_bin_dirs(
-                home.as_deref(),
-                std::env::var_os("PATH").as_deref(),
-                &probe,
-                managed_bin.as_deref(),
-                managed_node_bin.as_deref(),
-            );
-            acp::detection::command_lookup::resolve_command(name, &dirs, &probe)
-        });
-    let (isolation_env, isolation_dir) = acp::isolation::prepare_runtime_isolation(
-        &runtime_id,
-        &app_data,
-        home.as_deref(),
-        isolation_cli.as_deref(),
-        &launch.path_env,
-    )?;
-
-    let spawned = matches!(
-        npx_preflight,
-        acp::launch::npx_cache::NpxCachePreflight::CacheReady
-    )
-    .then(|| {
-        acp::launch::npx_cache::launch_from_npx_cache(&launch, home.as_deref(), &is_executable)
-    })
-    .flatten();
-    log::info!(
-        "acp start {runtime_id}: {}",
-        if spawned.is_some() {
-            "cached adapter bin"
+        // Heal a half-downloaded npx entry just before launch (see `acp/npx_cache.rs`), never one
+        // the app's own adapter fetch is still writing: that entry is unfinished, not broken.
+        let fetching = app
+            .try_state::<acp::install::adapter::AdapterFetches>()
+            .is_some_and(|fetches| fetches.is_fetching(&runtime_id));
+        let npx_preflight = if fetching {
+            acp::launch::npx_cache::NpxCachePreflight::CacheUnknown
         } else {
-            "resolved launcher"
-        }
-    );
-    let spawned = spawned.unwrap_or_else(|| launch.clone());
-    let mut command = adapter_command(&spawned.program, &spawned.args, &app_data, &root);
-    acp::launch::runtime_environment::apply_runtime_environment(
-        &mut command,
-        &runtime_id,
-        &spawned.path_env,
-    );
-    command.env(isolation_env, isolation_dir);
-    if let Some(start) = fix.as_ref().and_then(|fix| fix.agent.as_ref()) {
-        command.envs(start.env.iter().map(|(name, value)| (name, value)));
-    }
+            acp::launch::npx_cache::preflight_npx_cache(&launch, home.as_deref())
+        };
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    let mut child = command
-        .spawn()
-        .map_err(|err| format!("spawn-failed:{err}"))?;
-    let pid = child.id();
-    let seq = ACP_SESSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let session_id = format!("acp-{seq}-{pid}");
-
-    let stdin = child.stdin.take().ok_or("stdin-unavailable")?;
-    let stdout = child.stdout.take().ok_or("stdout-unavailable")?;
-    let stderr = child.stderr.take().ok_or("stderr-unavailable")?;
-
-    // The first stderr lines go to the exit log; silence is itself the clue.
-    let early_stderr: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
-    let started_at = Instant::now();
-    spawn_acp_line_pump(
-        on_event.clone(),
-        stdout,
-        |line| AcpStreamEvent::Message { line },
-        None,
-    );
-    spawn_acp_line_pump(
-        on_event.clone(),
-        stderr,
-        |line| AcpStreamEvent::Stderr { line },
-        Some(early_stderr.clone()),
-    );
-
-    // Register before the exit thread starts, or a child that dies at once is removed
-    // first and its reused pid could be killed at shutdown.
-    if let Err(err) = sessions.insert_with_fix(session_id.clone(), pid, root, fix, stdin) {
-        // Unregistered, nothing would ever end it.
-        let _ = acp::session::agent_process::terminate_tree(pid);
-        let _ = child.wait();
-        return Err(err);
-    }
-
-    // The exit thread announces termination and unregisters, or sends go to a dead session.
-    {
-        let app = app.clone();
-        let session_id = session_id.clone();
-        let on_event = on_event.clone();
-        std::thread::spawn(move || {
-            let code = child.wait().ok().and_then(|status| status.code());
-            log::info!("acp session {session_id} exited with code {code:?}");
-            let said = early_stderr
-                .lock()
-                .map(|held| held.clone())
-                .unwrap_or_default();
-            for (index, line) in said.iter().enumerate() {
-                log::info!("acp session {session_id} said [{index}]: {line}");
-            }
-            if said.is_empty() && started_at.elapsed() < DEAD_SESSION_WINDOW {
-                log::info!(
-                    "acp session {session_id} ended within {}s and printed nothing",
-                    DEAD_SESSION_WINDOW.as_secs()
+        // Never inherit the user's global settings: pre-allowed entries bypass the gate.
+        let app_data = app
+            .path()
+            .app_data_dir()
+            .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+        // No start without a verified app-owned boundary. Shadow checks need the CLI's
+        // absolute path because a GUI app's PATH differs from the shell's.
+        let isolation_cli = acp::registry::registry_agent(&runtime_id)
+            .and_then(|agent| agent.cli.as_deref())
+            .and_then(|name| {
+                let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+                    home.as_deref(),
+                    std::env::var_os("PATH").as_deref(),
+                    &probe,
+                    managed_bin.as_deref(),
+                    managed_node_bin.as_deref(),
                 );
-            }
-            if let Some(state) = app.try_state::<AcpSessions>() {
-                let _ = state.remove(&session_id);
-            }
-            let _ = on_event.send(AcpStreamEvent::Exit { code });
-        });
-    }
+                acp::detection::command_lookup::resolve_command(name, &dirs, &probe)
+            });
+        let (isolation_env, isolation_dir) = acp::isolation::prepare_runtime_isolation(
+            &runtime_id,
+            &app_data,
+            home.as_deref(),
+            isolation_cli.as_deref(),
+            &launch.path_env,
+        )?;
 
-    let first_run_message = match &npx_preflight {
-        acp::launch::npx_cache::NpxCachePreflight::HealedBrokenEntry { reason } => {
-            Some(format!("npx-first-run-download:healed:{reason}"))
+        let spawned = matches!(
+            npx_preflight,
+            acp::launch::npx_cache::NpxCachePreflight::CacheReady
+        )
+        .then(|| {
+            acp::launch::npx_cache::launch_from_npx_cache(&launch, home.as_deref(), &is_executable)
+        })
+        .flatten();
+        log::info!(
+            "acp start {runtime_id}: {}",
+            if spawned.is_some() {
+                "cached adapter bin"
+            } else {
+                "resolved launcher"
+            }
+        );
+        let spawned = spawned.unwrap_or_else(|| launch.clone());
+        let mut command = adapter_command(&spawned.program, &spawned.args, &app_data, &root);
+        acp::launch::runtime_environment::apply_runtime_environment(
+            &mut command,
+            &runtime_id,
+            &spawned.path_env,
+        );
+        command.env(isolation_env, isolation_dir);
+        if let Some(start) = fix.as_ref().and_then(|fix| fix.agent.as_ref()) {
+            command.envs(start.env.iter().map(|(name, value)| (name, value)));
         }
-        acp::launch::npx_cache::NpxCachePreflight::FirstDownload => {
-            Some("npx-first-run-download".to_string())
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
         }
-        // Report the reason so the screen can explain the repeat failure.
-        acp::launch::npx_cache::NpxCachePreflight::HealFailed { reason, error } => {
-            Some(format!("npx-cache-heal-failed:{reason}:{error}"))
+        let mut child = command
+            .spawn()
+            .map_err(|err| format!("spawn-failed:{err}"))?;
+        let pid = child.id();
+        let seq = ACP_SESSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let session_id = format!("acp-{seq}-{pid}");
+
+        let stdin = child.stdin.take().ok_or("stdin-unavailable")?;
+        let stdout = child.stdout.take().ok_or("stdout-unavailable")?;
+        let stderr = child.stderr.take().ok_or("stderr-unavailable")?;
+
+        // The first stderr lines go to the exit log; silence is itself the clue.
+        let early_stderr: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let started_at = Instant::now();
+        spawn_acp_line_pump(
+            on_event.clone(),
+            stdout,
+            |line| AcpStreamEvent::Message { line },
+            None,
+        );
+        spawn_acp_line_pump(
+            on_event.clone(),
+            stderr,
+            |line| AcpStreamEvent::Stderr { line },
+            Some(early_stderr.clone()),
+        );
+
+        // Register before the exit thread starts, or a child that dies at once is removed
+        // first and its reused pid could be killed at shutdown.
+        if let Err(err) = sessions.insert_with_fix(session_id.clone(), pid, root, fix, stdin) {
+            // Unregistered, nothing would ever end it.
+            let _ = acp::session::agent_process::terminate_tree(pid);
+            let _ = child.wait();
+            return Err(err);
         }
-        acp::launch::npx_cache::NpxCachePreflight::NotNpx
-        | acp::launch::npx_cache::NpxCachePreflight::CacheUnknown
-        | acp::launch::npx_cache::NpxCachePreflight::CacheReady => None,
-    };
-    let downloading = matches!(
-        npx_preflight,
-        acp::launch::npx_cache::NpxCachePreflight::FirstDownload
-            | acp::launch::npx_cache::NpxCachePreflight::HealedBrokenEntry { .. }
-    );
-    if let Some(message) = first_run_message {
-        let entry = downloading
-            .then(|| acp::launch::npx_cache::npx_cache_entry_for_launch(&launch, home.as_deref()))
-            .flatten();
-        let package = acp::launch::npx_cache::npx_launch_package(&launch).map(str::to_string);
-        let app = app.clone();
-        let session_id = session_id.clone();
-        std::thread::spawn(move || {
-            let _ = on_event.send(AcpStreamEvent::Notice { message });
-            let (Some(entry), Some(package)) = (entry, package) else {
-                return; // Only the healing failure; nothing to measure.
-            };
-            let started = std::time::Instant::now();
-            loop {
-                std::thread::sleep(std::time::Duration::from_millis(1000));
-                // Do not leave the thread forever.
-                if started.elapsed() > std::time::Duration::from_secs(20 * 60) {
-                    break;
+
+        // The exit thread announces termination and unregisters, or sends go to a dead session.
+        {
+            let app = app.clone();
+            let session_id = session_id.clone();
+            let on_event = on_event.clone();
+            std::thread::spawn(move || {
+                let code = child.wait().ok().and_then(|status| status.code());
+                log::info!("acp session {session_id} exited with code {code:?}");
+                let said = early_stderr
+                    .lock()
+                    .map(|held| held.clone())
+                    .unwrap_or_default();
+                for (index, line) in said.iter().enumerate() {
+                    log::info!("acp session {session_id} said [{index}]: {line}");
                 }
-                let alive = app
-                    .try_state::<AcpSessions>()
-                    .map(|sessions| sessions.contains(&session_id))
-                    .unwrap_or(false);
-                if !alive {
-                    break;
+                if said.is_empty() && started_at.elapsed() < DEAD_SESSION_WINDOW {
+                    log::info!(
+                        "acp session {session_id} ended within {}s and printed nothing",
+                        DEAD_SESSION_WINDOW.as_secs()
+                    );
                 }
-                if acp::launch::npx_cache::npx_entry_health(&entry, &package)
-                    == acp::launch::npx_cache::NpxEntryHealth::Usable
-                {
+                if let Some(state) = app.try_state::<AcpSessions>() {
+                    let _ = state.remove(&session_id);
+                }
+                let _ = on_event.send(AcpStreamEvent::Exit { code });
+            });
+        }
+
+        let first_run_message = match &npx_preflight {
+            acp::launch::npx_cache::NpxCachePreflight::HealedBrokenEntry { reason } => {
+                Some(format!("npx-first-run-download:healed:{reason}"))
+            }
+            acp::launch::npx_cache::NpxCachePreflight::FirstDownload => {
+                Some("npx-first-run-download".to_string())
+            }
+            // Report the reason so the screen can explain the repeat failure.
+            acp::launch::npx_cache::NpxCachePreflight::HealFailed { reason, error } => {
+                Some(format!("npx-cache-heal-failed:{reason}:{error}"))
+            }
+            acp::launch::npx_cache::NpxCachePreflight::NotNpx
+            | acp::launch::npx_cache::NpxCachePreflight::CacheUnknown
+            | acp::launch::npx_cache::NpxCachePreflight::CacheReady => None,
+        };
+        let downloading = matches!(
+            npx_preflight,
+            acp::launch::npx_cache::NpxCachePreflight::FirstDownload
+                | acp::launch::npx_cache::NpxCachePreflight::HealedBrokenEntry { .. }
+        );
+        if let Some(message) = first_run_message {
+            let entry = downloading
+                .then(|| {
+                    acp::launch::npx_cache::npx_cache_entry_for_launch(&launch, home.as_deref())
+                })
+                .flatten();
+            let package = acp::launch::npx_cache::npx_launch_package(&launch).map(str::to_string);
+            let app = app.clone();
+            let session_id = session_id.clone();
+            std::thread::spawn(move || {
+                let _ = on_event.send(AcpStreamEvent::Notice { message });
+                let (Some(entry), Some(package)) = (entry, package) else {
+                    return; // Only the healing failure; nothing to measure.
+                };
+                let started = std::time::Instant::now();
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(1000));
+                    // Do not leave the thread forever.
+                    if started.elapsed() > std::time::Duration::from_secs(20 * 60) {
+                        break;
+                    }
+                    let alive = app
+                        .try_state::<AcpSessions>()
+                        .map(|sessions| sessions.contains(&session_id))
+                        .unwrap_or(false);
+                    if !alive {
+                        break;
+                    }
+                    if acp::launch::npx_cache::npx_entry_health(&entry, &package)
+                        == acp::launch::npx_cache::NpxEntryHealth::Usable
+                    {
+                        let _ = on_event.send(AcpStreamEvent::Notice {
+                            message: "npx-download-done".to_string(),
+                        });
+                        break;
+                    }
+                    let mb = acp::launch::npx_cache::dir_size_bytes(&entry) / (1024 * 1024);
                     let _ = on_event.send(AcpStreamEvent::Notice {
-                        message: "npx-download-done".to_string(),
+                        message: format!("npx-download-progress:{mb}"),
                     });
-                    break;
                 }
-                let mb = acp::launch::npx_cache::dir_size_bytes(&entry) / (1024 * 1024);
-                let _ = on_event.send(AcpStreamEvent::Notice {
-                    message: format!("npx-download-progress:{mb}"),
-                });
-            }
-        });
-    }
+            });
+        }
 
-    Ok(session_id)
+        Ok(session_id)
+    })
 }
 
 const DEAD_SESSION_WINDOW: Duration = Duration::from_secs(10);
@@ -681,9 +686,11 @@ pub(crate) fn acp_permission_verdict(
     session_id: String,
     file_path: Option<String>,
 ) -> String {
-    let verdict =
-        permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
-    verdict_wire_name(verdict).to_string()
+    crate::blocking::in_place(|| {
+        let verdict =
+            permission_verdict_for_session(&sessions, &starts, &session_id, file_path.as_deref());
+        verdict_wire_name(verdict).to_string()
+    })
 }
 
 /// `allow-inside-code-folder` when a shell command only reads inside the session's code folder or
@@ -769,13 +776,15 @@ pub(crate) async fn acp_send(
 
 #[tauri::command(async)]
 pub(crate) fn acp_stop(sessions: State<'_, AcpSessions>, session_id: String) -> Result<(), String> {
-    // Distinguishes a stop the screen asked for from the child exiting on its own after stdin closes.
-    log::info!("acp session {session_id} stop requested by the screen");
-    let pid = sessions.take_pid(&session_id)?;
-    match pid {
-        Some(pid) => acp::session::agent_process::terminate_tree(pid),
-        None => Ok(()),
-    }
+    crate::blocking::in_place(|| {
+        // Distinguishes a stop the screen asked for from the child exiting on its own after stdin closes.
+        log::info!("acp session {session_id} stop requested by the screen");
+        let pid = sessions.take_pid(&session_id)?;
+        match pid {
+            Some(pid) => acp::session::agent_process::terminate_tree(pid),
+            None => Ok(()),
+        }
+    })
 }
 
 /// Otherwise closing the window leaves adapters and grandchildren running.

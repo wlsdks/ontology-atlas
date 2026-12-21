@@ -32,7 +32,6 @@ vi.mock("@/features/acp-doctor", async (importOriginal) => ({
     shellMocks.atSetup.push(atDestination);
     return { count: 0, clear: () => undefined };
   },
-  useAgentInstalled: () => null,
 }));
 
 /** The shell owns the rail's utility tier, so it stands even when no page injects a slot. */

@@ -66,6 +66,53 @@ describe('nextJudgement, the first sample', () => {
   });
 });
 
+describe('nextJudgement, cores in use', () => {
+  const withCores = (cpuCores: number | null, times = 0.4) => at(times, { cpuCores }, busyWorktrees(2));
+
+  it('says busy at 90 % of the cores under a calm load average, names the cores and offers no fit', () => {
+    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.9), false)).toMatchObject({ verdict: 'busy', cause: 'cores', fit: null });
+    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.89), false)).toMatchObject({ verdict: 'calm', cause: null });
+  });
+
+  it('judges the first cores figure at once, since macOS gives none with the first sample', () => {
+    expect(verdicts([withCores(null), withCores(CORES * 0.98)])).toEqual(['calm', 'busy']);
+  });
+
+  it('after a calm cores figure rises only on the sixth full sample in a row', () => {
+    const seen = verdicts([withCores(2), ...repeat(HOLD_SAMPLES, withCores(CORES))]);
+    expect(seen).toEqual([...repeat(HOLD_SAMPLES, withCores(2)).map(() => 'calm'), 'busy']);
+  });
+
+  it('steps down only after six samples under 80 % of the cores', () => {
+    const full = nextJudgement(FIRST_JUDGEMENT, withCores(CORES), false);
+    expect(verdicts(repeat(HOLD_SAMPLES * 2, withCores(CORES * 0.85)), full).at(-1)).toBe('busy');
+    const after = verdicts(repeat(HOLD_SAMPLES, withCores(CORES * 0.5)), full);
+    expect(after.slice(0, -1)).not.toContain('calm');
+    expect(after.at(-1)).toBe('calm');
+  });
+
+  it('offers no room for more on full cores whatever the cause, and still says how many are too many', () => {
+    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.98, 1.1), false)).toMatchObject({ cause: 'queue', fit: null });
+    expect(nextJudgement(FIRST_JUDGEMENT, at(0.6, { cpuCores: CORES, pressure: 'warning' }, busyWorktrees(2)), false)).toMatchObject({ cause: 'pressureHigh', fit: null });
+    expect(nextJudgement(FIRST_JUDGEMENT, at(4, { cpuCores: CORES }, busyWorktrees(2)), false)).toMatchObject({ verdict: 'over', fit: 1 });
+  });
+
+  it('judges at once the cores figure that follows a gap, as when the page was hidden', () => {
+    expect(verdicts([withCores(2), withCores(null), withCores(CORES * 0.98)])).toEqual(['calm', 'calm', 'busy']);
+  });
+
+  it('names no cause while it waits to step down with the cores already free', () => {
+    const busy = nextJudgement(FIRST_JUDGEMENT, withCores(CORES, 1.2), false);
+    expect(nextJudgement(busy, withCores(2, 0.7), false)).toMatchObject({ verdict: 'busy', cause: null });
+    const over = nextJudgement(FIRST_JUDGEMENT, withPressure(0.2, 'critical'), false);
+    expect(nextJudgement(over, withCores(2, 0.2), false)).toMatchObject({ verdict: 'over', cause: null });
+  });
+
+  it('keeps naming the queue while more work waits than the cores can run', () => {
+    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES, 2.6), false)).toMatchObject({ verdict: 'over', cause: 'queue' });
+  });
+});
+
 describe('nextJudgement, after the first sample', () => {
   it.each([
     [0.9, 1.1, 'busy'],

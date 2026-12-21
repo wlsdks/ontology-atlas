@@ -231,38 +231,41 @@ pub fn git_briefing_saved_pull_descriptions(
     repository: String,
     snapshot: String,
 ) -> Result<SavedPulls, String> {
-    let (before, commits) = source_receipt(&source_path, &head, &tip, base.as_deref(), &snapshot)?;
-    if !repositories(&before.root)?
-        .iter()
-        .any(|value| value == &repository)
-    {
-        return Err("unavailable".into());
-    }
-    #[cfg(unix)]
-    let result = app_directory(&app)
-        .and_then(|path| Store::open(&path)?.read())
-        .map(|envelope| restore(envelope, &before, &repository, &commits));
-    #[cfg(not(unix))]
-    let result: Result<SavedPulls, String> = {
-        let _ = (&app, &commits);
-        Err("unsupported".into())
-    };
-    if picked_identity(&source_path).ok().as_ref() != Some(&before)
-        || !repositories(&before.root)?.contains(&repository)
-    {
-        return Err("stale".into());
-    }
-    Ok(result.unwrap_or(SavedPulls {
-        status: if cfg!(unix) {
-            "unavailable"
-        } else {
-            "unsupported"
+    crate::blocking::in_place(|| {
+        let (before, commits) =
+            source_receipt(&source_path, &head, &tip, base.as_deref(), &snapshot)?;
+        if !repositories(&before.root)?
+            .iter()
+            .any(|value| value == &repository)
+        {
+            return Err("unavailable".into());
         }
-        .into(),
-        pulls: None,
-        omitted: 0,
-        ignored: 0,
-    }))
+        #[cfg(unix)]
+        let result = app_directory(&app)
+            .and_then(|path| Store::open(&path)?.read())
+            .map(|envelope| restore(envelope, &before, &repository, &commits));
+        #[cfg(not(unix))]
+        let result: Result<SavedPulls, String> = {
+            let _ = (&app, &commits);
+            Err("unsupported".into())
+        };
+        if picked_identity(&source_path).ok().as_ref() != Some(&before)
+            || !repositories(&before.root)?.contains(&repository)
+        {
+            return Err("stale".into());
+        }
+        Ok(result.unwrap_or(SavedPulls {
+            status: if cfg!(unix) {
+                "unavailable"
+            } else {
+                "unsupported"
+            }
+            .into(),
+            pulls: None,
+            omitted: 0,
+            ignored: 0,
+        }))
+    })
 }
 #[cfg(unix)]
 fn restore(
@@ -340,15 +343,17 @@ fn restore(
 }
 #[tauri::command(async)]
 pub fn git_briefing_clear_saved_pulls(app: tauri::AppHandle) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        Store::open(&app_directory(&app)?)?.clear()
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = app;
-        Err("unsupported".into())
-    }
+    crate::blocking::in_place(|| {
+        #[cfg(unix)]
+        {
+            Store::open(&app_directory(&app)?)?.clear()
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = app;
+            Err("unsupported".into())
+        }
+    })
 }
 
 #[cfg(all(test, unix))]

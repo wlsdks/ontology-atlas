@@ -187,12 +187,14 @@ fn stop_every(stops: &HashMap<String, Arc<AtomicBool>>) {
 /// hours, no longer waits for the load.
 #[tauri::command(async)]
 pub(crate) fn map_check_may_start(overdue: bool) -> bool {
-    installed().is_some_and(|runtime| {
-        let env = &runtime.env;
-        // Only macOS has a gauge. Waiting for a reading that never comes would make every check
-        // elsewhere a day late, so there the two minutes alone decide.
-        let gauge = env.supported.then_some(&*env.gauge);
-        may_start(env.clock.now_ms(), env.opened_at_ms, gauge, overdue)
+    crate::blocking::in_place(|| {
+        installed().is_some_and(|runtime| {
+            let env = &runtime.env;
+            // Only macOS has a gauge. Waiting for a reading that never comes would make every check
+            // elsewhere a day late, so there the two minutes alone decide.
+            let gauge = env.supported.then_some(&*env.gauge);
+            may_start(env.clock.now_ms(), env.opened_at_ms, gauge, overdue)
+        })
     })
 }
 

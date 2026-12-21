@@ -267,29 +267,31 @@ pub fn secret_verify(
     vault_path: String,
     base_url: Option<String>,
 ) -> Result<LlmVerifyResult, String> {
-    let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
-    if provider == LOCAL_PROVIDER {
-        let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
-        return verify_with(
-            LOCAL_PROVIDER,
+    crate::blocking::in_place(|| {
+        let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
+        if provider == LOCAL_PROVIDER {
+            let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
+            return verify_with(
+                LOCAL_PROVIDER,
+                &vault_dir,
+                &Target::Address {
+                    base_url: &base_url,
+                },
+                send_over_http,
+            );
+        }
+        if base_url.is_some() {
+            return Err(wrong_target(&provider));
+        }
+        let known = secrets::validate_provider(&provider)?;
+        let secret = secrets::read_secret(known)?;
+        verify_with(
+            known,
             &vault_dir,
-            &Target::Address {
-                base_url: &base_url,
-            },
+            &Target::Vendor { secret: &secret },
             send_over_http,
-        );
-    }
-    if base_url.is_some() {
-        return Err(wrong_target(&provider));
-    }
-    let known = secrets::validate_provider(&provider)?;
-    let secret = secrets::read_secret(known)?;
-    verify_with(
-        known,
-        &vault_dir,
-        &Target::Vendor { secret: &secret },
-        send_over_http,
-    )
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -297,15 +299,17 @@ pub fn source_model_verify(
     app: tauri::AppHandle,
     base_url: String,
 ) -> Result<LlmVerifyResult, String> {
-    let audit_dir = super::source_audit_dir(&app)?;
-    verify_with(
-        LOCAL_PROVIDER,
-        &audit_dir,
-        &Target::Address {
-            base_url: &base_url,
-        },
-        send_over_http,
-    )
+    crate::blocking::in_place(|| {
+        let audit_dir = super::source_audit_dir(&app)?;
+        verify_with(
+            LOCAL_PROVIDER,
+            &audit_dir,
+            &Target::Address {
+                base_url: &base_url,
+            },
+            send_over_http,
+        )
+    })
 }
 
 #[cfg(test)]

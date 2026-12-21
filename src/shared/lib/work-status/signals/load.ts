@@ -103,9 +103,9 @@ function nextRun(run: PressureRun, over: boolean, samplesToWarn: number): Pressu
   return { warning: run.warning && underCount < CALM_SAMPLES, over: 0, under: underCount };
 }
 
-/** Whether the whole Mac's CPU is full; a missing figure is not. Multiplied, not divided, so 90 % of the cores is exactly full. */
-function cpuFull(mac: MacLoad): boolean {
-  return mac.cpuCores !== null && mac.coreCount > 0 && mac.cpuCores * 100 >= FULL_PERCENT * mac.coreCount;
+/** Whether the whole Mac's CPU stands at `percent` or more, full by default; a missing figure does not. Multiplied, not divided, so 90 % of the cores is exactly full. */
+export function cpuFull(mac: MacLoad, percent: number = FULL_PERCENT): boolean {
+  return mac.cpuCores !== null && mac.coreCount > 0 && mac.cpuCores * 100 >= percent * mac.coreCount;
 }
 
 /**

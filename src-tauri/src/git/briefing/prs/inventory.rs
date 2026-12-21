@@ -555,19 +555,21 @@ pub fn git_briefing_public_repositories(
     head: String,
     snapshot: String,
 ) -> Result<Vec<String>, String> {
-    let deadline = Instant::now() + Duration::from_secs(ACTION_SECONDS);
-    let active = AtomicBool::new(false);
-    let before = identity_until(&source_path, deadline, &active)?;
-    snapshot_for_identity(&before, &head, &snapshot)?;
-    let remotes = repositories_until(&before.root, deadline, &active)?;
-    if identity_until(&source_path, deadline, &active)
-        .ok()
-        .as_ref()
-        != Some(&before)
-    {
-        return Err("stale".into());
-    }
-    Ok(remotes)
+    crate::blocking::in_place(|| {
+        let deadline = Instant::now() + Duration::from_secs(ACTION_SECONDS);
+        let active = AtomicBool::new(false);
+        let before = identity_until(&source_path, deadline, &active)?;
+        snapshot_for_identity(&before, &head, &snapshot)?;
+        let remotes = repositories_until(&before.root, deadline, &active)?;
+        if identity_until(&source_path, deadline, &active)
+            .ok()
+            .as_ref()
+            != Some(&before)
+        {
+            return Err("stale".into());
+        }
+        Ok(remotes)
+    })
 }
 
 #[expect(

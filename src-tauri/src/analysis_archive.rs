@@ -87,38 +87,40 @@ pub(crate) fn read_analysis_record_text(
     root_path: String,
     file_name: String,
 ) -> Result<String, String> {
-    validate_file_name(&file_name)?;
-    #[cfg(unix)]
-    {
-        let root = super::canonical_root(&root_path)?;
-        let parent = crate::confined_files::open_absolute_directory_no_follow(
-            &root.join(ARCHIVE_DIRECTORY),
-        )?;
-        let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
-        let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
-            .map_err(|(_, error)| error.to_string())?;
-        let metadata = file.metadata().map_err(|error| error.to_string())?;
-        if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
-            return Err("analysis record is not a bounded regular file".into());
+    crate::blocking::in_place(|| {
+        validate_file_name(&file_name)?;
+        #[cfg(unix)]
+        {
+            let root = super::canonical_root(&root_path)?;
+            let parent = crate::confined_files::open_absolute_directory_no_follow(
+                &root.join(ARCHIVE_DIRECTORY),
+            )?;
+            let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
+            let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+                .map_err(|(_, error)| error.to_string())?;
+            let metadata = file.metadata().map_err(|error| error.to_string())?;
+            if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
+                return Err("analysis record is not a bounded regular file".into());
+            }
+            let mut text = String::new();
+            (&mut file)
+                .take((MAX_RECORD_BYTES + 1) as u64)
+                .read_to_string(&mut text)
+                .map_err(|error| error.to_string())?;
+            if text.len() > MAX_RECORD_BYTES {
+                return Err("analysis record exceeds the supported byte budget".into());
+            }
+            let after = file.metadata().map_err(|error| error.to_string())?;
+            if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
+                return Err("analysis record changed while it was read".into());
+            }
+            Ok(text)
         }
-        let mut text = String::new();
-        (&mut file)
-            .take((MAX_RECORD_BYTES + 1) as u64)
-            .read_to_string(&mut text)
-            .map_err(|error| error.to_string())?;
-        if text.len() > MAX_RECORD_BYTES {
-            return Err("analysis record exceeds the supported byte budget".into());
+        #[cfg(not(unix))]
+        {
+            read_portable_record(&root_path, &file_name)
         }
-        let after = file.metadata().map_err(|error| error.to_string())?;
-        if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
-            return Err("analysis record changed while it was read".into());
-        }
-        Ok(text)
-    }
-    #[cfg(not(unix))]
-    {
-        read_portable_record(&root_path, &file_name)
-    }
+    })
 }
 
 // Compile and exercise the Windows fallback in every platform's tests as well.

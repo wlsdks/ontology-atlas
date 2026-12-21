@@ -95,7 +95,7 @@
       "then": "{agent} looks for another way or asks again."
     },
     "workshop": {
-      "when": "Open in Agents",
+      "when": "Open in Running",
       "then": "Allow or refuse it in this session's terminal"
     },
     "wait": {
@@ -128,7 +128,7 @@
   },
   "action": {
     "conversation": "Open the conversation",
-    "workshop": "Show in Agents",
+    "workshop": "Show in Running",
     "document": "Open the document",
     "unknowns": "Answer in Review",
     "keep": "Keep",
@@ -194,7 +194,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Agents",
+    "sessions": "Running",
     "harness": "Harness",
     "vault": "Unverified"
   },

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { AN_AGENT_INSTALLED, installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { startSampling, stopSampling } from '../motion-sampler';
 import { waitForMapSettled } from '../settle';
 
@@ -49,8 +49,7 @@ async function paneFramesWhile(page: Page, move: () => Promise<void>, arrived: R
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // With an agent installed the Agents tile opens the board, the screen the tours below name.
-  await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED);
+  await installDesktopRailRuntime(page);
   await mountDesktopVault(page);
 });
 

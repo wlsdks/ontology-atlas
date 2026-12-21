@@ -126,12 +126,14 @@ pub fn git_briefing_repositories(
     base: Option<String>,
     snapshot: String,
 ) -> Result<Vec<String>, String> {
-    let (before, _) = source_receipt(&source_path, &head, &tip, base.as_deref(), &snapshot)?;
-    let result = repositories(&before.root)?;
-    if picked_identity(&source_path).ok().as_ref() != Some(&before) {
-        return Err("stale".into());
-    }
-    Ok(result)
+    crate::blocking::in_place(|| {
+        let (before, _) = source_receipt(&source_path, &head, &tip, base.as_deref(), &snapshot)?;
+        let result = repositories(&before.root)?;
+        if picked_identity(&source_path).ok().as_ref() != Some(&before) {
+            return Err("stale".into());
+        }
+        Ok(result)
+    })
 }
 fn candidates(message: &str) -> Vec<u64> {
     let mut numbers = Vec::new();

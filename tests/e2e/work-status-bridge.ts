@@ -190,14 +190,6 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
         if (command === "plugin:event|listen") return answer(1);
         if (command === "plugin:event|unlisten") return answer(null);
         if (command === "take_install_link") return answer(null);
-        // The shell asks whether a coding agent is installed, for where the Agents tile leads; the
-        // sessions on this board run in one, so it is.
-        if (command === "acp_detect_runtimes") {
-          return answer([{
-            id: "claude-acp", label: "Claude Agent", state: "ready", verified: true, isolated: true, icon: null, brandInk: null, description: "",
-            website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, installable: true,
-          }]);
-        }
         // This page draws no map; a layout is refused as outside the app, with the client's code.
         if (command === "open_vault_layout") return Promise.reject("no-runtime");
         return Promise.reject(new Error(`unstubbed native command: ${command}`));

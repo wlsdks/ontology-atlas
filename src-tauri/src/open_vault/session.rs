@@ -594,7 +594,7 @@ impl RowStore for IndexRows {
 
     fn look_up(&self, paths: &[String]) -> Vec<Looked> {
         match vault_index::rows::lookup(&self.root, ROWS_NAMESPACE, paths) {
-            Ok((found, _)) => found.into_iter().map(looked).collect(),
+            Ok(found) => found.into_iter().map(looked).collect(),
             Err(_) => Vec::new(),
         }
     }

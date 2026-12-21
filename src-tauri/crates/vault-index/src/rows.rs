@@ -108,16 +108,6 @@ fn is_value(value: &[u8]) -> bool {
     value.first() == Some(&b'{') && value.last() == Some(&b'}') && !value.contains(&b'\n')
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Counts {
-    /// Rows the namespace holds.
-    pub stored: u64,
-    /// Requested paths that had a row, valid or not.
-    pub found: u64,
-    /// Rows of the same producer under another version, which a `put` removes.
-    pub other_versions: u64,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
     /// The stored value; its file still has the stamp it was computed from.
@@ -126,51 +116,35 @@ pub enum Found {
     Miss(String),
 }
 
-/// Receives each path's answer in order; `get` writes JSON, `lookup` collects them.
-trait Answers {
-    fn hit(&mut self, index: usize, value: &[u8]);
-    fn miss(&mut self, index: usize, token: &str);
-}
-
-#[derive(Default)]
-struct Json {
-    hits: Vec<u8>,
-    misses: String,
-}
-
-impl Answers for Json {
-    fn hit(&mut self, index: usize, value: &[u8]) {
-        if !self.hits.is_empty() {
-            self.hits.push(b',');
+/// Looks up every path in `paths` (relative, `/`-separated, as the caller's folder walk listed
+/// them) and answers each in order: a hit with the value as it was stored, or a miss with the token
+/// a `put` needs, `""` for a file that is gone or that the index does not admit. A missing, older,
+/// newer or damaged file answers every path as a miss and is never created here.
+pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<Vec<Found>> {
+    let root = canonical_vault_root(root)?;
+    producer_of(namespace)?;
+    let seen_at = now_ns();
+    let deletions = deletions(&index_dir(&root)?);
+    let stamps = stat_all(&root, paths);
+    let conn = match open_store_reader(&index_dir(&root)?, &ROWS) {
+        Ok(conn) => conn,
+        Err(error) if is_damage(&error) => None,
+        Err(error) => return Err(error.into()),
+    };
+    if let Some(conn) = &conn {
+        match answer(Some(conn), namespace, paths, &stamps, (seen_at, deletions)) {
+            // A file found damaged while being read is answered as if it were missing.
+            Err(error) if is_damage(&error) => {}
+            answered => return Ok(answered?),
         }
-        self.hits.extend_from_slice(format!("[{index},").as_bytes());
-        self.hits.extend_from_slice(value);
-        self.hits.push(b']');
     }
-
-    /// Tokens are digits, `:` and `-`, so they need no JSON escaping.
-    fn miss(&mut self, index: usize, token: &str) {
-        if !self.misses.is_empty() {
-            self.misses.push(',');
-        }
-        self.misses.push_str(&format!("[{index},\"{token}\"]"));
-    }
-}
-
-impl Answers for Vec<Found> {
-    fn hit(&mut self, _index: usize, value: &[u8]) {
-        self.push(Found::Hit(String::from_utf8_lossy(value).into_owned()));
-    }
-
-    fn miss(&mut self, _index: usize, token: &str) {
-        self.push(Found::Miss(token.to_string()));
-    }
-}
-
-pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<(Vec<Found>, Counts)> {
-    let mut found = Vec::with_capacity(paths.len());
-    let counts = look_up(root, namespace, paths, &mut found, Vec::clear)?;
-    Ok((found, counts))
+    Ok(answer(
+        None,
+        namespace,
+        paths,
+        &stamps,
+        (seen_at, deletions),
+    )?)
 }
 
 /// What a namespace held when it was looked up whole.
@@ -279,101 +253,31 @@ fn stored_rows(conn: &Connection, namespace: &str) -> rusqlite::Result<Vec<Store
     rows.collect()
 }
 
-/// Looks up every path in `paths` (relative, `/`-separated, as the caller's folder walk listed
-/// them) and answers with JSON:
-/// `{"hits":[[i,<value>],…],"misses":[[i,"<token>"],…],"stored":n,"found":n,"otherVersions":n}`.
-/// `i` indexes `paths`. A hit's value is used as it was stored; a miss carries the token `put`
-/// needs, or `""` for a file that is gone or that the index does not admit. A missing, older,
-/// newer or damaged file answers every path as a miss and is never created here.
-pub fn get(root: &Path, namespace: &str, paths: &[String]) -> Result<Vec<u8>> {
-    let mut json = Json::default();
-    let counts = look_up(root, namespace, paths, &mut json, |json| {
-        *json = Json::default();
-    })?;
-    let mut out = Vec::with_capacity(json.hits.len() + json.misses.len() + 96);
-    out.extend_from_slice(b"{\"hits\":[");
-    out.extend_from_slice(&json.hits);
-    out.extend_from_slice(b"],\"misses\":[");
-    out.extend_from_slice(json.misses.as_bytes());
-    out.extend_from_slice(
-        format!(
-            "],\"stored\":{},\"found\":{},\"otherVersions\":{}}}",
-            counts.stored, counts.found, counts.other_versions
-        )
-        .as_bytes(),
-    );
-    Ok(out)
-}
-
-/// The stamp pass and row comparison behind `get` and `lookup`. A file found damaged while being
-/// read is answered as if it were missing; `restart` empties what was answered before that.
-fn look_up<A: Answers>(
-    root: &Path,
-    namespace: &str,
-    paths: &[String],
-    answers: &mut A,
-    restart: fn(&mut A),
-) -> Result<Counts> {
-    let root = canonical_vault_root(root)?;
-    producer_of(namespace)?;
-    let seen_at = now_ns();
-    let deletions = deletions(&index_dir(&root)?);
-    let stamps = stat_all(&root, paths);
-    let conn = match open_store_reader(&index_dir(&root)?, &ROWS) {
-        Ok(conn) => conn,
-        Err(error) if is_damage(&error) => None,
-        Err(error) => return Err(error.into()),
-    };
-    if let Some(conn) = &conn {
-        match answer(
-            Some(conn),
-            namespace,
-            paths,
-            &stamps,
-            (seen_at, deletions),
-            answers,
-        ) {
-            Err(error) if is_damage(&error) => restart(answers),
-            answered => return Ok(answered?),
-        }
-    }
-    Ok(answer(
-        None,
-        namespace,
-        paths,
-        &stamps,
-        (seen_at, deletions),
-        answers,
-    )?)
-}
-
-fn answer<A: Answers>(
+fn answer(
     conn: Option<&Connection>,
     namespace: &str,
     paths: &[String],
     stamps: &[Option<Stamp>],
     (seen_at, deletions): (i64, i64),
-    answers: &mut A,
-) -> rusqlite::Result<Counts> {
-    let mut counts = Counts::default();
+) -> rusqlite::Result<Vec<Found>> {
+    let mut found = Vec::with_capacity(paths.len());
     let mut lookup = match conn {
         Some(conn) => Some(conn.prepare(
             "SELECT mtime_ns, size, ctime_ns, read_at_ns, value FROM rows WHERE namespace = ?1 AND path = ?2",
         )?),
         None => None,
     };
-    for (index, (path, stamp)) in paths.iter().zip(stamps).enumerate() {
+    for (path, stamp) in paths.iter().zip(stamps) {
         // A stamp its volume does not vouch for (FAT, exFAT, a network share, another volume
         // mounted inside the vault) could hide a same-size rewrite whose modified time was put
         // back, so that file gets no row.
         let Some(stamp) = stamp.filter(Stamp::is_vouched) else {
-            answers.miss(index, "");
+            found.push(Found::Miss(String::new()));
             continue;
         };
         if let Some(statement) = lookup.as_mut() {
             let mut rows = statement.query(params![namespace, path])?;
             if let Some(row) = rows.next()? {
-                counts.found += 1;
                 let stored = Stamp {
                     mtime_ns: row.get(0)?,
                     size: row.get(1)?,
@@ -385,7 +289,7 @@ fn answer<A: Answers>(
                     if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES)
                         && is_value(&value)
                     {
-                        answers.hit(index, &value);
+                        found.push(Found::Hit(String::from_utf8_lossy(&value).into_owned()));
                         continue;
                     }
                 }
@@ -396,22 +300,9 @@ fn answer<A: Answers>(
             at_ns: seen_at,
             deletions,
         };
-        answers.miss(index, &seen.token());
+        found.push(Found::Miss(seen.token()));
     }
-    if let Some(conn) = conn {
-        counts.stored = count_namespace(conn, namespace)?;
-        counts.other_versions = count_other_versions(conn, namespace)?;
-    }
-    Ok(counts)
-}
-
-fn count_namespace(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> {
-    let total: i64 = conn.query_row(
-        "SELECT count(*) FROM rows WHERE namespace = ?1",
-        [namespace],
-        |row| row.get(0),
-    )?;
-    Ok(u64::try_from(total).unwrap_or(0))
+    Ok(found)
 }
 
 /// `<producer>/` up to, not including, `<producer>0`: the key range of every version of one
@@ -421,19 +312,7 @@ fn producer_range(namespace: &str) -> Option<(String, String)> {
     Some((format!("{producer}/"), format!("{producer}0")))
 }
 
-fn count_other_versions(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> {
-    let Some((from, to)) = producer_range(namespace) else {
-        return Ok(0);
-    };
-    let total: i64 = conn.query_row(
-        "SELECT count(*) FROM rows WHERE namespace >= ?1 AND namespace < ?2 AND namespace != ?3",
-        params![from, to, namespace],
-        |row| row.get(0),
-    )?;
-    Ok(u64::try_from(total).unwrap_or(0))
-}
-
-/// One value to keep: the path and token `get` answered, the modified time the producer read the
+/// One value to keep: the path and token a lookup answered, the modified time the producer read the
 /// file at, and the producer's JSON object on one line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewRow {
@@ -460,10 +339,9 @@ fn trusted(row: &NewRow, seen: Seen, now: Option<Stamp>) -> bool {
         && is_value(row.value.as_bytes())
 }
 
-/// Writes `rows` in one transaction, after checking each against the disk again, and removes
-/// the producer's rows of every other version. With `retain` (every Markdown path of a complete
-/// walk) it also removes the namespace's rows of files no longer listed. Creates the index folder
-/// and file when needed; an older, newer or damaged file is replaced.
+/// [`put_since`] without a deletion count to hold it back: the tests and their bridge program write
+/// with it.
+#[cfg(feature = "test-hooks")]
 pub fn put(
     root: &Path,
     namespace: &str,
@@ -473,8 +351,12 @@ pub fn put(
     put_checked(root, namespace, rows, retain, None)
 }
 
-/// [`put`] that writes nothing, `retain` alone included, once the index was deleted or switched
-/// off after `deletions` ([`NamespaceRows`]) was read: a `retain` carries no row token to tell.
+/// Writes `rows` in one transaction, after checking each against the disk again, and removes
+/// the producer's rows of every other version. With `retain` (every Markdown path of a complete
+/// walk) it also removes the namespace's rows of files no longer listed. Creates the index folder
+/// and file when needed; an older, newer or damaged file is replaced. Writes nothing, `retain`
+/// alone included, once the index was deleted or switched off after `deletions`
+/// ([`NamespaceRows`]) was read: a `retain` carries no row token to tell.
 pub fn put_since(
     root: &Path,
     namespace: &str,
@@ -609,44 +491,10 @@ fn write(
     Ok((accepted.len(), removed))
 }
 
-/// `rows.sqlite` and its WAL files, in bytes; 0 when the vault has none.
-pub fn rows_bytes(root: &Path) -> Result<u64> {
-    let dir = index_dir(&canonical_vault_root(root).unwrap_or_else(|_| root.to_path_buf()))?;
-    Ok(["", "-wal", "-shm"]
-        .iter()
-        .filter_map(|suffix| std::fs::metadata(dir.join(format!("{ROWS_FILE}{suffix}"))).ok())
-        .map(|meta| meta.len())
-        .sum())
-}
-
-/// A `get` as one UTF-8 body: the vault root, the namespace, then one path per line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GetRequest {
-    pub root: String,
-    pub namespace: String,
-    pub paths: Vec<String>,
-}
-
-impl GetRequest {
-    pub fn decode(body: &[u8]) -> Result<GetRequest> {
-        let text = std::str::from_utf8(body).map_err(|_| invalid("a rows request is UTF-8"))?;
-        let mut lines = text.split('\n');
-        let root = lines.next().unwrap_or_default().to_string();
-        let namespace = lines
-            .next()
-            .ok_or_else(|| invalid("a rows request names its namespace"))?
-            .to_string();
-        Ok(GetRequest {
-            root,
-            namespace,
-            paths: lines.map(str::to_string).collect(),
-        })
-    }
-}
-
 /// A `put` as one UTF-8 body: the vault root, the namespace, the count of retained paths (or `-`
 /// for none) and those paths, then four lines per row: path, token, modified time in
 /// milliseconds, value. A value is JSON, which never holds a raw line break.
+#[cfg(feature = "test-hooks")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PutRequest {
     pub root: String,
@@ -655,6 +503,7 @@ pub struct PutRequest {
     pub rows: Vec<NewRow>,
 }
 
+#[cfg(feature = "test-hooks")]
 impl PutRequest {
     pub fn decode(body: &[u8]) -> Result<PutRequest> {
         let text = std::str::from_utf8(body).map_err(|_| invalid("a rows request is UTF-8"))?;
@@ -748,10 +597,6 @@ mod tests {
             }]
         );
         assert!(PutRequest::decode(b"/vault\napp-entry/1\n-\na.md\n1:2:3:4").is_err());
-        assert_eq!(
-            GetRequest::decode(b"/vault\napp-entry/1").unwrap().paths,
-            Vec::<String>::new()
-        );
     }
 
     #[test]

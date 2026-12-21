@@ -63,25 +63,27 @@ pub struct RecheckGitState {
 /// branch checked out. With no remote, or no default recorded, the run goes ahead.
 #[tauri::command(async)]
 pub fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let Some(repo_root) = find_repo_root(&vault_dir)? else {
-        return Ok(RecheckGitState {
-            repository: false,
-            repo_root: None,
-            head: None,
-            branch: None,
-            remote_default: None,
-            hold: None,
-        });
-    };
-    let place = commit_place(&repo_root);
-    Ok(RecheckGitState {
-        repository: true,
-        repo_root: Some(repo_root.to_string_lossy().into_owned()),
-        head: place.head,
-        branch: place.branch,
-        remote_default: place.remote_default,
-        hold: place.hold,
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let Some(repo_root) = find_repo_root(&vault_dir)? else {
+            return Ok(RecheckGitState {
+                repository: false,
+                repo_root: None,
+                head: None,
+                branch: None,
+                remote_default: None,
+                hold: None,
+            });
+        };
+        let place = commit_place(&repo_root);
+        Ok(RecheckGitState {
+            repository: true,
+            repo_root: Some(repo_root.to_string_lossy().into_owned()),
+            head: place.head,
+            branch: place.branch,
+            remote_default: place.remote_default,
+            hold: place.hold,
+        })
     })
 }
 
@@ -195,13 +197,15 @@ pub fn git_recheck_diffs(
     requests: Vec<RecheckDiffRequest>,
     max_lines: usize,
 ) -> Result<Vec<RecheckDiff>, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = super::repo::require_repo_root(&vault_dir)?;
-    Ok(requests
-        .into_iter()
-        .take(DIFF_REQUEST_MAX)
-        .map(|request| cited_diff(&repo_root, request, max_lines))
-        .collect())
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = super::repo::require_repo_root(&vault_dir)?;
+        Ok(requests
+            .into_iter()
+            .take(DIFF_REQUEST_MAX)
+            .map(|request| cited_diff(&repo_root, request, max_lines))
+            .collect())
+    })
 }
 
 fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -> RecheckDiff {
@@ -269,18 +273,20 @@ pub fn git_recheck_marks_hold(
     vault_path: String,
     marks: Vec<RecheckMark>,
 ) -> Result<Vec<String>, String> {
-    let vault = open_vault(&vault_path)?;
-    Ok(marks
-        .into_iter()
-        .take(MARKS_MAX)
-        .filter(|mark| is_commit_name(&mark.mark))
-        .filter_map(|mark| {
-            let repo_path = vault.repo_path(&mark.path).ok()?;
-            let then = vault.committed(&format!("{}^{{commit}}", mark.mark), &repo_path)?;
-            let now = vault.read(&mark.path)?;
-            (without_marks(&then) == without_marks(&now)).then_some(mark.path)
-        })
-        .collect())
+    crate::blocking::in_place(|| {
+        let vault = open_vault(&vault_path)?;
+        Ok(marks
+            .into_iter()
+            .take(MARKS_MAX)
+            .filter(|mark| is_commit_name(&mark.mark))
+            .filter_map(|mark| {
+                let repo_path = vault.repo_path(&mark.path).ok()?;
+                let then = vault.committed(&format!("{}^{{commit}}", mark.mark), &repo_path)?;
+                let now = vault.read(&mark.path)?;
+                (without_marks(&then) == without_marks(&now)).then_some(mark.path)
+            })
+            .collect())
+    })
 }
 
 /// The text with line endings as LF and every `evidence_checked` line of its frontmatter removed.
@@ -322,62 +328,64 @@ pub fn git_uncommitted_paths(
     vault_paths: Vec<String>,
     repo_paths: Vec<String>,
 ) -> Result<UncommittedPaths, String> {
-    let vault = open_vault(&vault_path)?;
-    let prefix = if vault.pathspec == "." {
-        String::new()
-    } else {
-        format!("{}/", vault.pathspec)
-    };
-    let mut wanted: Vec<(String, String)> = vault_paths
-        .iter()
-        .map(|path| (path.clone(), format!("{prefix}{path}")))
-        .chain(repo_paths.iter().map(|path| (path.clone(), path.clone())))
-        .filter(|(key, _)| {
-            !key.is_empty() && !key.starts_with('-') && normalize_relative_path(key).is_ok()
-        })
-        .collect();
-    let unchecked: Vec<String> = if wanted.len() > super::evidence::MAX_EVIDENCE_PATHS {
-        wanted
-            .split_off(super::evidence::MAX_EVIDENCE_PATHS)
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect()
-    } else {
-        Vec::new()
-    };
-    if wanted.is_empty() {
-        return Ok(UncommittedPaths {
-            changed: Vec::new(),
+    crate::blocking::in_place(|| {
+        let vault = open_vault(&vault_path)?;
+        let prefix = if vault.pathspec == "." {
+            String::new()
+        } else {
+            format!("{}/", vault.pathspec)
+        };
+        let mut wanted: Vec<(String, String)> = vault_paths
+            .iter()
+            .map(|path| (path.clone(), format!("{prefix}{path}")))
+            .chain(repo_paths.iter().map(|path| (path.clone(), path.clone())))
+            .filter(|(key, _)| {
+                !key.is_empty() && !key.starts_with('-') && normalize_relative_path(key).is_ok()
+            })
+            .collect();
+        let unchecked: Vec<String> = if wanted.len() > super::evidence::MAX_EVIDENCE_PATHS {
+            wanted
+                .split_off(super::evidence::MAX_EVIDENCE_PATHS)
+                .into_iter()
+                .map(|(key, _)| key)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if wanted.is_empty() {
+            return Ok(UncommittedPaths {
+                changed: Vec::new(),
+                unchecked,
+            });
+        }
+        let mut args = vec![
+            "-c",
+            "core.quotepath=false",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=no",
+            "--",
+        ];
+        args.extend(wanted.iter().map(|(_, resolved)| resolved.as_str()));
+        let out = run_git(&vault.repo_root, &args)?;
+        if !out.success {
+            return Err(short_detail(&out.stderr));
+        }
+        let changed: std::collections::HashSet<&str> = out
+            .stdout
+            .split('\0')
+            .filter_map(|record| record.get(3..))
+            .filter(|path| !path.is_empty())
+            .collect();
+        Ok(UncommittedPaths {
+            changed: wanted
+                .into_iter()
+                .filter(|(_, resolved)| changed.contains(resolved.as_str()))
+                .map(|(key, _)| key)
+                .collect(),
             unchecked,
-        });
-    }
-    let mut args = vec![
-        "-c",
-        "core.quotepath=false",
-        "status",
-        "--porcelain=v1",
-        "-z",
-        "--untracked-files=no",
-        "--",
-    ];
-    args.extend(wanted.iter().map(|(_, resolved)| resolved.as_str()));
-    let out = run_git(&vault.repo_root, &args)?;
-    if !out.success {
-        return Err(short_detail(&out.stderr));
-    }
-    let changed: std::collections::HashSet<&str> = out
-        .stdout
-        .split('\0')
-        .filter_map(|record| record.get(3..))
-        .filter(|path| !path.is_empty())
-        .collect();
-    Ok(UncommittedPaths {
-        changed: wanted
-            .into_iter()
-            .filter(|(_, resolved)| changed.contains(resolved.as_str()))
-            .map(|(key, _)| key)
-            .collect(),
-        unchecked,
+        })
     })
 }
 
@@ -644,19 +652,21 @@ pub fn git_recheck_commit(
     message: String,
     documents: Vec<RecheckDocument>,
 ) -> Result<RecheckCommit, String> {
-    let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
-    if !is_pass_id(&round_id) || !is_pass_id(&pass_id) || message.trim().is_empty() {
-        return Err("recheck-request-invalid".into());
-    }
-    commit_documents(
-        &vault,
-        &round_id,
-        &pass_id,
-        &expected_head,
-        &message,
-        documents,
-        || {},
-    )
+    crate::blocking::in_place(|| {
+        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
+        if !is_pass_id(&round_id) || !is_pass_id(&pass_id) || message.trim().is_empty() {
+            return Err("recheck-request-invalid".into());
+        }
+        commit_documents(
+            &vault,
+            &round_id,
+            &pass_id,
+            &expected_head,
+            &message,
+            documents,
+            || {},
+        )
+    })
 }
 
 fn commit_documents(
@@ -789,8 +799,10 @@ pub fn git_recheck_recover(
     app: tauri::AppHandle,
     vault_path: String,
 ) -> Result<Option<RecheckRecovered>, String> {
-    let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
-    Ok(recover_run(&vault))
+    crate::blocking::in_place(|| {
+        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
+        Ok(recover_run(&vault))
+    })
 }
 
 fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
@@ -855,11 +867,13 @@ pub fn git_recheck_undo(
     paths: Vec<String>,
     message: String,
 ) -> Result<RecheckUndo, String> {
-    let vault = open_vault(&vault_path)?;
-    if !is_commit_name(&run_commit) || message.trim().is_empty() {
-        return Err("recheck-request-invalid".into());
-    }
-    undo_run(&vault, &run_commit, paths, &message, || {})
+    crate::blocking::in_place(|| {
+        let vault = open_vault(&vault_path)?;
+        if !is_commit_name(&run_commit) || message.trim().is_empty() {
+            return Err("recheck-request-invalid".into());
+        }
+        undo_run(&vault, &run_commit, paths, &message, || {})
+    })
 }
 
 fn hold_detail(hold: &RecheckHold) -> String {

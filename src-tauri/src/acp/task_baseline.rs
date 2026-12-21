@@ -102,7 +102,7 @@ pub(crate) fn acp_task_baseline_capture(
     root_path: String,
     documents: Vec<AskedDocument>,
 ) -> Result<TaskBaselineReply, String> {
-    capture(&root_path, documents, &|| {})
+    crate::blocking::in_place(|| capture(&root_path, documents, &|| {}))
 }
 
 fn capture(

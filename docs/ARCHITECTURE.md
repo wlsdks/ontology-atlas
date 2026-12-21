@@ -430,8 +430,8 @@ so the app and another process can read at the same time. Settings › Privacy �
 data shows the size, deletes the index and can turn it off.
 
 Beside it, `rows.sqlite` holds per file and per producer what a program
-computed from that file (`vault-index::rows`, `vault_index_rows_get` and
-`_put`). The page no longer reads or writes it: the folder is opened in Rust
+computed from that file (`vault-index::rows`). The page neither reads nor
+writes it and no command hands the page its rows: the folder is opened in Rust
 (`open-folder`), which reads and parses the notes itself, in parallel, and
 streams the page its rows; the open folder keeps each note's row under
 `open-folder/<hash>` and reads only changed notes. Delete, turning the switch
@@ -1251,12 +1251,8 @@ in a test browser that installs the faked app runtime). The bundled
                            MCP tab folded into it (src/views/mcp/ is gone), and an old
                            ?tab=mcp opens the board focused on the first Connect.
                            Since 2026-12-21 (decision "Agent setup returns to Agents")
-                           it is Agent setup on every folder. A codebase folder's rail,
-                           and the rail without a folder, have no tile for it: the
-                           Agents tile shows as selected here, opens it while no coding
-                           agent is installed or a finished install is unseen, and the
-                           board's header links to it. A wiki or organization folder
-                           keeps its tile (Agent setup); the example's rail never had one
+                           it is Agent setup on every folder, and the Agents tile of every
+                           rail but the example's opens it and nothing else
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed
@@ -1340,7 +1336,7 @@ in a test browser that installs the faked app runtime). The bundled
                            `&line=<slug>:<line>` selects one of its lines on arrival (a For you
                            question), read once and dropped; otherwise the tab chosen last for
                            the folder. With no folder it is Merged alone
-/work-status               Agents (formerly Workshop; tile and `g w`): the worktrees an agent
+/work-status               Running (formerly Workshop, then Agents; tile and `g w`): the worktrees an agent
                            runs in now, with the computer's load. Worktrees with no running
                            agent fold into one line that opens them in place
 /projects                  Domains: the project list (cards); the rail's door opens the
@@ -1420,11 +1416,9 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** A codebase folder's desktop rail shows Map, Harness,
-Domains and Wiki, then after a gap Needs input (`/for-you`), Agents (`/work-status`), Review and Git (`RAIL_ORDER`,
-`RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
-(`navRail.hints`). Agent setup (`/agents`) has no tile there: the Agents tile stands for it
-(selected on `/agents`, opening it while no agent is installed or an install is unseen) and the
-board's header links to it. On other rails the setup page keeps its tile. It carries three body
+Domains and Wiki, then after a gap Needs input (`/for-you`), Running (`/work-status`), Review and Git, then
+after another gap Agents (`/agents`, agent setup) (`RAIL_ORDER`, `RAIL_GROUP`); each tile names its job in a one-line hint on hover and focus
+(`navRail.hints`). The Agents page carries three body
 tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`VaultShape`, sent with the folder's counts;
@@ -1432,7 +1426,7 @@ which list shows comes from the open folder's files (`VaultShape`, sent with the
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations tile: the page opens by address and by `g u`, with no tile active, and a
 scheduled run's ring or count brings the tile back until it settles. Without a folder, a page that
-opens without one keeps a rail of Wiki, Agents and Review
+opens without one keeps a rail of Wiki, Running, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

@@ -486,9 +486,11 @@ pub(crate) fn read_harness_scopes(
     vault_path: String,
     project_slug: String,
 ) -> Result<HarnessScopes, String> {
-    let repository = authorized_source_root(&vault_path, &project_slug)?;
-    let picked = held_files().clone();
-    Ok(read_scopes(&Host::current(), &repository, &picked))
+    crate::blocking::in_place(|| {
+        let repository = authorized_source_root(&vault_path, &project_slug)?;
+        let picked = held_files().clone();
+        Ok(read_scopes(&Host::current(), &repository, &picked))
+    })
 }
 
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread.
