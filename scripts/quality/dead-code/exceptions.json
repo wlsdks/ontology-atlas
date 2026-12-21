@@ -122,18 +122,6 @@
       "witness": "VAULT_TOOL_LABEL_KEYS"
     },
     {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:fileMarks",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
-      "witness": "fileMarks"
-    },
-    {
-      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:markCounts",
-      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
-      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
-      "witness": "markCounts"
-    },
-    {
       "key": "frontend:runtime:duplicates:src/shared/motion/tokens.ts:OVERLAY_SPRING_REDUCED|SCRIM_FADE_REDUCED",
       "reason": "The two reduced-motion tokens are named separately on purpose: each surface keeps its own reduced-motion equivalent even while their values coincide.",
       "consumer": "src/shared/motion/tokens.ts",
