@@ -54,8 +54,8 @@ function omittedPagesLine(omitted: number, locale: string, execution: "acp" | "l
       : `\`${WIKI_DIR}/\` 에는 목록에 없는 문서가 ${omitted}개 더 있어. 필요하면 폴더에서 찾아 읽어 (규칙 f, h).`];
   }
   return [execution === "local"
-    ? `${omitted} more pages under \`${WIKI_DIR}/\` are not listed here; open one only by the exact address a tool result names (rules g, i).`
-    : `${omitted} more pages under \`${WIKI_DIR}/\` are not listed here; look in the folder when a topic may already have one (rules g, i).`];
+    ? `${omitted} more pages under \`${WIKI_DIR}/\` are not listed here; open one only by the exact address a tool result names (rules f, h).`
+    : `${omitted} more pages under \`${WIKI_DIR}/\` are not listed here; look in the folder when a topic may already have one (rules f, h).`];
 }
 
 function existingPageLines(pages: readonly BriefPage[], locale: string, omitted = 0): string[] {
