@@ -36,6 +36,7 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
+  'vault-index: rows_bytes': 'the open folder\'s tests hold that a kept row made the file and a delete left none',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

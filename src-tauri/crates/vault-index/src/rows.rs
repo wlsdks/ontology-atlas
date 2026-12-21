@@ -126,51 +126,35 @@ pub enum Found {
     Miss(String),
 }
 
-/// Receives each path's answer in order; `get` writes JSON, `lookup` collects them.
-trait Answers {
-    fn hit(&mut self, index: usize, value: &[u8]);
-    fn miss(&mut self, index: usize, token: &str);
-}
-
-#[derive(Default)]
-struct Json {
-    hits: Vec<u8>,
-    misses: String,
-}
-
-impl Answers for Json {
-    fn hit(&mut self, index: usize, value: &[u8]) {
-        if !self.hits.is_empty() {
-            self.hits.push(b',');
-        }
-        self.hits.extend_from_slice(format!("[{index},").as_bytes());
-        self.hits.extend_from_slice(value);
-        self.hits.push(b']');
-    }
-
-    /// Tokens are digits, `:` and `-`, so they need no JSON escaping.
-    fn miss(&mut self, index: usize, token: &str) {
-        if !self.misses.is_empty() {
-            self.misses.push(',');
-        }
-        self.misses.push_str(&format!("[{index},\"{token}\"]"));
-    }
-}
-
-impl Answers for Vec<Found> {
-    fn hit(&mut self, _index: usize, value: &[u8]) {
-        self.push(Found::Hit(String::from_utf8_lossy(value).into_owned()));
-    }
-
-    fn miss(&mut self, _index: usize, token: &str) {
-        self.push(Found::Miss(token.to_string()));
-    }
-}
-
+/// Looks up every path in `paths` (relative, `/`-separated, as the caller's folder walk listed
+/// them) and answers each in order: a hit with the value as it was stored, or a miss with the token
+/// a `put` needs, `""` for a file that is gone or that the index does not admit. A missing, older,
+/// newer or damaged file answers every path as a miss and is never created here.
 pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<(Vec<Found>, Counts)> {
-    let mut found = Vec::with_capacity(paths.len());
-    let counts = look_up(root, namespace, paths, &mut found, Vec::clear)?;
-    Ok((found, counts))
+    let root = canonical_vault_root(root)?;
+    producer_of(namespace)?;
+    let seen_at = now_ns();
+    let deletions = deletions(&index_dir(&root)?);
+    let stamps = stat_all(&root, paths);
+    let conn = match open_store_reader(&index_dir(&root)?, &ROWS) {
+        Ok(conn) => conn,
+        Err(error) if is_damage(&error) => None,
+        Err(error) => return Err(error.into()),
+    };
+    if let Some(conn) = &conn {
+        match answer(Some(conn), namespace, paths, &stamps, (seen_at, deletions)) {
+            // A file found damaged while being read is answered as if it were missing.
+            Err(error) if is_damage(&error) => {}
+            answered => return Ok(answered?),
+        }
+    }
+    Ok(answer(
+        None,
+        namespace,
+        paths,
+        &stamps,
+        (seen_at, deletions),
+    )?)
 }
 
 /// What a namespace held when it was looked up whole.
@@ -279,82 +263,14 @@ fn stored_rows(conn: &Connection, namespace: &str) -> rusqlite::Result<Vec<Store
     rows.collect()
 }
 
-/// Looks up every path in `paths` (relative, `/`-separated, as the caller's folder walk listed
-/// them) and answers with JSON:
-/// `{"hits":[[i,<value>],…],"misses":[[i,"<token>"],…],"stored":n,"found":n,"otherVersions":n}`.
-/// `i` indexes `paths`. A hit's value is used as it was stored; a miss carries the token `put`
-/// needs, or `""` for a file that is gone or that the index does not admit. A missing, older,
-/// newer or damaged file answers every path as a miss and is never created here.
-pub fn get(root: &Path, namespace: &str, paths: &[String]) -> Result<Vec<u8>> {
-    let mut json = Json::default();
-    let counts = look_up(root, namespace, paths, &mut json, |json| {
-        *json = Json::default();
-    })?;
-    let mut out = Vec::with_capacity(json.hits.len() + json.misses.len() + 96);
-    out.extend_from_slice(b"{\"hits\":[");
-    out.extend_from_slice(&json.hits);
-    out.extend_from_slice(b"],\"misses\":[");
-    out.extend_from_slice(json.misses.as_bytes());
-    out.extend_from_slice(
-        format!(
-            "],\"stored\":{},\"found\":{},\"otherVersions\":{}}}",
-            counts.stored, counts.found, counts.other_versions
-        )
-        .as_bytes(),
-    );
-    Ok(out)
-}
-
-/// The stamp pass and row comparison behind `get` and `lookup`. A file found damaged while being
-/// read is answered as if it were missing; `restart` empties what was answered before that.
-fn look_up<A: Answers>(
-    root: &Path,
-    namespace: &str,
-    paths: &[String],
-    answers: &mut A,
-    restart: fn(&mut A),
-) -> Result<Counts> {
-    let root = canonical_vault_root(root)?;
-    producer_of(namespace)?;
-    let seen_at = now_ns();
-    let deletions = deletions(&index_dir(&root)?);
-    let stamps = stat_all(&root, paths);
-    let conn = match open_store_reader(&index_dir(&root)?, &ROWS) {
-        Ok(conn) => conn,
-        Err(error) if is_damage(&error) => None,
-        Err(error) => return Err(error.into()),
-    };
-    if let Some(conn) = &conn {
-        match answer(
-            Some(conn),
-            namespace,
-            paths,
-            &stamps,
-            (seen_at, deletions),
-            answers,
-        ) {
-            Err(error) if is_damage(&error) => restart(answers),
-            answered => return Ok(answered?),
-        }
-    }
-    Ok(answer(
-        None,
-        namespace,
-        paths,
-        &stamps,
-        (seen_at, deletions),
-        answers,
-    )?)
-}
-
-fn answer<A: Answers>(
+fn answer(
     conn: Option<&Connection>,
     namespace: &str,
     paths: &[String],
     stamps: &[Option<Stamp>],
     (seen_at, deletions): (i64, i64),
-    answers: &mut A,
-) -> rusqlite::Result<Counts> {
+) -> rusqlite::Result<(Vec<Found>, Counts)> {
+    let mut found = Vec::with_capacity(paths.len());
     let mut counts = Counts::default();
     let mut lookup = match conn {
         Some(conn) => Some(conn.prepare(
@@ -362,12 +278,12 @@ fn answer<A: Answers>(
         )?),
         None => None,
     };
-    for (index, (path, stamp)) in paths.iter().zip(stamps).enumerate() {
+    for (path, stamp) in paths.iter().zip(stamps) {
         // A stamp its volume does not vouch for (FAT, exFAT, a network share, another volume
         // mounted inside the vault) could hide a same-size rewrite whose modified time was put
         // back, so that file gets no row.
         let Some(stamp) = stamp.filter(Stamp::is_vouched) else {
-            answers.miss(index, "");
+            found.push(Found::Miss(String::new()));
             continue;
         };
         if let Some(statement) = lookup.as_mut() {
@@ -385,7 +301,7 @@ fn answer<A: Answers>(
                     if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES)
                         && is_value(&value)
                     {
-                        answers.hit(index, &value);
+                        found.push(Found::Hit(String::from_utf8_lossy(&value).into_owned()));
                         continue;
                     }
                 }
@@ -396,13 +312,13 @@ fn answer<A: Answers>(
             at_ns: seen_at,
             deletions,
         };
-        answers.miss(index, &seen.token());
+        found.push(Found::Miss(seen.token()));
     }
     if let Some(conn) = conn {
         counts.stored = count_namespace(conn, namespace)?;
         counts.other_versions = count_other_versions(conn, namespace)?;
     }
-    Ok(counts)
+    Ok((found, counts))
 }
 
 fn count_namespace(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> {
@@ -433,7 +349,7 @@ fn count_other_versions(conn: &Connection, namespace: &str) -> rusqlite::Result<
     Ok(u64::try_from(total).unwrap_or(0))
 }
 
-/// One value to keep: the path and token `get` answered, the modified time the producer read the
+/// One value to keep: the path and token a lookup answered, the modified time the producer read the
 /// file at, and the producer's JSON object on one line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewRow {
@@ -619,31 +535,6 @@ pub fn rows_bytes(root: &Path) -> Result<u64> {
         .sum())
 }
 
-/// A `get` as one UTF-8 body: the vault root, the namespace, then one path per line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GetRequest {
-    pub root: String,
-    pub namespace: String,
-    pub paths: Vec<String>,
-}
-
-impl GetRequest {
-    pub fn decode(body: &[u8]) -> Result<GetRequest> {
-        let text = std::str::from_utf8(body).map_err(|_| invalid("a rows request is UTF-8"))?;
-        let mut lines = text.split('\n');
-        let root = lines.next().unwrap_or_default().to_string();
-        let namespace = lines
-            .next()
-            .ok_or_else(|| invalid("a rows request names its namespace"))?
-            .to_string();
-        Ok(GetRequest {
-            root,
-            namespace,
-            paths: lines.map(str::to_string).collect(),
-        })
-    }
-}
-
 /// A `put` as one UTF-8 body: the vault root, the namespace, the count of retained paths (or `-`
 /// for none) and those paths, then four lines per row: path, token, modified time in
 /// milliseconds, value. A value is JSON, which never holds a raw line break.
@@ -748,10 +639,6 @@ mod tests {
             }]
         );
         assert!(PutRequest::decode(b"/vault\napp-entry/1\n-\na.md\n1:2:3:4").is_err());
-        assert_eq!(
-            GetRequest::decode(b"/vault\napp-entry/1").unwrap().paths,
-            Vec::<String>::new()
-        );
     }
 
     #[test]

@@ -114,7 +114,7 @@ fn open_and_keep(root: &Path, namespace: &str, files: &[String]) -> usize {
     opened.from_rows
 }
 
-/// The body `vault_index_rows_put` receives, as `PutRequest::decode` reads it.
+/// The body of a bridge `put` frame, as `PutRequest::decode` reads it.
 fn put_body(root: &Path, namespace: &str, rows: &[NewRow]) -> Vec<u8> {
     let mut lines = vec![
         root.to_string_lossy().into_owned(),
