@@ -5,7 +5,7 @@
 //! write (its first line) and what (the rest), once. The shipped program has no such feature, so no environment variable reaches its writes.
 //!
 //! One order is read rather than followed: `vault-read` names a note, and the next whole-vault read
-//! of a write meets that note as an editor saving it while it is read. An `after-commit` order that
+//! of a call meets that note as an editor saving it while it is read. An `after-commit` order that
 //! writes this one makes the first read after a landed write the one that meets it.
 
 #![expect(

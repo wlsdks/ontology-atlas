@@ -247,8 +247,10 @@ fn unopenable(error: &NamedReadError) -> ToolError {
         NamedReadError::Slug(SlugError::RawSource { raw_source }) => {
             ToolError::invalid(raw_source_issue(raw_source))
         }
-        NamedReadError::Slug(SlugError::OutsideRootThroughLink { .. })
-        | NamedReadError::File(_) => ToolError::failed(error.to_string()),
+        NamedReadError::File(error) => ToolError::from(error.clone()),
+        NamedReadError::Slug(SlugError::OutsideRootThroughLink { .. }) => {
+            ToolError::failed(error.to_string())
+        }
         NamedReadError::Slug(other) => ToolError::invalid(other.to_string()),
     }
 }
@@ -309,10 +311,7 @@ impl Request<'_> {
         vault_issues: &VaultIssues,
     ) -> Result<Found, ToolError> {
         let slug = document.slug();
-        let body = document
-            .body()
-            .map_err(|error| ToolError::failed(error.to_string()))?
-            .into_owned();
+        let body = document.body()?.into_owned();
         let mut warnings = document.issues().to_vec();
         if document.node_kind().is_none() {
             warnings.push(Issue::warning(

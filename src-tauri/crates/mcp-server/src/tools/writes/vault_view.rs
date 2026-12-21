@@ -3,13 +3,12 @@
 //! batch, since the row before it may have added a file.
 
 use confined_files::VaultRoot;
-use vault_document::{
-    FileReadError, LoadedDocument, LoadedVault, ReferenceIndex, suggest_similar_slugs,
-};
+use vault_document::{LoadedDocument, LoadedVault, ReferenceIndex, suggest_similar_slugs};
 use vault_edit::NameResolver;
 
 use crate::error::{MissingNodeDetails, ToolError};
 use crate::tools::get_concepts::raw_source_issue;
+use crate::tools::read_vault::load_vault;
 use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const SIMILAR_SLUGS_SHOWN: usize = 3;
@@ -21,7 +20,7 @@ pub struct VaultView<'p> {
 
 impl<'p> VaultView<'p> {
     pub fn read(permit: &'p Permit<'_>) -> Result<Self, ToolError> {
-        let loaded = load(permit).map_err(|error| ToolError::failed(error.to_string()))?;
+        let loaded = load_vault(permit.vault(), permit.context().documents())?;
         Ok(Self {
             root: permit.vault(),
             loaded,
@@ -103,16 +102,6 @@ impl<'p> VaultView<'p> {
             },
         )
     }
-}
-
-/// Every document of the vault as the session's cache holds it. A test build can make it meet a
-/// note another program is saving (`planted_edits`).
-fn load(permit: &Permit<'_>) -> Result<LoadedVault, FileReadError> {
-    #[cfg(feature = "test-hooks")]
-    if let Some(slug) = crate::planted_edits::note_saved_while_read() {
-        return Err(FileReadError::Changed { slug });
-    }
-    LoadedVault::load(permit.vault(), permit.context().documents())
 }
 
 pub struct ReferenceNames<'a> {

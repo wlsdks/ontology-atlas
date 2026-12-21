@@ -352,10 +352,7 @@ fn competency_of(rows: &[AnswerRow], graph_hash: &str, inventory: &Inventory) ->
 }
 
 fn body_of(document: &LoadedDocument) -> Result<String, ToolError> {
-    document
-        .body()
-        .map(std::borrow::Cow::into_owned)
-        .map_err(|error| ToolError::failed(error.to_string()))
+    Ok(document.body()?.into_owned())
 }
 
 /// The audit line the written body earns. A call that fails after the body landed leaves the line

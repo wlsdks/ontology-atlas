@@ -1124,7 +1124,7 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `errorCode` | What happened | What to do |
 |---|---|---|
 | `guard_required` | The call replaces text and sent no guard | Read `current`, then send the call with `currentRevision` |
-| `vault_conflict` | The file is not the one that was read: a stale guard, or an edit while the call was writing | Merge into the text on disk, then send the call again |
+| `vault_conflict` | The file is not the one that was read: a stale guard, or an edit while the call was reading or writing | Merge into the text on disk, then send the call again; a read is simply sent again |
 | `already_exists` | A slug, rename target or backup name is taken | Patch that node, or choose another name |
 | `invalid_arguments` | The call itself is wrong: a type, two identical slugs, a repeated row, `slug` beside `patches`, an ambiguous or unsafe slug | Fix the call |
 | `too_large` | A title, `why` or body is over its cap, the body to replace is longer than a full read shows, or the unread frontmatter text a write takes out is longer than an answer carries | Shorten it, or split it into linked nodes; patch keys of the longer body; leave the unread text to the person |

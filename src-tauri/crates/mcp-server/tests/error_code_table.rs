@@ -141,6 +141,20 @@ fn changed_files() -> Vec<Situation> {
         )
         .planted(|vault| vault.plant_before_entry(1, "vault/notes.md", ELSEWHERE)),
         refused(
+            "a file changed while a read was reading it",
+            "list_concepts",
+            |_| json!({}),
+            "vault_conflict",
+        )
+        .planted(|vault| vault.plant("orders/vault-read", "other")),
+        refused(
+            "a file changed while a write was reading it",
+            "patch_concept",
+            |_| json!({"slug": "notes", "frontmatter": {"description": "x"}}),
+            "vault_conflict",
+        )
+        .planted(|vault| vault.plant("orders/vault-read", "other")),
+        refused(
             "an absorbed file changed while the call was writing",
             "absorb_document",
             absorb,

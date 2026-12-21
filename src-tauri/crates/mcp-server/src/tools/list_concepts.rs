@@ -208,9 +208,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             if !found.is_node {
                 pages_beside_nodes += 1;
             }
-            let body = document
-                .body()
-                .map_err(|error| ToolError::failed(error.to_string()))?;
+            let body = document.body()?;
             let excerpt = vault_document::describe_body_delivery(
                 &body,
                 vault_document::BodyMode::Excerpt,
@@ -227,9 +225,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             nodes.push(row);
             continue;
         }
-        let body = document
-            .body()
-            .map_err(|error| ToolError::failed(error.to_string()))?;
+        let body = document.body()?;
         let delivery = vault_document::describe_body_delivery(
             &body,
             vault_document::BodyMode::Excerpt,

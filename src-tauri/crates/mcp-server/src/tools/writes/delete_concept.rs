@@ -123,8 +123,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let names = VaultNames::new(view.documents());
     let backlinks =
         ReferrerTable::for_target(view.documents(), &names, &slug, AmbiguousReferences::Count)
-            .find_backlinks(view.documents(), &names, &slug)
-            .map_err(|error| ToolError::failed(error.to_string()))?;
+            .find_backlinks(view.documents(), &names, &slug)?;
     let rows = Setting::List(backlinks.iter().map(referrer_row).collect());
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let uid = fields.text("uid").map(Setting::text);

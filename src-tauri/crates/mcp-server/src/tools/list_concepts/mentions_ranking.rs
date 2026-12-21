@@ -29,8 +29,7 @@ pub fn rank<'a>(
     let query = EvidenceQuery::new(text)
         .ok_or_else(|| ToolError::invalid("mentions must be a non-empty string."))?;
     let wanted: HashSet<&str> = selected.iter().map(|document| document.slug()).collect();
-    let hits = search_evidence(documents, &query, false)
-        .map_err(|error| ToolError::failed(error.to_string()))?;
+    let hits = search_evidence(documents, &query, false)?;
     Ok(hits
         .into_iter()
         .filter(|hit| wanted.contains(hit.document.slug()))

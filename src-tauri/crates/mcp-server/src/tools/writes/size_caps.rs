@@ -124,9 +124,7 @@ pub fn require_replacement_fits(
     let Some(document) = view.disk_slug(slug).and_then(|slug| view.document(&slug)) else {
         return Ok(());
     };
-    let held = document
-        .body()
-        .map_err(|error| ToolError::failed(error.to_string()))?;
+    let held = document.body()?;
     require_body_fits(body, &held, name, Refused::Call)
 }
 
