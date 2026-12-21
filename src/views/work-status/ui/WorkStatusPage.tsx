@@ -148,8 +148,9 @@ export function WorkStatusPage() {
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const waits = useMemo(() => waitsOf(chatWaitMap), [chatWaitMap]);
-  const commandsKey = commandsToRead(waits, sessionList.rows).join('\n');
-  const commands = useMemo(() => (commandsKey ? commandsKey.split('\n') : []), [commandsKey]);
+  // NUL never occurs in a command, so a heredoc's own lines survive the round trip.
+  const commandsKey = commandsToRead(waits, sessionList.rows).join('\0');
+  const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
   const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(NO_KEYS);

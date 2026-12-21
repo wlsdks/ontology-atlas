@@ -72,7 +72,8 @@ function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActi
   useEffect(() => {
     if (canAnswer && claimFocus(ask.waitKey)) deny.current?.focus({ preventScroll: true });
   }, [ask.waitKey, canAnswer, claimFocus]);
-  const what = ask.command ?? ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
+  // A command shows only as Rust reduced it (masked, cut between whole arguments); never as sent.
+  const what = ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null);
   const said = answer === null
     ? null
     : answer.response === 'answeredThere'
