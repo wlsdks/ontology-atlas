@@ -870,7 +870,7 @@ A reload leaves no card to answer, so Rust ends what would wait forever.
 the agent's stdout pump records every request the agent sends before the page
 sees it; `acp_send` clears one once the line answering it is written. When a
 window's page starts loading, `AcpSessions::end_window`
-(`src-tauri/src/acp/session.rs`) marks that window's sessions, a fix's
+(`src-tauri/src/acp/session/ending.rs`) marks that window's sessions, a fix's
 included, orphaned and ends by process key each one with an unanswered
 request. An orphaned agent still working runs on until it next asks, and that
 request ends it. A closed window has no page to return, so
