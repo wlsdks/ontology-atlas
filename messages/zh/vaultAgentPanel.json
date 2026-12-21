@@ -37,12 +37,19 @@
     "timedOut": "模型未在时限内回答。请缩小问题范围，或换更快的模型。",
     "rateLimited": "暂时达到了速率限制，请稍后再试。",
     "rejected": "密钥被拒绝。请在“智能体设置 › 模型”中检查。",
+    "providerError": "提供方返回了错误。",
+    "modelUnknown": "提供方不认识这个模型。",
+    "keyUnreadable": "无法读取密钥，因此未发送任何内容。",
+    "modelInvalid": "模型名称为空或无效，因此未发送任何内容。",
     "auditBlocked": "未发送任何内容，因为无法写入记录。",
+    "answerUnrecorded": "回答已收到，但无法完成记录，因此不显示。",
     "cloudModel": "此模型在 Ollama 的服务器上运行，而不是在这台电脑上，因此未发送任何内容。请在“智能体设置 › 模型”中选择安装在这台电脑上的模型。",
     "cloudModelUnconfirmed": "运行器未确认此模型在这台电脑上运行，因此未发送任何内容。请重试，或选择另一个模型。",
     "providerRefused": "此请求被拒绝。",
+    "modelStopped": "模型没有回答就停止了。",
     "failed": "出了点问题。",
-    "noToolCall": "智能体在第 {round} / {cap} 次尝试时停了下来，一次也没有读取此文件夹。请再问一次。"
+    "noToolCall": "智能体在第 {round} / {cap} 次尝试时停了下来，一次也没有读取此文件夹。请再问一次。",
+    "outputLimit": "模型在输出上限处停止，因此这个回答被截断了。"
   },
   "degraded": {
     "noVaultTitle": "请先打开文档文件夹",
@@ -144,9 +151,29 @@
       "title": "{destination} 不接受这个密钥",
       "hint": "在“智能体设置 › 模型”中更换密钥，然后再问一次。"
     },
+    "providerError": {
+      "title": "{destination} 返回了错误",
+      "hint": "没有任何更改。请稍后再问一次；如果反复出现，可以在“详情”中查看 {destination} 返回的内容。"
+    },
+    "modelUnknown": {
+      "title": "{destination} 不认识这个模型",
+      "hint": "请在“智能体设置 › 模型”中检查模型名称。要在这台电脑上运行的模型，需要先下载到运行器中。"
+    },
+    "keyUnreadable": {
+      "title": "无法读取 {destination} 的密钥，因此没有发送任何内容",
+      "hint": "请解锁钥匙串，或在系统询问时允许 Atlas。如果密钥已被删除，请在“智能体设置 › 模型”中重新保存。然后再问一次。"
+    },
+    "modelInvalid": {
+      "title": "模型名称为空或无效，因此没有发送任何内容",
+      "hint": "请在“智能体设置 › 模型”中修正模型名称，然后再问一次。"
+    },
     "auditBlocked": {
       "title": "无法写入记录，因此没有发送任何内容",
       "hint": "Atlas 只有在写入 {path} 之后才会发送。请确认这个文件夹可以写入，然后再问一次。"
+    },
+    "answerUnrecorded": {
+      "title": "{destination} 已回答，但无法完成记录",
+      "hint": "问题已发送，也收到了回答。Atlas 只显示已记录到 {path} 的回答，因此不显示这个回答。请确认这个文件夹可以写入，然后再问一次。"
     },
     "cloudModel": {
       "title": "这个模型在 Ollama 的服务器上运行，因此没有发送任何内容",
@@ -159,6 +186,10 @@
     "providerRefused": {
       "title": "{destination} 拒绝了这个请求",
       "hint": "换个说法，或者问别的内容。"
+    },
+    "modelStopped": {
+      "title": "{destination} 没有回答就停止了",
+      "hint": "没有任何更改。请再问一次，或换一种问法。模型给出的原因在“详情”中。"
     },
     "failed": {
       "title": "这一轮因错误而结束",
