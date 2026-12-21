@@ -1,3 +1,4 @@
+import { failureCopy, type FailureLookup, type FailureReading } from '@/shared/lib/failures/failure-code';
 import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 /** The error card's copy key for each runner error code (`error.<key>.title`, `.hint`). */
@@ -29,4 +30,14 @@ export function errorRepair(code: TurnErrorCode): 'openModels' | 'askAgain' {
 export function providerDetailOf(noticeText: string, sentence: string): string | null {
   if (!noticeText.startsWith(`${sentence} (`) || !noticeText.endsWith(')')) return null;
   return noticeText.slice(sentence.length + 2, -1) || null;
+}
+
+/**
+ * A turn that failed on a code the `failures` catalogue knows (`agent-turn-running`,
+ * `request-too-large`) says that sentence in the hint's place; any other keeps the card's own.
+ */
+export function knownTurnFailure(code: TurnErrorCode, detail: string | null, lookup: FailureLookup): FailureReading | null {
+  if (code !== 'failed' || detail === null) return null;
+  const read = failureCopy(detail, '', lookup);
+  return read.code === null ? null : read;
 }

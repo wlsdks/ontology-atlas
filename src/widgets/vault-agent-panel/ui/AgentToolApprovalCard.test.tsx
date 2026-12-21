@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AgentToolApproval } from '@/features/vault-agent';
 
+import failures from '../../../../messages/en/failures.json';
+import vaultAgentPanel from '../../../../messages/en/vaultAgentPanel.json';
+import { approvalOutcome } from '../model/approval-outcome';
 import { AgentToolApprovalCard, type AgentToolApprovalLabels } from './AgentToolApprovalCard';
 
 const LABELS: AgentToolApprovalLabels = {
@@ -16,7 +19,16 @@ const LABELS: AgentToolApprovalLabels = {
   applied: 'applied',
   cancelled: 'cancelled',
   failed: (count) => `${count} failed`,
+  unconfirmed: (count) => `${count} unconfirmed`,
 };
+
+const catalogue: Record<string, string> = failures;
+const CALL_FAILED = vaultAgentPanel.approval.callFailed;
+const outcomeOf = (state: AgentToolApproval) => approvalOutcome(state.failures, { lookup: (code) => catalogue[code], callFailed: CALL_FAILED });
+
+function Card({ state }: { state: AgentToolApproval }) {
+  return <AgentToolApprovalCard approval={state} outcome={outcomeOf(state)} labels={LABELS} onApply={vi.fn()} onCancel={vi.fn()} />;
+}
 
 const PREVIEW = 'Would bind /elsewhere as the code folder of projects/app.\n  Nothing written yet.';
 
@@ -35,7 +47,7 @@ function approval(overrides: Partial<AgentToolApproval> = {}): AgentToolApproval
 
 describe('AgentToolApprovalCard', () => {
   it('shows each call\'s text exactly as the server or the model gave it, and why it waits', () => {
-    render(<AgentToolApprovalCard approval={approval()} labels={LABELS} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<Card state={approval()} />);
     const shown = screen.getAllByTestId('agent-tool-approval-shown');
     // textContent keeps line breaks and indentation: what is shown is what is decided on.
     expect(shown.map((node) => node.textContent)).toEqual([PREVIEW, '{\n  "slug": "x"\n}']);
@@ -49,21 +61,15 @@ describe('AgentToolApprovalCard', () => {
   it('applies or cancels on the person\'s press only, and shows the outcome once settled', () => {
     const onApply = vi.fn();
     const onCancel = vi.fn();
-    const view = render(<AgentToolApprovalCard approval={approval()} labels={LABELS} onApply={onApply} onCancel={onCancel} />);
+    const pending = approval();
+    const view = render(<AgentToolApprovalCard approval={pending} outcome={outcomeOf(pending)} labels={LABELS} onApply={onApply} onCancel={onCancel} />);
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('agent-tool-approval-apply'));
     expect(onApply).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('agent-tool-approval-cancel'));
     expect(onCancel).toHaveBeenCalledTimes(1);
 
-    view.rerender(
-      <AgentToolApprovalCard
-        approval={approval({ status: 'failed', failures: [{ id: 'c2', text: 'concept-not-found' }] })}
-        labels={LABELS}
-        onApply={onApply}
-        onCancel={onCancel}
-      />,
-    );
+    view.rerender(<Card state={approval({ status: 'failed', failures: [{ id: 'c2', text: 'concept-not-found', from: 'tool' }] })} />);
     expect(screen.queryByTestId('agent-tool-approval-apply')).toBeNull();
     expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent('1 failed');
     expect(screen.getByRole('alert')).toHaveTextContent('concept-not-found');
@@ -72,14 +78,33 @@ describe('AgentToolApprovalCard', () => {
   it('shows why a write was refused without the file the refusal carries for the agent', () => {
     const message = 'Error: x needs expected_revision: this call replaces its body.\nRead it first.';
     const current = JSON.stringify({ currentRevision: '0123456789abcdef', current: { body: 'Words of the file.' } });
-    render(
-      <AgentToolApprovalCard
-        approval={approval({ status: 'failed', failures: [{ id: 'c2', text: `${message}\n${current}` }] })}
-        labels={LABELS}
-        onApply={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
+    render(<Card state={approval({ status: 'failed', failures: [{ id: 'c2', text: `${message}\n${current}`, from: 'tool' }] })} />);
     expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('says which writes were not written and which are unconfirmed, with no code or detail on any line', () => {
+    const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const }));
+    const rejected = ['held-write-unknown', 'tools-refused: {"code":-32602,"message":"refused"}', 'tools-timed-out: tools/call', 'tools-ended: the server ended'];
+    render(<Card state={approval({ status: 'failed', calls, failures: calls.map(({ id }, at) => ({ id, text: rejected[at]!, from: 'app' as const })) })} />);
+
+    const card = screen.getByTestId('agent-tool-approval');
+    for (const line of card.querySelectorAll('p')) {
+      expect(line.textContent).not.toMatch(/held-write-unknown|tools-|refused"|-32602|tools\/call|the server ended/);
+    }
+    // The two the server never ran share one sentence, said once.
+    expect(screen.getAllByText(CALL_FAILED)).toHaveLength(1);
+    expect(screen.getByTestId('agent-tool-approval-shared-reason')).toHaveTextContent(CALL_FAILED);
+    const rows = screen.getAllByTestId('agent-tool-approval-call');
+    expect(within(rows[2]!).getByRole('alert')).toHaveTextContent(catalogue['tools-timed-out']!);
+    expect(within(rows[3]!).getByRole('alert')).toHaveTextContent(catalogue['tools-ended']!);
+    expect(rows.map((row) => [row.dataset.callFailed, row.dataset.callUnconfirmed, row.dataset.errorCode])).toEqual([
+      ['true', undefined, 'held-write-unknown'],
+      ['true', undefined, 'tools-refused'],
+      [undefined, 'true', 'tools-timed-out'],
+      [undefined, 'true', 'tools-ended'],
+    ]);
+    // A write that may be on disk is never counted as not written.
+    expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent(/^2 failed 2 unconfirmed$/);
+    expect(screen.getByTestId('agent-tool-approval-shared-reason').textContent).not.toContain(catalogue['tools-ended']!);
   });
 });

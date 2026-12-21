@@ -82,7 +82,9 @@
     "cancel": "Cancel",
     "applied": "Applied. Each change is listed under Changed this conversation.",
     "cancelled": "Cancelled. Nothing was written.",
-    "failed": "{count, plural, one {# change was not written; the reason is above.} other {# changes were not written; the reasons are above.}}"
+    "failed": "{count, plural, one {# change was not written; the reason is above.} other {# changes were not written; the reasons are above.}}",
+    "callFailed": "This change was not written and is no longer waiting. Ask the agent to make it again.",
+    "unconfirmed": "{count, plural, one {# change was not confirmed; check the document.} other {# changes were not confirmed; check the documents.}}"
   },
   "construction": {
     "action": "Build from code",

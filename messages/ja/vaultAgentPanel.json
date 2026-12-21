@@ -82,7 +82,9 @@
     "cancel": "キャンセル",
     "applied": "適用しました。変更はひとつずつ「この会話で変わったファイル」にあります。",
     "cancelled": "キャンセルしました。何も書き込まれていません。",
-    "failed": "{count, plural, other {#件の変更は書き込まれませんでした。理由は上にあります。}}"
+    "failed": "{count, plural, other {#件の変更は書き込まれませんでした。理由は上にあります。}}",
+    "callFailed": "この変更は書き込まれておらず、もう適用待ちではありません。エージェントにもう一度依頼してください。",
+    "unconfirmed": "{count, plural, other {# changes were not confirmed; check the documents.}}"
   },
   "construction": {
     "action": "コードから作成",

@@ -1,5 +1,8 @@
 import type { AgentToolApproval } from '@/features/vault-agent';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
+
+import type { ApprovalOutcome } from '../model/approval-outcome';
 
 /**
  * The writes of a turn that wait for the person. Each row shows the exact text the decision is
@@ -18,31 +21,25 @@ export interface AgentToolApprovalLabels {
   applied: string;
   cancelled: string;
   failed: (count: number) => string;
-}
-
-/**
- * A refused write answers its message, then on one line the whole file it must be made from, for the
- * agent. The person reads the message; the file would bury it and be read aloud whole.
- */
-function messageOf(failureText: string): string {
-  const [message = ''] = failureText.split('\n{"currentRevision":');
-  return message;
+  unconfirmed: (count: number) => string;
 }
 
 export function AgentToolApprovalCard({
   approval,
+  outcome,
   labels,
   onApply,
   onCancel,
 }: {
   approval: AgentToolApproval;
+  /** What Apply left, read from `approval.failures` (`approvalOutcome`). */
+  outcome: ApprovalOutcome;
   labels: AgentToolApprovalLabels;
   onApply: () => void;
   onCancel: () => void;
 }) {
   const busy = approval.status === 'applying';
   const settled = approval.status !== 'pending' && !busy;
-  const failedIds = new Set(approval.failures?.map((failure) => failure.id));
   return (
     <section
       data-testid="agent-tool-approval"
@@ -63,13 +60,22 @@ export function AgentToolApprovalCard({
 
       <ul className="flex list-none flex-col gap-1">
         {approval.calls.map((call) => {
-          const failure = approval.failures?.find((row) => row.id === call.id);
+          const failure = outcome.rows.get(call.id);
           return (
             <li
               key={call.id}
               data-testid="agent-tool-approval-call"
-              data-call-failed={failedIds.has(call.id) || undefined}
-              className="rounded-chip border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-2 py-1.5"
+              data-call-failed={(failure && !failure.unconfirmed) || undefined}
+              data-call-unconfirmed={failure?.unconfirmed || undefined}
+              data-error-code={failure?.code ?? undefined}
+              className={cn(
+                'rounded-chip border bg-[color:var(--color-panel)] px-2 py-1.5',
+                !failure
+                  ? 'border-[color:var(--color-divider)]'
+                  : failure.unconfirmed
+                    ? 'border-[color:var(--color-status-warning)]'
+                    : 'border-[color:var(--color-danger-a32)]',
+              )}
             >
               <p className="flex items-baseline justify-between gap-2 text-label tracking-label">
                 <code className="text-[color:var(--color-text-primary)]">{call.name}</code>
@@ -83,9 +89,9 @@ export function AgentToolApprovalCard({
               >
                 {call.shown}
               </pre>
-              {failure ? (
+              {failure?.reason ? (
                 <p role="alert" className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words text-caption text-[color:var(--color-text-secondary)]">
-                  {messageOf(failure.text)}
+                  {failure.reason}
                 </p>
               ) : null}
             </li>
@@ -94,13 +100,25 @@ export function AgentToolApprovalCard({
       </ul>
 
       {settled ? (
-        <p data-testid="agent-tool-approval-outcome" className="text-label tracking-label text-[color:var(--color-text-tertiary)]">
-          {approval.status === 'applied'
-            ? labels.applied
-            : approval.status === 'failed'
-              ? labels.failed(approval.failures?.length ?? 0)
-              : labels.cancelled}
-        </p>
+        <div className="flex flex-col gap-1">
+          <p data-testid="agent-tool-approval-outcome" className="text-label tracking-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+            {approval.status === 'applied'
+              ? labels.applied
+              : approval.status === 'failed'
+                ? [
+                    outcome.notWritten > 0 ? labels.failed(outcome.notWritten) : null,
+                    outcome.unconfirmed > 0 ? labels.unconfirmed(outcome.unconfirmed) : null,
+                  ].filter(Boolean).join(' ')
+                : labels.cancelled}
+          </p>
+          {approval.status === 'failed'
+            ? outcome.shared.map((reason) => (
+                <p key={reason} role="alert" data-testid="agent-tool-approval-shared-reason" className="text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+                  {reason}
+                </p>
+              ))
+            : null}
+        </div>
       ) : (
         <div className="flex items-center justify-end gap-2">
           <button
