@@ -8,6 +8,7 @@
 //! {"command":"open_vault_snapshot","bytes":<base64>}          -> {"ok":{"snapshot":1,"openId":0}}
 //! {"command":"open_vault_snapshot","bytes":<base64>,"base":1} -> {"ok":{"snapshot":2,"openId":1}}
 //! {"command":"open_vault_search","snapshot":1,"request":…}    -> {"ok":<SearchReply>}
+//!   (the request may carry the map's `filters`, `count` and `offer`; Git reads no history here)
 //! {"command":"open_vault_name_filter","snapshot":1,"request":…} -> {"ok":"<base64 reply bytes>"}
 //! {"command":"open_vault_similar_title","snapshot":1,"request":…} -> {"ok":<SimilarTitleReply>}
 //! {"command":"open_vault_rank_projects","snapshot":1,"request":…} -> {"ok":<RankProjectsReply>}
@@ -20,6 +21,10 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
+use name_match::narrowing::{
+    ChangedWindow, CreatedBy, Direction, FilterKey, FilterValue, GitMarks, GitUnknown, NarrowedAsk,
+    Narrowing, OfferWords, ReviewValue,
+};
 use name_match::wire::{
     answer, change_head, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList,
     NodeKind, PreparedSnapshot,
@@ -68,6 +73,110 @@ pub(crate) struct SearchRequest {
     kinds: Vec<String>,
     project_ids: Vec<String>,
     limit: usize,
+    /// The map's filters (`FilteredSearchRequest`); without them, today's search.
+    #[serde(default)]
+    filters: Option<SearchFilters>,
+    #[serde(default)]
+    count: Option<FilterKeyName>,
+    #[serde(default)]
+    offer: Option<Vec<ShownName>>,
+}
+
+/// The page's filter names, as `open_vault/search/filters.rs` reads them in the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum FilterKeyName {
+    Project,
+    Domain,
+    Kind,
+    Review,
+    CreatedBy,
+    Changed,
+    Relation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum ReviewName {
+    NeedsDecision,
+    ChangedAfter,
+    Checked,
+    NotChecked,
+    CodeChanged,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum CreatedByName {
+    Agent,
+    Person,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum DirectionName {
+    DependsOn,
+    UsedBy,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "key", content = "value", rename_all = "camelCase")]
+enum FilterChoice {
+    Project(String),
+    Domain(String),
+    Kind(String),
+    Review(ReviewName),
+    CreatedBy(CreatedByName),
+    Changed(u32),
+    Relation(DirectionName),
+}
+
+#[derive(Debug, Deserialize)]
+struct RelationChoice {
+    concept: String,
+    #[serde(default)]
+    directions: Vec<DirectionName>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct SearchFilters {
+    domains: Vec<String>,
+    kinds: Vec<String>,
+    projects: Vec<String>,
+    review: Vec<ReviewName>,
+    created_by: Vec<CreatedByName>,
+    changed_days: Vec<u32>,
+    relation: Option<RelationChoice>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ShownName {
+    value: FilterChoice,
+    name: String,
+}
+
+#[derive(Debug, Serialize)]
+struct ValueCountRow {
+    value: FilterChoice,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unknown: Option<&'static str>,
+}
+
+#[derive(Debug, Serialize)]
+struct OfferedRow {
+    values: Vec<FilterChoice>,
+    count: usize,
+    rest: String,
+}
+
+#[derive(Debug, Serialize)]
+struct SetAsideRow {
+    value: FilterChoice,
+    reason: &'static str,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -131,6 +240,13 @@ pub(crate) struct SearchReply {
     rows: Vec<SearchRow>,
     total: usize,
     total_by_kind: BTreeMap<String, usize>,
+    concept_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    counts: Option<Vec<ValueCountRow>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offered: Option<OfferedRow>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    set_aside: Vec<SetAsideRow>,
 }
 
 #[derive(Debug, Serialize)]
@@ -216,20 +332,27 @@ impl HeldSnapshots {
     pub(crate) fn search(
         &self,
         snapshot: u32,
-        request: SearchRequest,
+        mut request: SearchRequest,
     ) -> Result<SearchReply, &'static str> {
-        let ask = Ask::Search {
-            query: request.query,
-            filter: SearchFilter {
-                kinds: request.kinds.into_iter().collect(),
-                project_ids: request.project_ids.into_iter().collect(),
-            },
-            limit: request.limit,
+        let names = self.held_as(snapshot)?;
+        let filter = SearchFilter {
+            kinds: std::mem::take(&mut request.kinds).into_iter().collect(),
+            project_ids: std::mem::take(&mut request.project_ids)
+                .into_iter()
+                .collect(),
         };
-        match self.ask(snapshot, &ask)? {
-            Answer::Search(page) => Ok(search_reply(request.stamp, page)),
-            _ => Err(SEARCH_FAILED),
+        if request.filters.is_none() && request.count.is_none() && request.offer.is_none() {
+            let ask = Ask::Search {
+                query: request.query,
+                filter,
+                limit: request.limit,
+            };
+            return match self.ask(snapshot, &ask)? {
+                Answer::Search(page) => Ok(search_reply(request.stamp, page, names)),
+                _ => Err(SEARCH_FAILED),
+            };
         }
+        narrowed_search(names, request, filter)
     }
 
     /// The reply bytes the app's command answers with.
@@ -308,7 +431,236 @@ impl HeldSnapshots {
     }
 }
 
-fn search_reply(stamp: Stamp, page: SearchPage) -> SearchReply {
+/// The map's filtered search, by the narrowing the app's command runs; a folder `serve` holds has
+/// no Git history, so Changed reads `no-history` and Code changed `not-compared`, as on Storefront.
+fn narrowed_search(
+    names: &PreparedSnapshot,
+    request: SearchRequest,
+    filter: SearchFilter,
+) -> Result<SearchReply, &'static str> {
+    let filters = request.filters.unwrap_or_default();
+    let (narrowing, missing) = resolve(names, &filters)?;
+    let offer = match &request.offer {
+        Some(shown) => {
+            let mut named = Vec::with_capacity(shown.len());
+            for shown in shown {
+                if let Some(value) = value_of(names, &shown.value)? {
+                    named.push((value, shown.name.clone()));
+                }
+            }
+            Some(Arc::new(OfferWords::new(named)))
+        }
+        None => None,
+    };
+    let ask = NarrowedAsk {
+        query: request.query,
+        limit: request.limit,
+        filter,
+        narrowing,
+        count: request.count.map(key_of),
+        offer,
+        git: GitMarks {
+            changed: Err(GitUnknown::NoHistory),
+            code_changed: Err(GitUnknown::NotCompared),
+        },
+    };
+    let page = names.narrowed(&ask, || false).map_err(|_| SEARCH_FAILED)?;
+    let mut reply = search_reply(request.stamp, page.page, names);
+    reply.counts = page.counts.map(|counts| {
+        counts
+            .iter()
+            .filter_map(|(value, count)| {
+                Some(ValueCountRow {
+                    value: choice_of(names, value)?,
+                    count: count.as_ref().ok().copied(),
+                    unknown: count.as_ref().err().map(|unknown| unknown_name(*unknown)),
+                })
+            })
+            .collect()
+    });
+    reply.offered = page.offered.map(|offered| OfferedRow {
+        values: offered
+            .values
+            .iter()
+            .filter_map(|value| choice_of(names, value))
+            .collect(),
+        count: offered.count,
+        rest: offered.rest,
+    });
+    reply.set_aside = missing
+        .into_iter()
+        .map(|value| SetAsideRow {
+            value,
+            reason: "missing",
+        })
+        .chain(page.set_aside.iter().filter_map(|(value, unknown)| {
+            Some(SetAsideRow {
+                value: choice_of(names, value)?,
+                reason: unknown_name(*unknown),
+            })
+        }))
+        .collect();
+    Ok(reply)
+}
+
+fn unknown_name(unknown: GitUnknown) -> &'static str {
+    match unknown {
+        GitUnknown::Reading => "reading",
+        GitUnknown::NoHistory => "no-history",
+        GitUnknown::NotCompared => "not-compared",
+    }
+}
+
+fn key_of(key: FilterKeyName) -> FilterKey {
+    match key {
+        FilterKeyName::Project => FilterKey::Project,
+        FilterKeyName::Domain => FilterKey::Domain,
+        FilterKeyName::Kind => FilterKey::Kind,
+        FilterKeyName::Review => FilterKey::Review,
+        FilterKeyName::CreatedBy => FilterKey::CreatedBy,
+        FilterKeyName::Changed => FilterKey::Changed,
+        FilterKeyName::Relation => FilterKey::Relation,
+    }
+}
+
+const REVIEW: [(ReviewName, ReviewValue); 5] = [
+    (ReviewName::NeedsDecision, ReviewValue::NeedsDecision),
+    (ReviewName::ChangedAfter, ReviewValue::ChangedAfter),
+    (ReviewName::Checked, ReviewValue::Checked),
+    (ReviewName::NotChecked, ReviewValue::NotChecked),
+    (ReviewName::CodeChanged, ReviewValue::CodeChanged),
+];
+const CREATED_BY: [(CreatedByName, CreatedBy); 3] = [
+    (CreatedByName::Agent, CreatedBy::Agent),
+    (CreatedByName::Person, CreatedBy::Person),
+    (CreatedByName::Unknown, CreatedBy::Unknown),
+];
+const DIRECTIONS: [(DirectionName, Direction); 2] = [
+    (DirectionName::DependsOn, Direction::DependsOn),
+    (DirectionName::UsedBy, Direction::UsedBy),
+];
+
+fn named<N: Copy + PartialEq, V: Copy + PartialEq>(pairs: &[(N, V)], name: N) -> Option<V> {
+    pairs
+        .iter()
+        .find(|(held, _)| *held == name)
+        .map(|(_, value)| *value)
+}
+
+fn name_of<N: Copy + PartialEq, V: Copy + PartialEq>(pairs: &[(N, V)], value: V) -> Option<N> {
+    pairs
+        .iter()
+        .find(|(_, held)| *held == value)
+        .map(|(name, _)| *name)
+}
+
+/// The value `choice` names in this revision: `Ok(None)` for a domain or project the folder no
+/// longer has, an error for a name no page sends.
+fn value_of(
+    names: &PreparedSnapshot,
+    choice: &FilterChoice,
+) -> Result<Option<FilterValue>, &'static str> {
+    Ok(match choice {
+        FilterChoice::Project(id) => names
+            .project_ids()
+            .iter()
+            .find(|held| ***held == **id)
+            .map(|id| FilterValue::Project(Arc::clone(id))),
+        FilterChoice::Domain(id) => names
+            .facts()
+            .listed_domains()
+            .iter()
+            .copied()
+            .find(|&domain| names.concept_id(domain as usize) == Some(id))
+            .map(FilterValue::Domain),
+        FilterChoice::Kind(kind) => Some(FilterValue::Kind(
+            NodeKind::from_name(kind).ok_or(SEARCH_MALFORMED)?,
+        )),
+        FilterChoice::Review(name) => named(&REVIEW, *name).map(FilterValue::Review),
+        FilterChoice::CreatedBy(name) => named(&CREATED_BY, *name).map(FilterValue::CreatedBy),
+        FilterChoice::Changed(days) => Some(FilterValue::Changed(
+            ChangedWindow::of_days(*days).ok_or(SEARCH_MALFORMED)?,
+        )),
+        FilterChoice::Relation(name) => named(&DIRECTIONS, *name).map(FilterValue::Relation),
+    })
+}
+
+/// The name the page knows `value` by.
+fn choice_of(names: &PreparedSnapshot, value: &FilterValue) -> Option<FilterChoice> {
+    Some(match value {
+        FilterValue::Project(id) => FilterChoice::Project(id.to_string()),
+        FilterValue::Domain(domain) => {
+            FilterChoice::Domain(names.concept_id(*domain as usize)?.to_string())
+        }
+        FilterValue::Kind(kind) => FilterChoice::Kind(kind.as_str().to_string()),
+        FilterValue::Review(value) => FilterChoice::Review(name_of(&REVIEW, *value)?),
+        FilterValue::CreatedBy(value) => FilterChoice::CreatedBy(name_of(&CREATED_BY, *value)?),
+        FilterValue::Changed(window) => FilterChoice::Changed(window.days()),
+        FilterValue::Relation(value) => FilterChoice::Relation(name_of(&DIRECTIONS, *value)?),
+    })
+}
+
+/// Every active value resolved to the snapshot; what the folder no longer has is set aside, so
+/// the list widens, and a stale selected concept sets aside its directions.
+fn resolve(
+    names: &PreparedSnapshot,
+    filters: &SearchFilters,
+) -> Result<(Narrowing, Vec<FilterChoice>), &'static str> {
+    let mut choices: Vec<FilterChoice> = Vec::new();
+    choices.extend(filters.projects.iter().cloned().map(FilterChoice::Project));
+    choices.extend(filters.domains.iter().cloned().map(FilterChoice::Domain));
+    choices.extend(filters.kinds.iter().cloned().map(FilterChoice::Kind));
+    choices.extend(filters.review.iter().copied().map(FilterChoice::Review));
+    choices.extend(
+        filters
+            .created_by
+            .iter()
+            .copied()
+            .map(FilterChoice::CreatedBy),
+    );
+    choices.extend(
+        filters
+            .changed_days
+            .iter()
+            .copied()
+            .map(FilterChoice::Changed),
+    );
+    let relation_concept = filters.relation.as_ref().and_then(|relation| {
+        names
+            .concept_position(&relation.concept)
+            .and_then(|position| u32::try_from(position).ok())
+    });
+    let mut missing = Vec::new();
+    if let Some(relation) = &filters.relation {
+        let directions = relation
+            .directions
+            .iter()
+            .copied()
+            .map(FilterChoice::Relation);
+        if relation_concept.is_some() {
+            choices.extend(directions);
+        } else {
+            missing.extend(directions);
+        }
+    }
+    let mut values = Vec::with_capacity(choices.len());
+    for choice in choices {
+        match value_of(names, &choice)? {
+            Some(value) if !values.contains(&value) => values.push(value),
+            Some(_) => {}
+            None => missing.push(choice),
+        }
+    }
+    Ok((
+        Narrowing {
+            values,
+            relation_concept,
+        },
+        missing,
+    ))
+}
+
+fn search_reply(stamp: Stamp, page: SearchPage, names: &PreparedSnapshot) -> SearchReply {
     SearchReply {
         stamp,
         rows: page
@@ -325,6 +677,10 @@ fn search_reply(stamp: Stamp, page: SearchPage) -> SearchReply {
             .collect(),
         total: page.total,
         total_by_kind: page.total_by_kind.into_iter().collect(),
+        concept_count: names.concept_count(),
+        counts: None,
+        offered: None,
+        set_aside: Vec::new(),
     }
 }
 
