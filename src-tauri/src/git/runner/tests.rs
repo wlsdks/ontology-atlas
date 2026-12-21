@@ -655,7 +655,11 @@ fn every_app_git_reads_git_untranslated() {
         Some(&Some(OsString::from("C")))
     );
     let commit = envs_of(&git_command(&cwd, &["commit", "-m", "x"]).unwrap());
-    assert_eq!(commit.get(OsStr::new("LC_ALL")), None);
+    // The person's own LC_ALL may come through the app's environment; Atlas never sets it to C.
+    assert_ne!(
+        commit.get(OsStr::new("LC_ALL")),
+        Some(&Some(OsString::from("C")))
+    );
     let folder = commit
         .get(OsStr::new("GIT_TEXTDOMAINDIR"))
         .cloned()
