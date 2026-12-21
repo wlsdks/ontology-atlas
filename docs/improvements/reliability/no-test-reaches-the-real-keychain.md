@@ -26,17 +26,18 @@ Ten places named the program directly. Now one function builds the command
 test. A test build gets a stand-in from the same name: a script the test installs, which records
 each call and answers as the test wrote, or else `/usr/bin/false`, which answers as macOS does for
 a missing item. A test in the same folder reads every string literal in the app crate's Rust
-source and fails when any other file holds the program's name or one of its keychain verbs,
-whether the literal sits inside the command, in a constant, at the end of a path or over
-several lines. It cannot see a name assembled while the program runs or read from outside the
-source: a reviewer still reads a new command builder.
+source, escapes decoded, and fails when any other file holds the program's name or one of its
+keychain verbs, whether the literal sits inside the command, in a constant, at the end of a
+path or over several lines. It cannot see a name assembled by a macro (`concat!`,
+`stringify!`, `format!`) or at run time, or read from outside the source (`env!`,
+`include_str!`, a file): a reviewer still reads a new command builder.
 
 ## What it saved
 
 Calls to the real program in one run of the app crate's tests on macOS: 14 before (7 from the
 agent check, 3 from setup, 4 from the isolation tests), 0 after, counted on 2026-12-21 on one Mac
 by putting a logging script named `security` first on `PATH` and emptying its log before the run.
-The suite, 2,051 tests with the guard's own, passes. The
+The suite, 2,052 tests with the guard's own, passes. The
 isolation tests now also assert which calls were made, and new ones pin the delete rules.
 
 ## What we compared it with
