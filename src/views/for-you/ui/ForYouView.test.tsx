@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
+import { waitFor } from '@/tests/helpers/wait-for';
 
 import enMessages from '../../../../messages/en.json';
 import type { ForYouRow } from '../model/for-you-row';
@@ -15,12 +16,12 @@ import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
-afterEach(() => {
+afterEach(async () => {
+  // Sonner unmounts a dismissed toast 200 ms after marking it removed; that must happen while the DOM still exists.
+  await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-removed="true"]')).toBeNull());
   cleanup();
   toast.dismiss();
 });
-// Sonner removes a dismissed toast 200 ms later; that timer must fire while the file's DOM still exists.
-afterAll(() => new Promise((resolve) => setTimeout(resolve, 250)));
 
 const DAY = 86_400_000;
 const NOW = 30 * DAY + 12 * 3_600_000;
