@@ -333,7 +333,7 @@ jobs:
 
       - name: Build the release MCP program to refresh main's cache
         if: env.ACTIVE != 'true' && steps.rust-cache-lookup.outputs.cache-hit == 'false'
-        run: cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml
+        run: cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml
 
       - name: Skip the program size check
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'

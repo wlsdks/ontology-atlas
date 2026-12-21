@@ -1,0 +1,29 @@
+The keychain scan (`../tests.rs`) must find nothing in any case below: comments, doc comments,
+the word inside a longer word or an identifier, an escaped backslash, and a raw string, which
+has no escapes to decode. Same layout as `found.txt`.
+---
+// security find-generic-password reads the item.
+let c = keychain_command();
+---
+/// Runs `security delete-generic-password` on the app's item.
+fn clear() {}
+---
+/* The "security" program, /* nested: "find-generic-password" */ still a comment. */
+let c = keychain_command();
+---
+let security_scan = insecurity::security_level();
+---
+let label = "securityContext";
+---
+let folder = "a security-scan folder";
+---
+let daemon = Command::new("/usr/bin/securityd");
+---
+let quote = '"'; let lifetime: &'static str = "plain";
+---
+let c = keychain_command().args([FIND_ITEM, "-s", "item"]);
+---
+let text = "secu\\rity";
+---
+let text = r"\x73ecurity";
+---
