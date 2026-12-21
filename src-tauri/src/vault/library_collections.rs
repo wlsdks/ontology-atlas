@@ -1,5 +1,4 @@
 use super::save_over::Over;
-#[cfg(unix)]
 use super::scope::canonical_root;
 #[cfg(not(unix))]
 use super::scope::{ensure_inside_canonical, resolve_inside};
@@ -94,7 +93,9 @@ fn write_library_collections_blocking(
     if content.len() > 1024 * 1024 {
         return Err("library collection preferences exceed the 1 MiB limit".into());
     }
-    ::confined_files::VaultSidecar::new(std::path::PathBuf::from(&root_path))
+    // The page names the folder: only one the person granted gets a sidecar made in it.
+    let root = canonical_root(&root_path)?;
+    ::confined_files::VaultSidecar::new(root)
         .create_folder()
         .map_err(|error| error.to_string())?;
     let over = expected_content
@@ -146,6 +147,25 @@ mod library_collections_write_tests {
         std::fs::write(root.join(".ontology-atlas/activity.jsonl"), "{}\n").unwrap();
         assert_eq!(read_library_collections(root_path).unwrap(), None);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The page names the folder, so a script in it could name the home folder: a folder the
+    /// person never opened is refused before anything is made in it.
+    #[test]
+    fn an_ungranted_folder_is_refused_and_nothing_is_made_in_it() {
+        let granted = crate::test_folder::TestFolder::canonical("library-collections-granted");
+        let elsewhere = vault("ungranted");
+        let scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&*granted));
+        let refused =
+            write_library_collections(elsewhere.to_string_lossy().to_string(), None, "[]\n".into());
+        drop(scope);
+        let made: Vec<_> = std::fs::read_dir(&*elsewhere)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        assert!(made.is_empty(), "made in an ungranted folder: {made:?}");
+        assert_eq!(refused.err().as_deref(), Some("vault-root-not-granted"));
     }
 
     #[test]
