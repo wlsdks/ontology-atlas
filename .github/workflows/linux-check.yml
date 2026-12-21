@@ -30,6 +30,7 @@ on:
       - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      - ".cargo/**"
   push:
     branches:
       - main
@@ -39,6 +40,7 @@ on:
       - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
+      - ".cargo/**"
   workflow_dispatch:
 
 permissions:

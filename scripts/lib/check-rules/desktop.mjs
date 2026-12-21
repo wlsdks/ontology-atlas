@@ -24,6 +24,7 @@ const RUST_LINT_INPUTS = [
   /^src-tauri\/build\.rs$/,
   /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
   /^rust-toolchain\.toml$/,
+  /^\.cargo\/config\.toml$/,
   /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
 ];
 
