@@ -174,7 +174,7 @@ pub(crate) fn standing_of(
 fn failure_status(failure: GitFailure, folder: &Path) -> &'static str {
     match failure {
         GitFailure::Missing => "git-missing",
-        GitFailure::Unstartable => "unreadable",
+        GitFailure::Unstartable | GitFailure::TooLarge | GitFailure::TimedOut => "unreadable",
         GitFailure::Refused => refusal_status(folder.ancestors()),
     }
 }

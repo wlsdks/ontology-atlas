@@ -37,7 +37,10 @@ ungranted folder it names that folder and choosing it reads again at once.
 ## What it reads
 
 Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
-(no hooks, no fsmonitor, no lazy fetch, no transport):
+(no hooks, no fsmonitor, no lazy fetch, no transport). A read that has not
+finished in 10 seconds is ended with the program it started and its fact reads
+as unknown, and a read that stalls or fails holds no place against the
+worktree reads that follow:
 
 - `git worktree list --porcelain -z` gives one row per worktree. A worktree
   outside the chosen folder appears only when its `.git` file and the

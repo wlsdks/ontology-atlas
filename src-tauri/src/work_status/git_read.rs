@@ -1,39 +1,17 @@
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
-use std::process::Stdio;
 
 /// Administrative files hold one path or one line; anything larger is not Git's.
 const ADMIN_FILE_CAP_BYTES: u64 = 4 * 1024;
 /// A reflog line is two object ids, an identity, a time and a short message.
 const FIRST_LINE_CAP_BYTES: u64 = 1024;
 
-pub(super) enum GitFailure {
-    /// No `git` program on the path.
-    Missing,
-    /// `git` exists but could not be started.
-    Unstartable,
-    /// Git ran and refused.
-    Refused,
-}
+pub(super) use crate::git::LocalReadFailure as GitFailure;
 
-/// A local read through the hardened runner (no hooks, no fsmonitor, no bare repository planted in
-/// the tree, no lazy fetch or transport, no diff, textconv or signature program the repository
-/// names). A config that cannot be read refuses the read.
+/// A local read through the hardened runner, ended at `LOCAL_GIT_READ_DEADLINE`.
 pub(super) fn git_read(cwd: &Path, args: &[&str]) -> Result<String, GitFailure> {
-    let output = crate::git::git_command(cwd, args)
-        .map_err(|_| GitFailure::Refused)?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => GitFailure::Missing,
-            _ => GitFailure::Unstartable,
-        })?;
-    if !output.status.success() {
-        return Err(GitFailure::Refused);
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    crate::git::local_git_read(cwd, args)
 }
 
 /// The base branch's reference, read through this module's Git runner (`crate::git::base_line`).

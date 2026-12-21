@@ -56,6 +56,10 @@ pub(super) struct GitRun {
 /// Rebuilt for every command (about 40 µs), so a Node installed while the app is open
 /// is found by the next commit.
 fn git_search_path() -> OsString {
+    #[cfg(test)]
+    if let Some(path) = stand_in::search_path() {
+        return path;
+    }
     let home = crate::home::home_folder();
     search_path_from(home.as_deref(), std::env::var_os("PATH").as_deref())
 }
@@ -203,16 +207,14 @@ fn kill_group(group: u32) {
     let _ = group;
 }
 
-/// A run through `hardened_git::run_git` in a process group of its own, killed with the group at
-/// `deadline`; a process it leaves running cannot hold the answer. A failure is the coded string
-/// the page reads.
-fn run_in_own_group(
+/// One run through `hardened_git::run_git` in a process group of its own, killed with the group
+/// at `deadline`; a process it leaves running cannot hold the answer.
+fn run_in_group(
     cwd: &Path,
     args: &[&str],
     network: bool,
     deadline: Duration,
-    timeout_code: &str,
-) -> Result<GitRun, String> {
+) -> Result<hardened_git::GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
     let mut invocation = hardened_git::GitInvocation::new(cwd, &owned);
     invocation.network = network;
@@ -224,8 +226,19 @@ fn run_in_own_group(
     environment.retain(|(present, _)| present != name);
     environment.push((name.into(), value.into()));
     invocation.environment = Some(environment);
+    hardened_git::run_git(invocation)
+}
+
+/// [`run_in_group`] with the failure as the coded string the page reads.
+fn run_in_own_group(
+    cwd: &Path,
+    args: &[&str],
+    network: bool,
+    deadline: Duration,
+    timeout_code: &str,
+) -> Result<GitRun, String> {
     let label = hardened_git::subcommand_of(args).unwrap_or("command");
-    match hardened_git::run_git(invocation) {
+    match run_in_group(cwd, args, network, deadline) {
         Ok(output) => Ok(GitRun {
             success: output.success(),
             stdout: output.stdout_text(),
@@ -244,6 +257,94 @@ fn run_in_own_group(
                 DEADLINE_RUN_MAX_OUTPUT >> 20
             ),
         )),
+    }
+}
+
+/// How long one local Git read may run before its process group is ended.
+pub(crate) const LOCAL_GIT_READ_DEADLINE: Duration = Duration::from_secs(10);
+
+/// Why a local read gave no text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LocalReadFailure {
+    /// No `git` program on the path.
+    Missing,
+    /// `git` exists but could not be started.
+    Unstartable,
+    /// Git printed more than a read may hold.
+    TooLarge,
+    /// Git ran past [`LOCAL_GIT_READ_DEADLINE`] and was ended with the program it started.
+    TimedOut,
+    /// Git ran and refused, or its config could not be read.
+    Refused,
+}
+
+/// What a local read printed, through the hardened runner (no hooks, no fsmonitor, no bare
+/// repository planted in the tree, no lazy fetch or transport, no diff, textconv or signature
+/// program the repository names), ended at [`LOCAL_GIT_READ_DEADLINE`]. A config that cannot be
+/// read refuses the read.
+pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalReadFailure> {
+    #[cfg(test)]
+    let deadline = stand_in::deadline().unwrap_or(LOCAL_GIT_READ_DEADLINE);
+    #[cfg(not(test))]
+    let deadline = LOCAL_GIT_READ_DEADLINE;
+    match run_in_group(cwd, args, false, deadline) {
+        Ok(output) if output.success() => Ok(output.stdout_text()),
+        Ok(_) | Err(GitRunError::Hardening(_)) => Err(LocalReadFailure::Refused),
+        Err(GitRunError::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err(LocalReadFailure::Missing)
+        }
+        Err(GitRunError::Spawn(_)) => Err(LocalReadFailure::Unstartable),
+        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(LocalReadFailure::TimedOut),
+        Err(GitRunError::OutputTooLarge) => Err(LocalReadFailure::TooLarge),
+    }
+}
+
+/// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread
+/// alone, so reads on other threads keep the real program.
+#[cfg(test)]
+pub(crate) mod stand_in {
+    use std::cell::RefCell;
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    struct Installed {
+        folder: PathBuf,
+        deadline: Duration,
+    }
+
+    thread_local! { static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) }; }
+
+    pub(crate) struct Guard;
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            INSTALLED.with_borrow_mut(|installed| *installed = None);
+        }
+    }
+
+    /// Until the guard drops, this thread's Git programs are looked up in `folder` first, and a
+    /// local read ends at `deadline`.
+    pub(crate) fn install(folder: &Path, deadline: Duration) -> Guard {
+        INSTALLED.with_borrow_mut(|installed| {
+            *installed = Some(Installed {
+                folder: folder.to_path_buf(),
+                deadline,
+            });
+        });
+        Guard
+    }
+
+    pub(super) fn search_path() -> Option<OsString> {
+        let folder =
+            INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.folder.clone()))?;
+        let inherited = std::env::var_os("PATH").unwrap_or_default();
+        let folders = std::iter::once(folder).chain(std::env::split_paths(&inherited));
+        std::env::join_paths(folders).ok()
+    }
+
+    pub(super) fn deadline() -> Option<Duration> {
+        INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.deadline))
     }
 }
 
