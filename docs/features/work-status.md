@@ -321,9 +321,10 @@ after a failed sample, which draws no figure. Overloaded comes from critical
 memory pressure, Busy from high pressure, 90 % or more of the cores in use, or
 the GPU at 90 % or more for six samples; once macOS's 1-minute load average is read, also from 2.5 times and
 as much work as the cores can run. A line under the verdict names the cause.
-The first sample, and the first one with a cores figure, set the verdict at once;
+The first sample, and a cores figure that follows none, set the verdict at once;
 after that a change waits for six samples in a row, and cores step it down only
-under 80 %. While the cores are the cause, no fit is offered.
+under 80 %. While it waits to step down and no figure stands, the line leaves.
+On full cores no fit above the worktrees already at work is offered.
 **Worktrees at work** counts the worktrees keeping 0.1 core or more busy under
 an agent, as pips against about how many this computer keeps up with, once
 macOS's 5-minute load average is read. On the right, cores in use stand over

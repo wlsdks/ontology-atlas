@@ -56,6 +56,14 @@ const textOutsideTheRow = (page: Page) =>
 test.describe("work status load", () => {
   failOnConsoleNoise();
 
+  test("says the cores are nearly all in use under a calm load average, and offers no room for more", async ({ page }) => {
+    await openWorkStatus(page, ROWS, {}, { load: sample({ ...CALM_MAC, cpuCores: 11.8 }), width: 1512, height: 900 });
+    const row = page.getByTestId("workshop-computer-row");
+    await expect(row.getByTestId("workshop-computer-verdict")).toHaveText("Busy");
+    await expect(row.getByTestId("workshop-computer-cause")).toHaveText("11.8 of 12 cores in use");
+    await expect(row.getByTestId("workshop-computer-fit")).not.toContainText("fits about");
+  });
+
   test("shows this computer in figures against their capacity, keeps the header free of load words, and leaves and returns with its switch", async ({ page }) => {
     await openWorkStatus(page, ROWS, {}, { load: sample(OVER_MAC), width: 1512, height: 900 });
     const row = page.getByTestId("workshop-computer-row");

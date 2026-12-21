@@ -36,7 +36,7 @@ interface Hold {
   downRun: number;
   /** Worktrees at work in each of the last `FIT_SAMPLES` good samples, oldest first. */
   atWorkWindow: readonly number[];
-  /** Whether a sample has carried a cores figure: macOS gives none with the first one. */
+  /** Whether the last good sample carried a cores figure: macOS gives none with the first one, nor with the first after the page was hidden. */
   coresRead: boolean;
 }
 
@@ -48,7 +48,7 @@ export interface ComputerJudgement {
   queueTimes: number | null;
   /** Worktrees at work in this sample. */
   atWork: number;
-  /** About how many worktrees this computer keeps up with; `null` while its cores are the cause, without a 5-minute load average or with no worktree using CPU in the window. */
+  /** About how many worktrees this computer keeps up with; `null` when it would promise room for more on full cores, without a 5-minute load average or with no worktree using CPU in the window. */
   fit: number | null;
   /** `null` before the first good sample, which then sets the verdict at once. */
   hold: Hold | null;
@@ -92,10 +92,9 @@ function underStepDown(level: Level, times: number | null, mac: MacLoad, gpuHeld
 
 /** The held level after one sample: up to the lowest level of six samples above it, down one level after six under its line. */
 function nextHold(previous: Hold | null, reached: Level, under: boolean, mac: MacLoad, atWorkWindow: readonly number[]): Hold {
-  const coresRead = previous?.coresRead === true || mac.cpuCores !== null;
-  const kept = { atWorkWindow, coresRead };
+  const kept = { atWorkWindow, coresRead: mac.cpuCores !== null };
   if (!previous) return { level: reached, upRun: 0, upTo: reached, downRun: 0, ...kept };
-  // The first cores figure is judged at once, as the first sample is: until then nothing said the cores were free.
+  // A cores figure after none is judged at once, as the first sample is: nothing said the cores were free.
   if (!previous.coresRead && previous.level === 'calm' && cpuFull(mac)) return { level: 'busy', upRun: 0, upTo: 'busy', downRun: 0, ...kept };
   const above = RANK[reached] > RANK[previous.level];
   const upRun = above ? previous.upRun + 1 : 0;
@@ -122,14 +121,14 @@ function causeOf(level: Level, times: number | null, mac: MacLoad, gpuHeld: bool
   if (gpuHeld) return 'gpu';
   // Held while it waits to step down: a figure still stands, under the line that raised it.
   if (times !== null && times >= CALM_UNDER_TIMES) return 'queue';
-  if (mac.cpuCores !== null) return 'cores';
-  return times === null ? null : 'queue';
+  // No figure stands: the row then names no cause rather than one that has passed.
+  return cpuFull(mac, CALM_UNDER_CORES_PERCENT) ? 'cores' : null;
 }
 
 /**
  * The verdict after one more sample. The first good sample sets it at once: overloaded from 2.5
  * times the cores' work or critical memory pressure, busy from 1.0 times, high pressure, 90 % of the
- * cores in use or a held GPU line, else room to spare. The first cores figure is judged at once too.
+ * cores in use or a held GPU line, else room to spare. A cores figure after none is judged at once too.
  * After that a change waits `HOLD_SAMPLES` in a row: up at those lines, down only under 0.8 or 2.0
  * times and 80 % of the cores, one level at a time. A failed sample says not read, keeps the level
  * and breaks every run. O(`FIT_SAMPLES`).
@@ -148,13 +147,15 @@ export function nextJudgement(previous: ComputerJudgement, read: LoadRead, gpuHe
   const under = held !== null && underStepDown(held.level, times, mac, gpuHeld);
   const hold = nextHold(held, reached, under, mac, atWorkWindow);
   const cause = causeOf(hold.level, times, mac, gpuHeld);
+  const fit = fitOf(atWorkWindow, perCore(mac.loadAverage5, mac));
+  // Full cores have no room for more; how many too many are at work still stands.
+  const coresShort = cause === 'cores' || cpuFull(mac);
   return {
     verdict: hold.level,
     cause,
     queueTimes: times,
     atWork,
-    // No room is offered on a computer whose cores are the cause.
-    fit: cause === 'cores' ? null : fitOf(atWorkWindow, perCore(mac.loadAverage5, mac)),
+    fit: fit !== null && coresShort && fit > atWork ? null : fit,
     hold,
   };
 }
