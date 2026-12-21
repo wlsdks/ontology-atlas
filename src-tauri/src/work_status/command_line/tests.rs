@@ -305,7 +305,10 @@ fn whole_is_set_only_for_one_simple_command_shown_in_full() {
     assert!(whole("git push -u origin x"));
     assert!(whole("cargo test -p x > out.txt"));
     assert!(whole("echo   'a  b'"), "spacing alone changes nothing");
-    assert!(!whole("API_TOKEN=secret-value-1234 ls"), "a lead-in assignment is dropped");
+    assert!(
+        !whole("API_TOKEN=secret-value-1234 ls"),
+        "a lead-in assignment is dropped"
+    );
     for command in [
         "git status && git push --force origin HEAD:main",
         "sleep 200 && gh run view",
@@ -328,8 +331,22 @@ fn whole_is_set_only_for_one_simple_command_shown_in_full() {
     }
     assert!(!whole(&format!("echo {}", "x".repeat(400))), "a cut word");
     let long: Vec<String> = (0..60).map(|n| format!("arg{n}")).collect();
-    assert!(!whole(&format!("echo {}", long.join(" "))), "words beyond 160 characters");
-    let sent = serde_json::to_value(read_command("git push -u origin x", None)).expect("serializes");
+    assert!(
+        !whole(&format!("echo {}", long.join(" "))),
+        "words beyond 160 characters"
+    );
+    let sent =
+        serde_json::to_value(read_command("git push -u origin x", None)).expect("serializes");
     assert_eq!(sent["whole"], true);
 }
 
+/// Review: prose an agent writes beside a command or target is masked like the command.
+#[test]
+fn a_secret_in_a_description_is_masked() {
+    let read = read_command("ls", Some("Check API_TOKEN=marker works"));
+    let description = read.line.description.expect("a description");
+    assert_eq!(description.text(), "Check API_TOKEN=•••• works");
+    let target = target_line("type-a", Some("Use API_TOKEN=marker"));
+    let sent = serde_json::to_string(&target).expect("serializes");
+    assert!(!sent.contains("marker"), "{sent}");
+}

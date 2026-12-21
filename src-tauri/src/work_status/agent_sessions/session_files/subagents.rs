@@ -236,8 +236,9 @@ impl Subagent {
             let (finished, known) = match bytes {
                 None => (false, None),
                 Some(bytes) if steps => meta_says::<Option<String>>(&bytes, worktrees, |task| {
-                    task.as_deref()
-                        .and_then(|task| PlainText::line(task, TASK_MAX_CHARS))
+                    task.as_deref().and_then(|task| {
+                        crate::work_status::command_line::masked_line(task, TASK_MAX_CHARS)
+                    })
                 }),
                 Some(bytes) => meta_says::<IgnoredAny>(&bytes, worktrees, |_| None),
             };

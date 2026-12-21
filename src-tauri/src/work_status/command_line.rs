@@ -87,7 +87,7 @@ pub(crate) struct CommandLineRead {
 pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandLineRead {
     let command = cut_bytes(command, INPUT_MAX_BYTES);
     let masked = mask_secrets(command);
-    let description = description.and_then(|text| PlainText::line(text, DESCRIPTION_MAX_CHARS));
+    let description = description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS));
     let tokens = tokenize(&masked);
     let commands = split_commands(&tokens);
     let shown = reduce(&commands, &masked);
@@ -118,6 +118,12 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
     }
 }
 
+/// Prose an agent wrote (a description, a question, a task) as one masked line of at most
+/// `max_chars`: a secret it quotes is masked as in a command, before it is cleaned and cut.
+pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
+    PlainText::line(&mask_secrets(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
+}
+
 /// `text` with each run of white space one space: how the shown words are held against what was
 /// written.
 fn single_spaced(text: &str) -> String {
@@ -137,7 +143,7 @@ pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
                 .collect::<Vec<_>>(),
         ),
         full: None,
-        description: description.and_then(|text| PlainText::line(text, DESCRIPTION_MAX_CHARS)),
+        description: description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS)),
         script_lines: None,
         kind: None,
     }

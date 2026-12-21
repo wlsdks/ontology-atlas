@@ -1094,3 +1094,23 @@ fn no_result_message_or_written_content_reaches_the_steps() {
     assert!(!text.contains("passed"), "{text}");
     assert!(!text.contains(PLANTED), "{text}");
 }
+
+/// Review: a subagent's task, written by the agent that started it, is masked like a command.
+#[test]
+fn a_secret_in_a_subagents_task_is_masked() {
+    let plants = plant("task-secret");
+    let meta_file = plants
+        .session_file
+        .with_extension("")
+        .join("subagents")
+        .join("agent-e05.meta.json");
+    std::fs::write(
+        &meta_file,
+        meta("type-e", json!({"description": "Rotate API_TOKEN=marker"})),
+    )
+    .expect("the meta");
+    let rows = read_rows(&plants, &mut Follower::default());
+    let row = &payload(&rows)[0];
+    assert_eq!(subagent_run(row, "type-e")["task"], "Rotate API_TOKEN=••••");
+    assert!(!row.to_string().contains("marker"));
+}

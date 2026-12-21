@@ -14,7 +14,9 @@ use serde::Serialize;
 
 use super::super::plain_text::PlainText;
 use super::records::{Record, ToolUse};
-use crate::work_status::command_line::{StepLine, empty_line, read_command, target_line};
+use crate::work_status::command_line::{
+    DESCRIPTION_MAX_CHARS, StepLine, empty_line, masked_line, read_command, target_line,
+};
 
 /// The steps an opened agent lists.
 pub(crate) const RECENT_KEPT: usize = 8;
@@ -110,7 +112,7 @@ impl Trail {
         let question = (tool_use.name == QUESTION_TOOL)
             .then_some(tool_use.input.question.as_deref())
             .flatten()
-            .and_then(|text| PlainText::line(text, QUESTION_MAX_CHARS));
+            .and_then(|text| masked_line(text, QUESTION_MAX_CHARS));
         if tool_use.input.run_in_background && tool_use.input.command.is_some() {
             self.background.push_back(Held {
                 id: tool_use.id.clone(),
@@ -206,12 +208,7 @@ fn line_of(tool_use: &ToolUse, cwd: Option<&Path>) -> StepLine {
         "Task" | "Agent" => match input.subagent_type.as_deref() {
             Some(kind) => target_line(kind, description),
             None => StepLine {
-                description: description.and_then(|text| {
-                    PlainText::line(
-                        text,
-                        crate::work_status::command_line::DESCRIPTION_MAX_CHARS,
-                    )
-                }),
+                description: description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS)),
                 ..empty_line()
             },
         },
