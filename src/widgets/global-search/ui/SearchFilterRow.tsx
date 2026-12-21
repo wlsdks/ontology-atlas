@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslations } from "use-intl";
 import type { FilterChoice, FilterKeyName } from "@/shared/lib/open-vault/open-vault-protocol";
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { FilterPill } from "@/shared/ui/controls/filter-pill";
 import { valuesOf } from "../lib/search-filters";
 
@@ -51,6 +52,7 @@ export function SearchFilterRow({
     pillRefs.current.get(key)?.focus();
   };
   const keyDown = (key: FilterKeyName, event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (isImeComposing(event)) return;
     const at = keys.indexOf(key);
     switch (event.key) {
       case "ArrowRight":

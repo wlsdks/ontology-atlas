@@ -78,7 +78,7 @@ export const FilterPill = forwardRef<HTMLButtonElement, FilterPillProps>(functio
         onClick={onOpen}
         onKeyDown={onKeyDown}
         onFocus={onFocus}
-        className="inline-flex min-w-0 items-center gap-1 focus-visible:outline-hidden"
+        className="inline-flex min-w-0 items-center gap-1 focus-visible:text-[color:var(--color-text-primary)] focus-visible:outline-hidden"
       >
         <span className={active || hint ? 'text-[color:var(--color-text-tertiary)]' : undefined}>
           {active || hint ? `${label}:` : label}
