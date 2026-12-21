@@ -132,6 +132,7 @@
     },
     "other": "그 밖의 프로그램",
     "failed": "지금 이 컴퓨터의 부하를 읽지 못했어요. 5초 뒤에 다시 읽어요.",
+    "noLoadSource": "Atlas는 macOS에서만 이 컴퓨터의 부하를 읽어서, 여기서는 판단하지 않아요. 워크트리와 세션은 그대로 보여요.",
     "subagents": {
       "title": "실행 중인 서브에이전트 {count}개",
       "row": "{type} · {model} · {where}",
