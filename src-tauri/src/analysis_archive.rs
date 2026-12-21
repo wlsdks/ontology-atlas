@@ -78,10 +78,14 @@ pub(crate) async fn append_analysis_record(
     file_name: String,
     content: String,
 ) -> Result<AppendResult, String> {
-    crate::blocking::run_blocking(move || append_after_open(root_path, file_name, content, || {}))
+    crate::blocking::run_blocking(move || append_after_open(&root_path, file_name, &content, || {}))
         .await
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command(async)]
 pub(crate) fn read_analysis_record_text(
     root_path: String,
@@ -162,13 +166,13 @@ fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, Stri
 }
 
 fn append_after_open(
-    root_path: String,
+    root_path: &str,
     file_name: String,
-    content: String,
+    content: &str,
     after_open: impl FnOnce(),
 ) -> Result<AppendResult, String> {
-    validate_envelope(&file_name, &content)?;
-    let root = super::canonical_root(&root_path)?;
+    validate_envelope(&file_name, content)?;
+    let root = super::canonical_root(root_path)?;
     if let Some(reason) = super::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
@@ -179,12 +183,13 @@ fn append_after_open(
 
     #[cfg(unix)]
     let created = {
+        use std::os::unix::fs::MetadataExt;
+
         let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
         let (parent, name) = crate::confined_files::open_entry_parent(&root_handle, &relative)?;
         after_open();
         // The FD pins the destination. A replaced name must not be reported as
         // the file we wrote, even when the old directory is still inside the vault.
-        use std::os::unix::fs::MetadataExt;
         let pinned = parent.metadata().map_err(|error| error.to_string())?;
         let named_path = root.join(ARCHIVE_DIRECTORY);
         let named = fs::symlink_metadata(&named_path).map_err(|error| error.to_string())?;
@@ -194,7 +199,7 @@ fn append_after_open(
         {
             return Err("analysis directory changed before append".into());
         }
-        publish_exclusively(&parent, &name, &content)?
+        publish_exclusively(&parent, &name, content)?
     };
 
     #[cfg(not(unix))]
@@ -501,15 +506,11 @@ mod tests {
         fs::remove_file(root.join(ARCHIVE_DIRECTORY)).unwrap();
         fs::create_dir(root.join(ARCHIVE_DIRECTORY)).unwrap();
         let moved = root.join("original-analyses");
-        let result = append_after_open(
-            root.to_string_lossy().to_string(),
-            name.clone(),
-            body,
-            || {
+        let result =
+            append_after_open(root.to_string_lossy().as_ref(), name.clone(), &body, || {
                 fs::rename(root.join(ARCHIVE_DIRECTORY), &moved).unwrap();
                 symlink(&outside, root.join(ARCHIVE_DIRECTORY)).unwrap();
-            },
-        );
+            });
         assert!(result.is_err());
         assert!(!outside.join(name).exists());
         assert_eq!(fs::read_dir(moved).unwrap().count(), 0);

@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 // BYOK API keys live in the OS keychain so the WebView never sees them, since
 // browser storage is exposed to XSS: the frontend stores a key once, and
 // only presence and the last four characters ever come back.
@@ -96,6 +100,10 @@ fn key_store() -> keyring_core::Result<Arc<CredentialStore>> {
     system_store()
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 /// Every key operation in a test build reaches only this in-memory store, unless a real-store
 /// test asks for `StoredKey::in_system_store`. No macOS test build compiles `system_store`, so no
 /// test there can touch this machine's keychain.
@@ -216,9 +224,9 @@ fn platform_answer(platform: &keyring_core::error::PlatformError) -> Option<Stor
 impl StoreFailure {
     fn code(self) -> &'static str {
         match self {
-            StoreFailure::Refused => "key-refused",
-            StoreFailure::Locked => "key-store-locked",
-            StoreFailure::Unreadable => "key-unreadable",
+            Self::Refused => "key-refused",
+            Self::Locked => "key-store-locked",
+            Self::Unreadable => "key-unreadable",
         }
     }
 }
@@ -357,10 +365,9 @@ pub(crate) fn is_cleared(deleted: Step, readback: Step) -> bool {
         Step::Missing => true,
         Step::Failed => false,
         Step::Done => match readback {
-            Step::Missing => true,
             Step::Done => false,
             // A read-back failing for another reason must not warn on every good delete.
-            Step::Failed => true,
+            Step::Missing | Step::Failed => true,
         },
     }
 }

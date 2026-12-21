@@ -58,6 +58,10 @@ impl From<&str> for FetchError {
     }
 }
 impl FetchError {
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "its signature matches the functions it stands beside, which can fail"
+    )]
     pub(super) fn failure(self) -> Option<PullLookupFailure> {
         match self {
             Self::RateLimited(retry_at) => Some(PullLookupFailure {
@@ -103,7 +107,7 @@ pub(super) fn parse(
             .filter(|v| *v > now && *v <= now.saturating_add(86_400))
             .max()
             .and_then(crate::rfc3339::Timestamp::from_unix_seconds)
-            .map(|v| v.to_text());
+            .map(crate::rfc3339::Timestamp::to_text);
         return Err(FetchError::RateLimited(retry_at));
     }
     if !success || !(200..300).contains(&status) {

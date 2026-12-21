@@ -15,7 +15,7 @@ impl Scratch {
         let work = dir.join("work");
         let origin = dir.join("origin.git");
         fs::create_dir_all(&work).unwrap();
-        let scratch = Scratch {
+        let scratch = Self {
             _dir: dir,
             work,
             origin,

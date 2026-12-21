@@ -83,6 +83,8 @@ pub(super) fn create_sidecar_folder(canonical_vault: &Path) -> Result<(), String
 
 #[cfg(unix)]
 pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::File), String> {
+    use std::os::unix::fs::MetadataExt;
+
     use crate::directory_handles::{open_with_at, try_lock_exclusive};
     use rustix::fs::{Mode, OFlags};
 
@@ -123,7 +125,6 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
     if !metadata.is_file() {
         return Err(coded("audit-log-tampered", "not a regular file"));
     }
-    use std::os::unix::fs::MetadataExt;
     if metadata.nlink() != 1 {
         return Err(coded("audit-log-tampered", "hard-linked from another path"));
     }

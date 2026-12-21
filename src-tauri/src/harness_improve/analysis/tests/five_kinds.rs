@@ -70,7 +70,7 @@ fn measured() -> Value {
     let over_ledger = findings(&FindingsInput {
         now_ms: last + DAY_MS,
         sessions: ledger.sessions.clone(),
-        keeps: ledger.keeps.clone(),
+        keeps: ledger.keeps,
         ..FindingsInput::default()
     });
     json!({

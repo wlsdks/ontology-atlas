@@ -69,6 +69,10 @@ pub struct ProblemList {
     pub summary: ProblemSummary,
 }
 
+#[expect(
+    clippy::implicit_hasher,
+    reason = "every caller passes the default hasher; a hasher parameter would add nothing"
+)]
 /// The rows of the slugs of `files` that have findings in `issues`, ordered for the answer.
 pub fn list_problems(files: &[String], mut issues: HashMap<String, Vec<Issue>>) -> ProblemList {
     let mut ordered: Vec<(&String, bool)> = files

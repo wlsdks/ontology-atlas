@@ -19,7 +19,7 @@ pub(crate) struct BaseLine {
 pub(crate) fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<BaseLine> {
     remote_default(read)
         .into_iter()
-        .chain(BASE_CANDIDATES.iter().map(|name| name.to_string()))
+        .chain(BASE_CANDIDATES.iter().map(ToString::to_string))
         .find_map(|branch| {
             base_reference(read, &branch).map(|reference| BaseLine { branch, reference })
         })

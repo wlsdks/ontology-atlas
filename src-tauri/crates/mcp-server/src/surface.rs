@@ -141,9 +141,9 @@ impl Surface {
 
     /// The embedded surface, read on first use. The files are compiled in, so a failure is a defect
     /// of the build that the surface tests find, not a state a running server is in.
-    pub fn embedded() -> &'static Surface {
+    pub fn embedded() -> &'static Self {
         static SURFACE: OnceLock<Surface> = OnceLock::new();
-        SURFACE.get_or_init(|| Surface::load().expect("the embedded tool surface is valid"))
+        SURFACE.get_or_init(|| Self::load().expect("the embedded tool surface is valid"))
     }
 
     /// A tool by name, retired ones included: the registry stays complete so the unknown-tool hint

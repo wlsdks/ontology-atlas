@@ -190,23 +190,22 @@ pub(crate) fn relations(
 ) -> Vec<OverviewRelation> {
     let mut gathered: Vec<GatheredRelation> = Vec::new();
     for (claim, why) in claims.iter().zip(status) {
-        let at = match gathered
+        let at = if let Some(at) = gathered
             .iter()
             .position(|relation| relation.row == claim.relation)
         {
-            Some(at) => at,
-            None => {
-                gathered.push(GatheredRelation {
-                    row: claim.relation,
-                    relation: OverviewRelation {
-                        says: claim.says.clone(),
-                        one: claim.one_at_a_time(),
-                        answers: Vec::new(),
-                    },
-                    newest: Vec::new(),
-                });
-                gathered.len() - 1
-            }
+            at
+        } else {
+            gathered.push(GatheredRelation {
+                row: claim.relation,
+                relation: OverviewRelation {
+                    says: claim.says.clone(),
+                    one: claim.one_at_a_time(),
+                    answers: Vec::new(),
+                },
+                newest: Vec::new(),
+            });
+            gathered.len() - 1
         };
         let Some(GatheredRelation {
             relation, newest, ..
@@ -214,27 +213,26 @@ pub(crate) fn relations(
         else {
             continue;
         };
-        let answer_at = match relation
+        let answer_at = if let Some(answer_at) = relation
             .answers
             .iter()
             .position(|answer| answer_key(answer) == claim.answer)
         {
-            Some(answer_at) => answer_at,
-            None => {
-                relation.answers.push(OverviewAnswer {
-                    answer: if claim.is_link {
-                        title_of(&claim.answer)
-                    } else {
-                        claim.answer.clone()
-                    },
-                    to: claim.is_link.then(|| claim.answer.clone()),
-                    standing: false,
-                    retired: None,
-                    claims: Vec::new(),
-                });
-                newest.push((String::new(), None));
-                relation.answers.len() - 1
-            }
+            answer_at
+        } else {
+            relation.answers.push(OverviewAnswer {
+                answer: if claim.is_link {
+                    title_of(&claim.answer)
+                } else {
+                    claim.answer.clone()
+                },
+                to: claim.is_link.then(|| claim.answer.clone()),
+                standing: false,
+                retired: None,
+                claims: Vec::new(),
+            });
+            newest.push((String::new(), None));
+            relation.answers.len() - 1
         };
         if let (Some(answer), Some((when, reason))) = (
             relation.answers.get_mut(answer_at),
@@ -242,7 +240,7 @@ pub(crate) fn relations(
         ) {
             answer.standing |= why.is_none();
             if claim.when >= *when {
-                *when = claim.when.clone();
+                when.clone_from(&claim.when);
                 *reason = *why;
             }
             answer.claims.push(OverviewClaim::from(claim));

@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::cloud_model::drop_cloud_models;
 use super::http::{Call, Stop, send_text};
 use super::local_endpoint::{
@@ -130,7 +134,7 @@ pub(super) fn verify_request(provider: &str, target: &Target<'_>) -> Result<Veri
             denied_statuses: AUTH_DENIED_STATUSES,
             returns_body: true,
         }),
-        (LOCAL_PROVIDER, _) | ("anthropic" | "openai" | "gemini", _) => Err(wrong_target(provider)),
+        (LOCAL_PROVIDER | "anthropic" | "openai" | "gemini", _) => Err(wrong_target(provider)),
         (other, _) => Err(coded("unsupported-provider", other)),
     }
 }

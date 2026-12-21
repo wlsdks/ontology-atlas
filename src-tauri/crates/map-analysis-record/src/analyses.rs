@@ -25,17 +25,14 @@ struct SessionLines {
 
 impl SessionLines {
     fn keep(&mut self, line: ReadLine) {
-        match self.slot_of_session.get(&line.session) {
-            Some(&slot) => {
-                if let Some(kept) = self.lines.get_mut(slot) {
-                    *kept = line;
-                }
+        if let Some(&slot) = self.slot_of_session.get(&line.session) {
+            if let Some(kept) = self.lines.get_mut(slot) {
+                *kept = line;
             }
-            None => {
-                self.slot_of_session
-                    .insert(line.session.clone(), self.lines.len());
-                self.lines.push(line);
-            }
+        } else {
+            self.slot_of_session
+                .insert(line.session.clone(), self.lines.len());
+            self.lines.push(line);
         }
     }
 

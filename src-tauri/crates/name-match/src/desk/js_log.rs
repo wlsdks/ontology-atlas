@@ -32,6 +32,10 @@ const LG7: f64 = f64::from_bits(0x3fc2_f112_df3e_5244);
     clippy::cast_possible_truncation,
     reason = "fdlibm reads and writes the high and low words of a double as integers"
 )]
+#[expect(
+    clippy::many_single_char_names,
+    reason = "the names follow the notation of the formula the code computes"
+)]
 pub(super) fn js_log(mut x: f64) -> f64 {
     let bits = x.to_bits();
     let mut hx = (bits >> 32) as i32;

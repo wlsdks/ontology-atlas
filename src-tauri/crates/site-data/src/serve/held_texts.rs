@@ -3,20 +3,32 @@
 
 use std::convert::Infallible;
 
-use folder_answers::listed_folder::{read_listed_folder, ListedFolder};
-use folder_answers::note_texts::{note_text, NoteText};
+use folder_answers::listed_folder::{ListedFolder, read_listed_folder};
+use folder_answers::note_texts::{NoteText, note_text};
 use open_folder::{SentFile, SentFolder};
-use vault_document::{for_you_rows_in, recorded_unknowns_in, ForYouRows, RecordedUnknowns};
-use wiki_pages::{round_text, RoundText};
+use vault_document::{ForYouRows, RecordedUnknowns, for_you_rows_in, recorded_unknowns_in};
+use wiki_pages::{RoundText, round_text};
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn note_texts(texts: &[String]) -> Result<Vec<NoteText>, Infallible> {
     Ok(texts.iter().map(|text| note_text(text)).collect())
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn unknowns(notes: Vec<(String, String)>) -> Result<RecordedUnknowns, Infallible> {
     Ok(recorded_unknowns_in(notes))
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn for_you(
     notes: Vec<(String, String)>,
     locale: &str,
@@ -24,6 +36,10 @@ pub(super) fn for_you(
     Ok(for_you_rows_in(notes, locale))
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 pub(super) fn round_texts(
     pages: &[(String, Option<String>)],
 ) -> Result<Vec<RoundText>, Infallible> {

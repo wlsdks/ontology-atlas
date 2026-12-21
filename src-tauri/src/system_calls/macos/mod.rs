@@ -39,8 +39,8 @@ pub(crate) fn current_thread_is_background() -> bool {
     let status = unsafe {
         libc::pthread_get_qos_class_np(
             libc::pthread_self(),
-            (&mut class as *mut u32).cast::<libc::qos_class_t>(),
-            &mut relative,
+            (&raw mut class).cast::<libc::qos_class_t>(),
+            &raw mut relative,
         )
     };
     status == 0 && class == libc::qos_class_t::QOS_CLASS_BACKGROUND as u32

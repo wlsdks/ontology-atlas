@@ -111,8 +111,7 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
         .read_path(READ_LOG_SLUG)
         .ok()
         .and_then(|file| file.read_snapshot().ok().flatten())
-        .map(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned());
     let logged_sources = read_log_sources(&log);
     let source_files = {
         let mut paths = root.raw_source_paths();

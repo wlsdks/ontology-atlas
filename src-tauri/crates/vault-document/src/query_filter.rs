@@ -189,9 +189,9 @@ fn tokenize(input: &str) -> Result<Vec<Token>, FilterError> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Node {
-    Or(Box<Node>, Box<Node>),
-    And(Box<Node>, Box<Node>),
-    Not(Box<Node>),
+    Or(Box<Self>, Box<Self>),
+    And(Box<Self>, Box<Self>),
+    Not(Box<Self>),
     Compare {
         key: String,
         equals: bool,
@@ -478,7 +478,7 @@ pub enum CreatedBy {
 }
 
 impl CreatedBy {
-    pub const ALL: [CreatedBy; 3] = [CreatedBy::Agent, CreatedBy::Person, CreatedBy::Unknown];
+    pub const ALL: [Self; 3] = [Self::Agent, Self::Person, Self::Unknown];
 
     /// The class of a trimmed `created_by` value; the prefix and `human` compare as an agent's
     /// `created_by=` filter does, ignoring case.
@@ -517,8 +517,7 @@ fn evaluate(node: &Node, document: &LoadedDocument) -> bool {
                 _ => document
                     .frontmatter()
                     .get(key)
-                    .map(Value::display_text)
-                    .unwrap_or_default(),
+                    .map_or_default(Value::display_text),
             };
             let same = match key.as_str() {
                 "kind" => kind_is(&actual, value),

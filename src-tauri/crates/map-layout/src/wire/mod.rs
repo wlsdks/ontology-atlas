@@ -32,16 +32,16 @@ mod reply;
 mod settings;
 
 use std::fmt;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-pub use hex::{answer_hex, read_hex_settings, HexSettings};
-pub use reply::{decode_reply, encode_reply, Outcome, Reply, ReplyCluster, ReplyItem};
-pub use settings::{read_settings, write_settings, FlatSettings, MAX_DOMAINS, MAX_ROUNDS};
+pub use hex::{HexSettings, answer_hex, read_hex_settings};
+pub use reply::{Outcome, Reply, ReplyCluster, ReplyItem, decode_reply, encode_reply};
+pub use settings::{FlatSettings, MAX_DOMAINS, MAX_ROUNDS, read_settings, write_settings};
 
 use self::bytes::Writer;
 use crate::stop::Stopped;
-use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout, DialModel};
+use crate::{DialModel, layout_flat_graph_unless_stopped, seeded_flat_layout};
 
 /// What byte 0 of a message names. A view whose format changes takes a byte no other ever had: 1
 /// and 2 named the Flat map and the board whose requests carried their own model, 3 the retired 3D
@@ -59,21 +59,21 @@ pub enum View {
 }
 
 impl View {
-    pub const ALL: [View; 5] = [
-        View::Flat,
-        View::Hex,
-        View::Model,
-        View::Neural,
-        View::Branch,
+    pub const ALL: [Self; 5] = [
+        Self::Flat,
+        Self::Hex,
+        Self::Model,
+        Self::Neural,
+        Self::Branch,
     ];
 
     pub const fn tag(self) -> u8 {
         match self {
-            View::Flat => 4,
-            View::Hex => 5,
-            View::Model => 6,
-            View::Neural => 7,
-            View::Branch => 8,
+            Self::Flat => 4,
+            Self::Hex => 5,
+            Self::Model => 6,
+            Self::Neural => 7,
+            Self::Branch => 8,
         }
     }
 
@@ -126,9 +126,9 @@ pub enum WireError {
 impl fmt::Display for WireError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            WireError::Malformed { at, reason } => write!(f, "malformed at byte {at}: {reason}"),
-            WireError::Stopped => f.write_str("stopped"),
-            WireError::Failed => f.write_str("no finite picture"),
+            Self::Malformed { at, reason } => write!(f, "malformed at byte {at}: {reason}"),
+            Self::Stopped => f.write_str("stopped"),
+            Self::Failed => f.write_str("no finite picture"),
         }
     }
 }

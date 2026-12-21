@@ -74,9 +74,8 @@ pub(crate) fn npx_entry_health(entry: &Path, package: &str) -> NpxEntryHealth {
     if !entry.exists() {
         return NpxEntryHealth::Missing;
     }
-    let text = match std::fs::read_to_string(entry.join("package.json")) {
-        Ok(text) => text,
-        Err(_) => return NpxEntryHealth::Broken("package-json-missing"),
+    let Ok(text) = std::fs::read_to_string(entry.join("package.json")) else {
+        return NpxEntryHealth::Broken("package-json-missing");
     };
     let manifest: serde_json::Value = match serde_json::from_str(&text) {
         Ok(value) => value,
@@ -90,8 +89,7 @@ pub(crate) fn npx_entry_health(entry: &Path, package: &str) -> NpxEntryHealth {
         return NpxEntryHealth::Usable;
     }
     let has_bin = std::fs::read_dir(node_modules.join(".bin"))
-        .map(|mut entries| entries.next().is_some())
-        .unwrap_or(false);
+        .is_ok_and(|mut entries| entries.next().is_some());
     if !has_bin {
         return NpxEntryHealth::Broken("bin-links-missing");
     }

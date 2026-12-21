@@ -148,12 +148,11 @@ fn revision_of(changed_at: String, text: &str) -> Option<Revision> {
     let mut members: Vec<String> = Vec::new();
     for key in CONTAINMENT_KEYS {
         let scanned;
-        let listed = match document.frontmatter().list(key) {
-            Some(listed) => listed,
-            None => {
-                scanned = inline_members(scanned_frontmatter, key);
-                scanned.as_slice()
-            }
+        let listed = if let Some(listed) = document.frontmatter().list(key) {
+            listed
+        } else {
+            scanned = inline_members(scanned_frontmatter, key);
+            scanned.as_slice()
         };
         for member in listed {
             let member = answer_format::whitespace::trim(member);
@@ -281,12 +280,11 @@ pub fn node_revisions(
     stop: &dyn Fn() -> bool,
 ) -> NodeRevisions {
     let mut found = NodeRevisions::default();
-    let cut_at = match repository.shallow_commits() {
-        Ok(cut_at) => cut_at,
-        Err(_) => {
-            slugs.iter().for_each(|slug| found.not_read(slug));
-            return found;
+    let Ok(cut_at) = repository.shallow_commits() else {
+        for slug in slugs {
+            found.not_read(slug);
         }
+        return found;
     };
     for (index, slug) in slugs.iter().enumerate() {
         if stop() {
@@ -409,7 +407,7 @@ mod tests {
             .map(|index| format!("capabilities/m{index:05}"))
             .collect();
         let total = written.len();
-        let bound = 3 * total * usize::try_from(usize::BITS - total.leading_zeros()).unwrap();
+        let bound = 3 * total * usize::try_from(total.bit_width()).unwrap();
         let text = format!("---\ncontains: [{}]\n---\nBody\n", written.join(", "));
         let mut read = None;
         let comparisons = comparisons_in(|| read = revision_of("t".into(), &text));

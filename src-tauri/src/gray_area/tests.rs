@@ -233,7 +233,7 @@ fn source_recovery_preserves_the_content_grant_and_binding() {
         );
         assert_eq!(
             preview_gray_area_scope(
-                path.clone(),
+                path,
                 "project".into(),
                 Some(selected),
                 Some("old-binding".into())

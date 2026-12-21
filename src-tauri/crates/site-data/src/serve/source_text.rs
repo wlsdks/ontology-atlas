@@ -1,16 +1,16 @@
 //! The commands that read one sent file: its units, a passage, its outline, a search in it, and the
 //! map analysis record.
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use confined_files::sha256_hex;
 use map_analysis_record::MapAnalysisRecordState;
 use raw_source_text::{
-    reply_for, SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError,
+    SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError, reply_for,
 };
 use serde::{Deserialize, Serialize};
 
-use super::{malformed, written, Answer};
+use super::{Answer, malformed, written};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

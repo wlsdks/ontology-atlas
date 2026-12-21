@@ -1,6 +1,10 @@
 //! What the screens ask about a project's connected code folder (`project_source::read_project_source`
 //! and its neighbours). The vault and the code folder are checked against the person's grants here;
 //! the folder a binding names is measured only through that check.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};

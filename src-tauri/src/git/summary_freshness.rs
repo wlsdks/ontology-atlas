@@ -10,6 +10,10 @@
 //! A read stops before its next note once `vault_validation::HISTORY_READ_BUDGET` has passed,
 //! and the notes not reached are unavailable. Each call carries a request number; one that a
 //! newer number for the same folder replaced stops there too and answers `cancelled`.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

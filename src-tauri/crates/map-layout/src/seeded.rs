@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::cluster::{estimate_footprint, item_reach, ranked_members, spiral_seed, LocalCluster};
+use crate::cluster::{LocalCluster, estimate_footprint, item_reach, ranked_members, spiral_seed};
 use crate::domains::circular_seed;
 use crate::fit::{
     aspect_of, assemble, dependency_degree, domains_in_order, fallback_title, outward_of,

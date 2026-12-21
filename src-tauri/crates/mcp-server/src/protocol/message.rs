@@ -126,26 +126,23 @@ fn classify(text: &str) -> Option<Inbound> {
         Some(raw) => Some(read_params(raw)?),
         None => None,
     };
-    match members.get("id") {
-        Some(id) => {
-            if !only_keys(&members, &["jsonrpc", "id", "method", "params"]) {
-                return None;
-            }
-            Some(Inbound::Request(Request {
-                id: Id::from_raw(id)?,
-                method,
-                params,
-            }))
+    if let Some(id) = members.get("id") {
+        if !only_keys(&members, &["jsonrpc", "id", "method", "params"]) {
+            return None;
         }
-        None => {
-            if !only_keys(&members, &["jsonrpc", "method", "params"]) {
-                return None;
-            }
-            if method == "notifications/cancelled" {
-                cancelled_request(params.as_ref()).map(Inbound::Cancel)
-            } else {
-                None
-            }
+        Some(Inbound::Request(Request {
+            id: Id::from_raw(id)?,
+            method,
+            params,
+        }))
+    } else {
+        if !only_keys(&members, &["jsonrpc", "method", "params"]) {
+            return None;
+        }
+        if method == "notifications/cancelled" {
+            cancelled_request(params.as_ref()).map(Inbound::Cancel)
+        } else {
+            None
         }
     }
 }

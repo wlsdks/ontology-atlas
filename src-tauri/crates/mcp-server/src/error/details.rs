@@ -30,9 +30,7 @@ fn quoted_list(unknown: &[UnknownField]) -> String {
 }
 
 fn did_you_mean(suggestion: Option<&str>) -> String {
-    suggestion
-        .map(|nearest| format!(" Did you mean \"{nearest}\"?"))
-        .unwrap_or_default()
+    suggestion.map_or_default(|nearest| format!(" Did you mean \"{nearest}\"?"))
 }
 
 fn or_word(names: &[String], none: &str) -> String {
@@ -144,21 +142,18 @@ impl Serialize for UnknownArgumentDetails {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("toolName", &self.tool)?;
-        match self.unknown.as_slice() {
-            [only] => {
-                map.serialize_entry("receivedArgument", &only.name)?;
-                if let Some(nearest) = &only.suggestion {
-                    map.serialize_entry("suggestion", nearest)?;
-                }
-                map.serialize_entry("unknownArguments", &self.unknown)?;
-                map.serialize_entry("allowedArguments", &self.allowed)?;
-                map.serialize_entry("receivedArguments", &self.received)?;
+        if let [only] = self.unknown.as_slice() {
+            map.serialize_entry("receivedArgument", &only.name)?;
+            if let Some(nearest) = &only.suggestion {
+                map.serialize_entry("suggestion", nearest)?;
             }
-            _ => {
-                map.serialize_entry("receivedArguments", &self.received)?;
-                map.serialize_entry("unknownArguments", &self.unknown)?;
-                map.serialize_entry("allowedArguments", &self.allowed)?;
-            }
+            map.serialize_entry("unknownArguments", &self.unknown)?;
+            map.serialize_entry("allowedArguments", &self.allowed)?;
+            map.serialize_entry("receivedArguments", &self.received)?;
+        } else {
+            map.serialize_entry("receivedArguments", &self.received)?;
+            map.serialize_entry("unknownArguments", &self.unknown)?;
+            map.serialize_entry("allowedArguments", &self.allowed)?;
         }
         map.end()
     }

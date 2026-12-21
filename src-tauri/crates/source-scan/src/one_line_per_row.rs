@@ -25,9 +25,8 @@ pub(crate) fn one_line_per_row(text: &str) -> (Cow<'_, str>, bool) {
     loop {
         let (end, next) = match bytes.get(at) {
             None => (text.len(), None),
-            Some(b'\n') => (at, Some(at + 1)),
             Some(b'\r') if bytes.get(at + 1) == Some(&b'\n') => (at, Some(at + 2)),
-            Some(b'\r') => (at, Some(at + 1)),
+            Some(b'\n' | b'\r') => (at, Some(at + 1)),
             Some(_) => {
                 at += 1;
                 continue;

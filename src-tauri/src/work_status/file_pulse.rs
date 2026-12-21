@@ -256,7 +256,7 @@ fn take_notice(shared: &Mutex<State>, event: &Event) {
             .dropped_notices(event.paths.first().map(PathBuf::as_path), at_ms);
         return;
     }
-    if !is_counted_kind(&event.kind) {
+    if !is_counted_kind(event.kind) {
         return;
     }
     for path in &event.paths {
@@ -265,10 +265,10 @@ fn take_notice(shared: &Mutex<State>, event: &Event) {
 }
 
 /// A file made, written, renamed or removed; never a read, a folder, or a change of metadata.
-pub(crate) fn is_counted_kind(kind: &EventKind) -> bool {
+pub(crate) fn is_counted_kind(kind: EventKind) -> bool {
     match kind {
-        EventKind::Create(kind) => *kind != CreateKind::Folder,
-        EventKind::Remove(kind) => *kind != RemoveKind::Folder,
+        EventKind::Create(kind) => kind != CreateKind::Folder,
+        EventKind::Remove(kind) => kind != RemoveKind::Folder,
         EventKind::Modify(kind) => !matches!(kind, ModifyKind::Metadata(_)),
         EventKind::Any | EventKind::Access(_) | EventKind::Other => false,
     }
@@ -306,7 +306,7 @@ fn drop_watcher() {
 
 #[cfg(test)]
 pub(crate) fn watcher_is_alive() -> bool {
-    WATCHER.lock().map(|live| live.is_some()).unwrap_or(false)
+    WATCHER.lock().is_ok_and(|live| live.is_some())
 }
 
 #[cfg(test)]
@@ -318,8 +318,7 @@ pub(crate) fn set_ask_lapse(lapse: Duration) {
 pub(crate) fn waiting_paths() -> usize {
     state()
         .lock()
-        .map(|state| state.pulse.waiting_paths())
-        .unwrap_or(0)
+        .map_or(0, |state| state.pulse.waiting_paths())
 }
 
 /// A notice placed as the watcher would place it, for tests that cannot wait for macOS.

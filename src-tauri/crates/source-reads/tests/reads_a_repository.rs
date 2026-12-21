@@ -27,8 +27,8 @@ fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, SourceRoot) {
     (base, root)
 }
 
-fn evidence(root: &SourceRoot, selectors: serde_json::Value) -> SourceEvidence {
-    let selectors = parse_source_reads(&selectors).expect("selectors");
+fn evidence(root: &SourceRoot, selectors: &serde_json::Value) -> SourceEvidence {
+    let selectors = parse_source_reads(selectors).expect("selectors");
     read_source_evidence(root, &selectors, &[], &|| false)
 }
 
@@ -54,7 +54,7 @@ fn a_symbol_is_read_with_its_callee_and_each_path_a_stranger_could_plant_is_refu
     ]);
     let read = evidence(
         &root,
-        serde_json::json!([
+        &serde_json::json!([
             { "path": "src/order.ts", "symbol": "place" },
             { "path": ".env", "mode": "outline" },
             { "path": "../outside.ts", "mode": "outline" },
@@ -106,7 +106,7 @@ fn a_link_a_binary_file_and_a_line_past_the_range_limit_are_refused_by_name() {
     .expect("wide");
     let read = evidence(
         &root,
-        serde_json::json!([
+        &serde_json::json!([
             { "path": "src/escape.ts", "mode": "outline" },
             { "path": "src/binary.ts", "mode": "outline" },
             { "path": "src/wide.ts", "startLine": 1, "maxLines": 1 },
@@ -130,7 +130,7 @@ fn a_range_counts_as_read_until_its_lines_change() {
     let (base, root) = repository(&[("src/a.ts", "export const a = 1;\nexport const b = 2;\n")]);
     let served = evidence(
         &root,
-        serde_json::json!([{ "path": "src/a.ts", "startLine": 1, "maxLines": 1 }]),
+        &serde_json::json!([{ "path": "src/a.ts", "startLine": 1, "maxLines": 1 }]),
     );
     let session = SessionReads::new();
     session.record(&root, &served);
@@ -175,7 +175,7 @@ fn a_range_in_a_file_with_lone_carriage_returns_is_judged_by_the_lines_served() 
     )]);
     let served = evidence(
         &root,
-        serde_json::json!([{ "path": "src/old_mac.ts", "startLine": 2, "maxLines": 1 }]),
+        &serde_json::json!([{ "path": "src/old_mac.ts", "startLine": 2, "maxLines": 1 }]),
     );
     let Some(SourceRow::Read(row)) = served.rows.first() else {
         panic!("the line is served: {:?}", served.rows.first());
@@ -200,7 +200,7 @@ fn a_rewrite_that_leaves_the_served_lines_alone_keeps_the_range() {
     let (base, root) = repository(&[("src/a.ts", "export const a = 1;\nexport const b = 2;\n")]);
     let served = evidence(
         &root,
-        serde_json::json!([{ "path": "src/a.ts", "startLine": 1, "maxLines": 1 }]),
+        &serde_json::json!([{ "path": "src/a.ts", "startLine": 1, "maxLines": 1 }]),
     );
     let session = SessionReads::new();
     session.record(&root, &served);
@@ -229,7 +229,7 @@ fn a_windows_device_name_is_refused_before_the_disk_is_asked() {
     let (_base, root) = repository(&[("src/a.ts", "export const a = 1;\n")]);
     let read = evidence(
         &root,
-        serde_json::json!([
+        &serde_json::json!([
             { "path": "src/CON.ts", "mode": "outline" },
             { "path": "src/dir/nul.tar.ts", "mode": "outline" },
             { "path": "COM1/a.ts", "startLine": 1, "maxLines": 1 },

@@ -71,6 +71,10 @@ fn record(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let replace_with = arguments
         .read::<Sent>("replaceWith")?
@@ -200,7 +204,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let text = edited
         .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
         .text;
-    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, &text)?)?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     let answer = build(
         true,
@@ -271,6 +275,10 @@ fn read_replacement(
 
 /// The edge that goes and the one that comes, as the source node holds them, and the notes about
 /// both nodes.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent fact the answer reports, not a state of one machine"
+)]
 struct Edges {
     old: String,
     new: String,
@@ -544,7 +552,7 @@ fn replace_relation(
     let text = edited
         .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
         .text;
-    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, &text)?)?;
     let left = guard.answered(patched.revision);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     Ok(WriteDone {
@@ -555,7 +563,7 @@ fn replace_relation(
                 "replace {canonical_from} --{}--> {old} with --{}--> {new}",
                 call.old_type_text, call.new_type_text
             ),
-            call.why.clone(),
+            call.why,
             patched.changed,
             Some("replace_relation"),
         ),
@@ -570,9 +578,9 @@ impl Prefixed for Fields {
     /// The three fields every answer of this tool opens with, ahead of the rest.
     fn prefixed(self, ok: bool, dry_run: bool, changed: bool) -> Fields {
         let Setting::Map(rest) = self.into_setting() else {
-            return Fields::new();
+            return Self::new();
         };
-        let mut head = Fields::new()
+        let mut head = Self::new()
             .with_bool("ok", ok)
             .with_bool("dryRun", dry_run)
             .with_bool("changed", changed);

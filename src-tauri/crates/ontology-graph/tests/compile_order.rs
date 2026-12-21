@@ -98,7 +98,7 @@ fn edges_whose_text_collates_equal_keep_vault_order() {
     let ties_in_vault: Vec<&str> = planted
         .documents
         .iter()
-        .map(|document| document.slug())
+        .map(vault_document::LoadedDocument::slug)
         .filter(|slug| is_tie(slug))
         .collect();
     let graph = compile(&planted.documents).expect("compiles");

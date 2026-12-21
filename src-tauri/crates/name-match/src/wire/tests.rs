@@ -51,7 +51,7 @@ fn ask_search(query: &str, kinds: &[&str]) -> Ask {
         filter: SearchFilter {
             kinds: kinds
                 .iter()
-                .map(|kind| kind.to_string())
+                .map(ToString::to_string)
                 .collect::<HashSet<_>>(),
             ..SearchFilter::default()
         },

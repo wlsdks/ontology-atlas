@@ -128,10 +128,7 @@ pub(crate) fn measure_roles(
     // The lines a capability cites in its own entry file: code there is that ability, not a role.
     let mut own: Vec<(String, usize, usize)> = Vec::new();
     for document in &capabilities {
-        let body = document
-            .body()
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default();
+        let body = document.body().map_or_default(std::borrow::Cow::into_owned);
         let path = node_path(document);
         if let Some(symbol) = path.as_deref().and_then(|path| cited_symbol(&body, path)) {
             let tail = symbol.rsplit('.').next().unwrap_or(&symbol).to_string();
@@ -233,10 +230,7 @@ pub(crate) fn measure_roles(
         .iter()
         .filter(|document| kind_of(document) == "element")
         .map(|document| {
-            let body = document
-                .body()
-                .map(std::borrow::Cow::into_owned)
-                .unwrap_or_default();
+            let body = document.body().map_or_default(std::borrow::Cow::into_owned);
             let path = node_path(document);
             let symbol = path
                 .as_deref()
@@ -263,23 +257,18 @@ pub(crate) fn measure_roles(
             }
         })
         .collect();
-    let exclusion_lines: Vec<String> = project_of(documents)
-        .map(|project| {
-            let body = project
-                .body()
-                .map(std::borrow::Cow::into_owned)
-                .unwrap_or_default();
-            format!(
-                "{}\n{}",
-                section_of(&body, "Uncertainty"),
-                section_of(&body, "Excludes")
-            )
-            .split('\n')
-            .filter(|line| !line.trim().is_empty())
-            .map(str::to_string)
-            .collect()
-        })
-        .unwrap_or_default();
+    let exclusion_lines: Vec<String> = project_of(documents).map_or_default(|project| {
+        let body = project.body().map_or_default(std::borrow::Cow::into_owned);
+        format!(
+            "{}\n{}",
+            section_of(&body, "Uncertainty"),
+            section_of(&body, "Excludes")
+        )
+        .split('\n')
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect()
+    });
 
     // A title is a name a reader sees; a body that mentions a role places nothing.
     let spoken: Vec<Vec<FoldedWord>> = candidates

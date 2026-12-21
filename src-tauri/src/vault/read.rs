@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::scope::{canonical_root, resolve_existing_inside};
 use serde::Serialize;
 use std::fs;
@@ -122,6 +126,10 @@ pub(crate) fn read_vault_text_tail(
 
 const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
 
+#[expect(
+    clippy::naive_bytecount,
+    reason = "three newline counts do not justify the bytecount dependency"
+)]
 fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Result<String> {
     use std::io::{Seek, SeekFrom};
     const CHUNK_BYTES: u64 = 16 * 1024;
@@ -258,7 +266,7 @@ mod tests {
             .write(true)
             .open(&note)
             .unwrap()
-            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(978_307_200))
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_hours(271_752))
             .unwrap();
         let writes = std::cell::Cell::new(0);
 

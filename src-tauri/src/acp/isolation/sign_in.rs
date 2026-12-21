@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A browser sign-in a person completes by hand; past this the attempt is abandoned.
-const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const SIGN_IN_TIMEOUT: Duration = Duration::from_mins(10);
 const SIGN_IN_POLL: Duration = Duration::from_millis(200);
 
 /// Written into the app's folder only after a sign-in made there succeeds. Its presence is the

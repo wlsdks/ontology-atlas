@@ -16,7 +16,7 @@ pub use lattice::{Lattice, LatticeEdge, LatticeNode, LatticeNodeKind};
 use crate::concept_graph::{ConceptGraph, Containment};
 use crate::stop::{Stop, Stopped};
 use crate::{Bounds, Point};
-use grid::{rings_for, SQRT3};
+use grid::{SQRT3, rings_for};
 use place::{Board as Placer, Kept};
 
 /// Re-seedings tried before a board is drawn without the capabilities that found no cell.
@@ -117,6 +117,10 @@ pub struct HexBoard<'a> {
     pub record: BoardRecord<'a>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The board of `graph`, or `None` once `stopped` answers yes. `aspect` is the width over the
 /// height of the first room; only a first board of at most six domains reads it. O((V + E) log E)
 /// beside the placement's own cost (`place.rs`).
@@ -149,7 +153,7 @@ pub fn lay_out_board<'a>(
         aspect,
         stop: &stop,
     };
-    let mut reg = i32::try_from(kept.map_or(rings_for(widest), |record| record.reg))
+    let mut reg = i32::try_from(kept.map_or_else(|| rings_for(widest), |record| record.reg))
         .ok()?
         .max(1);
     let mut placed = placer.place(reg, places.as_ref())?;
@@ -202,8 +206,7 @@ pub fn lay_out_board<'a>(
             let elements = containment
                 .own_elements
                 .get_mut(capability)
-                .map(std::mem::take)
-                .unwrap_or_default();
+                .map_or_default(std::mem::take);
             element_count += elements.len();
             add(
                 capability,

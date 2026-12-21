@@ -2,6 +2,10 @@
 //! each side changed. The comparing is `worktree-conflicts`; this module asks for the grant, says
 //! which agent works where on which branch, and gives each read a folder for its trial merges. Nothing is written
 //! to the repository, nothing leaves the machine, and what is kept between reads is in memory.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod agents;
 mod answer;

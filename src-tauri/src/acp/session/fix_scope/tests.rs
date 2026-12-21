@@ -232,7 +232,7 @@ fn a_check_worktree_whose_git_file_leads_elsewhere_is_left_out() {
     )
     .unwrap();
     let places = fix.session().places(&fix.starts).unwrap();
-    assert_eq!(places.folders, vec![fix.worktree.clone()]);
+    assert_eq!(places.folders, vec![fix.worktree]);
 }
 
 fn fix_folders() -> Vec<PathBuf> {

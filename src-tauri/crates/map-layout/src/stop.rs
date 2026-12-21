@@ -66,7 +66,7 @@ pub(crate) mod tests {
 
     impl After {
         pub(crate) fn new(k: usize) -> Self {
-            After {
+            Self {
                 k,
                 calls: AtomicUsize::new(0),
             }

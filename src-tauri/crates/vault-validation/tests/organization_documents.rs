@@ -56,8 +56,7 @@ fn an_organization_document_and_a_deliverable_have_no_missing_kind_finding_and_a
         collection
             .by_slug
             .get(slug)
-            .map(|issues| issues.iter().map(|issue| issue.code).collect())
-            .unwrap_or_default()
+            .map_or_default(|issues| issues.iter().map(|issue| issue.code).collect())
     };
     assert!(
         !codes("organization/decisions/refund-above-500").contains(&"missing-kind"),

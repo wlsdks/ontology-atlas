@@ -26,7 +26,7 @@ impl<'a> BridgeServer<'a> {
         window: &'a str,
         conversation: &'a str,
         vault_path: &'a str,
-    ) -> BridgeServer<'a> {
+    ) -> Self {
         BridgeServer {
             conversations,
             program,
@@ -55,7 +55,7 @@ impl Server for BridgeServer<'_> {
             self.conversation,
             self.vault_path,
             name,
-            arguments,
+            &arguments,
         )?;
         Ok(ServerReply {
             text: reply.text,

@@ -183,7 +183,7 @@ fn external_changes_are_seen() {
     let root = vault.root.clone();
     let check = |word: &str, expected: &[&str]| {
         sync_all(&vault, Check::IfInterrupted);
-        let expected: BTreeSet<String> = expected.iter().map(|path| path.to_string()).collect();
+        let expected: BTreeSet<String> = expected.iter().map(ToString::to_string).collect();
         assert_eq!(found(&root, word), expected, "{word}");
         assert_consistent(&vault, &vault.files());
     };

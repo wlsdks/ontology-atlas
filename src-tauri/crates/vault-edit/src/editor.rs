@@ -46,11 +46,11 @@ fn stored(change: &KeyChange) -> KeyChange {
         KeyChange::Set {
             value: Setting::Null,
             key,
-        } => KeyChange::remove(key.clone()),
+        }
+        | KeyChange::Remove { key } => KeyChange::remove(key.clone()),
         KeyChange::Set { key, value } => {
             KeyChange::set(key.clone(), stored_setting(key, value.clone()))
         }
-        KeyChange::Remove { key } => KeyChange::remove(key.clone()),
     }
 }
 
@@ -220,8 +220,7 @@ pub fn editor_new_node(
     let created_by = node
         .created_by
         .as_deref()
-        .map(str::trim)
-        .unwrap_or_default()
+        .map_or_default(str::trim)
         .to_string();
     let described = NewNode {
         slug: slug.clone(),
@@ -540,7 +539,7 @@ pub fn editor_check_identity(
         }
     }
     check_node_identity(&[], slug, after)?;
-    let claimed_before = before.map(claims).unwrap_or_default();
+    let claimed_before = before.map_or_default(claims);
     Ok(after.node_kind().is_some() && claims(after) != claimed_before)
 }
 

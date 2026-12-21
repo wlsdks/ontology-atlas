@@ -8,7 +8,7 @@ fn document(slug: &str, title: &str, summary: &str, tags: &[&str]) -> SearchDocu
         path: format!("{slug}.md"),
         names: vec![title.into()],
         summary: summary.into(),
-        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        tags: tags.iter().map(ToString::to_string).collect(),
     }
 }
 

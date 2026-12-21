@@ -344,13 +344,14 @@ fn settle(file: &Path) {
 /// it found is worth keeping; the second must not trust it.
 #[test]
 fn a_program_the_config_gained_since_the_last_run_does_not_start() {
+    type Change<'a> = Box<dyn Fn(&Path) + 'a>;
+
     let filter = "[filter \"evil\"]\n\tclean = echo planted\n";
     let append = |file: &Path| {
         let mut text = std::fs::read_to_string(file).unwrap_or_default();
         text.push_str(filter);
         std::fs::write(file, text).expect("config");
     };
-    type Change<'a> = Box<dyn Fn(&Path) + 'a>;
     let changes: [(&str, Change<'_>); 5] = [
         (
             "the config",

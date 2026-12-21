@@ -13,10 +13,10 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Output, Stdio};
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const TABLE: &str = include_str!("../../../../tests/fixtures/map-wire-cases.json");
 

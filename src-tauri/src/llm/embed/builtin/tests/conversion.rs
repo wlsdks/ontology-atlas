@@ -114,7 +114,7 @@ fn the_index_must_match_the_configuration_before_any_tensor_is_read() {
                     name: "encoder.layer.9.extra.weight".into(),
                     shape: vec![8],
                     long: false,
-                })
+                });
             }),
             "unknown encoder.layer.9.extra.weight",
         ),
@@ -149,7 +149,7 @@ fn the_index_must_match_the_configuration_before_any_tensor_is_read() {
         let out = tiny.dir.join(format!("{tag}.safetensors"));
         let mut read = 0;
         let result = convert::convert(&checkpoint, &tiny::config(), &out, &never(), &mut |_, _| {
-            read += 1
+            read += 1;
         });
         assert_eq!(result, Err(EmbedError::Convert(reason.into())), "{tag}");
         assert_eq!(read, 0, "{tag}: a tensor was read");

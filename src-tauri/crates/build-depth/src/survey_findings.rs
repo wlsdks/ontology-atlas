@@ -97,7 +97,7 @@ fn relation_note_findings(
         for (key, _) in NOTE_KEYS {
             listed.extend(refs_of(document, &[key]));
         }
-        for (reference, note) in notes.iter() {
+        for (reference, note) in notes {
             let says_something = matches!(
                 note,
                 vault_document::frontmatter::Scalar::Text(text)
@@ -175,16 +175,13 @@ fn entry_path_findings(
         let Some(path) = node_path(document) else {
             continue;
         };
-        match at.get(&path) {
-            Some(index) => {
-                if let Some((_, slugs)) = by_path.get_mut(*index) {
-                    slugs.push(document.slug());
-                }
+        if let Some(index) = at.get(&path) {
+            if let Some((_, slugs)) = by_path.get_mut(*index) {
+                slugs.push(document.slug());
             }
-            None => {
-                at.insert(path.clone(), by_path.len());
-                by_path.push((path.clone(), vec![document.slug()]));
-            }
+        } else {
+            at.insert(path.clone(), by_path.len());
+            by_path.push((path.clone(), vec![document.slug()]));
         }
         let CitedFile::Text(text) = read_small_source(source, &path) else {
             continue;

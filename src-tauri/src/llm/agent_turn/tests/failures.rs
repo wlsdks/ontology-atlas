@@ -211,7 +211,7 @@ fn the_closing_request_after_the_folder_budget_is_logged_like_any_send() {
     let replies: Vec<Value> = (0..reads)
         .map(|index| json!({"text": format!("{{\"concepts\":[{{\"slug\":\"elements/n{index}\",\"body\":\"{note}\"}}]}}")}))
         .collect();
-    super::harness::script_server(&folder, Value::Array(replies));
+    super::harness::script_server(&folder, &Value::Array(replies));
     let calls: Vec<(String, Value)> = (0..reads)
         .map(|index| {
             (

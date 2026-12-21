@@ -102,7 +102,7 @@ pub fn changes(folder: &FolderRows, question: ChangesQuestion) -> ChangesAnswer 
             changes: compared(&baseline, concepts, relations),
         },
         ChangesQuestion::Renew { first } => ChangesAnswer::Renew {
-            baseline: renewed(first),
+            baseline: renewed(&first),
         },
     }
 }
@@ -270,7 +270,7 @@ fn baseline_of(
     }
 }
 
-fn renewed(first: FirstChangeBaseline) -> ChangeBaseline {
+fn renewed(first: &FirstChangeBaseline) -> ChangeBaseline {
     let (mut ids, mut kinds, mut types) = (Table::default(), Table::default(), Table::default());
     let kind_names: HashMap<&str, &str> = first
         .node_kinds

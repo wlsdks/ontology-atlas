@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(ask(&copy), "2.0.0 ping");
         let leftovers: Vec<_> = fs::read_dir(&bin)
             .unwrap()
-            .filter_map(|entry| entry.ok())
+            .filter_map(std::result::Result::ok)
             .filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp"))
             .collect();
         assert!(leftovers.is_empty(), "a temp file outlived the install");

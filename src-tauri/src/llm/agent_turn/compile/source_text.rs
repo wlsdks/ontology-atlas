@@ -31,14 +31,14 @@ pub(super) enum SourceFormat {
 }
 
 impl SourceFormat {
-    pub(super) fn of(format: &str) -> SourceFormat {
+    pub(super) fn of(format: &str) -> Self {
         let lowered = trim(format).to_lowercase();
         let name = lowered.strip_prefix('.').unwrap_or(&lowered);
         match name {
-            "html" | "htm" => SourceFormat::Html,
-            _ if READABLE_FORMATS.contains(&name) => SourceFormat::Text,
-            _ if PARSER_FORMATS.contains(&name) => SourceFormat::NeedsAParser,
-            _ => SourceFormat::Unknown,
+            "html" | "htm" => Self::Html,
+            _ if READABLE_FORMATS.contains(&name) => Self::Text,
+            _ if PARSER_FORMATS.contains(&name) => Self::NeedsAParser,
+            _ => Self::Unknown,
         }
     }
 }
@@ -58,13 +58,13 @@ pub(super) enum PathProblem {
 impl PathProblem {
     pub(super) fn code(self) -> &'static str {
         match self {
-            PathProblem::Empty => "empty-path",
-            PathProblem::ControlCharacter => "control-character",
-            PathProblem::Backslash => "backslash",
-            PathProblem::Absolute => "absolute-path",
-            PathProblem::NotAFile => "not-a-file",
-            PathProblem::RelativeSegment => "relative-segment",
-            PathProblem::OutsideSources => "outside-sources",
+            Self::Empty => "empty-path",
+            Self::ControlCharacter => "control-character",
+            Self::Backslash => "backslash",
+            Self::Absolute => "absolute-path",
+            Self::NotAFile => "not-a-file",
+            Self::RelativeSegment => "relative-segment",
+            Self::OutsideSources => "outside-sources",
         }
     }
 }
@@ -193,7 +193,7 @@ pub(super) struct Measure {
 }
 
 impl Measure {
-    pub(super) fn of(text: &str) -> Measure {
+    pub(super) fn of(text: &str) -> Self {
         let mut headings: Vec<String> = Vec::new();
         for heading in text.split('\n').filter_map(heading_text) {
             let slug = dashed(heading);
@@ -201,7 +201,7 @@ impl Measure {
                 headings.push(slug);
             }
         }
-        Measure {
+        Self {
             paragraphs: paragraphs(text).len(),
             lines: if text.is_empty() {
                 0

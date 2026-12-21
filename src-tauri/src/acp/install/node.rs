@@ -22,7 +22,7 @@ pub(crate) const MANAGED_NODE: Option<ManagedNodeArtifact> = Some(ManagedNodeArt
     platform: "darwin-arm64",
     filename: "node-v24.22.1-darwin-arm64.tar.gz",
     sha256: "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
-    bytes: 53062778,
+    bytes: 53_062_778,
 });
 
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
@@ -140,7 +140,7 @@ pub(crate) fn ensure_managed_node(
             url,
             dest,
             artifact.bytes,
-            std::time::Duration::from_secs(660),
+            std::time::Duration::from_mins(11),
             stop,
             report,
         )

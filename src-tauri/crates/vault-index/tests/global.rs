@@ -28,7 +28,7 @@ fn last_used_long_ago(vault: &TempVault) {
 fn indexes_not_opened_for_two_weeks_or_of_vanished_folders_are_swept() {
     let _alone = ALONE
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let unused = TempVault::new("sweep-unused");
     write_corpus(&unused.root, 20, 29);
     sync_all(&unused, Check::IfInterrupted);
@@ -62,7 +62,7 @@ fn indexes_not_opened_for_two_weeks_or_of_vanished_folders_are_swept() {
 fn a_folder_holding_only_rows_is_swept_like_one_holding_the_search_file() {
     let _alone = ALONE
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let rows_only = |name: &str, seed: u64| {
         let vault = TempVault::new(name);
         let files = write_corpus(&vault.root, 10, seed);
@@ -122,7 +122,7 @@ fn a_folder_holding_only_rows_is_swept_like_one_holding_the_search_file() {
 fn a_folder_holding_only_vectors_is_swept_like_one_holding_the_search_file() {
     let _alone = ALONE
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let model = vault_index::vectors::Model {
         name: "test-embedding".into(),
         dimensions: 8,
@@ -177,7 +177,7 @@ fn a_folder_holding_only_vectors_is_swept_like_one_holding_the_search_file() {
 fn delete_and_sweep_touch_only_the_indexes_own_folders() {
     let _alone = ALONE
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let vault = TempVault::new("scope");
     write_corpus(&vault.root, 10, 43);
     sync_all(&vault, Check::IfInterrupted);

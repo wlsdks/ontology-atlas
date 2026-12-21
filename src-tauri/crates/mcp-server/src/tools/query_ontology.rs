@@ -114,6 +114,10 @@ fn excluded_kinds(arguments: &Arguments) -> Result<Option<Vec<String>>, ToolErro
     Ok(Some(kinds))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Reads every argument of the call once, in the script server's order, into the request. The id
 /// of the record `analysis_record` reads comes beside it: it is no part of what a graph answers.
 fn read_request(arguments: &Arguments) -> Result<(QueryRequest, Option<String>), ToolError> {

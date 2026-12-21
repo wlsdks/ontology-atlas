@@ -345,6 +345,14 @@ pub enum WitnessStatus {
     Unavailable,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde serialize_with hands over a reference to the field"
+)]
+#[expect(
+    clippy::ref_option,
+    reason = "serde serialize_with hands over a reference to the field"
+)]
 fn answer_word<S: serde::Serializer>(
     status: &Option<AnswerStatus>,
     serializer: S,
@@ -589,8 +597,8 @@ pub struct Assessment {
     pub provenance: Provenance,
 }
 
-fn kept(value: &Option<String>, valid: impl Fn(&str) -> bool) -> Option<String> {
-    value.clone().filter(|text| valid(text))
+fn kept(value: Option<&String>, valid: impl Fn(&str) -> bool) -> Option<String> {
+    value.filter(|text| valid(text)).cloned()
 }
 
 fn assessed(
@@ -668,18 +676,22 @@ fn assessed(
             witness_inventory_source_fingerprint: inventory
                 .map(|held| held.source_fingerprint.clone())
                 .filter(|value| safe_opaque(value)),
-            source_graph_hash: kept(&source.graph_hash, safe_graph_hash),
+            source_graph_hash: kept(source.graph_hash.as_ref(), safe_graph_hash),
             source_receipt_contract_version: (source.receipt_contract_version == Some(1))
                 .then_some(1),
-            source_id: kept(&source.source_id, safe_opaque),
-            source_revision: kept(&source.source_revision, safe_opaque),
-            source_fingerprint: kept(&source.source_fingerprint, safe_opaque),
-            source_measured_at: kept(&source.measured_at, safe_measured_at),
+            source_id: kept(source.source_id.as_ref(), safe_opaque),
+            source_revision: kept(source.source_revision.as_ref(), safe_opaque),
+            source_fingerprint: kept(source.source_fingerprint.as_ref(), safe_opaque),
+            source_measured_at: kept(source.measured_at.as_ref(), safe_measured_at),
             source_gap_id: source.top_gap_id.clone().filter(|gap| is_gap_id(gap)),
         },
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
 fn gap(dimension: &'static str, id: impl Into<String>) -> Option<TopGap> {
     Some(TopGap {
         dimension,

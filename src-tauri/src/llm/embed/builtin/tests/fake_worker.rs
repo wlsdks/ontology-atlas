@@ -131,7 +131,9 @@ pub(super) fn vector_of(text: &str) -> Vec<f32> {
         .map(|i| ((seed >> (i % 16)) & 0xff) as f32 + 1.0)
         .collect();
     let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt();
-    vector.iter_mut().for_each(|v| *v /= norm);
+    for v in &mut vector {
+        *v /= norm;
+    }
     vector
 }
 

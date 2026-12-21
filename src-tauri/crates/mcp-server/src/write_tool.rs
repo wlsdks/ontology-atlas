@@ -47,7 +47,7 @@ const SHIPPED: [WriteTool; 13] = [
 impl WriteTool {
     /// The tools the registry advertises or still answers to that write.
     #[cfg(test)]
-    pub const fn shipped() -> &'static [WriteTool] {
+    pub const fn shipped() -> &'static [Self] {
         &SHIPPED
     }
 

@@ -79,7 +79,7 @@ fn nothing_but_the_dialogs_press_fetches_the_model() {
         assert!(model_gone(&status_of(&harness, &entry)), "{absent:?}");
 
         // The answer is not a hold: the press downloads and the folder becomes ready.
-        commands::prepare(vectors, &path, true, builtin.clone(), true).unwrap();
+        commands::prepare(vectors, &path, true, builtin, true).unwrap();
         assert!(entry.wait_idle(WITHIN));
         assert_eq!(downloads(&harness), 1, "{absent:?}");
         assert_eq!(status_of(&harness, &entry).phase, VectorPhase::Ready);

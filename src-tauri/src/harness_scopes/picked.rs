@@ -65,7 +65,7 @@ pub(super) fn held_files() -> MutexGuard<'static, Vec<PickedFile>> {
     static HELD: OnceLock<Mutex<Vec<PickedFile>>> = OnceLock::new();
     HELD.get_or_init(|| Mutex::new(Vec::new()))
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn refused(reason: PickRefusal, path: &Path, repository: Option<&Path>) -> PickOutcome {

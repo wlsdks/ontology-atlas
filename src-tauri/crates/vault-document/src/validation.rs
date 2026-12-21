@@ -153,7 +153,7 @@ fn known_kind(frontmatter: &Frontmatter) -> Option<&str> {
 fn document_slug<'a>(frontmatter: &'a Frontmatter, given: Option<&'a str>) -> &'a str {
     match given.map(trim).filter(|slug| !slug.is_empty()) {
         Some(slug) => slug,
-        None => frontmatter.text("slug").map(trim).unwrap_or_default(),
+        None => frontmatter.text("slug").map_or_default(trim),
     }
 }
 

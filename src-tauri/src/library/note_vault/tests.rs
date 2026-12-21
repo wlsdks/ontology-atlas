@@ -14,7 +14,7 @@ const LANDING: &str = "sources/obsidian/obsidian-vault";
 /// The vault remembered and scanned for `root`, as the page would ask after a pick.
 fn scan_for(root: &str, vault: &Path) -> NoteVaultScan {
     let pick = remember_note_vault(vault).expect("the vault is remembered");
-    scan_remembered_vault(root, &pick.vault_key, "scan".into(), &|_| {}).unwrap()
+    scan_remembered_vault(root, &pick.vault_key, "scan", &|_| {}).unwrap()
 }
 
 fn paths_where(scan: &NoteVaultScan, keep: impl Fn(&NoteVaultFile) -> bool) -> Vec<String> {
@@ -26,7 +26,7 @@ fn paths_where(scan: &NoteVaultScan, keep: impl Fn(&NoteVaultFile) -> bool) -> V
         .collect()
 }
 
-fn bring(root: &str, paths: Vec<String>) -> Vec<SourceImportResult> {
+fn bring(root: &str, paths: &[String]) -> Vec<SourceImportResult> {
     import_sources(root, paths, &ImportControl::default()).unwrap()
 }
 
@@ -122,7 +122,7 @@ fn an_obsidian_vault_copies_every_note_whatever_its_size() {
         }
     );
 
-    let results = bring(&root, paths_where(&scan, |_| true));
+    let results = bring(&root, &paths_where(&scan, |_| true));
     assert!(
         results.iter().all(|result| result.status == "added"),
         "{results:?}"
@@ -161,14 +161,14 @@ fn a_bring_changes_nothing_in_the_vault_and_copies_match() {
     let before = tree_facts(&vault);
 
     let first = scan_for(&root, &vault);
-    bring(&root, paths_where(&first, |_| true));
+    bring(&root, &paths_where(&first, |_| true));
     // A second bring that replaces a copy reads the vault the same way.
     let changed_copy = Path::new(&root).join(LANDING).join("Home.md");
     fs::write(&changed_copy, b"an edit made to the copy").unwrap();
     let again = scan_for(&root, &vault);
     let results = bring(
         &root,
-        paths_where(&again, |file| file.change != NoteVaultChange::Same),
+        &paths_where(&again, |file| file.change != NoteVaultChange::Same),
     );
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].status, "replaced");
@@ -203,21 +203,21 @@ fn a_dropped_folder_holding_obsidian_settings_is_offered_as_a_vault() {
     assert!(!Path::new(&root).join("sources").exists());
 
     // The dropped vault is the one a scan answers, and only it.
-    let scan = scan_remembered_vault(&root, &pick.vault_key, "drop".into(), &|_| {}).unwrap();
+    let scan = scan_remembered_vault(&root, &pick.vault_key, "drop", &|_| {}).unwrap();
     assert_eq!(count(&scan, NoteVaultChange::New), 13);
     assert!(
         paths_where(&scan, |file| file.change == NoteVaultChange::New)
             .contains(&format!("note-vault:drop:{home}"))
     );
     assert_eq!(
-        scan_remembered_vault(&root, "/elsewhere", "drop".into(), &|_| {}).unwrap_err(),
+        scan_remembered_vault(&root, "/elsewhere", "drop", &|_| {}).unwrap_err(),
         "note-vault-not-offered"
     );
 
     // Every other drop is offered as today: two folders, a folder without settings, a link.
     let plain = temp.join("notes");
     fs::create_dir_all(&plain).unwrap();
-    for paths in [vec![vault.clone(), plain.clone()], vec![plain.clone()]] {
+    for paths in [vec![vault.clone(), plain.clone()], vec![plain]] {
         assert!(matches!(
             answer_dropped_paths(&paths),
             Some(SourceDropEvent::Offered { .. })
@@ -240,7 +240,7 @@ fn bringing_again_replaces_changed_copies_and_keeps_gone_notes() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-again");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
-    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
 
     // The same length, so only the bytes tell the change.
     let alpha = vault.join("Projects/Project Alpha.md");
@@ -264,7 +264,7 @@ fn bringing_again_replaces_changed_copies_and_keeps_gone_notes() {
 
     let mut statuses: Vec<String> = bring(
         &root,
-        paths_where(&again, |file| file.change != NoteVaultChange::Same),
+        &paths_where(&again, |file| file.change != NoteVaultChange::Same),
     )
     .into_iter()
     .map(|result| result.status)
@@ -296,7 +296,7 @@ fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
     let stop = AtomicBool::new(false);
     let stopped = import_sources(
         &root,
-        paths_where(&first, |_| true),
+        &paths_where(&first, |_| true),
         &ImportControl {
             stop: Some(&stop),
             progress: Some(&|done, _| {
@@ -327,7 +327,7 @@ fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
     assert_eq!(count(&again, NoteVaultChange::Changed), 1);
     let results = bring(
         &root,
-        paths_where(&again, |file| file.change != NoteVaultChange::Same),
+        &paths_where(&again, |file| file.change != NoteVaultChange::Same),
     );
     fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o644)).unwrap();
     let failed: Vec<_> = results
@@ -386,7 +386,7 @@ fn notes_only_in_icloud_are_counted_and_not_gone() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-icloud");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
-    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
 
     // iCloud evicted two notes: each left only a placeholder.
     for (note, placeholder) in [
@@ -424,7 +424,7 @@ fn a_stopped_scan_answers_stopped_and_offers_nothing() {
     let pick = remember_note_vault(&vault).unwrap();
     assert!(!stop_note_vault_scan("no-such-scan".into()));
 
-    let stopped = scan_remembered_vault(&root, &pick.vault_key, "walk".into(), &|_| {
+    let stopped = scan_remembered_vault(&root, &pick.vault_key, "walk", &|_| {
         stop_note_vault_scan("walk".into());
     });
     assert_eq!(stopped.unwrap_err(), "note-vault-scan-stopped");
@@ -441,7 +441,7 @@ fn only_a_note_vault_offer_replaces_a_copy() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-only-scan-replaces");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
-    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
     fs::write(vault.join("Home.md"), "# Home, edited\n").unwrap();
 
     // An offer made any other way lands as every copy does: beside, never on top.
@@ -454,7 +454,7 @@ fn only_a_note_vault_offer_replaces_a_copy() {
         )
         .unwrap(),
     );
-    let results = bring(&root, vec![key]);
+    let results = bring(&root, &[key]);
     assert_eq!(results[0].status, "renamed", "{results:?}");
     let committed = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../tests/fixtures/note-vault/obsidian-vault/Home.md");
@@ -499,7 +499,7 @@ fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-offer-keys");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
-    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
     fs::write(vault.join("Home.md"), "# Home, edited\n").unwrap();
     let home = vault.join("Home.md").to_string_lossy().into_owned();
     let found = || {
@@ -516,7 +516,7 @@ fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
     // Find documents runs between the scan and Copy: the vault's Copy still replaces.
     let scan = scan_for(&root, &vault);
     found();
-    let results = bring(&root, vec![home_offer(&scan)]);
+    let results = bring(&root, &[home_offer(&scan)]);
     assert_eq!(results[0].status, "replaced", "{results:?}");
     assert_eq!(numbered_copies(&root), Vec::<String>::new());
 
@@ -524,7 +524,7 @@ fn a_find_documents_offer_and_a_vault_offer_never_take_each_others_place() {
     fs::write(vault.join("Home.md"), "# Home, edited again\n").unwrap();
     found();
     let scan = scan_for(&root, &vault);
-    let results = bring(&root, vec![home]);
+    let results = bring(&root, &[home]);
     assert_eq!(results[0].status, "renamed", "{results:?}");
     let _ = take_source_offer(&home_offer(&scan));
 }
@@ -637,7 +637,7 @@ fn a_rename_the_disk_folds_does_not_make_copies_gone() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-folded-rename");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
-    bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
 
     // A folder renamed in letter case only, and the Hangul note's name stored decomposed.
     fs::rename(vault.join("People"), vault.join("people")).unwrap();
@@ -679,7 +679,7 @@ fn names_that_meet_at_one_copy_path_never_replace_each_other() {
     );
     assert_eq!(scan.skipped_counts.not_document, 4);
 
-    bring(&root, paths_where(&scan, |_| true));
+    bring(&root, &paths_where(&scan, |_| true));
     let landing = Path::new(&root).join(LANDING);
     assert_eq!(
         fs::read(landing.join("Home.md")).unwrap(),
@@ -731,7 +731,7 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
     let body = "---\ntags: [\u{1106}\u{1166}\u{1106}\u{1169}]\n---\nNFD body.\n";
     fs::write(vault.join(&decomposed), body).unwrap();
 
-    let results = bring(&root, paths_where(&scan_for(&root, &vault), |_| true));
+    let results = bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
     let landed = results
         .iter()
         .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())

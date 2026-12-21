@@ -61,7 +61,7 @@ mod platform {
 
     use rustix::fs::{Mode, OFlags};
 
-    use super::*;
+    use super::{File, FileFacts, Metadata, Path, PathBuf, io};
 
     fn open(path: &Path, flags: OFlags, mode: Mode) -> io::Result<File> {
         let descriptor: OwnedFd =
@@ -146,6 +146,10 @@ mod platform {
         std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))
     }
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "the version for the other platforms can fail, and callers share one signature"
+    )]
     pub(super) fn facts(metadata: &Metadata, _file: &File) -> io::Result<FileFacts> {
         Ok(facts_of_metadata(metadata))
     }

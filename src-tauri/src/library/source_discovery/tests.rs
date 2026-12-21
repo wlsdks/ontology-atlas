@@ -74,7 +74,7 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
     let vault = crate::verbatim::canonicalize(&vault).unwrap();
     let project = crate::verbatim::canonicalize(&project).unwrap();
 
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[vault.clone(), project.clone()]);
+    let _scope = crate::vault::grants::EnforcedScope::granting(&[vault.clone(), project]);
 
     let report = walk_roots(&[DiscoveryRoot {
         root_path: root_path.clone(),
@@ -156,8 +156,8 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         .candidates
         .iter()
         .map(|c| format!("{}/{}", c.root_path, c.relative_path))
-        .collect();
-    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
+        .collect::<Vec<_>>();
+    let results = import_sources(&vault, &keys, &ImportControl::default()).unwrap();
     assert!(
         results.iter().all(|row| row.status == "added"),
         "{results:?}"
@@ -212,7 +212,7 @@ fn the_open_folders_own_folders_are_skipped_in_any_letter_case() {
     }
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault_path));
     let report = walk_roots(&[DiscoveryRoot {
-        root_path: vault.clone(),
+        root_path: vault,
         label: "vault".into(),
         skip_relative: Vec::new(),
         open_folder: true,

@@ -91,7 +91,7 @@ pub(crate) fn device_utilization_percent() -> Option<u8> {
     let mut iterator: IoObject = 0;
     // SAFETY: `matching` is a fresh dictionary the call takes ownership of.
     let status =
-        unsafe { IOServiceGetMatchingServices(MAIN_PORT_DEFAULT, matching, &mut iterator) };
+        unsafe { IOServiceGetMatchingServices(MAIN_PORT_DEFAULT, matching, &raw mut iterator) };
     if status != libc::KERN_SUCCESS {
         return None;
     }
@@ -133,7 +133,7 @@ fn entry_utilization(
     }
     let mut value: i64 = 0;
     // SAFETY: a CFNumber read into an i64, the size the kind names.
-    let exact = unsafe { CFNumberGetValue(number, SINT64, (&mut value as *mut i64).cast()) };
+    let exact = unsafe { CFNumberGetValue(number, SINT64, (&raw mut value).cast()) };
     (exact != 0)
         .then(|| u8::try_from(value.clamp(0, 100)).ok())
         .flatten()

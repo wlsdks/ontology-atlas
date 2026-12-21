@@ -174,9 +174,8 @@ fn held_at(path: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn over(held: &Option<String>) -> Expectation<'_> {
-    held.as_deref()
-        .map_or(Expectation::Absent, Expectation::Text)
+fn over(held: Option<&str>) -> Expectation<'_> {
+    held.map_or(Expectation::Absent, Expectation::Text)
 }
 
 /// The nearest existing ancestor's real path, with the missing tail put back: where a write
@@ -233,7 +232,7 @@ proptest! {
             let landed = where_it_lands(path.as_path());
             prop_assert!(landed.starts_with(&fixture.real_root), "{slug:?} lands at {}", landed.display());
             // The folder may not exist: the write then fails, which is also safe.
-            let _ = write_atomically(&path, "planted", over(&held_at(path.as_path())), &AtomicWrite::default());
+            let _ = write_atomically(&path, "planted", over(held_at(path.as_path()).as_deref()), &AtomicWrite::default());
         }
         prop_assert_eq!(&contents_of(&fixture.outside), &fixture.outside_before);
     }

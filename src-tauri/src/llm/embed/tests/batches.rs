@@ -13,7 +13,13 @@ fn batches_stay_within_thirty_two_passages_and_sixty_four_kib() {
             .iter()
             .all(|b| b.len() * long.len() <= MAX_BATCH_BYTES)
     );
-    assert_eq!(batches.iter().map(|b| b.len()).sum::<usize>(), 30);
+    assert_eq!(
+        batches
+            .iter()
+            .map(std::iter::ExactSizeIterator::len)
+            .sum::<usize>(),
+        30
+    );
     assert!(plan_batches(&[]).is_empty());
 }
 
@@ -91,7 +97,7 @@ fn a_pull_streams_progress_between_its_two_download_lines() {
     let mut seen = Vec::new();
     http_runner(&stub.base())
         .pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |p| {
-            seen.push(p.percent)
+            seen.push(p.percent);
         })
         .unwrap();
     assert_eq!(seen, vec![0, 50, 100, 100]);
@@ -155,7 +161,7 @@ fn a_pull_stops_when_cancelled() {
     // Unheeded, the cancel would leave the stub's held stream to the one-second silence limit,
     // which answers `TimedOut`.
     let outcome = http_runner(&stub.base()).pull(&vault, "bge-m3", &cancel, &mut |_| {
-        cancel.store(true, Ordering::Relaxed)
+        cancel.store(true, Ordering::Relaxed);
     });
     assert_eq!(outcome, Err(EmbedError::Cancelled));
     assert_eq!(audit_lines(&vault)[1]["download"]["ended"], "stopped");

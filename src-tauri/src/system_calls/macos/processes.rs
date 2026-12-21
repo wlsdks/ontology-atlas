@@ -7,11 +7,12 @@ use std::mem::{MaybeUninit, size_of};
 
 /// Every pid the kernel lists now, `None` when it refuses the listing.
 pub(crate) fn all_process_ids() -> Option<Vec<libc::pid_t>> {
+    /// Room for processes that start between the count and the listing.
+    const LISTING_SLACK: usize = 64;
+
     // SAFETY: a null buffer of size 0 asks only for the number of pids.
     let estimate = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
     let estimate = usize::try_from(estimate).ok().filter(|count| *count > 0)?;
-    /// Room for processes that start between the count and the listing.
-    const LISTING_SLACK: usize = 64;
     let mut pids = vec![0 as libc::pid_t; estimate + LISTING_SLACK];
     let bytes = libc::c_int::try_from(pids.len() * size_of::<libc::pid_t>()).ok()?;
     // SAFETY: the buffer holds `bytes` bytes of pids, the size the call is told.

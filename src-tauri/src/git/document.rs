@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use serde::{Deserialize, Serialize};
 use std::fs;
 use vault_document::Document;
@@ -53,6 +57,8 @@ pub fn git_document_diff(
     previous_path: Option<String>,
 ) -> Result<GitDocumentDiffResult, String> {
     crate::blocking::in_place(|| {
+        const WHOLE: &str = "-U1000000";
+
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
@@ -67,7 +73,6 @@ pub fn git_document_diff(
             Some(previous) => Some(vault_document_path(previous, &vault_spec)?),
             None => None,
         };
-        const WHOLE: &str = "-U1000000";
 
         if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let src = validate_restore_source(hash)?;
@@ -119,9 +124,7 @@ pub fn git_document_diff(
             if let Some(previous) = previous_rel.as_deref() {
                 staged.push(previous);
             }
-            run_git(&repo_root, &staged)
-                .map(|o| o.stdout)
-                .unwrap_or_default()
+            run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
         };
         // A pure rename has no content lines, so the document itself is returned under a
         // header that already says the name changed.

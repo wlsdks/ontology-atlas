@@ -83,6 +83,10 @@ struct GoldenFrame {
     hub_px: f64,
 }
 
+#[expect(
+    clippy::struct_field_names,
+    reason = "each name reads clearly where it is used; dropping the shared part makes it vaguer"
+)]
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoldenFitted {
@@ -97,7 +101,7 @@ pub struct GoldenFitted {
 
 impl From<GoldenFitted> for FittedScales {
     fn from(f: GoldenFitted) -> Self {
-        FittedScales {
+        Self {
             world_per_px: f.world_per_px,
             member_world_per_px: f.member_world_per_px,
             area_width_px: f.area_width_px,

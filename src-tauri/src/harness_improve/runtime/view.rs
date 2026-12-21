@@ -74,13 +74,14 @@ fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
 /// The Keep row the page shows for `keep`.
 pub(crate) fn row_for(store: &Store, key: &str, keep: &LedgerKeep) -> KeptRow {
     let ledger = store.ledger(key);
-    let edited = store
-        .state(key)
-        .map(|state| state.edited)
-        .unwrap_or_default();
+    let edited = store.state(key).map_or_default(|state| state.edited);
     kept_row(keep, &ledger, &edited)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// Improve's state for `root` from the store under `store`.
 pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState {
     let key = repo_key(root);
@@ -89,10 +90,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
     let ledger = store.ledger(&key);
     let findings = store.findings(&key).unwrap_or_default();
     let dismissed = store.dismissed(&key);
-    let held = repo
-        .as_ref()
-        .map(|state| state.held.clone())
-        .unwrap_or_default();
+    let held = repo.as_ref().map_or_default(|state| state.held.clone());
     let (proposals, more_count) = shown_proposals(&findings.proposals, &ledger, &dismissed, &held);
     let checked_at_ms = repo.as_ref().and_then(|state| state.checked_at_ms);
 
@@ -126,10 +124,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         }
     };
 
-    let edited = repo
-        .as_ref()
-        .map(|state| state.edited.clone())
-        .unwrap_or_default();
+    let edited = repo.as_ref().map_or_default(|state| state.edited.clone());
     let kept: Vec<KeptRow> = ledger
         .keeps
         .iter()
@@ -139,8 +134,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
     let load = ledger
         .checks
         .last()
-        .map(|check| check.load.clone())
-        .unwrap_or_default();
+        .map_or_default(|check| check.load.clone());
     let loaded = |check_load: &super::super::contract::SessionStartLoad| {
         check_load.index_bytes + check_load.instruction_bytes
     };
@@ -155,7 +149,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             .find(|folder| folder.chosen)
             .cloned()
     });
-    let waiting = repo.as_ref().map(|state| state.waiting).unwrap_or_default();
+    let waiting = repo.as_ref().map_or_default(|state| state.waiting);
     let read = ReadSummary {
         sessions: u32::try_from(sessions.len()).unwrap_or(u32::MAX),
         subagents: u32::try_from(subagents).unwrap_or(u32::MAX),
@@ -163,10 +157,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         waiting_subagents: waiting.subagents,
         from_at_ms: ledger.sessions.iter().map(|row| row.started_at_ms).min(),
         to_at_ms: ledger.sessions.iter().map(|row| row.started_at_ms).max(),
-        folders: repo
-            .as_ref()
-            .map(|state| state.folders.clone())
-            .unwrap_or_default(),
+        folders: repo.as_ref().map_or_default(|state| state.folders.clone()),
         notes: chosen.as_ref().map_or(0, |folder| folder.notes),
         memory_path: chosen.map(|folder| folder.path),
         enabled: settings.enabled,
@@ -198,9 +189,8 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         read,
         memory_folders: repo
             .as_ref()
-            .map(|state| state.memory_folders.clone())
-            .unwrap_or_default(),
-        partial: repo.map(|state| state.partial).unwrap_or_default(),
+            .map_or_default(|state| state.memory_folders.clone()),
+        partial: repo.map_or_default(|state| state.partial),
         measured: findings.measured,
     }
 }

@@ -127,11 +127,11 @@ impl EvidencePlaces {
 /// of a vault Git cannot name (a line break or a name that is not text) gets no row, as a name Git
 /// cannot be asked about gets none.
 pub(crate) fn git_paths_last_change(
-    vault_path: String,
-    repo_paths: Vec<String>,
-    vault_paths: Vec<String>,
+    vault_path: &str,
+    repo_paths: &[String],
+    vault_paths: &[String],
 ) -> Result<Vec<PathLastChange>, String> {
-    let places = EvidencePlaces::of(&vault_path)?;
+    let places = EvidencePlaces::of(vault_path)?;
     let mut asked: HashSet<&str> = HashSet::new();
     // Documents first: the cap is shared, and implementation paths must not starve
     // concept documents.

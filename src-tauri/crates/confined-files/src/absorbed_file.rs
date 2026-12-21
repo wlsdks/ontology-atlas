@@ -98,8 +98,7 @@ pub struct AbsorbedFile {
 
 fn final_name(path: &Path) -> String {
     path.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 /// The refusals of one name, and of a file's final name in particular.

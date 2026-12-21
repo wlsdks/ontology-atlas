@@ -10,13 +10,13 @@
 
 use std::collections::BTreeMap;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use name_match::desk::{
-    matched_pieces, plan_source_reads, search_desk, DeskPage, DeskQuestion, DeskSource, LeadItem,
-    LeadReason, PageClaims, PassageHit, SourcePassage,
+    DeskPage, DeskQuestion, DeskSource, LeadItem, LeadReason, PageClaims, PassageHit,
+    SourcePassage, matched_pieces, plan_source_reads, search_desk,
 };
-use raw_source_text::{read_whole_source, reply_for, SourceFile, UnitKind};
+use raw_source_text::{SourceFile, UnitKind, read_whole_source, reply_for};
 use serde::{Deserialize, Serialize};
 
 use crate::name_search::{HeldSnapshots, Stamp};
@@ -171,11 +171,15 @@ fn reason(reason: LeadReason) -> &'static str {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "kept whole until the function-size follow-up splits it"
+)]
 /// The app's question desk job over the held snapshot `snapshot`, its files carried by path.
 pub(crate) fn question_desk(
     snapshots: &HeldSnapshots,
     snapshot: u32,
-    request: QuestionDeskRequest,
+    request: &QuestionDeskRequest,
     files: &BTreeMap<String, SentDeskFile>,
 ) -> Result<QuestionDeskReply, &'static str> {
     let prepared = snapshots.held_as(snapshot)?;
@@ -232,8 +236,7 @@ pub(crate) fn question_desk(
             Some(file) => {
                 let units = STANDARD
                     .decode(&file.bytes)
-                    .map(|bytes| units_of(&source.path, &bytes))
-                    .unwrap_or_default();
+                    .map_or_default(|bytes| units_of(&source.path, &bytes));
                 if units.is_empty() {
                     unreadable += 1;
                 } else {

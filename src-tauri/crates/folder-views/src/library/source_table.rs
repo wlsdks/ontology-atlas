@@ -108,13 +108,13 @@ impl<'a> SourceTableRow<'a> {
 /// The rows in the order asked for; the same value in the sorted column puts what waits most first,
 /// then what holds most, then the name. A folder being written keeps a row of its own, and `today`
 /// is the reader's day number. O(groups log groups).
-pub fn source_table<'a>(
-    groups: &'a SourceGroups,
+pub fn source_table(
+    groups: &SourceGroups,
     grouping: SourceGrouping,
     is_being_written: impl Fn(&SourceGroup) -> bool,
     sort: SourceSort,
     today: u32,
-) -> Vec<SourceTableRow<'a>> {
+) -> Vec<SourceTableRow<'_>> {
     let mut rows = Vec::new();
     let mut alike: HashMap<Counts, Vec<&SourceGroup>> = HashMap::new();
     for group in groups.groups(grouping) {

@@ -589,19 +589,13 @@ fn half_a_surrogate_pair_is_replaced_in_a_name_refused_in_an_argument_and_kept_i
         ),
     );
     let by_id = support::by_id(&run);
-    let first = by_id
-        .first()
-        .map(|(_, line)| line.as_str())
-        .unwrap_or_default();
+    let first = by_id.first().map_or_default(|(_, line)| line.as_str());
     assert!(first.contains("Unknown tool: a\u{fffd}b."), "{first}");
     assert!(
         first.ends_with(&format!(",\"jsonrpc\":\"2.0\",\"id\":{id}}}")),
         "{first}"
     );
-    let refused = by_id
-        .get(1)
-        .map(|(_, line)| line.as_str())
-        .unwrap_or_default();
+    let refused = by_id.get(1).map_or_default(|(_, line)| line.as_str());
     assert!(
         refused.contains("\"errorCode\":\"invalid_arguments\"")
             && refused.contains("Argument \\\"domain\\\" holds half of a surrogate pair"),
