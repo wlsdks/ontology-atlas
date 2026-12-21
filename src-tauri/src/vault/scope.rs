@@ -22,31 +22,53 @@ pub(super) fn resolve_inside(root_path: &str, relative_path: &str) -> Result<Pat
     Ok(root.join(relative))
 }
 
+/// The renderer chooses this argument; with an XSS it would choose the home directory. Only a
+/// root the user actually granted (picker, app container, restored prior choice) may be operated
+/// on, and every other path answers `vault-root-not-granted` alone, whether it exists or not.
 pub(crate) fn canonical_root(root_path: &str) -> Result<PathBuf, String> {
-    let root = crate::verbatim::canonicalize(root_path).map_err(|err| err.to_string())?;
-    let metadata = fs::metadata(&root).map_err(|err| err.to_string())?;
-    if !metadata.is_dir() {
-        return Err("vault root must be a directory".into());
-    }
-    // The renderer chooses this argument; with an XSS it would choose the home
-    // directory. Only a root the user actually granted (picker, app container,
-    // restored prior choice) may be operated on.
-    if !grants::is_vault_granted(&root) {
-        return Err("vault-root-not-granted".into());
-    }
-    Ok(root)
+    granted_folder(
+        root_path,
+        grants::is_vault_granted,
+        "vault-root-not-granted",
+    )
 }
 
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
 /// project-source inspection and document discovery.
 pub(crate) fn canonical_source_root(root_path: &str) -> Result<PathBuf, String> {
-    let root = crate::verbatim::canonicalize(root_path).map_err(|err| err.to_string())?;
+    granted_folder(
+        root_path,
+        grants::is_source_granted,
+        "source-root-not-granted",
+    )
+}
+
+/// The real path of `root_path` once `is_granted` holds it, refused with `refusal` before the disk
+/// says anything about a path outside every grant: whether it exists, or is a file. A path spelled
+/// inside a granted folder, with no `..` to climb out, keeps its own failure (the folder was
+/// deleted since); any other spelling (a link, `/tmp` for `/private/tmp`) is judged where it leads.
+fn granted_folder(
+    root_path: &str,
+    is_granted: fn(&Path) -> bool,
+    refusal: &str,
+) -> Result<PathBuf, String> {
+    let named = Path::new(root_path);
+    let spelled_inside_a_grant = named.is_absolute()
+        && !named
+            .components()
+            .any(|part| matches!(part, Component::ParentDir))
+        && is_granted(named);
+    let root = match crate::verbatim::canonicalize(named) {
+        Ok(root) => root,
+        Err(error) if spelled_inside_a_grant => return Err(error.to_string()),
+        Err(_) => return Err(refusal.into()),
+    };
+    if !is_granted(&root) {
+        return Err(refusal.into());
+    }
     let metadata = fs::metadata(&root).map_err(|err| err.to_string())?;
     if !metadata.is_dir() {
         return Err("vault root must be a directory".into());
-    }
-    if !grants::is_source_granted(&root) {
-        return Err("source-root-not-granted".into());
     }
     Ok(root)
 }
@@ -304,6 +326,84 @@ mod tests {
         assert_eq!(
             resolve_inside("/Users/me/vault", "docs/project.md").unwrap(),
             PathBuf::from("/Users/me/vault/docs/project.md")
+        );
+    }
+
+    /// A page naming a path outside every grant learns nothing of it: not whether it exists, is a
+    /// file, or is reached by climbing out of a granted folder.
+    #[test]
+    fn an_ungranted_path_answers_only_not_granted() {
+        let base = crate::test_folder::TestFolder::plain("scope-ungranted");
+        let vault = base.join("vault");
+        let elsewhere = base.join("elsewhere");
+        fs::create_dir_all(&vault).unwrap();
+        fs::create_dir_all(&elsewhere).unwrap();
+        fs::write(base.join("secret.txt"), "x").unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+
+        for ungranted in [
+            elsewhere.clone(),
+            base.join("missing"),
+            base.join("secret.txt"),
+            vault.join("..").join("missing"),
+            vault.join("..").join("secret.txt"),
+        ] {
+            let named = ungranted.to_string_lossy();
+            assert_eq!(
+                canonical_root(&named).unwrap_err(),
+                "vault-root-not-granted",
+                "{named}"
+            );
+            assert_eq!(
+                canonical_source_root(&named).unwrap_err(),
+                "source-root-not-granted",
+                "{named}"
+            );
+        }
+    }
+
+    /// A granted folder keeps its answers, also when it was deleted after the grant or a place
+    /// in it is not a folder: the person chose it, so its state is no news.
+    #[test]
+    fn a_granted_folder_keeps_its_own_answers() {
+        let base = crate::test_folder::TestFolder::plain("scope-granted");
+        let vault = base.join("vault");
+        fs::create_dir_all(&vault).unwrap();
+        fs::write(vault.join("note.md"), "x").unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+
+        assert_eq!(
+            canonical_root(&vault.to_string_lossy()).unwrap(),
+            crate::verbatim::canonicalize(&vault).unwrap()
+        );
+        assert_eq!(
+            canonical_root(&vault.join("note.md").to_string_lossy()).unwrap_err(),
+            "vault root must be a directory"
+        );
+
+        fs::remove_dir_all(&vault).unwrap();
+        let gone = crate::verbatim::canonicalize(&vault)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(canonical_root(&vault.to_string_lossy()).unwrap_err(), gone);
+        assert_eq!(
+            canonical_source_root(&vault.to_string_lossy()).unwrap_err(),
+            gone
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_granted_folder_named_through_a_link_opens_at_its_real_path() {
+        let base = crate::test_folder::TestFolder::plain("scope-link");
+        let vault = base.join("vault");
+        fs::create_dir_all(&vault).unwrap();
+        std::os::unix::fs::symlink(&vault, base.join("link")).unwrap();
+        let _scope = grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+
+        assert_eq!(
+            canonical_root(&base.join("link").to_string_lossy()).unwrap(),
+            vault
         );
     }
 
