@@ -24,6 +24,7 @@ mod producer;
 mod projects;
 mod rows;
 mod rows_cache;
+mod search_facts;
 mod sent;
 mod splices;
 mod tree;

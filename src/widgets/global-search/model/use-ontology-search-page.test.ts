@@ -62,6 +62,7 @@ function reply(request: SearchRequest, position: number): SearchReply {
     rows: [{ node: position, score: 6, matched: { field: "name", text: nodes[position]?.title ?? "" } }],
     total: 1,
     totalByKind: { capability: 1 },
+    conceptCount: nodes.length,
   };
 }
 

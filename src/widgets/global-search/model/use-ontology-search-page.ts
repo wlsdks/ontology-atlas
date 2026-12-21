@@ -2,7 +2,19 @@ import { useCallback, useMemo } from "react";
 import { isGraphDrawnKind, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
 import type { OpenVaultRevision, OpenVaultRevisionState } from "@/features/vault-ontology";
-import { NODE_KINDS, type NodeKind, type RankProjectsReply, type SearchReply } from "@/shared/lib/open-vault/open-vault-protocol";
+import {
+  NODE_KINDS,
+  type FilterKeyName,
+  type GitLook,
+  type NodeKind,
+  type OfferedRow,
+  type RankProjectsReply,
+  type SearchFilters,
+  type SearchReply,
+  type SetAsideRow,
+  type ShownName,
+  type ValueCountRow,
+} from "@/shared/lib/open-vault/open-vault-protocol";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
@@ -22,6 +34,30 @@ export interface PaletteAnswer {
   projects: ProjectSearchPage;
   /** The code the projects' half failed with, whose rows are then missing; `null` when it answered. */
   projectsFailure: string | null;
+  /** What the map's filters added to the reply; absent off the map. */
+  narrowed?: NarrowedParts;
+}
+
+/** The map's filters as Rust answered them: the head's total, the opened pill's counts, the offered row. */
+export interface NarrowedParts {
+  /** Every concept of the revision: the head's "{shown} of {total}". */
+  conceptCount: number;
+  /** The pill whose values `counts` counts. */
+  countKey: FilterKeyName | null;
+  counts: readonly ValueCountRow[] | null;
+  offered: OfferedRow | null;
+  setAside: readonly SetAsideRow[];
+}
+
+/** The map palette's additions to a search; Rust decides each (`open_vault_search`). */
+export interface PaletteNarrowing {
+  filters: SearchFilters;
+  count: FilterKeyName | null;
+  /** Shown names for the offered row; sent only with typed words. */
+  offer: readonly ShownName[] | null;
+  git: GitLook;
+  /** Raised when Git finishes its read, so Changed and Code changed are asked again. */
+  gitRead: boolean;
 }
 
 interface PaletteSearchInput {
@@ -39,6 +75,8 @@ interface PaletteSearchInput {
   revisionState: OpenVaultRevisionState;
   /** With no concept to search, nothing is asked. */
   hasConcepts: boolean;
+  /** The map's filters; absent, the request is today's. */
+  narrowing?: PaletteNarrowing | null;
 }
 
 function conceptPageOf(reply: SearchReply, nodes: readonly KnowledgeGraphNode[]): OntologySearchPage {
@@ -105,13 +143,24 @@ async function projectsHalfOf(
   }
 }
 
+function narrowedOf(reply: SearchReply, narrowing: PaletteNarrowing): NarrowedParts {
+  return {
+    conceptCount: reply.conceptCount,
+    countKey: narrowing.count,
+    counts: reply.counts ?? null,
+    offered: reply.offered ?? null,
+    setAside: reply.setAside ?? [],
+  };
+}
+
 async function askConcepts(
   revision: OpenVaultRevision,
   query: string,
   kinds: ReadonlySet<string>,
   projectIds: ReadonlySet<string>,
   limit: number,
-): Promise<OntologySearchPage> {
+  narrowing: PaletteNarrowing | null,
+): Promise<{ page: OntologySearchPage; narrowed?: NarrowedParts }> {
   const reply = await askOnSnapshot(revision, async (identity) => {
     const request = nextRequestNumber("search");
     const answered = await searchOpenVault({
@@ -120,16 +169,31 @@ async function askConcepts(
       kinds: kinds.size > 0 ? ([...kinds] as NodeKind[]) : [...DRAWN_KINDS],
       projectIds: [...projectIds],
       limit,
+      ...(narrowing
+        ? {
+            filters: narrowing.filters,
+            ...(narrowing.count ? { count: narrowing.count } : {}),
+            ...(narrowing.offer && query.trim() !== "" ? { offer: [...narrowing.offer] } : {}),
+            git: narrowing.git,
+          }
+        : {}),
     });
     if (!replyIsCurrent(identity, request, answered.stamp)) throw codedFailure("cancelled");
     return answered;
   });
-  return conceptPageOf(reply, revision.nodes);
+  const page = conceptPageOf(reply, revision.nodes);
+  return narrowing ? { page, narrowed: narrowedOf(reply, narrowing) } : { page };
+}
+
+/** The filters as the held answer compares them; `""` for none, so a plain input keys as today. */
+export function narrowingKeyOf(narrowing: PaletteNarrowing | null | undefined): string {
+  if (!narrowing) return "";
+  return JSON.stringify([narrowing.filters, narrowing.count, narrowing.offer !== null, narrowing.git.look, narrowing.gitRead]);
 }
 
 /** One input as the held answer compares it: the field and both chip rows. */
-export function inputKeyOf(query: string, kinds: ReadonlySet<string>, projectIds: ReadonlySet<string>): string {
-  return JSON.stringify([query, [...kinds].sort(), [...projectIds].sort()]);
+export function inputKeyOf(query: string, kinds: ReadonlySet<string>, projectIds: ReadonlySet<string>, narrowing = ""): string {
+  return JSON.stringify(narrowing === "" ? [query, [...kinds].sort(), [...projectIds].sort()] : [query, [...kinds].sort(), [...projectIds].sort(), narrowing]);
 }
 
 /** The input of an empty field with no chip pressed: the palette's recent rows. */
@@ -157,21 +221,24 @@ export function useOntologySearchPage({
   folderScope,
   revisionState,
   hasConcepts,
+  narrowing = null,
 }: PaletteSearchInput): HeldAnswerState<PaletteAnswer> {
   const revision = revisionState.status === "acknowledged" ? revisionState.revision : null;
-  const input = open && hasConcepts ? inputKeyOf(query, kinds, projectIds) : null;
+  const narrowingKey = narrowingKeyOf(narrowing);
+  const input = open && hasConcepts ? inputKeyOf(query, kinds, projectIds, narrowingKey) : null;
   const ask = useMemo(
     () =>
       revision === null
         ? null
         : async (): Promise<PaletteAnswer> => {
             const [concepts, projectsHalf] = await Promise.all([
-              askConcepts(revision, query, kinds, projectIds, limit),
+              askConcepts(revision, query, kinds, projectIds, limit, narrowing),
               projectsHalfOf(revision, query, projects, limit),
             ]);
-            return { query, concepts, ...projectsHalf };
+            return { query, concepts: concepts.page, ...projectsHalf, ...(concepts.narrowed ? { narrowed: concepts.narrowed } : {}) };
           },
-    [revision, query, kinds, projectIds, projects, limit],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the narrowing is asked by its key, not its identity.
+    [revision, query, kinds, projectIds, projects, limit, narrowingKey],
   );
   const resendSnapshot = revisionState.status === "refused" ? revisionState.resendSnapshot : undefined;
   const beforeAskAgain = useCallback(() => resendSnapshot?.(), [resendSnapshot]);

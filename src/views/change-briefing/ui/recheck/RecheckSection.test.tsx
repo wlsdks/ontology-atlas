@@ -50,7 +50,7 @@ describe('Recheck', () => {
     const groups = screen.getAllByTestId('recheck-group');
     expect(groups.map((group) => within(group).getByTestId('recheck-group-title').textContent)).toEqual(['Needs a decision · 1', 'Changed after review · 1']);
     expect(within(groups[0]).getByTestId('recheck-row')).toHaveTextContent('How long do records stay?');
-    expect(within(groups[1]).getByTestId('recheck-row')).toHaveTextContent('dana confirmed it, and it changed afterwards');
+    expect(within(groups[1]).getByTestId('recheck-row')).toHaveTextContent('dana checked it, and it changed afterwards');
     const pane = screen.getByTestId('recheck-pane');
     expect(within(pane).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
     expect(within(pane).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');

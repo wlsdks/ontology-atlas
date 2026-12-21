@@ -6,7 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useReducedMotion } from "framer-motion";
-import { Search } from "lucide-react";
+import { Check, ListFilter, Search } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import { isGraphDrawnKind, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
@@ -14,12 +14,25 @@ import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { buildProjectChips } from "../lib/project-chips";
 import { projectDisplayName, type Project } from "@/entities/project";
 import { cn } from "@/shared/lib/cn";
-import type { NodeKind } from "@/shared/lib/open-vault/open-vault-protocol";
-import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
+import type { FilterChoice, FilterKeyName, GitUnknownName, NodeKind, ShownName, ValueCountRow } from "@/shared/lib/open-vault/open-vault-protocol";
+import {
+  CHANGED_DAYS,
+  CREATED_BY_VALUE_KEYS,
+  DIRECTION_VALUE_KEYS,
+  FILTER_KEYS,
+  REVIEW_VALUE_KEYS,
+  choiceKey,
+  searchFiltersOf,
+  toggledChoice,
+  valuesOf,
+} from "../lib/search-filters";
+import { SearchFilterRow } from "./SearchFilterRow";
+import { Button, CloseButton, controlClass, HighlightedText } from "@/shared/ui";
 import { unsearchedText } from "@/shared/lib/vault-folder/vault-index/text-search";
 import { isPathLikeTitle, type OntologySearchPage } from "../lib/search-rows";
 import { useConceptsByText } from "../model/use-concepts-by-text";
-import { RECENT_INPUT, inputKeyOf, queryOfInput, useOntologySearchPage, type PaletteAnswer } from "../model/use-ontology-search-page";
+import { RECENT_INPUT, inputKeyOf, narrowingKeyOf, queryOfInput, useOntologySearchPage, type PaletteAnswer, type PaletteNarrowing } from "../model/use-ontology-search-page";
+import { useCountWithout } from "../model/use-count-without";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
@@ -81,7 +94,43 @@ export interface GlobalSearchProps {
   folderScope?: string;
   /** The open folder's path, whose index finds a concept by the words in its document; app only. */
   textSearchRoot?: string | null;
+  /** The concept selected on the map, which Relations reads; map only. */
+  selectedConceptId?: string | null;
+  /** Which Git read Changed and Code changed are counted from; map only. */
+  gitLook?: number;
+  /** Raised once Git has answered the map, so the counts waiting on it are asked again. */
+  gitRead?: boolean;
+  /** Opens Review, where what the filters list is confirmed. */
+  onOpenReview?: () => void;
 }
+
+/** A concept row's box, which a filter value and the offered row share so the list keeps one row shape. */
+const ROW_CLASS =
+  "flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]";
+
+const GROUP_HEADING_CLASS =
+  "px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]";
+
+/** Stands for the shown count in the head's sentence, so the count can take its own ink in any word order. */
+const SHOWN_MARK = "\u0000";
+
+function shownOfTotal(sentence: string, shown: number) {
+  const [before, after] = sentence.split(SHOWN_MARK);
+  return (
+    <>
+      {before}
+      <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{shown}</span>
+      {after}
+    </>
+  );
+}
+
+/** Why a value has no count, in the person's words. */
+const UNKNOWN_KEYS = {
+  reading: "reading",
+  "no-history": "changedNoHistory",
+  "not-compared": "codeNotCompared",
+} as const satisfies Record<GitUnknownName, string>;
 
 /**
  * Search palette for concepts and projects over one loaded scope, named in the footer. Rust ranks
@@ -101,7 +150,12 @@ export function GlobalSearch({
   revisionState = NO_RUNTIME,
   folderScope = "",
   textSearchRoot = null,
+  selectedConceptId = null,
+  gitLook = 0,
+  gitRead = false,
+  onOpenReview,
 }: GlobalSearchProps) {
+  const tf = useTranslations("searchWidgets.globalSearch.filters");
   const t = useTranslations("searchWidgets.globalSearch");
   const tReach = useTranslations("searchWidgets.reach");
   /*
@@ -134,6 +188,13 @@ export function GlobalSearch({
     () => new Set(),
   );
 
+  /** The map's applied filter values, in the order they were applied. */
+  const [applied, setApplied] = useState<readonly FilterChoice[]>([]);
+  const [openKey, setOpenKey] = useState<FilterKeyName | null>(null);
+  const [focusKey, setFocusKey] = useState<FilterKeyName | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const pillRefs = useRef(new Map<FilterKeyName, HTMLButtonElement>());
+
   const toggleKind = useCallback((kind: FilterKind) => {
     setSelectedKinds((previous) => toggledSet(previous, kind));
   }, []);
@@ -151,6 +212,68 @@ export function GlobalSearch({
   // nodes are subtracted.
   const projectNodeCount = useMemo(() => drawnNodes.filter((node) => node.kind === "project").length, [drawnNodes]);
   const totalCorpus = ontologySize + Math.max(0, projectSize - projectNodeCount);
+  const locale = useLocale();
+  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes, locale), [locale, projects, nodes]);
+  const filtering = onMap && totalCorpus > 0;
+  const selectedConcept = useMemo(
+    () => (selectedConceptId === null ? null : drawnNodes.find((node) => node.id === selectedConceptId) ?? null),
+    [drawnNodes, selectedConceptId],
+  );
+  const filterKeys = useMemo(
+    () => FILTER_KEYS.filter((key) => key !== "project" || projectChipSource.length >= 2),
+    [projectChipSource.length],
+  );
+  const valueName = useCallback(
+    (choice: FilterChoice): string => {
+      switch (choice.key) {
+        case "project":
+          return projectChipSource.find((chip) => chip.slug === choice.value)?.label ?? choice.value;
+        case "domain": {
+          const node = drawnNodes.find((held) => held.id === choice.value);
+          return node ? (node.displayLocales?.[locale]?.trim() || node.display || node.title) : choice.value;
+        }
+        case "kind":
+          return kindLabel(choice.value);
+        case "review":
+          return tf(REVIEW_VALUE_KEYS[choice.value]);
+        case "createdBy":
+          return tf(CREATED_BY_VALUE_KEYS[choice.value]);
+        case "changed":
+          return tf("changedDays", { days: choice.value });
+        case "relation":
+          return tf(DIRECTION_VALUE_KEYS[choice.value]);
+      }
+    },
+    [projectChipSource, drawnNodes, locale, kindLabel, tf],
+  );
+  const labelOf = useCallback(
+    (key: FilterKeyName): string =>
+      key === "project" ? t("project") : key === "kind" ? t("kindLabel") : tf(key === "relation" ? "relations" : key),
+    [t, tf],
+  );
+  // The names typed words are compared with, in this language; Rust prepares them once per list.
+  const offer = useMemo((): readonly ShownName[] => {
+    const named = (value: FilterChoice): ShownName => ({ value, name: valueName(value) });
+    return [
+      ...FILTER_KINDS.map((kind) => named({ key: "kind", value: kind })),
+      ...(Object.keys(REVIEW_VALUE_KEYS) as (keyof typeof REVIEW_VALUE_KEYS)[]).map((value) => named({ key: "review", value })),
+      ...(Object.keys(CREATED_BY_VALUE_KEYS) as (keyof typeof CREATED_BY_VALUE_KEYS)[]).map((value) => named({ key: "createdBy", value })),
+      ...CHANGED_DAYS.map((days) => named({ key: "changed", value: days })),
+    ];
+  }, [valueName]);
+  const narrowing = useMemo(
+    (): PaletteNarrowing | null =>
+      filtering
+        ? {
+            filters: searchFiltersOf(applied, selectedConcept?.id ?? null, openKey === "relation"),
+            count: openKey === "relation" && selectedConcept === null ? null : openKey,
+            offer,
+            git: { look: gitLook, nowMs },
+            gitRead,
+          }
+        : null,
+    [filtering, applied, selectedConcept, openKey, offer, gitLook, nowMs, gitRead],
+  );
   const search = useOntologySearchPage({
     open,
     query,
@@ -161,16 +284,19 @@ export function GlobalSearch({
     folderScope,
     revisionState,
     hasConcepts: totalCorpus > 0,
+    narrowing,
   });
   const failure = search.held?.status === "failed" ? search.held : null;
   // The last answer for an empty field draws on the first frame of the next opening.
   const [recent, setRecent] = useState<{ folderScope: string; answer: PaletteAnswer } | null>(null);
-  const heldRecent = search.held?.status === "answered" && search.held.input === RECENT_INPUT ? search.held.value : null;
+  // On the map an empty field's input carries the filters' key too; with none active it is still the recent rows.
+  const recentInput = filtering ? (applied.length === 0 && openKey === null ? inputKeyOf("", new Set(), new Set(), narrowingKeyOf(narrowing)) : null) : RECENT_INPUT;
+  const heldRecent = search.held?.status === "answered" && search.held.input === recentInput ? search.held.value : null;
   if (heldRecent && recent?.answer !== heldRecent) setRecent({ folderScope, answer: heldRecent });
   const answer: PaletteAnswer | null =
     search.held?.status === "answered"
       ? search.held.value
-      : search.held === null && recent?.folderScope === folderScope && query === "" && selectedKinds.size === 0 && selectedProjectIds.size === 0
+      : search.held === null && recent?.folderScope === folderScope && query === "" && selectedKinds.size === 0 && selectedProjectIds.size === 0 && applied.length === 0
         ? recent.answer
         : null;
   const answeredQuery = answer?.query ?? (search.held ? queryOfInput(search.held.input) : "");
@@ -194,7 +320,8 @@ export function GlobalSearch({
     kinds: selectedKinds,
     projectIds: selectedProjectIds,
   });
-  const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
+  // The filters narrow concepts; a project card passes none of them, so it leaves the list while one is on.
+  const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject) && !(filtering && applied.length > 0);
   const listsNames = ontologyResults.length > 0 || listsProjects;
   // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
   // put back on every letter, the sentence blinks.
@@ -211,9 +338,29 @@ export function GlobalSearch({
       ? `project:${projectResults[0].project.slug}`
       : "";
   const firstRowValue = firstNameRow || (textResults[0] ? `ontology:${textResults[0].id}` : "");
+  const narrowed = filtering ? (answer?.narrowed ?? null) : null;
+  const filtersActive = filtering && applied.length > 0;
+  // An opened pill's values replace the results; they show once Rust has counted that pill.
+  const valueRows: readonly ValueCountRow[] | null =
+    openKey !== null && narrowed?.countKey === openKey ? (narrowed.counts ?? []) : null;
+  const relationNeedsSelection = openKey === "relation" && selectedConcept === null;
+  const offered = openKey === null ? (narrowed?.offered ?? null) : null;
+  const lastApplied = applied[applied.length - 1] ?? null;
+  const without = useCountWithout({
+    revisionState,
+    query: answeredQuery,
+    filters:
+      filtersActive && answer !== null && ontologyPage.total === 0 && lastApplied !== null
+        ? searchFiltersOf(applied.filter((choice) => choiceKey(choice) !== choiceKey(lastApplied)), selectedConcept?.id ?? null, false)
+        : null,
+    git: { look: gitLook, nowMs },
+  });
+  const connectTarget = useMemo(() => drawnNodes.find((node) => node.kind === "project") ?? null, [drawnNodes]);
+  const firstEnabledValue = valueRows?.find((row) => row.count !== undefined && row.count > 0);
   // A pick holds only on the list it was made on; each new answer starts on its own first row.
   const [pick, setPick] = useState<{ answer: PaletteAnswer | null; value: string } | null>(null);
-  const selectedRowValue = pick && pick.answer === answer ? pick.value : firstRowValue;
+  const defaultRowValue = openKey !== null ? (firstEnabledValue ? `filter:${choiceKey(firstEnabledValue.value)}` : "") : firstRowValue;
+  const selectedRowValue = pick && pick.answer === answer ? pick.value : defaultRowValue;
   // A row picked by arrow or pointer since the last keystroke opens on Enter even while behind.
   const [pickedByPerson, setPickedByPerson] = useState(false);
   // Enter pressed while behind, for the input it was pressed on: the answer's first row opens.
@@ -223,7 +370,6 @@ export function GlobalSearch({
   const waitShown = search.waitNamed || enterWaits;
 
   const isEmptyQuery = answeredQuery.trim() === "";
-  const locale = useLocale();
   const scopeName = useMemo(() => {
     if (projects?.length !== 1) return null;
     const project = projects[0];
@@ -237,7 +383,7 @@ export function GlobalSearch({
   // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
   const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length;
-  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0;
+  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || filtersActive;
   const unmatchedSentence =
     nextUnmatchedQuery === null
       ? null
@@ -248,7 +394,6 @@ export function GlobalSearch({
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
   // flow; a horizontal virtualizer renders only visible chips, most relevant first.
-  const projectChipSource = useMemo(() => buildProjectChips(projects, nodes, locale), [locale, projects, nodes]);
 
   // Chip widths vary with Korean labels: estimateSize is an average, measureElement corrects it,
   // overscan 4 avoids stutter.
@@ -287,6 +432,8 @@ export function GlobalSearch({
     setQuery("");
     setSelectedKinds(new Set());
     setSelectedProjectIds(new Set());
+    setApplied([]);
+    setOpenKey(null);
     setEnterFor(null);
     setPickedByPerson(false);
   };
@@ -296,11 +443,51 @@ export function GlobalSearch({
   if (enterScope !== folderScope) {
     setEnterScope(folderScope);
     setEnterFor(null);
+    // Changing folders clears the filters.
+    setApplied([]);
+    setOpenKey(null);
   }
+
+  // A value the folder no longer has (a deleted domain, the selected concept gone) goes back to idle.
+  const missing = narrowed?.setAside.filter((row) => row.reason === "missing") ?? [];
+  const missingKeys = new Set(missing.map((row) => choiceKey(row.value)));
+  const appliedHeld = missingKeys.size > 0 ? applied.filter((choice) => !missingKeys.has(choiceKey(choice))) : applied;
+  if (appliedHeld.length !== applied.length) setApplied(appliedHeld);
 
   const changeQuery = (next: string) => {
     setQuery(next);
     setPickedByPerson(false);
+    setOpenKey(null);
+  };
+
+  const focusField = () => inputRef.current?.focus({ preventScroll: true });
+  const pillKey = focusKey !== null && filterKeys.includes(focusKey) ? focusKey : (filterKeys[0] ?? "domain");
+  const openPill = (key: FilterKeyName) => {
+    setFocusKey(key);
+    setPick(null);
+    setOpenKey((current) => (current === key ? null : key));
+    focusField();
+  };
+  const removePill = (key: FilterKeyName) => {
+    setApplied((previous) => previous.filter((choice) => choice.key !== key));
+  };
+  const toggleValue = (choice: FilterChoice) => {
+    setApplied((previous) => toggledChoice(previous, choice));
+    setOpenKey(null);
+    setPick(null);
+    focusField();
+  };
+  const applyOffered = () => {
+    if (!offered) return;
+    setApplied((previous) => [...previous, ...offered.values.filter((value) => !valuesOf(previous, value.key).some((held) => choiceKey(held) === choiceKey(value)))]);
+    setQuery(offered.rest);
+    setPick(null);
+    setPickedByPerson(false);
+  };
+  const clearFilters = () => {
+    setApplied([]);
+    setOpenKey(null);
+    focusField();
   };
 
   /**
@@ -308,12 +495,34 @@ export function GlobalSearch({
    * to what was typed: at once when caught up, else when that answer arrives. A failure asks again.
    */
   const handleCommandKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (filtering && event.target === inputRef.current && !isImeComposing(event)) {
+      if (event.key === "Tab" && !event.shiftKey) {
+        event.preventDefault();
+        // Handled here: the dialog's focus trap would otherwise wrap a Tab from the last stop.
+        event.stopPropagation();
+        setFocusKey(pillKey);
+        pillRefs.current.get(pillKey)?.focus();
+        return;
+      }
+      if (event.key === "Backspace" && query === "" && applied.length > 0) {
+        event.preventDefault();
+        const last = applied[applied.length - 1];
+        if (last) removePill(last.key);
+        return;
+      }
+      if (event.key === " " && openKey !== null) {
+        event.preventDefault();
+        const row = valueRows?.find((held) => `filter:${choiceKey(held.value)}` === selectedRowValue);
+        if (row && row.count !== undefined && row.count > 0) toggleValue(row.value);
+        return;
+      }
+    }
     if (event.key !== "Enter") {
       setEnterFor(null);
       if (PICKING_KEYS.has(event.key)) setPickedByPerson(true);
       return;
     }
-    if (event.target !== inputRef.current || isImeComposing(event) || pickedByPerson) return;
+    if (event.target !== inputRef.current || isImeComposing(event) || pickedByPerson || openKey !== null) return;
     if (failure && !search.behind) {
       event.preventDefault();
       search.askAgain();
@@ -416,6 +625,17 @@ export function GlobalSearch({
     open,
     onEscape: () => {
       keyboardInteractionRef.current = true;
+      // The values close to the pill that opened them; a pill hands the key back to the field.
+      if (openKey !== null) {
+        const key = openKey;
+        setOpenKey(null);
+        pillRefs.current.get(key)?.focus();
+        return;
+      }
+      if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.filterPillOpen !== undefined) {
+        focusField();
+        return;
+      }
       closeAndClear();
     },
   });
@@ -463,6 +683,7 @@ export function GlobalSearch({
             previousFocusRef.current = document.activeElement as HTMLElement | null;
             selectedResultRef.current = false;
             keyboardInteractionRef.current = false;
+            setNowMs(Date.now());
             inputRef.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
@@ -528,6 +749,23 @@ export function GlobalSearch({
           <CloseButton label={t(placed("closeAriaLabel"))} onClick={closeAndClear} data-testid="global-search-close" />
         </div>
 
+        {filtering ? (
+          <SearchFilterRow
+            keys={filterKeys}
+            applied={applied}
+            openKey={openKey}
+            focusKey={pillKey}
+            labelOf={labelOf}
+            valueName={valueName}
+            relationHint={selectedConcept === null ? tf("relationsNone") : null}
+            relationConcept={selectedConcept ? (selectedConcept.displayLocales?.[locale]?.trim() || selectedConcept.display || selectedConcept.title) : null}
+            onOpen={openPill}
+            onRemove={removePill}
+            onFocusKey={setFocusKey}
+            onLeave={focusField}
+            pillRefs={pillRefs}
+          />
+        ) : (
         <div
           className="flex flex-col gap-1 border-b border-[color:var(--color-border-soft)] px-3 py-2"
           aria-label={t('filterAriaLabel')}
@@ -640,6 +878,7 @@ export function GlobalSearch({
             </div>
           ) : null}
         </div>
+        )}
 
         <Command.List
           data-testid="global-search-list"
@@ -648,9 +887,119 @@ export function GlobalSearch({
           onPointerMove={() => setPickedByPerson(true)}
           className="overflow-y-auto overscroll-y-contain px-2 py-2 max-h-[52vh] flex-none"
         >
+          {openKey !== null ? (
+            relationNeedsSelection ? (
+              <p data-testid="global-search-relations-select" className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
+                {tf("relationsSelectFirst")}
+              </p>
+            ) : valueRows !== null ? (
+              <Command.Group
+                data-testid="global-search-filter-values"
+                heading={<span className={GROUP_HEADING_CLASS}>{labelOf(openKey)}</span>}
+              >
+                {valueRows.flatMap((row) => {
+                  const name = valueName(row.value);
+                  const isApplied = applied.some((choice) => choiceKey(choice) === choiceKey(row.value));
+                  const reason = row.unknown ? tf(UNKNOWN_KEYS[row.unknown]) : null;
+                  const disabled = reason !== null || row.count === 0;
+                  const item = (
+                    <Command.Item
+                      key={choiceKey(row.value)}
+                      value={`filter:${choiceKey(row.value)}`}
+                      disabled={disabled}
+                      aria-label={`${name}, ${reason ?? row.count}`}
+                      aria-checked={isApplied}
+                      data-filter-value={choiceKey(row.value)}
+                      onSelect={() => toggleValue(row.value)}
+                      className={cn(ROW_CLASS, "data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-55")}
+                    >
+                      <span className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-primary)]">
+                        {isApplied ? <Check size={ICON_SIZE.md} aria-hidden /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[color:var(--color-text-primary)]">{name}</span>
+                      {reason !== null ? (
+                        <span className="shrink-0 text-body text-[color:var(--color-text-quaternary)]">{reason}</span>
+                      ) : (
+                        <span data-filter-count className="min-w-[4ch] shrink-0 text-right text-body tabular-nums text-[color:var(--color-text-tertiary)]">{row.count}</span>
+                      )}
+                    </Command.Item>
+                  );
+                  // An action never sits inside an option: Connect code folder is the next row.
+                  if (row.unknown !== "not-compared" || connectTarget === null) return [item];
+                  return [
+                    item,
+                    <Command.Item
+                      key="connect-code"
+                      value="filter-action:connect-code"
+                      data-filter-action="connect-code"
+                      onSelect={() => openConcept(connectTarget)}
+                      className={ROW_CLASS}
+                    >
+                      <span className="w-5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)] underline underline-offset-2">{tf("connectCode")}</span>
+                    </Command.Item>,
+                  ];
+                })}
+              </Command.Group>
+            ) : null
+          ) : (
+          <>
+          {offered ? (
+            <div className="mx-1 mb-1 border-b border-[color:var(--color-border-soft)] pb-1">
+              <Command.Item
+                value="filter-offered"
+                data-testid="global-search-offered"
+                aria-label={`${tf("offered", { filter: offered.values.map((value) => labelOf(value.key)).join(", "), value: offered.values.map(valueName).join(", ") })}, ${offered.count}`}
+                onSelect={applyOffered}
+                className={ROW_CLASS}
+              >
+                <span className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+                  <ListFilter size={ICON_SIZE.md} aria-hidden />
+                </span>
+                <span className="flex min-w-0 flex-1 items-center gap-3 truncate">
+                  {offered.values.map((value) => (
+                    <span key={choiceKey(value)} className="truncate">
+                      <span className="text-[color:var(--color-text-tertiary)]">{`${labelOf(value.key)}: `}</span>
+                      <span className="text-[color:var(--color-text-primary)]">
+                        <HighlightedText text={valueName(value)} query={answeredQuery} />
+                      </span>
+                    </span>
+                  ))}
+                </span>
+                <span data-filter-count className="min-w-[4ch] shrink-0 text-right text-body tabular-nums text-[color:var(--color-text-tertiary)]">{offered.count}</span>
+              </Command.Item>
+            </div>
+          ) : null}
+          {filtersActive && narrowed ? (
+            <div data-testid="global-search-filter-head" className="flex min-h-8 items-center gap-4 px-2 py-1 text-body">
+              <button type="button" onClick={clearFilters} className={controlClass({ shape: "link", size: "lg", className: "text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]" })}>
+                {t("clearFilter")}
+              </button>
+              <span className="ml-auto flex items-center gap-4">
+                {applied.some((choice) => choice.key === "review") && ontologyPage.total > 0 && onOpenReview ? (
+                  <button type="button" data-testid="global-search-open-review" onClick={() => { selectedResultRef.current = true; onOpenReview(); closeAndClear(); }} className={controlClass({ shape: "link", size: "lg", className: "text-[color:var(--color-text-secondary)] underline underline-offset-2" })}>
+                    {tf("openInReview")}
+                  </button>
+                ) : null}
+                <span data-testid="global-search-shown-of-total" className="tabular-nums text-[color:var(--color-text-secondary)]">
+                  {shownOfTotal(tf("shownOfTotal", { shown: SHOWN_MARK, total: narrowed.conceptCount }), ontologyPage.total)}
+                </span>
+              </span>
+            </div>
+          ) : null}
+          {filtersActive && narrowed && answer !== null && !search.behind && ontologyPage.total === 0 && textResults.length === 0 && lastApplied ? (
+            <div data-testid="global-search-filters-empty" className="flex flex-col items-center gap-3 px-3 py-6">
+              <p className="text-center text-body-lg text-[color:var(--color-text-tertiary)]">
+                {without === null ? "\u00a0" : tf("emptyFiltered", { value: valueName(lastApplied), count: without.count })}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => { setApplied((previous) => previous.filter((choice) => choiceKey(choice) !== choiceKey(lastApplied))); focusField(); }}>
+                {tf("removeValue", { value: valueName(lastApplied) })}
+              </Button>
+            </div>
+          ) : null}
           {failure ? (
             failureNote("global-search-failed", failure.code, t("searchFailed"))
-          ) : projectsFailure !== null ? null : (
+          ) : projectsFailure !== null || (filtersActive && ontologyPage.total === 0 && answer !== null) ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
               {totalCorpus === 0 ? (
                 t(placed("emptyNoCorpus"))
@@ -670,7 +1019,7 @@ export function GlobalSearch({
 
           {ontologyResults.length > 0 ? (
             <Command.Group
-              heading={
+              heading={filtersActive ? undefined :
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
                   {isEmptyQuery ? t('groupConceptRecent') : t('groupConceptMatch')} · {ontologyResults.length}
                   {ontologyPage.total - hiddenProjectRows > ontologyResults.length ? ` / ${ontologyPage.total - hiddenProjectRows}` : ""}
@@ -681,7 +1030,7 @@ export function GlobalSearch({
             </Command.Group>
           ) : null}
 
-          {projects && projectResults.length > 0 && onSelectProject ? (
+          {listsProjects ? (
             <Command.Group
               heading={
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
@@ -750,6 +1099,8 @@ export function GlobalSearch({
               {textResults.map((node) => conceptRow({ node }))}
             </Command.Group>
           ) : null}
+          </>
+          )}
         </Command.List>
 
         <div className="flex items-center justify-between gap-3 border-t border-[color:var(--color-divider)] bg-[color:var(--color-overlay-1)] px-4 py-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-quaternary)]">
@@ -776,6 +1127,7 @@ export function GlobalSearch({
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-3">
+            {filtering ? <span>{tf('shortcutFilters')}</span> : null}
             <span>{t('shortcutMove')}</span>
             <span>{t('shortcutSelect')}</span>
             <span>{t('shortcutClose')}</span>
@@ -792,6 +1144,8 @@ export function GlobalSearch({
                   ? ""
                   : projectsFailure !== null
                     ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
+                    : filtersActive && narrowed
+                    ? tf("shownOfTotal", { shown: ontologyPage.total, total: narrowed.conceptCount })
                     : listsNames || textResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })

@@ -455,6 +455,57 @@ fn write_logical(left: &Node, operator: &str, right: &Node, text: &mut String) {
     text.push(')');
 }
 
+/// The one rule every equality key of a filter compares by, in an agent's filter and in the
+/// palette's (`name_match::narrowing`): the written value and the asked one, ignoring case.
+pub fn value_equals(written: &str, asked: &str) -> bool {
+    written.to_lowercase() == asked.to_lowercase()
+}
+
+/// Whether a concept of kind `written` is of kind `asked`.
+pub fn kind_is(written: &str, asked: &str) -> bool {
+    value_equals(written, asked)
+}
+
+/// Who a `created_by` value says wrote a concept, as the palette's Created by filter groups it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CreatedBy {
+    /// `agent:<name>`.
+    Agent,
+    /// `human`.
+    Person,
+    /// Absent, empty, or any other value: nothing says who.
+    Unknown,
+}
+
+impl CreatedBy {
+    pub const ALL: [CreatedBy; 3] = [CreatedBy::Agent, CreatedBy::Person, CreatedBy::Unknown];
+
+    /// The class of a trimmed `created_by` value; the prefix and `human` compare as an agent's
+    /// `created_by=` filter does, ignoring case.
+    pub fn of(written: Option<&str>) -> Self {
+        let Some(written) = written.map(trim).filter(|written| !written.is_empty()) else {
+            return Self::Unknown;
+        };
+        let prefix = written.get(..AGENT_PREFIX.len());
+        if prefix.is_some_and(|prefix| value_equals(prefix, AGENT_PREFIX)) {
+            Self::Agent
+        } else if value_equals(written, HUMAN) {
+            Self::Person
+        } else {
+            Self::Unknown
+        }
+    }
+}
+
+const AGENT_PREFIX: &str = "agent:";
+const HUMAN: &str = "human";
+
+/// Whether a `created_by` value is the one an agent's filter names; [`CreatedBy::of`] groups the
+/// same values the same way.
+pub fn created_by_is(written: &str, asked: &str) -> bool {
+    value_equals(written, asked)
+}
+
 fn evaluate(node: &Node, document: &LoadedDocument) -> bool {
     match node {
         Node::And(left, right) => evaluate(left, document) && evaluate(right, document),
@@ -469,7 +520,11 @@ fn evaluate(node: &Node, document: &LoadedDocument) -> bool {
                     .map(Value::display_text)
                     .unwrap_or_default(),
             };
-            let same = actual.to_lowercase() == value.to_lowercase();
+            let same = match key.as_str() {
+                "kind" => kind_is(&actual, value),
+                "created_by" => created_by_is(&actual, value),
+                _ => value_equals(&actual, value),
+            };
             same == *equals
         }
         Node::Has(key) => {
@@ -546,6 +601,25 @@ mod tests {
             required("NOT kind!=domain OR kind=element", "kind"),
             ["domain", "element"]
         );
+    }
+
+    #[test]
+    fn created_by_groups_an_agent_a_person_and_everything_else() {
+        for (written, class) in [
+            (Some("agent:claude"), CreatedBy::Agent),
+            (Some(" Agent:codex "), CreatedBy::Agent),
+            (Some("human"), CreatedBy::Person),
+            (Some("HUMAN"), CreatedBy::Person),
+            (Some("dana"), CreatedBy::Unknown),
+            (Some("agent"), CreatedBy::Unknown),
+            (Some("  "), CreatedBy::Unknown),
+            (None, CreatedBy::Unknown),
+        ] {
+            assert_eq!(CreatedBy::of(written), class, "{written:?}");
+        }
+        // An agent's filter names one value; the class holds every value it would name an agent by.
+        assert!(created_by_is("agent:claude", "AGENT:Claude"));
+        assert!(kind_is("Capability", "capability"));
     }
 
     #[test]

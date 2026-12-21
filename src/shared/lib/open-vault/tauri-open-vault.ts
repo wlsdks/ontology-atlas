@@ -5,6 +5,7 @@ import { vaultIndexPreference } from '@/shared/lib/vault-folder/vault-index/taur
 
 import {
   type DeskProgress,
+  type FilteredSearchRequest,
   type FolderMessage,
   type NameFilterRequest,
   type OpenVaultIdentity,
@@ -16,7 +17,6 @@ import {
   type RankProjectsRequest,
   type RequestStamp,
   type SearchReply,
-  type SearchRequest,
   type SimilarTitleReply,
   type SimilarTitleRequest,
 } from './open-vault-protocol';
@@ -95,10 +95,12 @@ export async function checkOpenVault(openId: number): Promise<number> {
 }
 
 /**
- * One keystroke's name search on the revision `request.stamp` names. Rejects with an
- * `OpenVaultError` code; `cancelled` means a newer search of this window will answer instead.
+ * One keystroke's name search on the revision `request.stamp` names; on the map it may add filters,
+ * the filter whose values to count, the shown names an offered row is matched by and the Git look
+ * Changed and Code changed are read from, and Rust decides each. Rejects with an `OpenVaultError`
+ * code; `cancelled` means a newer search of this window will answer instead.
  */
-export function searchOpenVault(request: SearchRequest): Promise<SearchReply> {
+export function searchOpenVault(request: FilteredSearchRequest): Promise<SearchReply> {
   return invoke<SearchReply>('open_vault_search', { request });
 }
 

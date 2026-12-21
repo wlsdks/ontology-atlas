@@ -86,9 +86,127 @@ total: number,
 /**
  * `total` per node kind.
  */
-totalByKind: Partial<Record<NodeKind, number>>, };
+totalByKind: Partial<Record<NodeKind, number>>,
+/**
+ * Every concept of the revision, before any filter or query: the head reads "{total} of
+ * {conceptCount}".
+ */
+conceptCount: number,
+/**
+ * Per value of the counted filter, in its pill's order; present when a request names one.
+ */
+counts?: Array<ValueCountRow>,
+/**
+ * The one offered row; present when the typed words name a value.
+ */
+offered?: OfferedRow,
+/**
+ * Active values that narrowed nothing, and why.
+ */
+setAside?: Array<SetAsideRow>, };
 
 export const SEARCH_LIMIT_MAX = 200;
+
+/**
+ * A palette search on the map: today's [`SearchRequest`], and what it may add. Without any
+ * addition it is today's request and is answered as today.
+ */
+export type FilteredSearchRequest = { filters?: SearchFilters,
+/**
+ * The filter whose values to count: the pill that is open.
+ */
+count?: FilterKeyName,
+/**
+ * The shown names of the kinds and fixed values, when an offered row is wanted: the same list
+ * for a language, which Rust prepares once ([`offer_words`]).
+ */
+offer?: Array<ShownName>,
+/**
+ * Needed for Changed and Code changed; without it they read `reading`.
+ */
+git?: GitLook, stamp: RequestStamp, query: string, kinds: Array<NodeKind>, projectIds: Array<string>,
+/**
+ * At most [`SEARCH_LIMIT_MAX`].
+ */
+limit: number, };
+
+/**
+ * Every active filter. A filter with no value lets every concept through.
+ */
+export type SearchFilters = {
+/**
+ * Domain concepts' ids.
+ */
+domains?: Array<string>, kinds?: Array<NodeKind>, projects?: Array<string>, review?: Array<ReviewName>, createdBy?: Array<CreatedByName>,
+/**
+ * Changed within the last 1, 7 or 30 days.
+ */
+changedDays?: Array<1 | 7 | 30>, relation?: RelationChoice, };
+
+export type FilterKeyName = "project" | "domain" | "kind" | "review" | "createdBy" | "changed" | "relation";
+
+/**
+ * One value of one filter, as the page names it: a domain by its concept's id, a project by the
+ * id concepts name it by.
+ */
+export type FilterChoice = { "key": "project", "value": string } | { "key": "domain", "value": string } | { "key": "kind", "value": NodeKind } | { "key": "review", "value": ReviewName } | { "key": "createdBy", "value": CreatedByName } | { "key": "changed", "value": 1 | 7 | 30 } | { "key": "relation", "value": DirectionName };
+
+/**
+ * The Review filter's values; `code-changed` asks Git.
+ */
+export type ReviewName = "needs-decision" | "changed-after" | "checked" | "not-checked" | "code-changed";
+
+export type CreatedByName = "agent" | "person" | "unknown";
+
+export type DirectionName = "depends-on" | "used-by";
+
+/**
+ * The selected concept the Relations filter reads, and the directions chosen; none chosen
+ * narrows nothing yet, though its values are counted.
+ */
+export type RelationChoice = { concept: string, directions: Array<DirectionName>, };
+
+/**
+ * A name the page shows for a kind or a fixed value, in the person's language: what typed words
+ * are compared with for the offered row. Domains are named by their concepts and need none.
+ */
+export type ShownName = { value: FilterChoice, name: string, };
+
+/**
+ * Which Git read the Changed and Code changed values come from: the page's `look`
+ * (`git-look.ts`) and its clock, as `recentConceptsOfOpenVault` sends them.
+ */
+export type GitLook = { look: number,
+/**
+ * The reader's clock, in milliseconds since 1970.
+ */
+nowMs: number, };
+
+/**
+ * Why a Changed or Code changed value has no count.
+ */
+export type GitUnknownName = "reading" | "no-history" | "not-compared";
+
+/**
+ * One value of the counted filter: how many rows it would leave with every other filter and the
+ * query, or why Git cannot say. Never a count of 0 for an unknown.
+ */
+export type ValueCountRow = { value: FilterChoice, count?: number, unknown?: GitUnknownName, };
+
+/**
+ * The offered row: every value the typed words name, what it would leave, and the query that
+ * remains once those words are taken out.
+ */
+export type OfferedRow = { values: Array<FilterChoice>, count: number, rest: string, };
+
+/**
+ * Why an active value narrowed nothing.
+ */
+export type SetAsideReason = "missing" | "reading" | "no-history" | "not-compared";
+
+export type SetAsideRow = { value: FilterChoice, reason: SetAsideReason, };
+
+export const FILTER_VALUES_MAX = 256;
 
 /**
  * Which list a tree filter or a near-title check reads: the concepts of the snapshot or its

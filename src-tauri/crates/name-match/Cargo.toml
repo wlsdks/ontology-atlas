@@ -35,5 +35,11 @@ serde = { version = "1", features = ["derive"] }
 # `float_roundtrip` reads each recorded score back to the exact double TypeScript printed.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
+# Acceptance 2 of the search filters spec: a plain search on the map replies as fast as before.
+# Timed with `Instant` like `examples/keystroke_timing.rs`, so no bench framework is added.
+[[bench]]
+name = "plain_search"
+harness = false
+
 [lints]
 workspace = true

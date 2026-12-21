@@ -74,7 +74,7 @@ pub use lead_paragraph::{LeadParagraph, lead_paragraph};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{MatchFilter, MatchedNode, match_nodes_from_files};
-pub use query_filter::{FilterError, QueryFilter};
+pub use query_filter::{CreatedBy, FilterError, QueryFilter, created_by_is, kind_is, value_equals};
 pub use read_hints::{GrowthHint, Reference, slug_not_found_hint};
 pub use recorded_unknowns::{
     RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts,

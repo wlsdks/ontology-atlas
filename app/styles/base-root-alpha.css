@@ -274,7 +274,7 @@
       /* 2026-08-05: `rgba(94,106,210,0.10)` was identical to `--color-indigo-a10` —
          a spot where a token manually copied another token. Discovered while expanding the color gate to `.css`. */
       0 0 0 6px var(--color-indigo-a10);
-    --topology-search-sheet-floating-width: 36rem;
+    --topology-search-sheet-floating-width: 40rem;
     --topology-shortcut-sheet-floating-width: 45rem;
     /* Old --topology-search-sheet-radius (16) · --topology-shortcut-sheet-radius (22)
        deprecated on 2026-08-04 by `--radius-sheet` (18) inclusion — values doing the same thing (floating sheet radius) were split into two outside the ramp. Sheet radius is rounded-sheet. */

@@ -111,7 +111,7 @@
   "bearingBelongsTo": "属于",
   "bearingContains": "包含",
   "bearingDependsOn": "依赖",
-  "bearingUsedBy": "使用方",
+  "bearingUsedBy": "被依赖",
   "dockSendBranch": "推送到 origin",
   "dockDetached": "提交 {commit} 不在任何分支上，无法推送。请在终端用 git switch 切到分支后再推送。",
   "messageLabel": "提交标题",

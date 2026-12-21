@@ -63,6 +63,16 @@ impl<T> SharedReads<T> {
         }
     }
 
+    /// The window's read for `look` when one has finished; never starts one, and never takes the
+    /// place of the window's newest look.
+    pub(super) fn finished(&self, window: &str, look: Look) -> Option<Arc<T>> {
+        let windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+        windows
+            .iter()
+            .find(|(held, held_look, _)| held == window && *held_look == look)
+            .and_then(|(.., shared)| shared.get().cloned())
+    }
+
     /// The window's read for `look`, in place of the one it had for another.
     fn shared(&self, window: &str, look: Look) -> Shared<T> {
         let mut windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
@@ -98,6 +108,17 @@ mod tests {
         };
         let read = tauri::async_runtime::block_on(reads.read(window, look, reading));
         read.unwrap().map(|read| *read)
+    }
+
+    #[test]
+    fn a_finished_read_is_found_and_an_unread_look_is_not() {
+        let (reads, ran) = (SharedReads::default(), Cell::new(0));
+        assert!(reads.finished("main", FIRST).is_none());
+        assert_eq!(ask(&reads, "main", FIRST, &ran), Some(1));
+        assert_eq!(reads.finished("main", FIRST).map(|read| *read), Some(1));
+        assert!(reads.finished("main", Look { look: 1, ..FIRST }).is_none());
+        assert!(reads.finished("other", FIRST).is_none());
+        assert_eq!(ran.get(), 1);
     }
 
     #[test]

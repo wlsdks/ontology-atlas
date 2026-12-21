@@ -335,7 +335,7 @@
     "manyFound": "개념 {checked, number}개를 비교했고, 이번 점검에서 리뷰할 것 {listed, number}개를 찾았어요.",
     "nothingCompared": "비교할 수 있는 개념이 하나도 없어서 이번 점검은 반영되지 않았어요.",
     "outcomeStopped": "중지됨",
-    "outcomeNotCompared": "비교 안 함",
+    "outcomeNotCompared": "대조 안 함",
     "unread": "Atlas가 {file} 파일을 읽지 못해서 지도 점검 예약은 보이지 않고 실행되지 않아요. 다른 예약에는 영향이 없어요."
   },
   "organization": {
