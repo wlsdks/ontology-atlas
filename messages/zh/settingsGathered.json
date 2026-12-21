@@ -16,7 +16,7 @@
     "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
   },
   "workshop": {
-    "openLabel": "打开智能体页面",
+    "openLabel": "打开运行中页面",
     "openCaption": "可以在这里打开，或按 g w 打开。",
     "openKeywords": "智能体 打开 工作树 会话 房间 快捷键 workshop g w",
     "arrangeGroup": "排列",
@@ -25,7 +25,7 @@
     "arrangeFolder": "按文件夹",
     "arrangeSession": "按会话",
     "arrangeKeywords": "排列 文件夹 会话 房间 智能体 workshop",
-    "readsGroup": "智能体页面读取的内容",
+    "readsGroup": "运行中页面读取的内容",
     "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
       "label": "会话状态",

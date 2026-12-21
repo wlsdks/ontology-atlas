@@ -5,7 +5,7 @@ test('Map announces preparation before leaving the current pane and reveals a dr
   await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
   await page.evaluate(() => {
     const events: { type: string; pathname: string; inert: boolean; canvas: boolean }[] = [];
     (window as unknown as { mapWaitEvents: typeof events }).mapWaitEvents = events;
@@ -32,7 +32,7 @@ test('Map announces preparation before leaving the current pane and reveals a dr
   expect(events[1]).toMatchObject({ type: 'released', inert: false, canvas: true });
 
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
   await page.keyboard.press('g');
   await page.keyboard.press('m');
   await expect(page.getByTestId('map-navigation-wait')).toHaveCount(0);
@@ -43,7 +43,7 @@ test('the old pane leaves only under a full cover, and the rail marks the map at
   await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
   type Frame = { cover: number | null; arrived: boolean; railMap: string | null };
   const frames = page.evaluate(() => new Promise<Frame[]>((resolve) => {
     const out: Frame[] = [];
@@ -73,7 +73,7 @@ test('leaving during map preparation does not strand an overlay', async ({ page 
   await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
   // Dispatch the second real navigation in the same task, before the two-frame
   // preparation boundary. The queued map push must not run afterwards.
   await page.evaluate(() => {
@@ -90,7 +90,7 @@ test('reduced motion keeps the waiting scene readable and still', async ({ page 
   await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
   // Defer the queued destination work, not the CSS or the feedback commit.
   // This makes the pending state inspectable without adding a product delay.
   await page.evaluate(() => {
@@ -122,7 +122,7 @@ test('normal motion moves every painted orbit and the travel detector rejects a 
   await installDesktopRailRuntime(page, {}, AN_AGENT_INSTALLED, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Running', exact: true })).toBeVisible();
 
   await page.evaluate(() => {
     const diagnosticWindow = window as typeof window & {

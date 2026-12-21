@@ -12,7 +12,7 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "Review",
-  "workStatus": "Agents",
+  "workStatus": "Running",
   "hints": {
     "forYou": "What your agents left for you to decide",
     "map": "What the code does, drawn as connected concepts",
@@ -22,7 +22,7 @@
     "agents": "Coding agents that read and write this folder",
     "architecture": "What your agent reads, what stops it, and what checks it",
     "git": "Files not committed yet, and sending them",
-    "workStatus": "Which agent works where, what your computer is carrying, and Agent setup"
+    "workStatus": "Agents at work now, where each one works, and this computer's load"
   },
   "usage": {
     "agentFallback": "Your agent",

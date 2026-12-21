@@ -32,15 +32,14 @@ export const DESTINATION_IDS = [
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
-  // Agent setup: install and connect work with progress, kept out of the settings sheet. A codebase
-  // rail draws no tile for it: its Agents tile (`workStatus`) and board lead there; the wiki and
-  // organization rails keep the tile.
+  // Agent setup: install and connect work with progress, kept out of the settings sheet. Every rail
+  // but the example's draws its tile.
   'agents',
   'changes',
   // MCP lives on the Agents board: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
   'git',
-  // Agents on a codebase rail: which agent session works in which worktree; it reads a repository,
-  // not the open folder.
+  // The board of running sessions on a codebase rail: which agent session works in which worktree;
+  // it reads a repository, not the open folder.
   'workStatus',
 ] as const;
 
@@ -50,8 +49,8 @@ export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp' | 
 /**
  * The rail's order: an organization folder's own screens, then what an agent works from and what
  * reads a code folder (Map, Harness, Domains, Wiki), then after a gap the loop of one piece of work
- * in time order (Needs input, Agents, Review, Git: what waits on you, an agent works, you review,
- * you commit), then after another gap what is set up once (the wiki and organization rails' Agents,
+ * in time order (Needs input, the board, Review, Git: what waits on you, an agent works, you review,
+ * you commit), then after another gap what is set up once (Agents,
  * and Automations last so its tile coming and going moves no other). `RAIL_GROUP` names each group.
  * Every id in `DESTINATION_IDS`, once.
  */
@@ -106,11 +105,9 @@ export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
 
 /**
  * The tiles a codebase folder's rail and the folderless rail leave out. Automations keeps its
- * address, `G` key, Folder settings row and run doors, and on it no tile is active. Agent setup keeps
- * its address and `G A`; the Agents tile marks it and opens it while no agent is installed or a
- * finished install is unseen (`AppNavRail`), and the board's header leads to it.
+ * address, `G` key, Folder settings row and run doors, and on it no tile is active.
  */
-const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'agents']);
+const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations']);
 
 /** Of `OFF_CODEBASE_RAIL`, the tile that comes back while `busy` names it: a run going or a result unread. */
 const BUSY_RETURNS: ReadonlySet<DestinationId> = new Set(['automations']);

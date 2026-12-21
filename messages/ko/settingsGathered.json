@@ -16,7 +16,7 @@
     "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
   },
   "workshop": {
-    "openLabel": "에이전트 화면 열기",
+    "openLabel": "실행 중 화면 열기",
     "openCaption": "여기서 열거나 g w로 열어요.",
     "openKeywords": "에이전트 열기 워크트리 세션 방 단축키 workshop g w",
     "arrangeGroup": "늘어놓기",
@@ -25,7 +25,7 @@
     "arrangeFolder": "폴더별",
     "arrangeSession": "세션별",
     "arrangeKeywords": "보기 기준 정렬 폴더 세션 방 건물 에이전트 workshop",
-    "readsGroup": "에이전트 화면이 읽는 것",
+    "readsGroup": "실행 중 화면이 읽는 것",
     "readsCaption": "모두 이 컴퓨터 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
     "sessions": {
       "label": "세션 상태",

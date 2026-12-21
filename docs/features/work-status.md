@@ -10,10 +10,11 @@ routes: [/work-status]
 
 Work status answers "which agent is holding which worktree, and is that work
 merged yet?" for one Git repository, in the installed app.
-Since 2026-12-20 the page is **Agents** on a codebase folder's rail (`g w`), the
+Since 2026-12-21 the page is **Running** on a codebase folder's rail (`g w`), the
 route, the code and these documents keep the name Work status. It shows the
 worktrees an agent runs in now, with this computer's load; what waits for the
-person has its own tile, [Needs input](./for-you.md). Worktrees with no running agent fold
+person has its own tile, [Needs input](./for-you.md), and agent setup is the
+[Agents](./agents.md) tile. Worktrees with no running agent fold
 into one line, "Worktrees without an agent (N)", that unfolds them in place;
 Review and Git do not show a non-main worktree's work, so they stay reachable
 here. A worktree whose session ends leaves the page for the folded line.
@@ -317,10 +318,12 @@ While load is on, the first row of Workshop is this computer, under the header.
 It says a verdict beside the name: **Reading** until the first sample, then
 **Room to spare**, **Busy** (amber) or **Overloaded** (red), and **Not read**
 after a failed sample, which draws no figure. Overloaded comes from critical
-memory pressure, Busy from high pressure or the GPU at 90 % or more for six
-samples; once macOS's 1-minute load average is read, also from 2.5 times and
+memory pressure, Busy from high pressure, 90 % or more of the cores in use, or
+the GPU at 90 % or more for six samples; once macOS's 1-minute load average is read, also from 2.5 times and
 as much work as the cores can run. A line under the verdict names the cause.
-Each sample is judged alone for now.
+The first sample, and the first one with a cores figure, set the verdict at once;
+after that a change waits for six samples in a row, and cores step it down only
+under 80 %. While the cores are the cause, no fit is offered.
 **Worktrees at work** counts the worktrees keeping 0.1 core or more busy under
 an agent, as pips against about how many this computer keeps up with, once
 macOS's 5-minute load average is read. On the right, cores in use stand over

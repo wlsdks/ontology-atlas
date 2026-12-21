@@ -84,7 +84,11 @@ export const ComputerRow = memo(function ComputerRow({ status, sample, judgement
         </p>
         {judgement.cause ? (
           <p data-testid="workshop-computer-cause" className={CAUSE_CLASS}>
-            {judgement.cause === 'queue' ? t('computer.cause.queue', { times: decimal(times ?? 0) }) : t(`computer.cause.${judgement.cause}`)}
+            {judgement.cause === 'queue'
+              ? t('computer.cause.queue', { times: decimal(times ?? 0) })
+              : judgement.cause === 'cores'
+                ? t('computer.cause.cores', { used: decimal(figures?.coresUsed ?? 0), total: figures?.coreCount ?? 0 })
+                : t(`computer.cause.${judgement.cause}`)}
           </p>
         ) : null}
         {status === 'read' && judgement.hold !== null ? (
