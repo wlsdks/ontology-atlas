@@ -1492,10 +1492,12 @@ describe('rendered UI audit coverage', () => {
 });
 
 describe('screen count coverage', () => {
-  it('runs its test when the command or the test changes', () => {
+  it('runs its unit test and its browser probe when either changes', () => {
     for (const path of ['scripts/design/ui-count.mjs', 'scripts/design/ui-count.test.mjs']) {
       assert.ok(existsSync(path), path);
-      assert.ok(commandNames(suggestFocusedChecks([path])).includes('pnpm test:ui:audit'), path);
+      const commands = commandNames(suggestFocusedChecks([path]));
+      assert.ok(commands.includes('pnpm test:ui:audit'), path);
+      assert.ok(commands.includes('pnpm exec playwright test tests/e2e/design-audits/ui-count.spec.ts'), path);
     }
   });
 });
