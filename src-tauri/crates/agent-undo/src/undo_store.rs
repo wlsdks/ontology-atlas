@@ -453,6 +453,36 @@ impl UndoStore {
         written
     }
 
+    /// [`tracks`], and no folder on the way is one the last scan, or a scan of the open turn, could
+    /// not list whole: nothing below such a folder is recorded for the turn, so a write there could
+    /// not be undone and must ask first. A record that cannot be read answers no.
+    pub fn tracks(&self, relative: &str) -> bool {
+        if !tracks(&self.root, relative) {
+            return false;
+        }
+        let cell = self.state();
+        let mut state = cell.lock();
+        self.load_scan(&mut state);
+        let mut unseen = state
+            .scan
+            .as_ref()
+            .map(|scan| scan.unseen.clone())
+            .unwrap_or_default();
+        let turn = state.open.clone().or_else(|| state.unclosed.clone());
+        drop(state);
+        if let Some(turn) = turn {
+            match self.read_record(&turn.conversation_id) {
+                Ok(record) => unseen.extend(
+                    record
+                        .map(|record| record.not_seen_in(turn.turn))
+                        .unwrap_or_default(),
+                ),
+                Err(_) => return false,
+            }
+        }
+        !below_any(&relative.replace('\\', "/"), &unseen)
+    }
+
     /// What a person's write left in each of `known` (and `relative`, when the scan would copy
     /// it), read with no lock held. A file that cannot be read is left out.
     fn person_versions(

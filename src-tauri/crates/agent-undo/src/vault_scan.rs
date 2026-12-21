@@ -324,8 +324,9 @@ fn mode_of(_metadata: &fs::Metadata) -> Option<u32> {
 
 /// Whether a scan copies the file at `relative` (below the vault root, `/` or `\` separated),
 /// so an undo can put it back: the vault walk lists it as a note (or a Markdown raw source), or it
-/// is a binding file, and it is no larger than a note the walk reads. A write the store would not
-/// copy must ask, so this is the rule the no-card path asks before it applies.
+/// is a binding file, it is no larger than a note the walk reads, and every folder on the way that
+/// exists can be listed now. A write the store would not copy must ask, so this is the rule the
+/// no-card path asks before it applies; `UndoStore::tracks` adds what the open turn could not see.
 pub fn tracks(root: &Path, relative: &str) -> bool {
     if BINDING_FILES.contains(&relative) {
         return true;
@@ -338,6 +339,27 @@ pub fn tracks(root: &Path, relative: &str) -> bool {
     copied
         && fs::symlink_metadata(root.join(relative))
             .map_or(true, |metadata| metadata.len() <= VAULT_NOTE_MAX_BYTES)
+        && every_folder_on_the_way_lists(root, relative)
+}
+
+/// Whether each folder on the way to `relative` that exists can be listed now. A scan leaves what
+/// is below a folder it cannot list out of the turn, so a write there could not be undone. A
+/// folder not made yet is made by the write, as one the scan lists.
+fn every_folder_on_the_way_lists(root: &Path, relative: &str) -> bool {
+    let mut folders: Vec<&str> = relative.split(['/', '\\']).collect();
+    folders.pop();
+    let mut folder = root.to_path_buf();
+    for name in std::iter::once(None).chain(folders.into_iter().map(Some)) {
+        if let Some(name) = name {
+            folder.push(name);
+        }
+        match fs::read_dir(&folder) {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
+        }
+    }
+    true
 }
 
 /// What a scan copies: every Markdown file the vault walk lists, then the binding files that exist;

@@ -888,6 +888,50 @@ fn a_note_the_agent_wrote_below_a_folder_not_seen_is_never_half_undone() {
     );
 }
 
+/// A write below a folder undo cannot see would be in no group, so it is not one the no-card path
+/// may apply: below a folder that cannot be listed now, or one a scan of the open turn missed even
+/// once it reads again. A later turn that sees the folder tracks it again.
+#[cfg(unix)]
+#[test]
+fn a_write_below_a_folder_undo_cannot_see_is_not_tracked() {
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[("private/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let root = &fixture.vault;
+    let private = root.join("private");
+    let store = fixture.store();
+    set_mode(&private, 0o000);
+    let locked_now = (
+        tracks(root, "private/new.md"),
+        tracks(root, "private/deeper/new.md"),
+        tracks(root, "a.md"),
+    );
+    let begun = store.begin_turn("asks", false);
+    set_mode(&private, 0o755);
+    assert_eq!(locked_now, (false, false, true));
+    let turn = begun.unwrap().turn_id;
+
+    assert!(
+        tracks(root, "private/new.md"),
+        "the folder lists again; the turn did not see it"
+    );
+    assert!(!store.tracks("private/new.md"));
+    assert!(!store.tracks("private\\new.md"));
+    assert!(store.tracks("a.md"));
+    assert!(store.tracks("public/new.md"));
+    assert_eq!(store.close_group("asks", &turn, false).unwrap(), 0);
+    assert!(
+        !store.tracks("private/new.md"),
+        "a scan that reads it again does not make the turn see it"
+    );
+    store.end_turn("asks", &turn, false).unwrap();
+
+    let next = store.begin_turn("asks", false).unwrap().turn_id;
+    assert!(store.tracks("private/new.md"));
+    store.end_turn("asks", &next, false).unwrap();
+}
+
 /// Taking the folder off the list mid-turn lets the turn end; the store goes then.
 #[test]
 fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {
