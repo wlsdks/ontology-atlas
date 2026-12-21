@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
@@ -19,6 +19,8 @@ afterEach(() => {
   cleanup();
   toast.dismiss();
 });
+// Sonner removes a dismissed toast 200 ms later; that timer must fire while the file's DOM still exists.
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 250)));
 
 const DAY = 86_400_000;
 const NOW = 30 * DAY + 12 * 3_600_000;
