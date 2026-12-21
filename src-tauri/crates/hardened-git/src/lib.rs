@@ -43,7 +43,9 @@ pub use repo_path::RepoPath;
 pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
 };
-pub use runner::{GitInvocation, GitOutput, GitRunError, SpawnHook, hardened_command, run_git};
+pub use runner::{
+    GitInvocation, GitOutput, GitRunError, ResumeSuspended, hardened_command, run_git,
+};
 pub use touch_history::{Touch, TouchedCommit};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 

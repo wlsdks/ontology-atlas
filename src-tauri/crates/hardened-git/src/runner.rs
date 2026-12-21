@@ -18,26 +18,13 @@ const POLL_INTERVAL: Duration = Duration::from_millis(2);
 /// that writes is not git's answer: waiting for it would last as long as that process does.
 const STREAM_CLOSE_GRACE: Duration = Duration::from_secs(2);
 
-/// A call with `git` as soon as it is spawned ([`GitInvocation::on_spawn`]). An error kills `git`
-/// and ends the run with [`GitRunError::Spawn`].
+/// A call with `git` as soon as it is spawned ([`GitInvocation::on_spawn`]). On Windows `git`
+/// starts suspended, so the hook sees it before its first instruction and must let it run
+/// (`ResumeThread` on `ChildExt::main_thread_handle`): the app places it in a job first, which ends
+/// every program `git` starts. Elsewhere `git` is already running. An error kills `git` and ends
+/// the run with [`GitRunError::Spawn`].
 #[derive(Clone, Copy)]
-pub enum SpawnHook<'a> {
-    /// `git` is already running when the hook sees it.
-    Observe(&'a dyn Fn(&Child) -> std::io::Result<()>),
-    /// On Windows `git` starts suspended, so the hook sees it before its first instruction, and
-    /// the hook must let it run (`ResumeThread` on `ChildExt::main_thread_handle`): the app places
-    /// it in a job first, which ends every program `git` starts. Elsewhere `git` is already
-    /// running, as for [`SpawnHook::Observe`].
-    ResumeSuspended(&'a dyn Fn(&Child) -> std::io::Result<()>),
-}
-
-impl SpawnHook<'_> {
-    fn call(self, git: &Child) -> std::io::Result<()> {
-        match self {
-            Self::Observe(hook) | Self::ResumeSuspended(hook) => hook(git),
-        }
-    }
-}
+pub struct ResumeSuspended<'a>(pub &'a dyn Fn(&Child) -> std::io::Result<()>);
 
 /// What to run, and what to bound.
 pub struct GitInvocation<'a> {
@@ -63,8 +50,8 @@ pub struct GitInvocation<'a> {
     /// stop is ended by calling this with that group's id, so every hook, `ssh` or helper it
     /// started ends with it. `None` keeps `git` in the caller's group and kills `git` alone.
     pub kill_group: Option<&'a dyn Fn(u32)>,
-    /// Called with `git` as soon as it is spawned ([`SpawnHook`]).
-    pub on_spawn: Option<SpawnHook<'a>>,
+    /// Called with `git` as soon as it is spawned ([`ResumeSuspended`]).
+    pub on_spawn: Option<ResumeSuspended<'a>>,
     /// The environment to start from. `None` is this process's own; callers that must not
     /// depend on it (tests, a spawned child's chosen environment) pass theirs.
     pub environment: Option<Vec<(OsString, OsString)>>,
@@ -212,7 +199,7 @@ impl StreamReader {
 fn prepare_tree(
     command: &mut Command,
     kill_group: Option<&dyn Fn(u32)>,
-    on_spawn: Option<SpawnHook<'_>>,
+    on_spawn: Option<ResumeSuspended<'_>>,
 ) {
     #[cfg(unix)]
     if kill_group.is_some() {
@@ -220,7 +207,7 @@ fn prepare_tree(
         command.process_group(0);
     }
     #[cfg(windows)]
-    if matches!(on_spawn, Some(SpawnHook::ResumeSuspended(_))) {
+    if on_spawn.is_some() {
         use std::os::windows::process::CommandExt;
         command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
     }
@@ -280,7 +267,10 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         .stderr(Stdio::piped());
     prepare_tree(&mut command, invocation.kill_group, invocation.on_spawn);
     let mut child = command.spawn().map_err(GitRunError::Spawn)?;
-    if let Some(Err(error)) = invocation.on_spawn.map(|on_spawn| on_spawn.call(&child)) {
+    if let Some(Err(error)) = invocation
+        .on_spawn
+        .map(|ResumeSuspended(hook)| hook(&child))
+    {
         let _ = child.kill();
         let _ = child.wait();
         return Err(GitRunError::Spawn(error));
@@ -358,7 +348,7 @@ mod tests {
             Err(std::io::Error::other("no job"))
         };
         let mut invocation = GitInvocation::new(&cwd, &args);
-        invocation.on_spawn = Some(SpawnHook::ResumeSuspended(&refuse));
+        invocation.on_spawn = Some(ResumeSuspended(&refuse));
 
         let ended = run_git(invocation);
 
