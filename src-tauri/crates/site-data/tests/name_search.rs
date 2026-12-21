@@ -173,7 +173,8 @@ fn search_reply(fixture: &Value, page: &Value, number: usize) -> Value {
         let count = by_kind.get(kind).and_then(Value::as_u64).unwrap_or(0);
         by_kind.insert(kind.into(), json!(count + total[1].as_u64().unwrap()));
     }
-    json!({ "stamp": stamp(number), "rows": rows, "total": page["total"], "totalByKind": by_kind })
+    let concepts = list(&fixture["concepts"]).len();
+    json!({ "stamp": stamp(number), "conceptCount": concepts, "rows": rows, "total": page["total"], "totalByKind": by_kind })
 }
 
 /// The reply bytes of a filter keeping the entries at `positions`.
