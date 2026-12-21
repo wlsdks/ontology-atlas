@@ -13,10 +13,10 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
-use crate::git::refusal_status;
+use crate::git::{LocalReadFailure, refusal_status};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
-use super::git_read::{GitFailure, git_read, read_admin_file, read_first_line};
+use super::git_read::{git_read, read_admin_file, read_first_line};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 const AUTHOR_MAX_CHARS: usize = 200;
@@ -171,11 +171,13 @@ pub(crate) fn standing_of(
     }
 }
 
-fn failure_status(failure: GitFailure, folder: &Path) -> &'static str {
+fn failure_status(failure: LocalReadFailure, folder: &Path) -> &'static str {
     match failure {
-        GitFailure::Missing => "git-missing",
-        GitFailure::Unstartable | GitFailure::TooLarge | GitFailure::TimedOut => "unreadable",
-        GitFailure::Refused => refusal_status(folder.ancestors()),
+        LocalReadFailure::Missing => "git-missing",
+        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge | LocalReadFailure::TimedOut => {
+            "unreadable"
+        }
+        LocalReadFailure::Refused => refusal_status(folder.ancestors()),
     }
 }
 

@@ -290,21 +290,6 @@ fn a_read_that_panics_frees_the_next_read() {
     assert_eq!(exclusively(|| 2), Some(2), "the place is free again");
 }
 
-/// A `git` that runs a minute on `log` and is the real one for every other verb, so Atlas's own
-/// config pre-reads before the read still answer.
-#[cfg(unix)]
-fn git_that_never_finishes_a_log(folder: &Path) {
-    let real_path = std::env::var("PATH").expect("a search path");
-    crate::test_program::write_stand_in(
-        &folder.join("git"),
-        &format!(
-            "for argument in \"$@\"; do [ \"$argument\" = log ] && exec sleep 60; done\n\
-             PATH='{}' exec git \"$@\"",
-            real_path.replace('\'', "'\\''")
-        ),
-    );
-}
-
 #[cfg(unix)]
 #[test]
 fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_still_answers() {
@@ -335,7 +320,7 @@ fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_stil
     commit(&dir.join("feat"), "one.md", "feat: one");
     let stand_ins = dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
-    git_that_never_finishes_a_log(&stand_ins);
+    crate::git::stand_in::git_that_never_finishes(&stand_ins, "log");
 
     let deadline = Duration::from_secs(1);
     let (answers, answered) = std::sync::mpsc::channel();
@@ -361,7 +346,8 @@ fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_stil
 
 #[test]
 fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
-    use super::super::git_read::{GitFailure, git_read};
+    use super::super::git_read::git_read;
+    use crate::git::LocalReadFailure;
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
@@ -369,6 +355,64 @@ fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
     let _installed = crate::git::stand_in::install(&dir, std::time::Duration::ZERO);
     assert_eq!(
         git_read(&dir, &["rev-parse", "--git-dir"]),
-        Err(GitFailure::TimedOut)
+        Err(LocalReadFailure::TimedOut)
     );
+}
+
+/// A named pipe where Git keeps a file blocks a plain open until something writes to it.
+#[cfg(unix)]
+#[test]
+fn a_pipe_planted_where_a_worktree_record_is_read_is_refused_and_the_next_read_still_answers() {
+    use std::time::Duration;
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    commit(&main, "base.md", "base");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "feat/x",
+            &git_arg(&dir.join("feat")),
+        ],
+    );
+    let record = main.join(".git/worktrees/feat/gitdir");
+    fs::remove_file(&record).unwrap();
+    assert!(
+        Command::new("mkfifo")
+            .arg(&record)
+            .status()
+            .expect("mkfifo runs")
+            .success()
+    );
+
+    let (answers, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for id in ["feat", "main"] {
+            if answers
+                .send(read_activity(&main, id, Some("main")))
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    let wait = Duration::from_secs(5);
+    let refused = answered
+        .recv_timeout(wait)
+        .expect("the pipe is not waited on");
+    assert_eq!(refused, None, "a pipe is no record");
+    let next = answered.recv_timeout(wait).expect("the next read answers");
+    assert!(next.is_some(), "the next read was turned away");
 }

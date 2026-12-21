@@ -207,10 +207,6 @@ fn kill_group(group: u32) {
     let _ = group;
 }
 
-fn verb_of<'a>(args: &'a [&str]) -> &'a str {
-    hardened_git::subcommand_of(args).unwrap_or("command")
-}
-
 /// One run through `hardened_git::run_git` in a process group of its own, killed with the group
 /// at `deadline`; a process it leaves running cannot hold the answer.
 fn run_in_group(
@@ -241,7 +237,7 @@ fn run_in_own_group(
     deadline: Duration,
     timeout_code: &str,
 ) -> Result<GitRun, String> {
-    let label = verb_of(args);
+    let label = hardened_git::subcommand_of(args).unwrap_or("command");
     match run_in_group(cwd, args, network, deadline) {
         Ok(output) => Ok(GitRun {
             success: output.success(),
@@ -265,7 +261,7 @@ fn run_in_own_group(
 }
 
 /// How long one local Git read may run before its process group is ended.
-pub(crate) const LOCAL_GIT_READ_DEADLINE: Duration = Duration::from_secs(10);
+const LOCAL_GIT_READ_DEADLINE: Duration = Duration::from_secs(10);
 
 /// Why a local read gave no text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -418,6 +414,21 @@ pub(crate) mod stand_in {
         let inherited = std::env::var_os("PATH").unwrap_or_default();
         let folders = std::iter::once(folder).chain(std::env::split_paths(&inherited));
         std::env::join_paths(folders).ok()
+    }
+
+    /// A `git` in `folder` that runs a minute when an argument is `hung_on`, and is the real one
+    /// for every other run, so Atlas's own config pre-reads before a read still answer.
+    #[cfg(unix)]
+    pub(crate) fn git_that_never_finishes(folder: &Path, hung_on: &str) {
+        let real_path = std::env::var("PATH").expect("a search path");
+        crate::test_program::write_stand_in(
+            &folder.join("git"),
+            &format!(
+                "for argument in \"$@\"; do [ \"$argument\" = '{hung_on}' ] && exec sleep 60; done\n\
+                 PATH='{}' exec git \"$@\"",
+                real_path.replace('\'', "'\\''")
+            ),
+        );
     }
 
     pub(super) fn deadline() -> Option<Duration> {

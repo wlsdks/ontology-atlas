@@ -143,12 +143,13 @@ fn exclusively<T>(read: impl FnOnce() -> T) -> Option<T> {
     Some(read())
 }
 
-/// The one place for a read; dropping it, on a panic too, frees the place.
-struct Reading;
+/// The one place for a read; dropping it, on a panic too, frees the place. It stays on the thread
+/// that took it.
+struct Reading(std::marker::PhantomData<*const ()>);
 
 impl Reading {
     fn take() -> Option<Self> {
-        (!READING.swap(true, Ordering::Acquire)).then_some(Self)
+        (!READING.swap(true, Ordering::Acquire)).then_some(Self(std::marker::PhantomData))
     }
 }
 
