@@ -125,12 +125,11 @@ crate in `src-tauri/Cargo.lock` on the day it runs, and a build with `--locked`
 resolves nothing.
 
 pnpm checks a locked version again whenever it resolves, for example on
-`pnpm add`, so the root file carries exact excludes for versions that were
+`pnpm add`, so the root file carries an exact exclude for a version that was
 already locked when the trust policy arrived.
 
 | Exclude | Setting | Why | Remove |
 |---|---|---|---|
-| `eslint-import-resolver-typescript@3.10.1` | `trustPolicyExclude` | A 3.x maintenance release published by the same maintainer account after 4.x had started carrying provenance | When the direct development dependency moves to 4.x |
 | `semver@6.3.1` | `trustPolicyExclude` | A 6.x maintenance release published from an npm CLI maintainer's own account, after 7.x releases came with provenance from the npm CLI team's release automation; `@babel/core`, `eslint-plugin-react` and `node-exports-info` require 6.x | When nothing locked requires 6.x |
 
 A trust exclude says this exact version was checked and is accepted; it never
