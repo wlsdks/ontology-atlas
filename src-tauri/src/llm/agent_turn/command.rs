@@ -6,6 +6,10 @@
 //! every other model request (`end_window`). Stopped, a turn sends nothing more: a send in flight
 //! is dropped and its line finalized, a waiting gate answers nothing, and a tool call in flight
 //! finishes and its reply goes nowhere.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

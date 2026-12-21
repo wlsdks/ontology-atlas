@@ -97,7 +97,7 @@ impl VaultWriter for PersonWriter {
         replaces: Option<&[u8]>,
     ) -> Result<(), String> {
         if let Some((folder, _)) = path.rsplit_once('/') {
-            ensure_vault_directory_blocking(self.root_path.clone(), folder.to_string())?;
+            ensure_vault_directory_blocking(&self.root_path, folder)?;
         }
         write_vault_bytes_blocking(
             self.root_path.clone(),
@@ -109,7 +109,7 @@ impl VaultWriter for PersonWriter {
     }
 
     fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String> {
-        if !vault_path_exists_blocking(self.root_path.clone(), path.to_string(), "file".into())? {
+        if !vault_path_exists_blocking(&self.root_path, path, "file")? {
             return Ok(());
         }
         remove_vault_entry_blocking(
@@ -358,7 +358,7 @@ mod tests {
             crate::vault::write::write_vault_text_file_blocking(
                 root_path.clone(),
                 "a.md".into(),
-                "the person's\n".into(),
+                "the person's\n",
                 Over::Bytes(b"before\n"),
             )
         })

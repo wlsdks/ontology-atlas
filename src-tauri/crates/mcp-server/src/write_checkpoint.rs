@@ -259,7 +259,7 @@ impl<'a> Permit<'a> {
                         .map(|(file, _)| file.clone()),
                 );
             }
-            failure_answer(error)
+            failure_answer(&error)
         })?;
         self.note_landed(outcomes.iter().map(|(file, _)| file.clone()));
         #[cfg(feature = "test-hooks")]
@@ -341,7 +341,7 @@ impl<'a> Permit<'a> {
 /// A failed write as the agent reads it: the public code of its class and the words of the error.
 /// A rollback that could not finish is no refusal, whatever stopped the write: the vault is left
 /// changed, so it is a `tool_error` that names the files to look at.
-fn failure_answer(error: WriteError) -> ToolError {
+fn failure_answer(error: &WriteError) -> ToolError {
     if let WriteError::Inconsistent { cause, unrecovered } = &error {
         return ToolError::failed(left_changed(cause, unrecovered));
     }
@@ -411,29 +411,29 @@ mod tests {
         let rolled_back = |cause| WriteError::RolledBack {
             cause: Box::new(cause),
         };
-        assert_eq!(failure_answer(stale()).code(), ErrorCode::VaultConflict);
-        assert_eq!(failure_answer(taken()).code(), ErrorCode::AlreadyExists);
+        assert_eq!(failure_answer(&stale()).code(), ErrorCode::VaultConflict);
+        assert_eq!(failure_answer(&taken()).code(), ErrorCode::AlreadyExists);
         assert_eq!(
-            failure_answer(rolled_back(stale())).code(),
+            failure_answer(&rolled_back(stale())).code(),
             ErrorCode::VaultConflict
         );
         let reserved = WriteError::Reserved(ReservedForPerson {
             slug: "a".to_string(),
             note: None,
         });
-        assert_eq!(failure_answer(reserved).code(), ErrorCode::ToolError);
+        assert_eq!(failure_answer(&reserved).code(), ErrorCode::ToolError);
         assert_eq!(
-            failure_answer(WriteError::ChangedOnDisk(vec![PathBuf::from("a.md")])).code(),
+            failure_answer(&WriteError::ChangedOnDisk(vec![PathBuf::from("a.md")])).code(),
             ErrorCode::VaultConflict
         );
         assert_eq!(
-            failure_answer(rolled_back(WriteError::Appeared(vec![PathBuf::from(
+            failure_answer(&rolled_back(WriteError::Appeared(vec![PathBuf::from(
                 "a.md"
             )])))
             .code(),
             ErrorCode::AlreadyExists
         );
-        let left = failure_answer(WriteError::Inconsistent {
+        let left = failure_answer(&WriteError::Inconsistent {
             cause: Box::new(stale()),
             unrecovered: vec![PathBuf::from("b.md")],
         });

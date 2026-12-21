@@ -110,7 +110,7 @@ pub fn scan_imports(
     let scan_folders = folders_to_scan(&source_folders, explicit_folders, &discovery);
     let (roots, configured_root_exists) = scan_roots(&facts, &ignore, &scan_folders, &discovery);
 
-    let mut scan_roots_list = prune_nested_roots(&facts, roots);
+    let mut scan_roots_list = prune_nested_roots(&facts, &roots);
     if scan_roots_list.is_empty() && !configured_root_exists {
         let python_roots = discover_root_packages(&facts, &ignore);
         if python_roots.is_empty() {
@@ -266,9 +266,9 @@ fn scan_roots(
 }
 
 /// The roots with those inside another dropped, shortest path first.
-fn prune_nested_roots(facts: &PathFacts<'_>, roots: Vec<PathBuf>) -> Vec<PathBuf> {
+fn prune_nested_roots(facts: &PathFacts<'_>, roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut relative: Vec<String> = Vec::new();
-    for root in &roots {
+    for root in roots {
         let name = facts.relative(root).unwrap_or_else(|| ".".to_string());
         if !relative.contains(&name) {
             relative.push(name);

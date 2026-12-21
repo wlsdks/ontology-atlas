@@ -6,6 +6,10 @@ use crate::blocking::run_blocking;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread with its own modal
 /// loop, so moving it to a worker would break it.
 #[tauri::command]
@@ -32,16 +36,16 @@ pub(crate) fn pick_vault_directory(dialog_title: String) -> Result<Option<String
 
 #[tauri::command]
 pub(crate) async fn open_vault_in_finder(root_path: String) -> Result<(), String> {
-    run_blocking(move || open_vault_in_finder_blocking(root_path)).await
+    run_blocking(move || open_vault_in_finder_blocking(&root_path)).await
 }
 
-pub(crate) fn open_vault_in_finder_blocking(root_path: String) -> Result<(), String> {
+pub(crate) fn open_vault_in_finder_blocking(root_path: &str) -> Result<(), String> {
     vault_in_finder(root_path).map_err(crate::app_shell::reveal_failure)
 }
 
-fn vault_in_finder(root_path: String) -> Result<(), String> {
+fn vault_in_finder(root_path: &str) -> Result<(), String> {
     // Only reveal a folder the user granted; an XSS must not open Finder anywhere.
-    let root = canonical_root(&root_path)?;
+    let root = canonical_root(root_path)?;
     // A `.app` passes `is_dir()` and `open` would launch it; the same gate as the vault
     // root, so the looser copy cannot win.
     if let Some(reason) = vault_root_rejection(&root) {
@@ -94,7 +98,7 @@ mod tests {
 
     #[test]
     fn open_vault_in_finder_rejects_non_directory_root() {
-        let error = open_vault_in_finder_blocking("/path/that/does/not/exist".into()).unwrap_err();
+        let error = open_vault_in_finder_blocking("/path/that/does/not/exist").unwrap_err();
         assert!(error.starts_with("reveal-failed: "), "{error}");
     }
 

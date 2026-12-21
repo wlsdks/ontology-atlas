@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 mod rpc;
 pub(crate) mod scope;
 
@@ -335,7 +339,7 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
         .filter(|p| !p.is_empty())
         .collect();
     let dates = |root: &str, repo_paths, vault_paths| -> HashMap<String, String> {
-        crate::git::evidence::git_paths_last_change(root.into(), repo_paths, vault_paths)
+        crate::git::evidence::git_paths_last_change(root, repo_paths, vault_paths)
             .ok()
             .and_then(|r| serde_json::to_value(r).ok())
             .and_then(|r| r.as_array().cloned())
@@ -348,8 +352,8 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
             })
             .collect()
     };
-    let doc_dates = dates(vault, vec![], doc_paths);
-    let source_dates = dates(source, source_paths, vec![]);
+    let doc_dates = dates(vault, &[], &doc_paths);
+    let source_dates = dates(source, &source_paths, &[]);
     docs.iter().filter_map(|doc| {
         let slug = string(doc,"slug"); let path = string(doc,"path");
         let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;

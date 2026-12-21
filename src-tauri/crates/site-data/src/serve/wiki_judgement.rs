@@ -84,7 +84,7 @@ impl PageFolder for SentFolder<'_> {
 /// The app's verdict, or `null` where the app gives none. O(the page, and the folder's documents
 /// when the page names a concept).
 pub(super) fn judge_page_write(
-    asked: JudgePageWriteAsked,
+    asked: &JudgePageWriteAsked,
 ) -> Result<Option<PageWriteVerdict>, String> {
     let request = &asked.request;
     if request.tool_kind.as_deref() == Some("read") {
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn a_sent_folder_is_judged_as_the_app_judges_the_disk() {
         let page = "---\ntitle: A\ndescribes:\n  - capabilities/gone\n---\n";
-        let verdict = judge_page_write(asked(serde_json::json!({
+        let verdict = judge_page_write(&asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/wiki/a.md", "toolKind": "edit", "rawInput": { "content": page } },
             "files": { "capabilities/login.md": "---\nkind: capability\n---\n" },
             "sources": [],
@@ -141,7 +141,7 @@ mod tests {
                 .iter()
                 .any(|problem| problem.code == "describes-target-missing")
         );
-        let outside = judge_page_write(asked(serde_json::json!({
+        let outside = judge_page_write(&asked(serde_json::json!({
             "request": { "rootPath": "/v", "filePath": "/v/notes/a.md", "toolKind": "edit", "rawInput": { "content": page } },
         })))
         .unwrap();

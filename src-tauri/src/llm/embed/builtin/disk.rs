@@ -11,6 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const HASH_CHUNK: usize = 1024 * 1024;
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 pub(super) fn store_error(error: std::io::Error) -> EmbedError {
     EmbedError::Store(crate::coded_error::squeeze(&error.to_string()))
 }

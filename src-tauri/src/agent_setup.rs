@@ -1,4 +1,8 @@
 //! Points agents at the bundled MCP server: the web build cannot know where the app keeps it.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 #[cfg(any(target_os = "linux", test))]
 use std::ffi::OsStr;

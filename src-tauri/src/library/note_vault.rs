@@ -166,6 +166,10 @@ pub(crate) fn remember_note_vault(folder: &Path) -> Option<NoteVaultPick> {
     Some(pick)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Not `async`: `NSOpenPanel` must run on the macOS main thread. Cancelling answers `null`.
 #[tauri::command]
 pub fn pick_note_vault(dialog_title: String) -> Option<NoteVaultPick> {
@@ -195,6 +199,10 @@ fn last_scan_keys() -> &'static Mutex<Vec<String>> {
 /// A 20,000-file walk sends about this many updates a second, not one per file.
 const PROGRESS_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Walks the remembered vault for the open folder at `root_path` and offers what a bring may
 /// copy. Off the main thread, so the confirm's Back stays live.
 #[tauri::command(async)]
@@ -217,10 +225,14 @@ pub fn scan_note_vault(
             last_sent.set(Some(now));
             let _ = progress.send(NoteVaultScanProgress { files });
         };
-        scan_remembered_vault(&root_path, &vault_key, scan_id, &report)
+        scan_remembered_vault(&root_path, &vault_key, &scan_id, &report)
     })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Stops the scan `scan_id` before its next entry; `false` when no such scan runs.
 #[tauri::command]
 pub fn stop_note_vault_scan(scan_id: String) -> bool {
@@ -235,7 +247,7 @@ pub fn stop_note_vault_scan(scan_id: String) -> bool {
 pub(crate) fn scan_remembered_vault(
     root_path: &str,
     vault_key: &str,
-    scan_id: String,
+    scan_id: &str,
     progress: &dyn Fn(usize),
 ) -> Result<NoteVaultScan, String> {
     let vault = remembered_vault()
@@ -250,13 +262,13 @@ pub(crate) fn scan_remembered_vault(
     running_scans()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(scan_id.clone(), stop.clone());
+        .insert(scan_id.to_string(), stop.clone());
     let key_prefix = format!("note-vault:{scan_id}:");
     let outcome = scan_vault(&root, &vault, &key_prefix, &stop, progress);
     running_scans()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .remove(&scan_id);
+        .remove(scan_id);
     let (report, offers) = outcome.ok_or_else(|| String::from("note-vault-scan-stopped"))?;
     let mut last = last_scan_keys()
         .lock()

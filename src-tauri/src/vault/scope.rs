@@ -560,7 +560,7 @@ mod tests {
         let write_error = write_vault_text_file(
             root_path.clone(),
             "linked.md".into(),
-            "changed".into(),
+            "changed",
             Over::NewFile,
         )
         .unwrap_err();
@@ -573,15 +573,13 @@ mod tests {
             "outside"
         );
 
-        let exists_error =
-            vault_path_exists(root_path.clone(), "linked.md".into(), "file".into()).unwrap_err();
+        let exists_error = vault_path_exists(&root_path, "linked.md", "file").unwrap_err();
         assert_eq!(
             exists_error,
             "resolved path must stay inside the selected vault"
         );
 
-        let mkdir_error =
-            ensure_vault_directory(root_path.clone(), "linked-dir/new".into()).unwrap_err();
+        let mkdir_error = ensure_vault_directory(&root_path, "linked-dir/new").unwrap_err();
         assert_eq!(
             mkdir_error,
             "resolved path must stay inside the selected vault"
@@ -591,7 +589,7 @@ mod tests {
         let nested_write_error = write_vault_text_file(
             root_path.clone(),
             "linked-dir/new/created-outside.md".into(),
-            "outside".into(),
+            "outside",
             Over::NewFile,
         )
         .unwrap_err();

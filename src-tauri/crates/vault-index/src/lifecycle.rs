@@ -525,6 +525,10 @@ pub(crate) fn clear_meta(conn: &Connection, key: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn io_failure(error: io::Error) -> rusqlite::Error {
     rusqlite::Error::SqliteFailure(
         rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_IOERR),

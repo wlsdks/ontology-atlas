@@ -328,7 +328,12 @@ impl SurveyCache {
         };
         let ignored = listing(root.as_path());
         let complete = ignored.is_some();
-        let survey = Arc::new(build(files, asked, reuse, &ignored.unwrap_or_default()));
+        let survey = Arc::new(build(
+            files,
+            asked,
+            reuse.as_ref(),
+            &ignored.unwrap_or_default(),
+        ));
         if let Some(now) = now.filter(|_| complete) {
             let mut slots = locked(&self.slots);
             slots.retain(|slot| !(slot.asked == *asked && slot.root == root.as_path()));
@@ -349,7 +354,7 @@ impl SurveyCache {
 fn build(
     files: &SurveyFiles<'_>,
     asked: &SurveyAsked,
-    reuse: Option<(Arc<Survey>, HashSet<String>)>,
+    reuse: Option<&(Arc<Survey>, HashSet<String>)>,
     git_ignored: &HashSet<String>,
 ) -> Survey {
     let kept: HashMap<&str, &SurveyedFile> = reuse.as_ref().map_or_default(|(survey, changed)| {

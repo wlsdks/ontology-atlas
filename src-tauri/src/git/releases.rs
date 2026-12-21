@@ -1,6 +1,10 @@
 //! Releases of the repository Changes reads: its tags, and the read branch walked newest first
 //! so the page can count what each release holds. A tag name is display text only; every read
 //! after the list takes commit hashes the list issued, never a name.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};

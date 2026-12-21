@@ -202,7 +202,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
         block.finish_entry(
             key.clone(),
             Value::Text(scalar.text),
-            span,
+            &span,
             line_number,
             true,
         );
@@ -216,7 +216,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
                 let (items, unread) = read_block_list(lines, index + 1, end);
                 let owned = owned_end(lines, index + 1, end, indent);
                 let span = EntryLines::block(index, owned);
-                block.finish_entry(key.clone(), Value::List(items), span, line_number, false);
+                block.finish_entry(key.clone(), Value::List(items), &span, line_number, false);
                 for at in unread {
                     report_unread(lines, at..at + 1, Some(&key), &mut block.diagnostics);
                 }
@@ -227,14 +227,14 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
                 let members = read_block_mapping(lines, index + 1, end, &mut block.diagnostics);
                 let owned = owned_end(lines, index + 1, end, indent);
                 let span = EntryLines::block(index, owned);
-                block.finish_entry(key, Value::Map(Box::new(members)), span, line_number, true);
+                block.finish_entry(key, Value::Map(Box::new(members)), &span, line_number, true);
                 owned
             }
             None => {
                 let end = block_end(lines, index + 1, indent, false);
                 let owned = owned_end(lines, index + 1, end, indent);
                 let span = EntryLines::block(index, owned);
-                block.finish_entry(key, Value::Text(String::new()), span, line_number, true);
+                block.finish_entry(key, Value::Text(String::new()), &span, line_number, true);
                 owned
             }
         };
@@ -267,7 +267,7 @@ fn read_entry_at(lines: &[Line<'_>], index: usize, block: &mut ReadBlock) -> usi
         next: index + 1,
         owned_next: owned,
     };
-    block.finish_entry(key.clone(), scalar, span, line_number, check_relation);
+    block.finish_entry(key.clone(), scalar, &span, line_number, check_relation);
     report_unread(lines, index + 1..end, Some(&key), &mut block.diagnostics);
     owned
 }
@@ -461,7 +461,7 @@ impl ReadBlock {
         &mut self,
         key: String,
         value: Value,
-        lines: EntryLines,
+        lines: &EntryLines,
         line_number: usize,
         check_relation: bool,
     ) {

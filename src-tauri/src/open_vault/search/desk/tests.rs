@@ -71,7 +71,7 @@ fn opened(vaults: &OpenVaults) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot,
             },

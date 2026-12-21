@@ -53,7 +53,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
     // A local turn over the loopback model, its model check included.
     let recorded = Recorded::named("local", "tool-call-and-citation");
     let folder = vault("line-first-local");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     provider.watch_audit(&folder);
     let mut run = start(
@@ -73,7 +73,7 @@ fn the_line_is_on_disk_before_the_provider_hears_the_request() {
     // A vendor turn: its key header reaches the provider, after the line.
     let recorded = Recorded::named("anthropic", "tool-call-and-citation");
     let folder = vault("line-first-vendor");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     provider.watch_audit(&folder);
     let mut run = start(
@@ -193,7 +193,7 @@ fn collect_slugs(value: &Value, slugs: &mut Vec<String>) {
 fn each_line_scope_equals_a_recount_of_the_body_the_provider_received() {
     let recorded = Recorded::named("local", "tool-call-and-citation");
     let folder = vault("recount");
-    script_server(&folder, recorded.server_replies());
+    script_server(&folder, &recorded.server_replies());
     let provider = FakeProvider::start(recorded.answers().iter().map(|a| Reply::ok(a)).collect());
     let mut run = start(
         "recount",
@@ -550,7 +550,7 @@ fn stop_during_a_tool_call_does_not_send_its_reply() {
     let folder = vault("stop-tool");
     script_server(
         &folder,
-        json!([{"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}"), "holdMs": 1500}]),
+        &json!([{"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}"), "holdMs": 1500}]),
     );
     let provider = FakeProvider::start(vec![
         Reply::ok(&anthropic_tool_use(&[(
@@ -757,7 +757,7 @@ fn no_event_carries_a_tool_reply_or_the_key() {
     let folder = vault("private");
     script_server(
         &folder,
-        json!([
+        &json!([
             {"text": format!("{{\"concepts\":[{{\"slug\":\"elements/a\",\"body\":\"{REPLY_MARKER}\"}}]}}")},
             {"text": format!("{{\"ok\":true,\"preview\":true,\"message\":\"{PREVIEW_MARKER}\"}}")}
         ]),
@@ -975,7 +975,7 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
 
         let window = format!("runner-{provider_name}");
         let ran = vault(&window);
-        script_server(&ran, recorded.server_replies());
+        script_server(&ran, &recorded.server_replies());
         for answer in recorded.answers() {
             provider.add(Reply::ok(&answer));
         }
@@ -1044,7 +1044,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
     let folder = vault(window);
     script_server(
         &folder,
-        json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
+        &json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
     );
     let provider = FakeProvider::start(vec![
         Reply::ok(&anthropic_tool_use(&[(

@@ -210,7 +210,7 @@ pub(crate) fn failed_execution(name: &str, code: &str) -> ToolExecution {
     }
 }
 
-fn answered(name: &str, args: &Json, reply: ServerReply) -> ToolExecution {
+fn answered(name: &str, args: &Json, reply: &ServerReply) -> ToolExecution {
     let content = wrap_untrusted(&reply.text);
     let (outcome, slugs) = if reply.is_error {
         (ToolOutcome::Error, Vec::new())
@@ -313,7 +313,7 @@ impl<'a> ToolBranches<'a> {
             return match ports.call_server(&call.name, args) {
                 Ok(reply) => CallEnd::Done(ToolExecution {
                     applied: true,
-                    ..answered(&call.name, args, reply)
+                    ..answered(&call.name, args, &reply)
                 }),
                 Err(message) => CallEnd::Failed(message),
             };
@@ -371,7 +371,7 @@ impl<'a> ToolBranches<'a> {
 
     fn sent(&self, name: &str, args: &Json, ports: &mut impl CallPorts) -> CallEnd {
         match ports.call_server(name, args) {
-            Ok(reply) => CallEnd::Done(answered(name, args, reply)),
+            Ok(reply) => CallEnd::Done(answered(name, args, &reply)),
             Err(message) => CallEnd::Failed(message),
         }
     }

@@ -156,8 +156,8 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         .candidates
         .iter()
         .map(|c| format!("{}/{}", c.root_path, c.relative_path))
-        .collect();
-    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
+        .collect::<Vec<_>>();
+    let results = import_sources(&vault, &keys, &ImportControl::default()).unwrap();
     assert!(
         results.iter().all(|row| row.status == "added"),
         "{results:?}"

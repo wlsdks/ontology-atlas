@@ -473,6 +473,10 @@ fn block_on<F: Future>(work: F) -> F::Output {
 }
 
 /// The screen's categories, told apart by the error's causes rather than its wording.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a `map_err` adapter takes the error it is handed"
+)]
 fn classify(error: reqwest::Error) -> Failure {
     if error.is_timeout() {
         return Failure::TimedOut;

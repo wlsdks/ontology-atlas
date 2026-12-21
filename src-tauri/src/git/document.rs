@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use serde::{Deserialize, Serialize};
 use std::fs;
 use vault_document::Document;

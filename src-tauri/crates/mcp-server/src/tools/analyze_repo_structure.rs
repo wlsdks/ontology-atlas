@@ -44,7 +44,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         let read = read_source_evidence(target.source_root(), &selectors, &ignore, &|| {
             context.was_cancelled()
         });
-        let evidence = fit_source_reads(&target.label, read);
+        let evidence = fit_source_reads(&target.label, &read);
         context
             .source_reads()
             .record(target.source_root(), &evidence);

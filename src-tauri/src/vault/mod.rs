@@ -56,7 +56,7 @@ mod vault_scope_tests {
         refused(write_vault_text_file(
             home_path.clone(),
             "planted.md".into(),
-            "x".into(),
+            "x",
             Over::NewFile,
         ));
         refused(remove_vault_entry(
@@ -76,9 +76,7 @@ mod vault_scope_tests {
 
         let judged = crate::jev::jev_judge(home_path.clone(), "{}".into()).unwrap_err();
         assert!(judged.contains("not-granted"), "{judged}");
-        refused(super::location::open_vault_in_finder_blocking(
-            home_path.clone(),
-        ));
+        refused(super::location::open_vault_in_finder_blocking(&home_path));
         let report =
             crate::library::source_discovery::discover_source_candidates(home_path, "home".into());
         assert!(

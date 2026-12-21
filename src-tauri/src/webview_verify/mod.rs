@@ -129,7 +129,7 @@ pub(crate) fn isolate_verify_webview_storage(config: &mut tauri::Config, enabled
         .count()
 }
 
-pub(crate) fn write_verify_line(line: String) {
+pub(crate) fn write_verify_line(line: &str) {
     let mut stdout = std::io::stdout().lock();
     let _ = writeln!(stdout, "{line}");
 }
@@ -173,7 +173,7 @@ fn grant_and_build_verify_vault_bootstrap(raw: &str) -> String {
             Ok(granted) => format!("root={} granted=true", granted.display()),
             Err(reason) => format!("root={root} granted=false reason={reason}"),
         };
-        write_verify_line(format!("[ontology-atlas-verify-vault] {verdict}"));
+        write_verify_line(&format!("[ontology-atlas-verify-vault] {verdict}"));
     }
     build_webview_verify_vault_bootstrap_script(raw)
 }
@@ -307,7 +307,7 @@ async fn report_agent_turn_verify(window: &tauri::WebviewWindow) {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if *seen != result {
-                    write_verify_line(format!("[ontology-atlas-agent-turn-verify] {result}"));
+                    write_verify_line(&format!("[ontology-atlas-agent-turn-verify] {result}"));
                     if agent_turn_verify_finished(&result) {
                         flag.store(true, std::sync::atomic::Ordering::SeqCst);
                     }
@@ -416,7 +416,7 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
             |err| format!("unavailable:{err}"),
             |size| format!("{}x{}", size.width, size.height),
         );
-        write_verify_line(format!(
+        write_verify_line(&format!(
             "[ontology-atlas-window-verify] requested={}x{} resize_ok={} inner_size={}",
             width,
             height,
@@ -472,7 +472,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
                 }
             }
             let landed = arrived.load(std::sync::atomic::Ordering::SeqCst);
-            write_verify_line(format!(
+            write_verify_line(&format!(
                 "[ontology-atlas-verify-route] route={route} arrived={landed} attempts={attempts_used}"
             ));
         } else {
@@ -529,7 +529,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
                     "JSON.stringify(window.__ontologyAtlasAuditReadVerify || {})",
                     move |result| {
                         if result.contains("done") || result.contains("failed") {
-                            write_verify_line(format!(
+                            write_verify_line(&format!(
                                 "[ontology-atlas-audit-read-verify] {result}"
                             ));
                             flag.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -544,7 +544,7 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
         }
         for _ in 0..WEBVIEW_VERIFY_MARKER_ATTEMPTS {
             let _ = verify_window.eval_with_callback(DOM_MARKER_PROBE_SCRIPT, |result| {
-                write_verify_line(format!("[ontology-atlas-webview-verify] {result}"));
+                write_verify_line(&format!("[ontology-atlas-webview-verify] {result}"));
             });
             std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_MARKER_INTERVAL_MS));
         }

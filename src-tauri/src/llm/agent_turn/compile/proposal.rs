@@ -341,7 +341,7 @@ pub(super) fn build(
         .iter()
         .filter(|path| read_of(path).is_some_and(|(read, ..)| read.is_truncated()))
         .collect();
-    let mut page = frontmatter(FrontmatterParts {
+    let mut page = frontmatter(&FrontmatterParts {
         title: first_filled(&[&title, &slug]),
         summary: first_filled(&[&summary, &title, &slug]),
         model,
@@ -487,7 +487,7 @@ struct FrontmatterParts<'a> {
     truncated: &'a [&'a String],
 }
 
-fn frontmatter(parts: FrontmatterParts<'_>) -> String {
+fn frontmatter(parts: &FrontmatterParts<'_>) -> String {
     let now = to_iso_string(parts.now_ms);
     // `compiled_at` is written to the second.
     let seconds = now.rsplit_once('.').map_or(now.as_str(), |(head, _)| head);

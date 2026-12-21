@@ -705,7 +705,7 @@ mod tests {
     }
 
     /// `claim` with one more key.
-    fn with(claim: String, key: &str, value: &str) -> String {
+    fn with(claim: &str, key: &str, value: &str) -> String {
         format!("{claim}    {key}: {value}\n")
     }
 
@@ -814,7 +814,7 @@ mod tests {
             document(
                 "organization/units/desk",
                 "Desk",
-                &[with(written("part_of", OFFICE), "ruled_out", "2026-11-21")],
+                &[with(&written("part_of", OFFICE), "ruled_out", "2026-11-21")],
             ),
         ]);
         let team = unit(&found, TEAM);
@@ -834,7 +834,7 @@ mod tests {
                 TEAM,
                 "Team",
                 &[
-                    with(written("part_of", OFFICE), "until", "2026-01-01"),
+                    with(&written("part_of", OFFICE), "until", "2026-01-01"),
                     written("part_of", "organization/units/east"),
                     said("part_of", OFFICE, LEAD),
                 ],
@@ -899,7 +899,7 @@ mod tests {
                 "Clerk",
                 &[
                     written("in", TEAM),
-                    with(written("ended", "2026-01-01"), "ruled_out", "2026-11-21"),
+                    with(&written("ended", "2026-01-01"), "ruled_out", "2026-11-21"),
                 ],
             ),
         ]);
@@ -975,7 +975,7 @@ mod tests {
                 "Vendor",
                 &[
                     written("decided_by", FINANCE),
-                    with(written("decided_by", LEAD), "ruled_out", "2026-11-21"),
+                    with(&written("decided_by", LEAD), "ruled_out", "2026-11-21"),
                 ],
             ),
         ]);
@@ -1056,16 +1056,16 @@ mod tests {
                 "Threshold",
                 &[
                     written("decided_by", OFFICE),
-                    with(written("decided_by", FINANCE), "ruled_out", "2026-11-21"),
-                    with(said("decided_by", LEAD, LEAD), "since", "2026-11-01"),
+                    with(&written("decided_by", FINANCE), "ruled_out", "2026-11-21"),
+                    with(&said("decided_by", LEAD, LEAD), "since", "2026-11-01"),
                 ],
             ),
             document(
                 "organization/decisions/vendor",
                 "Vendor",
                 &[
-                    with(said("decided_by", FINANCE, LEAD), "until", "2026-11-01"),
-                    with(written("decided_by", LEAD), "until", "2026-11-01"),
+                    with(&said("decided_by", FINANCE, LEAD), "until", "2026-11-01"),
+                    with(&written("decided_by", LEAD), "until", "2026-11-01"),
                 ],
             ),
         ]);
@@ -1288,7 +1288,7 @@ mod tests {
                 said("wanted_by", TEAM, LEAD),
                 said("wanted_by", FINANCE, LEAD),
                 said("opposed_by", OFFICE, LEAD),
-                with(said("opposed_by", CLERK, LEAD), "ruled_out", "2026-11-21"),
+                with(&said("opposed_by", CLERK, LEAD), "ruled_out", "2026-11-21"),
             ],
         )]);
         let speed = goal(&found, speed);
@@ -1317,7 +1317,11 @@ mod tests {
             goal_named("c-safe", &[written("opposed_by", TEAM)]),
             goal_named(
                 "d-ruled",
-                &[with(written("opposed_by", TEAM), "ruled_out", "2026-11-21")],
+                &[with(
+                    &written("opposed_by", TEAM),
+                    "ruled_out",
+                    "2026-11-21",
+                )],
             ),
             goal_named("y-cheap", &[]),
             goal_named(
@@ -1358,7 +1362,11 @@ mod tests {
             document(
                 THRESHOLD,
                 "Threshold",
-                &[with(written("decided_by", LEAD), "ruled_out", "2026-11-21")],
+                &[with(
+                    &written("decided_by", LEAD),
+                    "ruled_out",
+                    "2026-11-21",
+                )],
             ),
             document(
                 "organization/decisions/held",

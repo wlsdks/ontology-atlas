@@ -23,7 +23,7 @@ const LISTING_ENTRIES_MAX: usize = 1_000_000;
 /// `None` when there is no `docs/experiments` folder of the repository's own (a link to one
 /// elsewhere is not one). O(entries · log RECORDS_READ_MAX) time, O(RECORDS_READ_MAX) memory.
 fn newest_names(root: &Path) -> Result<Option<(Vec<String>, usize)>, String> {
-    let folder = match resolve_inside(root, EXPERIMENTS_FOLDER, Want::List) {
+    let folder = match resolve_inside(root, EXPERIMENTS_FOLDER, &Want::List) {
         Ok(folder) => folder,
         Err(code) if code == "harness-path-missing" => return Ok(None),
         Err(code) => return Err(code),
@@ -84,7 +84,7 @@ struct Changed;
 
 fn read_candidate_once(root: &Path, name: &str) -> Result<Option<CandidateText>, Changed> {
     let path = format!("{EXPERIMENTS_FOLDER}/{name}");
-    let Ok(target) = resolve_inside(root, &path, Want::Read) else {
+    let Ok(target) = resolve_inside(root, &path, &Want::Read) else {
         return Ok(None);
     };
     if relative_text(&target.relative).as_deref() != Some(path.as_str()) {
@@ -122,7 +122,7 @@ pub(crate) fn read_experiment_text(root: &Path, file: &str) -> Result<Experiment
         return Err("harness-path-invalid".into());
     }
     let path = format!("{EXPERIMENTS_FOLDER}/{file}");
-    let target = resolve_inside(root, &path, Want::Read)?;
+    let target = resolve_inside(root, &path, &Want::Read)?;
     if relative_text(&target.relative).as_deref() != Some(path.as_str()) {
         return Err("harness-path-not-allowed".into());
     }

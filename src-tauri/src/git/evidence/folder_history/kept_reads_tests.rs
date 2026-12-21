@@ -377,9 +377,9 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
     let kept = KeptDates::default();
     let answers = || {
         let batch = git_paths_last_change(
-            folder.root.to_string_lossy().into_owned(),
-            folder.code.clone(),
-            Vec::new(),
+            &folder.root.to_string_lossy(),
+            &folder.code.clone(),
+            &Vec::new(),
         )
         .unwrap();
         let listed: Vec<Facts> = batch

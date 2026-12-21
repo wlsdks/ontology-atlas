@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::*;
 use serde_json::Value;
 use std::collections::hash_map::Entry;

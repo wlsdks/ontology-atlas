@@ -250,7 +250,7 @@ pub(super) fn vault(label: &str) -> crate::test_folder::TestFolder {
 }
 
 /// The fake MCP child of `vault` answers its calls with these replies, in order.
-pub(super) fn script_server(vault: &Path, replies: Value) {
+pub(super) fn script_server(vault: &Path, replies: &Value) {
     std::fs::write(vault.join(SCRIPTED_REPLIES), replies.to_string()).unwrap();
 }
 

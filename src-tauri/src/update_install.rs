@@ -131,7 +131,7 @@ fn folder_is_writable(folder: &Path) -> bool {
 
 /// Whether this build replaces its own file. A deb or rpm build never does: the plugin would ask
 /// for a password and install as root, which Atlas does not do.
-fn installs_in_place(bundle: Option<BundleType>) -> bool {
+fn installs_in_place(bundle: Option<&BundleType>) -> bool {
     !matches!(bundle, Some(BundleType::Deb | BundleType::Rpm))
 }
 
@@ -139,7 +139,7 @@ fn installs_in_place(bundle: Option<BundleType>) -> bool {
 /// granted here, at start, to a build that replaces its own file, and never to a deb or rpm.
 pub(crate) fn grant_in_place_install<R: Runtime>(
     app: &AppHandle<R>,
-    bundle: Option<BundleType>,
+    bundle: Option<&BundleType>,
 ) -> tauri::Result<()> {
     if !installs_in_place(bundle) {
         return Ok(());
@@ -151,6 +151,10 @@ pub(crate) fn grant_in_place_install<R: Runtime>(
     )
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command]
 pub(crate) fn update_install_target(app: AppHandle) -> InstallTarget {
     install_target_of(
@@ -1006,7 +1010,7 @@ mod tests {
                 .plugin(tauri_plugin_updater::Builder::new().build())
                 .build(tauri::generate_context!(test = true))
                 .unwrap();
-            grant_in_place_install(app.handle(), bundle.clone()).unwrap();
+            grant_in_place_install(app.handle(), bundle.as_ref()).unwrap();
             let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
                 .build()
                 .unwrap();

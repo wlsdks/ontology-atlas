@@ -82,7 +82,7 @@ pub(super) struct Sent {
 }
 
 /// What a transport failure means for the turn.
-fn transport_failure(failure: Failure) -> SendFailure {
+fn transport_failure(failure: &Failure) -> SendFailure {
     match failure {
         Failure::Cancelled => SendFailure::Cancelled,
         Failure::HostNotFound | Failure::ConnectionRefused | Failure::Tls | Failure::Broken(_) => {
@@ -277,7 +277,7 @@ impl<'a> LoggedOutbound<'a> {
             Sent {
                 answer: Err(failure),
                 ..
-            } => Err(transport_failure(failure)),
+            } => Err(transport_failure(&failure)),
             Sent { closed: Err(_), .. } => Err(SendFailure::AuditBlocked),
         }
     }
@@ -387,7 +387,7 @@ impl<'a> LoggedOutbound<'a> {
             Sent {
                 answer: Err(failure),
                 ..
-            } => Err(self.failed(transport_failure(failure))),
+            } => Err(self.failed(transport_failure(&failure))),
         }
     }
 }

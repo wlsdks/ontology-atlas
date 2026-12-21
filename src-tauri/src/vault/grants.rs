@@ -80,8 +80,8 @@ impl Registry {
 
     /// Adds `root` (already canonical) and, when given, the repository root the vault
     /// lives in so a project-source inspection of that repo is allowed.
-    fn grant(&mut self, root: PathBuf, repo_root: Option<PathBuf>) {
-        let root = comparable(&root).to_path_buf();
+    fn grant(&mut self, root: &Path, repo_root: Option<PathBuf>) {
+        let root = comparable(root).to_path_buf();
         if let Some(repo) = repo_root {
             self.sources.insert(comparable(&repo).to_path_buf());
         }
@@ -92,19 +92,19 @@ impl Registry {
     }
 
     /// Like `grant`, but a root the person had not already chosen is not persisted.
-    fn grant_for_launch(&mut self, root: PathBuf, repo_root: Option<PathBuf>) {
-        let root = comparable(&root).to_path_buf();
+    fn grant_for_launch(&mut self, root: &Path, repo_root: Option<PathBuf>) {
+        let root = comparable(root).to_path_buf();
         // An earlier launch grant of the same root is in `vaults` too; it is not a choice.
         let already_chosen = self.vaults.contains(&root) && !self.launch_only.contains(&root);
-        self.grant(root.clone(), repo_root);
+        self.grant(&root, repo_root);
         if !already_chosen {
             self.launch_only.insert(root);
         }
     }
 
     /// Adds a picked code folder (already canonical and past the picker's refusals).
-    fn grant_source(&mut self, root: PathBuf) {
-        let root = comparable(&root).to_path_buf();
+    fn grant_source(&mut self, root: &Path) {
+        let root = comparable(root).to_path_buf();
         self.sources.insert(root.clone());
         self.picked_sources.insert(root);
     }
@@ -132,10 +132,10 @@ impl Registry {
         self.source_store = Some(source_store);
         self.missing.extend(restored.missing);
         for (root, repo) in restored.vaults {
-            self.grant(root, repo);
+            self.grant(&root, repo);
         }
         for root in restored.sources {
-            self.grant_source(root);
+            self.grant_source(&root);
         }
     }
 }
@@ -346,7 +346,7 @@ pub(crate) fn grant_vault_root(root: &Path) {
     };
     let repo = repo_root_of(&canonical);
     let mut reg = lock();
-    reg.grant(canonical, repo);
+    reg.grant(&canonical, repo);
     reg.persist();
 }
 
@@ -357,7 +357,7 @@ pub(crate) fn grant_source_root(root: &Path) {
         return;
     };
     with_registry(|registry| {
-        registry.grant_source(canonical);
+        registry.grant_source(&canonical);
         registry.persist_sources();
     });
 }
@@ -375,7 +375,7 @@ pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
         return Err(format!("vault-root-rejected:{reason}"));
     }
     let repo = repo_root_of(&canonical);
-    with_registry(|registry| registry.grant_for_launch(canonical.clone(), repo));
+    with_registry(|registry| registry.grant_for_launch(&canonical.clone(), repo));
     Ok(canonical)
 }
 
@@ -465,7 +465,7 @@ impl EnforcedScope {
     pub(crate) fn granting(vaults: &[PathBuf]) -> Self {
         let mut reg = Registry::default();
         for vault in vaults {
-            reg.grant(vault.clone(), None);
+            reg.grant(&vault.clone(), None);
         }
         THREAD_REGISTRY.with(|slot| *slot.borrow_mut() = Some(reg));
         Self
@@ -507,7 +507,7 @@ mod tests {
         let vault = base.join("vault");
         std::fs::create_dir_all(vault.join("nested")).unwrap();
         let mut reg = Registry::default();
-        reg.grant(vault.clone(), None);
+        reg.grant(&vault, None);
 
         assert!(reg.is_vault_granted(&vault), "the granted root itself");
         assert!(reg.is_vault_granted(&vault.join("nested")), "a descendant");
@@ -535,7 +535,7 @@ mod tests {
         let repo = base.join("repo");
         std::fs::create_dir_all(&vault).unwrap();
         let mut reg = Registry::default();
-        reg.grant(vault, Some(repo.clone()));
+        reg.grant(&vault, Some(repo.clone()));
 
         assert!(
             reg.is_source_granted(&repo),
@@ -557,7 +557,7 @@ mod tests {
             store: Some(store.clone()),
             ..Registry::default()
         };
-        reg.grant(crate::verbatim::canonicalize(&vault).unwrap(), None);
+        reg.grant(&crate::verbatim::canonicalize(&vault).unwrap(), None);
         reg.persist();
 
         let reloaded = read_persisted(&store);
@@ -616,7 +616,7 @@ mod tests {
             store: Some(store.clone()),
             ..Registry::default()
         };
-        reg.grant(crate::verbatim::canonicalize(&vault).unwrap(), None);
+        reg.grant(&crate::verbatim::canonicalize(&vault).unwrap(), None);
         reg.persist();
 
         assert_eq!(read_persisted(&store).len(), 1);
@@ -641,10 +641,10 @@ mod tests {
             store: Some(store.clone()),
             ..Registry::default()
         };
-        reg.grant(chosen.clone(), None);
-        reg.grant_for_launch(fixture.clone(), None);
+        reg.grant(&chosen.clone(), None);
+        reg.grant_for_launch(&fixture.clone(), None);
         // A verify list may name one folder twice, or by two spellings of one path.
-        reg.grant_for_launch(fixture.clone(), None);
+        reg.grant_for_launch(&fixture.clone(), None);
         assert!(
             reg.is_vault_granted(&fixture),
             "the fixture opens this launch"
@@ -658,7 +658,7 @@ mod tests {
             "the fixture is not kept"
         );
 
-        reg.grant_for_launch(chosen, None);
+        reg.grant_for_launch(&chosen, None);
         reg.persist();
         assert_eq!(
             read_persisted(&store),
@@ -666,7 +666,7 @@ mod tests {
             "a run naming a folder the person chose does not drop it"
         );
 
-        reg.grant(fixture, None);
+        reg.grant(&fixture, None);
         reg.persist();
         assert_eq!(
             read_persisted(&store).len(),
@@ -763,7 +763,7 @@ mod tests {
             source_store: Some(source_store.clone()),
             ..Registry::default()
         };
-        before.grant_source(code.clone());
+        before.grant_source(&code);
         before.persist_sources();
 
         let after = restored_from(&store, &source_store);
@@ -907,8 +907,8 @@ mod tests {
             source_store: Some(source_store.clone()),
             ..Registry::default()
         };
-        reg.grant(vault, Some(repo));
-        reg.grant_for_launch(fixture, Some(base.clone()));
+        reg.grant(&vault, Some(repo));
+        reg.grant_for_launch(&fixture, Some(base.clone()));
         reg.persist();
         reg.persist_sources();
 

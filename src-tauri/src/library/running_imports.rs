@@ -1,4 +1,8 @@
 //! Tracks the imports in flight: each one's stop flag, and the one-copy-per-folder claim.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashMap;
 use std::path::PathBuf;

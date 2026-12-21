@@ -97,7 +97,7 @@ pub(crate) struct RankDocumentsReply {
 pub(crate) fn rank_documents(
     snapshots: &HeldSnapshots,
     snapshot: u32,
-    request: RankDocumentsRequest,
+    request: &RankDocumentsRequest,
     files: &BTreeMap<String, String>,
 ) -> Result<RankDocumentsReply, &'static str> {
     let prepared = snapshots.held_as(snapshot)?;

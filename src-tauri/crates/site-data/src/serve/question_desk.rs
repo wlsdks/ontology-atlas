@@ -175,7 +175,7 @@ fn reason(reason: LeadReason) -> &'static str {
 pub(crate) fn question_desk(
     snapshots: &HeldSnapshots,
     snapshot: u32,
-    request: QuestionDeskRequest,
+    request: &QuestionDeskRequest,
     files: &BTreeMap<String, SentDeskFile>,
 ) -> Result<QuestionDeskReply, &'static str> {
     let prepared = snapshots.held_as(snapshot)?;

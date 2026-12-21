@@ -1,6 +1,10 @@
 //! Read-only discovery of MCP servers registered in Claude, project and Codex
 //! configs. Only env and header key names leave, never values, which are tokens.
 //! Unclassifiable Codex TOML entries are counted, not guessed, so no list is silently short.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod codex_toml;
 pub(crate) mod runtimes;

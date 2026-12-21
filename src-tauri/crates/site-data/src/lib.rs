@@ -48,8 +48,8 @@ pub fn run(
 ) -> Exit {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let answered = match words.as_slice() {
-        ["layout"] => layout::answer(input, layout::Placement::Settled),
-        ["layout", "--seeded"] => layout::answer(input, layout::Placement::Seeded),
+        ["layout"] => layout::answer(input, &layout::Placement::Settled),
+        ["layout", "--seeded"] => layout::answer(input, &layout::Placement::Seeded),
         ["serve"] => {
             return match serve::answer_lines(&mut BufReader::new(input), output) {
                 Ok(()) => Exit::Answered,

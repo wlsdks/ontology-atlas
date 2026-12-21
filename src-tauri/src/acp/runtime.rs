@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::{self, doctor};
 use std::collections::HashMap;

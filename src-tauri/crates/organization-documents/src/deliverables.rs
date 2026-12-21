@@ -631,7 +631,7 @@ mod tests {
         )
     }
 
-    fn ruled_out(claim: String) -> String {
+    fn ruled_out(claim: &str) -> String {
         format!("{claim}    ruled_out: 2026-11-21\n")
     }
 
@@ -655,7 +655,7 @@ mod tests {
                 "Lead",
                 &[
                     written("held_by", "Rui"),
-                    ruled_out(written("held_by", "Sora")),
+                    ruled_out(&written("held_by", "Sora")),
                 ],
             ),
             document(CLERK, "Clerk", &[written("held_by", "Mina")]),
@@ -680,7 +680,7 @@ mod tests {
                         Some(CLERK),
                         "Fifty-five a day, I count.",
                     ),
-                    ruled_out(written("fact:queue", "10")),
+                    ruled_out(&written("fact:queue", "10")),
                     claim(
                         "fact:queue",
                         "20",
@@ -690,9 +690,9 @@ mod tests {
                     ),
                     written("steps", "3 steps"),
                     claim("steps", "3 steps", "seen", None, "Three steps on screen."),
-                    ruled_out(written("takes", "2 days")),
+                    ruled_out(&written("takes", "2 days")),
                     written("fact:보류 사유 1위", "허브 회신 대기"),
-                    ruled_out(written("fact:top 3 reasons", "waiting on the hub")),
+                    ruled_out(&written("fact:top 3 reasons", "waiting on the hub")),
                 ],
             ),
             document(REVIEW, "Q4 review", &[written("fact:owner", "the clerk")]),

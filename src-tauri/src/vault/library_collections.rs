@@ -36,6 +36,10 @@ fn read_library_collections_file(path: &Path) -> Result<Option<String>, String> 
     Ok(Some(text))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command(async)]
 pub(crate) fn read_library_collections(root_path: String) -> Result<Option<String>, String> {
     crate::blocking::in_place(|| {
@@ -77,13 +81,15 @@ pub(crate) async fn write_library_collections(
     expected_content: Option<String>,
     content: String,
 ) -> Result<LibraryCollectionsWriteResult, String> {
-    run_blocking(move || write_library_collections_blocking(root_path, expected_content, content))
-        .await
+    run_blocking(move || {
+        write_library_collections_blocking(root_path, expected_content.as_ref(), content)
+    })
+    .await
 }
 
 fn write_library_collections_blocking(
     root_path: String,
-    expected_content: Option<String>,
+    expected_content: Option<&String>,
     content: String,
 ) -> Result<LibraryCollectionsWriteResult, String> {
     static WRITE_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
@@ -100,9 +106,7 @@ fn write_library_collections_blocking(
     ::confined_files::VaultSidecar::new(root)
         .create_folder()
         .map_err(|error| error.to_string())?;
-    let over = expected_content
-        .as_deref()
-        .map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
+    let over = expected_content.map_or(Over::NewFile, |text| Over::Bytes(text.as_bytes()));
     let written = write_vault_bytes_blocking(
         root_path.clone(),
         RELATIVE_PATH.into(),

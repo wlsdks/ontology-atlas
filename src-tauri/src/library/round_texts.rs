@@ -1,5 +1,9 @@
 //! `read_round_texts`: the page texts an unattended pass over the library holds, judged before and
 //! after it writes them. Nothing is read from or written to the disk.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use wiki_pages::{RoundText, round_text};
 

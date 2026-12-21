@@ -106,7 +106,7 @@ fn assert_graph(what: &str, input: &HeldGraph, graph: &Value, ordered: &Value) {
         recorded
             .iter()
             .find(of_project)
-            .map_or(json!([0, 0, 0]), |row| json!([row[3], row[2], row[1]]))
+            .map_or_else(|| json!([0, 0, 0]), |row| json!([row[3], row[2], row[1]]))
     };
 
     let index = IndexTree::new(&held, name_order("en"));

@@ -34,6 +34,10 @@ pub(crate) struct ImportControl<'a> {
     pub(crate) progress: Option<&'a dyn Fn(usize, usize)>,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Never overwrites and refuses a second copy of the same bytes; only a note-vault scan's
 /// offers replace an earlier copy at their own path (`note_vault.rs`). Nothing is written
 /// beside the copy, since a sidecar index would be a second canonical store
@@ -44,7 +48,7 @@ pub fn import_source_files(
     source_paths: Vec<String>,
 ) -> Result<Vec<SourceImportResult>, String> {
     crate::blocking::in_place(|| {
-        import_sources(&root_path, source_paths, &ImportControl::default())
+        import_sources(&root_path, &source_paths, &ImportControl::default())
     })
 }
 
@@ -58,6 +62,10 @@ pub struct SourceImportProgress {
 /// A 2,000-file copy sends about this many updates a second, not one per file.
 const PROGRESS_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 /// Copies offered paths into `sources/`, each under the folders Rust recorded when it
 /// offered the path, and streams how many are done. Off the main thread, so input stays live.
 #[tauri::command(async)]
@@ -90,7 +98,7 @@ pub fn import_offered_sources(
         };
         let outcome = import_sources(
             &root_path,
-            source_paths,
+            &source_paths,
             &ImportControl {
                 stop: Some(&stop),
                 progress: Some(&report),
@@ -106,13 +114,13 @@ pub fn import_offered_sources(
 
 pub(crate) fn import_sources(
     root_path: &str,
-    source_paths: Vec<String>,
+    source_paths: &[String],
     control: &ImportControl,
 ) -> Result<Vec<SourceImportResult>, String> {
     let folder = SOURCES_DIR;
     // Every offer is spent before any refusal, so a refused pick never stays importable.
     let mut resolved: HashMap<String, SourceOffer> = HashMap::new();
-    for source_path in &source_paths {
+    for source_path in source_paths {
         if !resolved.contains_key(source_path)
             && let Some(offer) = take_source_offer(source_path)
         {

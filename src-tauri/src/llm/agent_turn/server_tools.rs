@@ -55,7 +55,7 @@ impl Server for BridgeServer<'_> {
             self.conversation,
             self.vault_path,
             name,
-            arguments,
+            &arguments,
         )?;
         Ok(ServerReply {
             text: reply.text,

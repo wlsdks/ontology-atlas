@@ -346,6 +346,10 @@ fn write_answers(
     Ok(())
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "dropping the sender when the input ends is what closes the answers channel"
+)]
 fn read_lines(
     input: &mut dyn BufRead,
     answers: mpsc::Sender<(Option<u64>, Vec<u8>)>,
@@ -427,30 +431,30 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::MeasureProjectSource(asked)) => answered(answer_measurement(asked)),
         Ok(Request::ScanAgentFiles(asked)) => answered(answer_scan(asked)),
         Ok(Request::HarnessExperiments(asked)) => {
-            answered(Ok::<_, String>(answer_experiments(asked)))
+            answered(Ok::<_, String>(answer_experiments(&asked)))
         }
         Ok(Request::HarnessExperimentText(asked)) => answered(answer_experiment_text(asked)),
         Ok(Request::RankDocuments {
             snapshot,
             request,
             files,
-        }) => answered(rank_documents(snapshots, snapshot, request, &files)),
+        }) => answered(rank_documents(snapshots, snapshot, &request, &files)),
         Ok(Request::QuestionDesk {
             snapshot,
             request,
             files,
-        }) => answered(question_desk(snapshots, snapshot, request, &files)),
-        Ok(Request::VaultEditFrontmatter(asked)) => answered(vault_edit::frontmatter(asked)),
+        }) => answered(question_desk(snapshots, snapshot, &request, &files)),
+        Ok(Request::VaultEditFrontmatter(asked)) => answered(vault_edit::frontmatter(&asked)),
         Ok(Request::VaultEditBody(asked)) => answered(vault_edit::body(asked)),
         Ok(Request::VaultEditNewFile(asked)) => answered(vault_edit::new_file(asked)),
         Ok(Request::VaultEditRename(asked)) => answered(vault_edit::rename(asked)),
         Ok(Request::VaultEditSlug(asked)) => answered(vault_edit::slug(asked)),
-        Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(asked)),
-        Ok(Request::VaultEditCheckText(asked)) => answered(vault_edit::check_text(asked)),
-        Ok(Request::VaultEditMovedText(asked)) => answered(vault_edit::moved_text(asked)),
-        Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(asked)),
-        Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(asked)),
-        Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(asked)),
+        Ok(Request::VaultEditText(asked)) => answered(vault_edit::text(&asked)),
+        Ok(Request::VaultEditCheckText(asked)) => answered(vault_edit::check_text(&asked)),
+        Ok(Request::VaultEditMovedText(asked)) => answered(vault_edit::moved_text(&asked)),
+        Ok(Request::VaultEditDescription(asked)) => answered(vault_edit::description(&asked)),
+        Ok(Request::VaultEditEvidenceMark(asked)) => answered(vault_edit::evidence_mark(&asked)),
+        Ok(Request::VaultEditPatchPreview(asked)) => answered(vault_edit::patch_preview(&asked)),
         Ok(Request::NoteTexts { texts }) => answered(held_texts::note_texts(&texts)),
         Ok(Request::UnknownsInTexts { notes }) => answered(held_texts::unknowns(notes)),
         Ok(Request::ForYouInTexts { notes, locale }) => {
@@ -458,12 +462,14 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         }
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
-        Ok(Request::WikiJudgePageWrite(asked)) => answered(wiki_judgement::judge_page_write(asked)),
-        Ok(Request::MeaningTransitionPrepare(asked)) => {
-            answered(meaning_transition::prepare(asked))
+        Ok(Request::WikiJudgePageWrite(asked)) => {
+            answered(wiki_judgement::judge_page_write(&asked))
         }
-        Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(asked)),
-        Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(asked)),
+        Ok(Request::MeaningTransitionPrepare(asked)) => {
+            answered(meaning_transition::prepare(&asked))
+        }
+        Ok(Request::MeaningTransitionVerify(asked)) => answered(meaning_transition::verify(&asked)),
+        Ok(Request::MeaningTransitionParse(asked)) => answered(meaning_transition::parse(&asked)),
         Ok(Request::AcpTaskBaselineCapture(asked)) => answered(task_baseline::capture(asked)),
         Ok(Request::OpenVaultLayout { at, asked }) => Reply::after(
             Pool::Layout,

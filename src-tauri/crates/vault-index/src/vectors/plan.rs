@@ -157,7 +157,7 @@ fn plan_files(
                 removed: stamped.removed,
             }
         };
-        refresh(writer, root, stamped, progress)?;
+        refresh(writer, root, &stamped, progress)?;
         mark_after_rule_change(writer)?;
     }
     sweep_expired(writer, now_ms())?;
@@ -343,7 +343,7 @@ fn read_all(root: &Path, volume: &Volume, work: &[Work]) -> Vec<FileRead> {
 fn refresh(
     writer: &StoreWriter,
     root: &Path,
-    stamped: Stamped,
+    stamped: &Stamped,
     progress: &PrepareProgress,
 ) -> Result<()> {
     let now = now_ms();

@@ -595,7 +595,7 @@ pub fn new_relation(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when,
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
@@ -686,7 +686,7 @@ fn claim_with_note(
     folder: &FolderRead,
     read: &ReadDocument,
     log: Option<&str>,
-    note: ClaimNote<'_>,
+    note: &ClaimNote<'_>,
     fields: &[(&str, String)],
     today: &Day,
 ) -> Result<HandWrite, HandRefusal> {
@@ -835,7 +835,7 @@ pub fn new_reading(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when,
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
@@ -953,7 +953,7 @@ pub fn new_target(
         folder,
         read,
         log,
-        ClaimNote {
+        &ClaimNote {
             path: &note,
             when: today.as_str(),
             speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),

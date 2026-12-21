@@ -4,6 +4,10 @@
 //!
 //! Rust never moves the page itself, since loading a page closes the open folder and ends every
 //! conversation: it keeps the form's address until the page takes it and its own router goes there.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::sync::Mutex;
 

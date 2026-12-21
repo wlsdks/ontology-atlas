@@ -3,6 +3,10 @@
 //! Claude Code's own session list; while visible, from macOS's file-change notices and from the
 //! memory and CPU agents' commands use. Nothing here writes or leaves the machine, and the only
 //! process it signals is one it started.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 mod activity;
 mod agent_processes;

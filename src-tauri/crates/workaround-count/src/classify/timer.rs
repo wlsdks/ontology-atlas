@@ -226,7 +226,7 @@ impl<'t> Reader<'_, 't, '_> {
         if let Some((_, uses)) = helper
             && !uses.is_empty()
         {
-            return self.at_uses(call, &uses, callback, shape);
+            return self.at_uses(call, &uses, callback, shape.as_ref());
         }
         match (shape, callback) {
             (Some(shape), _) => Verdict::Counted {
@@ -244,7 +244,7 @@ impl<'t> Reader<'_, 't, '_> {
         call: Node<'t>,
         uses: &[Node<'t>],
         callback: Callback<'t>,
-        shape: Option<ShapeId>,
+        shape: Option<&ShapeId>,
     ) -> Verdict {
         let mut at = Vec::new();
         let mut first = None;
@@ -259,7 +259,7 @@ impl<'t> Reader<'_, 't, '_> {
                         }
                         _ => None,
                     }),
-                _ => shape.clone(),
+                _ => shape.cloned(),
             });
             if let Some(used_shape) = used_shape {
                 at.push(end_line(*used));

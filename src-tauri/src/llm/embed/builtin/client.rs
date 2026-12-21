@@ -411,7 +411,7 @@ impl BuiltinModel {
             })) => infer::reported_runtime(&device, &dtype, memory_bytes)
                 .ok_or(EmbedError::ResponseInvalid("runtime")),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                Err(from_worker(&code, detail))
+                Err(from_worker(&code, &detail))
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(error) => Err(error),
@@ -466,7 +466,7 @@ impl BuiltinModel {
         let result = match answer {
             Ok(Answer::Vectors { vectors, .. }) => checked(vectors, texts.len(), self.dimensions),
             Ok(Answer::Reply(Reply::Failed { code, detail, .. })) => {
-                return Err(from_worker(&code, detail));
+                return Err(from_worker(&code, &detail));
             }
             Ok(_) => Err(EmbedError::ResponseInvalid("answer")),
             Err(Wait::Stopped) => return Err(EmbedError::Cancelled),

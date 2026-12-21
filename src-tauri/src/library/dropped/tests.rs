@@ -50,8 +50,8 @@ fn a_dropped_folder_copies_only_documents_and_counts_what_it_skipped() {
     );
     assert_eq!(offer.total_bytes, 800);
 
-    let keys = offer.files.iter().map(|f| f.path.clone()).collect();
-    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
+    let keys: Vec<String> = offer.files.iter().map(|f| f.path.clone()).collect();
+    let results = import_sources(&vault, &keys, &ImportControl::default()).unwrap();
     assert!(
         results.iter().all(|row| row.status == "added"),
         "{results:?}"
@@ -88,7 +88,7 @@ fn a_single_dropped_file_is_offered_whatever_its_format() {
     assert_eq!(offer.files[0].relative_path, "whiteboard.png");
     let results = import_sources(
         &vault,
-        vec![offer.files[0].path.clone()],
+        &[offer.files[0].path.clone()],
         &ImportControl::default(),
     )
     .unwrap();
@@ -112,7 +112,7 @@ fn a_new_drop_withdraws_the_previous_drops_offers() {
     offer_dropped_paths(std::slice::from_ref(&second));
     let results = import_sources(
         &vault,
-        vec![earlier.files[0].path.clone()],
+        &[earlier.files[0].path.clone()],
         &ImportControl::default(),
     )
     .unwrap();
@@ -213,9 +213,9 @@ fn only_the_newest_drop_remembers_its_offers() {
     let published = offer_drop(second, std::slice::from_ref(&newer), |offer| offer);
     assert!(published.is_some());
     assert!(offer_drop(first, std::slice::from_ref(&older), |offer| offer).is_none());
-    let results = import_offered(&vault, vec![older.to_string_lossy().into_owned()]);
+    let results = import_offered(&vault, &[older.to_string_lossy().into_owned()]);
     assert_eq!(results[0].reason.as_deref(), Some("source-not-offered"));
-    let results = import_offered(&vault, vec![newer.to_string_lossy().into_owned()]);
+    let results = import_offered(&vault, &[newer.to_string_lossy().into_owned()]);
     assert_eq!(results[0].status, "added");
     fs::remove_dir_all(fixture).unwrap();
 }

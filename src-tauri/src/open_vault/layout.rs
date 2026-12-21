@@ -125,6 +125,10 @@ pub(crate) fn stop_when(
     move || cancellation.is_cancelled() || Instant::now() >= deadline
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn code_of(error: WireError) -> OpenVaultError {
     match error {
         WireError::Malformed { .. } => {

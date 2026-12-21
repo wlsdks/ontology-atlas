@@ -4,6 +4,10 @@
 //! off the page's thread with a log line before each act, and can put them back until the dialog
 //! closes. Nothing runs without a plan id from a press; never a branch on origin, never `--force`,
 //! never on Windows.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 #[cfg(not(windows))]
 mod act;

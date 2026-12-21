@@ -324,7 +324,7 @@ impl ToolChild {
         started.request(
             Asked::Start,
             "initialize",
-            json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
+            &json!({"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":program.client,"version":"1"}}),
             START_DEADLINE,
         )?;
         started.send_line(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))?;
@@ -351,7 +351,7 @@ impl ToolChild {
         &mut self,
         asked: Asked,
         method: &str,
-        params: Value,
+        params: &Value,
         within: Duration,
     ) -> Result<Value, String> {
         let id = self.next_id;
@@ -389,11 +389,11 @@ impl ToolChild {
         }
     }
 
-    pub(crate) fn call(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
         self.request(
             Asked::Change,
             "tools/call",
-            json!({"name": name, "arguments": arguments}),
+            &json!({"name": name, "arguments": arguments}),
             CALL_DEADLINE,
         )
     }
@@ -537,7 +537,7 @@ impl Conversations {
         conversation: &str,
         vault_path: &str,
         name: &str,
-        arguments: Value,
+        arguments: &Value,
     ) -> Result<VaultAgentToolReply, String> {
         if !is_allowed(name) {
             return Err(coded("tool-not-allowed", name));
@@ -683,7 +683,7 @@ impl Conversations {
             conversation,
             vault_path,
             &write.name,
-            arguments,
+            &arguments,
         )?;
         if stopped_unexpectedly(&write.name, &reply) {
             return Err(coded("tools-ended", "the tool stopped unexpectedly"));
@@ -781,6 +781,10 @@ pub(crate) fn applied_reply(reply: VaultAgentToolReply) -> ApplyHeldReply {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 #[tauri::command]
 pub fn vault_agent_tools_close(window: tauri::WebviewWindow, conversation_id: String) {
     CONVERSATIONS.close(window.label(), &conversation_id);

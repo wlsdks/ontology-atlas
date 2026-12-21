@@ -1,6 +1,10 @@
 //! The setup's native commands: the plan the card and sheet draw, Install, Stop and Remove. Install
 //! runs only on the person's press, and only the plan whose lines the sheet showed: a request whose
 //! lines differ from the plan built now is refused with `plan-changed`, and the sheet draws again.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

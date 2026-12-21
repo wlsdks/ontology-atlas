@@ -1,6 +1,10 @@
 //! The Git work tree a folder Atlas made inside a project lives in, which Merged reads when that
 //! project records no code folder. The app already grants it beside the folder
 //! (`src-tauri/src/vault/grants.rs`), so reading it asks for nothing new.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::path::{Path, PathBuf};
 

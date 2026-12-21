@@ -1,4 +1,8 @@
 //! Hashes files natively, so a scan of cited sources never sends file bytes over IPC.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::fs;
 use std::path::Path;

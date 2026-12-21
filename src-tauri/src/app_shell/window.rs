@@ -388,7 +388,7 @@ pub(crate) fn fit_main_window_to_display(
         let _ = window.maximize();
         let line = format!("[ontology-atlas-window-verify] fit source={source} maximized=true");
         log::info!("{line}");
-        write_verify_line(line);
+        write_verify_line(&line);
         return;
     }
 
@@ -449,7 +449,7 @@ pub(crate) fn fit_main_window_to_display(
             title_bar
         );
         log::info!("{line}");
-        write_verify_line(line);
+        write_verify_line(&line);
         return;
     }
 
@@ -480,7 +480,7 @@ pub(crate) fn fit_main_window_to_display(
         sanitized.repositioned
     );
     log::info!("{line}");
-    write_verify_line(line);
+    write_verify_line(&line);
 }
 
 pub(crate) fn schedule_show_main_window(app: AppHandle) {

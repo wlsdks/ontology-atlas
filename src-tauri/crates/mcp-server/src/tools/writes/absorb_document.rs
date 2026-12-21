@@ -147,6 +147,10 @@ fn head<'a>(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn refusal(error: AbsorbedFileRefusal) -> ToolError {
     match error {
         AbsorbedFileRefusal::NotFound(_) => ToolError::new(ErrorCode::NotFound, error.to_string()),

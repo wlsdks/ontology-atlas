@@ -79,12 +79,12 @@ impl TempVault {
         }
     }
 
-    pub fn at(dir: PathBuf) -> Self {
+    pub fn at(dir: &PathBuf) -> Self {
         hold_index_root();
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        std::fs::create_dir_all(dir).unwrap();
         Self {
-            root: canonical_vault_root(&dir).unwrap(),
+            root: canonical_vault_root(dir).unwrap(),
             _folder: None,
         }
     }

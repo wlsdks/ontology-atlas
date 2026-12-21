@@ -391,7 +391,7 @@ impl<'a> Fields<'a> {
             });
             return None;
         }
-        self.checked(field, written, |text| {
+        self.checked(field, &written, |text| {
             is_name(text).then(|| text.to_string())
         })
     }
@@ -407,7 +407,7 @@ impl<'a> Fields<'a> {
         if !self.no_pick(field, &written) {
             return None;
         }
-        self.checked(field, written, parse)
+        self.checked(field, &written, parse)
     }
 
     fn no_pick(&mut self, field: Field, written: &str) -> bool {
@@ -424,10 +424,10 @@ impl<'a> Fields<'a> {
     fn checked<T>(
         &mut self,
         field: Field,
-        written: String,
+        written: &str,
         parse: impl Fn(&str) -> Option<T>,
     ) -> Option<T> {
-        let value = parse(&written);
+        let value = parse(written);
         if value.is_none() {
             self.refuse(Refusal::InvalidValue {
                 block: self.block.clone(),
@@ -452,7 +452,7 @@ impl<'a> Fields<'a> {
         match self.optional(field) {
             None if self.refusals.len() > refused_before => None,
             None => Some(default),
-            Some(written) => self.checked(field, written, |text| in_range(text, 0, most)),
+            Some(written) => self.checked(field, &written, |text| in_range(text, 0, most)),
         }
     }
 
@@ -718,7 +718,7 @@ fn read_fetch_source(fields: &mut Fields<'_>) -> Option<String> {
         });
         return None;
     }
-    fields.checked(Field::From, written, |text| {
+    fields.checked(Field::From, &written, |text| {
         is_name(text).then(|| text.to_string())
     })
 }

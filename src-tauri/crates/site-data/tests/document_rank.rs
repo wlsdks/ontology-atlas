@@ -40,7 +40,7 @@ fn snapshot_line() -> Value {
     json!({ "command": "open_vault_snapshot", "bytes": STANDARD.encode(bytes) })
 }
 
-fn rank(request: Value, files: Value) -> Value {
+fn rank(request: &Value, files: &Value) -> Value {
     json!({ "command": "open_vault_rank_documents", "snapshot": 1, "request": request, "files": files })
 }
 
@@ -50,20 +50,20 @@ fn documents_rank_by_their_fields_and_by_the_texts_the_line_carries() {
     let answers = serve(&[
         snapshot_line(),
         rank(
-            json!({ "stamp": stamp, "query": "receipt", "limit": 15 }),
-            json!({}),
+            &json!({ "stamp": stamp, "query": "receipt", "limit": 15 }),
+            &json!({}),
         ),
         rank(
-            json!({ "stamp": stamp, "query": "midnight", "limit": 15, "bodies": { "rootPath": "/nowhere", "documents": [0, 1] } }),
-            json!({ "1": "---\ntitle: Café notes\n---\nThe café closes at midnight." }),
+            &json!({ "stamp": stamp, "query": "midnight", "limit": 15, "bodies": { "rootPath": "/nowhere", "documents": [0, 1] } }),
+            &json!({ "1": "---\ntitle: Café notes\n---\nThe café closes at midnight." }),
         ),
         rank(
-            json!({ "stamp": stamp, "query": "notes", "limit": 15, "kept": STANDARD.encode([0b01]) }),
-            json!({}),
+            &json!({ "stamp": stamp, "query": "notes", "limit": 15, "kept": STANDARD.encode([0b01]) }),
+            &json!({}),
         ),
         rank(
-            json!({ "stamp": stamp, "query": "notes", "limit": 15, "kept": STANDARD.encode([1, 0]) }),
-            json!({}),
+            &json!({ "stamp": stamp, "query": "notes", "limit": 15, "kept": STANDARD.encode([1, 0]) }),
+            &json!({}),
         ),
     ]);
     assert_eq!(

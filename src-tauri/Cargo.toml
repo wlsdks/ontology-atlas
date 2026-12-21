@@ -60,6 +60,35 @@ rust-version = "1.100"
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
 [workspace.lints.clippy]
+# Clippy's opinionated group, so CI's `-D warnings` holds the idioms it checks. An allow here hides
+# every future finding, so only a lint whose fix makes this code worse everywhere is allowed, each
+# with its reason; any other exception is an `#[expect]` at the code it excuses.
+pedantic = { level = "warn", priority = -1 }
+# No crate is published: `#[must_use]` on every pure function restates what each one caller does.
+must_use_candidate = "allow"
+# The error enums document their variants where declared; a section per function repeats them.
+missing_errors_doc = "allow"
+# Non-test code may not panic (`unwrap_used`, `panic` below), so there is no panic to document.
+missing_panics_doc = "allow"
+# A rule read top to bottom in one function stays whole; splitting it by line count scatters it.
+too_many_lines = "allow"
+# `write!` into a String returns a Result that cannot fail, so every site would gain an ignored one.
+format_push_string = "allow"
+format_collect = "allow"
+# Which files count as Markdown, code or an Office part is a case-sensitive rule the tests pin.
+case_sensitive_file_extension_comparisons = "allow"
+# Comments name products and formats (SpreadsheetML, FSEvents), not code.
+doc_markdown = "allow"
+# `assert_eq!(x, [])` needs a typed empty array where `assert!(x.is_empty())` reads plainly; 246
+# findings, nearly all in tests.
+assert_is_empty = "allow"
+# Layouts are byte-identical by design, so exact float equality is what rules and tests assert.
+float_cmp = "allow"
+# Nursery lints whose findings here are sound. `needless_collect` is not among them: it asks to
+# drop the `collect` that spawns every thread before the first join.
+redundant_clone = "warn"
+use_self = "warn"
+or_fun_call = "warn"
 unwrap_used = "warn"
 indexing_slicing = "warn"
 panic = "warn"

@@ -230,7 +230,7 @@ fn a_tool_off_the_allowlist_is_refused_before_a_child_starts() {
                 "c1",
                 &vault.to_string_lossy(),
                 name,
-                json!({}),
+                &json!({}),
             )
             .unwrap_err();
         assert!(refused.starts_with("tool-not-allowed"), "{refused}");
@@ -251,7 +251,7 @@ fn a_folder_that_is_not_a_granted_vault_is_refused_before_a_child_starts() {
             "c1",
             &other.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap_err();
     assert_eq!(refused, "vault-root-not-granted");
@@ -269,7 +269,7 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"limit": 3}),
+            &json!({"limit": 3}),
         )
         .unwrap();
     let echoed: Value = serde_json::from_str(&reply.text).unwrap();
@@ -315,7 +315,7 @@ fn the_child_is_killed_when_the_conversation_names_another_vault() {
             "c1",
             &first.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap();
     let (vault, old_pid) = conversations.child_of("main", "c1").unwrap();
@@ -334,7 +334,7 @@ fn the_child_is_killed_when_the_conversation_names_another_vault() {
             "c1",
             &second.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap();
     let (vault, new_pid) = conversations.child_of("main", "c1").unwrap();
@@ -364,7 +364,7 @@ fn the_same_conversation_and_vault_keep_one_child() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap();
     let (_, pid) = conversations.child_of("main", "c1").unwrap();
@@ -375,7 +375,7 @@ fn the_same_conversation_and_vault_keep_one_child() {
             "c1",
             &vault.to_string_lossy(),
             "get_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap();
     assert_eq!(conversations.child_of("main", "c1").unwrap().1, pid);
@@ -394,7 +394,7 @@ fn a_long_reply_is_cut_and_the_cut_is_said() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"padding": 9000}),
+            &json!({"padding": 9000}),
         )
         .unwrap();
     assert!(
@@ -417,7 +417,7 @@ fn every_reply_a_body_carries_is_found_for_the_audit() {
             "c1",
             &vault.to_string_lossy(),
             "read_source",
-            json!({"path": "src/a \"quoted\".ts"}),
+            &json!({"path": "src/a \"quoted\".ts"}),
         )
         .unwrap();
     // How a provider body carries it: a JSON string, here behind the OpenAI error prefix.
@@ -540,7 +540,7 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
                 conversation,
                 &vault.to_string_lossy(),
                 "list_concepts",
-                json!({}),
+                &json!({}),
             )
             .unwrap();
         serde_json::from_str::<Value>(&reply.text).unwrap()["repoRoot"].clone()
@@ -587,7 +587,7 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         "c1",
         &vault.to_string_lossy(),
         "list_concepts",
-        json!({"refuse": true}),
+        &json!({"refuse": true}),
     );
     assert!(refused.unwrap_err().starts_with("tools-refused"));
     let (_, pid) = conversations
@@ -600,7 +600,7 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"sleeper": true}),
+            &json!({"sleeper": true}),
         )
         .unwrap();
     assert_eq!(conversations.child_of("main", "c1").unwrap().1, pid);
@@ -625,7 +625,7 @@ fn a_server_that_ends_mid_call_leaves_the_change_unconfirmed_not_unwritten() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"exit": true}),
+            &json!({"exit": true}),
         )
         .unwrap_err();
     assert_eq!(gone, "tools-ended: the server ended");
@@ -643,7 +643,7 @@ fn an_answer_without_a_result_leaves_the_change_unconfirmed() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"bare": true}),
+            &json!({"bare": true}),
         )
         .unwrap_err();
     assert_eq!(bare, "tools-ended: an answer without a result");
@@ -662,7 +662,7 @@ fn a_server_that_ends_before_it_starts_wrote_nothing() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap_err();
     assert_eq!(unstarted, "tools-unavailable: the server ended");
@@ -680,7 +680,7 @@ fn an_internal_error_after_a_call_went_out_leaves_the_write_unconfirmed() {
             "c1",
             &vault.to_string_lossy(),
             "list_concepts",
-            json!({"refuse": -32603}),
+            &json!({"refuse": -32603}),
         )
         .unwrap_err();
     assert!(failed.starts_with("tools-ended: "), "{failed}");
@@ -730,7 +730,7 @@ fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
             "c1",
             &missing.to_string_lossy(),
             "list_concepts",
-            json!({}),
+            &json!({}),
         )
         .unwrap_err();
     assert!(failed.starts_with("vault-path-unresolvable: "), "{failed}");

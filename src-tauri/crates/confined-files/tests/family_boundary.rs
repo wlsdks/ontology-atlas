@@ -1071,7 +1071,7 @@ fn structure_offences(metadata: &Value) -> Vec<String> {
     offences
 }
 
-fn placed_package(name: &str, atlas: Value, dependencies: &[(&str, Option<&str>)]) -> Value {
+fn placed_package(name: &str, atlas: &Value, dependencies: &[(&str, Option<&str>)]) -> Value {
     let mut placed = package(name, dependencies);
     if let Some(fields) = placed.as_object_mut() {
         fields.insert("metadata".to_string(), json!({ "atlas": atlas }));
@@ -1087,7 +1087,7 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     let foundation = json!({ "kind": "foundation", "domain": "vault" });
 
     let no_kind = json!({ "packages": [
-        placed_package("brand-new-rule", json!({ "domain": "vault" }), &[]),
+        placed_package("brand-new-rule", &json!({ "domain": "vault" }), &[]),
         package("no-table-at-all", &[]),
     ]});
     let offences = structure_offences(&no_kind);
@@ -1106,8 +1106,8 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let service_to_service = json!({ "packages": [
-        placed_package("turn-engine", service.clone(), &[("standing-work", None)]),
-        placed_package("standing-work", service.clone(), &[]),
+        placed_package("turn-engine", &service.clone(), &[("standing-work", None)]),
+        placed_package("standing-work", &service, &[]),
     ]});
     let offences = structure_offences(&service_to_service);
     assert_eq!(offences.len(), 1, "{offences:?}");
@@ -1117,8 +1117,8 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let unlisted_rule_edge = json!({ "packages": [
-        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", None)]),
-        placed_package("wiki-pages", rule("library"), &[]),
+        placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", None)]),
+        placed_package("wiki-pages", &rule("library"), &[]),
     ]});
     let offences = structure_offences(&unlisted_rule_edge);
     assert_eq!(offences.len(), 1, "{offences:?}");
@@ -1130,24 +1130,24 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
     );
 
     let upward = json!({ "packages": [
-        placed_package("confined-files", foundation.clone(), &[("source-scan", None)]),
-        placed_package("source-scan", rule("connected-source"), &[]),
+        placed_package("confined-files", &foundation, &[("source-scan", None)]),
+        placed_package("source-scan", &rule("connected-source"), &[]),
     ]});
     assert_eq!(structure_offences(&upward).len(), 1);
 
     let unknown = json!({ "packages": [
-        placed_package("odd", json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
+        placed_package("odd", &json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
     ]});
     assert_eq!(structure_offences(&unknown).len(), 2);
 
     let fine = json!({ "packages": [
-        placed_package("source-reads", rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
-        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", Some("dev"))]),
-        placed_package("wiki-pages", rule("library"), &[]),
-        placed_package("confined-files", foundation, &[("confined-files", Some("dev"))]),
-        placed_package("agent-undo", json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
-        placed_package("turn-engine", service, &[("source-reads", None), ("confined-files", None)]),
-        placed_package("ontology-atlas", json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
+        placed_package("source-reads", &rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
+        placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", Some("dev"))]),
+        placed_package("wiki-pages", &rule("library"), &[]),
+        placed_package("confined-files", &foundation, &[("confined-files", Some("dev"))]),
+        placed_package("agent-undo", &json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
+        placed_package("turn-engine", &service, &[("source-reads", None), ("confined-files", None)]),
+        placed_package("ontology-atlas", &json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
     ]});
     assert_eq!(structure_offences(&fine), Vec::<String>::new());
 }

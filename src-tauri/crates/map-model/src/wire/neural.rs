@@ -23,7 +23,7 @@ use crate::rows::MapRows;
 /// The cloud on up to `threads` threads, `stopped` asked between its iterations. A layout that
 /// panics or gives a number that is not finite is `Failed`: the view keeps the picture it has.
 pub(super) fn answer(
-    asked: Asked<'_>,
+    asked: &Asked<'_>,
     threads: usize,
     started: Instant,
     stopped: Stopped<'_>,
@@ -39,7 +39,7 @@ pub(super) fn answer(
     let cloud = catch_unwind(AssertUnwindSafe(|| lay_out_cloud(&graph, threads, stopped)))
         .map_err(|_| WireError::Failed)?
         .ok_or(WireError::Stopped)?;
-    encode(&asked, &cloud, started)
+    encode(asked, &cloud, started)
 }
 
 /// O(concepts + relations).

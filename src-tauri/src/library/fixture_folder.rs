@@ -48,7 +48,7 @@ pub(super) fn plant_file(path: &Path, bytes: usize) {
     fs::write(path, body).unwrap();
 }
 
-pub(super) fn import_offered(vault: &str, keys: Vec<String>) -> Vec<SourceImportResult> {
+pub(super) fn import_offered(vault: &str, keys: &[String]) -> Vec<SourceImportResult> {
     import_sources(vault, keys, &ImportControl::default()).unwrap()
 }
 

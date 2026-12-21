@@ -1,5 +1,9 @@
 //! Optional Jev judgment. The saved key stays in Keychain; only an explicit
 //! app action sends the exact previewed JSON to the fixed TypeSafe endpoint.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;

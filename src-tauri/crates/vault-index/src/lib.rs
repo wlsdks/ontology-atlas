@@ -369,7 +369,7 @@ struct Removed {
 }
 
 impl Removed {
-    fn of(row: Row, path: &str) -> Self {
+    fn of(row: &Row, path: &str) -> Self {
         Self {
             id: row.id,
             path: path.to_string(),
@@ -393,7 +393,7 @@ impl<'a> Plan<'a> {
     fn file(&mut self, path: &'a str, stamp: Stamp, row: Option<Row>) {
         if u64::try_from(stamp.size).unwrap_or(u64::MAX) > VAULT_NOTE_MAX_BYTES {
             self.oversized.push(path);
-            self.removed.extend(row.map(|row| Removed::of(row, path)));
+            self.removed.extend(row.map(|row| Removed::of(&row, path)));
             return;
         }
         self.listed += 1;
@@ -454,7 +454,7 @@ fn stamp_pass<'a, F: Listed>(conn: &Connection, root: &Path, files: &'a [F]) -> 
         let row = rows.remove(path);
         match stamp {
             Some(stamp) => plan.file(path, stamp, row),
-            None => plan.removed.extend(row.map(|row| Removed::of(row, path))),
+            None => plan.removed.extend(row.map(|row| Removed::of(&row, path))),
         }
     }
     plan.removed.extend(
@@ -512,7 +512,7 @@ fn changed_pass<'a>(conn: &Connection, root: &Path, paths: &'a [String]) -> Resu
                 plan.file(path, stamp, row);
                 created += usize::from(is_new && plan.listed > listed_before);
             }
-            None => plan.removed.extend(row.map(|row| Removed::of(row, path))),
+            None => plan.removed.extend(row.map(|row| Removed::of(&row, path))),
         }
     }
     let listed_here = plan.listed;

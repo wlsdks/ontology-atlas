@@ -2,6 +2,10 @@
 //! channel. Everything asked of one open runs in turn on the folder pool: a batch, a resync or a
 //! question that comes while the folder is read waits for it, so no message overtakes another and
 //! no question reads a folder half moved. [`HeldFolders::ask`] is the one way into a held folder.
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};

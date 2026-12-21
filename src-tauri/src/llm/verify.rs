@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::cloud_model::drop_cloud_models;
 use super::http::{Call, Stop, send_text};
 use super::local_endpoint::{

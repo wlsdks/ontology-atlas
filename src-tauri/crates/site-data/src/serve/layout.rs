@@ -58,6 +58,10 @@ impl LayoutTaken {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 /// The code the app's command fails with.
 fn code_of(error: WireError) -> &'static str {
     match error {

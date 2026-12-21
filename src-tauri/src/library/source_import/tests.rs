@@ -85,7 +85,7 @@ fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
         .join("id_ed25519")
         .to_string_lossy()
         .into_owned();
-    let results = import_sources(&vault, vec![key], &ImportControl::default()).unwrap();
+    let results = import_sources(&vault, &[key], &ImportControl::default()).unwrap();
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-not-offered"));
     assert_eq!(results[0].sha256, None);
@@ -117,7 +117,7 @@ fn stop_ends_an_import_between_files_and_keeps_what_landed() {
     };
     let results = import_sources(
         &vault,
-        keys,
+        &keys,
         &ImportControl {
             stop: Some(&stop),
             progress: Some(&progress),

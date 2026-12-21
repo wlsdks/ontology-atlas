@@ -196,7 +196,7 @@ impl Connection {
                     id: of,
                     code,
                     detail,
-                })) if of == id => return Err(Wait::Failed(from_worker(&code, detail))),
+                })) if of == id => return Err(Wait::Failed(from_worker(&code, &detail))),
                 Some(_) => return Err(Wait::Failed(EmbedError::ResponseInvalid("id"))),
                 None => {}
             }
@@ -253,7 +253,7 @@ impl Connection {
 }
 
 /// Maps a worker's refusal back to the error it reported.
-pub(super) fn from_worker(code: &str, detail: String) -> EmbedError {
+pub(super) fn from_worker(code: &str, detail: &str) -> EmbedError {
     let detail: String = detail.chars().take(200).collect();
     match code {
         "embed-model-not-ready" => EmbedError::ModelNotReady,
@@ -319,7 +319,7 @@ pub(crate) fn check_in_worker(
     connection.end(limits);
     match answer {
         Answer::Reply(Reply::Checked { .. }) => Ok(()),
-        Answer::Reply(Reply::Failed { code, detail, .. }) => Err(from_worker(&code, detail)),
+        Answer::Reply(Reply::Failed { code, detail, .. }) => Err(from_worker(&code, &detail)),
         _ => Err(EmbedError::ResponseInvalid("answer")),
     }
 }

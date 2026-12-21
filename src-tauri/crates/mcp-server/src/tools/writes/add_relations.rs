@@ -291,7 +291,7 @@ fn add_relation(
         }
         (text, notice)
     };
-    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, &text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {

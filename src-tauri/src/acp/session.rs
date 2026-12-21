@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 pub(crate) mod agent_process;
 pub(crate) mod fix_scope;
 pub(crate) mod permission_verdict;

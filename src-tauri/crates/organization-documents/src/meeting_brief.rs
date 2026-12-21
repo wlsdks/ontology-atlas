@@ -661,7 +661,7 @@ mod tests {
     }
 
     /// `claim` as heard in `source` in the words `quote`.
-    fn spoken(claim: String, source: &str, quote: &str) -> String {
+    fn spoken(claim: &str, source: &str, quote: &str) -> String {
         claim
             .lines()
             .map(|line| {
@@ -676,7 +676,7 @@ mod tests {
             .collect()
     }
 
-    fn ruled_out(claim: String) -> String {
+    fn ruled_out(claim: &str) -> String {
         format!("{claim}    ruled_out: 2026-11-21\n")
     }
 
@@ -886,7 +886,7 @@ mod tests {
                     "role",
                     "Old",
                     &[
-                        ruled_out(written("ended", "2026-01-01")),
+                        ruled_out(&written("ended", "2026-01-01")),
                         written("held_by", "Rui"),
                         written("in", TEAM),
                     ],
@@ -1242,7 +1242,7 @@ mod tests {
                     "goal",
                     slug,
                     &[spoken(
-                        claim("wanted_by", TEAM, Some(LEAD), when),
+                        &claim("wanted_by", TEAM, Some(LEAD), when),
                         "sources/notes.md",
                         slug,
                     )],
@@ -1263,7 +1263,7 @@ mod tests {
                 document(
                     "goal",
                     "Ruled",
-                    &[ruled_out(claim(
+                    &[ruled_out(&claim(
                         "wanted_by",
                         TEAM,
                         Some(LEAD),
@@ -1308,7 +1308,7 @@ mod tests {
         const WORDS: &str = "I will send the report by December 1.";
         let meeting = |says: &str, answer: &str, by: &str, when: &str| {
             spoken(
-                claim(says, answer, Some(by), when),
+                &claim(says, answer, Some(by), when),
                 "sources/meeting.md",
                 WORDS,
             )
@@ -1336,7 +1336,7 @@ mod tests {
             goal(
                 "organization/goals/a-another-file",
                 vec![spoken(
-                    claim("wanted_by", TEAM, Some(LEAD), "2026-11-12"),
+                    &claim("wanted_by", TEAM, Some(LEAD), "2026-11-12"),
                     "sources/call.md",
                     WORDS,
                 )],
@@ -1440,7 +1440,7 @@ mod tests {
                     &[
                         said("threshold", "500", LEAD),
                         written("threshold", "700"),
-                        ruled_out(written("threshold", "900")),
+                        ruled_out(&written("threshold", "900")),
                     ],
                     &[],
                 ),

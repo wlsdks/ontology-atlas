@@ -138,13 +138,13 @@ enum Members {
 impl Home {
     fn members(self) -> Option<Members> {
         Some(match self {
-            Home::Off => return None,
-            Home::Project => Members::Projects,
-            Home::Domain => Members::Domains,
-            Home::Loose => Members::Loose,
-            Home::Capability { domain } => Members::Capabilities(domain),
-            Home::ElementOfCapability { capability, .. } => Members::Elements(capability),
-            Home::ElementOfDomain { domain } => Members::Elements(domain),
+            Self::Off => return None,
+            Self::Project => Members::Projects,
+            Self::Domain => Members::Domains,
+            Self::Loose => Members::Loose,
+            Self::Capability { domain } => Members::Capabilities(domain),
+            Self::ElementOfCapability { capability, .. } => Members::Elements(capability),
+            Self::ElementOfDomain { domain } => Members::Elements(domain),
         })
     }
 }
@@ -298,7 +298,7 @@ impl MapGraph {
         self.listed = listed;
         let mut stated = std::mem::take(&mut self.stated);
         splice(&mut stated, change.relations, |row| {
-            self.state(row, &mut touched)
+            self.state(&row, &mut touched)
         });
         self.stated = stated;
 
@@ -324,15 +324,12 @@ impl MapGraph {
             id: Arc::clone(id),
             ..HeldConcept::default()
         };
-        let slot = match self.free_concepts.pop() {
-            Some(slot) => {
-                self.concepts[slot] = concept;
-                slot
-            }
-            None => {
-                self.concepts.push(concept);
-                self.concepts.len() - 1
-            }
+        let slot = if let Some(slot) = self.free_concepts.pop() {
+            self.concepts[slot] = concept;
+            slot
+        } else {
+            self.concepts.push(concept);
+            self.concepts.len() - 1
         };
         self.by_id.insert(Arc::clone(id), slot);
         slot
@@ -348,22 +345,19 @@ impl MapGraph {
         slot
     }
 
-    fn state(&mut self, row: Relation, touched: &mut Touched) -> Slot {
+    fn state(&mut self, row: &Relation, touched: &mut Touched) -> Slot {
         let relation = HeldRelation {
             from: self.slot_of(&row.from),
             to: self.slot_of(&row.to),
             relation_type: row.relation_type,
             held: true,
         };
-        let slot = match self.free_relations.pop() {
-            Some(slot) => {
-                self.relations[slot] = relation;
-                slot
-            }
-            None => {
-                self.relations.push(relation);
-                self.relations.len() - 1
-            }
+        let slot = if let Some(slot) = self.free_relations.pop() {
+            self.relations[slot] = relation;
+            slot
+        } else {
+            self.relations.push(relation);
+            self.relations.len() - 1
         };
         self.concepts[relation.from].relations.push(slot);
         if relation.to != relation.from {

@@ -70,7 +70,7 @@ fn candidates(files: &BTreeMap<String, String>) -> (Vec<(String, &String)>, usiz
 }
 
 /// `read_harness_experiments`, by the projection the app's command calls. O(the records' bytes).
-pub(super) fn answer_experiments(asked: ExperimentsAsked) -> ExperimentRecords {
+pub(super) fn answer_experiments(asked: &ExperimentsAsked) -> ExperimentRecords {
     let (found, more) = candidates(&asked.files);
     let read = found.into_iter().map(|(name, text)| {
         let text = if text.len() as u64 > RECORD_MAX_BYTES {

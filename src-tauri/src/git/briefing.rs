@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;

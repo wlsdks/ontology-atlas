@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 // BYOK API keys live in the OS keychain so the WebView never sees them, since
 // browser storage is exposed to XSS: the frontend stores a key once, and
 // only presence and the last four characters ever come back.

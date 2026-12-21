@@ -94,7 +94,7 @@ fn opened(vaults: &OpenVaults, graph: GraphSnapshot) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot: graph,
             },
@@ -424,7 +424,7 @@ fn a_project_ranking_asked_late_or_on_an_older_revision_is_refused() {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: identity.open_id,
                 snapshot: ledgers(2),
             },

@@ -682,7 +682,7 @@ fn bytes_of(map: &BreadthMap) -> usize {
     render_breadth_map(map).len()
 }
 
-fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
+fn fit_breadth_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let budget = bytes_of(&BreadthMap {
         abilities: Vec::new(),
         abilities_omitted: 0,
@@ -690,12 +690,12 @@ fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow
     });
     if budget <= BREADTH_TEXT_BUDGET {
         return cap_abilities(
-            &map,
+            map,
             &|candidate| bytes_of(candidate) <= MAP_TEXT_LIMIT,
             keep_fair_shares,
         );
     }
-    let by_area = area_map(&map, collection, found);
+    let by_area = area_map(map, collection, found);
     cap_abilities(
         &by_area,
         &|candidate| {
@@ -819,7 +819,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
         next: String::new(),
     };
     map.next = flat_next(&map, abilities.rows.len());
-    let fitted = fit_breadth_map(map, &collection, &abilities.found);
+    let fitted = fit_breadth_map(&map, &collection, &abilities.found);
     let text = render_breadth_map(&fitted);
     Survey {
         map: fitted,

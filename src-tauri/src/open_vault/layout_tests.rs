@@ -472,7 +472,7 @@ fn a_new_open_does_not_cancel_a_layout() {
         vaults
             .accept_snapshot(
                 "main",
-                SnapshotMessage {
+                &SnapshotMessage {
                     open_id: 0,
                     snapshot: GraphSnapshot::default(),
                 },
@@ -534,7 +534,7 @@ fn opened_for_search(vaults: &OpenVaults) -> OpenVaultIdentity {
     vaults
         .accept_snapshot(
             "main",
-            SnapshotMessage {
+            &SnapshotMessage {
                 open_id: 0,
                 snapshot: GraphSnapshot {
                     node_ids: vec!["capability:order".into()],

@@ -207,7 +207,7 @@ fn row_size(cells: &[Cow<'_, str>]) -> usize {
 /// Offers a row that has a cell with text, or refuses one past what a read may unpack.
 fn offer_row(
     sheet: &SheetEntry,
-    row: OpenRow<'_>,
+    row: &OpenRow<'_>,
     collector: &mut impl UnitSink,
 ) -> ControlFlow<UnitsError> {
     let anchor = || format!("s{}r{}", sheet.number, row.number);
@@ -287,7 +287,7 @@ pub(crate) fn offer_xlsx_units(
                 }
                 Node::Close(name) if name.is(Sheet, "row") => {
                     if let Some(row) = row.take() {
-                        return offer_row(&sheet, row, collector);
+                        return offer_row(&sheet, &row, collector);
                     }
                 }
                 Node::Open(tag) if tag.name.is(Sheet, "c") => {

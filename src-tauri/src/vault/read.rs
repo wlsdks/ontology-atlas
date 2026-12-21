@@ -1,3 +1,7 @@
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take owned arguments"
+)]
 use super::scope::{canonical_root, resolve_existing_inside};
 use serde::Serialize;
 use std::fs;

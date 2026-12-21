@@ -121,6 +121,10 @@ pub(super) fn open_offered_file(offer: &SourceOffer) -> Result<fs::File, &'stati
     Ok(file)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "passed to `map` or `map_err` as a function, which hands over its argument"
+)]
 fn open_failure_reason(error: std::io::Error) -> &'static str {
     #[cfg(unix)]
     if error.raw_os_error() == Some(libc::ELOOP) {
