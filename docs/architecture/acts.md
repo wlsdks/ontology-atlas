@@ -96,7 +96,7 @@ pub trait Act: Operation {
     type Input; type Output; type Failure: FailureCode;
     const NARROWS: &'static [Narrowing];   // stricter than its class for a caller kind; never looser
     const CALLS: Calls;               // OfferThenPerform | OneCall
-    const STOPS_ONLY: bool;           // may run as an unrecorded stop (section 7)
+    const TAKES_AWAY_ONLY: bool;      // may run unrecorded: it only stops or narrows (section 7)
     const UNDONE_BY: Option<OperationName>;   // another act, or none
     const EXCEPTION: Option<&'static str>;     // the written exception it acts under
 }
@@ -408,15 +408,18 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
   it never queues an act behind the log.
 - **The one exception: an unrecorded stop** (record D7, decided by the owner on 2026-12-21). A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
-  written, an act that only stops something may still run: end an agent, cancel a turn, pause a
-  run, refuse a request. The list is closed. Every other act is refused with `cannot-record`.
-  - The receipt and the row say "Stopped. Not recorded."
+  written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
+  run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
+  2.3.2: Ask before every write, a read switched off, unlisting, withdrawing a bot, removing a
+  connector or a key). The list is closed. Every other act is refused with `cannot-record`.
+  - The receipt and the row say "Stopped. Not recorded.", or for a revocation what was taken away
+    and "Not recorded."
   - The door keeps a note of each unrecorded stop in memory (Q28). When the log can be written
     again, it writes one *note line* per stop before any other line: the act, its targets, the
     caller kind and the time it ran, marked as written after the fact. A note line is its own line
     kind, so nobody can read it as a line that was on disk before the effect.
   - If the app exits before the log returns, the notes are lost; the person was told at the press.
-  - The type holds it: only acts with `STOPS_ONLY` accept the unrecorded form of `Logged`. This
+  - The type holds it: only acts with `TAKES_AWAY_ONLY` accept the unrecorded form of `Logged`. This
     amends "logged first" of record `ed30a160` for that list alone.
 
 ## 8. Why

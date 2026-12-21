@@ -185,12 +185,26 @@ agent, the cards waiting for an answer, an LLM request on its way out, and the c
 work.
 
 **R-TURN-14. A revocation reaches every live holder before the person's action returns: each holder
-is narrowed, or ended when it cannot be narrowed, within Q56.** **R-TURN-15. A holder never
-recreates what the person removed.** Each revocation is one act of class Consent. Its do step sends
-`revoke(scope)` to the owner of each kind of holder, and each answers once it holds no more than the
-scope leaves, so the act settles `Done` only when all have answered; a holder that does not answer
-within Q56 is ended, and the act says so. A narrowed turn follows R-TURN-4 and R-TURN-13, so a proof
-judged before the revocation is not written. A writer of anything the person can remove (the line
+is narrowed, and only a holder that cannot be narrowed is ended, after Q56.** **R-TURN-15. A holder
+never recreates what the person removed.** Each revocation is one act of class Consent. It is never
+refused, never kept waiting and never ends work that is only busy:
+
+- **A turn or a run is narrowed through a cell beside its inbox,** as cancel is (R-PROC-4). The act
+  writes the mandate's new revision, or the run's pause, into that cell, and writing it is the
+  holder's answer; R-TURN-13 reads the cell at every write to the agent, and the supervisor before
+  every reserved step. So a conversation busy on a long write is narrowed at its next write, never
+  ended for being busy, and a proof judged before the revocation is not written.
+- **Only a holder that cannot be narrowed is ended:** a process that was given a secret the person
+  removed (a value cannot be taken back from a process), and a keeper that cannot be reached within
+  Q56. The act names each in its offer and says which were ended.
+- **The holders are every line per live hosted agent, proved or not.** An agent still under its
+  keeper while the app reattaches is a holder too: reattach checks each revocation made since the
+  line was written (a removed connector, an unlisted folder, a withdrawn bot) against the line
+  before it gives the agent back, and ends an agent that holds what was removed.
+- **A revocation claims no holder,** so an act already holding a conversation's claim cannot make it
+  wait Q32 or answer `busy`.
+- **A full disk cannot stop it.** A revocation only takes authority away, so it may run unrecorded
+  under record D7, as a stop may, with its note line written when the log returns. A writer of anything the person can remove (the line
 per live hosted agent, a folder's undo store, last place and index, the ledger) takes proof that its
 place is still listed, which the unlisting act withdraws first, so it writes nothing once the place
 is gone, and R-TURN-12 writes a narrowing only into a line that still exists.
@@ -199,9 +213,9 @@ Every action that takes authority back today, read from the code at `4584c9ce63`
 
 | Action | Today | In the target, the live holders it reaches | Its test |
 |---|---|---|---|
-| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`), but the API runner's turn reads it once at its start (`use-vault-agent.ts:178,206`), and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
+| Ask before every write, on | each request re-reads the setting (`ask-permission.ts:120`, `:224`, `:234`); the API runner's turn read it once at its start (`use-vault-agent.ts:178,206`), which is fixed on main before S16 as its own change, and an open card or a card in its settle delay is not re-checked (`ask-permission.ts:277-281`) | every live turn, the API runner's included, narrowed at once (R-TURN-4); a proof judged before it is refused (R-TURN-13); a waiting card stays for the person and is never answered automatically; the tool server already asks before every write in a hosted conversation, and its question is judged under the narrowed mandate | S16 |
 | Plan mode, an investigation turn | read at each request's arrival (`ask-permission.ts:120`, `:220`) | the turn's mandate narrowed at once, as above | S16 |
-| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:318-333`, `:339-344`, `:348-359`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal runs before the session-list check and is not switched off with it (`agent_processes.rs:7,91`; `work_status/mod.rs:80,110,139`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk is part of the session-list read and stops with it | S09 |
+| A Running read switched off: session list, steps, names, file pulse, load | each drops what it holds and stops its reads at once (`agent_sessions.rs:318-333`, `:339-344`, `:348-359`; `file_pulse.rs:290-300`; `load.rs:407-415`); the walk that names an agent's terminal reads the process tree, not the session list, and runs whatever that switch says (`agent_processes.rs:281-296`), which is what record `ed30a160` and the Running spec decide (`docs/specs/2026-12-21-running-tab.md:236-238`) | the owner of that source drops its lease and its held data before the act returns, and its topics read `Unknown(SwitchedOff)`; the terminal walk stays governed by `ed30a160` | S09 |
 | Unlist a folder (Privacy, the recent list) | deletes the folder's undo store, last place, index and records (`vault/index.rs:752-768`); agents, tool servers and turns in it run on, and its grant stays for the launch (`vault/index.rs:771`) | every live turn and task agent loses that folder from its mandate at once; a turn left with no place to write is interrupted; a run of that vault pauses; a waiting card for a write there is refused "this folder is no longer listed"; the tool server's next write or read there is judged under the narrowed mandate and refused; no writer recreates what was deleted (R-TURN-15) | S17: unlist during a turn; the next write there is refused, and no undo store, index or hosted line comes back |
 | Ungrant a folder | no such action exists: a grant is kept for the launch and only a missing root is forgotten (`vault/grants.rs:331-338`) | none today. An ungrant added later is a row of this table with the holders of unlisting | S17's test, when it exists |
 | Dismiss a hosted session's line | memory only (`running-board.ts:864-880`); a hosted line is never kept once it departs (`:806`) | dismissing a live hosted session is End first (next row), then the line is removed; no holder writes the line again | S17 |

@@ -146,7 +146,7 @@ impl Act for DevServerEnd {
     type Output = Ended;
     type Failure = DevServerEndFailure;
     const CALLS: Calls = Calls::OneCall;       // the input names its one target by identity
-    const STOPS_ONLY: bool = false;
+    const TAKES_AWAY_ONLY: bool = false;
     const UNDONE_BY: Option<OperationName> = None;
     const EXCEPTION: Option<&'static str> = Some("control-tower");
 }

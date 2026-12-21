@@ -203,7 +203,7 @@ effect happens before its line is on disk.
 | | The system | The person |
 |---|---|---|
 | **An act that changes something** (remove a worktree, start an agent, allow a card, send a prompt) | refused with `cannot-record`; the effect port is never reached | a banner: "Atlas cannot write its record (the disk is full). It will not change anything until it can. You can still stop things." |
-| **A stop** (end an agent, cancel a turn, pause a run, refuse a card) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded." on the receipt and on the row |
+| **A stop or a revocation** (end an agent, cancel a turn, pause a run, refuse a card; switch on Ask before every write, switch a read off, unlist a folder, withdraw a bot, remove a connector or a key) | runs. The door keeps a note of it in memory, at most Q28 of them; one more is refused | "Stopped. Not recorded.", or what was taken away and "Not recorded.", on the receipt and on the row |
 | **The log can be written again** | before any other line, one note line per unrecorded stop: which stop ran, on what, for which caller and when, marked as written after the fact | the row's mark changes to "Recorded afterwards" |
 | **The app exits before the log returns** | the notes are lost | nothing more: the person was told at the press |
 
@@ -212,7 +212,7 @@ effect happens before its line is on disk.
 - A ledger write that fails stops the run before anything is sent; the run shows "paused: cannot
   write the ledger".
 - Agents will hit the full disk themselves; Atlas shows what they then report.
-- **Held by** I6, whose one exception this is. Only acts declared as stops accept the unrecorded
+- **Held by** I6, whose one exception this is. Only acts declared as taking something away (`TAKES_AWAY_ONLY`) accept the unrecorded
   form of the log proof ([acts.md](acts.md), section 7).
 - **Proved by** *log that cannot be written*: the log port fails; every act in the catalogue is
   performed; exactly the four stops reach an effect port, every other counting port reads zero, and
