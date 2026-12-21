@@ -5,13 +5,13 @@ import {
   acpCommandVerdict,
   acpFixAgentStart,
   acpPermissionVerdict,
-  acpSessionPid,
   listenToAcpSession,
   prepareAcpAdapter,
   sendAcpLine,
   startAcpSession,
   stopAcpSession,
 } from '@/shared/lib/agent-chat/tauri-acp';
+import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 
 import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
