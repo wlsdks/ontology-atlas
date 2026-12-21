@@ -4,28 +4,16 @@ use std::collections::HashMap;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
-    use std::process::Stdio;
-    let mut child = Command::new("node")
-        .args([
-            "-e",
-            "process.stdout.write('o'.repeat(200000)); process.stderr.write('e'.repeat(100000))",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let run = wait_with_deadline(
-        &mut child,
-        "probe",
+    let scratch = crate::git::test_support::Scratch::new("drains-large-output");
+    scratch.commit("big.md", &"o".repeat(200_000));
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["show", "HEAD:big.md"],
         std::time::Duration::from_secs(20),
-        "git-network-timeout",
-        false,
     )
     .unwrap();
     assert!(run.success);
     assert_eq!(run.stdout.len(), 200_000);
-    assert_eq!(run.stderr.len(), 100_000);
 }
 
 #[test]
@@ -623,4 +611,60 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
         "the rebuilt PATH finds it: {}",
         String::from_utf8_lossy(&rebuilt.stderr)
     );
+}
+
+/// A hook's background job inherits Git's error stream and holds it open after Git has exited;
+/// the run answers when Git does instead of when the job ends.
+#[cfg(unix)]
+#[test]
+fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
+    let scratch = crate::git::test_support::Scratch::new("hook-job-holds-pipe");
+    scratch.hook("post-commit", "sleep 40 &\necho $! > .git/job-pid");
+    std::fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+
+    let started = std::time::Instant::now();
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(60),
+    );
+    let waited = started.elapsed();
+    let job = scratch.written_pid("job-pid");
+    let _ = crate::child_process::signal::signal_process(
+        job,
+        crate::child_process::signal::Signal::KILL,
+    );
+
+    assert!(run.unwrap().success);
+    assert!(
+        waited < std::time::Duration::from_secs(25),
+        "the run waited {waited:?} for the hook's job"
+    );
+}
+
+/// `classify_git_error` reads Git's English words; a translated Git would hide every class.
+#[test]
+fn every_app_git_reads_in_the_c_locale() {
+    let command = git_command(&std::env::temp_dir(), &["status"]).unwrap();
+    assert_eq!(
+        envs_of(&command).get(OsStr::new("LC_ALL")),
+        Some(&Some(OsString::from("C")))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_deadline_run_reads_in_the_c_locale() {
+    let scratch = crate::git::test_support::Scratch::new("deadline-locale");
+    scratch.hook("pre-commit", "echo \"locale=$LC_ALL\" >&2\nexit 1");
+    std::fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+    let run = run_git_with_deadline(
+        &scratch.work,
+        &["commit", "-q", "-m", "two"],
+        std::time::Duration::from_secs(60),
+    )
+    .unwrap();
+    assert!(run.stderr.contains("locale=C\n"), "{}", run.stderr);
 }

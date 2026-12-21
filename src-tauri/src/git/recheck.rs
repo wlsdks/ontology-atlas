@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
@@ -358,25 +359,18 @@ pub fn git_uncommitted_paths(
                 unchecked,
             });
         }
-        let mut args = vec![
-            "-c",
-            "core.quotepath=false",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=no",
-            "--",
-        ];
+        let mut args = PORCELAIN_STATUS.to_vec();
+        args.extend(["--untracked-files=no", "--"]);
         args.extend(wanted.iter().map(|(_, resolved)| resolved.as_str()));
         let out = run_git(&vault.repo_root, &args)?;
         if !out.success {
             return Err(short_detail(&out.stderr));
         }
-        let changed: std::collections::HashSet<&str> = out
-            .stdout
-            .split('\0')
-            .filter_map(|record| record.get(3..))
-            .filter(|path| !path.is_empty())
+        let rows = parse_porcelain(&out.stdout);
+        let changed: std::collections::HashSet<&str> = rows
+            .iter()
+            .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
+            .map(String::as_str)
             .collect();
         Ok(UncommittedPaths {
             changed: wanted

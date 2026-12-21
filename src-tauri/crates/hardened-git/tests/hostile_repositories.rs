@@ -709,3 +709,104 @@ mod planted_weapons {
         );
     }
 }
+
+/// A commit runs the repository's hooks, and a hook may start processes that outlive it.
+#[cfg(unix)]
+mod processes_git_leaves {
+    use super::support::plain_git;
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+    use std::time::Instant;
+
+    /// A repository with one staged file and `body` as its hook `name`.
+    fn repository_with_hook(base: &TempDir, name: &str, body: &str) -> std::path::PathBuf {
+        let repo = new_repository(base, "repo");
+        let hooks = repo.join(".git").join("test-hooks");
+        std::fs::create_dir_all(&hooks).expect("hooks folder");
+        let hook = hooks.join(name);
+        std::fs::write(&hook, format!("#!/bin/sh\n{body}\n")).expect("hook");
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        plain_git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()]);
+        std::fs::write(repo.join("note.md"), "# one\n").expect("write note");
+        plain_git(&repo, &["add", "note.md"]);
+        repo
+    }
+
+    fn commit() -> Vec<String> {
+        ["commit", "-q", "-m", "one"].map(String::from).to_vec()
+    }
+
+    /// The process id a hook wrote to `.git/<file>`, once it has.
+    fn written_pid(repo: &Path, file: &str) -> String {
+        let started = Instant::now();
+        loop {
+            if let Ok(text) = std::fs::read_to_string(repo.join(".git").join(file))
+                && !text.trim().is_empty()
+            {
+                return text.trim().to_string();
+            }
+            assert!(started.elapsed() < Duration::from_secs(30), "no pid in {file}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn alive(pid: &str) -> bool {
+        Command::new("kill")
+            .args(["-0", pid])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+
+    /// The job inherits git's error stream and holds it open after git has exited.
+    #[test]
+    fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
+        let base = TempDir::new("held-stream");
+        let repo = repository_with_hook(&base, "post-commit", "sleep 40 &\necho $! > .git/job");
+        let args = commit();
+        let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.environment = Some(isolated_environment());
+        invocation.timeout = Some(Duration::from_secs(60));
+
+        let started = Instant::now();
+        let output = run_git(invocation);
+        let waited = started.elapsed();
+        let job = written_pid(&repo, "job");
+        let _ = Command::new("kill").args(["-KILL", &job]).status();
+
+        assert!(output.expect("runs").success());
+        assert!(
+            waited < Duration::from_secs(25),
+            "the run waited {waited:?} for the job"
+        );
+    }
+
+    #[test]
+    fn a_run_in_its_own_group_ends_with_every_process_it_started() {
+        let base = TempDir::new("own-group");
+        let repo = repository_with_hook(&base, "pre-commit", "echo $$ > .git/hook\nsleep 45");
+        let args = commit();
+        let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.environment = Some(isolated_environment());
+        invocation.timeout = Some(Duration::from_secs(5));
+        let kill_group = |group: u32| {
+            let _ = Command::new("kill")
+                .args(["-KILL", "--", &format!("-{group}")])
+                .status();
+        };
+        invocation.kill_group = Some(&kill_group);
+
+        assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
+        let hook = written_pid(&repo, "hook");
+        let started = Instant::now();
+        while alive(&hook) {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the hook outlived its run"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(plain_git(&repo, &["rev-list", "--all"]).is_empty());
+    }
+}
