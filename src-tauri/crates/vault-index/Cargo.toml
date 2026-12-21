@@ -45,8 +45,16 @@ workspace = true
 [features]
 # Lets a release build (the benchmark) read OATLAS_INDEX_DIR; the app never enables it.
 index-dir-override = []
-# Pause points the crate's own tests park a run at (`pause`); only its dev-dependency enables it.
+# Pause points the crate's own tests park a run at (`pause`), and the write a test sends from a
+# process of its own (`rows::put`, `vault-rows-bridge`); only its dev-dependency enables it.
 test-hooks = []
+
+# Built only with the crate's tests, which end it in the middle of a batch (`tests/rows.rs`).
+[[bin]]
+name = "vault-rows-bridge"
+path = "src/bin/vault-rows-bridge.rs"
+required-features = ["test-hooks"]
+test = false
 
 [[bin]]
 name = "vault-index-bench"

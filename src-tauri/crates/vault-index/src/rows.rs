@@ -108,16 +108,6 @@ fn is_value(value: &[u8]) -> bool {
     value.first() == Some(&b'{') && value.last() == Some(&b'}') && !value.contains(&b'\n')
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Counts {
-    /// Rows the namespace holds.
-    pub stored: u64,
-    /// Requested paths that had a row, valid or not.
-    pub found: u64,
-    /// Rows of the same producer under another version, which a `put` removes.
-    pub other_versions: u64,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
     /// The stored value; its file still has the stamp it was computed from.
@@ -130,7 +120,7 @@ pub enum Found {
 /// them) and answers each in order: a hit with the value as it was stored, or a miss with the token
 /// a `put` needs, `""` for a file that is gone or that the index does not admit. A missing, older,
 /// newer or damaged file answers every path as a miss and is never created here.
-pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<(Vec<Found>, Counts)> {
+pub fn lookup(root: &Path, namespace: &str, paths: &[String]) -> Result<Vec<Found>> {
     let root = canonical_vault_root(root)?;
     producer_of(namespace)?;
     let seen_at = now_ns();
@@ -269,9 +259,8 @@ fn answer(
     paths: &[String],
     stamps: &[Option<Stamp>],
     (seen_at, deletions): (i64, i64),
-) -> rusqlite::Result<(Vec<Found>, Counts)> {
+) -> rusqlite::Result<Vec<Found>> {
     let mut found = Vec::with_capacity(paths.len());
-    let mut counts = Counts::default();
     let mut lookup = match conn {
         Some(conn) => Some(conn.prepare(
             "SELECT mtime_ns, size, ctime_ns, read_at_ns, value FROM rows WHERE namespace = ?1 AND path = ?2",
@@ -289,7 +278,6 @@ fn answer(
         if let Some(statement) = lookup.as_mut() {
             let mut rows = statement.query(params![namespace, path])?;
             if let Some(row) = rows.next()? {
-                counts.found += 1;
                 let stored = Stamp {
                     mtime_ns: row.get(0)?,
                     size: row.get(1)?,
@@ -314,20 +302,7 @@ fn answer(
         };
         found.push(Found::Miss(seen.token()));
     }
-    if let Some(conn) = conn {
-        counts.stored = count_namespace(conn, namespace)?;
-        counts.other_versions = count_other_versions(conn, namespace)?;
-    }
-    Ok((found, counts))
-}
-
-fn count_namespace(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> {
-    let total: i64 = conn.query_row(
-        "SELECT count(*) FROM rows WHERE namespace = ?1",
-        [namespace],
-        |row| row.get(0),
-    )?;
-    Ok(u64::try_from(total).unwrap_or(0))
+    Ok(found)
 }
 
 /// `<producer>/` up to, not including, `<producer>0`: the key range of every version of one
@@ -335,18 +310,6 @@ fn count_namespace(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> 
 fn producer_range(namespace: &str) -> Option<(String, String)> {
     let (producer, _) = namespace.split_once('/')?;
     Some((format!("{producer}/"), format!("{producer}0")))
-}
-
-fn count_other_versions(conn: &Connection, namespace: &str) -> rusqlite::Result<u64> {
-    let Some((from, to)) = producer_range(namespace) else {
-        return Ok(0);
-    };
-    let total: i64 = conn.query_row(
-        "SELECT count(*) FROM rows WHERE namespace >= ?1 AND namespace < ?2 AND namespace != ?3",
-        params![from, to, namespace],
-        |row| row.get(0),
-    )?;
-    Ok(u64::try_from(total).unwrap_or(0))
 }
 
 /// One value to keep: the path and token a lookup answered, the modified time the producer read the
@@ -376,10 +339,9 @@ fn trusted(row: &NewRow, seen: Seen, now: Option<Stamp>) -> bool {
         && is_value(row.value.as_bytes())
 }
 
-/// Writes `rows` in one transaction, after checking each against the disk again, and removes
-/// the producer's rows of every other version. With `retain` (every Markdown path of a complete
-/// walk) it also removes the namespace's rows of files no longer listed. Creates the index folder
-/// and file when needed; an older, newer or damaged file is replaced.
+/// [`put_since`] without a deletion count to hold it back: the tests and their bridge program write
+/// with it.
+#[cfg(feature = "test-hooks")]
 pub fn put(
     root: &Path,
     namespace: &str,
@@ -389,8 +351,12 @@ pub fn put(
     put_checked(root, namespace, rows, retain, None)
 }
 
-/// [`put`] that writes nothing, `retain` alone included, once the index was deleted or switched
-/// off after `deletions` ([`NamespaceRows`]) was read: a `retain` carries no row token to tell.
+/// Writes `rows` in one transaction, after checking each against the disk again, and removes
+/// the producer's rows of every other version. With `retain` (every Markdown path of a complete
+/// walk) it also removes the namespace's rows of files no longer listed. Creates the index folder
+/// and file when needed; an older, newer or damaged file is replaced. Writes nothing, `retain`
+/// alone included, once the index was deleted or switched off after `deletions`
+/// ([`NamespaceRows`]) was read: a `retain` carries no row token to tell.
 pub fn put_since(
     root: &Path,
     namespace: &str,
@@ -525,19 +491,10 @@ fn write(
     Ok((accepted.len(), removed))
 }
 
-/// `rows.sqlite` and its WAL files, in bytes; 0 when the vault has none.
-pub fn rows_bytes(root: &Path) -> Result<u64> {
-    let dir = index_dir(&canonical_vault_root(root).unwrap_or_else(|_| root.to_path_buf()))?;
-    Ok(["", "-wal", "-shm"]
-        .iter()
-        .filter_map(|suffix| std::fs::metadata(dir.join(format!("{ROWS_FILE}{suffix}"))).ok())
-        .map(|meta| meta.len())
-        .sum())
-}
-
 /// A `put` as one UTF-8 body: the vault root, the namespace, the count of retained paths (or `-`
 /// for none) and those paths, then four lines per row: path, token, modified time in
 /// milliseconds, value. A value is JSON, which never holds a raw line break.
+#[cfg(feature = "test-hooks")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PutRequest {
     pub root: String,
@@ -546,6 +503,7 @@ pub struct PutRequest {
     pub rows: Vec<NewRow>,
 }
 
+#[cfg(feature = "test-hooks")]
 impl PutRequest {
     pub fn decode(body: &[u8]) -> Result<PutRequest> {
         let text = std::str::from_utf8(body).map_err(|_| invalid("a rows request is UTF-8"))?;

@@ -75,7 +75,7 @@ fn a_folder_holding_only_rows_is_swept_like_one_holding_the_search_file() {
                 .set_modified(then)
                 .unwrap();
         }
-        let (found, _) = vault_index::rows::lookup(&vault.root, "test-entry/1", &files).unwrap();
+        let found = vault_index::rows::lookup(&vault.root, "test-entry/1", &files).unwrap();
         let rows: Vec<_> = files
             .iter()
             .zip(found)
