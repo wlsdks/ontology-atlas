@@ -191,7 +191,8 @@ pub(crate) fn acp_start(
             command.envs(start.env.iter().map(|(name, value)| (name, value)));
         }
 
-        let (mut child, key) = acp::session::agent_process::start(&mut command)?;
+        let (mut child, key) = acp::session::agent_process::start(&mut command)
+            .map_err(|err| format!("spawn-failed:{err}"))?;
         let seq = ACP_SESSION_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let session_id = format!("acp-{seq}-{}", key.pid());
 

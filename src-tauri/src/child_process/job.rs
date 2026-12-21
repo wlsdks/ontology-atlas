@@ -5,12 +5,12 @@
 
 use std::io;
 use std::os::windows::io::AsHandle;
-use std::os::windows::process::CommandExt;
+use std::os::windows::process::{ChildExt, CommandExt};
 use std::process::{Child, Command};
 
 use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
 
-use crate::system_calls::windows::{KillOnCloseJob, resume_suspended};
+use crate::system_calls::windows::{KillOnCloseJob, resume_thread};
 
 /// The job a child runs in. Dropping it ends every process still in it.
 pub(crate) struct TreeJob(KillOnCloseJob);
@@ -21,7 +21,7 @@ impl TreeJob {
     pub(crate) fn hold(child: &Child) -> io::Result<Self> {
         let job = KillOnCloseJob::new()?;
         job.assign(child.as_handle())?;
-        resume_suspended(child.id())?;
+        resume_thread(child.main_thread_handle())?;
         Ok(Self(job))
     }
 

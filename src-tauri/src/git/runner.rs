@@ -239,7 +239,7 @@ fn run_in_group(
             let _ = job.set(TreeJob::hold(git)?);
             Ok(())
         };
-        invocation.on_spawn = Some(&hold);
+        invocation.on_spawn = Some(hardened_git::SpawnHook::ResumeSuspended(&hold));
         let answer = hardened_git::run_git(invocation);
         if let Some(job) = job.into_inner() {
             let ended = match &answer {

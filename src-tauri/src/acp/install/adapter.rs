@@ -277,32 +277,18 @@ pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, String> {
         &plan.runtime_id,
         &path_without_package_bins(&plan.launch.path_env),
     );
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
     Ok(command)
 }
 
-/// Runs the fetch in its own process group, hands its process to `on_spawn`, and reports the bytes
-/// in the cache entry about once a second.
+/// Runs the fetch where its whole tree can be ended (`agent_process::start`), hands its process to
+/// `on_spawn`, and reports the bytes in the cache entry about once a second.
 pub(crate) fn run_fetch(
     plan: &FetchPlan,
     on_spawn: &dyn Fn(ProcessKey),
     report: &dyn Fn(u64),
 ) -> FetchOutcome {
-    let mut child = fetch_command(plan)?
-        .spawn()
+    let (mut child, key) = crate::acp::session::agent_process::start(&mut fetch_command(plan)?)
         .map_err(|err| format!("adapter-fetch-failed:spawn {err}"))?;
-    let key = match ProcessKey::of_child(&child) {
-        Ok(key) => key,
-        Err(err) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("adapter-fetch-failed:spawn {err}"));
-        }
-    };
     on_spawn(key);
 
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));

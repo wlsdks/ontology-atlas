@@ -369,74 +369,12 @@ fn set_job_limit(
     Ok(())
 }
 
-/// Lets the threads of the process `pid` run, a child this process started with
-/// `CREATE_SUSPENDED` and has not waited for: until that wait its number names no other process,
-/// and its one suspended thread cannot exit, so the threads listed under the number are its own.
-/// The standard library closes the thread handle `CreateProcessW` returns, so the thread is found
-/// in a Toolhelp list of the system's threads. An error when none is found.
-pub(crate) fn resume_suspended(pid: u32) -> io::Result<()> {
-    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
-    };
-
-    // SAFETY: plain FFI call with plain values; the invalid-handle answer is checked first.
-    let listed = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
-    if listed == INVALID_HANDLE_VALUE {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: `CreateToolhelp32Snapshot` returned an open handle that nothing else owns.
-    let listed = unsafe { OwnedHandle::from_raw_handle(listed) };
-    let mut entry = THREADENTRY32 {
-        dwSize: u32::try_from(std::mem::size_of::<THREADENTRY32>()).unwrap_or(u32::MAX),
-        ..THREADENTRY32::default()
-    };
-    let mut resumed = 0usize;
-    // SAFETY: the list handle is open for the call and `entry` is a live THREADENTRY32 whose
-    // `dwSize` says so.
-    let mut more = unsafe { Thread32First(listed.as_raw_handle(), &raw mut entry) } != 0;
-    while more {
-        if entry.th32OwnerProcessID == pid {
-            resume_thread_of(entry.th32ThreadID, pid)?;
-            resumed += 1;
-        }
-        // SAFETY: as for `Thread32First`.
-        more = unsafe { Thread32Next(listed.as_raw_handle(), &raw mut entry) } != 0;
-    }
-    if resumed == 0 {
-        return Err(io::Error::other(format!(
-            "no thread of the started process {pid} was found"
-        )));
-    }
-    Ok(())
-}
-
-/// Resumes thread `tid`, once the open handle confirms that it belongs to process `pid`.
-fn resume_thread_of(tid: u32, pid: u32) -> io::Result<()> {
-    use windows_sys::Win32::System::Threading::{
-        GetProcessIdOfThread, OpenThread, ResumeThread, THREAD_QUERY_LIMITED_INFORMATION,
-        THREAD_SUSPEND_RESUME,
-    };
-    // SAFETY: plain FFI call with plain values; a null handle is checked before any use.
-    let opened = unsafe {
-        OpenThread(
-            THREAD_SUSPEND_RESUME | THREAD_QUERY_LIMITED_INFORMATION,
-            0,
-            tid,
-        )
-    };
-    if opened.is_null() {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: `OpenThread` returned an open handle that nothing else owns.
-    let thread = unsafe { OwnedHandle::from_raw_handle(opened) };
-    // SAFETY: the thread handle is open for the call and holds the query right.
-    if unsafe { GetProcessIdOfThread(thread.as_raw_handle()) } != pid {
-        return Err(io::Error::other(format!(
-            "thread {tid} no longer belongs to process {pid}"
-        )));
-    }
-    // SAFETY: the thread handle is open for the call and holds `THREAD_SUSPEND_RESUME`.
+/// Lets a thread that was started suspended run, such as the main thread of a child spawned with
+/// `CREATE_SUSPENDED` (`ChildExt::main_thread_handle`).
+pub(crate) fn resume_thread(thread: std::os::windows::io::BorrowedHandle<'_>) -> io::Result<()> {
+    use windows_sys::Win32::System::Threading::ResumeThread;
+    // SAFETY: the thread handle is open for the borrow's lifetime, and the main thread handle a
+    // process creation returns holds `THREAD_SUSPEND_RESUME`.
     if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
         return Err(io::Error::last_os_error());
     }

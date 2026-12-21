@@ -395,8 +395,9 @@ impl Effects for AppEffects {
     }
 }
 
-/// Runs one install command to its end: in its own process group, with Stop and `deadline`, its
-/// error stream passed on line by line and the last lines kept for the failure.
+/// Runs one install command to its end, started where Stop ends npm and everything npm started
+/// (`agent_process::start`), with Stop and `deadline`, its error stream passed on line by line and
+/// the last lines kept for the failure.
 fn run_install_command(
     mut command: Command,
     job: &SetupJob,
@@ -404,27 +405,12 @@ fn run_install_command(
     deadline: Duration,
     line: &dyn Fn(&str),
 ) -> Result<(), String> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // Its own group, so Stop ends npm and everything npm started.
-        command.process_group(0);
-    }
     // Nobody reads the standard stream: piped, npm's own output would fill it and hold npm.
     command
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped());
-    let mut child = command
-        .spawn()
+    let (mut child, key) = acp::session::agent_process::start(&mut command)
         .map_err(|err| format!("install-failed:{err}"))?;
-    let key = match ProcessKey::of_child(&child) {
-        Ok(key) => key,
-        Err(err) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("install-failed:{err}"));
-        }
-    };
     *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let (sender, receiver) = std::sync::mpsc::channel::<String>();
@@ -555,5 +541,64 @@ mod tests {
         );
         presser.join().unwrap();
         assert_eq!(outcome, Err("stopped".to_string()));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    fn wait_for(path: &Path, within: Duration) -> bool {
+        let deadline = Instant::now() + within;
+        while Instant::now() < deadline && !path.exists() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        path.exists()
+    }
+
+    /// Stop ends what npm started, not npm alone: the stand-in starts a program that marks once it
+    /// runs and again four seconds later unless it was ended, then waits.
+    #[test]
+    fn on_windows_stop_ends_the_whole_tree_of_an_install() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let running = folder.path().join("running");
+        let late = folder.path().join("late");
+        let grandchild = format!(
+            "Set-Content -LiteralPath ''{}'' -Value up; Start-Sleep -Seconds 4; \
+             Set-Content -LiteralPath ''{}'' -Value late",
+            running.display(),
+            late.display()
+        );
+        let install = format!(
+            "Start-Process -WindowStyle Hidden -FilePath powershell \
+             -ArgumentList '-NoProfile','-NonInteractive','-Command','{grandchild}'; \
+             Start-Sleep -Seconds 60"
+        );
+        let mut command = Command::new("powershell");
+        crate::child_process::no_console::hide_console(&mut command)
+            .args(["-NoProfile", "-NonInteractive", "-Command", &install])
+            .stdin(std::process::Stdio::null());
+        let job = SetupJob::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let pressed = Arc::clone(&stop);
+        let presser = std::thread::spawn(move || {
+            let ran = wait_for(&running, Duration::from_secs(20));
+            pressed.store(true, Ordering::SeqCst);
+            ran
+        });
+
+        let outcome = run_install_command(command, &job, &stop, Duration::from_secs(60), &|_| {});
+        let ended_at = Instant::now();
+
+        assert!(
+            presser.join().unwrap(),
+            "the grandchild never ran, so the test proves nothing"
+        );
+        assert_eq!(outcome, Err("stopped".to_string()));
+        std::thread::sleep(Duration::from_secs(6).saturating_sub(ended_at.elapsed()));
+        assert!(
+            !late.exists(),
+            "a program the install started outlived its Stop"
+        );
     }
 }

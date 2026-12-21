@@ -107,68 +107,105 @@ fn signal_group_or_leader(
     }
 }
 
-/// Starts an agent where its End reaches every program it starts: on Unix as the leader of a
-/// process group of its own, on Windows suspended and then in a job kept here under its key, so
-/// even a grandchild whose agent has exited is found. The key is read before anything can wait
-/// for the child.
+/// Why [`start`] gave no process.
+#[derive(Debug)]
+pub(crate) enum StartFailure {
+    Spawn(std::io::Error),
+    /// The child started but its key could not be read; it was killed.
+    Key(crate::child_process::process_key::KeyError),
+}
+
+impl std::fmt::Display for StartFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Spawn(error) => error.fmt(f),
+            Self::Key(error) => error.fmt(f),
+        }
+    }
+}
+
+/// Starts a program whose tree [`terminate_tree`] can end: an agent, an agent install, an adapter
+/// fetch. On Unix it leads a process group of its own; on Windows it starts suspended and then
+/// runs in a job kept here under its key, so even a grandchild whose parent has exited is found.
+/// The key is read before anything can wait for the child.
 pub(crate) fn start(
     command: &mut std::process::Command,
-) -> Result<(std::process::Child, ProcessKey), String> {
+) -> Result<(std::process::Child, ProcessKey), StartFailure> {
     #[cfg(unix)]
     let mut child = {
         use std::os::unix::process::CommandExt;
         command
             .process_group(0)
             .spawn()
-            .map_err(|err| format!("spawn-failed:{err}"))?
+            .map_err(StartFailure::Spawn)?
     };
     #[cfg(windows)]
-    let (mut child, job) = crate::child_process::job::spawn_held(command)
-        .map_err(|err| format!("spawn-failed:{err}"))?;
+    let (mut child, job) =
+        crate::child_process::job::spawn_held(command).map_err(StartFailure::Spawn)?;
     #[cfg(not(any(unix, windows)))]
-    let mut child = command
-        .spawn()
-        .map_err(|err| format!("spawn-failed:{err}"))?;
+    let mut child = command.spawn().map_err(StartFailure::Spawn)?;
     match ProcessKey::of_child(&child) {
         Ok(key) => {
             #[cfg(windows)]
-            agent_jobs::keep(key, job);
+            held_jobs::keep(key, job);
             Ok((child, key))
         }
         Err(err) => {
             let _ = child.kill();
             let _ = child.wait();
-            Err(format!("spawn-failed:{err}"))
+            Err(StartFailure::Key(err))
         }
     }
 }
 
-/// The job of each agent [`start`] spawned on Windows, until its End or until nothing in it runs.
+/// The job of each process [`start`] spawned on Windows. An entry outlives its job: once the job
+/// has been ended, or nothing in it runs, only the key is kept, so ending it again is no error
+/// while a key [`start`] never gave is one. A key is a few bytes, one per start in the app's life.
 #[cfg(windows)]
-mod agent_jobs {
+mod held_jobs {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use crate::child_process::job::TreeJob;
     use crate::child_process::process_key::ProcessKey;
 
-    static JOBS: Mutex<Vec<(ProcessKey, TreeJob)>> = Mutex::new(Vec::new());
+    enum Held {
+        Running(TreeJob),
+        Ended,
+    }
 
-    fn jobs() -> MutexGuard<'static, Vec<(ProcessKey, TreeJob)>> {
+    static JOBS: Mutex<Vec<(ProcessKey, Held)>> = Mutex::new(Vec::new());
+
+    fn jobs() -> MutexGuard<'static, Vec<(ProcessKey, Held)>> {
         JOBS.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Keeps `job` under `key`, and lets go of each job whose processes have all exited, so an
-    /// agent that ended alone leaves no handle behind.
+    /// Keeps `job` under `key`, and lets go of each job whose processes have all exited, so a
+    /// process that ended alone leaves no handle behind.
     pub(super) fn keep(key: ProcessKey, job: TreeJob) {
         let mut jobs = jobs();
-        jobs.retain(|(_, kept)| !kept.is_empty());
-        jobs.push((key, job));
+        for (_, held) in jobs.iter_mut() {
+            if matches!(held, Held::Running(job) if job.is_empty()) {
+                *held = Held::Ended;
+            }
+        }
+        jobs.push((key, Held::Running(job)));
     }
 
-    pub(super) fn take(key: ProcessKey) -> Option<TreeJob> {
+    /// Ends the job of `key`.
+    pub(super) fn end(key: ProcessKey) -> Result<(), String> {
         let mut jobs = jobs();
-        let at = jobs.iter().position(|(kept, _)| *kept == key)?;
-        Some(jobs.swap_remove(at).1)
+        let Some((_, held)) = jobs.iter_mut().find(|(kept, _)| *kept == key) else {
+            return Err(format!(
+                "process {} was not started in a job, so its tree cannot be ended",
+                key.pid()
+            ));
+        };
+        match std::mem::replace(held, Held::Ended) {
+            Held::Running(job) => job
+                .end()
+                .map_err(|err| format!("failed to end the job of {}: {err}", key.pid())),
+            Held::Ended => Ok(()),
+        }
     }
 }
 
@@ -189,10 +226,7 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        agent_jobs::take(target).map_or(Ok(()), |job| {
-            job.end()
-                .map_err(|err| format!("failed to end the job of {}: {err}", target.pid()))
-        })
+        held_jobs::end(target)
     }
     #[cfg(not(any(unix, windows)))]
     {
