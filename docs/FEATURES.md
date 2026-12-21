@@ -96,8 +96,15 @@ The full project editor confirms leaving unsaved changes inside the app, so Canc
 Primary navigation and the G M shortcut restore the selected map concept after
 visiting another screen. The Concepts search also survives panel and route
 remounts. Both stay in memory for the same opened folder handle; a different
-folder or an app restart starts a separate reading context. Explicit concept
-links still open their own target.
+folder starts a separate reading context. Quitting the app and starting it again
+reopens each folder's map where it was left: the selection, expanded parents,
+realm, lens, mode and path on the address, and the camera of the view drawn (flat,
+Hex or Neural), from the first frame, with no press. It applies once per folder
+per run, only while the address is bare; a link, a query or a press made while
+the folder opens wins, and the example is never kept. A kept concept the folder
+no longer holds is dropped quietly, and a camera that shows nothing fits the
+map. Fit returns to the whole map, and the next launch opens there too. Explicit
+concept links still open their own target.
 
 Ordinary unsent ACP chat text survives screen changes in memory for the same
 opened folder. Prepared evidence requests remain within their originating review

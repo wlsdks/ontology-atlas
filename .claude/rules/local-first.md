@@ -11,8 +11,8 @@
    map and editing; the website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology;
    only the user's files hold it. Atlas keeps beside them only:
-   - what it can rebuild or ask again: folder records and grants,
-     preferences, the app's index;
+   - what it can rebuild or ask again: folder records, grants, each
+     folder's last map place, preferences, its index;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
@@ -27,12 +27,12 @@
 
 - Each outbound path is a row of
   `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
-  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and it can
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only the update check runs unasked, and can
   be turned off; a new unasked transfer needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
-  and logs each transfer locally.
+  logs each transfer locally.
 - ACP, external MCP and hosted agents talk to their own provider; never claim
-  `.ontology-atlas/llm-audit.jsonl` covers that traffic.
+  `.ontology-atlas/llm-audit.jsonl` covers it.
 - Never send vault data anywhere without the user's knowledge.
 
 ## While writing code
@@ -43,7 +43,7 @@
   `src/shared/lib/open-vault/` calls it, and the page reads no note.
 - Frontmatter is the schema; no second canonical store. IndexedDB holds only
   folder records (path, counts, kind, map picture), preferences live in
-  localStorage, and the derived index only what files recompute: no user
+  localStorage, the derived index only what files recompute: no user
   state, edits, approvals or drafts. The files on disk win.
 - Pre-install no authentication for a future cloud mode.
 

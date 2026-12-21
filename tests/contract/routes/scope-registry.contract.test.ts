@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { LAST_PLACE_KEYS } from "@/shared/lib/navigation/last-place";
 import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
 import { VAULT_SCOPED_HOME_QUERY_KEYS } from "@/views/home/model/route-state/vault-scoped-keys.fixture";
 /**
@@ -44,31 +45,33 @@ type Scope = "global" | "vault-scoped";
 /**
  * `global` = the value is a **fixed enumeration**, so it means the same in any vault.
  * `vault-scoped` = the value is **a name from this vault**, so after a vault change it
- * points at nothing.
+ * points at nothing. `place` = the key is part of the map's last place, which a reopened
+ * folder puts back on the address (`last-place.ts`); an intent, a panel, a view or an old
+ * alias is not.
  */
-const URL_KEY_REGISTRY: Record<string, { scope: Scope; note: string;
+const URL_KEY_REGISTRY: Record<string, { scope: Scope; place?: true; note: string;
 }> = {
-  p: { scope: "vault-scoped", note: "selected node/project slug" },
-  c: { scope: "vault-scoped", note: "project category value" },
+  p: { scope: "vault-scoped", place: true, note: "selected node/project slug" },
+  c: { scope: "vault-scoped", place: true, note: "project category value" },
   hub: { scope: "vault-scoped", note: "hub node slug (zero consumers today, so dormant)" },
-  pathFrom: { scope: "vault-scoped", note: "path start slug" },
-  pathTo: { scope: "vault-scoped", note: "path end slug" },
+  pathFrom: { scope: "vault-scoped", place: true, note: "path start slug" },
+  pathTo: { scope: "vault-scoped", place: true, note: "path end slug" },
   from: { scope: "vault-scoped", note: "old alias of pathFrom" },
   to: { scope: "vault-scoped", note: "old alias of pathTo" },
-  open: { scope: "vault-scoped", note: "list of expanded parent slugs" },
-  realm: { scope: "vault-scoped", note: "realm root slug" },
+  open: { scope: "vault-scoped", place: true, note: "list of expanded parent slugs" },
+  realm: { scope: "vault-scoped", place: true, note: "realm root slug" },
   constellation: { scope: "vault-scoped", note: "saved constellation folder UUID, or the intent of a new constellation" },
-  impact: { scope: "global", note: "none|upstream|downstream|network" },
+  impact: { scope: "global", place: true, note: "none|upstream|downstream|network" },
   pulse: { scope: "global", note: "all|7d|30d" },
-  mode: { scope: "global", note: "overview|focus|path|health" },
+  mode: { scope: "global", place: true, note: "overview|focus|path|health" },
   create: { scope: "global", note: "intent flag with the concept as its only value" },
   workbench: { scope: "global", note: "edit|create workbench intent" },
   edit: { scope: "vault-scoped", note: "relation type and target node slug" },
   index: { scope: "global", note: "expanded|collapsed" },
-  recent: { scope: "global", note: "auto|1|7|30" },
+  recent: { scope: "global", place: true, note: "auto|1|7|30" },
   ask: { scope: "global", note: "enumeration of intent kinds" },
   view: { scope: "global", note: "map view enumeration: hex, neural; coupling reads as neural, and a retired view as the flat map" },
-  lens: { scope: "global", note: "workarounds: the lens over the flat map, recounted for each folder" },
+  lens: { scope: "global", place: true, note: "workarounds: the lens over the flat map, recounted for each folder" },
 };
 
 interface StorageEntry {
@@ -453,6 +456,14 @@ describe("scope registry: URL query keys", () => {
    * "protected" while the code clears nothing — precisely where a gate certifies a
    * defect.
    */
+  it("the keys tagged place are the ones a reopened folder puts back", () => {
+    const tagged = Object.entries(URL_KEY_REGISTRY)
+      .filter(([, meta]) => meta.place)
+      .map(([key]) => key)
+      .sort();
+    expect(tagged, "a new place key is stored by `last-place.ts` and tagged here, or neither").toEqual([...LAST_PLACE_KEYS].sort());
+  });
+
   it("the keys tagged vault-scoped are the cleanup list", () => {
     const tagged = Object.entries(URL_KEY_REGISTRY)
       .filter(([, meta]) => meta.scope === "vault-scoped")
