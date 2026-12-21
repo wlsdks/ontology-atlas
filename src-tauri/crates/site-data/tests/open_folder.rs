@@ -331,7 +331,7 @@ fn storefront() -> Value {
                     .strip_prefix(root)
                     .unwrap()
                     .to_string_lossy()
-                    .to_string();
+                    .replace('\\', "/");
                 files.push(file(&relative, Some(&fs::read_to_string(&path).unwrap())));
             }
         }

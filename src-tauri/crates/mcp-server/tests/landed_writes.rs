@@ -396,8 +396,9 @@ fn a_finalize_stopped_after_its_body_names_what_landed_and_the_call_that_finishe
 fn a_write_whose_rollback_cannot_finish_says_the_vault_is_left_changed_and_leaves_its_line() {
     let mut vault = Vault::start(&[("notes.md", NOTES), ("third.md", THIRD)], &[]);
     let guard = revision(&mut vault, "third");
-    let notes = vault.path("vault/notes.md");
-    let third = vault.path("vault/third.md");
+    // Joined part by part, so the path is written with the platform's separator, as the answer is.
+    let notes = vault.path("vault").join("notes.md");
+    let third = vault.path("vault").join("third.md");
     vault.plant(
         "orders/before-entry-1",
         &format!("{}\nsomeone else\n", notes.display()),
