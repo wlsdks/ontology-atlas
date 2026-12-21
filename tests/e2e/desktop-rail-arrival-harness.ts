@@ -316,6 +316,12 @@ export interface DesktopRuntimeOptions {
   proposeSources?: boolean;
   /** A copy into `sources/` whose file name starts with this fails as `import-destination-unwritable`. */
   refuseImportsNamed?: string;
+  /**
+   * Each folder's last place on the map as `last-places.json` holds it at launch, by root path. The
+   * fake keeps what the page writes in this tab's sessionStorage, so a later load reads it back as
+   * a relaunch would; every write is logged in `window.__lastPlaceWrites` (`lastPlaceWrites`).
+   */
+  lastPlaces?: Record<string, unknown>;
 }
 
 export interface ModelsStubOptions {
@@ -388,6 +394,7 @@ export async function installDesktopRailRuntime(
       holdReadsUntilReleased?: string[];
       sourceCandidates: { relativePath: string; name: string; extension: string; size: number }[];
       refuseImportsNamed: string;
+      lastPlaces?: Record<string, unknown>;
       layoutHold: string;
     }) => {
       const { root, latency, files, commits, pending, diff } = input;
@@ -760,6 +767,21 @@ export async function installDesktopRailRuntime(
         echoAppWrite(folderRoot, changes);
         return tellHeldFolder(folderRoot, changes, false, true);
       };
+
+      /**
+       * `last-places.json`: seeded once per tab, then what the page wrote, so a load after a write
+       * reads what a relaunch would.
+       */
+      const LAST_PLACES_KEY = "__desktopFake:lastPlaces";
+      let lastPlaces: Record<string, unknown> = input.lastPlaces ?? {};
+      try {
+        const kept = window.sessionStorage.getItem(LAST_PLACES_KEY);
+        if (kept !== null) lastPlaces = JSON.parse(kept) as Record<string, unknown>;
+      } catch {
+        /* private mode: the seed alone */
+      }
+      const lastPlaceWrites: { at: number; rootPath: string; record: unknown }[] = [];
+      (window as unknown as { __lastPlaceWrites: typeof lastPlaceWrites }).__lastPlaceWrites = lastPlaceWrites;
 
       /** Counts what the arriving screen asked the native side for, per command. */
       const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
@@ -1455,6 +1477,22 @@ export async function installDesktopRailRuntime(
           // No screen waits on the background index pass, and this folder keeps no index.
           case "vault_index_sync":
             return slow(null);
+          case "last_place_read":
+            if (!target) return gone();
+            return slow(lastPlaces[String(args.rootPath)] ?? null);
+          case "last_place_write": {
+            if (!target) return gone();
+            const rootPath = String(args.rootPath);
+            const record = { ...(args.record as Record<string, unknown>), savedAt: Date.now() };
+            lastPlaces[rootPath] = record;
+            lastPlaceWrites.push({ at: performance.now(), rootPath, record });
+            try {
+              window.sessionStorage.setItem(LAST_PLACES_KEY, JSON.stringify(lastPlaces));
+            } catch {
+              /* private mode */
+            }
+            return slow(null);
+          }
           default:
             return null;
         }
@@ -1518,6 +1556,7 @@ export async function installDesktopRailRuntime(
       holdReadsUntilReleased: options.holdReadsUntilReleased ? [...options.holdReadsUntilReleased] : undefined,
       sourceCandidates: proposed.map(({ relativePath, name, extension, size }) => ({ relativePath, name, extension, size })),
       refuseImportsNamed: options.refuseImportsNamed ?? "",
+      lastPlaces: options.lastPlaces,
       layoutHold: FLAT_LAYOUTS,
     },
   );
@@ -1547,6 +1586,22 @@ function documentsTheWalkProposes(files: Record<string, string>): ProposedDocume
 
 /** Where a window drop's files sit: outside every served folder, so the copy reads them from there. */
 const DROP_ROOT = "/Users/probe/Desktop";
+
+/** Every `last_place_write` the page sent since this document loaded, oldest first. */
+export async function lastPlaceWrites(page: Page): Promise<{ at: number; rootPath: string; record: LastPlaceRecordShape }[]> {
+  return page.evaluate(() => (window as unknown as { __lastPlaceWrites?: [] }).__lastPlaceWrites ?? []);
+}
+
+/** A `last-places.json` record as the page writes it (`src/shared/lib/navigation/last-place.ts`). */
+export interface LastPlaceRecordShape {
+  v: number;
+  place: Record<string, string>;
+  cameras: {
+    flat?: { x: number; y: number; scale: number };
+    hex?: { bx: number; by: number; zoom: number };
+    neural?: { x: number; y: number; scale: number; yaw: number; pitch: number };
+  };
+}
 
 /**
  * Reports files, and optionally one folder, dropped on the window as the native side does: the pointer

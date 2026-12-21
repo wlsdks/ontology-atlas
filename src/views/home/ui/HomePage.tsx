@@ -52,6 +52,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState, typ
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
+import { useLastPlaceWrites } from "../model/route-state/use-last-place";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -212,13 +213,14 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
-    recentWindow, pathSourceSlug, pathTargetSlug, expandAllActive, setRouteState, setFitViewToken,
+    recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState, setFitViewToken,
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
   });
   const {
     vault, selectedOntologyNode, ontologyInsight, heldGraph, recentChanges, recentNotes, docFreshnessIndex, docFileDateIndex, docDatesReading,
     updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity
   } = topologyVaultReadModel;
+  useLastPlaceWrites(topologyVaultReadModel.placeRoot, search);
   const vaultStatus = vault.status;
   const openVault = vault.open;
   // `AppNavRail` lives in the layout, so this page registers its settings node

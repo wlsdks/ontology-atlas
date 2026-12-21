@@ -31,6 +31,7 @@ import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
+import { noteLastPlaceCamera } from "@/shared/lib/navigation/last-place-store";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
 const TopologyEmptyState = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyEmptyState })));
@@ -64,7 +65,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason"
+    "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime">;
   topologyAuthoring: Pick<
@@ -119,12 +120,12 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
   const { acpRuntime } = acpRuntimeController;
   const {
-    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason
+    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
   const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null);
-  const { t, neural } = topologyPreferences;
+  const { t, neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { selectedEdgeOwnsRightRail, selectedNodeFocusActive } = topologyInspectorState;
@@ -369,6 +370,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                     )}
                     onFitView={() => {
                       if (neural) handleClose();
+                      // Fit is the way back to the whole map, and the next launch opens there too.
+                      if (placeRoot) noteLastPlaceCamera(placeRoot, hexBoard ? "hex" : neural ? "neural" : "flat", null, true);
                       setFitViewToken((t) => t + 1);
                     }}
                     onOpenShortcuts={() => setShortcutsOpen(true)}

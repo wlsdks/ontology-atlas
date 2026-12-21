@@ -52,6 +52,8 @@ import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-sto
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
+import { useHeldCamera } from "../camera/held-camera";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   useTopologyViewportLifecycle
 } from "../camera/use-topology-viewport-lifecycle";
@@ -145,6 +147,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   } = useTopologyDomeState({
     view3d,
   });
+  const heldCamera = useHeldCamera(args.heldCamera ?? null, view3dRef);
   const {
     lastActiveCausesRef, idleDebugEnabledRef, lastFrameTimeRef, navYieldUntilRef, reducedMotionRef,
     selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
@@ -373,6 +376,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     radialLayoutSource,
     view3dRef,
     onArrangeFailureChange,
+    heldCamera,
   });
 
   useTopologyViewportLifecycle({
@@ -426,6 +430,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     clusteredIdsRef,
     cameraTokens,
     overviewScaleRef,
+    heldCamera,
   });
   useTopologyGrowthReplay({
     growthReplayToken,
@@ -548,6 +553,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectionCameraRef,
     selectionSourceRef,
     selectionReframeToken,
+    heldCamera,
   });
   useTopologyRealmTransition({
     view3d, cameraTokens, dialLabels, radialLayoutSource, realmRootId,
@@ -613,6 +619,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       cameraTokens,
       domeFitTarget,
       onCloudFailureChange,
+      heldCamera,
     },
     worldMotionFrameStage: {
       simRef,
@@ -853,7 +860,10 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       flatDialRef,
     },
   });
+  const onFreeCameraMoveRef = useLatestRef(args.onFreeCameraMove);
   const { handlersRef, handlers, wrappedHandlers } = useTopologyInput({
+    heldCamera,
+    onFreeCameraMoveRef,
     wheelIntent,
     navigationSpeed,
     worldRef,

@@ -744,8 +744,8 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// A folder taken off the app's folder list: its index, its agent undo store and the Harness
-/// Improve history of the repositories at it are deleted at once. Each crate deletes nothing but
+/// A folder taken off the app's folder list: its index, its agent undo store, its last place on
+/// the map and the Harness Improve history of the repositories at it are deleted at once. Each crate deletes nothing but
 /// its own, and only for a folder on the list (`ListedFolder`).
 #[tauri::command]
 pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
@@ -761,6 +761,7 @@ fn forget_folder(root_path: &str) -> Result<(), String> {
         return Ok(());
     }
     crate::agent_undo::forget(&root);
+    super::last_place::forget(&root);
     crate::harness_improve::runtime::forget(&root);
     super::grants::forget_missing_root(&root);
     delete_indexes(Some(&root))

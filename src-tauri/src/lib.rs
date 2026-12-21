@@ -308,6 +308,7 @@ pub fn run() {
                     store.join("granted-source-roots.json"),
                     container,
                 );
+                vault::last_place::initialize(store.join("last-places.json"));
                 agent_undo::initialize(store.join("agent-undo"));
                 harness_improve::runtime::commands::install(app.handle(), store);
             }
@@ -452,6 +453,8 @@ pub fn run() {
             vault::index::vault_index_search,
             vault::index::vault_index_clear,
             vault::index::vault_index_forget,
+            vault::last_place::last_place_read,
+            vault::last_place::last_place_write,
             vault::vectors::commands::vault_vectors_probe,
             vault::vectors::commands::vault_vectors_status,
             vault::vectors::commands::vault_vectors_prepare,

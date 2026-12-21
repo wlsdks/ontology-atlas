@@ -12,7 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveDeeplinkMissDecision } from "../lib/selection/deeplink-miss-notice";
 import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-topology-selected-node";
 import { deriveDustySlugs } from "../lib/map-canvas/topology-dusty";
-import { clearVaultScopedRouteState } from "./route-state/url-state";
+import { clearVaultScopedRouteState, parseExpandedParentsParam, resolveRealmNodeId } from "./route-state/url-state";
+import { isRestoredPlaceValue, restoredPlace } from "@/shared/lib/navigation/last-place-store";
 import { buildSpotlightFitSignature, useSpotlightFitTransition } from "./map-canvas/use-spotlight-fit-transition";
 import { deadline } from "@/shared/lib/scheduling/delays";
 const DEEPLINK_MISS_GRACE_MS = 4000;
@@ -20,6 +21,8 @@ interface Options {
   recentWindow: import("./route-state/url-state").HomeRouteState["recentWindow"];
   pathSourceSlug: string | null;
   pathTargetSlug: string | null;
+  expandedParents: readonly string[];
+  realmSlug: string | null;
   expandAllActive: boolean;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
@@ -30,13 +33,13 @@ interface Options {
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
 }
 export function useTopologyVaultReadModel({
-  recentWindow, pathSourceSlug, pathTargetSlug, expandAllActive, setRouteState, setFitViewToken,
+  recentWindow, pathSourceSlug, pathTargetSlug, expandedParents, realmSlug, expandAllActive, setRouteState, setFitViewToken,
   selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
 }: Options) {
   const { selectedProject } = topologyRouteControls;
   const { t } = topologyPreferences;
 
-  const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "status");
+  const vault = useLocalVault("acpWorkReceipts", "agentActivityStatus", "agentConfigStatus", "example", "fileHandles", "handle", "isReloadingSameVault", "manifest", "mapAnalysisRecord", "openedInsidePickedFolder", "partialTotal", "restoreAttempted", "selfEditTimestamps", "shownHandle", "status");
   const tAgent = useTranslations("vaultAgentPanel");
   const arrivingInsight = useArrivingOntologyInsight();
   const { insight: settledInsight } = useOntologyInsight();
@@ -148,6 +151,9 @@ export function useTopologyVaultReadModel({
     deeplinkMissNotifiedRef.current = null;
     setRouteState(clearVaultScopedRouteState, { replace: true });
   }, [deeplinkSourceReady, vaultIdentity, setRouteState]);
+  // The person's own folder on screen, whose last place a relaunch may have put on the address; a
+  // folder still being read is not yet the one a move on the map belongs to.
+  const placeRoot = !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const resolvedSlugRef = useRef<string | null>(null);
   useEffect(() => {
     if (selectedSlug && (selectedOntologyNode || selectedProject)) resolvedSlugRef.current = selectedSlug;
@@ -157,7 +163,8 @@ export function useTopologyVaultReadModel({
       hasProjectMatch: Boolean(selectedProject),
       projectsLoaded: projectsQuery.loaded,
       sourceReady: deeplinkSourceReady,
-      resolvedBefore: selectedSlug !== null && resolvedSlugRef.current === selectedSlug,
+      // A selection the last place restored was the person's own, not a link to report: it leaves quietly.
+      resolvedBefore: selectedSlug !== null && (resolvedSlugRef.current === selectedSlug || isRestoredPlaceValue(placeRoot, "p", selectedSlug)),
     });
     if (decision.action === "none") return;
     if (decision.action === "deselect") {
@@ -190,7 +197,34 @@ export function useTopologyVaultReadModel({
     setRouteState,
     toast,
     t,
+    placeRoot,
   ]);
+  /*
+   * The rest of a restored place, checked once the whole folder is read: an expanded parent, a realm
+   * or a path end the folder no longer holds leaves the address alone and quietly, and the rest stays.
+   */
+  const placeCheckedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!placeRoot || placeCheckedRef.current === placeRoot || !deeplinkSourceReady || vault.status !== "loaded" || !settledInsight) return;
+    placeCheckedRef.current = placeRoot;
+    const restored = restoredPlace(placeRoot);
+    const nodes = settledInsight.nodes;
+    const present = (slug: string) => resolveTopologySelectedOntologyNode(slug, nodes) !== null;
+    const restoredOpen = new Set(parseExpandedParentsParam(restored.open));
+    const keptOpen = expandedParents.filter((slug) => !restoredOpen.has(slug) || present(slug));
+    const realmGone = realmSlug !== null && realmSlug === restored.realm && resolveRealmNodeId(realmSlug, nodes.map((node) => node.id)) === null;
+    const pathGone =
+      pathSourceSlug !== null && pathTargetSlug !== null &&
+      pathSourceSlug === restored.pathFrom && pathTargetSlug === restored.pathTo &&
+      !(present(pathSourceSlug) && present(pathTargetSlug));
+    if (keptOpen.length === expandedParents.length && !realmGone && !pathGone) return;
+    setRouteState((current) => ({
+      ...current,
+      expandedParents: keptOpen,
+      ...(realmGone ? { realmSlug: null } : {}),
+      ...(pathGone ? { pathSourceSlug: null, pathTargetSlug: null, analysisMode: "overview" as const } : {}),
+    }), { replace: true });
+  }, [placeRoot, deeplinkSourceReady, vault.status, settledInsight, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug, setRouteState]);
   // Tauri vault path; `null` for a web handle, where the history tile degrades to the session
   // changeset.
   const gitVaultPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
@@ -211,7 +245,7 @@ export function useTopologyVaultReadModel({
   return {
     vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
+    gitVaultPath, placeRoot, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;

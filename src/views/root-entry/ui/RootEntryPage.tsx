@@ -3,7 +3,9 @@ import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-sessi
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
 import type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
+import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { requestRootWorkbench, useRootWorkbenchViews } from "../model/root-workbench";
+import { useLastPlaceArrival } from "../model/use-last-place-arrival";
 
 /**
  * The installed app's `/`: the map when a folder is open, the first-run screen when none is. A plain
@@ -13,7 +15,7 @@ import { requestRootWorkbench, useRootWorkbenchViews } from "../model/root-workb
  * rail hidden on the same signal.
  */
 export function RootEntryPage({ search }: { search: HomeSearch }) {
-  const vault = useLocalVaultState("awaitingVaultChoice", "handle", "manifest", "partialTotal", "restoreAttempted", "status");
+  const vault = useLocalVaultState("awaitingVaultChoice", "example", "handle", "manifest", "partialTotal", "restoreAttempted", "shownHandle", "status");
   const { openExample } = useLocalVaultActions();
   const views = useRootWorkbenchViews();
   const clientReady = useSyncExternalStore(
@@ -33,11 +35,16 @@ export function RootEntryPage({ search }: { search: HomeSearch }) {
   useEffect(() => {
     if (workbenchLikely) requestRootWorkbench();
   }, [workbenchLikely]);
+  // The person's own folder whose contents are on screen, whose last place may reopen; never the
+  // example, and never a folder still being read while another one's contents are drawn.
+  const placeRoot = desktop && vaultOpen && !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
+  const placeSettled = useLastPlaceArrival(placeRoot);
 
   // Not yet known whether this is the installed app.
   if (!clientReady) return <NeutralFrame />;
   if (vaultOpen) {
-    if (views) return <views.HomePage search={search} />;
+    // The map waits for its last place, so its first frame is the stored one, never the overview first.
+    if (views && placeSettled) return <views.HomePage search={search} />;
     if (desktop) return <NeutralFrame />;
     // The shell already shows the rail, so a bare frame would flash beside it.
     return <RouteLoadingFallback />;

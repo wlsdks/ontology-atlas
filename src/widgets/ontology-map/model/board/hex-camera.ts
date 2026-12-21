@@ -1,3 +1,4 @@
+import type { HexCamera } from "@/shared/lib/navigation/last-place";
 import type { Rect } from "../../interaction/free-area";
 import { groundInverseY, type ReliefView } from "../../board/relief-projection";
 import { hexRestCamera, type HexCamera as Camera, type MapChrome } from "../../morph/hex-marks";
@@ -28,6 +29,24 @@ export function restCameraAboveFooter(layout: HexBoardLayout, room: Rect, footer
   if (footerTop == null || lowest(rest) <= footerTop - FOOTER_CLEAR) return rest;
   const lifted = hexRestCamera(layout, { ...room, height: Math.max(80, Math.round(footerTop - FOOTER_CLEAR - room.y)) });
   return lowest(lifted) <= footerTop - FOOTER_CLEAR ? lifted : rest;
+}
+
+/** A Hex camera as Atlas keeps it between runs: the board point at the room's centre, and zoom against the rest fit. */
+export type KeptHexCamera = HexCamera;
+
+/**
+ * The camera a kept one stands for in this room: the same board point at the room's centre, at the
+ * same zoom against this room's rest fit, so a window of another size shows the same part. `centre`
+ * is the room's centre, its y the relief pivot, where the tilt leaves a point where it is. O(1).
+ */
+export function cameraOfKept(kept: KeptHexCamera, rest: Camera, centre: { x: number; y: number }): Camera {
+  const R = Math.max(HEX_MIN_RADIUS, Math.min(HEX_MAX_RADIUS, kept.zoom * rest.R));
+  return { R, ox: centre.x - kept.bx * R, oy: centre.y - kept.by * R };
+}
+
+/** What `cameraOfKept` reads back: the board point at `centre` and the zoom against `rest`. O(1). */
+export function keptOfCamera(cam: Camera, rest: Camera, centre: { x: number; y: number }): KeptHexCamera {
+  return { bx: (centre.x - cam.ox) / cam.R, by: (centre.y - cam.oy) / cam.R, zoom: cam.R / rest.R };
 }
 
 /** Whether two cameras draw the board in the same place: under half a pixel of offset and a hundredth of cell radius apart. O(1). */

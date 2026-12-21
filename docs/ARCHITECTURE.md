@@ -785,10 +785,17 @@ two people (or an agent and a person) edit at once,
 first: it names the bytes the agent read, and the write is refused when the file
 holds others or when none was sent.
 
-Three things are deliberately **not** shared. The "last opened vault" record:
+Four things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its
 last read and a small picture of its last map for the first screen, both recomputed from the files
-on every read and dropped when the folder leaves the list). API keys: they live in the operating
+on every read and dropped when the folder leaves the list). The map's last place per folder:
+Rust keeps it in `last-places.json` in the app's data folder beside the grants
+(`src-tauri/src/vault/last_place.rs`), keyed by a SHA-256 of the folder's real path, holding the
+map's place keys on the address (`src/shared/lib/navigation/last-place.ts`) and one free camera per
+view, at most eight folders. The page sends it 150 ms after a camera gesture, at once on a place
+change, and puts it back on the bare map address before the first frame of the next run
+(`src/views/root-entry/model/use-last-place-arrival.ts`); `vault_index_forget` deletes it with the
+folder's record. It is written by Rust because web storage may not reach disk before Cmd+Q. API keys: they live in the operating
 system's credential store, app only. UI preferences: localStorage, among them
 the seat a person sits in for each organization folder, which Today reads
 (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a

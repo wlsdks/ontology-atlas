@@ -31,7 +31,7 @@ function fixture(phase: "entering" | "active") {
     beginCameraTween, domeRuntimeRef: ref(null), domeFitTarget: vi.fn(), lastActiveMsRef: ref(0),
     overviewFitRef: ref("spine"), spotlightIdsRef: ref(null), runSpotlightFitRef: ref(null), clusteredIdsRef: ref(new Set()),
     cameraTokens: <T,>(t: T) => ({ ...t, safeInsetLeft: 324, safeInsetRight: 120, obstacleInsetLeft: 324, obstacleInsetRight: 60 }),
-    overviewScaleRef: ref(0.4),
+    overviewScaleRef: ref(0.4), heldCamera: { target: () => null, neural: () => null, letGo: () => {} },
   } as unknown as Parameters<typeof useTopologyOverviewNavigation>[0];
   const hook = renderHook(() => useTopologyOverviewNavigation(deps));
   return { ...deps, hook, insideTargets, world };

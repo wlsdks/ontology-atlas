@@ -48,6 +48,8 @@ import { useReducedMotion } from "framer-motion";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
+import type { FlatCamera, NeuralCamera } from "@/shared/lib/navigation/last-place";
+import type { HeldMapCamera } from "./camera/held-camera";
 
 export interface OntologyMapNode {
   id: string;
@@ -121,6 +123,17 @@ export interface OntologyMapProps {
   arrivingDocuments?: number;
   /** Increment to re-run fit-to-bounds (HomePage's "fit the map" — fit the map). */
   fitViewToken: number;
+  /**
+   * The free camera each view reopens on (`held-camera.ts`); while one is held, every automatic fit
+   * of its view lands on it. The page drops a view's camera when the person presses Fit.
+   */
+  heldCamera?: HeldMapCamera | null;
+  /**
+   * The person moved the free camera of the view drawn: its target (where it is heading), or `null`
+   * when the `0` key brought it back to the usual framing. `settled` is a release; anything else is
+   * reported on each input, for the caller to wait out.
+   */
+  onFreeCameraMove?: (view: "flat" | "neural", camera: FlatCamera | NeuralCamera | null, settled: boolean) => void;
   /**
    * Bump to **toggle** the replay of the ontology growing in containment order
    * (`model/ambient/growth-replay.ts`) — a bump while one runs stops it.
@@ -494,6 +507,8 @@ export function OntologyMap(props: OntologyMapProps) {
       assembleOnOpen,
       arrivingDocuments,
       fitViewToken,
+      heldCamera: props.heldCamera ?? null,
+      onFreeCameraMove: props.onFreeCameraMove,
       growthReplayToken,
       onGrowthReplayingChange,
       spotlightFitToken,

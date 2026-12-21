@@ -10,6 +10,8 @@ import {
   type RefObject
 } from "react";
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { HeldCameraSeam } from "../camera/held-camera";
+import { createFreeCameraReport, type FreeCameraMove } from "./free-camera-report";
 import {
   collectCanvasObstacles,
   computeFreeArea,
@@ -111,6 +113,10 @@ interface Dependencies {
   runOverviewFit: () => void;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: CameraTweenEase) => void;
   flyToNode: (slug: string) => void;
+  /** A reopened camera, let go by the person's first move of its view. */
+  heldCamera: HeldCameraSeam;
+  /** Where the person's moves of the free camera are reported (`free-camera-report.ts`). */
+  onFreeCameraMoveRef: RefObject<FreeCameraMove | undefined>;
 }
 
 /** Bind pointer, wheel, keyboard walk, and realm-entry input; clean up native listeners. */
@@ -178,6 +184,8 @@ export function useTopologyInput({
   onWalkDeadEnd,
   runOverviewFit,
   beginCameraTween,
+  heldCamera,
+  onFreeCameraMoveRef,
 }: Dependencies) {
 
   // refs below are only dereferenced inside the returned event-handler
@@ -280,6 +288,11 @@ export function useTopologyInput({
   // `noteInput` is declared further down; the mount-only listener reaches it
   // through this ref (kept in sync by the effect beside noteInput's declaration).
   const wheelNoteInputRef = useRef<() => void>(() => { });
+  const freeCameraReportRef = useRef<((settled: boolean, pointer?: boolean) => void) | null>(null);
+  useEffect(() => {
+    freeCameraReportRef.current = createFreeCameraReport({ cameraTargetRef, cameraGestureRevisionRef, domeRuntimeRef, heldCamera, onFreeCameraMoveRef });
+  }, [cameraTargetRef, cameraGestureRevisionRef, domeRuntimeRef, heldCamera, onFreeCameraMoveRef]);
+  const reportFreeCamera = useCallback((settled: boolean, pointer = false) => freeCameraReportRef.current?.(settled, pointer), []);
 
   useEffect(() => {
     handleWheelRef.current = handlers.handleWheel;
@@ -293,17 +306,19 @@ export function useTopologyInput({
     const listener = (e: WheelEvent) => {
       wheelNoteInputRef.current();
       handleWheelRef.current(e);
+      reportFreeCamera(false);
     };
     canvas.addEventListener("wheel", listener, { passive: false });
     const stopGesturePinch = listenForGesturePinch(canvas, (ratio, clientX, clientY) => {
       wheelNoteInputRef.current();
       handlersRef.current?.handleGesturePinch(ratio, clientX, clientY);
+      reportFreeCamera(false);
     });
     return () => {
       canvas.removeEventListener("wheel", listener);
       stopGesturePinch();
     };
-  }, [canvasRef]);
+  }, [canvasRef, reportFreeCamera]);
 
   // Clicking the orbit enter button enters the realm of the slug currently
   // targeted. rAF updates the button's position every frame; the target slug is
@@ -405,7 +420,10 @@ export function useTopologyInput({
     if (zoomIntent !== null) {
       e.preventDefault();
       if (zoomIntent.kind === "fit") {
+        // The usual framing again: a reopened camera goes, and the view keeps no camera of its own.
+        heldCamera.letGo();
         runOverviewFit();
+        onFreeCameraMoveRef.current?.(domeRuntimeRef.current?.active ? "neural" : "flat", null, true);
         return;
       }
       const tokens = readOntologyMapTokensOrNull();
@@ -564,31 +582,36 @@ export function useTopologyInput({
         beginCameraTween(cameraTarget);
       }
     }
-  }, [worldRef, cameraRef, clusteredIdsRef, focusedSlugRef, onSelect, viewportRef, canvasRef, cameraTargetRef, cameraTweenRef, zoomEaseRef, overviewScaleRef, domeRuntimeRef, lastActiveMsRef, userDrivenCameraRef, cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, beginCameraTween, runOverviewFit, announceDeadEnd, flyToNode]);
+  }, [worldRef, cameraRef, clusteredIdsRef, focusedSlugRef, onSelect, viewportRef, canvasRef, cameraTargetRef, cameraTweenRef, zoomEaseRef, overviewScaleRef, domeRuntimeRef, lastActiveMsRef, userDrivenCameraRef, cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, beginCameraTween, runOverviewFit, announceDeadEnd, flyToNode, heldCamera, onFreeCameraMoveRef]);
 
   const wrappedHandlers = useMemo(
     () => ({
       handleKeyDown: (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
         noteInput();
         handleKeyDown(e);
+        reportFreeCamera(false);
       },
       handlePointerDown: (e: ReactPointerEvent<HTMLCanvasElement>) => {
         noteInput();
         handlers.handlePointerDown(e);
+        reportFreeCamera(false);
       },
       handlePointerMove: (e: ReactPointerEvent<HTMLCanvasElement>) => {
         noteInput();
         handlers.handlePointerMove(e);
+        reportFreeCamera(false, true);
       },
       handlePointerUp: (e?: ReactPointerEvent<HTMLCanvasElement>) => {
         noteInput();
         handlers.handlePointerUp(e);
+        reportFreeCamera(true, true);
       },
       handleWheel: (e: WheelEvent) => {
         noteInput();
         handlers.handleWheel(e);
+        reportFreeCamera(false);
       },
     }),
-    [handlers, noteInput, handleKeyDown]);
+    [handlers, noteInput, handleKeyDown, reportFreeCamera]);
     return { handlersRef, handlers, wrappedHandlers };
 }

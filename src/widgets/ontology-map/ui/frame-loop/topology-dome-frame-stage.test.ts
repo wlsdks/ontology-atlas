@@ -104,6 +104,7 @@ function stageSources(reducedMotion = false) {
     cameraTokens: (value: OntologyMapTokens) => value,
     domeFitTarget: (() => ({ tx: 0, ty: 0, tscale: 1 })) as DomeFrameStageSources["domeFitTarget"],
     onCloudFailureChange: vi.fn<DomeFrameStageSources["onCloudFailureChange"]>(),
+    heldCamera: { target: () => null, neural: () => null, letGo: vi.fn() } as DomeFrameStageSources["heldCamera"],
   } satisfies DomeFrameStageSources;
 }
 
