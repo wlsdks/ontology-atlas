@@ -71,7 +71,7 @@ pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 #[cfg(windows)]
-pub use held_folder::{HeldFolder, HeldFolderError};
+pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use markdown_walk::utf16_order;
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
 pub use modified_time::ModifiedTime;

@@ -4,7 +4,8 @@
 //! a link or another folder moved in before the open is refused there. Every later step names the
 //! handle, never the path: the temporary is created relative to it (`NtCreateFile` with the folder
 //! as `RootDirectory`), filled and flushed through its own handle, and renamed over the file
-//! relative to the folder (`NtSetInformationFile`, `FileRenameInformationEx`). The temporary's
+//! relative to the folder (`NtSetInformationFile`, `FileRenameInformationEx`), or published
+//! without replacing anything for a create-only write. The temporary's
 //! name is unguessable and its create refuses whatever holds the name, a link included
 //! (`FILE_OPEN_REPARSE_POINT`), so nothing planted there is followed. The folder is held without
 //! `FILE_SHARE_DELETE`, so it cannot be renamed away while the write runs.
@@ -28,8 +29,7 @@ use windows_sys::Wdk::Storage::FileSystem::{
     NtCreateFile, NtSetInformationFile,
 };
 use windows_sys::Win32::Foundation::{
-    OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, STATUS_INVALID_INFO_CLASS,
-    STATUS_INVALID_PARAMETER, STATUS_NOT_SUPPORTED, UNICODE_STRING,
+    OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, STATUS_INVALID_PARAMETER, UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_ACCESS_RIGHTS, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_ATTRIBUTE_NORMAL,
@@ -56,6 +56,14 @@ pub enum HeldFolderError {
     Elsewhere { checked: PathBuf, found: PathBuf },
     #[error(transparent)]
     Io(#[from] io::Error),
+}
+
+/// Whether [`HeldFolder::create_file_with`] placed its file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Created {
+    New,
+    /// Something already held the name; it was left as it was.
+    Taken,
 }
 
 /// A folder open for writes into it, at the real path it was checked at (see the module
@@ -115,6 +123,48 @@ impl HeldFolder {
         fill: impl FnOnce(&mut File) -> io::Result<()>,
         before_rename: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
+        self.publish(name, fill, before_rename, Replace::Yes)
+    }
+
+    /// A new, empty file `name` in this folder, made only while nothing holds the name: a file or
+    /// a link there answers `AlreadyExists`, and a link is never followed. A write into it that
+    /// fails hands it to [`HeldFolder::discard_new`].
+    pub fn create_new(&self, name: &OsStr) -> io::Result<File> {
+        perform(Operation::Create, &self.path.join(name), || {
+            create_new_in(&self.handle, name)
+        })
+    }
+
+    /// Removes a file [`HeldFolder::create_new`] made, through its handle, so whatever has taken
+    /// its name since is left alone.
+    pub fn discard_new(file: File) -> io::Result<()> {
+        let marked = delete_on_close(&file);
+        drop(file);
+        marked
+    }
+
+    /// Creates `name` in this folder, never replacing it: the contents are written whole into a
+    /// private temporary, which then takes the name only while nothing holds it. A name already
+    /// taken, even by a link, leaves it as it was and answers [`Created::Taken`].
+    pub fn create_file_with(
+        &self,
+        name: &OsStr,
+        fill: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> io::Result<Created> {
+        match self.publish(name, fill, || Ok(()), Replace::Never) {
+            Ok(()) => Ok(Created::New),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Created::Taken),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn publish(
+        &self,
+        name: &OsStr,
+        fill: impl FnOnce(&mut File) -> io::Result<()>,
+        before_rename: impl FnOnce() -> io::Result<()>,
+        replace: Replace,
+    ) -> io::Result<()> {
         let target = self.path.join(name);
         let (temporary, mut file) = self.create_temporary(&name.to_string_lossy())?;
         let written = (|| {
@@ -122,7 +172,7 @@ impl HeldFolder {
             flush(&temporary, || file.sync_all())?;
             before_rename()?;
             perform(Operation::Rename, &target, || {
-                rename_within(&file, &self.handle, name)
+                rename_within(&file, &self.handle, name, replace)
             })
         })();
         if written.is_err() {
@@ -259,36 +309,40 @@ fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::Result<File>
     Ok(File::from(unsafe { OwnedHandle::from_raw_handle(handle) }))
 }
 
-/// Gives `file` the name `name` in `folder`, replacing what holds it. POSIX semantics first
-/// (`FileRenameInformationEx`), so a reader holding the note open does not fail the save: the name
-/// moves to the new file and the reader keeps the old one. A file system without that class (FAT,
-/// exFAT, some network shares) answers `STATUS_INVALID_INFO_CLASS`, `STATUS_NOT_SUPPORTED` or
-/// `STATUS_INVALID_PARAMETER`, and only those fall back to the classic class, which replaces a
-/// name nobody holds open.
-fn rename_within(file: &File, folder: &File, name: &OsStr) -> io::Result<()> {
+/// Whether a rename may replace what already holds the name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Replace {
+    Yes,
+    /// A name already taken is refused with `AlreadyExists`, atomically.
+    Never,
+}
+
+/// Gives `file` the name `name` in `folder`. POSIX semantics first (`FileRenameInformationEx`),
+/// so a reader holding the note open does not fail a replacing save: the name moves to the new
+/// file and the reader keeps the old one. Any failure of that class falls back to the classic one
+/// (FAT, exFAT, WinFsp or Dokan mounts and VM shared folders answer the newer class with statuses
+/// of their own): both rename the same handle within the same folder handle, and a failed rename
+/// leaves the disk as it was.
+fn rename_within(file: &File, folder: &File, name: &OsStr, replace: Replace) -> io::Result<()> {
     let units = name_units(name)?;
-    let posix = set_rename(
+    let replacing = if replace == Replace::Yes {
+        FILE_RENAME_REPLACE_IF_EXISTS
+    } else {
+        0
+    };
+    set_rename(
         file,
         folder,
         &units,
         FileRenameInformationEx,
-        FILE_RENAME_REPLACE_IF_EXISTS | FILE_RENAME_POSIX_SEMANTICS,
-    );
-    match posix {
-        Err(status)
-            if [
-                STATUS_INVALID_INFO_CLASS,
-                STATUS_NOT_SUPPORTED,
-                STATUS_INVALID_PARAMETER,
-            ]
-            .contains(&status) =>
-        {
-            // `ReplaceIfExists`, the first byte of the classic class's union, is the low byte of
-            // the flags word on this little-endian target.
-            set_rename(file, folder, &units, FileRenameInformation, 1).map_err(status_error)
-        }
-        other => other.map_err(status_error),
-    }
+        replacing | FILE_RENAME_POSIX_SEMANTICS,
+    )
+    .or_else(|_| {
+        // `ReplaceIfExists`, the first byte of the classic class's union, is the low byte of the
+        // flags word on this little-endian target.
+        set_rename(file, folder, &units, FileRenameInformation, replacing)
+    })
+    .map_err(status_error)
 }
 
 /// One `NtSetInformationFile` rename of `file` to `units` relative to `folder`, with `flags` in
@@ -548,6 +602,50 @@ mod tests {
             refused.err()
         );
         assert!(names_in(&elsewhere).is_empty());
+    }
+
+    /// A create-only write never replaces: a name taken before it, by a file or by a link, is
+    /// left as it was, and no temporary stays behind.
+    #[test]
+    fn a_create_only_write_leaves_a_taken_name_as_it_was() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = crate::real_path(temp.path()).unwrap();
+        let held = HeldFolder::open(&folder).unwrap();
+        let write = |text: &'static [u8]| {
+            held.create_file_with(OsStr::new("note.md"), |file| file.write_all(text))
+                .unwrap()
+        };
+
+        assert_eq!(write(b"first"), Created::New);
+        assert_eq!(write(b"second"), Created::Taken);
+
+        assert_eq!(
+            std::fs::read_to_string(folder.join("note.md")).unwrap(),
+            "first"
+        );
+        assert_eq!(names_in(&folder), ["note.md"]);
+    }
+
+    /// A new file is made by the folder's handle, never over a name already taken, and one
+    /// discarded leaves nothing behind.
+    #[test]
+    fn a_new_file_takes_only_a_free_name_and_a_discarded_one_is_gone() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = crate::real_path(temp.path()).unwrap();
+        std::fs::write(folder.join("taken.md"), "kept").unwrap();
+        let held = HeldFolder::open(&folder).unwrap();
+
+        let taken = held.create_new(OsStr::new("taken.md")).unwrap_err();
+        let mut made = held.create_new(OsStr::new("made.md")).unwrap();
+        made.write_all(b"partial").unwrap();
+        HeldFolder::discard_new(made).unwrap();
+
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("taken.md")).unwrap(),
+            "kept"
+        );
+        assert_eq!(names_in(&folder), ["taken.md"]);
     }
 
     /// A reader holding the note open, as the app's own index does, does not fail the save: the
