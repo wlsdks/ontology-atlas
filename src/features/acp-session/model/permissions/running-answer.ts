@@ -81,16 +81,17 @@ export function runningOptionOf(request: AcpPermissionRequest, choice: RunningCh
 
 /**
  * Answers one open request from Running through `send`, the conversation's own answer. A request
- * that is no longer the open one sends nothing and throws, so the store keeps the press unsent.
+ * that is no longer the open one, because the card answered it first, sends nothing and says so.
  */
 export function runningResponder(
   pending: PendingPermission,
   { isOpen, send }: { isOpen: (pending: PendingPermission) => boolean; send: (pending: PendingPermission, optionId: string | null) => void },
-): (choice: RunningChoice) => void {
+): (choice: RunningChoice) => void | 'answeredThere' {
   return (choice) => {
     const optionId = runningOptionOf(pending.request, choice);
-    if (!isOpen(pending)) throw new Error('This request was already answered.');
+    if (!isOpen(pending)) return 'answeredThere';
     send(pending, optionId);
+    return undefined;
   };
 }
 

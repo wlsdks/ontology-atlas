@@ -122,7 +122,7 @@ describe('a press on Running', () => {
     // The card answers: the conversation no longer holds the request, and its wait closes after.
     pending.resolve('allow-1');
     open.current = null;
-    expect(chatWaits.respond(key, 'allow_once')).toBe('failed');
+    expect(chatWaits.respond(key, 'allow_once')).toBe('answeredThere');
     chatWaits.close(key);
     expect(chatWaits.respond(key, 'allow_once')).toBe('answeredThere');
     expect(resolve).toHaveBeenCalledTimes(1);
