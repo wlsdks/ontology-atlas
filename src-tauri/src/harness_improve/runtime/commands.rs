@@ -87,24 +87,30 @@ fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_state(repo_root: String) -> Result<ImproveState, String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    Ok(view::build(&runtime.store, &root, runtime.env.supported))
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        Ok(view::build(&runtime.store, &root, runtime.env.supported))
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_notice_shown(repo_root: String) -> Result<(), String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    actions::notice_shown(&runtime, &root).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        actions::notice_shown(&runtime, &root).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_check_now(repo_root: String) -> Result<(), String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    actions::check_now(&runtime, &root);
-    Ok(())
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        actions::check_now(&runtime, &root);
+        Ok(())
+    })
 }
 
 #[tauri::command(async)]
@@ -113,16 +119,20 @@ pub(crate) fn harness_improve_keep(
     kind: Kind,
     locale: String,
 ) -> Result<KeptRow, WriteError> {
-    let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
-    let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
-    actions::keep(&runtime, &root, kind, &locale)
+    crate::blocking::in_place(|| {
+        let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
+        let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
+        actions::keep(&runtime, &root, kind, &locale)
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_undo(repo_root: String, keep_id: String) -> Result<(), WriteError> {
-    let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
-    let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
-    actions::undo(&runtime, &root, &keep_id)
+    crate::blocking::in_place(|| {
+        let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
+        let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
+        actions::undo(&runtime, &root, &keep_id)
+    })
 }
 
 #[tauri::command(async)]
@@ -131,16 +141,20 @@ pub(crate) fn harness_improve_dismiss(
     kind: Kind,
     mode: DismissMode,
 ) -> Result<(), String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    actions::dismiss(&runtime, &root, kind, mode).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        actions::dismiss(&runtime, &root, kind, mode).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_restore(repo_root: String, kind: Kind) -> Result<(), String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    actions::restore(&runtime, &root, kind).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        actions::restore(&runtime, &root, kind).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
@@ -148,37 +162,47 @@ pub(crate) fn harness_improve_choose_memory_folder(
     repo_root: String,
     folder_id: String,
 ) -> Result<(), String> {
-    let runtime = runtime()?;
-    let root = repository(&runtime, &repo_root)?;
-    if actions::choose_memory_folder(&runtime, &root, &folder_id) {
-        Ok(())
-    } else {
-        Err(NOT_WRITTEN.into())
-    }
+    crate::blocking::in_place(|| {
+        let runtime = runtime()?;
+        let root = repository(&runtime, &repo_root)?;
+        if actions::choose_memory_folder(&runtime, &root, &folder_id) {
+            Ok(())
+        } else {
+            Err(NOT_WRITTEN.into())
+        }
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_settings() -> Result<ImproveSettings, String> {
-    Ok(actions::settings(&*runtime()?))
+    crate::blocking::in_place(|| Ok(actions::settings(&*runtime()?)))
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_set_enabled(enabled: bool) -> Result<(), String> {
-    actions::set_enabled(&*runtime()?, enabled).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        actions::set_enabled(&*runtime()?, enabled).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_set_interval(interval: CheckInterval) -> Result<(), String> {
-    actions::set_interval(&*runtime()?, interval).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        actions::set_interval(&*runtime()?, interval).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_set_retention(retention: Retention) -> Result<(), String> {
-    actions::set_retention(&*runtime()?, retention).map_err(|_| NOT_WRITTEN.to_string())
+    crate::blocking::in_place(|| {
+        actions::set_retention(&*runtime()?, retention).map_err(|_| NOT_WRITTEN.to_string())
+    })
 }
 
 #[tauri::command(async)]
 pub(crate) fn harness_improve_delete_history() -> Result<(), Reason> {
-    let runtime = runtime().map_err(|_| Reason::Unreadable)?;
-    actions::delete_history(&runtime)
+    crate::blocking::in_place(|| {
+        let runtime = runtime().map_err(|_| Reason::Unreadable)?;
+        actions::delete_history(&runtime)
+    })
 }

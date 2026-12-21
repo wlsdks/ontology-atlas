@@ -86,71 +86,73 @@ pub fn git_history(
     limit: Option<u32>,
     path: Option<String>,
 ) -> Result<Vec<GitCommitInfo>, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let vault_spec = vault_pathspec(&repo_root, &vault_dir);
-    // The single-document path must lie inside the vault (`vault_document_path`).
-    let pathspec = match path.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
-        Some(document) => vault_document_path(document, &vault_spec)?,
-        None => vault_spec,
-    };
-    let max_count = limit.unwrap_or(10).max(1).to_string();
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let vault_spec = vault_pathspec(&repo_root, &vault_dir);
+        // The single-document path must lie inside the vault (`vault_document_path`).
+        let pathspec = match path.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+            Some(document) => vault_document_path(document, &vault_spec)?,
+            None => vault_spec,
+        };
+        let max_count = limit.unwrap_or(10).max(1).to_string();
 
-    let out = run_git(
-        &repo_root,
-        &[
-            "-c",
-            "core.quotepath=false",
-            "log",
-            "-z",
-            &format!("--max-count={max_count}"),
-            HISTORY_FORMAT,
-            "--name-status",
-            "--no-renames",
-            "--",
-            &pathspec,
-        ],
-    )?;
-    if !out.success {
-        // Zero commits and the like degrade to an empty list.
-        return Ok(Vec::new());
-    }
-    let mut kinds = HashMap::new();
-    let mut commits: Vec<GitCommitInfo> = log_records(&out.stdout, HISTORY_FIELDS)
-        .into_iter()
-        .filter_map(|record| {
-            let &[hash, short_hash, subject, relative_time, iso_time, parents] =
-                record.fields.as_slice()
-            else {
-                return None;
-            };
-            Some(GitCommitInfo {
-                hash: hash.to_string(),
-                short_hash: short_hash.to_string(),
-                subject: subject.to_string(),
-                relative_time: relative_time.to_string(),
-                iso_time: iso_time.to_string(),
-                is_merge: parents.split_whitespace().count() > 1,
-                files: record
-                    .entries
-                    .iter()
-                    .filter_map(|&(code, path)| {
-                        history_change_entry(code, path, &repo_root, &vault_dir, &mut kinds)
-                    })
-                    .collect(),
+        let out = run_git(
+            &repo_root,
+            &[
+                "-c",
+                "core.quotepath=false",
+                "log",
+                "-z",
+                &format!("--max-count={max_count}"),
+                HISTORY_FORMAT,
+                "--name-status",
+                "--no-renames",
+                "--",
+                &pathspec,
+            ],
+        )?;
+        if !out.success {
+            // Zero commits and the like degrade to an empty list.
+            return Ok(Vec::new());
+        }
+        let mut kinds = HashMap::new();
+        let mut commits: Vec<GitCommitInfo> = log_records(&out.stdout, HISTORY_FIELDS)
+            .into_iter()
+            .filter_map(|record| {
+                let &[hash, short_hash, subject, relative_time, iso_time, parents] =
+                    record.fields.as_slice()
+                else {
+                    return None;
+                };
+                Some(GitCommitInfo {
+                    hash: hash.to_string(),
+                    short_hash: short_hash.to_string(),
+                    subject: subject.to_string(),
+                    relative_time: relative_time.to_string(),
+                    iso_time: iso_time.to_string(),
+                    is_merge: parents.split_whitespace().count() > 1,
+                    files: record
+                        .entries
+                        .iter()
+                        .filter_map(|&(code, path)| {
+                            history_change_entry(code, path, &repo_root, &vault_dir, &mut kinds)
+                        })
+                        .collect(),
+                })
             })
-        })
-        .collect();
-    let merges: Vec<&str> = commits
-        .iter()
-        .filter(|commit| commit.is_merge)
-        .map(|commit| commit.hash.as_str())
-        .collect();
-    let mut brought_in = merge_files(&repo_root, &vault_dir, &pathspec, &merges, &mut kinds);
-    for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
-        commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
-    }
-    Ok(commits)
+            .collect();
+        let merges: Vec<&str> = commits
+            .iter()
+            .filter(|commit| commit.is_merge)
+            .map(|commit| commit.hash.as_str())
+            .collect();
+        let mut brought_in = merge_files(&repo_root, &vault_dir, &pathspec, &merges, &mut kinds);
+        for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
+            commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
+        }
+        Ok(commits)
+    })
 }
 
 /// What each listed merge brought onto its first-parent line, by full hash, read over those merges
@@ -288,61 +290,65 @@ fn history_change_entry(
 
 #[tauri::command(async)]
 pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDiffResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let pathspec = vault_pathspec(&repo_root, &vault_dir);
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
-    let rows = get_porcelain_status(&repo_root, &pathspec)?;
-    let changes = build_change_summary(&rows, &repo_root, &vault_dir);
+        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        let changes = build_change_summary(&rows, &repo_root, &vault_dir);
 
-    let diff = if include_patch == Some(false) {
-        String::new()
-    } else {
-        // Falls back to the index when there is no HEAD.
-        match run_git(&repo_root, &["diff", "HEAD", "--", &pathspec]) {
-            Ok(out) if out.success => out.stdout,
-            _ => match run_git(&repo_root, &["diff", "--", &pathspec]) {
+        let diff = if include_patch == Some(false) {
+            String::new()
+        } else {
+            // Falls back to the index when there is no HEAD.
+            match run_git(&repo_root, &["diff", "HEAD", "--", &pathspec]) {
                 Ok(out) if out.success => out.stdout,
-                _ => String::new(),
-            },
-        }
-    };
+                _ => match run_git(&repo_root, &["diff", "--", &pathspec]) {
+                    Ok(out) if out.success => out.stdout,
+                    _ => String::new(),
+                },
+            }
+        };
 
-    Ok(diff_result(changes, diff))
+        Ok(diff_result(changes, diff))
+    })
 }
 
 /// One commit's vault-scope patch; separate from `git_diff`, which reads the
 /// uncommitted tree, so each signature says what it asks.
 #[tauri::command(async)]
 pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiffResult, String> {
-    let vault_dir = validate_vault_dir(&vault_path)?;
-    let repo_root = require_repo_root(&vault_dir)?;
-    let pathspec = vault_pathspec(&repo_root, &vault_dir);
+    crate::blocking::in_place(|| {
+        let vault_dir = validate_vault_dir(&vault_path)?;
+        let repo_root = require_repo_root(&vault_dir)?;
+        let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
-    // Arrives as an argument, so strings that look like options (`--upload-pack=…`) are refused.
-    let rev = hash.trim();
-    if rev.is_empty() || !rev.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("commit hash must be hexadecimal".to_string());
-    }
+        // Arrives as an argument, so strings that look like options (`--upload-pack=…`) are refused.
+        let rev = hash.trim();
+        if rev.is_empty() || !rev.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("commit hash must be hexadecimal".to_string());
+        }
 
-    let out = run_git(
-        &repo_root,
-        &[
-            "show",
-            "--format=",
-            "--no-color",
-            "--patch",
-            // A merge's default combined diff holds only its conflict resolutions, often nothing.
-            "--diff-merges=first-parent",
-            rev,
-            "--",
-            &pathspec,
-        ],
-    )?;
-    let (diff, too_large) = capped_diff(if out.success {
-        out.stdout
-    } else {
-        String::new()
-    });
-    Ok(GitCommitDiffResult { diff, too_large })
+        let out = run_git(
+            &repo_root,
+            &[
+                "show",
+                "--format=",
+                "--no-color",
+                "--patch",
+                // A merge's default combined diff holds only its conflict resolutions, often nothing.
+                "--diff-merges=first-parent",
+                rev,
+                "--",
+                &pathspec,
+            ],
+        )?;
+        let (diff, too_large) = capped_diff(if out.success {
+            out.stdout
+        } else {
+            String::new()
+        });
+        Ok(GitCommitDiffResult { diff, too_large })
+    })
 }

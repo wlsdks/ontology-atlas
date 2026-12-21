@@ -199,8 +199,10 @@ pub(crate) fn read_code_window(
     first_line: u32,
     line_count: u32,
 ) -> Result<CodeWindow, String> {
-    let root = connected_code_root(&vault_path)?;
-    read_window(&root, &relative_path, first_line, line_count)
+    crate::blocking::in_place(|| {
+        let root = connected_code_root(&vault_path)?;
+        read_window(&root, &relative_path, first_line, line_count)
+    })
 }
 
 /// Size and time only, so a check while the reader is open reads no content.
@@ -209,6 +211,8 @@ pub(crate) fn code_file_stamp(
     vault_path: String,
     relative_path: String,
 ) -> Result<CodeFileStamp, String> {
-    let root = connected_code_root(&vault_path)?;
-    stamp(&root, &relative_path)
+    crate::blocking::in_place(|| {
+        let root = connected_code_root(&vault_path)?;
+        stamp(&root, &relative_path)
+    })
 }

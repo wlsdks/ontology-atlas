@@ -186,10 +186,12 @@ pub(crate) fn acp_setup_plan(
     app: tauri::AppHandle,
     runtime_id: String,
 ) -> Result<PlanView, String> {
-    let running = app
-        .try_state::<SetupJobs>()
-        .is_some_and(|jobs| jobs.running(&runtime_id).is_some());
-    plan_for(&app, &runtime_id).map(|plan| plan_view(&plan, running))
+    crate::blocking::in_place(|| {
+        let running = app
+            .try_state::<SetupJobs>()
+            .is_some_and(|jobs| jobs.running(&runtime_id).is_some());
+        plan_for(&app, &runtime_id).map(|plan| plan_view(&plan, running))
+    })
 }
 
 /// Only on the Install press, with the lines the sheet showed. Waits until the run ends; a closed
@@ -200,35 +202,37 @@ pub(crate) fn acp_setup_run(
     runtime_id: String,
     shown: Vec<String>,
 ) -> Result<(), String> {
-    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-    if let Some(job) = jobs.running(&runtime_id) {
-        return job.wait();
-    }
-    let plan = plan_for(&app, &runtime_id)?;
-    if plan.shown() != shown {
-        return Err("plan-changed".to_string());
-    }
-    let (job, owner) = jobs.claim(&runtime_id);
-    if !owner {
-        return job.wait();
-    }
-    let effects = AppEffects {
-        app: app.clone(),
-        job: Arc::clone(&job),
-        home: home_dir(),
-    };
-    let report = |progress: Progress| {
-        acp::runtime::emit_setup_progress(&app, &runtime_id, progress.stage, Some(&progress));
-    };
-    let outcome = run_plan(&plan, &effects, &job.stop, &report);
-    acp::runtime::emit_setup_progress(
-        &app,
-        &runtime_id,
-        if outcome.is_ok() { "done" } else { "failed" },
-        None,
-    );
-    jobs.finish(&runtime_id, &job, outcome.clone());
-    outcome
+    crate::blocking::in_place(|| {
+        let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
+        if let Some(job) = jobs.running(&runtime_id) {
+            return job.wait();
+        }
+        let plan = plan_for(&app, &runtime_id)?;
+        if plan.shown() != shown {
+            return Err("plan-changed".to_string());
+        }
+        let (job, owner) = jobs.claim(&runtime_id);
+        if !owner {
+            return job.wait();
+        }
+        let effects = AppEffects {
+            app: app.clone(),
+            job: Arc::clone(&job),
+            home: home_dir(),
+        };
+        let report = |progress: Progress| {
+            acp::runtime::emit_setup_progress(&app, &runtime_id, progress.stage, Some(&progress));
+        };
+        let outcome = run_plan(&plan, &effects, &job.stop, &report);
+        acp::runtime::emit_setup_progress(
+            &app,
+            &runtime_id,
+            if outcome.is_ok() { "done" } else { "failed" },
+            None,
+        );
+        jobs.finish(&runtime_id, &job, outcome.clone());
+        outcome
+    })
 }
 
 /// Ends the Install in flight; its run then removes what it added.
@@ -252,17 +256,19 @@ pub(crate) fn acp_setup_stop_sign_in() {
 /// installed. Refused while an Install runs.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<(), String> {
-    if app
-        .try_state::<SetupJobs>()
-        .is_some_and(|jobs| jobs.running(&runtime_id).is_some())
-    {
-        return Err("running".to_string());
-    }
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-    super::remove::remove_setup(&runtime_id, &app_data)
+    crate::blocking::in_place(|| {
+        if app
+            .try_state::<SetupJobs>()
+            .is_some_and(|jobs| jobs.running(&runtime_id).is_some())
+        {
+            return Err("running".to_string());
+        }
+        let app_data = app
+            .path()
+            .app_data_dir()
+            .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+        super::remove::remove_setup(&runtime_id, &app_data)
+    })
 }
 
 struct AppEffects {

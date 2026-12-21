@@ -29,8 +29,10 @@ pub fn git_recheck_causes(
     vault_path: String,
     commits: Vec<String>,
 ) -> Result<Vec<RecheckCause>, String> {
-    let vault = open_vault(&vault_path)?;
-    commit_causes(&vault.repo_root, &commits)
+    crate::blocking::in_place(|| {
+        let vault = open_vault(&vault_path)?;
+        commit_causes(&vault.repo_root, &commits)
+    })
 }
 
 fn commit_causes(repo_root: &Path, commits: &[String]) -> Result<Vec<RecheckCause>, String> {

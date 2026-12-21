@@ -50,34 +50,36 @@ impl Remembered {
 /// gave no verdict on.
 #[tauri::command(async)]
 pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bool) -> Answer {
-    let failed = || {
-        Answer::Other(Conflicts::Failed {
-            repository: folder_name(Path::new(&repository_path)),
-        })
-    };
-    let Ok(folder_for_trials) = app.path().app_cache_dir() else {
-        return failed();
-    };
-    let Some(repository) = Opened::granted(&repository_path) else {
-        return failed();
-    };
-    let root = repository.root.clone();
-    let worktrees = AGENTS.list(&repository.root, WAIT_FOR_AGENTS, move |last| {
-        from_workshop(&app, &root, last)
-    });
-    let Some(mut remembered) = locked(&REMEMBERED, WAIT_FOR_A_READ) else {
-        return failed();
-    };
-    let remembered = remembered.get_or_insert_with(|| Remembered::new(repository.root.clone()));
-    if remembered.root != repository.root {
-        *remembered = Remembered::new(repository.root.clone());
-    }
-    if again {
-        remembered.kept.retry_failed();
-    }
-    repository
-        .read(remembered, &agents_of(&worktrees), &folder_for_trials)
-        .map_or_else(failed, |conflicts| Answer::new(conflicts, &worktrees))
+    crate::blocking::in_place(|| {
+        let failed = || {
+            Answer::Other(Conflicts::Failed {
+                repository: folder_name(Path::new(&repository_path)),
+            })
+        };
+        let Ok(folder_for_trials) = app.path().app_cache_dir() else {
+            return failed();
+        };
+        let Some(repository) = Opened::granted(&repository_path) else {
+            return failed();
+        };
+        let root = repository.root.clone();
+        let worktrees = AGENTS.list(&repository.root, WAIT_FOR_AGENTS, move |last| {
+            from_workshop(&app, &root, last)
+        });
+        let Some(mut remembered) = locked(&REMEMBERED, WAIT_FOR_A_READ) else {
+            return failed();
+        };
+        let remembered = remembered.get_or_insert_with(|| Remembered::new(repository.root.clone()));
+        if remembered.root != repository.root {
+            *remembered = Remembered::new(repository.root.clone());
+        }
+        if again {
+            remembered.kept.retry_failed();
+        }
+        repository
+            .read(remembered, &agents_of(&worktrees), &folder_for_trials)
+            .map_or_else(failed, |conflicts| Answer::new(conflicts, &worktrees))
+    })
 }
 
 /// What is remembered, or `None` when another read still holds it after `wait`. What a read that

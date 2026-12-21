@@ -165,7 +165,9 @@ pub fn source_model_capacity(
     base_url: String,
     model: String,
 ) -> Result<SourceModelCapacity, String> {
-    capacity(&super::super::source_audit_dir(&app)?, &base_url, &model)
+    crate::blocking::in_place(|| {
+        capacity(&super::super::source_audit_dir(&app)?, &base_url, &model)
+    })
 }
 fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result<String, String> {
     if packet.len() > limit {
