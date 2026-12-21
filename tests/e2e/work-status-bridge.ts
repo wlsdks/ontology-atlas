@@ -6,35 +6,67 @@ import { seedFirstRunSeen } from "./first-run-seed";
  * **Work status's desktop bridge, stubbed** — shared by every Work status spec.
  *
  * The installed app runs this same static export, so answering the commands the screen calls
- * exercises the real page model and rooms. It lives beside the specs because three specs need it,
+ * exercises the real page model and list. It lives beside the specs because several specs need it,
  * and a second copy is a second fixture that drifts. Each `window.__workStatus*` hook changes what
- * the next answer holds; `__workStatusCalls` counts what the page asked and keeps every argument it
- * sent, so a spec can prove what never left the screen.
+ * the next answer holds; `__workStatusCalls` counts what the page asked, keeps every argument it
+ * sent, and records every command it invoked, so a spec can prove what never left the screen.
+ *
+ * Over another stub (`over: true`) it answers only Work status's own commands and hands every
+ * other command to the stub already installed, recording both: that is how an Atlas conversation
+ * from the Library harness and the Running list share one page.
  */
 
 export const NOW_S = Math.floor(Date.now() / 1000);
 export const CLAUDE = { pid: 101, start: NOW_S - 3 * 3600 };
 export const CLAUDE_LATER = { pid: 102, start: NOW_S - 2 * 3600 };
+/** The repository every row stands in unless a spec names another. */
+export const REPO_ROOT = "/Users/probe/repo";
 
 export type Row = Record<string, unknown>;
 
-export function row(branch: string, patch: Row = {}): Row {
+export function row(branch: string, patch: Row = {}, root = REPO_ROOT): Row {
   const id = branch.replace(/[^a-z0-9]+/gi, "-");
   return {
-    id, path: `/Users/probe/repo/.claude/worktrees/${id}`, branch, head: "abc1234", mainCheckout: false, missing: false,
+    id, path: `${root}/.claude/worktrees/${id}`, branch, head: "abc1234", mainCheckout: false, missing: false,
     standing: "ahead", ahead: 2, lastCommitAt: NOW_S - 600, lastCommitAuthor: "stark", lock: null, acpPid: null, agentProcesses: [],
     ...patch,
   };
 }
 
-export const main = row("main", { id: "main", path: "/Users/probe/repo", mainCheckout: true, standing: "base", ahead: 0 });
+export const mainRow = (root = REPO_ROOT): Row => row("main", { id: "main", path: root, mainCheckout: true, standing: "base", ahead: 0 }, root);
+export const main = mainRow();
 export const lock = (session: typeof CLAUDE) => ({
   state: "live", tool: "claudeCode", agentId: `a${session.pid}`, pid: session.pid, sessionStartedAt: session.start, lockedAt: (NOW_S - 1800) * 1000,
 });
-export const working = (branch: string, session: typeof CLAUDE) =>
-  row(branch, { lock: lock(session), agentProcesses: [{ pid: session.pid, tool: "claudeCode", startedAt: session.start }] });
+/** A Claude Code program in a worktree, and the terminal program it runs under (`null`: not known). */
+export const agentProcess = (session: typeof CLAUDE, terminal: string | null = null) => ({ pid: session.pid, tool: "claudeCode", startedAt: session.start, terminal });
+export const working = (branch: string, session: typeof CLAUDE, root = REPO_ROOT) =>
+  row(branch, { lock: lock(session), agentProcesses: [agentProcess(session)] }, root);
 
-export type Activity = Record<string, { commits: { hash: string; subject: string; at: number }[] | null; uncommitted: number; latestFile: string | null; onBase: boolean; files: { path: string; changedAt: number | null }[] }>;
+/** One worktree's read, as `work_status_activity` answers it; the fields left out answer as nothing to say. */
+export interface ActivityRead {
+  commits: { hash: string; subject: string; at: number }[] | null;
+  uncommitted: number;
+  latestFile: string | null;
+  onBase: boolean;
+  files: { path: string; changedAt: number | null }[];
+  behind?: number | null;
+  unpushed?: number | null;
+  committedFiles?: string[];
+  committedCount?: number | null;
+}
+export type Activity = Record<string, ActivityRead>;
+
+/** One command the page invoked, in the order it did. */
+export interface Invoked {
+  command: string;
+  /** The arguments as JSON; a channel reads as `__CHANNEL__:<id>`. */
+  args: string;
+  /** The page's own clock when it invoked. */
+  atMs: number;
+  /** The page was hidden when it invoked. */
+  hidden: boolean;
+}
 
 /** What the page asked of the bridge since it opened. */
 export interface BridgeCalls {
@@ -43,12 +75,25 @@ export interface BridgeCalls {
   pulseAsks: number;
   pulsePauses: number;
   loadSamples: number;
-  /** The last `on` the page told Rust for names, the pulse and load; `null` before any. */
+  /** The last `on` the page told Rust for names, the pulse, load and steps; `null` before any. */
   namesOn: boolean | null;
   pulseOn: boolean | null;
   loadOn: boolean | null;
-  /** Every argument object the page sent, as JSON. */
+  stepsOn: boolean | null;
+  /** Every command the page sent to `work_status_command_line`, in order. */
+  commandLines: string[];
+  /** Every argument object the page sent to a Work status command, as JSON. */
   sent: string[];
+  /** Every command the page invoked, Work status's or another stub's, while recorded. */
+  invoked: Invoked[];
+  /** Animation frames the page asked for while it was hidden. */
+  hiddenFrames: number;
+}
+
+/** One command reduced as Rust's `work_status_command_line` answers it. */
+export interface CommandLineAnswer {
+  line: { words: string[]; full: string | null; description: string | null; scriptLines: number | null; kind: string | null };
+  push: { remote: string; refspecs: string[] } | null;
 }
 
 export interface OpenOptions {
@@ -56,20 +101,62 @@ export interface OpenOptions {
   pulse?: unknown;
   /** The first load sample; `null` answers as a system without load. */
   load?: unknown;
+  /** What the session list says from the first read. */
+  sessions?: unknown[];
   /** How many changes the base branch took in today; eleven by default. */
   mergedToday?: number;
+  /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
+  root?: string;
+  /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
+  commandLines?: Record<string, CommandLineAnswer>;
+  /** Answer only Work status's commands and hand the rest to the stub installed before this one. */
+  over?: boolean;
   width?: number;
   height?: number;
   /** The page's locale; English by default. */
   locale?: "en" | "ko";
 }
 
-export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
-  await seedFirstRunSeen(page);
-  await page.addInitScript(({ initial, reads, pulse, load, mergedToday }: { initial: Row[]; reads: Activity; pulse: unknown; load: unknown; mergedToday: number }) => {
+interface InitArgs {
+  initial: Row[];
+  reads: Activity;
+  pulse: unknown;
+  load: unknown;
+  sessions: unknown[];
+  mergedToday: number;
+  root: string;
+  commandLines: Record<string, CommandLineAnswer>;
+  over: boolean;
+}
+
+/**
+ * Installs the stubbed bridge for every page the test opens from now on. `openWorkStatus` adds the
+ * first visit; a spec that opens the page another way, such as through a Library conversation,
+ * calls this alone before it.
+ */
+export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
+  const args: InitArgs = {
+    initial: rows,
+    reads: activity,
+    pulse: "pulse" in options ? options.pulse : { worktrees: {} },
+    load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null },
+    sessions: options.sessions ?? [],
+    mergedToday: options.mergedToday ?? 11,
+    root: options.root ?? REPO_ROOT,
+    commandLines: options.commandLines ?? {},
+    over: options.over ?? false,
+  };
+  await page.addInitScript(({ initial, reads, pulse, load, sessions: firstSessions, mergedToday, root, commandLines, over }: InitArgs) => {
+    type Args = Record<string, unknown> & { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null; command?: string };
+    type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read", pulse, load };
-    const calls = { asks: 0, forgets: 0, pulseAsks: 0, pulsePauses: 0, loadSamples: 0, namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, sent: [] as string[] };
+    const calls = {
+      asks: 0, forgets: 0, pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
+      namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
+      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], hiddenFrames: 0,
+    };
     const target = window as unknown as Record<string, unknown>;
+    const hidden = () => document.visibilityState !== "visible";
     // How the session-list read went, and what the page asked of the bridge.
     target.__workStatusSessionRead = (status: string) => { state.sessionStatus = status; };
     target.__workStatusSessionCalls = () => ({ asks: calls.asks, forgets: calls.forgets });
@@ -83,12 +170,49 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
     target.__workStatusPulse = (next: unknown) => { state.pulse = next; };
     target.__workStatusLoad = (next: unknown) => { state.load = next; };
     // What each Claude Code session says of itself, as the session-list read returns it.
-    let sessions: unknown[] = [];
+    let sessions: unknown[] = firstSessions;
     target.__workStatusSessions = (next: unknown[]) => { sessions = next; };
     let sessionsSaid = "";
     let sessionsSerial = 0;
+    // A hidden page asks for no frame; one it asks for anyway is counted.
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback: FrameRequestCallback) => {
+      if (hidden()) calls.hiddenFrames += 1;
+      return frame(callback);
+    };
+    // The page is hidden or shown as macOS hides and shows the app's window.
+    target.__workStatusHide = (on: boolean) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (on ? "hidden" : "visible") });
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => on });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
     target.isTauri = true;
-    target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
+
+    /** Steps off: Rust reads no step, so no answer carries one. */
+    const withoutSteps = (each: Row): Row => {
+      if (calls.stepsOn !== false) return each;
+      const { steps: _steps, ...rest } = each;
+      const subagents = rest.subagents as { running?: Row[] } | undefined;
+      if (!subagents?.running) return rest;
+      return { ...rest, subagents: { ...subagents, running: subagents.running.map(({ steps: _runSteps, task: _task, ...run }) => run) } };
+    };
+    /**
+     * A stand-in for Rust's reduction: the lead-in (`cd`, `export`) dropped, the first command left
+     * shown as whole words, and a `git push` read for its remote and refspecs.
+     */
+    const commandLineOf = (command: string) => {
+      if (commandLines[command]) return structuredClone(commandLines[command]);
+      const parts = command.split("&&").map((part) => part.trim()).filter(Boolean);
+      const shown = parts.find((part) => !/^(cd|export)\s/.test(part)) ?? parts.at(-1) ?? command;
+      const words = shown.split(/\s+/).filter(Boolean);
+      let push: { remote: string; refspecs: string[] } | null = null;
+      if (words[0] === "git" && words[1] === "push") {
+        const named = words.slice(2).filter((word) => !word.startsWith("-"));
+        if (named.length > 0) push = { remote: named[0]!, refspecs: named.slice(1) };
+      }
+      return { line: { words, full: command, description: null, scriptLines: null, kind: null }, push };
+    };
+
     const cleanupItem = (branch: string, index: number, worktree = true) => ({
       key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, lastCommitAt: 1_766_200_000 + index,
     });
@@ -105,97 +229,193 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
         { ...cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
-    target.__TAURI_INTERNALS__ = {
-      transformCallback: () => 1,
-      invoke(command: string, args: { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null } = {}) {
-        calls.sent.push(JSON.stringify(args ?? {}));
-        const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-        if (command === "pick_source_directory") return answer("/Users/probe/repo");
-        if (command === "work_status_fingerprint") {
-          if (held?.when()) {
-            state.rows = held.rows;
-            state.version += 1;
-            held = null;
-          } else if (held) waits += 1;
-          return answer(`v${state.version}.${waits}`);
+    const nothingToSay = { behind: 0, unpushed: 0, committedFiles: [], committedCount: 0 };
+
+    /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
+    const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
+      const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+      if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
+      calls.sent.push(JSON.stringify(args ?? {}));
+      if (command === "pick_source_directory") return answer(root);
+      if (command === "work_status_fingerprint") {
+        if (held?.when()) {
+          state.rows = held.rows;
+          state.version += 1;
+          held = null;
+        } else if (held) waits += 1;
+        return answer(`v${state.version}.${waits}`);
+      }
+      if (command === "work_status_agent_sessions") {
+        calls.asks += 1;
+        // Names off: Rust keeps none, so no answer carries one.
+        const listed = structuredClone(sessions).map((each) => withoutSteps(calls.namesOn === false ? { ...(each as Row), name: undefined } : (each as Row)));
+        // Rust raises the serial when what it says changes, and leaves the rows out for the serial the page holds.
+        const said = JSON.stringify({ status: state.sessionStatus, rows: listed });
+        if (said !== sessionsSaid) {
+          sessionsSaid = said;
+          sessionsSerial += 1;
         }
-        if (command === "work_status_agent_sessions") {
-          calls.asks += 1;
-          // Names off: Rust keeps none, so no answer carries one.
-          const listed = structuredClone(sessions).map((each) => (calls.namesOn === false ? { ...(each as Row), name: undefined } : each));
-          // Rust raises the serial when what it says changes, and leaves the rows out for the serial the page holds.
-          const said = JSON.stringify({ status: state.sessionStatus, rows: listed });
-          if (said !== sessionsSaid) {
-            sessionsSaid = said;
-            sessionsSerial += 1;
-          }
-          return answer(args.readSerial === sessionsSerial ? { status: state.sessionStatus, readSerial: sessionsSerial } : { status: state.sessionStatus, readSerial: sessionsSerial, rows: listed });
-        }
-        if (command === "work_status_set_agent_sessions_read") {
-          if (!args.on) calls.forgets += 1;
-          return answer(null);
-        }
-        if (command === "work_status_set_session_names") {
-          calls.namesOn = Boolean(args.on);
-          return answer(null);
-        }
-        if (command === "work_status_file_pulse") {
-          calls.pulseAsks += 1;
-          return answer(structuredClone(state.pulse));
-        }
-        if (command === "work_status_pause_file_pulse") {
-          calls.pulsePauses += 1;
-          return answer(null);
-        }
-        if (command === "work_status_set_file_pulse") {
-          calls.pulseOn = Boolean(args.on);
-          return answer(null);
-        }
-        if (command === "work_status_load") {
-          calls.loadSamples += 1;
-          // As Rust does: a session's figures come back only for a pid the page sent.
-          const read = structuredClone(state.load) as { sessions?: Record<string, unknown> } | null;
-          const sent = new Set((args.sessionPids ?? []).map(String));
-          if (read?.sessions) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
-          return answer(read);
-        }
-        if (command === "work_status_set_load") {
-          calls.loadOn = Boolean(args.on);
-          return answer(null);
-        }
-        if (command === "work_status_activity_stamps") {
-          return answer(Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])));
-        }
-        if (command === "work_status_activity") {
-          const read = state.activity[args.worktreeId ?? ""];
-          return answer(read ? { stamp: `s${state.activityVersion}`, ...structuredClone(read) } : null);
-        }
-        if (command === "work_status_merged_count") return answer(mergedToday);
-        if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
-        if (command === "work_status_cleanup_run") {
-          // Three removed, the fourth removing, and the run holds there for a look.
-          // The page's channel handler is called directly: the look's runtime owns the callbacks.
-          const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
-          const keys = cleanupPlan().remove;
-          const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
-          steps.push({ event: "removing", key: keys[3]!.key });
-          steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
-          return answer(null);
-        }
-        if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
-        if (command === "work_status_read") {
-          return answer({ status: "ready", root: "/Users/probe/repo", repository: "repo", host: "github.com", baseBranch: "main", worktrees: structuredClone(state.rows) });
-        }
-        // The shell listens for a pressed install link on every page; none is pressed here.
-        if (command === "plugin:event|listen") return answer(1);
-        if (command === "plugin:event|unlisten") return answer(null);
-        if (command === "take_install_link") return answer(null);
-        // This page draws no map; a layout is refused as outside the app, with the client's code.
-        if (command === "open_vault_layout") return Promise.reject("no-runtime");
-        return Promise.reject(new Error(`unstubbed native command: ${command}`));
-      },
+        return answer(args.readSerial === sessionsSerial ? { status: state.sessionStatus, readSerial: sessionsSerial } : { status: state.sessionStatus, readSerial: sessionsSerial, rows: listed });
+      }
+      if (command === "work_status_set_agent_sessions_read") {
+        if (!args.on) calls.forgets += 1;
+        return answer(null);
+      }
+      if (command === "work_status_set_session_names") {
+        calls.namesOn = Boolean(args.on);
+        return answer(null);
+      }
+      if (command === "work_status_set_steps_read") {
+        calls.stepsOn = Boolean(args.on);
+        return answer(null);
+      }
+      if (command === "work_status_command_line") {
+        const line = String(args.command ?? "");
+        calls.commandLines.push(line);
+        return answer(commandLineOf(line));
+      }
+      if (command === "work_status_file_pulse") {
+        calls.pulseAsks += 1;
+        return answer(structuredClone(state.pulse));
+      }
+      if (command === "work_status_pause_file_pulse") {
+        calls.pulsePauses += 1;
+        return answer(null);
+      }
+      if (command === "work_status_set_file_pulse") {
+        calls.pulseOn = Boolean(args.on);
+        return answer(null);
+      }
+      if (command === "work_status_load") {
+        calls.loadSamples += 1;
+        // As Rust does: a session's figures come back only for a pid the page sent.
+        const read = structuredClone(state.load) as { sessions?: Record<string, unknown> } | null;
+        const sent = new Set((args.sessionPids ?? []).map(String));
+        if (read?.sessions) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
+        return answer(read);
+      }
+      if (command === "work_status_set_load") {
+        calls.loadOn = Boolean(args.on);
+        return answer(null);
+      }
+      if (command === "work_status_activity_stamps") {
+        return answer(Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])));
+      }
+      if (command === "work_status_activity") {
+        const read = state.activity[args.worktreeId ?? ""];
+        return answer(read ? { stamp: `s${state.activityVersion}`, ...nothingToSay, ...structuredClone(read) } : null);
+      }
+      if (command === "work_status_merged_count") return answer(mergedToday);
+      if (command === "work_status_cleanup_plan") return answer(cleanupPlan());
+      if (command === "work_status_cleanup_run") {
+        // Three removed, the fourth removing, and the run holds there for a look.
+        // The page's channel handler is called directly: the look's runtime owns the callbacks.
+        const channel = (args as { onEvent?: { onmessage?: (message: unknown) => void } }).onEvent;
+        const keys = cleanupPlan().remove;
+        const steps = keys.slice(0, 3).flatMap(item => [{ event: "removing", key: item.key }, { event: "removed", key: item.key, sha: item.sha }]);
+        steps.push({ event: "removing", key: keys[3]!.key });
+        steps.forEach((message, index) => setTimeout(() => channel?.onmessage?.(message), 20 * (index + 1)));
+        return answer(null);
+      }
+      if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
+      if (command === "work_status_read") {
+        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", worktrees: structuredClone(state.rows) });
+      }
+      return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
-  }, { initial: rows, reads: activity, pulse: "pulse" in options ? options.pulse : { worktrees: {} }, load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null }, mergedToday: options.mergedToday ?? 11 });
+    const record = (command: string, args: Args = {}) => {
+      let json: string;
+      try {
+        json = JSON.stringify(args ?? {});
+      } catch {
+        json = "{}";
+      }
+      calls.invoked.push({ command, args: json, atMs: Date.now(), hidden: hidden() });
+    };
+
+    // An Atlas conversation's channel and session, kept so a spec can raise a request in it.
+    const conversation: { channel: { onmessage?: (message: unknown) => void } | null; session: string | null; next: number; asked: Map<number, string> } = { channel: null, session: null, next: 7_000, asked: new Map() };
+    const tell = (line: Record<string, unknown>) => conversation.channel?.onmessage?.({ kind: "message", line: JSON.stringify(line) });
+    const watchConversation = (command: string, args: Args) => {
+      if (command === "acp_start") conversation.channel = (args.onEvent as typeof conversation.channel) ?? null;
+      if (command !== "acp_send") return;
+      try {
+        const sent = JSON.parse(String(args.line ?? "{}")) as { id?: number; method?: string; params?: { sessionId?: string }; result?: { outcome?: { optionId?: string } } };
+        if (typeof sent.params?.sessionId === "string") conversation.session = sent.params.sessionId;
+        const call = typeof sent.id === "number" ? conversation.asked.get(sent.id) : undefined;
+        if (call === undefined || !sent.result) return;
+        conversation.asked.delete(sent.id!);
+        // The agent carries on: the command it was allowed runs, a denied one does not.
+        const allowed = Boolean(sent.result.outcome?.optionId?.startsWith("allow-once"));
+        setTimeout(() => tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call_update", toolCallId: call, status: allowed ? "completed" : "failed", rawOutput: allowed ? { ok: true } : { error: "rejected" } } } }), 0);
+      } catch {
+        // A line that is not JSON is the client's own business.
+      }
+    };
+    /** The conversation asks to run `command` in `cwd`; resolves with the request's id. */
+    target.__workStatusAskCommand = (command: string, cwd: string | null) => {
+      const id = ++conversation.next;
+      const call = `running-run-${id}`;
+      const rawInput: Record<string, unknown> = cwd === null ? { command } : { command, cwd };
+      const toolCall = { toolCallId: call, title: command, kind: "execute", rawInput };
+      conversation.asked.set(id, call);
+      tell({ jsonrpc: "2.0", method: "session/update", params: { sessionId: conversation.session, update: { sessionUpdate: "tool_call", status: "pending", ...toolCall } } });
+      tell({
+        jsonrpc: "2.0", id, method: "session/request_permission",
+        params: {
+          sessionId: conversation.session,
+          options: [
+            { kind: "allow_always", optionId: `allow-always-${id}`, name: "Always allow" },
+            { kind: "allow_once", optionId: `allow-once-${id}`, name: "Allow once" },
+            { kind: "reject_once", optionId: `reject-once-${id}`, name: "Reject" },
+          ],
+          toolCall,
+        },
+      });
+      return id;
+    };
+    target.__workStatusConversation = () => ({ session: conversation.session, open: conversation.channel !== null });
+
+    if (!over) {
+      target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
+      target.__TAURI_INTERNALS__ = {
+        transformCallback: () => 1,
+        invoke(command: string, args: Args = {}) {
+          record(command, args);
+          const answered = workStatusAnswer(command, args);
+          if (answered) return answered;
+          const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+          // The shell listens for a pressed install link on every page; none is pressed here.
+          if (command === "plugin:event|listen") return answer(1);
+          if (command === "plugin:event|unlisten") return answer(null);
+          if (command === "take_install_link") return answer(null);
+          // This page draws no map; a layout is refused as outside the app, with the client's code.
+          if (command === "open_vault_layout") return Promise.reject("no-runtime");
+          return Promise.reject(new Error(`unstubbed native command: ${command}`));
+        },
+      };
+      return;
+    }
+    // Over another stub: its internals are in place once every init script has run.
+    const wrap = () => {
+      const internals = target.__TAURI_INTERNALS__ as (Internals & { __workStatusOver?: boolean }) | undefined;
+      if (!internals || internals.__workStatusOver) return;
+      const below = internals.invoke.bind(internals);
+      internals.__workStatusOver = true;
+      internals.invoke = (command: string, args: Args = {}, options?: unknown) => {
+        record(command, args);
+        watchConversation(command, args);
+        return workStatusAnswer(command, args) ?? below(command, args, options);
+      };
+    };
+    setTimeout(wrap, 0);
+    document.addEventListener("DOMContentLoaded", wrap, { once: true });
+  }, args);
+}
+
+export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
+  await seedFirstRunSeen(page);
+  await installWorkStatusBridge(page, rows, activity, options);
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
   await page.goto(`/${options.locale ?? "en"}/work-status/`);
   await page.getByTestId("work-status-choose").click();
@@ -212,11 +432,30 @@ export const setRows = (page: Page, next: Row[]) =>
 export const setSessions = (page: Page, next: unknown[]) =>
   page.evaluate((rows) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(rows), next);
 
+export const setActivity = (page: Page, next: Activity) =>
+  page.evaluate((reads) => (window as unknown as { __workStatusActivity: (reads: Activity) => void }).__workStatusActivity(reads), next);
+
 export const setPulse = (page: Page, next: unknown) =>
   page.evaluate((pulse) => (window as unknown as { __workStatusPulse: (pulse: unknown) => void }).__workStatusPulse(pulse), next);
 
 export const setLoad = (page: Page, next: unknown) =>
   page.evaluate((load) => (window as unknown as { __workStatusLoad: (load: unknown) => void }).__workStatusLoad(load), next);
+
+/** Hides or shows the page as macOS hides and shows the app's window. */
+export const setHidden = (page: Page, on: boolean) =>
+  page.evaluate((hide) => (window as unknown as { __workStatusHide: (on: boolean) => void }).__workStatusHide(hide), on);
+
+/**
+ * The Atlas conversation installed under this bridge asks to run `command` in `cwd`, with
+ * `allow_always`, `allow_once` and `reject_once` options named `allow-always-<id>`,
+ * `allow-once-<id>` and `reject-once-<id>`; resolves with the request's id.
+ */
+export const askCommand = (page: Page, command: string, cwd: string | null) =>
+  page.evaluate(({ line, folder }) => (window as unknown as { __workStatusAskCommand: (command: string, cwd: string | null) => number }).__workStatusAskCommand(line, folder), { line: command, folder: cwd });
+
+/** The Atlas conversation's session, once the page has spoken to it. */
+export const conversationSession = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __workStatusConversation: () => { session: string | null; open: boolean } }).__workStatusConversation());
 
 /** Fails each test of the calling `describe` that logs a console error or warning the page did not expect. */
 export function failOnConsoleNoise() {
@@ -234,3 +473,244 @@ export function failOnConsoleNoise() {
 
 export const bridgeCalls = (page: Page) =>
   page.evaluate(() => (window as unknown as { __workStatusCalls: () => BridgeCalls }).__workStatusCalls());
+
+// ---------------------------------------------------------------- picture D
+
+/** A step as Rust reads it from a session's records, its times seconds before `nowMs`. */
+export interface StepFixture {
+  tool?: string;
+  words: string[];
+  full?: string | null;
+  description?: string | null;
+  scriptLines?: number | null;
+  kind?: string | null;
+  /** Seconds before now it began. */
+  startedAgoS: number;
+  /** Seconds before now it ended; `null` while it runs. */
+  endedAgoS: number | null;
+  failed?: boolean;
+}
+
+export const stepAt = (nowMs: number, step: StepFixture) => {
+  const tool = step.tool ?? "Bash";
+  return {
+    tool,
+    line: {
+      words: step.words,
+      full: step.full === undefined ? (tool === "Bash" ? step.words.join(" ") : null) : step.full,
+      description: step.description ?? null,
+      scriptLines: step.scriptLines ?? null,
+      kind: step.kind ?? null,
+    },
+    startedAtMs: nowMs - step.startedAgoS * 1000,
+    endedAtMs: step.endedAgoS === null ? null : nowMs - step.endedAgoS * 1000,
+    failed: step.failed ?? false,
+  };
+};
+
+export const stepsAt = (nowMs: number, recent: StepFixture[], extra: { background?: StepFixture[]; question?: string | null; contextTokens?: number | null } = {}) => ({
+  recent: recent.map((step) => stepAt(nowMs, step)),
+  background: (extra.background ?? []).map((step) => stepAt(nowMs, step)),
+  question: extra.question ?? null,
+  contextTokens: extra.contextTokens ?? null,
+});
+
+/**
+ * Two times every lane of picture D has a finished step at, so a spec can find one fact in every
+ * lane and measure its x: ten and five minutes before now, each thirty seconds long.
+ */
+export const SYNC_AGO_S = [600, 300] as const;
+const SYNC_LENGTH_S = 30;
+const syncSteps = (words: string[]): StepFixture[] =>
+  SYNC_AGO_S.map((ago) => ({ words, startedAgoS: ago, endedAgoS: ago - SYNC_LENGTH_S }));
+
+export interface SubagentFixture {
+  number: number;
+  task: string;
+  /** Steps, oldest first; the last runs when its `endedAgoS` is `null`. */
+  steps: StepFixture[];
+  startedAgoS: number;
+}
+
+export const subagentAt = (nowMs: number, run: SubagentFixture) => {
+  const recent = run.steps.map((step) => stepAt(nowMs, step));
+  const last = recent.at(-1);
+  return {
+    type: "general-purpose",
+    model: "claude-opus",
+    worktreeId: null,
+    startedAtMs: nowMs - run.startedAgoS * 1000,
+    lastRecordAtMs: last ? (last.endedAtMs ?? last.startedAtMs) : null,
+    toolUses: [],
+    number: run.number,
+    task: run.task,
+    steps: { recent, background: [], question: null, contextTokens: null },
+  };
+};
+
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+export const loadGroup = (tool: string, count: number, memoryBytes: number, cpuCores: number | null) => ({ tool, count, memoryBytes, cpuCores });
+
+/** The waiting agent's worktree and command, as picture D draws them. */
+export const PUSH_BRANCH = "fix/session-list-config-homes";
+export const PUSH_COMMAND = `git push -u origin ${PUSH_BRANCH}`;
+
+/** The agents of picture D by their program's pid; the Atlas conversation's is its adapter's. */
+export const PICTURE_D_PIDS = { asks: 201, quiet: 202, rustMove: 203, mcpCleanup: 204, finished: 205, atlas: 401 } as const;
+
+export interface PictureD {
+  rows: Row[];
+  activity: Activity;
+  sessions: unknown[];
+  load: unknown;
+  pulse: unknown;
+  /** The waiting agent's worktree folder: an Atlas conversation's command runs there. */
+  pushFolder: string;
+}
+
+/**
+ * Picture D's data: five agents, one waiting on `git push -u origin fix/session-list-config-homes`
+ * with two commits not on a remote and three files not committed, one quiet, two at work with
+ * fourteen subagents between them (five under one lead, nine folded under another), one finished,
+ * and fifteen worktrees with the main checkout, six of them merged.
+ *
+ * `asks: "atlas"`: the waiting agent is an Atlas conversation, whose request the spec raises with
+ * `askCommand`; its worktree holds the conversation's adapter and no Claude Code session.
+ * `asks: "outside"`: it is Claude Code waiting for approval in iTerm, its open step the push.
+ */
+export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; root?: string }): PictureD {
+  const root = options.root ?? REPO_ROOT;
+  const nowS = Math.floor(nowMs / 1000);
+  const pids = PICTURE_D_PIDS;
+  const at = (pid: number, agoS: number, terminal: string | null) => ({ pid, tool: "claudeCode", startedAt: nowS - agoS, terminal });
+  const agentRow = (branch: string, pid: number, agoS: number, terminal: string | null = "ghostty") =>
+    row(branch, { lastCommitAt: nowS - 900, agentProcesses: [at(pid, agoS, terminal)] }, root);
+
+  const asksRow = options.asks === "atlas"
+    ? row(PUSH_BRANCH, { lastCommitAt: nowS - 300, acpPid: pids.atlas }, root)
+    : agentRow(PUSH_BRANCH, pids.asks, 41_828, "iterm");
+  const rows: Row[] = [
+    mainRow(root),
+    asksRow,
+    agentRow("feat/obsidian-import", pids.quiet, 1_794),
+    agentRow("feat/rust-map-layout", pids.rustMove, 73_884),
+    agentRow("feat/mcp-tool-cleanup", pids.mcpCleanup, 7_482),
+    agentRow("fix/release-map-check", pids.finished, 4_739, "terminal"),
+    ...["docs/landing-copy", "feat/library-collections", "fix/rail-badge", "refactor/load-groups", "docs/cleanup-notes", "chore/fixtures-trim"].map((branch) =>
+      row(branch, { standing: "merged", ahead: 0, lastCommitAt: nowS - 86_400 }, root)),
+    ...["feat/search-narrowing", "fix/reopen-where-left", "docs/storefront-lines"].map((branch) => row(branch, { lastCommitAt: nowS - 7_200 }, root)),
+  ];
+
+  const idOf = (branch: string) => branch.replace(/[^a-z0-9]+/gi, "-");
+  const files = (names: string[], agoS: number) => names.map((path, index) => ({ path, changedAt: nowS - agoS - index * 30 }));
+  const activity: Activity = {
+    [idOf(PUSH_BRANCH)]: {
+      commits: [{ hash: "a1b2c3d", subject: "fix(work-status): read config homes per session", at: nowS - 300 }, { hash: "b2c3d4e", subject: "test(work-status): cover a moved config home", at: nowS - 500 }],
+      uncommitted: 3, latestFile: "src/shared/lib/work-status/sessions.ts", onBase: false,
+      files: files(["src/shared/lib/work-status/sessions.ts", "src-tauri/src/work_status/agent_sessions.rs", "docs/features/work-status.md"], 260),
+      unpushed: 2, behind: 0, committedFiles: ["src-tauri/src/work_status/agent_sessions.rs", "src/shared/lib/work-status/sessions.test.ts"], committedCount: 2,
+    },
+    "feat-obsidian-import": { commits: [], uncommitted: 2, latestFile: "messages/en/metadata.json", onBase: false, files: files(["messages/en/metadata.json", "messages/ko/metadata.json"], 760) },
+    "feat-rust-map-layout": { commits: [], uncommitted: 6, latestFile: "src-tauri/src/map_layout/mod.rs", onBase: false, files: files(["src-tauri/src/map_layout/mod.rs", "src-tauri/src/map_layout/screen_source.rs", "src-tauri/src/map_layout/body_findings.rs", "src/widgets/ontology-map/layout.ts", "src/widgets/ontology-map/layout.test.ts", "docs/specs/2026-12-15-map-in-rust.md"], 20) },
+    "feat-mcp-tool-cleanup": { commits: [], uncommitted: 4, latestFile: "mcp/src/tools/write.ts", onBase: false, files: files(["mcp/src/tools/write.ts", "mcp/src/tools/read.ts", "mcp/README.md", "mcp/goldens/write.json"], 40) },
+    "fix-release-map-check": {
+      commits: [{ hash: "c3d4e5f", subject: "fix(release): check the map before a cut", at: nowS - 1_600 }],
+      uncommitted: 4, latestFile: "tests/e2e/map-documents-view.spec.ts", onBase: false,
+      files: files(["tests/e2e/map-documents-view.spec.ts", "vitest.config.ts", "scripts/release/check-map.mjs", "docs/DEVELOPMENT-CHECKS.md"], 1_580),
+    },
+  };
+
+  const rustMove = [
+    { number: 5, task: "Build the map check's rules in Rust", open: ["cat", ">", "mod.rs"], full: "cat > $S/mod.rs <<'EOF'" },
+    { number: 6, task: "Move the screen source reader", open: ["cat", ">", "screen_source.rs"], full: "cat > $S/screen_source.rs <<'EOF'" },
+    { number: 7, task: "Read the body findings", open: ["sed", "-n", "1,470p", "…/body_findings.rs"], full: "sed -n 1,470p src-tauri/src/map_layout/body_findings.rs" },
+    { number: 8, task: "Count layout passes", open: ["python3"], full: "python3 - <<'EOF'", scriptLines: 42 },
+    { number: 9, task: "Compare the moved functions", open: ["git", "diff", "-U0", "$B", "HEAD", "--", "$f"], full: "git diff -U0 $B HEAD -- $f" },
+  ].map((run, index) => subagentAt(nowMs, {
+    number: run.number,
+    task: run.task,
+    startedAgoS: 700 - index * 20,
+    steps: [
+      ...syncSteps(["cargo", "check", "-p", "map-layout"]),
+      { words: ["rg", "-n", "fn layout", "src-tauri"], startedAgoS: 120 - index * 5, endedAgoS: 118 - index * 5 },
+      { words: run.open, full: run.full, scriptLines: run.scriptLines ?? null, startedAgoS: 40 - index * 4, endedAgoS: null },
+    ],
+  }));
+  const tasks = ["Bring back hidden labels", "Windows edit detection", "Write tool goldens", "Read tool goldens", "Review the write contract", "Trim the README", "Check the tool list", "Rename a parameter", "Count tool calls"];
+  const mcpCleanup = tasks.map((task, index) => subagentAt(nowMs, {
+    number: 10 + index,
+    task,
+    startedAgoS: 1_200 - index * 30,
+    steps: [
+      ...syncSteps(["pnpm", "exec", "vitest", "run", "mcp"]),
+      index === 0
+        ? { words: ["pnpm", "mcp:differential", "--", "--goldens=write"], kind: "test", startedAgoS: 250, endedAgoS: null }
+        : { words: ["pnpm", "exec", "vitest", "run", `mcp/src/tools/t${index}.test.ts`], kind: "test", startedAgoS: 30 - index * 2, endedAgoS: null },
+    ],
+  }));
+
+  const asksSession = {
+    worktreeId: idOf(PUSH_BRANCH), pid: pids.asks, state: "waitingApproval", name: "Session list read", model: "claude-opus",
+    subagents: { status: "read", running: [], unknown: 0 },
+    steps: stepsAt(nowMs, [...syncSteps(["cargo", "test", "-p", "work-status"]), { words: PUSH_COMMAND.split(" "), startedAgoS: 240, endedAgoS: null }], { contextTokens: 88_000 }),
+  };
+  const sessions: unknown[] = [
+    ...(options.asks === "outside" ? [asksSession] : []),
+    {
+      worktreeId: "feat-obsidian-import", pid: pids.quiet, state: "working", name: "Obsidian vault import", model: "claude-opus",
+      subagents: { status: "read", running: [], unknown: 0 },
+      steps: stepsAt(nowMs, [
+        { words: ["pnpm", "exec", "tsc", "--noEmit"], kind: "typecheck", startedAgoS: 790, endedAgoS: 765 },
+        { words: ["pnpm", "exec", "vitest", "related", "--run", "messages/en/metadata.json"], kind: "test", startedAgoS: 725, endedAgoS: null },
+      ]),
+    },
+    {
+      worktreeId: "feat-rust-map-layout", pid: pids.rustMove, state: "working", name: "Move map layout to Rust", model: "claude-opus",
+      subagents: { status: "read", running: rustMove, unknown: 0 },
+      steps: stepsAt(nowMs, [
+        ...syncSteps(["cargo", "test", "-p", "map-layout"]),
+        { words: ["git", "worktree", "add", "-q", "-b", "feat/rust-$b", "$W/rust-$b", "$B"], startedAgoS: 19, endedAgoS: null },
+      ], { contextTokens: 120_000 }),
+    },
+    {
+      worktreeId: "feat-mcp-tool-cleanup", pid: pids.mcpCleanup, state: "working", name: "MCP tool cleanup", model: "claude-opus",
+      subagents: { status: "read", running: mcpCleanup, unknown: 0 },
+      steps: stepsAt(nowMs, [
+        ...syncSteps(["pnpm", "integration:add", "mcp-write-correctness"]),
+        { tool: "Agent", words: ["Count tool calls"], full: null, startedAgoS: 77, endedAgoS: null },
+      ]),
+    },
+    {
+      worktreeId: "fix-release-map-check", pid: pids.finished, state: "replied", name: "Release map check", model: "claude-opus",
+      subagents: { status: "read", running: [], unknown: 0 },
+      steps: stepsAt(nowMs, [{ words: ["pnpm", "pr:land", "4843"], full: "pnpm pr:land 4843 | tail -25", startedAgoS: 1_565, endedAgoS: 1_560 }]),
+    },
+  ];
+
+  const sessionLoad = (memoryBytes: number, cpuCores: number, groups: ReturnType<typeof loadGroup>[], stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups, stepCpuCores });
+  const load = {
+    status: "read",
+    worktrees: {},
+    outside: [loadGroup("gradleDaemon", 1, 1.7 * GB, 0.1)],
+    sessions: {
+      [pids.asks]: sessionLoad(300 * MB, 0.02, [loadGroup("agent", 1, 300 * MB, 0.02)], null),
+      [pids.quiet]: sessionLoad(500 * MB, 0.01, [loadGroup("agent", 1, 500 * MB, 0.01)], 0),
+      [pids.rustMove]: sessionLoad(4.1 * GB, 0.9, [loadGroup("agent", 1, 600 * MB, 0.1), loadGroup("rust", 3, 3.3 * GB, 0.7), loadGroup("git", 1, 200 * MB, 0.1)], 0.8),
+      [pids.mcpCleanup]: sessionLoad(6.2 * GB, 3.4, [loadGroup("agent", 1, 700 * MB, 0.2), loadGroup("node", 6, 5.5 * GB, 3.2)], 3.2),
+      [pids.finished]: sessionLoad(250 * MB, 0, [loadGroup("agent", 1, 250 * MB, 0)], null),
+    },
+    mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1, loadAverage5: 4.8 },
+  };
+  const watched = (lastAgoS: number | null) => ({ watched: true, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
+  const pulse = { worktrees: { "feat-rust-map-layout": watched(20), "feat-mcp-tool-cleanup": watched(40), "feat-obsidian-import": watched(null), [idOf(PUSH_BRANCH)]: watched(null) } };
+
+  return { rows, activity, sessions, load, pulse, pushFolder: `${root}/.claude/worktrees/${idOf(PUSH_BRANCH)}` };
+}
+
+/** Opens Running on picture D's data with the waiting agent an outside Claude Code in iTerm. */
+export async function openPictureD(page: Page, options: Omit<OpenOptions, "sessions" | "load" | "pulse"> & { nowMs?: number } = {}) {
+  const picture = pictureD(options.nowMs ?? Date.now(), { asks: "outside", root: options.root });
+  await openWorkStatus(page, picture.rows, picture.activity, { width: 1440, height: 900, ...options, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
+  return picture;
+}
