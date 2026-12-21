@@ -135,7 +135,7 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
   {
     // `keyring_failure(code, err)` keeps its caller's code, or says no store answered.
     where: 'src-tauri/src/secrets.rs',
-    argument: 'keyring_failure_code(code, err, STORE_IS_SECRET_SERVICE)',
+    argument: 'code',
     codes: (files) => [
       ...literalsIn(/fn keyring_failure_code[\s\S]*?\n\}/.exec(files.find(({ where }) => where === 'src-tauri/src/secrets.rs')!.code)?.[0] ?? ''),
       ...files.flatMap(({ code }) => [...code.matchAll(/\bkeyring_failure\(\s*"([^"]+)"/g)].map(([, found]) => found!)),
