@@ -1,4 +1,5 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import {
   samePlace,
@@ -67,7 +68,14 @@ export function readLastPlace(root: string): Promise<LastPlaceRecord | null> {
   const folder = folderOf(root);
   folder.read ??= (async () => {
     const invoke = nativeInvoke();
-    const record = invoke ? await invoke<LastPlaceRecord | null>("last_place_read", { rootPath: root }).catch(() => null) : null;
+    const record = invoke
+      ? await invoke<LastPlaceRecord | null>("last_place_read", { rootPath: root }).catch((error: unknown) => {
+          reportWebviewError("unhandledrejection", error);
+          // A place Atlas could not read is one it lost: the map opens at its usual framing, and
+          // the app log keeps the failure.
+          return null;
+        })
+      : null;
     // What this run already set wins over what the last run stored.
     folder.place ??= record?.place ?? {};
     const stored = record?.cameras ?? {};
@@ -135,7 +143,10 @@ function send(root: string, folder: FolderPlace): void {
       folder.changed = false;
       const record = { v: 1, place: folder.place ?? {}, cameras: folder.cameras };
       // A refused write (the app closing, a folder no longer granted) keeps the last one stored.
-      await invoke("last_place_write", { rootPath: root, record }).catch(() => undefined);
+      await invoke("last_place_write", { rootPath: root, record }).then(
+        () => undefined,
+        (error: unknown) => reportWebviewError("unhandledrejection", error),
+      );
     }
   })().finally(() => {
     folder.sending = null;

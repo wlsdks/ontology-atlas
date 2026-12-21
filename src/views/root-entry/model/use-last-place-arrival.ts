@@ -22,14 +22,12 @@ export function useLastPlaceArrival(root: string | null): boolean {
 
   useEffect(() => {
     if (!deciding || root === null) return;
-    if (lastPlaceArrivedBefore(root)) {
-      setDecided(root);
-      return;
-    }
     let cancelled = false;
     void (async () => {
-      const record = await readLastPlace(root);
-      await installLinkAskedAtLaunch();
+      // A folder already handled this run (another mount) has nothing left to read or wait for.
+      const handled = lastPlaceArrivedBefore(root);
+      const record = handled ? null : await readLastPlace(root);
+      if (!handled) await installLinkAskedAtLaunch();
       if (cancelled) return;
       if (lastPlaceArrivedBefore(root)) {
         setDecided(root);

@@ -5,7 +5,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject
@@ -289,8 +288,11 @@ export function useTopologyInput({
   // `noteInput` is declared further down; the mount-only listener reaches it
   // through this ref (kept in sync by the effect beside noteInput's declaration).
   const wheelNoteInputRef = useRef<() => void>(() => { });
-  const [reportFreeCamera] = useState(() =>
-    createFreeCameraReport({ cameraTargetRef, cameraGestureRevisionRef, domeRuntimeRef, heldCamera, onFreeCameraMoveRef }));
+  const freeCameraReportRef = useRef<((settled: boolean, pointer?: boolean) => void) | null>(null);
+  useEffect(() => {
+    freeCameraReportRef.current = createFreeCameraReport({ cameraTargetRef, cameraGestureRevisionRef, domeRuntimeRef, heldCamera, onFreeCameraMoveRef });
+  }, [cameraTargetRef, cameraGestureRevisionRef, domeRuntimeRef, heldCamera, onFreeCameraMoveRef]);
+  const reportFreeCamera = useCallback((settled: boolean, pointer = false) => freeCameraReportRef.current?.(settled, pointer), []);
 
   useEffect(() => {
     handleWheelRef.current = handlers.handleWheel;
