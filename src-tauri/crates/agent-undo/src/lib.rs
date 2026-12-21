@@ -13,6 +13,7 @@ mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
+pub use conversation_record::NotSeen;
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
 pub use undo_error::UndoError;

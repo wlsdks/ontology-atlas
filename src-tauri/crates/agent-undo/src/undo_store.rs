@@ -10,7 +10,7 @@
 //! A writer the app does not see (a sync client, `git pull`, another editor) is counted as the
 //! turn's while the turn is open; that is the store's known limit, not a guess it makes.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
@@ -20,13 +20,15 @@ use confined_files::fault_points::{Operation, perform};
 use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
-use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup, changed_files};
+use crate::conversation_record::{
+    ConversationRecord, GroupFile, NotSeen, WriteGroup, changed_files,
+};
 use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
 use crate::held_back::{HeldBack, held_back};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{
-    FileVersion, ScanCost, VaultScan, current_hash, current_version, scan, tracks,
+    FileVersion, ScanCost, VaultScan, below_any, current_hash, current_version, scan, tracks,
 };
 use crate::vault_writer::VaultWriter;
 
@@ -99,6 +101,10 @@ pub struct ConversationChanges {
     pub unrecorded: bool,
     /// The app ended during a turn of this conversation, with writes no group lists.
     pub cut_short: Option<CutShortTurn>,
+    /// Folders a turn's scans could not list whole: what changed below them is in no group, and
+    /// an undo leaves it as it is.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_seen: Vec<NotSeen>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -245,7 +251,10 @@ impl Drop for PersonWriteRunning<'_> {
 /// A scan's result: the next baseline, what moved since the last, and the last note it began after.
 struct Rescanned {
     next: VaultScan,
+    /// Left out below `unseen`.
     changed: Vec<GroupFile>,
+    /// The folders this scan or the one before could not list whole.
+    unseen: BTreeSet<String>,
     cost: ScanCost,
     noted_before: u64,
 }
@@ -596,11 +605,15 @@ impl UndoStore {
         drop(running);
         // Waiters wake once the caller, holding `guard`, has committed or dropped this scan.
         cell.changed.notify_all();
-        let rescanned = scanned.map(|(next, cost)| Rescanned {
-            changed: changed_files(&previous, &next),
-            next,
-            cost,
-            noted_before,
+        let rescanned = scanned.map(|(next, cost)| {
+            let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
+            Rescanned {
+                changed: changed_files(&previous, &next, &unseen),
+                unseen,
+                next,
+                cost,
+                noted_before,
+            }
         });
         (guard, rescanned)
     }
@@ -728,6 +741,10 @@ impl UndoStore {
     /// Records what moved since the last scan as a group of `open`. The scan moves only once the
     /// group is on disk: a scan or a record write that fails leaves the baseline where it was, so
     /// the next close finds the same writes again.
+    ///
+    /// A folder one of the turn's scans could not list whole stays unseen for the rest of the
+    /// turn: a later scan that reads it again starts from versions the agent may have written
+    /// meanwhile, so recording from them would put a note back half way. The record names it.
     fn close_group_locked<'s>(
         &self,
         cell: &'s StateCell,
@@ -737,13 +754,20 @@ impl UndoStore {
     ) -> (Guard<'s>, Result<usize, UndoError>) {
         let (mut state, rescanned) = self.rescan(cell, state);
         let recorded = rescanned.and_then(|rescanned| {
-            let changed = without_person_writes(rescanned.changed.clone(), &state.person_writes);
+            let record = self.read_record(&open.conversation_id)?;
+            let earlier = record
+                .as_ref()
+                .map(|record| record.not_seen_in(open.turn))
+                .unwrap_or_default();
+            let mut changed =
+                without_person_writes(rescanned.changed.clone(), &state.person_writes);
+            changed.retain(|file| !below_any(&file.path, &earlier));
             let count = changed.len();
-            if count > 0 {
-                let mut record = self
-                    .read_record(&open.conversation_id)?
-                    .unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
+            if count > 0 || !rescanned.unseen.is_subset(&earlier) {
+                let mut record =
+                    record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
                 record.turns = record.turns.max(open.turn);
+                record.note_not_seen(open.turn, &rescanned.unseen);
                 record.record(open.turn, changed, join_latest, now_ms());
                 record.updated_at_ms = now_ms();
                 self.write_record(&record)?;
@@ -978,6 +1002,7 @@ impl UndoStore {
                 .as_ref()
                 .is_some_and(|unclosed| unclosed.conversation_id == record.conversation_id),
             cut_short: record.cut_short.clone(),
+            not_seen: record.not_seen.clone(),
         })
     }
 

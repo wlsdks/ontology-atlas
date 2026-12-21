@@ -645,7 +645,11 @@ fn a_failed_final_scan_keeps_the_turn_s_writes_for_the_next_close() {
     fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o000)).unwrap();
     let ended = store.end_turn("failing", &turn, false);
     fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(ended.is_err());
+    // Nothing of a folder that cannot be listed is exact, so its scan is refused.
+    assert!(
+        matches!(ended, Err(UndoError::FolderUnreadable)),
+        "{ended:?}"
+    );
     assert!(store.changes("failing").unwrap().unrecorded);
 
     let outcome = store.undo("failing", None, &fixture.writer()).unwrap();
@@ -666,49 +670,222 @@ fn reads_without_permission() -> bool {
     read
 }
 
-/// A scan that cannot list a folder sees none of its notes. Were that taken as the agent deleting
-/// them, the next scan would take them as the agent creating them, and undoing that group alone
-/// would delete notes the turn never touched. The scan is refused, naming the folder, and the
-/// turn's writes close once the folder reads again.
 #[cfg(unix)]
-#[test]
-fn a_folder_a_scan_cannot_read_is_never_recorded_as_the_agent_s_change() {
+fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
-    if reads_without_permission() {
-        return;
-    }
-    let fixture = Fixture::new(&[("notes/kept.md", "the person's\n"), ("a.md", "before\n")]);
-    let notes = fixture.vault.join("notes");
-    let store = fixture.store();
-    let turn = store.begin_turn("locked", false).unwrap().turn_id;
-    write(&fixture.vault, "a.md", "the agent's\n");
-    fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).unwrap();
-    let closed = store.close_group("locked", &turn, false);
-    fs::set_permissions(&notes, fs::Permissions::from_mode(0o755)).unwrap();
-    store.end_turn("locked", &turn, false).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
 
-    let changes = store.changes("locked").unwrap();
-    let latest = changes.groups.last().unwrap().id.clone();
-    store
-        .undo("locked", Some(&latest), &fixture.writer())
-        .unwrap();
-    assert_eq!(
-        fixture.read("notes/kept.md").as_deref(),
-        Some("the person's\n"),
-        "an undo must not delete a note the turn never touched"
-    );
-    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
-    let recorded: Vec<(&str, FileChange)> = changes
+fn recorded(changes: &ConversationChanges) -> Vec<(String, FileChange)> {
+    changes
         .groups
         .iter()
         .flat_map(|group| &group.files)
-        .map(|file| (file.path.as_str(), file.change))
-        .collect();
-    assert_eq!(recorded, [("a.md", FileChange::Modified)]);
-    match closed {
-        Err(UndoError::FolderUnreadable(folder)) => assert_eq!(folder, "notes"),
-        other => panic!("the scan that missed `notes` was not refused: {other:?}"),
+        .map(|file| (file.path.clone(), file.change))
+        .collect()
+}
+
+fn not_seen(changes: &ConversationChanges) -> Vec<(u32, Vec<String>)> {
+    changes
+        .not_seen
+        .iter()
+        .map(|not_seen| (not_seen.turn, not_seen.folders.clone()))
+        .collect()
+}
+
+/// Unreadable for the turn's first scan only: its notes were never copied, so reading them at the
+/// close must not make them the agent's creations, which an undo would delete. What the agent
+/// wrote there stays, and the record says undo did not cover the folder.
+#[cfg(unix)]
+#[test]
+fn a_folder_the_first_scan_could_not_read_is_left_out_of_the_turn() {
+    if reads_without_permission() {
+        return;
     }
+    let fixture = Fixture::new(&[("private/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let private = fixture.vault.join("private");
+    let store = fixture.store();
+    set_mode(&private, 0o000);
+    let begun = store.begin_turn("first", false);
+    set_mode(&private, 0o755);
+    let turn = begun.unwrap().turn_id;
+    write(&fixture.vault, "a.md", "the agent's\n");
+    write(&fixture.vault, "private/new.md", "the agent's note\n");
+    store.end_turn("first", &turn, false).unwrap();
+
+    let outcome = store.undo("first", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("private/kept.md").unwrap(), "the person's\n");
+    assert_eq!(
+        fixture.read("private/new.md").unwrap(),
+        "the agent's note\n"
+    );
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert_eq!(
+        recorded(&outcome.changes),
+        [("a.md".to_string(), FileChange::Modified)]
+    );
+    assert_eq!(
+        not_seen(&outcome.changes),
+        [(1, vec!["private".to_string()])]
+    );
+}
+
+/// Unreadable for a later scan only: that scan would list the folder's notes as deleted by the
+/// agent and the next as created by it, so undoing the later group alone would delete notes the
+/// turn never touched. Nothing below the folder is recorded for the rest of the turn.
+#[cfg(unix)]
+#[test]
+fn a_folder_a_later_scan_could_not_read_is_left_out_for_the_rest_of_the_turn() {
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[("private/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let private = fixture.vault.join("private");
+    let store = fixture.store();
+    let turn = store.begin_turn("later", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "the agent's\n");
+    set_mode(&private, 0o000);
+    let closed = store.close_group("later", &turn, false);
+    set_mode(&private, 0o755);
+    assert_eq!(closed.unwrap(), 1);
+    write(&fixture.vault, "b.md", "the agent's too\n");
+    store.end_turn("later", &turn, false).unwrap();
+
+    let latest = store
+        .changes("later")
+        .unwrap()
+        .groups
+        .last()
+        .unwrap()
+        .id
+        .clone();
+    store
+        .undo("later", Some(&latest), &fixture.writer())
+        .unwrap();
+    assert_eq!(fixture.read("private/kept.md").unwrap(), "the person's\n");
+    assert_eq!(fixture.read("b.md"), None);
+    let outcome = store.undo("later", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("private/kept.md").unwrap(), "the person's\n");
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert_eq!(
+        recorded(&outcome.changes),
+        [
+            ("a.md".to_string(), FileChange::Modified),
+            ("b.md".to_string(), FileChange::Created)
+        ]
+    );
+    assert_eq!(
+        not_seen(&outcome.changes),
+        [(1, vec!["private".to_string()])]
+    );
+}
+
+/// A folder no scan could read, as one the person locked: undo stays available for the rest of
+/// the vault, every turn.
+#[cfg(unix)]
+#[test]
+fn a_folder_no_scan_could_read_leaves_undo_for_the_rest_of_the_vault() {
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[("private/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let private = fixture.vault.join("private");
+    let store = fixture.store();
+    set_mode(&private, 0o000);
+    let ran = (|| {
+        let turn = store.begin_turn("locked", false)?.turn_id;
+        write(&fixture.vault, "a.md", "the agent's\n");
+        store.end_turn("locked", &turn, false)?;
+        store.undo("locked", None, &fixture.writer())
+    })();
+    set_mode(&private, 0o755);
+    let outcome = ran.unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert_eq!(fixture.read("private/kept.md").unwrap(), "the person's\n");
+    assert_eq!(
+        not_seen(&outcome.changes),
+        [(1, vec!["private".to_string()])]
+    );
+}
+
+/// Only the folder that could not be read is left out, not the folder around it.
+#[cfg(unix)]
+#[test]
+fn only_the_folder_that_could_not_be_read_is_left_out_not_its_parent() {
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[
+        ("notes/private/kept.md", "the person's\n"),
+        ("notes/b.md", "before\n"),
+    ]);
+    let private = fixture.vault.join("notes/private");
+    let store = fixture.store();
+    set_mode(&private, 0o000);
+    let ran = (|| {
+        let turn = store.begin_turn("nested", false)?.turn_id;
+        write(&fixture.vault, "notes/b.md", "the agent's\n");
+        write(&fixture.vault, "notes/c.md", "new\n");
+        store.end_turn("nested", &turn, false)?;
+        store.undo("nested", None, &fixture.writer())
+    })();
+    set_mode(&private, 0o755);
+    let outcome = ran.unwrap();
+    assert_eq!(fixture.read("notes/b.md").unwrap(), "before\n");
+    assert_eq!(fixture.read("notes/c.md"), None);
+    assert_eq!(
+        fixture.read("notes/private/kept.md").unwrap(),
+        "the person's\n"
+    );
+    assert_eq!(
+        recorded(&outcome.changes),
+        [
+            ("notes/b.md".to_string(), FileChange::Modified),
+            ("notes/c.md".to_string(), FileChange::Created)
+        ]
+    );
+    assert_eq!(
+        not_seen(&outcome.changes),
+        [(1, vec!["notes/private".to_string()])]
+    );
+}
+
+/// The agent writes a note below a folder the turn could not see, twice. The later groups read
+/// the folder again, but from the agent's own first write: recording that would put the note
+/// back half way. It is not undone at all, and the record names its folder.
+#[cfg(unix)]
+#[test]
+fn a_note_the_agent_wrote_below_a_folder_not_seen_is_never_half_undone() {
+    if reads_without_permission() {
+        return;
+    }
+    let fixture = Fixture::new(&[("private/kept.md", "the person's\n"), ("a.md", "before\n")]);
+    let private = fixture.vault.join("private");
+    let store = fixture.store();
+    set_mode(&private, 0o000);
+    let begun = store.begin_turn("twice", false);
+    set_mode(&private, 0o755);
+    let turn = begun.unwrap().turn_id;
+    write(&fixture.vault, "private/kept.md", "the agent's first\n");
+    write(&fixture.vault, "a.md", "the agent's\n");
+    assert_eq!(store.close_group("twice", &turn, false).unwrap(), 1);
+    write(&fixture.vault, "private/kept.md", "the agent's second\n");
+    store.end_turn("twice", &turn, false).unwrap();
+
+    let outcome = store.undo("twice", None, &fixture.writer()).unwrap();
+    assert_eq!(
+        fixture.read("private/kept.md").unwrap(),
+        "the agent's second\n"
+    );
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert_eq!(
+        recorded(&outcome.changes),
+        [("a.md".to_string(), FileChange::Modified)]
+    );
+    assert_eq!(
+        not_seen(&outcome.changes),
+        [(1, vec!["private".to_string()])]
+    );
 }
 
 /// Taking the folder off the list mid-turn lets the turn end; the store goes then.
