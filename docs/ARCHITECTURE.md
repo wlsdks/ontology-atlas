@@ -394,8 +394,12 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
-under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<hash of the
-canonical vault path>/`, opened only by the app. It is a full-text index of
+under `<OS cache dir>/dev.jinan.ontology-atlas/vault-index/<index format>/<hash
+of the canonical vault path>/`, opened only by the app. The index format
+(`INDEX_FORMAT`, `location.rs`) rises with any of its files' versions, so a build
+of another format keeps its own folder beside this one and neither discards the
+other's index; an index a build from before format folders left at
+`vault-index/<hash>/`, of this build's versions, is moved in rather than rebuilt. It is a full-text index of
 every Markdown file: paths, stamps, and each document's words with their
 positions, so a document's text can be pieced back together from it. Anyone
 who can read the user account's cache folder can read those words; Settings
@@ -425,8 +429,9 @@ that starts with a dot. It deletes only folders that carry its marker file and
 hold nothing but index file names, and a release build ignores
 `OATLAS_INDEX_DIR`. A query is read up to 512 bytes and 16 terms. A folder's
 index is deleted when the folder is taken off the app's folder list, when the
-folder is gone, or after fourteen days unopened; Delete in Settings removes the
-open folder's index, or every folder's when none is open.
+folder is gone, or after fourteen days unopened; another format's folder goes
+once its `last-opened` stamp is 30 days old (Q53). Delete in Settings removes
+the open folder's index, or every folder's of this format when none is open.
 
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
@@ -505,7 +510,9 @@ lists and never records them as the agent's, as anyone may have written them
 while the app was closed. The audit and activity logs are
 never tracked. One turn is open per vault at a time; a conversation is kept 14
 days after its last change, the copies within 1 GiB, and copies only dropped
-records named are swept. Taking the folder off the app's list deletes the
+records named are swept. A record of a larger `format` was written by a newer
+Atlas: it is never read, pruned or written over, and while one is in the store
+no copy is swept. Taking the folder off the app's list deletes the
 store. On 20,000 notes (31 MB, release build) the first snapshot took 669 ms
 and later ones 56 ms. Tests stop an undo, a snapshot, a sweep and every write
 tool at each file operation in turn
@@ -593,7 +600,12 @@ view read the same state: the Improve tab's count, the rail's Harness item, whic
 count and opens Improve while it is above zero
 (`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), and Settings › Privacy · data ›
 Stored on this computer, which holds the history's size, Delete, the background switch and the
-retention (`StoredHereSettingsHarness`).
+retention (`StoredHereSettingsHarness`). The stored switch is off until someone chooses: the
+first-check notice rendering is the consent that writes it on, unless the person already turned
+it; until then it shows on, as the notice will turn it on. A store file of a larger `schema` was
+written by a newer Atlas: no write replaces it, and settings of one keep Improve off. Settings
+that do not parse are set aside as `settings.damaged-<time>.json`; keys this build does not know
+are kept on rewrite.
 
 ### Workarounds lens and fix worktrees (installed app)
 
@@ -799,8 +811,10 @@ Four things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its
 last read and a small picture of its last map for the first screen, both recomputed from the files
 on every read and dropped when the folder leaves the list). The map's last place per folder:
-Rust keeps it in `last-places.json` in the app's data folder beside the grants
-(`src-tauri/src/vault/last_place.rs`), keyed by a SHA-256 of the folder's real path, holding the
+Rust keeps it in `last-places/<format>/last-places.json` in the app's data folder beside the
+grants (`src-tauri/src/vault/last_place.rs`), so a build of another format keeps its own; the
+`last-places.json` builds before format folders kept is read until this build writes and never
+written, and another format's folder goes after 30 days unopened. It is keyed by a SHA-256 of the folder's real path, holding the
 map's place keys on the address (`src/shared/lib/navigation/last-place.ts`) and one free camera per
 view, at most eight folders. The page sends it 150 ms after a camera gesture, at once on a place
 change, and puts it back on the bare map address before the first frame of the next run
@@ -1006,7 +1020,10 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   read `atlas-vault` and source evidence, records a bounded review summary, and refuses every
   ontology/file write and `finalize_project_meaning`. The same lane registers
   `kind: "mapCheck"`, which runs Rust's `run_map_check` with no agent; Changes › To recheck
-  (`src/views/change-briefing/`) lists what it found. Its Documents lane opens the existing
+  (`src/views/change-briefing/`) lists what it found. A recheck run's commit keeps a journal in
+  the app data folder (`recheck-pending/`, `src-tauri/src/git/recheck.rs`) until Git holds it; a
+  journal a newer Atlas wrote is left for it and refuses a run here, and one that cannot be read
+  is set aside, never deleted. Its Documents lane opens the existing
   Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The Automations destination opens on the
   Ontology lane (the map no longer repeats it as a toolbar chip, 2026-09-24); the retired
   `/library/?tab=rounds` address replaces itself with the Documents lane. No scheduler runs while no folder
