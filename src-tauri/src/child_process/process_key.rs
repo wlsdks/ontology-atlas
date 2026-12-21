@@ -112,7 +112,8 @@ impl ProcessKey {
     }
 
     /// The key of a child this process spawned and has not waited for: until that wait the
-    /// system keeps the child's number, so the start read here is the child's own.
+    /// system keeps the child's number, so the start read here is the child's own. On macOS a
+    /// child that has already exited answers `Unreadable`; [`UnwaitedChild`] still reaches it.
     pub(crate) fn of_child(child: &Child) -> Result<Self, KeyError> {
         Self::read(child.id())
     }
