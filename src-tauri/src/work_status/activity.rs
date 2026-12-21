@@ -2,13 +2,17 @@
 //! base branch's own newest, for the worktree standing on it), how many files it has not
 //! committed, and which of them changed last. Read for one worktree at a time,
 //! only when the page asks after that worktree's `HEAD`, `index` or reflog moved or on its beat.
+//! With them, what Running's push question and worktree list need (`236a2b21`): commits behind
+//! the base, commits on no remote, and the files changed beyond the base; three `git` reads run
+//! only when the worktree's commits or the refs they are measured against moved.
 
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
@@ -28,6 +32,12 @@ const STAT_LIMIT: usize = 500;
 /// The most uncommitted paths the page lists by name: three columns of twenty rows on a room that
 /// is alone on the page. The count still covers them all.
 const FILES_LISTED: usize = 60;
+/// The most files changed beyond the base listed by name; the count covers them all.
+const COMMITTED_LISTED: usize = 60;
+/// Remotes whose tracking ref of the worktree's branch is stat'd for the commit stamp.
+const REMOTES_STATTED: usize = 16;
+/// Worktrees whose commit facts are kept; past this the memory starts again.
+const COMMIT_FACTS_KEPT: usize = 256;
 const MAIN_ID: &str = "main";
 /// The files that move when a worktree commits, switches branch or stages a change.
 const STAMP_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];
@@ -71,7 +81,33 @@ pub(crate) struct WorktreeActivity {
     pub(crate) latest_file: Option<String>,
     /// The uncommitted files, last changed first, at most `FILES_LISTED`.
     pub(crate) files: Vec<ChangedFile>,
+    /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
+    pub(crate) behind: Option<u32>,
+    /// Commits of `HEAD` on no remote-tracking branch; `None` when unread.
+    pub(crate) unpushed: Option<u32>,
+    /// Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most `COMMITTED_LISTED`.
+    pub(crate) committed_files: Vec<String>,
+    /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
+    pub(crate) committed_count: Option<u32>,
 }
+
+/// What the commits say beyond the base and the remotes, kept per worktree with the stamp they
+/// were read at.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct CommitFacts {
+    behind: Option<u32>,
+    unpushed: Option<u32>,
+    committed_files: Vec<String>,
+    committed_count: Option<u32>,
+}
+
+/// By administrative folder: the commit stamp and the facts read at it.
+static COMMIT_FACTS: Mutex<Option<HashMap<PathBuf, (u64, CommitFacts)>>> = Mutex::new(None);
+
+/// How many times the commit facts were read from Git, for the tests.
+#[cfg(test)]
+pub(crate) static COMMIT_READS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// Stats only: one stamp per worktree, keyed by its administrative id (`main` for the main
 /// checkout), so the page knows which worktree's activity to read again.
@@ -105,17 +141,29 @@ pub(super) fn read_activity(
         base_branch.filter(|branch| is_plain_ref_name(branch) && !branch.starts_with('-'));
     let read = resolve(root, id).map(|(admin, folder)| {
         let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
+        // One base reference serves the log and the commit facts.
+        let base = std::cell::OnceCell::new();
+        let base_ref = || {
+            base.get_or_init(|| base_branch.and_then(|branch| base_reference(&folder, branch)))
+                .as_deref()
+        };
+        let commits = base_branch.and_then(|_| {
+            let range = if on_base {
+                "HEAD".to_string()
+            } else {
+                format!("{}..HEAD", base_ref()?)
+            };
+            newest_commits(&folder, &range)
+        });
+        let facts = commit_facts(&admin, &folder, base_branch, base_ref);
         WorktreeActivity {
             stamp: stamp_of(&admin),
-            commits: base_branch.and_then(|branch| {
-                let range = if on_base {
-                    "HEAD".to_string()
-                } else {
-                    format!("{}..HEAD", base_reference(&folder, branch)?)
-                };
-                newest_commits(&folder, &range)
-            }),
+            commits,
             on_base,
+            behind: facts.behind,
+            unpushed: facts.unpushed,
+            committed_files: facts.committed_files,
+            committed_count: facts.committed_count,
             ..uncommitted(&folder)
         }
     });
@@ -174,6 +222,163 @@ fn stamp_of(admin: &Path) -> String {
         meta.map(|meta| meta.len()).hash(&mut hasher);
     }
     format!("{:016x}", hasher.finish())
+}
+
+/// The commit facts at the worktree's commit stamp: from memory while it holds, else three Git
+/// reads, which also resolve the base reference when nothing else did.
+fn commit_facts<'a>(
+    admin: &Path,
+    folder: &Path,
+    base_branch: Option<&str>,
+    base_ref: impl Fn() -> Option<&'a str>,
+) -> CommitFacts {
+    let stamp = commit_stamp(admin, base_branch);
+    if let Ok(guard) = COMMIT_FACTS.lock()
+        && let Some((kept, facts)) = guard.as_ref().and_then(|held| held.get(admin))
+        && *kept == stamp
+    {
+        return facts.clone();
+    }
+    #[cfg(test)]
+    COMMIT_READS.fetch_add(1, Ordering::SeqCst);
+    let base = base_branch.and_then(|_| base_ref());
+    let (behind, committed) = match base {
+        Some(base) => (behind_of(folder, base), committed_beyond(folder, base)),
+        None => (None, None),
+    };
+    let facts = CommitFacts {
+        behind,
+        unpushed: git_read(
+            folder,
+            &["rev-list", "--count", "HEAD", "--not", "--remotes"],
+        )
+        .ok()
+        .and_then(|count| count.trim().parse().ok()),
+        committed_count: committed
+            .as_ref()
+            .map(|paths| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
+        committed_files: committed
+            .map(|paths| paths.into_iter().take(COMMITTED_LISTED).collect())
+            .unwrap_or_default(),
+    };
+    if let Ok(mut guard) = COMMIT_FACTS.lock() {
+        let held = guard.get_or_insert_with(HashMap::new);
+        if held.len() >= COMMIT_FACTS_KEPT {
+            held.clear();
+        }
+        held.insert(admin.to_path_buf(), (stamp, facts.clone()));
+    }
+    facts
+}
+
+/// What moves when the worktree commits or switches branch, the base moves, a fetch lands or
+/// the branch is pushed: `HEAD` and its reflog, the base's local and `origin` refs, the packed
+/// refs, `FETCH_HEAD`, and each remote's tracking ref of the branch checked out. Stats only.
+fn commit_stamp(admin: &Path, base_branch: Option<&str>) -> u64 {
+    let common = common_dir_of(admin);
+    let mut hasher = DefaultHasher::new();
+    base_branch.hash(&mut hasher);
+    for path in [
+        admin.join("HEAD"),
+        admin.join("logs/HEAD"),
+        common.join("packed-refs"),
+        common.join("FETCH_HEAD"),
+    ] {
+        stat_into(&mut hasher, &path);
+    }
+    if let Some(branch) = base_branch {
+        stat_into(
+            &mut hasher,
+            &join_git_path(&common.join("refs/heads"), branch),
+        );
+        stat_into(
+            &mut hasher,
+            &join_git_path(&common.join("refs/remotes/origin"), branch),
+        );
+    }
+    let checked_out = read_admin_file(&admin.join("HEAD")).and_then(|head| {
+        head.trim()
+            .strip_prefix("ref: refs/heads/")
+            .map(str::to_string)
+    });
+    if let Some(branch) = checked_out {
+        branch.hash(&mut hasher);
+        let remotes = std::fs::read_dir(common.join("refs/remotes")).ok();
+        let mut names: Vec<_> = remotes
+            .into_iter()
+            .flatten()
+            .flatten()
+            .take(REMOTES_STATTED)
+            .map(|entry| entry.path())
+            .collect();
+        names.sort();
+        for remote in names {
+            stat_into(&mut hasher, &join_git_path(&remote, &branch));
+        }
+    }
+    hasher.finish()
+}
+
+/// A file's modified time and length, or their absence, into the stamp.
+fn stat_into(hasher: &mut DefaultHasher, path: &Path) {
+    let meta = std::fs::symlink_metadata(path).ok();
+    meta.as_ref()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .hash(hasher);
+    meta.map(|meta| meta.len()).hash(hasher);
+}
+
+/// A linked worktree's record lies in `<common>/worktrees/<id>`; the main checkout's is the
+/// common folder itself.
+fn common_dir_of(admin: &Path) -> PathBuf {
+    let parent = admin.parent();
+    if parent
+        .and_then(Path::file_name)
+        .is_some_and(|name| name == "worktrees")
+        && admin.join("gitdir").exists()
+        && let Some(common) = parent.and_then(Path::parent)
+    {
+        return common.to_path_buf();
+    }
+    admin.to_path_buf()
+}
+
+/// Commits the base has that `HEAD` lacks: `git rev-list --left-right --count base...HEAD`.
+fn behind_of(folder: &Path, base: &str) -> Option<u32> {
+    let range = format!("{base}...HEAD");
+    let counts = git_read(
+        folder,
+        &["rev-list", "--left-right", "--count", &range, "--"],
+    )
+    .ok()?;
+    counts.split_whitespace().next()?.parse().ok()
+}
+
+/// Every path `base...HEAD` changed, sorted by path: one `git diff --name-only`.
+fn committed_beyond(folder: &Path, base: &str) -> Option<Vec<String>> {
+    let range = format!("{base}...HEAD");
+    let names = git_read(
+        folder,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            "--ignore-submodules=all",
+            &range,
+            "--",
+        ],
+    )
+    .ok()?;
+    let mut paths: Vec<String> = names
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect();
+    paths.sort();
+    Some(paths)
 }
 
 fn newest_commits(folder: &Path, range: &str) -> Option<Vec<CommitLine>> {
@@ -262,6 +467,10 @@ fn uncommitted(folder: &Path) -> WorktreeActivity {
         uncommitted: status.map(|_| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
+        behind: None,
+        unpushed: None,
+        committed_files: vec![],
+        committed_count: None,
     }
 }
 

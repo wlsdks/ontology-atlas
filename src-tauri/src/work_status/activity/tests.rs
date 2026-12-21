@@ -3,9 +3,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    SUBJECT_MAX_CHARS, activity_stamps, clean_subject, join_git_path, parse_log, parse_status,
-    read_activity,
+    COMMIT_READS, SUBJECT_MAX_CHARS, activity_stamps, clean_subject, join_git_path, parse_log,
+    parse_status, read_activity,
 };
+
+/// One read runs at a time across the app, and the commit reads are counted: the tests that
+/// read take turns.
+static READS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 const SEP: char = '\u{1f}';
 
@@ -114,6 +118,9 @@ impl Drop for Fixture {
 
 #[test]
 fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = dir_temp.path().join("atlas-activity");
     let main = dir.join("main");
@@ -193,4 +200,76 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     let planted = main.join("planted");
     fs::create_dir_all(planted.join(".git")).unwrap();
     assert_eq!(read_activity(&planted, "main", Some("main")), None);
+}
+
+/// Running's push question and worktree list: commits behind the base, commits on no remote, the
+/// files changed beyond the base by path; read again only when a commit, a fetch or a push moved
+/// what they are measured against.
+#[test]
+fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_move() {
+    use std::sync::atomic::Ordering;
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let remote = dir.join("origin.git");
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&dir, &["init", "-q", "--bare", &git_arg(&remote)]);
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    git(&main, &["remote", "add", "origin", &git_arg(&remote)]);
+    commit(&main, "base.md", "base");
+    git(&main, &["push", "-q", "origin", "main"]);
+    let folder = dir.join("feat");
+    git(
+        &main,
+        &["worktree", "add", "-q", "-b", "feat/x", &git_arg(&folder)],
+    );
+    commit(&folder, "two.md", "feat: two");
+    fs::create_dir_all(folder.join("a")).unwrap();
+    commit(&folder, "a/one.md", "feat: one");
+    commit(&main, "later.md", "base moves on");
+    git(&main, &["push", "-q", "origin", "main"]);
+
+    let reads = || COMMIT_READS.load(Ordering::SeqCst);
+    let before = reads();
+    let read = read_activity(&main, "feat", Some("main")).expect("the worktree reads");
+    assert_eq!(read.behind, Some(1));
+    assert_eq!(read.unpushed, Some(2));
+    assert_eq!(read.committed_files, ["a/one.md", "two.md"]);
+    assert_eq!(read.committed_count, Some(2));
+    assert_eq!(reads(), before + 1);
+
+    fs::write(folder.join("dirty.md"), "x").unwrap();
+    git(&folder, &["add", "dirty.md"]);
+    let again = read_activity(&main, "feat", Some("main")).expect("reads");
+    assert_eq!(again.uncommitted, Some(1));
+    assert_eq!(
+        reads(),
+        before + 1,
+        "staging moves no commit: no Git read for them"
+    );
+
+    git(&folder, &["push", "-q", "origin", "feat/x"]);
+    let pushed = read_activity(&main, "feat", Some("main")).expect("reads");
+    assert_eq!(pushed.unpushed, Some(0));
+    assert_eq!(reads(), before + 2, "a push moves the tracking ref");
+
+    let base = read_activity(&main, "main", Some("main")).expect("the main checkout reads");
+    assert_eq!(
+        (base.behind, base.unpushed, base.committed_count),
+        (Some(0), Some(0), Some(0))
+    );
+    let unknown = read_activity(&main, "feat", None).expect("reads");
+    assert_eq!((unknown.behind, unknown.committed_count), (None, None));
+    assert_eq!(unknown.unpushed, Some(0));
+
+    let sent = serde_json::to_value(&pushed).expect("serializes");
+    for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
+        assert!(sent.get(key).is_some(), "{key}");
+    }
 }
