@@ -253,3 +253,63 @@ fn finalize_answers_success_and_leaves_its_line_when_the_vault_cannot_be_read_af
         "{lines:?}"
     );
 }
+
+/// A batch of relations whose row 0 is sound and whose row 1 cannot be read as JSON values.
+fn relation_batch_with(unreadable_row: &str) -> String {
+    format!(
+        r#"{{"jsonrpc":"2.0","id":90,"method":"tools/call","params":{{"name":"add_relations","arguments":{{"relations":[{{"from":"third","to":"notes","type":"relates"}},{unreadable_row}]}}}}}}"#
+    ) + "\n"
+}
+
+/// A row that cannot be read is refused before any row is written, so the refusal is the whole
+/// truth: no relation on disk, no activity line. A row that is read but refused (a target that is
+/// no node) is answered beside the rows written, and those leave their line.
+#[test]
+fn a_relation_batch_reads_every_row_before_it_writes_one() {
+    let nested = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let mut wrong = Vec::new();
+    for (name, row) in [
+        ("a row nested deeper than JSON is read", nested.as_str()),
+        ("a row with a number out of range", r#"{"from":1e400}"#),
+    ] {
+        let mut vault = Vault::start(&[("notes.md", NOTES), ("third.md", THIRD)], &[]);
+        vault.send(&relation_batch_with(row));
+        let answer = vault.answer();
+        if !answer.is_error || answer.body["errorCode"] != "invalid_arguments" {
+            wrong.push(format!("{name}: answered {}", answer.body));
+        }
+        if vault.file("vault/third.md").as_deref() != Some(THIRD) {
+            wrong.push(format!(
+                "{name}: row 0 was written before the call was refused"
+            ));
+        }
+        let lines = activity_lines(&vault);
+        if !lines.is_empty() {
+            wrong.push(format!("{name}: a refused call left {lines:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+
+    let mut vault = Vault::start(&[("notes.md", NOTES), ("third.md", THIRD)], &[]);
+    let answer = vault.call(
+        "add_relations",
+        &json!({"relations": [
+            {"from": "third", "to": "notes", "type": "relates"},
+            {"from": "third", "to": "nowhere", "type": "relates"},
+        ]}),
+    );
+    assert!(!answer.is_error, "{:?}", answer.body);
+    assert_eq!(answer.body["relations"][0]["ok"], true, "{:?}", answer.body);
+    assert_eq!(
+        answer.body["relations"][1]["ok"], false,
+        "{:?}",
+        answer.body
+    );
+    assert_eq!(answer.body["relations"][1]["errorCode"], "not_found");
+    let lines = activity_lines(&vault);
+    assert!(
+        lines.iter().any(|line| line["tool"] == "add_relations"
+            && line["summary"] == "add_relations 1 rows written"),
+        "{lines:?}"
+    );
+}
