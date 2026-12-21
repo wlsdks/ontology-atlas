@@ -75,7 +75,7 @@ path  = "act-log.jsonl"          # under app data
 owner = "act_door::log"
 kind  = "record"
 format = 1
-cap   = "1 MiB"                  # Q13
+cap   = "4 MiB"                  # Q13
 ```
 
 *Why.* (a) Today: each feature picks a folder; ten places call `app_data_dir()` and nobody can list

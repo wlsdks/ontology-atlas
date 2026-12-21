@@ -33,13 +33,22 @@ ledger and the act log") on paper. Words: `glossary.md`. Budgets by id: `quality
 
 | Thing | Where | Written how | What it is |
 |---|---|---|---|
-| **Counters** (C) | app data, beside the allowance, under the allowance's keyed hash (core spec 8: `docs/specs/2026-12-01-atlas-core-architecture.md:1918,1924-1931`) | replaced whole, full flush | the limit. Numbers that only rise: per task the high-water mark (attempt, step, try), the attempt last reported, the breaker; per run its spend; per playbook the last due time reserved and the runs today |
+| **Counters** (C) | app data, beside the allowance, under the allowance's keyed hash (core spec 8: `docs/specs/2026-12-01-atlas-core-architecture.md:1918,1924-1931`) | one file per run and one per playbook, each with one writer and its own generation in the keychain. Each write raises that file's generation, then replaces the file whole, full flush | the limit. Numbers that only rise. A run's file, written only by that run's supervisor: per task the high-water mark (attempt, step, try), the attempt last reported, the breaker; the run's spend. A playbook's file, written only by the clock of standing work: the last due time reserved and the runs today |
 | **Ledger** (L) | `<vault>/.ontology-atlas/ledger.jsonl` | appended; the "started" line with a full flush, the rest without | the record, and the place a run resumes from: branch, worktree, process key, session id. Every line carries this installation's id |
 | **Act log** (A) | app data | appended; "will do" with a full flush, the rest without | what the door did, by request id |
 | **The present** (W) | the kernel, Git, the fact owners | | which agents live, which worktrees exist |
 
 Which wins: the present outranks both files for "is it running"; the counters outrank the ledger
 for "may it do more"; the ledger alone says where to resume.
+
+**Why one writer and one generation per counters file.** "Raise the generation, then write the
+file" is safe only for one writer. With two, one update is lost and a run pauses for nothing: A
+raises to 5, B raises to 6 and writes, A writes its file carrying 5 over B's, and the file no longer
+matches the keychain. A run has one supervisor (one actor per run, [processes.md](../processes.md)
+3) and a playbook's due times have one clock, so each counters file has exactly one writer, and
+its generation is its own. The allowance's generation is a third, raised only when the person
+allows the playbook. A test refuses a second writer of either file (the write function takes the
+file's owner token, which only that actor holds).
 
 **Why the counters are not the ledger's fold.** The core spec decided it: "The ledger in the vault
 is the record, not the counter", because any program of the person can write a vault file, "so that
@@ -54,7 +63,7 @@ counter only rises.** *Held by.* The type: the supervisor can build a request id
 
 | # | Who | Step | Durable? |
 |---|---|---|---|
-| 1 | supervisor | the keychain: raise the run's generation; then C: raise the mark to (n, start, try 1), carrying that generation. Refused in code if n is past Q20 or the breaker is open | the keychain write returns, then full flush |
+| 1 | supervisor | the keychain: raise the generation of this run's counters file; then C: raise the mark to (n, start, try 1), carrying that generation. Refused in code if n is past Q20 or the breaker is open | the keychain write returns, then full flush |
 | 2 | supervisor | L: "will start", with the request id | written, not flushed |
 | 3 | door | admit, offer if any, verify. Verify asks the owners: no hosted agent of this run lives in that worktree, and no program runs in it | |
 | 4 | door | A: "will do", with this boot's id | full flush, before the effect |

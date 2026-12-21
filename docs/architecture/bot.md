@@ -127,7 +127,7 @@ checks.** *Held by.* The authority table.
 | Thing | Where | Truth or record |
 |---|---|---|
 | the definition | `<vault>/bots/<name>.md` | truth; the person's |
-| the allowance | the keychain: a keyed hash of the definition and a generation number (core spec 8), which every write of the run's counters raises first ([detail/crash-table.md](detail/crash-table.md), 2) | consent |
+| the allowance | the keychain: a keyed hash of the definition and a generation number (core spec 8), raised only when the person allows the playbook. Each counters file has a generation of its own, with one writer ([detail/crash-table.md](detail/crash-table.md), 1) | consent |
 | the plan | `<vault>/bots/<name>/plan-<run>.md` | truth; a diff the person can read |
 | the ledger | `<vault>/.ontology-atlas/ledger.jsonl`, appended; every line carries this installation's id | the record of what this run did, and the place a run resumes from. It is not the counter |
 | the counters | beside the allowance, in app data, under the allowance's keyed hash | what every limit reads: attempts, resumes, the breaker, runs today. They only rise (core spec, lines 1918 and 1924 to 1931, kept) |

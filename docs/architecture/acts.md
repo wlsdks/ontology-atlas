@@ -276,9 +276,17 @@ callers.
 it asks its program's permission question before the program writes, or it calls a turn tool that
 is an act. Both are answered by the judge, from the same mandate, so the answer cannot differ by
 the road taken. Whoever answers the program's permission question, the judge or the person, answers
-it with the act `request_answer` under the conversation's caller, so an automatic Allow passes the
-door and leaves its line in the act log as a press does (one flushed line, M14). "What did Atlas
-allow without me?" is then a read of one log. A vault write in a hosted conversation is the first
+it with the act `request_answer`, so an automatic Allow passes the door and leaves its line in the
+act log as a press does (Q55). "What did Atlas allow without me?" is then a read of one log.
+**An automatic Allow carries the judge's proof, and an agent can never answer its own request.**
+`turn-judge`'s `Allow` alone makes a `JudgedAllow` for one request id: a type with no public
+constructor, no `Deserialize` and no `Clone`, made in the conversation actor and never reachable
+from the turn socket. The engine sends `request_answer` with it, and the door's admit takes the
+proof in place of the cell and does not ask the judge again; verify, log, do, settle and record
+run as for any act. Without the proof, an agent in a turn meets its cell for class Agent, `Never`,
+so a `request_answer` from the turn socket is refused even when a mandate names it. Opening that
+cell would let an agent approve its own request, past Ask before every write and R-TURN-8; making
+it `Judge` would ask the judge twice for one request. A vault write in a hosted conversation is the first
 road, never an act: the agent calls the tool server's own write tool, its program asks the
 permission question first because Atlas turns the write consent on for every hosted program
 (`acp/isolation.rs:208-209`), and the written change is recorded in `activity.jsonl` by the tool

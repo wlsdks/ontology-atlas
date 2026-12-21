@@ -121,11 +121,17 @@ program's own permission question, which its adapter turns into a `Request`, and
 that an agent in a turn calls as a turn tool, whose cell in the authority table is `Judge`
 ([acts.md](acts.md), section 5, where the door's admit step calls it with the act's offer). So the
 answer to "may this agent write here without the person" cannot depend on which road the agent
-took. An `Allow` on the first road is sent to the program by the act `request_answer` under the
-conversation's caller, as a person's press is, so every answer Atlas gives an agent passes the door
-and has its line in the act log (invariant I2, [acts.md](acts.md), section 5). A vault write of the
-tool server in a hosted conversation reaches the judge on this first road. S16's suite sends the
-same write down both roads and asserts one verdict and one judge call.
+took. An `Allow` on the first road is sent to the program by the act `request_answer`, carrying the
+`JudgedAllow` proof that only this `Allow` makes, so every answer Atlas gives an agent passes the
+door and has its line in the act log (invariant I2, [acts.md](acts.md), section 5). A vault write of
+the tool server in a hosted conversation reaches the judge only on this first road. Two things
+follow from the proof. It cannot loop: the door's admit takes the proof in place of the cell and
+never calls the judge, so a judged answer does not come back to the judge. It cannot bypass Ask
+before every write: under that mandate the judge answers `AskPerson` for every write and makes no
+proof, and an agent's own `request_answer` from the turn socket meets `Never`. S16's suite holds
+the three: a read asked on both roads, as the program's permission question and as a turn tool,
+gets one verdict, one judge call each; the judge's Allow leaves one `request_answer` line; a
+turn-socket `request_answer` is refused even when the mandate names it.
 
 **R-TURN-7. A fact the judge needs and cannot know never allows.** Each field of `JudgeFacts` is known or unknown
 with a reason ([state-and-recovery.md](state-and-recovery.md), section 4); a rule that would allow

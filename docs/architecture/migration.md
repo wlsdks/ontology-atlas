@@ -332,7 +332,7 @@ make the common case cheap.
 | Owns | `turn-engine/src/protocol/`; `turn-judge`; `acp/session.rs` becomes the holder |
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
-| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves a `request_answer` line in the act log, as a press does; one vault write sent down both roads (the program's permission question and a turn tool) gets one verdict from one judge call. Thread count per conversation is 0 (Q17) |
+| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; a vault read asked on both roads (the program's permission question and a turn tool) gets one verdict, one judge call each; a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
 | Walk | each supported agent program, switch on, a full conversation with a permission card |
 | Rollback | the switch, per agent program |
 | Deletes | nothing until S18; `acp/session.rs` keeps only the holder |
