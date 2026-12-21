@@ -3,6 +3,8 @@ import { extname, join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { SITE_DATA_CARGO_BUILD } from "../../../scripts/packaging/build-site-data.mjs";
+
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const ACTION_ROOTS = [".github/workflows", ".github/actions"];
 
@@ -74,7 +76,10 @@ describe("GitHub Actions supply chain pinning", () => {
 
   it("builds what ships from the committed Cargo.lock, never a fresh resolve", () => {
     // Cargo has no setting that makes `--locked` the default, so each build names it. Tauri passes
-    // what follows `--` to Cargo and adds no `--locked` of its own.
+    // what follows `--` to Cargo and adds no `--locked` of its own. This reads `package.json`, the
+    // workflows and the MCP and site-data build scripts only: a build added in another script, or
+    // through `cargo install`, `cargo rustc` or `cross`, is not seen. The perf and benchmark
+    // scripts are not read; they build unlocked on purpose and ship nothing.
     const unlocked = (command: string) =>
       command
         .split(/\n|&&|;/)
@@ -98,6 +103,14 @@ describe("GitHub Actions supply chain pinning", () => {
     expect(builds.length, "if no build is found this gate guards nothing").toBeGreaterThan(4);
     const found = sources.flatMap(({ path, source }) => unlocked(source).map((part) => `${path}: ${part}`));
     expect(found, "a build without `--locked` may take crate versions nobody reviewed").toEqual([]);
+
+    // The MCP program's script builds as it loads, so its argument list is read as text.
+    const mcpScript = "scripts/packaging/build-mcp-binary.mjs";
+    const mcpArgs = readFileSync(join(ROOT, mcpScript), "utf8").match(/const cargoArgs = \[[\s\S]*?\];/)?.[0] ?? "";
+    expect(mcpArgs, `${mcpScript} lost its cargo argument list`).toContain("'build'");
+    expect(mcpArgs.includes("'--locked'") ? [] : [mcpScript], "a build without `--locked` may take crate versions nobody reviewed").toEqual([]);
+    const siteScript = "scripts/packaging/build-site-data.mjs";
+    expect(SITE_DATA_CARGO_BUILD.includes("--locked") ? [] : [siteScript], "a build without `--locked` may take crate versions nobody reviewed").toEqual([]);
   });
 
   it("verifies the registry publisher's bytes before it receives the OIDC assertion", () => {
