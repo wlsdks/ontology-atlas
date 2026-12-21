@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
-use super::{LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample};
+use super::{Asked, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample};
 use crate::work_status::agent_processes::{AgentTool, ProcessFacts};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -121,8 +121,7 @@ fn first_sample(mac: &mut FakeMac) -> (LoadRead, Sample) {
     sample(
         mac,
         &worktrees(),
-        &[],
-        &[],
+        Asked::new(&[], &[]),
         None,
         Instant::now(),
         EPOCH_SECONDS,
@@ -209,8 +208,7 @@ fn an_agent_under_an_atlas_session_is_never_named_elsewhere() {
         let (read, _) = sample(
             &mut mac,
             &worktrees(),
-            acp_pids,
-            &[],
+            Asked::new(acp_pids, &[]),
             None,
             Instant::now(),
             EPOCH_SECONDS,
@@ -230,8 +228,7 @@ fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead 
     sample(
         mac,
         &worktrees(),
-        acp_pids,
-        sent,
+        Asked::new(acp_pids, sent),
         None,
         Instant::now(),
         EPOCH_SECONDS,
@@ -340,12 +337,30 @@ fn an_answer_from_the_last_sample_keeps_only_the_pids_sent_now() {
     let pids = |read: Option<LoadRead>| -> Vec<u32> {
         read.expect("an answer").sessions.keys().copied().collect()
     };
-    let first = sampler.answer(&mut mac, &worktrees(), &[], &[20, 30], at, EPOCH_SECONDS);
+    let first = sampler.answer(
+        &mut mac,
+        &worktrees(),
+        Asked::new(&[], &[20, 30]),
+        at,
+        EPOCH_SECONDS,
+    );
     assert_eq!(pids(first), [20, 30]);
     let soon = at + SAMPLE_GAP / 2;
-    let again = sampler.answer(&mut mac, &worktrees(), &[], &[30], soon, EPOCH_SECONDS);
+    let again = sampler.answer(
+        &mut mac,
+        &worktrees(),
+        Asked::new(&[], &[30]),
+        soon,
+        EPOCH_SECONDS,
+    );
     assert_eq!(pids(again), [30]);
-    let none = sampler.answer(&mut mac, &worktrees(), &[], &[], soon, EPOCH_SECONDS);
+    let none = sampler.answer(
+        &mut mac,
+        &worktrees(),
+        Asked::new(&[], &[]),
+        soon,
+        EPOCH_SECONDS,
+    );
     assert!(pids(none).is_empty());
     assert_eq!(mac.listings, 1);
 }
@@ -364,8 +379,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
         .answer(
             &mut mac,
             &worktrees(),
-            &[],
-            &sent,
+            Asked::new(&[], &sent),
             Instant::now(),
             EPOCH_SECONDS,
         )
@@ -457,8 +471,15 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
     let start = Instant::now();
-    let (_, first) =
-        sample(&mut mac, &worktrees(), &[], &[], None, start, EPOCH_SECONDS).expect("first");
+    let (_, first) = sample(
+        &mut mac,
+        &worktrees(),
+        Asked::new(&[], &[]),
+        None,
+        start,
+        EPOCH_SECONDS,
+    )
+    .expect("first");
     // Two more CPU seconds for the child over five seconds: 0.4 cores.
     if let Some(usage) = mac.usage.get_mut(&11) {
         usage.cpu_ns += 2_000_000_000;
@@ -472,8 +493,7 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let (read, _) = sample(
         &mut mac,
         &worktrees(),
-        &[],
-        &[],
+        Asked::new(&[], &[]),
         Some(&first),
         later,
         EPOCH_SECONDS + 5,
@@ -487,8 +507,7 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let (read, _) = sample(
         &mut mac,
         &worktrees(),
-        &[],
-        &[],
+        Asked::new(&[], &[]),
         Some(&first),
         paused,
         EPOCH_SECONDS + 60,
@@ -536,8 +555,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
             sample(
                 &mut mac,
                 &worktrees(),
-                &[],
-                &[],
+                Asked::new(&[], &[]),
                 None,
                 Instant::now(),
                 EPOCH_SECONDS
@@ -608,7 +626,7 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::source::MacSource;
-    use super::super::{holds_a_sample, load_read, sample, set_reading};
+    use super::super::{Asked, holds_a_sample, load_read, sample, set_reading};
     use super::{MIB, PLANTED};
 
     /// Children to kill with their trees, and one detached pid.
@@ -740,8 +758,7 @@ mod on_this_mac {
             let (read, _) = sample(
                 &mut MacSource,
                 &worktrees,
-                &[],
-                &[],
+                Asked::new(&[], &[]),
                 None,
                 Instant::now(),
                 0,
@@ -783,12 +800,195 @@ mod on_this_mac {
     #[test]
     fn switched_off_load_holds_no_sample_and_answers_nothing() {
         set_reading(true);
-        assert!(load_read(&[], &[], &[]).is_some());
+        assert!(load_read(&[], Asked::new(&[], &[])).is_some());
         assert!(holds_a_sample());
         set_reading(false);
         assert!(!holds_a_sample());
-        assert!(load_read(&[], &[], &[]).is_none());
+        assert!(load_read(&[], Asked::new(&[], &[])).is_none());
         assert!(!holds_a_sample());
         set_reading(true);
+    }
+}
+
+/// Acceptance criterion 4, in Rust: on a counted clock, a step's figure counts only the programs
+/// the step started. The agent program spinning at a full core and a dev server busy since before
+/// the step never count; a 0.2-core child does; asleep it gives 0; killed it is gone.
+mod step_cpu {
+    use std::collections::HashMap;
+    use std::time::{Duration, Instant};
+
+    use super::super::{Asked, Sample, sample};
+    use super::{EPOCH_SECONDS, FakeMac, worktrees};
+    use crate::work_status::agent_processes::AgentTool;
+
+    const AGENT: u32 = 20;
+    const DEV_SERVER: u32 = 21;
+    const CHILD: u32 = 22;
+    const GAP: Duration = Duration::from_secs(5);
+    const SECOND_NS: u64 = 1_000_000_000;
+    /// The step's record: ten seconds after the dev server started.
+    const STEP_MS: i64 = (EPOCH_SECONDS - 90) * 1000;
+
+    struct Clock {
+        mac: FakeMac,
+        start: Instant,
+        samples: u32,
+        previous: Option<Sample>,
+    }
+
+    impl Clock {
+        fn new() -> Self {
+            let mut mac = FakeMac::with_cpu();
+            mac.add(
+                AGENT,
+                1,
+                "2.1.330",
+                Some(AgentTool::ClaudeCode),
+                "/repo",
+                300,
+            );
+            mac.add(DEV_SERVER, AGENT, "node", None, "/repo", 100);
+            Self {
+                mac,
+                start: Instant::now(),
+                samples: 0,
+                previous: None,
+            }
+        }
+
+        fn start_child(&mut self, pid: u32, started_at: i64) {
+            self.mac.add(pid, AGENT, "cargo", None, "/repo", 50);
+            if let Some(fact) = self.mac.processes.iter_mut().find(|fact| fact.pid == pid) {
+                fact.started_at = Some(started_at);
+            }
+        }
+
+        fn kill(&mut self, pid: u32) {
+            self.mac.processes.retain(|fact| fact.pid != pid);
+            self.mac.usage.remove(&pid);
+        }
+
+        /// Five seconds pass with each process using `cores` of its own, then one sample.
+        fn tick(&mut self, cores: &[(u32, f64)]) -> Option<Option<f64>> {
+            for (pid, used) in cores {
+                if let Some(usage) = self.mac.usage.get_mut(pid) {
+                    usage.cpu_ns += (used * 5.0 * SECOND_NS as f64) as u64;
+                }
+            }
+            let at = self.start + GAP * self.samples;
+            let epoch = EPOCH_SECONDS + 5 * i64::from(self.samples);
+            self.samples += 1;
+            let starts: HashMap<u32, i64> = [(AGENT, STEP_MS)].into();
+            let (read, taken) = sample(
+                &mut self.mac,
+                &worktrees(),
+                Asked {
+                    acp_pids: &[],
+                    session_pids: &[AGENT],
+                    step_starts_ms: Some(&starts),
+                },
+                self.previous.as_ref(),
+                at,
+                epoch,
+            )
+            .expect("a sample");
+            self.previous = Some(taken);
+            read.sessions
+                .get(&AGENT)
+                .map(|load| load.step_cpu_cores.expect("asked"))
+        }
+    }
+
+    #[test]
+    fn a_spinning_agent_and_an_older_dev_server_never_count() {
+        let mut clock = Clock::new();
+        let busy = [(AGENT, 1.0), (DEV_SERVER, 1.0)];
+        assert_eq!(
+            clock.tick(&busy),
+            Some(None),
+            "the first sample has no rate"
+        );
+        // Ten minutes of a hung agent: its own CPU and the dev server's, nothing of the step's.
+        for _ in 0..120 {
+            assert_eq!(clock.tick(&busy), Some(Some(0.0)));
+        }
+        assert_eq!(clock.mac.listings, 121, "one listing per sample, counted");
+    }
+
+    #[test]
+    fn a_child_of_the_step_counts_until_it_sleeps_and_is_gone_once_killed() {
+        let mut clock = Clock::new();
+        clock.start_child(CHILD, STEP_MS / 1000 + 1);
+        let working = [(AGENT, 1.0), (DEV_SERVER, 1.0), (CHILD, 0.2)];
+        clock.tick(&working);
+        // A 25-minute step whose child keeps using 0.2 core.
+        for _ in 0..300 {
+            assert_eq!(clock.tick(&working), Some(Some(0.2)));
+        }
+        assert_eq!(
+            clock.tick(&[(AGENT, 1.0), (CHILD, 0.0)]),
+            Some(Some(0.0)),
+            "asleep"
+        );
+        clock.kill(CHILD);
+        assert_eq!(clock.tick(&[(AGENT, 1.0)]), Some(Some(0.0)), "killed: gone");
+    }
+
+    #[test]
+    fn a_program_counts_from_two_seconds_before_the_step() {
+        let mut clock = Clock::new();
+        // Started 1 s before the record: counts. Started 4 s before: an older program.
+        clock.start_child(CHILD, STEP_MS / 1000 - 1);
+        clock.start_child(CHILD + 1, STEP_MS / 1000 - 4);
+        clock.tick(&[]);
+        let figure = clock.tick(&[(CHILD, 0.5), (CHILD + 1, 0.7)]);
+        assert_eq!(figure, Some(Some(0.5)));
+    }
+
+    #[test]
+    fn a_session_without_a_step_reads_null_and_no_step_starts_leave_it_out() {
+        let mut clock = Clock::new();
+        clock.tick(&[]);
+        let starts: HashMap<u32, i64> = HashMap::new();
+        let (read, _) = sample(
+            &mut clock.mac,
+            &worktrees(),
+            Asked {
+                acp_pids: &[],
+                session_pids: &[AGENT],
+                step_starts_ms: Some(&starts),
+            },
+            clock.previous.as_ref(),
+            clock.start + GAP,
+            EPOCH_SECONDS + 5,
+        )
+        .expect("a sample");
+        let sent = serde_json::to_value(&read).expect("serializes");
+        assert_eq!(
+            sent["sessions"]["20"]["stepCpuCores"],
+            serde_json::Value::Null
+        );
+        assert!(
+            sent["sessions"]["20"]
+                .as_object()
+                .expect("a session")
+                .contains_key("stepCpuCores")
+        );
+        let (read, _) = sample(
+            &mut clock.mac,
+            &worktrees(),
+            Asked::new(&[], &[AGENT]),
+            None,
+            clock.start,
+            EPOCH_SECONDS,
+        )
+        .expect("a sample");
+        let sent = serde_json::to_value(&read).expect("serializes");
+        assert!(
+            !sent["sessions"]["20"]
+                .as_object()
+                .expect("a session")
+                .contains_key("stepCpuCores")
+        );
     }
 }

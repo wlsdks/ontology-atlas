@@ -32,19 +32,17 @@ describe('useFilePulse', () => {
     vi.restoreAllMocks();
   });
 
-  it('asks every two seconds for the rooms drawn, and flashes a room once per answer with a new change', async () => {
+  it('asks every two seconds for the worktrees listed, and holds the counts each answer carries', async () => {
     const { result } = renderHook(() => useFilePulse('/repo', IDS, true));
     await settle(0);
     expect(result.current.status).toBe('read');
-    expect(result.current.flashes.get('feat-a')?.count).toBe(0);
     expect(native.readFilePulse.mock.calls[0]).toEqual(['/repo', IDS]);
 
-    native.readFilePulse.mockResolvedValue(changedA(Date.now()));
+    const changedAtMs = Date.now();
+    native.readFilePulse.mockResolvedValue(changedA(changedAtMs));
     await settle(PULSE_ASK_MS);
-    expect(result.current.flashes.get('feat-a')?.count).toBe(1);
-    expect(result.current.flashes.get('feat-b')?.count).toBe(0);
+    expect(result.current.worktrees.get('feat-a')?.lastChangeAtMs).toBe(changedAtMs);
     await settle(PULSE_ASK_MS * 3);
-    expect(result.current.flashes.get('feat-a')?.count).toBe(1);
     expect(native.readFilePulse).toHaveBeenCalledTimes(5);
   });
 
@@ -88,7 +86,7 @@ describe('useFilePulse', () => {
     await settle(PULSE_ASK_MS * 30);
     expect(native.readFilePulse).toHaveBeenCalledTimes(asked);
     expect(native.setFilePulseRead.mock.calls).toEqual([[true], [false]]);
-    expect(result.current).toMatchObject({ status: 'off', worktrees: new Map(), flashes: new Map() });
+    expect(result.current).toMatchObject({ status: 'off', worktrees: new Map() });
   });
 
   it('drops an answer that lands after the pulse was switched off', async () => {

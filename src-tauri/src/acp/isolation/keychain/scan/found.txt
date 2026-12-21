@@ -34,3 +34,16 @@ security find-identity -v";
 let quote = '"';
 let c = Command::new("security");
 ---
+let c = Command::new("\x73ecurity");
+---
+let c = Command::new("sec\u{75}rity");
+---
+let c = Command::new("secu\
+    rity");
+---
+let c = Command::new(program).arg("find-gen\x65ric-password");
+---
+let c = Command::new(OsStr::from_bytes(b"\x73ecurity"));
+---
+let c = Command::new("sh").args(["-c", "echo x\nsecurity find-identity"]);
+---

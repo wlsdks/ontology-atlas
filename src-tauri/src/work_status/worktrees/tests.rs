@@ -562,6 +562,7 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
         tool: AgentTool::Codex,
         started_at: Some(1),
         folder: folder.to_path_buf(),
+        terminal: None,
     };
     let read = read_repository(
         &repo.main,
@@ -624,6 +625,7 @@ fn a_remembered_folder_lasts_ninety_seconds_while_its_agent_runs() {
         tool: AgentTool::Codex,
         started_at: Some(started_at),
         folder: PathBuf::from(folder),
+        terminal: None,
     };
     let alive: HashMap<u32, Option<i64>> = [(1, Some(100)), (2, Some(999))].into();
     let start = Instant::now();
@@ -694,6 +696,7 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
             tool: AgentTool::Codex,
             started_at: Some(1),
             folder: inside,
+            terminal: None,
         }],
     )
     .expect("repository reads");
@@ -713,4 +716,133 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
     assert_eq!(status(&repo.main), Some("git-refused"));
     assert_eq!(status(&inner), Some("git-refused"));
+}
+
+mod terminal {
+    use std::cell::Cell;
+    use std::path::PathBuf;
+
+    use crate::work_status::agent_processes::{
+        AgentTool, ProcessFacts, TerminalProgram, credit_with_hop, terminal_for_name,
+    };
+
+    fn fact(pid: u32, parent: u32, name: &str, tool: Option<AgentTool>) -> ProcessFacts {
+        ProcessFacts {
+            pid,
+            parent,
+            started_at: Some(1),
+            tool,
+            folder: Some(PathBuf::from("/repo")),
+            name: name.to_string(),
+        }
+    }
+
+    /// The chains measured on this Mac on 2026-12-21: Terminal → login (root, outside the
+    /// person's listing) → zsh → claude.
+    fn terminal_chain() -> Vec<ProcessFacts> {
+        vec![
+            fact(50, 1, "Terminal", None),
+            fact(52, 51, "zsh", None),
+            fact(53, 52, "2.1.330", Some(AgentTool::ClaudeCode)),
+        ]
+    }
+
+    #[test]
+    fn a_shell_under_a_root_login_reads_its_terminal_through_one_hop() {
+        let hops = Cell::new(0);
+        let hop = |pid: u32| {
+            hops.set(hops.get() + 1);
+            (pid == 51).then(|| (50, "login".to_string()))
+        };
+        let credited = credit_with_hop(&terminal_chain(), &[], &hop);
+        assert_eq!(credited[0].terminal, Some(TerminalProgram::Terminal));
+        assert_eq!(hops.get(), 1);
+
+        let not_login = |_: u32| Some((50, "sshd".to_string()));
+        assert_eq!(
+            credit_with_hop(&terminal_chain(), &[], &not_login)[0].terminal,
+            None
+        );
+        let refused = |_: u32| None;
+        assert_eq!(
+            credit_with_hop(&terminal_chain(), &[], &refused)[0].terminal,
+            None
+        );
+    }
+
+    #[test]
+    fn only_one_parent_outside_the_listing_is_ever_read() {
+        let hops = Cell::new(0);
+        // login's parent is missing too: the walk stops instead of reading a second process.
+        let hop = |pid: u32| {
+            hops.set(hops.get() + 1);
+            Some((pid - 1, "login".to_string()))
+        };
+        let facts = vec![
+            fact(52, 51, "zsh", None),
+            fact(53, 52, "claude", Some(AgentTool::ClaudeCode)),
+        ];
+        assert_eq!(credit_with_hop(&facts, &[], &hop)[0].terminal, None);
+        assert_eq!(hops.get(), 1);
+    }
+
+    #[test]
+    fn a_chain_inside_the_listing_reads_nothing_more_and_tmux_names_no_terminal() {
+        let never = |_: u32| -> Option<(u32, String)> { panic!("no hop inside the listing") };
+        let vscode = vec![
+            fact(10, 1, "Code", None),
+            fact(11, 10, "Code Helper (Plu", None),
+            fact(12, 11, "zsh", None),
+            fact(13, 12, "claude", Some(AgentTool::ClaudeCode)),
+        ];
+        assert_eq!(
+            credit_with_hop(&vscode, &[], &never)[0].terminal,
+            Some(TerminalProgram::Vscode)
+        );
+        let tmux = vec![
+            fact(20, 1, "tmux", None),
+            fact(21, 20, "zsh", None),
+            fact(22, 21, "claude", Some(AgentTool::ClaudeCode)),
+        ];
+        assert_eq!(credit_with_hop(&tmux, &[], &never)[0].terminal, None);
+        let looped = vec![
+            fact(30, 31, "zsh", None),
+            fact(31, 30, "zsh", None),
+            fact(32, 30, "claude", Some(AgentTool::ClaudeCode)),
+        ];
+        assert_eq!(credit_with_hop(&looped, &[], &never)[0].terminal, None);
+    }
+
+    #[test]
+    fn the_names_form_a_closed_list() {
+        for (name, terminal) in [
+            ("Terminal", TerminalProgram::Terminal),
+            ("iTerm2", TerminalProgram::Iterm),
+            ("iTermServer-3.5.", TerminalProgram::Iterm),
+            ("ghostty", TerminalProgram::Ghostty),
+            ("Code", TerminalProgram::Vscode),
+            ("Cursor Helper (P", TerminalProgram::Cursor),
+            ("stable", TerminalProgram::Warp),
+            ("wezterm-gui", TerminalProgram::Wezterm),
+            ("kitty", TerminalProgram::Kitty),
+            ("alacritty", TerminalProgram::Alacritty),
+        ] {
+            assert_eq!(terminal_for_name(name), Some(terminal), "{name}");
+        }
+        for name in [
+            "zsh",
+            "login",
+            "tmux",
+            "Orca Agents",
+            "orca-terminal-ho",
+            "cmux",
+            "launchd",
+            "Codex",
+        ] {
+            assert_eq!(terminal_for_name(name), None, "{name}");
+        }
+        let sent = serde_json::to_value([TerminalProgram::Iterm, TerminalProgram::Vscode])
+            .expect("serializes");
+        assert_eq!(sent, serde_json::json!(["iterm", "vscode"]));
+    }
 }

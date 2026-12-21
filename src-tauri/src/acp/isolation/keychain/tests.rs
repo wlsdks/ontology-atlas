@@ -1,7 +1,8 @@
 //! The guard on the keychain seam. It reads every string literal of the app crate's Rust
-//! source, comments skipped, and finds the `security` program's name or one of its keychain
-//! verbs wherever a literal holds it, one running over several lines included. It cannot see a
-//! name assembled at run time (`["secu", "rity"].concat()`) or read from outside the source.
+//! source, comments skipped and escapes decoded, and finds the `security` program's name or one
+//! of its keychain verbs wherever a literal holds it, one running over several lines included.
+//! It cannot see a name assembled by a macro (`concat!`, `stringify!`, `format!`) or at run
+//! time, or read from outside the source (`env!`, `include_str!`, a file).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -16,8 +17,8 @@ const NOT_IN_A_TEST_BUILD: &str = r#"#[cfg(all(target_os = "macos", not(test)))]
 const PROGRAM: &str = concat!("secu", "rity");
 
 /// Each string literal in `source`: the 1-based line it starts on and its text between the
-/// quotes, escapes as written. Comments are skipped and a char literal is read whole, so
-/// neither `// "x"` nor `'"'` opens a string.
+/// quotes, escapes decoded. Comments are skipped and a char literal is read whole, so neither
+/// `// "x"` nor `'"'` opens a string.
 fn string_literals(source: &str) -> Vec<(usize, String)> {
     let text: Vec<char> = source.chars().collect();
     let char_at = |at: usize| text.get(at).copied();
@@ -86,9 +87,9 @@ fn string_literals(source: &str) -> Vec<(usize, String)> {
                 }
             }
             let end = end.min(text.len());
-            let value: String = text[open..end].iter().collect();
-            let spans = value.matches('\n').count();
-            literals.push((line, value));
+            let written: String = text[open..end].iter().collect();
+            let spans = written.matches('\n').count();
+            literals.push((line, unescaped(&written)));
             line += spans;
             at = end + 1;
         } else {
@@ -97,6 +98,43 @@ fn string_literals(source: &str) -> Vec<(usize, String)> {
         }
     }
     literals
+}
+
+/// A plain or byte string's text as the program receives it: `\x..`, `\u{…}`, the one-character
+/// escapes and a line continuation (a backslash, the line end and the whitespace after it)
+/// decoded. A raw string has no escapes and is never passed here.
+fn unescaped(written: &str) -> String {
+    let mut text = String::new();
+    let mut chars = written.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            text.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => text.push('\n'),
+            Some('t') => text.push('\t'),
+            Some('r') => text.push('\r'),
+            Some('0') => text.push('\0'),
+            Some('x') => {
+                let hex: String = chars.by_ref().take(2).collect();
+                text.extend(u8::from_str_radix(&hex, 16).ok().map(char::from));
+            }
+            Some('u') => {
+                let code: String = chars
+                    .by_ref()
+                    .skip_while(|&c| c == '{')
+                    .take_while(|&c| c != '}')
+                    .collect();
+                text.extend(u32::from_str_radix(&code, 16).ok().and_then(char::from_u32));
+            }
+            Some('\n') => while chars.next_if(|c| c.is_whitespace()).is_some() {},
+            // `\\`, `\"` and `\'` stand for the character itself.
+            Some(other) => text.push(other),
+            None => {}
+        }
+    }
+    text
 }
 
 /// A literal's text names the program, as a word or the end of a path, in any case: the macOS
@@ -167,19 +205,23 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
 #[test]
 fn a_literal_naming_the_program_or_a_verb_is_found_wherever_it_stands_on_a_line() {
     let found = cases(include_str!("scan/found.txt"));
-    assert_eq!(found.len(), 13, "the cases of `scan/found.txt`");
-    for case in &found {
-        assert!(!flagged_lines(case).is_empty(), "not found:\n{case}");
-    }
+    assert_eq!(found.len(), 19, "the cases of `scan/found.txt`");
+    let missed: Vec<&String> = found
+        .iter()
+        .filter(|case| flagged_lines(case).is_empty())
+        .collect();
+    assert!(missed.is_empty(), "not found: {missed:#?}");
 }
 
 #[test]
 fn comments_and_longer_words_are_not_flagged() {
     let not_found = cases(include_str!("scan/not_found.txt"));
-    assert_eq!(not_found.len(), 9, "the cases of `scan/not_found.txt`");
-    for case in &not_found {
-        assert_eq!(flagged_lines(case), Vec::<usize>::new(), "flagged:\n{case}");
-    }
+    assert_eq!(not_found.len(), 11, "the cases of `scan/not_found.txt`");
+    let flagged: Vec<&String> = not_found
+        .iter()
+        .filter(|case| !flagged_lines(case).is_empty())
+        .collect();
+    assert!(flagged.is_empty(), "flagged: {flagged:#?}");
 }
 
 #[test]
@@ -270,6 +312,16 @@ fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
             .any(|text| text.trim() == NOT_IN_A_TEST_BUILD),
         "`keychain_command` naming the real program must carry {NOT_IN_A_TEST_BUILD}"
     );
+}
+
+/// The verbs the program takes, pinned once: the isolation tests read theirs from the same
+/// constants, so a typo in one would otherwise pass. In pieces, like `PROGRAM`.
+#[cfg(target_os = "macos")]
+#[test]
+fn each_verb_is_the_one_the_program_takes() {
+    assert_eq!(super::FIND_ITEM, concat!("find-generic", "-password"));
+    assert_eq!(super::ADD_ITEM, concat!("add-generic", "-password"));
+    assert_eq!(super::DELETE_ITEM, concat!("delete-generic", "-password"));
 }
 
 /// A test build's command runs the installed stand-in from the test's own folder, which logs

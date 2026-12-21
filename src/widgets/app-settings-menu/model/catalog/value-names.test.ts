@@ -28,7 +28,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'canvas-background': CANVAS_BACKGROUNDS,
   'pan-speed': MAP_SPEEDS,
   'zoom-speed': MAP_SPEEDS,
-  'workshop-arrange': ['folder', 'session'],
+  'workshop-read-steps': [true, false],
   'workshop-read-sessions': [true, false],
   'workshop-read-names': [true, false],
   'workshop-read-pulse': [true, false],

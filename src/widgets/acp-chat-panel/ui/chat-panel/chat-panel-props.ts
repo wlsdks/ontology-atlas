@@ -46,6 +46,8 @@ export type AcpTurnRequestAction = 'edit' | 'delete' | 'execute' | 'read' | 'ont
 export interface AcpTurnRequest {
   action: AcpTurnRequestAction;
   target: string | null;
+  /** The request's `chatWaits` key, so a screen that shows it can take its card's place. */
+  waitKey?: string | null;
 }
 
 /** What the running turn is doing, in the words its transcript row uses; `asking` while a permission card waits. */

@@ -18,6 +18,11 @@ area: architecture
 > and `/ontology/insights` URLs only translate old links.
 > Earlier cloud and retired-workbench design notes are in `docs/archive/`.
 
+This file describes the app as it is. The target backend design, which is not
+yet built, is in [`docs/architecture/`](architecture/README.md): one catalogue
+and dispatcher, one door for acts, owners of facts, the turn engine and the
+bot. Each of its parts is built only when the owner starts that slice.
+
 ## High-level shape
 
 ```

@@ -5,6 +5,8 @@ export type WorktreeStanding = 'base' | 'merged' | 'noCommits' | 'ahead' | 'unkn
 export type LockState = 'live' | 'stale' | 'unparsed';
 export type LockTool = 'claudeCode' | 'unknown';
 export type AgentTool = 'claudeCode' | 'codex';
+/** The terminal program a process runs under: its nearest ancestor in this closed list. */
+export type TerminalProgram = 'terminal' | 'iterm' | 'ghostty' | 'vscode' | 'cursor' | 'warp' | 'wezterm' | 'kitty' | 'alacritty';
 
 /** An agent program whose own working folder, or a command's it runs, lies in the worktree. */
 export interface WorktreeProcess {
@@ -12,6 +14,8 @@ export interface WorktreeProcess {
   tool: AgentTool;
   /** Seconds since the epoch. */
   startedAt: number | null;
+  /** Nearest ancestor in a closed list; `null` if none (tmux, launchd, unknown). */
+  terminal: TerminalProgram | null;
 }
 
 export interface WorktreeLock {
@@ -70,6 +74,14 @@ export interface WorktreeActivity {
   latestFile: string | null;
   /** The uncommitted files, last changed first, at most sixty. */
   files: ChangedFile[];
+  /** Commits on the base branch not in `HEAD`. */
+  behind: number | null;
+  /** Commits of `HEAD` on no remote-tracking branch (`rev-list HEAD --not --remotes`). */
+  unpushed: number | null;
+  /** Names changed by `base...HEAD`, in Git's `/` spelling, by path, at most sixty. */
+  committedFiles: string[];
+  /** The total, so "+N" stays true past sixty. */
+  committedCount: number | null;
 }
 
 /** What a Claude Code session says of itself in its own session list. */
@@ -96,6 +108,59 @@ export interface AgentSessionRow {
   subagents?: AgentSubagents;
   /** Tool uses per 20 s in the last hour, oldest first, only steps that had one; absent with none. */
   toolUses?: ToolUseStep[];
+  /** Absent while the steps switch or the session-list switch is off. */
+  steps?: AgentSteps;
+}
+
+/**
+ * What a session or subagent is doing, read from its records every 5 s and kept in memory only.
+ * Every string is plain text from the person's own tool: render it, never parse, link or send it on.
+ */
+export interface AgentSteps {
+  /** Oldest first, at most 8; the last is the step now when `endedAtMs === null`. */
+  recent: AgentStep[];
+  /** Commands still running in the background (`run_in_background`), at most 4. */
+  background: AgentStep[];
+  /** AskUserQuestion's first question while waiting, cleaned like a name, at most 200 chars. */
+  question: string | null;
+  /** Input, cache-read and cache-creation tokens of the newest assistant record. */
+  contextTokens: number | null;
+}
+
+export interface AgentStep {
+  /** At most 40 chars; an MCP tool by its name alone. */
+  tool: string;
+  line: StepLine;
+  /** The tool_use record's time. */
+  startedAtMs: number;
+  /** The matching tool_result record's time; `null` while it runs. */
+  endedAtMs: number | null;
+  /** That result carried `is_error: true`. */
+  failed: boolean;
+}
+
+export interface StepLine {
+  /** The shown command or target as whole arguments, lead-in dropped, secret-named values '••••'; joined at most 160 chars. */
+  words: string[];
+  /** The whole command, masked, at most 4096 chars; `null` for a step that is not a command. */
+  full: string | null;
+  /** Bash/Task `description`, at most 80 chars. */
+  description: string | null;
+  /** Line count of an inline script, loop or block that says nothing by itself. */
+  scriptLines: number | null;
+  /** From the command words only; `null` when not certain. */
+  kind: StepKind | null;
+}
+
+/** Rust never sets `compiling`: the board model derives it from load groups. */
+export type StepKind = 'test' | 'build' | 'compiling' | 'typecheck' | 'lint' | 'install';
+
+/** One command reduced by the same Rust rule as a session-file step, so masking and cutting match. */
+export interface CommandLineRead {
+  line: StepLine;
+  push: { remote: string; refspecs: string[] } | null;
+  /** The line shows the whole command, nothing cut or masked: only then may another screen allow it. */
+  whole: boolean;
 }
 
 /** Tool uses in one 20-second step: `atMs` is the step's start. */
@@ -117,6 +182,12 @@ export interface SubagentRun {
   /** Milliseconds since the epoch: its last record, else its file's last write; quiet since then. */
   lastRecordAtMs: number | null;
   toolUses: ToolUseStep[];
+  /** Start order among all the session's subagents, from 1; stable; "sub N" everywhere. */
+  number: number;
+  /** Its description, at most 80 chars; absent while steps are off. */
+  task?: string | null;
+  /** Its `question` is always `null`. */
+  steps?: AgentSteps;
 }
 
 /**
@@ -196,10 +267,10 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
  * `heldSerial` is the `readSerial` of the answer the caller holds, sent only as a plain integer: an
  * answer unchanged since comes without rows.
  */
-export async function readAgentSessions(repositoryPath: string, heldSerial: number | null): Promise<AgentSessionsRead | null> {
+export async function readAgentSessions(repositoryPath: string, heldSerial: number | null, steps = false): Promise<AgentSessionsRead | null> {
   if (!isWorkStatusAvailable()) return null;
   const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
-  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial });
+  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial, steps });
 }
 
 /**
@@ -257,6 +328,22 @@ export async function pauseFilePulse(): Promise<void> {
   await sendSwitch('work_status_pause_file_pulse');
 }
 
+/**
+ * Tells Rust whether the person leaves the steps read on. Off holds there too: the parser reads no
+ * tool name, input or result, and the steps Rust held are dropped.
+ */
+export async function setStepsRead(on: boolean): Promise<void> {
+  await sendSwitch('work_status_set_steps_read', { on });
+}
+
+/**
+ * One command reduced to the line Running shows, masked and cut by the same Rust rule as a
+ * session-file step. `null` where this system has no work status.
+ */
+export async function readCommandLine(command: string): Promise<CommandLineRead | null> {
+  return isWorkStatusAvailable() ? invoke<CommandLineRead | null>('work_status_command_line', { command }) : null;
+}
+
 /** Tells Rust whether the person leaves the pulse on. Off ends the watcher and drops every count. */
 export async function setFilePulseRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_file_pulse', { on });
@@ -296,6 +383,11 @@ export interface SessionLoad {
   cpuCores: number | null;
   /** Every group with a process in the tree. */
   groups: LoadGroup[];
+  /**
+   * Cores of processes in the session's tree started at or after (step start − 2 s), the agent
+   * program itself excluded; `null` on the first sample or without a step.
+   */
+  stepCpuCores?: number | null;
 }
 
 /** macOS's own memory pressure level. */
@@ -333,11 +425,23 @@ export const MAX_SESSION_PIDS = 64;
  * One load sample: one process listing, one usage read per process under an agent, three reads for
  * the Mac; `sessionPids` are sessions the page shows, summed by their own command trees. `null`
  * while Rust holds load off, while another sample runs, and where this system has none.
+ * `stepStartsMs` gives, by session pid, when that session's step now started, for `stepCpuCores`;
+ * sent only when given, and only for the pids sent.
  */
-export async function readLoad(repositoryPath: string, sessionPids: readonly number[] = []): Promise<LoadRead | null> {
-  return isWorkStatusAvailable()
-    ? invoke<LoadRead | null>('work_status_load', { repositoryPath, sessionPids: sessionPids.slice(0, MAX_SESSION_PIDS) })
-    : null;
+export async function readLoad(
+  repositoryPath: string,
+  sessionPids: readonly number[] = [],
+  stepStartsMs?: Record<number, number>,
+): Promise<LoadRead | null> {
+  if (!isWorkStatusAvailable()) return null;
+  const pids = sessionPids.slice(0, MAX_SESSION_PIDS);
+  if (stepStartsMs === undefined) return invoke<LoadRead | null>('work_status_load', { repositoryPath, sessionPids: pids });
+  const starts: Record<number, number> = {};
+  for (const pid of pids) {
+    const at = stepStartsMs[pid];
+    if (at !== undefined && Number.isSafeInteger(at)) starts[pid] = at;
+  }
+  return invoke<LoadRead | null>('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
 }
 
 /**
@@ -348,10 +452,3 @@ export async function setLoadRead(on: boolean): Promise<void> {
   await sendSwitch('work_status_set_load', { on });
 }
 
-/**
- * How many changes the base branch took in since `sinceEpochS`, a merged branch and a squashed
- * commit counting one each: one `git rev-list --count`.
- */
-export async function readMergedCount(repositoryPath: string, baseBranch: string, sinceEpochS: number): Promise<number | null> {
-  return isWorkStatusAvailable() ? invoke<number | null>('work_status_merged_count', { repositoryPath, baseBranch, sinceEpochS }) : null;
-}

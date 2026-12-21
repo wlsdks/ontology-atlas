@@ -9,14 +9,6 @@ const TONE_CLASS: Readonly<Record<AgeTone, string>> = {
   act: 'text-[color:var(--workshop-act-text)]',
 };
 
-const MINUTES_PER_HOUR = 60;
-
-/** Whole minutes as hours and the minutes left over, for an age past an hour. */
-export function ageParts(minutes: number): { hours: number; minutes: number } {
-  const whole = Math.max(0, Math.floor(minutes));
-  return { hours: Math.floor(whole / MINUTES_PER_HOUR), minutes: whole % MINUTES_PER_HOUR };
-}
-
 /**
  * The age form: a duration in tabular figures. `label` is the age in words the caller formatted
  * from the same `minutes`, which also give the machine-readable duration.

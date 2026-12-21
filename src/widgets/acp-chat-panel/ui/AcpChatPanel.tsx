@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/features/agent-attention';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
@@ -38,6 +38,7 @@ import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
+import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
@@ -324,6 +325,8 @@ export function AcpChatPanelBody({
     requestComposerFocus,
     answerHold,
     requestCorrection,
+    answerElsewhere,
+    isOpenHere,
     dropPending,
   } = usePermissionReview({ pending, inputRef, setDraft, t });
 
@@ -463,15 +466,27 @@ export function AcpChatPanelBody({
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
   const askSummary = pending ? askSummaryOf(pending, vaultRoot) : null;
+  // Running answers in place only what its row shows whole, through the card's own answer; the
+  // review that holds the card's Allow back holds this one too. The card's own acceptance step
+  // exists only for an ontology write, which Running never answers.
+  const runningAnswer = pending ? runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
+    hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
+    acceptingMeaning: false,
+    reviewStatus: taskMeaningReview.status,
+    executionBlocked: taskMeaningReview.executionBlocked,
+  })) : null;
   usePublishChatWait(pending && askSummary ? {
-    key: `${pending.request.sessionId ?? sessionId ?? 'starting'}:${pending.request.requestId ?? pending.request.toolCallId ?? 'open'}`,
+    key: chatWaitKeyOf(pending.request, sessionId),
     agent: runtimeLabel || null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
     folderRoot: vaultRoot,
     ask: { action: askSummary.action, target: askSummary.target },
     request: askSummary.request,
     door: askDoor ?? null,
-  } : null);
+    answer: runningAnswer,
+  } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
+    ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
+    : undefined);
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
   const { turnElapsedLabel, turnNowMs } = useTurnClock({ clockPhase, t });
 
@@ -517,7 +532,7 @@ export function AcpChatPanelBody({
     stopSessionTurn();
   };
   const liveSession = useLatestRef({ draft, error, diagnostics, stopRequestTurn });
-  const mappingRequest = pending ? turnRequestOf(pending.request, vaultRoot) : null;
+  const mappingRequest = pending ? { ...turnRequestOf(pending.request, vaultRoot), waitKey: askSummary ? chatWaitKeyOf(pending.request, sessionId) : null } : null;
   const mappingWork = useMappingWork(
     busy && lastUserEventIndex >= 0
       ? turnWork?.activity ?? turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving)
@@ -1003,13 +1018,14 @@ function useMappingWork(
   const target = rawTarget && vaultRoot && rawTarget.startsWith(`${vaultRoot}/`) ? rawTarget.slice(vaultRoot.length + 1) : rawTarget;
   const requestAction = asking ? request?.action ?? null : null;
   const requestTarget = asking ? request?.target ?? null : null;
+  const waitKey = asking ? request?.waitKey ?? null : null;
   return useMemo(() => (kind === null ? null : {
     kind,
     label: labelKind === null ? null : { kind: labelKind, text: labelText ?? '' },
     target,
     asking,
-    request: requestAction === null ? null : { action: requestAction, target: requestTarget },
-  }), [asking, kind, labelKind, labelText, requestAction, requestTarget, target]);
+    request: requestAction === null ? null : { action: requestAction, target: requestTarget, waitKey },
+  }), [asking, kind, labelKind, labelText, requestAction, requestTarget, target, waitKey]);
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */

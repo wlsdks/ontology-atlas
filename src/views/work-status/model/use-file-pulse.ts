@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { nextFlashes, type FlashMark } from '@/shared/lib/work-status/signals/pulse';
 import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -7,23 +6,19 @@ import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 export const PULSE_ASK_MS = 2000;
 
 /**
- * `off`: the person stopped the pulse. `failed`: the last ask failed, so no count stands and the room
- * says so. `unsupported`: this system has none, and nothing says so.
+ * `off`: the person stopped the pulse. `failed`: the last ask failed, so no count stands. `unsupported`: this system has none, and nothing says so.
  */
 export type FilePulseStatus = 'off' | 'pending' | 'read' | 'failed' | 'unsupported';
 
 export interface FilePulseState {
   status: FilePulseStatus;
   worktrees: ReadonlyMap<string, WorktreePulse>;
-  /** Each room's light: its `count` rises when a new counted change flashes it (`nextFlashes`). */
-  flashes: ReadonlyMap<string, FlashMark>;
 }
 
 const NO_PULSES: ReadonlyMap<string, WorktreePulse> = new Map();
-const NO_FLASHES: ReadonlyMap<string, FlashMark> = new Map();
-const NOT_ASKED: FilePulseState & { root: string | null } = { root: null, status: 'pending', worktrees: NO_PULSES, flashes: NO_FLASHES };
-const OFF: FilePulseState = { status: 'off', worktrees: NO_PULSES, flashes: NO_FLASHES };
-const PENDING: FilePulseState = { status: 'pending', worktrees: NO_PULSES, flashes: NO_FLASHES };
+const NOT_ASKED: FilePulseState & { root: string | null } = { root: null, status: 'pending', worktrees: NO_PULSES };
+const OFF: FilePulseState = { status: 'off', worktrees: NO_PULSES };
+const PENDING: FilePulseState = { status: 'pending', worktrees: NO_PULSES };
 /** What an ask that failed answers, kept apart from Rust's `null` for a system with no pulse. */
 const FAILED = Symbol('pulse read failed');
 
@@ -33,7 +28,7 @@ const samePulse = (a: WorktreePulse, b: WorktreePulse) =>
   && a.steps.length === b.steps.length
   && a.steps.every((step, index) => step.atMs === b.steps[index].atMs && step.count === b.steps[index].count);
 
-/** The answer as a map, or the map already held when no room's pulse changed. O(rooms * steps). */
+/** The answer as a map, or the map already held when no worktree's pulse changed. O(worktrees * steps). */
 function pulsesOf(held: ReadonlyMap<string, WorktreePulse>, answer: Record<string, WorktreePulse>): ReadonlyMap<string, WorktreePulse> {
   const entries = Object.entries(answer);
   const same = entries.length === held.size && entries.every(([key, pulse]) => {
@@ -44,7 +39,7 @@ function pulsesOf(held: ReadonlyMap<string, WorktreePulse>, answer: Record<strin
 }
 
 /**
- * The counted file changes of the worktrees drawn as rooms, asked every two seconds while the
+ * The counted file changes of the worktrees Running lists, asked every two seconds while the
  * screen is visible and the pulse is on. Hidden or closed, Rust is told to end its watcher and
  * keeps the counts; switched off, Rust drops them too, and so does this screen. An answer that
  * lands after either is dropped.
@@ -75,20 +70,16 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
       asking = false;
       if (cancelled) return;
       if (answer === null) {
-        setState({ root, status: 'unsupported', worktrees: NO_PULSES, flashes: NO_FLASHES });
+        setState({ root, status: 'unsupported', worktrees: NO_PULSES });
         return;
       }
       if (answer === FAILED) {
-        setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES, flashes: NO_FLASHES }));
+        setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES }));
       } else {
-        const answeredAtMs = Date.now();
         setState(current => {
           const held = current.root === root ? current : NOT_ASKED;
           const worktrees = pulsesOf(held.worktrees, answer.worktrees);
-          const flashes = nextFlashes(held.flashes, answer, answeredAtMs);
-          return held.status === 'read' && worktrees === held.worktrees && flashes === held.flashes
-            ? current
-            : { root, status: 'read', worktrees, flashes };
+          return held.status === 'read' && worktrees === held.worktrees ? current : { root, status: 'read', worktrees };
         });
       }
       if (visible()) timer = pollAgain(() => void ask(), PULSE_ASK_MS);

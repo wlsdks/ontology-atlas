@@ -108,6 +108,8 @@ export interface WorkRunSnapshot {
   /** The open folder's meaning stage (the Wiki desk's meaning line) is on screen. */
   meaningStage: boolean;
   turnStage: string | null;
+  /** The `chatWaits` keys of the requests Running shows and answers: an asking card for one stands down. */
+  waitsShown: ReadonlySet<string>;
   /** The folder whose map conversation shows the mapping row; that folder's mapping card stands down. */
   mappingStage: string | null;
   /** The agent conversations each mapping run of this launch sent its requests in, oldest first; kept after its card closes. */
@@ -117,9 +119,10 @@ export interface WorkRunSnapshot {
 }
 
 const NO_RUNS: ReadonlyMap<string, SeatRun> = new Map();
+const NO_WAIT_KEYS: ReadonlySet<string> = new Set();
 const EMPTY: WorkRunSnapshot = {
   runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, automationsShown: false, meaningStage: false,
-  turnStage: null, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
+  turnStage: null, waitsShown: NO_WAIT_KEYS, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
 };
 
 let snapshot: WorkRunSnapshot = EMPTY;
@@ -160,7 +163,7 @@ function publish(next: Partial<WorkRunSnapshot>) {
   if (next.runs) merged.run = checkOf(next.runs);
   const same = merged.runs === snapshot.runs && merged.folder === snapshot.folder && merged.folderRoot === snapshot.folderRoot && merged.stageFolder === snapshot.stageFolder
     && merged.automationsShown === snapshot.automationsShown && merged.meaningStage === snapshot.meaningStage
-    && merged.door === snapshot.door && merged.turnStage === snapshot.turnStage && merged.turnDoor === snapshot.turnDoor
+    && merged.door === snapshot.door && merged.turnStage === snapshot.turnStage && merged.waitsShown === snapshot.waitsShown && merged.turnDoor === snapshot.turnDoor
     && merged.mappingStage === snapshot.mappingStage && merged.mappingSessions === snapshot.mappingSessions;
   if (same) return;
   snapshot = merged;
@@ -472,6 +475,10 @@ export const workRuns = {
   },
   leaveAutomations() {
     publish({ automationsShown: false });
+  },
+  /** Running answers the requests on its board in place, so a card asking one of them steps aside. */
+  showWaits(keys: ReadonlySet<string>) {
+    publish({ waitsShown: keys });
   },
 
   /**

@@ -127,12 +127,14 @@ something a person installs passes `--locked`: the app on each system
 (`tauri build -- --locked`), the MCP program and the site data program. A build
 that would change the lock file stops instead. A contract test
 (`github-action-pins.contract.test.ts`) refuses a `tauri build` or
-`cargo build` in `package.json` or a workflow without it.
+`cargo build` without it in `package.json`, the workflows and the MCP and
+site-data build scripts; a build added in another script, or through
+`cargo install`, `cargo rustc` or `cross`, is not seen.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`. No version is excluded from the trust policy today. If one must
-be, `trustPolicyExclude` in the root file names it, and this section gets a row
-saying why it was accepted and when the exclude goes.
+be, `trustPolicyExclude` in the root file names it, and this section says why
+it was accepted and when the exclude goes.
 
 A trust exclude says this exact version was checked and is accepted; it never
 names a whole package.
@@ -147,8 +149,8 @@ and name the advisory in the same pull request.
 When the trust policy refuses the fix because it was published with less trust
 evidence than an earlier version, check who published it before going on. Only
 then name that exact version, `name@version` with a scoped name in quotes, in
-`trustPolicyExclude` and add a row to that section saying why it was accepted and
-when the exclude goes.
+`trustPolicyExclude` and say in that section why it was accepted and when the
+exclude goes.
 
 ## Supported versions
 
