@@ -171,6 +171,17 @@ impl From<vault_document::FileReadError> for ToolError {
     }
 }
 
+/// A backlink table asked about another read or target is a programming error in the caller,
+/// so it is a `tool_error`; a file it could not read keeps that read's own code.
+impl From<vault_document::BacklinkError> for ToolError {
+    fn from(error: vault_document::BacklinkError) -> Self {
+        match error {
+            vault_document::BacklinkError::Read(read) => read.into(),
+            other => Self::new(ErrorCode::ToolError, other.to_string()),
+        }
+    }
+}
+
 /// A failed row of a batch answer: the words and code of the failure and the fields its code
 /// derives, written after the row's own `ok` and the name it was asked for.
 #[derive(Serialize)]
