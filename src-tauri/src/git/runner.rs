@@ -102,12 +102,32 @@ fn refused(error: hardened_git::HardeningError) -> String {
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config
 /// pre-read, from the app's search path. Hooks stay off for every verb but the snapshot `commit`,
 /// which runs the user's pre-commit hook (see `classify_git_error`); a local read cannot fetch.
-/// Git speaks English (`LC_ALL=C`), the only words `classify_git_error` reads. The caller adds
-/// streams, a deadline and any other narrowing setting.
+/// A translations folder that cannot exist: Git finds none there and speaks English, while every
+/// other program keeps the person's locale.
+#[cfg(not(windows))]
+pub(super) const NO_TRANSLATIONS: &str = "/dev/null/no-translations";
+#[cfg(windows)]
+pub(super) const NO_TRANSLATIONS: &str = r"C:\Windows\NUL\no-translations";
+
+/// The setting that keeps Git's own words English, the only words `classify_git_error` reads.
+/// Hooks run only for `commit` (`hardened-git`'s argument table), and a hook runs in the person's
+/// own locale as in their terminal, so a commit points Git alone away from its translations; any
+/// other run reads in the C locale.
+fn untranslated(args: &[&str]) -> (&'static str, &'static str) {
+    if hardened_git::subcommand_of(args) == Some("commit") {
+        ("GIT_TEXTDOMAINDIR", NO_TRANSLATIONS)
+    } else {
+        ("LC_ALL", "C")
+    }
+}
+
+/// Git speaks English ([`untranslated`]). The caller adds streams, a deadline and any other
+/// narrowing setting.
 pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> {
     let mut command =
         hardened_git::hardened_command(cwd, args, false, app_environment()).map_err(refused)?;
-    command.env("LC_ALL", "C");
+    let (name, value) = untranslated(args);
+    command.env(name, value);
     Ok(command)
 }
 
@@ -200,8 +220,9 @@ fn run_in_own_group(
     invocation.timeout = Some(deadline);
     invocation.kill_group = Some(&kill_group);
     let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
-    environment.retain(|(name, _)| name != "LC_ALL");
-    environment.push(("LC_ALL".into(), "C".into()));
+    let (name, value) = untranslated(args);
+    environment.retain(|(present, _)| present != name);
+    environment.push((name.into(), value.into()));
     invocation.environment = Some(environment);
     let label = hardened_git::subcommand_of(args).unwrap_or("command");
     match hardened_git::run_git(invocation) {

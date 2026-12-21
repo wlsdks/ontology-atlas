@@ -643,21 +643,37 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
     );
 }
 
-/// `classify_git_error` reads Git's English words; a translated Git would hide every class.
+/// `classify_git_error` reads Git's English words; a translated Git would hide every class. A run
+/// that starts no hook reads in the C locale; a commit, whose hooks run, keeps the person's locale
+/// and points Git at a translations folder that cannot exist.
 #[test]
-fn every_app_git_reads_in_the_c_locale() {
-    let command = git_command(&std::env::temp_dir(), &["status"]).unwrap();
+fn every_app_git_reads_git_untranslated() {
+    let cwd = std::env::temp_dir();
+    let read = envs_of(&git_command(&cwd, &["status"]).unwrap());
     assert_eq!(
-        envs_of(&command).get(OsStr::new("LC_ALL")),
+        read.get(OsStr::new("LC_ALL")),
         Some(&Some(OsString::from("C")))
     );
+    let commit = envs_of(&git_command(&cwd, &["commit", "-m", "x"]).unwrap());
+    assert_eq!(commit.get(OsStr::new("LC_ALL")), None);
+    let folder = commit
+        .get(OsStr::new("GIT_TEXTDOMAINDIR"))
+        .cloned()
+        .flatten()
+        .expect("a translations folder");
+    assert!(!std::path::Path::new(&folder).exists());
 }
 
+/// A hook prints in the person's language and some tools need their UTF-8 locale: it runs as it
+/// does in their terminal, and only Git is pointed away from its translations.
 #[cfg(unix)]
 #[test]
-fn a_deadline_run_reads_in_the_c_locale() {
-    let scratch = crate::git::test_support::Scratch::new("deadline-locale");
-    scratch.hook("pre-commit", "echo \"locale=$LC_ALL\" >&2\nexit 1");
+fn a_commit_hook_runs_in_the_callers_locale() {
+    let scratch = crate::git::test_support::Scratch::new("hook-locale");
+    scratch.hook(
+        "pre-commit",
+        "echo \"lc_all=[$LC_ALL] lang=[$LANG] domain=[$GIT_TEXTDOMAINDIR]\" >&2\nexit 1",
+    );
     std::fs::write(scratch.work.join("two.md"), "two").unwrap();
     scratch.git(&["add", "two.md"]);
     let run = run_git_with_deadline(
@@ -666,5 +682,14 @@ fn a_deadline_run_reads_in_the_c_locale() {
         std::time::Duration::from_secs(60),
     )
     .unwrap();
-    assert!(run.stderr.contains("locale=C\n"), "{}", run.stderr);
+    let mine = |name: &str| std::env::var(name).unwrap_or_default();
+    assert!(
+        run.stderr.contains(&format!(
+            "lc_all=[{}] lang=[{}] domain=[{NO_TRANSLATIONS}]",
+            mine("LC_ALL"),
+            mine("LANG")
+        )),
+        "{}",
+        run.stderr
+    );
 }

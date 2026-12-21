@@ -546,3 +546,17 @@ fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
+
+/// Git's own words for a commit it could not sign are still classified while the commit keeps the
+/// person's locale for its hooks.
+#[test]
+fn a_commit_git_could_not_sign_is_named_as_a_signing_failure() {
+    let scratch = Scratch::new("snapshot-gpg");
+    scratch.git(&["config", "commit.gpgsign", "true"]);
+    scratch.git(&["config", "gpg.program", "/dev/null/no-signer"]);
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+
+    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
+
+    assert!(error.starts_with("gpg-sign-failed"), "{error}");
+}
