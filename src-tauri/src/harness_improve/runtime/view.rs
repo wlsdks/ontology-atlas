@@ -99,7 +99,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             kind: Status::Unsupported,
             ..CheckStatus::default()
         }
-    } else if !settings.enabled {
+    } else if !settings.shown_on() {
         CheckStatus {
             kind: Status::Off,
             checked_at_ms,
@@ -160,7 +160,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         folders: repo.as_ref().map_or_default(|state| state.folders.clone()),
         notes: chosen.as_ref().map_or(0, |folder| folder.notes),
         memory_path: chosen.map(|folder| folder.path),
-        enabled: settings.enabled,
+        enabled: settings.shown_on(),
         retention: settings.retention,
         interval: settings.interval,
         dismissed,

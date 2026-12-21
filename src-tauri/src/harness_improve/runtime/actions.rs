@@ -23,9 +23,13 @@ use std::path::Path;
 /// Fewer starting-point sessions than this read Not enough history for good.
 const MIN_STARTING_SESSIONS: u32 = 3;
 
-/// `notice.firstCheck` rendered for `root`: from now on the thread may check it.
+/// `notice.firstCheck` rendered for `root`: from now on the thread may check it. The notice is the
+/// consent that turns checks on, unless the person already chose (R-CFG-3).
 pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
     let _guard = runtime.lock();
+    if let Err(error) = runtime.store.consent_from_notice() {
+        (runtime.env.log)(&format!("harness improve: checks stay off: {error}"));
+    }
     let key = repo_key(root);
     let mut state = runtime
         .store
@@ -403,7 +407,7 @@ pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
     let settings = runtime.store.settings();
     let (total_bytes, repo_count) = runtime.store.size();
     ImproveSettings {
-        enabled: settings.enabled,
+        enabled: settings.shown_on(),
         retention: settings.retention,
         interval: settings.interval,
         total_bytes,
@@ -425,7 +429,7 @@ fn changed_every_repo(runtime: &Runtime) {
 pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
     let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
-    settings.enabled = enabled;
+    settings.choose(enabled);
     runtime.store.save_settings(&settings)?;
     if !enabled {
         for (key, mut state) in runtime.store.repos() {

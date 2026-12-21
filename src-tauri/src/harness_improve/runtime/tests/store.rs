@@ -405,3 +405,90 @@ fn a_folder_leaving_the_list_forgets_its_repositories_only() {
     assert!(world.store().state(&world.key()).is_none());
     assert!(world.store().state(&repo_key(&other)).is_some());
 }
+
+const NEWER_SETTINGS: &[u8] =
+    include_bytes!("../../../../tests/fixtures/format-plus-one/harness-improve/settings.json");
+
+#[test]
+fn a_newer_settings_file_is_kept_as_it_is() {
+    let world = World::new("newer-settings");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let path = world.data.join(FOLDER).join("settings.json");
+    std::fs::create_dir_all(path.parent().expect("store")).expect("store");
+    std::fs::write(&path, NEWER_SETTINGS).expect("newer settings");
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("the notice is recorded");
+    assert!(!actions::check_now(&runtime, &world.repo));
+    world.clock.set(T0 + 5 * MINUTE_MS);
+    assert!(runtime.look().is_empty());
+    assert!(runtime.run_pending().is_empty());
+    assert!(actions::set_interval(&runtime, CheckInterval::H24).is_err());
+    assert!(actions::set_retention(&runtime, Retention::D30).is_err());
+    assert!(actions::set_enabled(&runtime, true).is_err());
+    assert_eq!(std::fs::read(&path).expect("kept"), NEWER_SETTINGS);
+    assert_eq!(world.state().status.kind, Status::Off);
+    assert!(!actions::settings(&runtime).enabled);
+    assert_eq!(world.rows(), 0);
+}
+
+#[test]
+fn a_settings_key_this_build_does_not_know_is_kept_on_rewrite() {
+    let world = World::new("settings-kept-key");
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    let path = world.data.join(FOLDER).join("settings.json");
+    let mut written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("consent wrote it")).expect("json");
+    written["someNewerKey"] = serde_json::json!(3);
+    std::fs::write(&path, written.to_string()).expect("a newer build's key");
+    actions::set_interval(&runtime, CheckInterval::H24).expect("rewrite");
+    let rewritten: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
+    assert_eq!(rewritten["someNewerKey"], 3, "[R-CFG-6] kept on rewrite");
+    assert_eq!(rewritten["interval"], "h24");
+}
+
+#[test]
+fn nothing_starts_before_the_notice_and_the_notice_is_the_consent() {
+    let world = World::new("consent");
+    world.session(&id(1), T0 - 2 * HOUR_MS);
+    let runtime = world.runtime();
+    let path = world.data.join(FOLDER).join("settings.json");
+    assert!(
+        !world.store().settings().enabled,
+        "[R-CFG-3] off by default"
+    );
+    actions::set_interval(&runtime, CheckInterval::H3).expect("a setting before the notice");
+    let before: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
+    assert_eq!(
+        before.get("enabled"),
+        None,
+        "no choice is written for the person"
+    );
+    assert!(
+        actions::settings(&runtime).enabled,
+        "the switch reads as it always did"
+    );
+    world.clock.set(T0 + 5 * MINUTE_MS);
+    assert!(runtime.look().is_empty());
+    assert_eq!(world.state().status.kind, Status::Never);
+
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    let after: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
+    assert_eq!(after["enabled"], true);
+    world.gauge.set((Some(Pressure::Warning), None));
+    assert!(runtime.look().is_empty());
+    assert_eq!(world.state().status.kind, Status::Due);
+}
+
+#[test]
+fn a_switch_turned_off_stays_off_when_another_notice_renders() {
+    let world = World::new("consent-off");
+    let runtime = world.runtime();
+    actions::set_enabled(&runtime, false).expect("off before any notice");
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    assert!(!world.store().settings().enabled);
+    assert_eq!(world.state().status.kind, Status::Off);
+}
