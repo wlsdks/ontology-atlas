@@ -272,7 +272,9 @@ static RECENT: Mutex<Vec<(AgentProcess, Instant)>> = Mutex::new(Vec::new());
 
 /// What a hop read for a parent outside the listing, kept per agent pid and start, so one agent
 /// costs one read however often it is listed. Pruned to the agents alive at each read.
+#[cfg(target_os = "macos")]
 type HopCache = HashMap<(u32, Option<i64>), Option<(u32, String)>>;
+#[cfg(target_os = "macos")]
 static HOPS: Mutex<Option<HopCache>> = Mutex::new(None);
 
 /// Agents at work now, plus folders an agent that still runs worked in within `RECENT_GRACE`.
@@ -330,6 +332,7 @@ fn credited_with_terminals(facts: &[ProcessFacts], acp_pids: &[u32]) -> Vec<Agen
 }
 
 /// The first parent above `agent` that the listing lacks. O(chain length).
+#[cfg(target_os = "macos")]
 fn leaves_listing_at(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFacts>) -> Option<u32> {
     let mut parent = agent.parent;
     for _ in 0..MAX_ANCESTORS {

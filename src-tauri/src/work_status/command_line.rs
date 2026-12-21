@@ -131,7 +131,8 @@ fn single_spaced(text: &str) -> String {
 }
 
 /// The line of a step that is not a command: its one target (a file, pattern, address or query),
-/// masked and cleaned, as one word.
+/// masked and cleaned, as one word. Only the session files read it, and they run on macOS alone.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
     let masked = mask_secrets(cut_bytes(target, INPUT_MAX_BYTES));
     let word = clean_word(&masked);
@@ -150,6 +151,7 @@ pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
 }
 
 /// A line naming nothing: a tool used without a target.
+#[cfg(target_os = "macos")]
 pub(crate) fn empty_line() -> StepLine {
     StepLine {
         words: vec![],
