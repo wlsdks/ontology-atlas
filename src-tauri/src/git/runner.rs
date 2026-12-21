@@ -303,55 +303,6 @@ pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalR
     }
 }
 
-/// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread
-/// alone, so reads on other threads keep the real program.
-#[cfg(test)]
-pub(crate) mod stand_in {
-    use std::cell::RefCell;
-    use std::ffi::OsString;
-    use std::path::{Path, PathBuf};
-    use std::time::Duration;
-
-    struct Installed {
-        folder: PathBuf,
-        deadline: Duration,
-    }
-
-    thread_local! { static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) }; }
-
-    pub(crate) struct Guard;
-
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            INSTALLED.with_borrow_mut(|installed| *installed = None);
-        }
-    }
-
-    /// Until the guard drops, this thread's Git programs are looked up in `folder` first, and a
-    /// local read ends at `deadline`.
-    pub(crate) fn install(folder: &Path, deadline: Duration) -> Guard {
-        INSTALLED.with_borrow_mut(|installed| {
-            *installed = Some(Installed {
-                folder: folder.to_path_buf(),
-                deadline,
-            });
-        });
-        Guard
-    }
-
-    pub(super) fn search_path() -> Option<OsString> {
-        let folder =
-            INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.folder.clone()))?;
-        let inherited = std::env::var_os("PATH").unwrap_or_default();
-        let folders = std::iter::once(folder).chain(std::env::split_paths(&inherited));
-        std::env::join_paths(folders).ok()
-    }
-
-    pub(super) fn deadline() -> Option<Duration> {
-        INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.deadline))
-    }
-}
-
 pub(super) struct BoundedLines {
     pub(super) success: bool,
     /// The first lines, within `max_lines` and `max_bytes`.
@@ -423,4 +374,53 @@ pub(super) fn run_git_read_lines_bounded(
     let status = child.wait().map_err(|err| coded("git-not-runnable", err))?;
     answer.success = status.success() || !answer.complete;
     Ok(answer)
+}
+
+/// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread
+/// alone, so reads on other threads keep the real program.
+#[cfg(test)]
+pub(crate) mod stand_in {
+    use std::cell::RefCell;
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    struct Installed {
+        folder: PathBuf,
+        deadline: Duration,
+    }
+
+    thread_local! { static INSTALLED: RefCell<Option<Installed>> = const { RefCell::new(None) }; }
+
+    pub(crate) struct Guard;
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            INSTALLED.with_borrow_mut(|installed| *installed = None);
+        }
+    }
+
+    /// Until the guard drops, this thread's Git programs are looked up in `folder` first, and a
+    /// local read ends at `deadline`.
+    pub(crate) fn install(folder: &Path, deadline: Duration) -> Guard {
+        INSTALLED.with_borrow_mut(|installed| {
+            *installed = Some(Installed {
+                folder: folder.to_path_buf(),
+                deadline,
+            });
+        });
+        Guard
+    }
+
+    pub(super) fn search_path() -> Option<OsString> {
+        let folder =
+            INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.folder.clone()))?;
+        let inherited = std::env::var_os("PATH").unwrap_or_default();
+        let folders = std::iter::once(folder).chain(std::env::split_paths(&inherited));
+        std::env::join_paths(folders).ok()
+    }
+
+    pub(super) fn deadline() -> Option<Duration> {
+        INSTALLED.with_borrow(|installed| installed.as_ref().map(|i| i.deadline))
+    }
 }
