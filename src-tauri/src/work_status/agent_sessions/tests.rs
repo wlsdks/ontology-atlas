@@ -107,6 +107,7 @@ fn only_claude_code_programs_are_sessions() {
         tool,
         started_at: Some(5),
         folder: PathBuf::from(folder),
+        terminal: None,
     };
     let sessions = claude_sessions(&[
         process(9, AgentTool::ClaudeCode, "/repo/b"),
