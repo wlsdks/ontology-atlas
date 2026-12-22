@@ -184,17 +184,18 @@ describe('sending an answer', () => {
     expect(turns.read().size).toBe(1);
   });
 
-  it('answers gone, and sends nothing, for a question or a document that is no longer there', async () => {
+  it('answers gone, and sends nothing, for a question its document no longer asks', async () => {
     disk.set('capabilities/refund', { questions: [question('Who approves a refund?')], passages: [] });
-    expect(await turns.send(answer())).toBe('gone');
-    disk.set('capabilities/refund', null);
     expect(await turns.send(answer())).toBe('gone');
     expect(held.size).toBe(0);
     expect(turns.read().size).toBe(0);
   });
 
-  it('answers unread, and takes nothing, when the document cannot be read; the next press sends', async () => {
-    read.mockRejectedValueOnce(new Error('vault-root-not-granted'));
+  it.each([
+    ['refuses the read', () => read.mockRejectedValueOnce(new Error('vault-root-not-granted'))],
+    ['gives no document', () => read.mockResolvedValueOnce(null)],
+  ])('answers unread, and takes nothing, when the folder %s; the next press sends', async (_how, fail) => {
+    fail();
     expect(await turns.send(answer())).toBe('unread');
     expect(held.size).toBe(0);
     expect(turns.read().size).toBe(0);

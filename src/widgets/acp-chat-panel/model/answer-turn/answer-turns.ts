@@ -42,7 +42,10 @@ export interface AnswerTurn {
   undo: 'none' | 'ready' | 'running' | { refused: UndoHeldBack } | { failed: string };
 }
 
-/** `unread`: the document could not be read, so nothing started; the same press may work later. */
+/**
+ * `gone`: the document was read and no longer asks the question. `unread`: it was not read, being
+ * busy or missing; nothing started, and the same press may work later.
+ */
 export type AnswerSendResult = 'sent' | 'gone' | 'unread' | 'working' | 'stopped' | 'noAgent';
 
 export interface AnswerSend {
@@ -366,13 +369,9 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const first = blocked();
       if (first !== 'free') return first;
       const openRoot = workRuns.read().folderRoot;
-      let before: DocumentAnswers | null;
-      try {
-        before = await answers.read(rootPath, slug);
-      } catch {
-        return 'unread';
-      }
-      if (!before?.questions.some((question) => question.statement === statement)) return 'gone';
+      const before = await readOnce(rootPath, slug);
+      if (!before) return 'unread';
+      if (!before.questions.some((question) => question.statement === statement)) return 'gone';
       // Another folder was opened meanwhile: the question is no longer in front of the person.
       if (workRuns.read().folderRoot !== openRoot) return 'gone';
       const again = blocked();
