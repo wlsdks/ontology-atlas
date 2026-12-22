@@ -4,6 +4,7 @@ export type ResourceSize = 's' | 'm' | 'w';
 export interface ResourceForm {
   bar: number;
   ports: number;
+  /** A port's row at its tallest. */
   portRow: number;
   name: number;
   sessionRow: number;

@@ -9,12 +9,12 @@ import type { MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { BranchName } from '../BranchName';
 import { SessionTile } from '../SessionTile';
+import { RunningChip } from '../sessions/StateWord';
 import { justChanged } from './file-squares';
 import { FileSquares } from './FileSquares';
 
 /** An older read of a worktree's files says its age; a worktree at work is read more often than this. */
 const OLD_READ_MS = 120_000;
-const JUST_STARTED_MS = 60_000;
 
 function useAge(nowMs: number) {
   const t = useTranslations('workStatus');
@@ -22,20 +22,6 @@ function useAge(nowMs: number) {
     const { key, values } = stepAgeOf(sinceMs, nowMs, 'active').text;
     return t(key, values);
   };
-}
-
-/** How long the session's step has run, in its colour. */
-function RunningChip({ session, sinceMs, nowMs }: { session: MonitorSession; sinceMs: number; nowMs: number }) {
-  const t = useTranslations('workStatus.row');
-  const ageOf = useAge(nowMs);
-  const colour = sessionColour(session.hue);
-  return (
-    <span className="relative flex h-5.5 flex-none items-center gap-1.5 overflow-hidden rounded-chip px-2 font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">
-      <span aria-hidden className="absolute inset-0 opacity-20" style={{ background: colour }} />
-      <span aria-hidden className="h-1 w-2.5 rounded-micro" style={{ background: colour }} />
-      {nowMs - sinceMs < JUST_STARTED_MS ? t('justStarted') : t('running', { age: ageOf(sinceMs) })}
-    </span>
-  );
 }
 
 /** Who is at work here: the first session by name, the others by their tiles. */
@@ -57,7 +43,7 @@ function SessionsHere({ line: { sessions }, selectedKey, onSelect, nowMs }: { li
           <SessionTile number={session.number} hue={session.hue} />
           {place === 0 ? <span className="truncate">{name}</span> : null}
         </button>
-        {place === 0 && home && group === 'working' && line.kind === 'step' && line.step.running ? <RunningChip session={session} sinceMs={line.sinceMs} nowMs={nowMs} /> : null}
+        {place === 0 && home && group === 'working' && line.kind === 'step' && line.step.running ? <RunningChip hue={session.hue} sinceMs={line.sinceMs} nowMs={nowMs} /> : null}
       </span>
     );
   });
@@ -116,16 +102,21 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
       </div>
       <div className={cn('min-w-0 self-center text-[color:var(--color-text-tertiary)]', left.kind === 'files' && 'py-6')}>
         {left.kind === 'files'
-          ? <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} colour={sessionColour(only?.hue ?? null)} />
+          ? (
+            <div className="flex items-center gap-4">
+              <span className="w-35 flex-none whitespace-nowrap tabular-nums">
+                {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
+              </span>
+              <div className="min-w-0 flex-1">
+                <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} colour={sessionColour(only?.hue ?? null)} />
+              </div>
+            </div>
+          )
           : <span className="block truncate">{leftWords[left.kind]()}</span>}
       </div>
       <div className="min-w-35 self-center pl-6 text-right tabular-nums text-[color:var(--color-text-tertiary)]">
-        {left.kind === 'files' ? (
-          <>
-            {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
-            {readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
-          </>
-        ) : standing}
+        {standing}
+        {left.kind === 'files' && readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
       </div>
     </li>
   );

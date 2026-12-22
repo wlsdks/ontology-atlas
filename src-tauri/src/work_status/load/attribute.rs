@@ -51,16 +51,16 @@ pub(crate) fn is_gradle_daemon_folder(folder: &Path) -> bool {
             .is_some_and(|name| name == ".gradle")
 }
 
-/// The deepest worktree `folder` lies in. O(worktrees).
-pub(crate) fn worktree_of<'a>(
+/// The folder of the deepest worktree `folder` lies in. O(worktrees).
+pub(crate) fn deepest_worktree<'a>(
     folder: &Path,
     worktrees: &'a [(PathBuf, String)],
-) -> Option<&'a str> {
+) -> Option<&'a Path> {
     worktrees
         .iter()
-        .filter(|(path, _)| folder.starts_with(path))
-        .max_by_key(|(path, _)| path.components().count())
-        .map(|(_, id)| id.as_str())
+        .map(|(path, _)| path.as_path())
+        .filter(|path| folder.starts_with(path))
+        .max_by_key(|path| path.components().count())
 }
 
 /// One process whose usage was read this sample.

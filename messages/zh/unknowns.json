@@ -30,6 +30,7 @@
   "diffContradiction": "{subject, select, run {如果结果与代码矛盾，代理会保留这一行，并把结果加在下面。} other {如果答案与代码矛盾，代理会保留这一行，并把答案加在下面。}}",
   "answerPlaceholder": "写下回答",
   "resultPlaceholder": "写下运行结果",
+  "answerEmpty": "（回答）",
   "answerLabel": "你的回答",
   "resultLabel": "运行结果",
   "answerAction": "把回答记录到文档",

@@ -56,6 +56,13 @@ describe('outside sessions', () => {
     expect(system!.gb).toBeCloseTo(10 - 2 - 3 - 1.5);
   });
 
+  it('names a program that holds many cores and little memory', () => {
+    const programs = [program('Sample A', 3, 0), program('Sample B', 1, 0), program('Compiler', 0.1, 8)];
+    const { named, more } = outsideRowsOf(sampleOf({ outsidePrograms: { programs, rest: null } }), [], 2);
+    expect(named!.map(row => row.name), 'largest memory first').toEqual(['Sample A', 'Compiler']);
+    expect(more).toMatchObject({ count: 1, cores: 0 });
+  });
+
   it('what is left is never below nothing, and unread cores stay unread', () => {
     const over = { ...sample, sessions: { 301: holds(5, 20) } };
     expect(outsideRowsOf(over, [one], 5).system).toEqual({ cores: 0, gb: 0 });
