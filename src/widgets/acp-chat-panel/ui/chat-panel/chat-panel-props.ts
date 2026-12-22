@@ -134,6 +134,8 @@ export interface AcpChatPanelProps {
    * mount states it: a dock that forgot it would drop the conversation a person left.
    */
   resumeLatest: boolean;
+  /** With `resumeLatest`: this conversation instead of the latest, while the agent still lists it. */
+  resumeFirst?: string | null;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;

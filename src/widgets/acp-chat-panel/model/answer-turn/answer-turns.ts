@@ -22,6 +22,9 @@ export interface AnswerTurn {
   rootPath: string;
   slug: string;
   statement: string;
+  /** The conversation's dock, and in it the agent's own conversation once the turn began. */
+  keepKey: string;
+  sessionId: string | null;
   /** The answer as the person typed it, for the field to take back and to stand beside the passage. */
   typed: string;
   agent: string;
@@ -123,6 +126,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
   const brokenPanels = new Set<string>();
   /** The last request taken back: a panel that had already read it may still start it. */
   const withdrawn = new Map<string, string>();
+  /** The conversation a person asked to see, by dock: it reopens there before the folder's latest. */
+  const shownFirst = new Map<string, string>();
   const waitingStops = new Map<string, () => void>();
   /** The write groups of each settled turn, oldest first, and the conversation they belong to. */
   const written = new Map<string, { conversationId: string; groups: readonly string[] }>();
@@ -262,6 +267,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
 
   const turnStarted = (keepKey: string, start: AcpTurnStart): ((completion: AcpTurnCompletion) => Promise<void>) | null => {
     brokenPanels.delete(keepKey);
+    shownFirst.delete(keepKey);
     const turn = running.get(keepKey);
     if (start.vaultRoot !== null && turn?.text !== start.text) {
       const asked = conversationRequests.read(start.vaultRoot);
@@ -272,7 +278,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     if (!turn || turn.sessionId !== null || turn.text !== start.text) return null;
     turn.sessionId = start.sessionId;
     conversationRequests.drop(turn.rootPath, turn.nonce);
-    change(turn.key, { phase: 'writing' });
+    change(turn.key, { phase: 'writing', sessionId: start.sessionId });
     // Asked before the agent hears the request, so every group it leaves is absent from this answer.
     const before = readTurnChanges(turn.rootPath, start.sessionId);
     return async (ended) => {
@@ -405,7 +411,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       };
       running.set(keepKey, turn);
       put({
-        key, rootPath, slug, statement, typed, agent: props.runtimeLabel, from, phase: 'connecting', startedAt, endedAt: null, waitKey: null,
+        key, rootPath, slug, statement, keepKey, sessionId: null, typed, agent: props.runtimeLabel, from, phase: 'connecting', startedAt, endedAt: null, waitKey: null,
         undoable: null, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [],
       });
       workRuns.setTurnStop(runId, () => {
@@ -420,6 +426,15 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, nonce: request.nonce } }, () => cancelRunning(turn));
       return 'sent';
     },
+
+    /** Has the turn's own conversation reopen in its dock, whichever of the folder's is the latest. */
+    showConversation(key: string) {
+      const turn = turns.get(key);
+      if (!turn?.sessionId) return;
+      shownFirst.set(turn.keepKey, turn.sessionId);
+      listeners.forEach((listener) => listener());
+    },
+    shownFirst: (keepKey: string) => shownFirst.get(keepKey) ?? null,
 
     /** Takes back an answer the agent has not started; one that started needs `stop`. */
     cancel(key: string) {
@@ -459,7 +474,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       rereads.clear();
       unsubscribeUndo?.();
       unsubscribeUndo = null;
-      for (const map of [running, reports, withdrawn, written]) map.clear();
+      for (const map of [running, reports, withdrawn, written, shownFirst]) map.clear();
       brokenPanels.clear();
       publish(new Map());
     },

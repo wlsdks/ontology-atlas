@@ -25,6 +25,8 @@ export interface SessionOpening {
   isStale: () => boolean;
   resumeIdRef: RefObject<string | null>;
   resumeLatestRef: RefObject<boolean>;
+  /** The conversation to reopen before the latest, while the agent still lists it. */
+  resumeFirstRef: RefObject<string | null>;
   freshRequestedRef: RefObject<boolean>;
   disposedRef: RefObject<boolean>;
   idleStoppedSessionIdRef: RefObject<string | null>;
@@ -80,6 +82,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     isStale,
     resumeIdRef,
     resumeLatestRef,
+    resumeFirstRef,
     freshRequestedRef,
     disposedRef,
     idleStoppedSessionIdRef,
@@ -101,7 +104,8 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     if (!isStale()) {
       const ordered = orderSessionsByRecency(known);
       if (!disposedRef.current) setSessions(ordered);
-      resumeIdRef.current = latestSession(ordered)?.sessionId ?? null;
+      const asked = ordered.find((candidate) => candidate.sessionId === resumeFirstRef.current);
+      resumeIdRef.current = (asked ?? latestSession(ordered))?.sessionId ?? null;
     }
   }
   let session: { sessionId: string; choices: AcpSessionChoices } | null = null;

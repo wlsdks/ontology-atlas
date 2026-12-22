@@ -75,6 +75,8 @@ export interface UseAcpSessionOptions {
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
+  /** With `resumeLatest`: this conversation instead of the latest, while the agent still lists it. */
+  resumeFirst?: string | null;
   putAway?: boolean;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
@@ -127,6 +129,7 @@ export function useAcpSession({
   onToolSettled,
   systemPromptAppendix = null,
   resumeLatest = false,
+  resumeFirst = null,
   putAway = false,
   rememberChoices = false,
   fixId = null,
@@ -202,9 +205,11 @@ export function useAcpSession({
   // conversation cancel each other: a new conversation has to mean new.
   const freshRequestedRef = useRef(false);
   const resumeLatestRef = useRef(resumeLatest);
+  const resumeFirstRef = useRef(resumeFirst);
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
-  }, [resumeLatest]);
+    resumeFirstRef.current = resumeFirst;
+  }, [resumeLatest, resumeFirst]);
   // `clientRef` fills only after everything finishes, so it is late as a guard.
   const startingRef = useRef(false);
   // Incremented on every `stop()`. `start()` checks it after each await and, when stale, cleans up
@@ -513,6 +518,7 @@ export function useAcpSession({
         isStale: stale,
         resumeIdRef,
         resumeLatestRef,
+        resumeFirstRef,
         freshRequestedRef,
         disposedRef,
         idleStoppedSessionIdRef,
