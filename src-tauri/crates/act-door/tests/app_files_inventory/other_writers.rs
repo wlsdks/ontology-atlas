@@ -78,7 +78,7 @@ pub const PASSES_ON: [&str; 70] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 35] = [
+pub const NO_APP_FILE: [(&str, &str); 38] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
