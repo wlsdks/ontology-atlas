@@ -3,7 +3,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use super::briefing::valid_hash;
@@ -12,11 +12,17 @@ use super::changes::{
     format_snapshot_summary, get_porcelain_status, path_based_slug, read_kind_slug,
 };
 use super::document::vault_document_path;
+use super::document::withheld::patch_without_secrets;
+use super::passages::words::WordCounts;
+use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
+mod message;
 #[cfg(test)]
 mod tests;
+
+use message::MessageBody;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +37,17 @@ pub struct GitCommitInfo {
     files: Vec<ChangeEntry>,
     /// More than one parent: a row whose files name no concept reads "brought in".
     is_merge: bool,
+    /// The message below its subject, without its trailers.
+    body: String,
+    /// The body was longer than one row sends.
+    body_cut: bool,
+    author: String,
+    /// The names of `Co-authored-by`, without their addresses and without the author's.
+    co_authors: Vec<String>,
+    /// `None` for a first commit, and for one whose parent a shallow clone left out.
+    first_parent: Option<String>,
+    /// Words added and removed in the folder's documents; `None` when one of them was not compared.
+    words: Option<WordCounts>,
 }
 
 #[derive(Debug, Serialize)]
@@ -45,6 +62,8 @@ pub struct GitDiffResult {
     summary: String,
     /// `files` by status, from the same entries as the list and the summary.
     counts: SnapshotCounts,
+    /// Files the patch leaves out because a name, old or new, says they hold a secret.
+    withheld: BTreeSet<String>,
 }
 
 /// One commit's vault-scope patch. The commit's files come with its `git_history` row, so this
@@ -54,6 +73,8 @@ pub struct GitDiffResult {
 pub struct GitCommitDiffResult {
     diff: String,
     too_large: bool,
+    /// As [`GitDiffResult::withheld`].
+    withheld: BTreeSet<String>,
 }
 
 /// The largest of this repository's 1,500 vault commits is 565 KB.
@@ -65,7 +86,7 @@ fn capped_diff(diff: String) -> (String, bool) {
     (if too_large { String::new() } else { diff }, too_large)
 }
 
-fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
+fn diff_result(files: Vec<ChangeEntry>, diff: String, withheld: BTreeSet<String>) -> GitDiffResult {
     let (diff, too_large) = capped_diff(diff);
     GitDiffResult {
         count: files.len(),
@@ -74,14 +95,28 @@ fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
         files,
         diff,
         too_large,
+        withheld,
     }
 }
 
 /// Fields of a `git_history` record, in `HISTORY_FORMAT`'s order.
-const HISTORY_FIELDS: usize = 6;
+const HISTORY_FIELDS: usize = 8;
 /// A NUL leads each record and parts its fields. `%s` stops at a NUL and git refuses one in a
-/// message, so a subject cannot forge a record, a field or a hash for the merge read's argv.
-const HISTORY_FORMAT: &str = "--format=%x00%H%x00%h%x00%s%x00%cr%x00%cI%x00%P";
+/// message, so no message can forge a record, a field or a hash for the merge read's argv.
+const HISTORY_FORMAT: &str = "--format=%x00%H%x00%h%x00%s%x00%cr%x00%cI%x00%P%x00%an%x00%b";
+
+/// The start of every `git log` that [`log_records`] reads, a first commit's files among them
+/// whatever `log.showRoot` says.
+pub(super) const LOG_WITH_FILES: [&str; 8] = [
+    "-c",
+    "core.quotepath=false",
+    "-c",
+    "log.showRoot=true",
+    "log",
+    "-z",
+    "--name-status",
+    "--no-renames",
+];
 
 /// Empty list when there are no commits.
 #[tauri::command(async)]
@@ -99,63 +134,130 @@ pub fn git_history(
             Some(document) => vault_document_path(document, &vault_spec)?,
             None => vault_spec,
         };
-        let max_count = limit.unwrap_or(10).max(1).to_string();
-
-        let out = run_git(
+        read_history(
             &repo_root,
-            &[
-                "-c",
-                "core.quotepath=false",
-                "log",
-                "-z",
-                &format!("--max-count={max_count}"),
-                HISTORY_FORMAT,
-                "--name-status",
-                "--no-renames",
-                "--",
-                &pathspec,
-            ],
-        )?;
-        if !out.success {
-            // Zero commits and the like degrade to an empty list.
-            return Ok(Vec::new());
-        }
-        let mut kinds = HashMap::new();
-        let mut commits: Vec<GitCommitInfo> = log_records(&out.stdout, HISTORY_FIELDS)
-            .into_iter()
-            .filter_map(|record| {
-                let &[hash, short_hash, subject, relative_time, iso_time, parents] =
-                    record.fields.as_slice()
-                else {
-                    return None;
-                };
-                Some(GitCommitInfo {
-                    hash: hash.to_string(),
-                    short_hash: short_hash.to_string(),
-                    subject: subject.to_string(),
-                    relative_time: relative_time.to_string(),
-                    iso_time: iso_time.to_string(),
-                    is_merge: parents.split_whitespace().count() > 1,
-                    files: record
-                        .entries
-                        .iter()
-                        .filter_map(|&(code, path)| {
-                            history_change_entry(code, path, &repo_root, &vault_dir, &mut kinds)
-                        })
-                        .collect(),
-                })
-            })
-            .collect();
-        let merges: Vec<&str> = commits
+            &vault_dir,
+            &pathspec,
+            None,
+            limit.unwrap_or(10).max(1),
+        )
+    })
+}
+
+/// The newest `limit` commits that touched `pathspec`, those `range` names or all `HEAD` has. A
+/// range Git refuses, as before the first commit, is an empty list.
+pub(super) fn read_history(
+    repo_root: &Path,
+    vault_dir: &Path,
+    pathspec: &str,
+    range: Option<&str>,
+    limit: u32,
+) -> Result<Vec<GitCommitInfo>, String> {
+    let max_count = format!("--max-count={limit}");
+    let mut args = LOG_WITH_FILES.to_vec();
+    args.extend([max_count.as_str(), HISTORY_FORMAT, "--end-of-options"]);
+    args.extend(range);
+    args.extend(["--", pathspec]);
+    let out = run_git(repo_root, &args)?;
+    if !out.success {
+        return Ok(Vec::new());
+    }
+    let mut kinds = HashMap::new();
+    let mut commits: Vec<GitCommitInfo> = log_records(&out.stdout, HISTORY_FIELDS)
+        .into_iter()
+        .filter_map(|record| commit_info(&record, repo_root, vault_dir, &mut kinds))
+        .collect();
+    let merges: Vec<&str> = commits
+        .iter()
+        .filter(|commit| commit.is_merge)
+        .map(|commit| commit.hash.as_str())
+        .collect();
+    let mut brought_in = merge_files(repo_root, vault_dir, pathspec, &merges, &mut kinds);
+    for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
+        commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
+    }
+    count_words(repo_root, &mut commits);
+    Ok(commits)
+}
+
+/// The words of every listed commit, all their documents read in one batch. A read that fails
+/// leaves them uncounted and the rows whole.
+fn count_words(repo_root: &Path, commits: &mut [GitCommitInfo]) {
+    let listed: Vec<CommitEntries<'_>> = commits
+        .iter()
+        .map(|commit| CommitEntries {
+            hash: &commit.hash,
+            first_parent: commit.first_parent.as_deref(),
+            entries: commit
+                .files
+                .iter()
+                .map(|file| (status_letter(&file.status), file.path.as_str()))
+                .collect(),
+        })
+        .collect();
+    // A shallow clone's last commit names no parent, so all it holds would read as added.
+    let is_shallow = commits.iter().any(|commit| commit.first_parent.is_none())
+        && hardened_repository(repo_root)
+            .facts()
+            .is_ok_and(|facts| facts.is_some_and(|facts| facts.shallow));
+    let Ok(versions) = commit_versions(repo_root, &listed, &BTreeSet::new()) else {
+        return;
+    };
+    for (commit, versions) in commits.iter_mut().zip(versions) {
+        commit.words = words_of(&versions).filter(|_| !is_shallow || commit.first_parent.is_some());
+    }
+}
+
+fn status_letter(status: &str) -> char {
+    match status {
+        "added" => 'A',
+        "deleted" => 'D',
+        _ => 'M',
+    }
+}
+
+fn commit_info(
+    record: &LogRecord<'_>,
+    repo_root: &Path,
+    vault_dir: &Path,
+    kinds: &mut HashMap<String, KindSlug>,
+) -> Option<GitCommitInfo> {
+    let &[
+        hash,
+        short_hash,
+        subject,
+        relative_time,
+        iso_time,
+        parents,
+        author,
+        body,
+    ] = record.fields.as_slice()
+    else {
+        return None;
+    };
+    let message = MessageBody::read(body, author);
+    let mut parents = parents.split_whitespace();
+    let first_parent = parents.next().map(str::to_string);
+    Some(GitCommitInfo {
+        hash: hash.to_string(),
+        short_hash: short_hash.to_string(),
+        subject: subject.to_string(),
+        relative_time: relative_time.to_string(),
+        iso_time: iso_time.to_string(),
+        is_merge: parents.next().is_some(),
+        files: record
+            .entries
             .iter()
-            .filter(|commit| commit.is_merge)
-            .map(|commit| commit.hash.as_str())
-            .collect();
-        let mut brought_in = merge_files(&repo_root, &vault_dir, &pathspec, &merges, &mut kinds);
-        for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
-            commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
-        }
-        Ok(commits)
+            .filter_map(|&(code, path)| {
+                history_change_entry(code, path, repo_root, vault_dir, kinds)
+            })
+            .collect(),
+        body: message.text,
+        body_cut: message.cut,
+        author: author.to_string(),
+        co_authors: message.co_authors,
+        first_parent,
+        words: None,
     })
 }
 
@@ -179,18 +281,13 @@ fn merge_files(
     if hashes.is_empty() {
         return by_hash;
     }
-    let mut args = vec![
-        "-c",
-        "core.quotepath=false",
-        "log",
-        "-z",
+    let mut args = LOG_WITH_FILES.to_vec();
+    args.extend([
         "--no-walk",
         "--diff-merges=first-parent",
         "--format=%x00%H",
-        "--name-status",
-        "--no-renames",
         "--end-of-options",
-    ];
+    ]);
     args.extend_from_slice(&hashes);
     args.extend_from_slice(&["--", pathspec]);
     let Ok(out) = run_git(repo_root, &args) else {
@@ -217,15 +314,15 @@ fn merge_files(
 
 /// One commit of `git log -z` output whose format leads with a NUL: its format fields, then its
 /// `--name-status` entries as (status, path).
-struct LogRecord<'a> {
-    fields: Vec<&'a str>,
-    entries: Vec<(&'a str, &'a str)>,
+pub(super) struct LogRecord<'a> {
+    pub(super) fields: Vec<&'a str>,
+    pub(super) entries: Vec<(&'a str, &'a str)>,
 }
 
 /// Splits `git log -z` output in one pass. Fields are taken by count, so an empty subject stays a
 /// field; a status or path is never empty, so an empty token only ever starts a record.
 /// `--no-renames` keeps every entry one status and one path.
-fn log_records(stdout: &str, field_count: usize) -> Vec<LogRecord<'_>> {
+pub(super) fn log_records(stdout: &str, field_count: usize) -> Vec<LogRecord<'_>> {
     let mut records = Vec::new();
     let mut tokens = stdout.split('\0').peekable();
     while let Some(token) = tokens.next() {
@@ -302,20 +399,16 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
         let rows = get_porcelain_status(&repo_root, &pathspec)?;
         let changes = build_change_summary(&rows, &repo_root, &vault_dir);
 
-        let diff = if include_patch == Some(false) {
-            String::new()
+        let (diff, withheld) = if include_patch == Some(false) {
+            (String::new(), BTreeSet::new())
         } else {
             // Falls back to the index when there is no HEAD.
-            match run_git(&repo_root, &["diff", "HEAD", "--", &pathspec]) {
-                Ok(out) if out.success => out.stdout,
-                _ => match run_git(&repo_root, &["diff", "--", &pathspec]) {
-                    Ok(out) if out.success => out.stdout,
-                    _ => String::new(),
-                },
-            }
+            patch_without_secrets(&repo_root, &["diff", "HEAD"], &pathspec)
+                .or_else(|_| patch_without_secrets(&repo_root, &["diff"], &pathspec))
+                .unwrap_or_default()
         };
 
-        Ok(diff_result(changes, diff))
+        Ok(diff_result(changes, diff, withheld))
     })
 }
 
@@ -334,25 +427,21 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiff
             return Err("commit hash must be hexadecimal".to_string());
         }
 
-        let out = run_git(
-            &repo_root,
-            &[
-                "show",
-                "--format=",
-                "--no-color",
-                "--patch",
-                // A merge's default combined diff holds only its conflict resolutions, often nothing.
-                "--diff-merges=first-parent",
-                rev,
-                "--",
-                &pathspec,
-            ],
-        )?;
-        let (diff, too_large) = capped_diff(if out.success {
-            out.stdout
-        } else {
-            String::new()
-        });
-        Ok(GitCommitDiffResult { diff, too_large })
+        // A merge's default combined diff holds only its conflict resolutions, often nothing.
+        let shown = [
+            "show",
+            "--format=",
+            "--no-color",
+            "--diff-merges=first-parent",
+            rev,
+        ];
+        let (diff, withheld) =
+            patch_without_secrets(&repo_root, &shown, &pathspec).unwrap_or_default();
+        let (diff, too_large) = capped_diff(diff);
+        Ok(GitCommitDiffResult {
+            diff,
+            too_large,
+            withheld,
+        })
     })
 }

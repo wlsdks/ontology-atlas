@@ -1,3 +1,4 @@
+use super::version_text::{git_text_at, git_text_before};
 use super::*;
 
 /// What the page showed when it read `file` as it is now.
@@ -166,6 +167,130 @@ fn a_restore_keeps_what_another_program_wrote_after_the_page_read_the_document()
     fs::remove_file(&file).unwrap();
     restore(RestoreOver::Deleted).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
+}
+
+/// Staged, then changed again: a restore replaces both texts, and the page shows one of them.
+#[test]
+fn a_restore_refuses_a_document_whose_staged_text_is_not_the_files() {
+    let scratch = crate::git::test_support::Scratch::new("restore-staged");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "first\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "second\n");
+    fs::write(&file, "staged\n").unwrap();
+    scratch.git(&["add", "orders.md"]);
+    let restore = |source: &str| {
+        git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        )
+    };
+    for on_disk in [Some("on disk\n"), None] {
+        match on_disk {
+            Some(text) => fs::write(&file, text).unwrap(),
+            None => fs::remove_file(&file).unwrap(),
+        }
+        for source in ["HEAD", first.as_str()] {
+            let refused = restore(source).unwrap_err();
+            assert!(refused.starts_with("restore-staged-differs"), "{refused}");
+        }
+        assert_eq!(scratch.git(&["show", ":orders.md"]), "staged");
+        assert_eq!(fs::read_to_string(&file).ok().as_deref(), on_disk);
+    }
+    fs::write(&file, "staged\n").unwrap();
+    restore("HEAD").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "second\n");
+}
+
+/// Every file of the working folder with its bytes.
+fn files_of(scratch: &crate::git::test_support::Scratch) -> Vec<(String, Vec<u8>)> {
+    let listed = scratch.git(&["ls-files", "--cached", "--others"]);
+    listed
+        .lines()
+        .map(|name| (name.to_string(), fs::read(scratch.work.join(name)).unwrap()))
+        .collect()
+}
+
+/// Two merged branches changed the document and a later commit did too, beside files with changes
+/// of their own, staged and not.
+#[test]
+fn after_a_restore_no_other_file_differs() {
+    let scratch = crate::git::test_support::Scratch::new("restore-only-it");
+    scratch.commit("orders.md", "top\n\nmiddle\n\nend\n");
+    scratch.commit("staged.md", "staged\n");
+    scratch.commit("edited.md", "edited\n");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.commit("orders.md", "top\n\nmiddle\n\nend of side\n");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.commit("orders.md", "top of main\n\nmiddle\n\nend\n");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+    let merge = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "top of main\n\nlater\n\nend of side\n");
+    fs::write(scratch.work.join("staged.md"), "staged by hand\n").unwrap();
+    scratch.git(&["add", "staged.md"]);
+    fs::write(scratch.work.join("edited.md"), "edited by hand\n").unwrap();
+    fs::write(scratch.work.join("untracked.md"), "untracked\n").unwrap();
+    let (before, status) = (files_of(&scratch), scratch.git(&["status", "--porcelain"]));
+
+    let answer = git_text_before(scratch.vault(), "orders.md".into(), merge).unwrap();
+    let answer = serde_json::to_value(answer).unwrap();
+    git_restore_file(
+        scratch.vault(),
+        answer["path"].as_str().unwrap().into(),
+        answer["source"].as_str().unwrap().into(),
+        RestoreOver::ReadAt(answer["readAt"].as_f64().unwrap()),
+    )
+    .unwrap();
+
+    let mut expected = before;
+    for (name, bytes) in &mut expected {
+        if name == "orders.md" {
+            *bytes = b"top of main\n\nmiddle\n\nend\n".to_vec();
+        }
+    }
+    assert_eq!(files_of(&scratch), expected);
+    let changed = scratch.git(&["status", "--porcelain"]);
+    let others: Vec<&str> = changed
+        .lines()
+        .filter(|row| !row.ends_with("orders.md"))
+        .collect();
+    assert_eq!(others, status.lines().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_discard_answers_every_place_and_gives_back_the_committed_text() {
+    let scratch = crate::git::test_support::Scratch::new("discard-seven");
+    let text = |word: &str| {
+        (1..=7).fold(String::from("# Orders\n"), |text, at| {
+            format!("{text}\n## Part {at}\n\nParagraph {at} says {word}.\n")
+        })
+    };
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", &text("this"));
+    fs::write(&file, text("that")).unwrap();
+    let answer = git_text_at(scratch.vault(), "orders.md".into(), "HEAD".into()).unwrap();
+    let answer = serde_json::to_value(answer).unwrap();
+    let leaves = &answer["uncommitted"];
+    assert_eq!(leaves["places"], 7);
+    let under: Vec<String> = leaves["passages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|passage| passage["under"].as_str().unwrap().to_string())
+        .collect();
+    let parts: Vec<String> = (1..=7).map(|at| format!("Part {at}")).collect();
+    assert_eq!(under, parts);
+    git_restore_file(
+        scratch.vault(),
+        "orders.md".into(),
+        answer["source"].as_str().unwrap().into(),
+        RestoreOver::ReadAt(answer["readAt"].as_f64().unwrap()),
+    )
+    .unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), text("this"));
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
 }
 
 #[test]

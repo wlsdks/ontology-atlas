@@ -93,6 +93,108 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     assert!(scratch.work.join("three.md").exists());
 }
 
+/// Everything the bare remote holds outside its objects, byte for byte: refs, `HEAD`, config.
+fn remote_state(scratch: &Scratch) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    fn read(
+        folder: &std::path::Path,
+        into: &mut std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>,
+    ) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.file_name().is_some_and(|name| name == "objects") {
+                continue;
+            }
+            if path.is_dir() {
+                read(&path, into);
+            } else {
+                into.insert(path.clone(), std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut state = std::collections::BTreeMap::new();
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    read(std::path::Path::new(&origin), &mut state);
+    state
+}
+
+/// Three commits there, two here, one document in both. Reading, Fetch and Pull leave the remote as
+/// it was, and one Push moves the branch of the same name alone.
+#[test]
+fn only_a_push_moves_the_remote_and_only_its_own_branch() {
+    let scratch = Scratch::new("remote-untouched");
+    scratch.commit("shared.md", "top\n\nmiddle\n\nend\n");
+    scratch.git(&["branch", "other"]);
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main", "other"]);
+    let base = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("shared.md", "top\n\nmiddle\n\nend of theirs\n");
+    scratch.commit("theirs.md", "theirs");
+    scratch.commit("theirs-2.md", "theirs too");
+    let theirs = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["push", "-q", "origin", "main"]);
+    scratch.git(&["reset", "-q", "--hard", &base]);
+    scratch.git(&["update-ref", "refs/remotes/origin/main", &base]);
+    scratch.commit("shared.md", "top of ours\n\nmiddle\n\nend\n");
+    scratch.commit("ours.md", "ours");
+    // A second local branch that is ahead of its remote one, which no Push of `main` may move.
+    scratch.git(&["branch", "-f", "other", "main"]);
+    let before = remote_state(&scratch);
+
+    let open_page = || {
+        let vault = || scratch.vault();
+        crate::git::status::git_status(vault()).unwrap();
+        crate::git::commits::git_diff(vault(), Some(false)).unwrap();
+        crate::git::passages::git_passages(vault(), None).unwrap();
+        crate::git::commits::git_history(vault(), Some(60), None).unwrap();
+        crate::git::passages::git_passages(vault(), Some(base.clone())).unwrap();
+        serde_json::to_value(crate::git::incoming::git_incoming(vault()).unwrap()).unwrap()
+    };
+    assert_eq!(open_page()["total"], 0);
+    git_fetch(scratch.vault()).unwrap();
+    let incoming = open_page();
+    assert_eq!(
+        (&incoming["total"], &incoming["inFolder"]),
+        (&3.into(), &3.into())
+    );
+    assert_eq!(
+        incoming["shared"],
+        serde_json::json!([
+            { "path": "shared.md", "committedHere": true, "uncommittedHere": false }
+        ])
+    );
+    git_pull(scratch.vault()).unwrap();
+    assert_eq!(
+        remote_state(&scratch),
+        before,
+        "no read, Fetch or Pull writes there"
+    );
+
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    crate::git::snapshot::git_push_only(
+        scratch.vault(),
+        "main".into(),
+        head.clone(),
+        Some("origin/main".into()),
+        false,
+    )
+    .unwrap();
+    let remote = |name: &str| {
+        let refs = scratch.git(&["ls-remote", "origin"]);
+        let line = refs.lines().find(|line| line.ends_with(name)).unwrap();
+        line.split('\t').next().unwrap().to_string()
+    };
+    assert_eq!(
+        (remote("refs/heads/main"), remote("refs/heads/other")),
+        (head, base.clone())
+    );
+    assert_eq!(
+        scratch.git(&["ls-remote", "origin"]).lines().count(),
+        3,
+        "HEAD, main and other"
+    );
+    assert_eq!(scratch.git(&["merge-base", "HEAD", &theirs]), theirs);
+}
+
 /// A new file makes git end its output with that file's mode, so the count comes from the commits.
 #[test]
 fn a_pull_says_how_many_files_it_changed() {

@@ -169,6 +169,22 @@ export interface GitCommitInfo {
   files: GitChangeEntry[];
   /** More than one parent: a row whose files name no concept reads "brought in". Absent on older bridges. */
   isMerge?: boolean;
+  /** The message below its subject, without its trailers. Absent on older bridges, as all below. */
+  body?: string;
+  /** The body was longer than one row sends. */
+  bodyCut?: boolean;
+  author?: string;
+  /** `Co-authored-by` names, without their addresses and without the author's. */
+  coAuthors?: string[];
+  /** `null` for a first commit, and for one whose parent a shallow clone left out. */
+  firstParent?: string | null;
+  /** Over the folder's documents; `null` when one of them could not be compared. */
+  words?: GitWordCounts | null;
+}
+
+interface GitWordCounts {
+  added: number;
+  removed: number;
 }
 
 /** Rust `GitFetchResult` — fetch only; the working tree is not touched. */
@@ -201,6 +217,8 @@ export interface GitDiffResult {
   summary: string;
   /** `files` by status, from the same reply. */
   counts: GitChangeCounts;
+  /** Files `diff` leaves out because a name, old or new, says they hold a secret. */
+  withheld?: string[];
 }
 
 /** Rust `GitPullResult`. */
@@ -279,6 +297,8 @@ export interface GitDocumentDiffResult {
   untracked: boolean;
   /** `true` when the document is too long to send whole; the caller falls back to its hunks. */
   tooLarge: boolean;
+  /** Why the text is not sent, a name that says secret or a link; `diff` is then empty. */
+  withheld?: 'secretName' | 'notAFile' | null;
 }
 
 /**
@@ -412,6 +432,8 @@ export async function gitDiff(
 export interface GitCommitDiffResult {
   diff: string;
   tooLarge: boolean;
+  /** As `GitDiffResult.withheld`. */
+  withheld?: string[];
 }
 
 /** The vault-scoped patch one commit wrote; `gitDiff` is the uncommitted working tree. */
