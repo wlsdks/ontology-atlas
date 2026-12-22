@@ -826,8 +826,8 @@ jobs:
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
     # of a 12-minute limit). A change that reaches many crates runs 4,388 tests instead of the app's
-    # 2,586: on 2026-12-22 the build took 3m28s and the tests over 10m30s, and a 15-minute limit cut
-    # it off twice with one test left.
+    # 2,586: on 2026-12-22 a 15-minute limit cut one off twice, none failed, with 38 tests and
+    # then 1 still to run (build 3m28s to 4m10s, tests about 10 minutes).
     timeout-minutes: 25
     env:
       PLANNED: ${{ needs.plan.outputs.platform }}
