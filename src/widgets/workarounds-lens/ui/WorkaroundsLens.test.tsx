@@ -294,6 +294,18 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
+  it('failed to start over a file the repository filters: its own sentence with the file, not a code', () => {
+    withFix(null, { phase: 'startFailed', reason: 'git-repository-filter: a.key' });
+    expect(screen.getByTestId('workarounds-run-start-failed').textContent).toContain('git-repository-filter (a.key)');
+    expect(screen.queryByText('result.startFailed')).toBeNull();
+  });
+
+  it('failed to start over settings nobody could check: its own sentence, with nothing after it', () => {
+    withFix(null, { phase: 'startFailed', reason: 'git-conditional-settings' });
+    expect(screen.getByTestId('workarounds-run-start-failed').textContent).toContain('git-conditional-settings');
+    expect(screen.queryByText('result.startFailed')).toBeNull();
+  });
+
   it('merged: the settled count everywhere, fewer this week, and removing the worktree asks first', () => {
     const props = renderLens({ report: mergedReport, selectedPlaceId: LIBRARY_PLACE, fixes: [fixRecord({ state: 'merged', verdict: fixedVerdict })] });
     expect(screen.getByTestId('workarounds-inspector-count').textContent).toBe('9');

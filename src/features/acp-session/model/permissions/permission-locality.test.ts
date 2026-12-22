@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
+
 import { permissionLocality, widestPermissionLocality } from './permission-locality';
+
+noteOpenedProject('/Users/dana/my-product/atlas', '/Users/dana/my-product');
 
 describe('permission request location: inside my project or somewhere else entirely', () => {
   const VAULT = '/Users/dana/my-product/atlas';

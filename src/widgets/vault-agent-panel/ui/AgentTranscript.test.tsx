@@ -118,4 +118,15 @@ describe('AgentTranscript', () => {
     expect(card).not.toHaveTextContent(panel('ko')('error.failed.hint'));
     expect(screen.getByTestId('agent-error-details').closest('details')).toHaveTextContent(refusal);
   });
+
+  it.each<[string, AgentEvent]>([
+    ['stopped', { kind: 'notice', code: 'aborted', text: 'stopped' }],
+    ['failed', { kind: 'notice', code: 'network-failed', text: 'failed' }],
+  ])('never offers a %s build again as a message, which would run as an ordinary turn', (_how, notice) => {
+    const events = [...turn().events, notice];
+    renderTranscript([turn({ construction: true, status: 'failed', events })]);
+    expect(screen.queryByTestId(/agent-(error-)?ask-again/)).toBeNull();
+    renderTranscript([turn({ status: 'failed', events })]);
+    expect(screen.getByTestId(/agent-(error-)?ask-again/)).toBeInTheDocument();
+  });
 });

@@ -6,6 +6,7 @@ import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { Chip } from "@/shared/ui";
 
 import type { WikiProblemDoors } from "../wiki/WikiTemplateProblems";
+import { isStructurallyClean } from "../../model/check-report/structural-rows";
 import { StructuralGroup } from "./StructuralGroup";
 
 /**
@@ -95,7 +96,7 @@ export const StructuralLedger = memo(function StructuralLedger({
           </Chip>
         </nav>
       ) : null}
-      {structural.groups.length === 0 && structural.unmeasured.length === 0 ? (
+      {isStructurallyClean(structural) ? (
         <p className="mt-3 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
           {t("report.structuralClean")}
         </p>

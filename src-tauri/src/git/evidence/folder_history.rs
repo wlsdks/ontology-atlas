@@ -14,7 +14,7 @@ use source_scan::{
 };
 use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
-use super::super::changes::get_porcelain_status;
+use super::super::changes::get_folder_changes;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
 use super::super::repo::{require_repo_root, vault_pathspec};
 use super::super::runner::{hardened_repository, validate_vault_dir};
@@ -177,11 +177,12 @@ fn folder_history_by(
     Ok(None)
 }
 
-/// The paths under the folder that differ from the last commit; `None` when Git could not say.
+/// The paths under the folder that differ from the last commit, or may: one Git could not compare
+/// has no date a commit can vouch for. `None` when Git could not say.
 fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<String>> {
     let vault_dir = validate_vault_dir(root).ok()?;
     let pathspec = vault_pathspec(&places.repo_root, &vault_dir);
-    let rows = get_porcelain_status(&places.repo_root, &pathspec).ok()?;
+    let read = get_folder_changes(&places.repo_root, &pathspec).ok()?;
     let vault = places.vault.as_ref()?;
     let below = |path: &str| -> Option<String> {
         if *vault == RepoPath::root() {
@@ -190,7 +191,9 @@ fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<
         let rest = path.strip_prefix(vault.as_str())?.strip_prefix('/')?;
         Some(rest.to_string())
     };
-    Some(rows.iter().filter_map(|row| below(&row.path)).collect())
+    let changed = read.rows.iter().map(|row| &row.path);
+    let differing = changed.chain(&read.uncompared);
+    Some(differing.filter_map(|path| below(path)).collect())
 }
 
 impl EvidencePlaces {

@@ -35,6 +35,7 @@ import { ArrowLeft } from "lucide-react";
 import { PAGE_COLUMN_STAGE } from "@/shared/ui/tokens/page-frame";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { ChromeChip, useToast, useToastAnchor } from "@/shared/ui";
+import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
 import { useLibraryAgent } from "../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../lib/questions/use-answer-refresh";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
@@ -137,7 +138,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const lintRunning = isRunActive(checkRun);
   const writingTurn = useActiveTurn(workVaultScope);
   const turnRunning = pageTurnRunning || lintRunning || writingTurn !== null;
-  const compileRunning = pageCompileRunning || writingTurn?.door === "compile";
+  const compileRunning = pageCompileRunning || (writingTurn?.door === "compile" && writingTurn.line.kind !== "connecting");
   const reportUnseen = checkRun?.unseen ?? false;
   const choose = useCallback((next: typeof selected) => {
     setSourceCitation(null);
@@ -300,6 +301,14 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,
   });
+  const requestHost = useLeaveLibraryRequest({
+    vaultRoot: nativeVaultRootPath, folder: workVaultScope, folderName: handle?.name ?? "", pendingFixRef: turns.pendingFixRef,
+    questionOf: (kind) => kind === "refresh" ? answerRefresh.snapshot?.question : pendingAskRef.current?.question,
+    giveRefreshBack: () => {
+      const asked = captureAnswerRefresh();
+      if (asked) receiveAnswerRefresh(asked, null, "cancelled");
+    },
+  });
   const { conversationOwner, observeCheckWork, observeTerminalTool, reportCheckStop } = useConversationWorkReports({
     nativeVaultRootPath, runtimeId: agent.runtime?.id ?? "", onTerminalToolObservation: handleTerminalToolObservation,
   });
@@ -392,6 +401,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
           knownSlugs={knownSlugs}
           indexBeside={!libraryIsEmpty && !indexFolded}
           onClose={() => agent.setOpen(false)}
+          requestHost={requestHost}
         />
       ) : null;
 

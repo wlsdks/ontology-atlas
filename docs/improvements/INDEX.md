@@ -18,6 +18,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Development builds keep line numbers and leave out what only a debugger reads](checks/a-debug-build-keeps-lines-not-types.md): one build leaves 2,545 MB in place of 3,187 (2026-12-19)
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
 - [The test of a fix is shown to fail on the code before the fix](checks/a-fix-brings-a-test-that-failed-before.md): 12 of 29 merged fixes had a new test that also passed on the old code (2026-12-19)
+- [A landing runs the quick checks before it spends CI](checks/a-landing-runs-the-quick-checks-first.md): a fault that held a train for a median 15.6 minutes is refused in under a minute (2026-12-22)
 - [A test folder of 50,000 notes is held in memory](checks/a-large-test-folder-is-held-in-memory.md): 13 tests went from 14.2 s or more to 8.3 s or less (2026-12-19)
 - [A new worktree starts with the outside libraries another one compiled](checks/a-new-worktree-starts-with-built-libraries.md): a third less processor time for the first whole Rust test build (2026-12-19)
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s; of 51 browser specs 426 s, then 329 s (2026-12-19)
@@ -49,6 +50,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A release build in a new worktree starts with built libraries, and may build elsewhere](checks/release-builds-start-with-built-libraries.md): not measured; one local app build in a fresh worktree had pushed the load to 28 on 18 cores (2026-12-20)
 - [CI finds its stored Rust builds again](checks/rust-build-caches-are-found-again.md): the Rust jobs of one pull request went from 15 m 52 s to 7 m 42 s (2026-12-12)
 - [Rust code and test files that nothing uses are refused](checks/rust-code-nobody-calls-is-refused.md): a module, some eighteen functions and constants, five dependencies and five test files removed (2026-12-19)
+- [Rust tests no longer read the Git settings of the computer they run on](checks/rust-tests-ignore-your-own-git-settings.md): 22 of 2,586 tests failed on one Mac and passed in CI; now none fail (2026-12-23)
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
 - [Slow checks run once when several branches are built side by side](checks/slow-checks-run-once-for-parallel-work.md): not measured as a whole; the same files had been checked three times, in 14.8, 8.1 and 5.3 minutes (2026-12-19)
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)
@@ -116,13 +118,17 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Agents and MCP
 
+- [An agent uses what it built before it says it is done](agents-and-mcp/a-builder-uses-what-it-built.md): 4 of 4 builders tried the main action twice; without the rule 1 of 9 did (2026-12-22)
 - [A check asked twice does its work once](agents-and-mcp/a-repeated-check-reads-nothing-again.md): 50,000 notes: from 1,150 ms of processor time to about 350 for a repeated check (2026-12-14)
 - [The list of tools an agent reads became a third as long](agents-and-mcp/a-shorter-list-of-tools.md): from 263,560 to 85,784 bytes (2026-11-23)
+- [A small screen repair runs on the cheaper model](agents-and-mcp/a-small-screen-repair-runs-on-a-cheaper-model.md): $0.98 instead of $1.84 for one small repair; equal quality is not shown (2026-12-23)
 - [An agent adds more to the map for less money](agents-and-mcp/an-agent-maps-more-in-fewer-steps.md): from $0.117 to $0.081 for each ability added (2026-11-24)
+- [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
 - [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
+- [More text in a builder's brief did not lower its faults](agents-and-mcp/more-text-in-a-brief-did-not-help.md): Four additions tried on 20 builds; none lowered serious faults, two cost more (2026-12-22, no longer in use)
 - [The agents' server reads only the notes that changed](agents-and-mcp/only-changed-notes-are-read-again.md): not measured after; a second question had cost 2.6 to 3.6 s of processor time at 50,000 notes (2026-11-19)
 - [The Rust server stores repeated words once and short lists in place](agents-and-mcp/repeated-names-are-stored-once.md): 50,000 notes: from 229 MB to 181 to 183 MB after 20 questions (2026-11-28)
 - [An agent reads a rule only when its work touches it](agents-and-mcp/rules-are-loaded-when-they-apply.md): from 73 KB of rules at every step to 13.6 KB (2026-07-31)
@@ -167,9 +173,10 @@ What these files are and how to write one: [README.md](README.md).
 ## Ways of working
 
 - [A pull request merges on its own checks when nothing it touches has moved](ways-of-working/a-change-merges-on-its-own-checks.md): half of them merge within 0.4 minutes after CI; in the queue it was 17 (2026-12-11)
+- [Nobody watches a merge that reports its own end](ways-of-working/a-landing-is-not-watched.md): effect not measured yet; watching was about a fifth of what the lead agents cost (2026-12-22)
 - [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
-- [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): not measured yet; one screen redesigned in four rounds with four relays the trio now sends itself (2026-12-20)
+- [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [A new version of a JavaScript package waited seven days before we took it](ways-of-working/javascript-packages-wait-seven-days.md): not measured; in use for a month, dropped because an official release is to be used at once (2026-11-19, no longer in use)
 - [Main keeps merging while a release is being made](ways-of-working/main-keeps-merging-during-a-release.md): main had stood still about 57 minutes a release (v2.17.6 to v2.17.10); now it does not, not yet measured on a release (2026-12-20)
 - [Nothing is merged while a release is being made](ways-of-working/main-stands-still-during-a-release.md): not measured; a repeated release no longer picks up changes nobody expected (2026-12-13, replaced)

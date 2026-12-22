@@ -100,7 +100,9 @@
   "construction": {
     "action": "コードから作成",
     "boundary": "接続したコードの構造と読んだファイルを、最大{cap}回のリクエストで{destination}に送ります。変更はひとつずつ表示され、元に戻せます。",
-    "request": "接続されたコードから地図を作ってください。analyze_repo_structureで調べ、見つかった概念と関係をadd_conceptsとadd_relationsで追加し、validate_vault、connect_project_source、finalize_project_meaningを実行してください。"
+    "request": "接続されたコードから地図を作ってください。まずlist_conceptsで地図にすでにあるものを読み、足りないものだけを追加してください。analyze_repo_structureでコードを調べ、見つかった概念と関係をadd_conceptsとadd_relationsで追加し、validate_vault、connect_project_source、finalize_project_meaningを実行してください。",
+    "outOfReach": "接続したコードは、このエージェントがここで読むフォルダではありません。そのため、そのコードから地図を作成できません。",
+    "unfinished": "前回の作成は、地図が完成する前に終わりました。もう一度コードから作成すると、足りないものを追加します。"
   },
   "connection": {
     "badgeKey": "API key",

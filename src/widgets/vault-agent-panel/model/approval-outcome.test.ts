@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { AgentToolApproval } from '@/features/vault-agent';
 
+import grayArea from '../../../../messages/en/grayArea.json';
 import failures from '../../../../messages/en/failures.json';
 import { approvalOutcome } from './approval-outcome';
 
 const catalogue: Record<string, string> = failures;
-const sentences = { lookup: (code: string) => catalogue[code], callFailed: 'Not written.' };
+const sentences = { lookup: (code: string) => catalogue[code], callFailed: 'Not written.', sourceAccessRequired: grayArea.sourceAccessRequired };
 type Failure = NonNullable<AgentToolApproval['failures']>[number];
 const app = (id: string, text: string): Failure => ({ id, text, from: 'app' });
 
@@ -38,6 +39,12 @@ describe('approvalOutcome', () => {
     // Neither borrows the card's "no longer waiting, ask again", which a written change makes false.
     expect(outcome.shared).toEqual([catalogue['tools-ended']]);
     expect(outcome.rows.get('c')?.reason).toBe(catalogue['tools-timed-out']);
+  });
+
+  it('says of a write refused for a folder the person never opened that it was not written, and why', () => {
+    const outcome = approvalOutcome([app('a', 'source-root-not-granted: finalize_project_meaning')], sentences);
+    expect([outcome.notWritten, outcome.unconfirmed]).toEqual([1, 0]);
+    expect(outcome.shared).toEqual([grayArea.sourceAccessRequired]);
   });
 
   it('keeps a reason only one write has on its row, and counts the unconfirmed apart', () => {

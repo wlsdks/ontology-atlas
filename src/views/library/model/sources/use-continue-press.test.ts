@@ -19,7 +19,7 @@ type Props = Parameters<typeof useContinuePress>[0];
 describe("useContinuePress", () => {
   it("picks nothing while no surface draws the batch, and picks once on press", () => {
     const eligible = vi.fn(() => true);
-    const send = vi.fn((_batch: readonly LibrarySourceRow[]) => true);
+    const send = vi.fn((_batch: readonly LibrarySourceRow[]) => null);
     const { result, rerender } = renderHook((props: Props) => useContinuePress(props), {
       initialProps: { sources: WAITING, folderKey: "/press/hidden", running: false, shown: false, eligible, send },
     });
@@ -36,7 +36,7 @@ describe("useContinuePress", () => {
   });
 
   it("a door that names its sources sends exactly those and marks only them running", () => {
-    const send = vi.fn((_batch: readonly LibrarySourceRow[]) => true);
+    const send = vi.fn((_batch: readonly LibrarySourceRow[]) => null);
     const { result } = renderHook(() =>
       useContinuePress({ sources: WAITING, folderKey: "/press/named", running: false, send }),
     );

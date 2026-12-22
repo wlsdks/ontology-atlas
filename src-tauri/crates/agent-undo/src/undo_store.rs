@@ -172,7 +172,8 @@ impl UndoStore {
     /// Runs a person's write through the app (`write`) and, while an agent turn is open or a scan
     /// runs, notes what it left in each file it touched: `relative`, and every tracked file below
     /// it for a folder. The group that closes next leaves those files out, so an undo never takes
-    /// back the person's own edit.
+    /// back the person's own edit. An `Err` says the write changed nothing, so what is there is not
+    /// the person's and is not noted.
     ///
     /// No lock is held across the write or the reads after it, so a save never waits for a scan.
     /// A scan instead waits for the saves running when it would start, and is judged only once the
@@ -201,7 +202,9 @@ impl UndoStore {
         };
         let running = PersonWriteRunning(&cell);
         let written = write();
-        if let Some((known, content)) = noting {
+        if written.is_ok()
+            && let Some((known, content)) = noting
+        {
             let versions = self.person_versions(relative, known, &content);
             let mut state = cell.lock();
             state.note_seq += 1;

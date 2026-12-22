@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use regex::Regex;
+use vault_document::{Document, RawShape};
 
 use crate::JS_SPACE;
 
@@ -17,8 +18,6 @@ static TITLE_LINE: LazyLock<Regex> = LazyLock::new(|| {
 static SECTION_LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"^##[{JS_SPACE}]+({NOT_BREAK}+?)[{JS_SPACE}]*$")).expect("section pattern")
 });
-static FENCE_LINE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(&format!(r"^[{JS_SPACE}]*(?:```+|~~~+)")).expect("fence pattern"));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawSection {
@@ -31,6 +30,9 @@ pub struct RawSection {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentSections {
+    /// The YAML block that opens the file, through its closing line, byte for byte; empty when none
+    /// does. None of its lines is a title or a section.
+    pub frontmatter: String,
     /// The first `# ` line before the first `##`.
     pub title: Option<String>,
     /// What stands before the first `##`, the title line excluded.
@@ -38,20 +40,24 @@ pub struct DocumentSections {
     pub sections: Vec<RawSection>,
 }
 
-/// `text` split into its title, its introduction and its sections.
+/// `text` split into its frontmatter, its title, its introduction and its sections.
 pub fn split_document(text: &str) -> DocumentSections {
+    let (frontmatter, text) = text.split_at(frontmatter_end(text));
     let lines = lines_of(text);
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
         .collect();
     let mut in_fence = vec![false; lines.len()];
-    let mut open = false;
-    for (index, line) in lines.iter().enumerate() {
-        if FENCE_LINE.is_match(line) {
-            open = !open;
-            set(&mut in_fence, index, true);
-        } else {
-            set(&mut in_fence, index, open);
+    let mut open: Option<Fence> = None;
+    for (line, fenced) in lines.iter().zip(&mut in_fence) {
+        *fenced = true;
+        match &open {
+            Some(fence) if fence.is_closed_by(line) => open = None,
+            Some(_) => {}
+            None => {
+                open = Fence::opened_by(line);
+                *fenced = open.is_some();
+            }
         }
     }
     let heading_at = |index: usize, pattern: &Regex| -> Option<String> {
@@ -104,15 +110,51 @@ pub fn split_document(text: &str) -> DocumentSections {
         index = next;
     }
     DocumentSections {
+        frontmatter: frontmatter.to_string(),
         title,
         intro: trim(&intro).to_string(),
         sections,
     }
 }
 
-fn set(flags: &mut [bool], index: usize, value: bool) {
-    if let Some(flag) = flags.get_mut(index) {
-        *flag = value;
+/// Where the block a vault reader takes for frontmatter ends; 0 when no block opens the file.
+fn frontmatter_end(text: &str) -> usize {
+    let document = Document::from_text(text);
+    match document.shape() {
+        RawShape::Framed => document.body_range().start,
+        RawShape::Empty | RawShape::Plain | RawShape::Unclosed => 0,
+    }
+}
+
+/// An open code fence, by CommonMark's rule for what opens and closes one. Its indent may be of any
+/// depth, since a fence in a list item is indented with the item.
+struct Fence {
+    mark: char,
+    length: usize,
+}
+
+impl Fence {
+    /// The run of three or more fence characters `line` starts with, and what follows the run.
+    fn run(line: &str) -> Option<(Self, &str)> {
+        let text = trim(line);
+        let mark = text
+            .chars()
+            .next()
+            .filter(|&mark| matches!(mark, '`' | '~'))?;
+        let after = text.trim_start_matches(mark);
+        let length = text.len() - after.len();
+        (length >= 3).then_some((Self { mark, length }, after))
+    }
+
+    fn opened_by(line: &str) -> Option<Self> {
+        let (fence, info) = Self::run(line)?;
+        (fence.mark == '~' || !info.contains('`')).then_some(fence)
+    }
+
+    fn is_closed_by(&self, line: &str) -> bool {
+        Self::run(line).is_some_and(|(run, after)| {
+            run.mark == self.mark && run.length >= self.length && after.is_empty()
+        })
     }
 }
 
@@ -180,6 +222,31 @@ mod tests {
         );
         assert_eq!(fenced.sections.len(), 1);
         assert_eq!(fenced.sections[0].body, "body");
+    }
+
+    #[test]
+    fn only_a_bare_run_of_the_same_character_and_at_least_the_length_closes_a_fence() {
+        let headings = |text: &str| -> Vec<String> {
+            split_document(text)
+                .sections
+                .into_iter()
+                .map(|section| section.heading)
+                .collect()
+        };
+        for inner in ["```", "~~~~", "````sh", "```` x"] {
+            let text = format!("## Rules\n````md\n{inner}\n## code\n{inner}\n````  \n## Other\nx");
+            assert_eq!(headings(&text), ["Rules", "Other"], "{inner}");
+        }
+        assert_eq!(
+            headings("## Rules\n~~~\n## code\n~~~~~\n## Other\nx"),
+            ["Rules", "Other"],
+            "a longer run closes"
+        );
+        assert_eq!(
+            headings("## Rules\n```npm test``` runs them\n## Other\nx"),
+            ["Rules", "Other"],
+            "inline code opens no fence"
+        );
     }
 
     #[test]

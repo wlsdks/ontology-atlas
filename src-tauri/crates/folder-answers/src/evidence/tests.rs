@@ -145,11 +145,15 @@ fn a_concept_is_current_changed_or_in_neither_list() {
     let both = &changed[0];
     assert_eq!(
         (both.path.as_str(), both.gone, both.first_path.as_deref()),
-        ("src/late.ts", false, Some("src/moved.ts"))
+        ("src/gone.ts", true, Some("src/moved.ts")),
+        "a missing file comes before the moved ones cited beside it"
     );
     assert_eq!(both.changed_at.as_deref(), Some(NEWEST));
     assert_eq!(both.document_changed_at.as_deref(), Some(DOC));
-    assert_eq!(both.commit.as_deref(), Some(COMMIT));
+    assert_eq!(both.commit, None);
+    let late = &changed[2];
+    assert_eq!((late.path.as_str(), late.gone), ("src/late.ts", false));
+    assert_eq!(late.commit.as_deref(), Some(COMMIT));
     let gone = &changed[1];
     assert_eq!((gone.path.as_str(), gone.gone), ("src/gone.ts", true));
     assert_eq!(

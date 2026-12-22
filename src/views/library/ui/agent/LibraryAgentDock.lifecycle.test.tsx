@@ -40,7 +40,7 @@ vi.mock("@/shared/lib/agent-chat/tauri-acp", () => ({
   },
 }));
 
-import { AcpChatPanelKeeper } from "@/widgets/acp-chat-panel";
+import { AcpChatPanelKeeper, AgentDockFrame } from "@/widgets/acp-chat-panel";
 import { LibraryAgentDock } from "./LibraryAgentDock";
 
 function emit(payload: unknown) {
@@ -62,12 +62,14 @@ const stopReporters = new Map(
 const CHECK = "Check the wiki";
 const checkOnly = (turn: { text: string }) => turn.text === CHECK;
 
+const commitWidth = vi.fn();
+
 function dock(open: boolean, runtime = RUNTIME) {
   return (
     <IntlProvider locale="en" messages={enMessages}>
       <AcpChatPanelKeeper />
       <LibraryAgentDock
-        chatWidth={{ width: 420, setWidth: () => {}, commitWidth: () => {} }}
+        chatWidth={{ width: 420, setWidth: () => {}, commitWidth }}
         open={open}
         runtime={runtime}
         runtimes={[RUNTIME, OTHER_RUNTIME]}
@@ -200,5 +202,86 @@ describe("pressing X on the Library dock", () => {
     expect(reportedStops.get(OTHER_RUNTIME.id)).toBeNull();
     act(() => reportedStops.get(RUNTIME.id)?.());
     await waitFor(() => expect(bridge.sent.some((m) => m.method === "session/cancel")).toBe(true));
+  });
+
+  it("takes the hidden conversation out of the keyboard's and a screen reader's reach", async () => {
+    const view = await openWithSession();
+    const frame = screen.getByTestId("library-agent-dock-frame");
+    expect(frame).not.toHaveAttribute("inert");
+    view.close();
+    await pastTheExitWindow();
+    expect(frame).toContainElement(screen.getByTestId("acp-chat-panel"));
+    expect(frame).toHaveAttribute("inert");
+    expect(frame).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("the dock's resize handle", () => {
+  it("widens the conversation on the left arrow and narrows it on the right, as a drag does", () => {
+    render(dock(true));
+    const handle = screen.getByTestId("acp-chat-resize");
+    expect(handle.tabIndex).toBe(0);
+    fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    expect(commitWidth.mock.lastCall?.[0]).toBeGreaterThan(420);
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(commitWidth.mock.lastCall?.[0]).toBeLessThan(420);
+  });
+});
+
+describe("a dock another screen opens on its own frame", () => {
+  function frameDock(open: boolean) {
+    return (
+      <IntlProvider locale="en" messages={enMessages}>
+        <AgentDockFrame
+          open={open}
+          onClose={() => {}}
+          chatWidth={{ width: 420, setWidth: () => {}, commitWidth: () => {} }}
+          frameTestId="dock-frame"
+          surfaceTestId="dock-surface"
+          rightDock="test"
+          eyebrowIcon={null}
+          eyebrowLabel="Test"
+        >
+          {(sessionEnabled) => (
+            <div data-acp-composer>
+              <span data-testid="session-enabled">{String(sessionEnabled)}</span>
+              <textarea aria-label="message" />
+            </div>
+          )}
+        </AgentDockFrame>
+      </IntlProvider>
+    );
+  }
+
+  // WebKit runs neither frames nor transitions in a window behind another.
+  it("lets the session start in a window that draws nothing, so a turn pressed there is not lost", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      matches: query === "(min-width: 1280px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }) as unknown as MediaQueryList);
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    const view = render(frameDock(false));
+    view.rerender(frameDock(true));
+    expect(screen.getByTestId("session-enabled")).toHaveTextContent("false");
+    await waitFor(() => expect(screen.getByTestId("session-enabled")).toHaveTextContent("true"));
+  });
+
+  it("over the page, focuses the message box once its entrance shows it", async () => {
+    narrowViewport();
+    let shown = false;
+    const checkVisibility = vi.fn(() => shown);
+    Object.defineProperty(HTMLElement.prototype, "checkVisibility", { configurable: true, value: checkVisibility });
+    try {
+      const view = render(frameDock(false));
+      view.rerender(frameDock(true));
+      await waitFor(() => expect(screen.getByTestId("session-enabled")).toHaveTextContent("true"));
+      // The settled frame reaches the page before its effect runs, which tries the box, then listens.
+      await waitFor(() => expect(checkVisibility).toHaveBeenCalled());
+      expect(screen.getByRole("textbox")).not.toHaveFocus();
+      shown = true;
+      fireEvent.animationEnd(screen.getByTestId("dock-surface"));
+      expect(screen.getByRole("textbox")).toHaveFocus();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+    }
   });
 });

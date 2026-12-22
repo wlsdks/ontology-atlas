@@ -278,12 +278,28 @@ fn at_path<'a>(value: &'a mut Json, path: &str) -> Result<&'a mut Json, String> 
 }
 
 /// One change of a departure: `{ path, value }` replaces a value; `{ path, replace: { from, to } }`
-/// replaces the one place `from` occurs in a string.
+/// replaces the one place `from` occurs in a string; `{ path, remove: true }` takes an item out of
+/// its list, so a later change names the items after it by their new places.
 fn apply_change(case: &mut Json, change: &Json) -> Result<(), String> {
     let path = change
         .get("path")
         .and_then(Json::as_str)
         .ok_or("a change has no path")?;
+    if change.get("remove") == Some(&Json::Bool(true)) {
+        let (list, index) = path
+            .strip_suffix(']')
+            .and_then(|path| path.rsplit_once('['))
+            .and_then(|(list, index)| Some((list, index.parse::<usize>().ok()?)))
+            .ok_or_else(|| format!("{path}: only a list item can be removed"))?;
+        let Json::Array(items) = at_path(case, list)? else {
+            return Err(format!("{list} is not a list"));
+        };
+        if index >= items.len() {
+            return Err(format!("{path}: no index {index}"));
+        }
+        items.remove(index);
+        return Ok(());
+    }
     let target = at_path(case, path)?;
     if let Some(value) = change.get("value") {
         *target = value.clone();
@@ -291,7 +307,7 @@ fn apply_change(case: &mut Json, change: &Json) -> Result<(), String> {
     }
     let replace = change
         .get("replace")
-        .ok_or_else(|| format!("{path}: a change needs `value` or `replace`"))?;
+        .ok_or_else(|| format!("{path}: a change needs `value`, `replace` or `remove`"))?;
     let from = replace
         .get("from")
         .and_then(Json::as_str)
@@ -471,6 +487,7 @@ fn a_departure_naming_no_recorded_case_is_refused() {
             {"file":"next-steps.json","case":"no-such-case","reason":"r","changes":[{"path":"result.body","value":"x"}]},
             {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.nowhere","value":"x"}]},
             {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.body","value":"그냥 답이에요."}]},
+            {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.body","remove":true}]},
             {"file":"missing.json","case":"no-marker","reason":"r","changes":[]},
             {"file":"next-steps.json","case":"no-marker","changes":[{"path":"result.body","value":"x"}]}
         ],"toolDescriptions":[
@@ -482,7 +499,7 @@ fn a_departure_naming_no_recorded_case_is_refused() {
     )
     .unwrap();
     let problems = check_departures(&parse_departures(&planted), &golden);
-    assert_eq!(problems.len(), 9, "{problems:#?}");
+    assert_eq!(problems.len(), 10, "{problems:#?}");
     assert!(problems[0].contains("get_concepts surface text: names no recorded text"));
     assert!(problems[1].contains("no_such_tool surface text: no reason"));
     assert!(problems[2].contains("no_such_tool surface text: names no recorded text"));
@@ -490,8 +507,9 @@ fn a_departure_naming_no_recorded_case_is_refused() {
     assert!(problems[4].contains("has no case no-such-case"));
     assert!(problems[5].contains("no key nowhere"));
     assert!(problems[6].contains("changes nothing"));
-    assert!(problems[7].contains("no such golden file"));
-    assert!(problems[8].contains("no reason"));
+    assert!(problems[7].contains("only a list item can be removed"));
+    assert!(problems[8].contains("no such golden file"));
+    assert!(problems[9].contains("no reason"));
 }
 
 #[test]

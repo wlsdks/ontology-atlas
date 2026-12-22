@@ -454,9 +454,10 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   header's actions. Then the pairs on the left and the selected pair on the right, wider here than on the other tabs because it holds
   code: each side's branch, folder and agent, then per file both sides' lines, the text before both
   and each side's commit subjects. An excerpt is eight lines, with Show all for the rest of the 40
-  the read sends of one text, named with how many there are. A file too large to show, or one the
-  repository names its own merge program for, is named without lines. Merge programs the repository
-  names are never run; those of the person's own Git settings are. Pairs that change the
+  the read sends of one text, named with how many there are. A file too large to show, or one a
+  Git setting names a merge program for, is named without lines and counts as colliding where both
+  sides changed it. No such program runs for the comparison, not the person's own either: it may
+  write files in the folder. Pairs that change the
   same files and still merge are one closed line; pairs that were not compared say why, and
   **Compare again** goes on with the ones past the limit. With no collision, the compared branches
   are listed instead, each with its folder, the agent at work there if known, its commits ahead of

@@ -1,5 +1,5 @@
 import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import type { RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult } from '@/shared/lib/git/tauri-recheck';
+import type { ListedRow, RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult, SeenPart } from '@/shared/lib/git/tauri-recheck';
 
 /**
  * A person's Still true on Recheck: the scheduled recheck's own mark, written and committed by its
@@ -13,6 +13,8 @@ export interface SettleTarget {
   /** The row's key on the page. */
   key: string;
   docSlug: string;
+  /** What the row stood on when it was listed; null when the list had already fallen behind it. */
+  seen: SeenPart | null;
 }
 
 /** One press that committed, so one Undo can take it back. */
@@ -22,19 +24,40 @@ export interface SettledPress {
   rows: { key: string; path: string }[];
 }
 
+/** The rows a press left as they were, by why; each is a row's key. */
+interface LeftRows {
+  edited: string[];
+  unread: string[];
+  /** Their code changed after they were listed. */
+  moved: string[];
+  /** They were listed at a commit this branch does not hold. */
+  offBranch: string[];
+}
+
+/** What a Git hook did to the commit of a press. */
+export interface HookEffects {
+  /** Documents it altered. */
+  rewritten: string[];
+  /** Documents whose text on disk is not the committed one, which no Undo takes back. */
+  diskDiffers: string[];
+  /** Files it added beside the documents, by their path in the repository. */
+  alsoCommitted: string[];
+}
+
 export type SettleOutcome =
-  | { kind: 'settled'; press: SettledPress; edited: string[] }
-  | { kind: 'edited'; edited: string[] }
+  | ({ kind: 'settled'; press: SettledPress } & HookEffects & LeftRows)
+  | ({ kind: 'edited' } & LeftRows)
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
-  | { kind: 'refused'; detail: string };
+  | { kind: 'refused'; detail: string }
+  | { kind: 'failed'; detail: string };
 
 export type UndoOutcome = { kind: 'undone'; keys: string[] } | { kind: 'refused'; detail: string };
 
 export interface SettleBridge {
-  state(): Promise<RecheckGitState | null>;
+  state(listed?: readonly ListedRow[]): Promise<RecheckGitState | null>;
   read(path: string): Promise<string | null>;
-  commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
+  commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[]; seen: readonly SeenPart[] }): Promise<RecheckCommitResult | null>;
   undo(input: { runCommit: string; paths: readonly string[]; message: string }): Promise<RecheckUndoResult | null>;
 }
 
@@ -48,48 +71,74 @@ export function stillTrueUndoMessage(slugs: readonly string[]): string {
   return [`docs: undo still true on ${slugs.length} ${plural(slugs.length)}`, '', ...slugs.map((slug) => `- ${slug}`)].join('\n') + '\n';
 }
 
-const documentPath = (slug: string) => `${slug}.md`;
-const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const documentPath = (slug: string) => `${slug}.md`;
+export const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const slugOf = (path: string) => path.replace(/\.md$/, '');
 
 /**
- * Marks each target's document at the current `HEAD` and commits just those documents. A document
+ * Marks each target's document with the commit it was listed at and commits just those documents on
+ * the current `HEAD`. One whose code changed since is left as it is and named in `moved`, and one listed
+ * on another branch in `offBranch`. A document
  * the mark cannot be added to by that line alone, or one with an edit Git has not committed, is left
- * as it is and named in `edited`. A read or mark the runtime refuses stops the press as `refused`.
+ * as it is and named in `edited`; one that cannot be read, in `unread`. `refused` is Git's answer to
+ * the commit; a press that stops before one is `failed`.
  */
 export async function settleStillTrue(bridge: SettleBridge, targets: readonly SettleTarget[], passId: string): Promise<SettleOutcome> {
-  const state = await bridge.state();
-  if (!state?.repository || !state.head) return { kind: 'refused', detail: state?.repository === false ? 'no Git repository' : 'Git did not answer' };
+  let state: RecheckGitState | null;
+  try {
+    state = await bridge.state();
+  } catch (error) {
+    return { kind: 'failed', detail: detailOf(error) };
+  }
+  if (!state?.repository || !state.head) return { kind: 'failed', detail: state?.repository === false ? 'no Git repository' : 'Git did not answer' };
   if (state.hold) return { kind: 'held', reason: state.hold.reason, detail: state.hold.detail };
   const head = state.head;
   const edited: string[] = [];
+  const unread: string[] = [];
+  const moved: string[] = [];
+  const seen: SeenPart[] = [];
   const documents: RecheckDocumentWrite[] = [];
   const keyByPath = new Map<string, string>();
   for (const target of targets) {
+    if (target.seen === null) {
+      moved.push(target.key);
+      continue;
+    }
     const path = documentPath(target.docSlug);
     const read = await bridge.read(path).then((text) => ({ text }), (error: unknown) => ({ error }));
-    if ('error' in read) return { kind: 'refused', detail: detailOf(read.error) };
+    if ('error' in read) {
+      unread.push(target.key);
+      continue;
+    }
     const before = read.text;
-    const marked = before === null ? null : await markEvidenceChecked(before, head).then((text) => ({ text }), (error: unknown) => ({ error }));
-    if (marked && 'error' in marked) return { kind: 'refused', detail: detailOf(marked.error) };
+    const marked = before === null ? null : await markEvidenceChecked(before, target.seen.head).then((text) => ({ text }), (error: unknown) => ({ error }));
+    if (marked && 'error' in marked) return { kind: 'failed', detail: detailOf(marked.error) };
     const after = marked?.text ?? null;
     if (before === null || after === null) edited.push(target.key);
     else {
       documents.push({ path, before, after });
+      seen.push(target.seen);
       keyByPath.set(path, target.key);
     }
   }
-  if (documents.length === 0) return { kind: 'edited', edited };
+  const left: LeftRows = { edited, unread, moved, offBranch: [] };
+  if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
-    .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents })
+    .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents, seen })
     .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckCommitResult);
-  if (!result) return { kind: 'refused', detail: 'Git did not answer' };
+  if (!result) return { kind: 'failed', detail: 'Git did not answer' };
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
+  for (const path of result.codeMoved ?? []) moved.push(keyByPath.get(path)!);
+  for (const path of result.offBranch ?? []) left.offBranch.push(keyByPath.get(path)!);
   switch (result.outcome) {
-    case 'committed':
-      return { kind: 'settled', edited, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+    case 'committed': {
+      const differs = new Set(result.diskDiffers);
+      const keysOf = (paths: readonly string[]) => paths.map((path) => keyByPath.get(path)!);
+      const hook = { rewritten: keysOf(result.rewritten.filter((path) => !differs.has(path))), diskDiffers: keysOf([...differs]), alsoCommitted: result.alsoCommitted ?? [] };
+      return { kind: 'settled', ...left, ...hook, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+    }
     case 'nothing':
-      return { kind: 'edited', edited };
+      return { kind: 'edited', ...left };
     case 'held':
       return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
     case 'head-moved':
@@ -104,7 +153,7 @@ export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): 
   const paths = press.rows.map((row) => row.path);
   const result = await bridge
     .undo({ runCommit: press.commit, paths, message: stillTrueUndoMessage(paths.map(slugOf)) })
-    .catch((error: unknown) => ({ outcome: 'refused', detail: error instanceof Error ? error.message : String(error) }) as RecheckUndoResult);
+    .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckUndoResult);
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
   if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
   const undone = new Set(result.undone);

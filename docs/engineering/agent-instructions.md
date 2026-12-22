@@ -35,8 +35,7 @@ and discovery behavior; a Claude rule glob is not a Codex loader. See
 
 ## Loading and hooks
 
-`AGENTS.md` is the only root instruction file: Claude Code reads it directly,
-and a root `CLAUDE.md` would replace it. `.claude/rules/` always loads `forbidden`,
+`.claude/rules/` always loads `forbidden`,
 `git` and `local-first`; `design`, `design-gates`, `architecture`, `testing`,
 `surfaces`, `surface-exceptions`, `surface-exceptions-workshop` and `documentation` load by their frontmatter paths
 (`rules-path-scope.contract.test.ts`). Making a rule resident updates that
@@ -74,7 +73,7 @@ the agent file would need a separate trust and does not run under `claude -p`.
 | `.claude/skills/*/SKILL.md` | Claude discovery metadata and entrypoint |
 | Existing owner guide or skill reference | One maintained procedure, read only when needed |
 | `.agents/agents/`, `.claude/agents/` | Host-specific delegation metadata and briefs |
-| [`agent-team.md`](agent-team.md) | Who owns what, formations, the message protocol and handoff headings both hosts' briefs follow |
+| [`agent-team.md`](agent-team.md) | The charter, formations, bars, handoff headings and messages; read when a brief names a verifier or a peer |
 | `.codex/hooks.json`, `.claude/settings.json` | Host-specific enforcement; keep separate |
 
 Claude discovers project skills under `.claude/skills`; Codex discovers
@@ -124,7 +123,13 @@ hosts.
 
 ## Maintenance
 
-Change the owner once and adjust adapters only for host differences. Run
+Change the owner once and adjust adapters only for host differences; the two
+hosts' files need not be byte-identical, and work on one host's instructions
+leaves the other's alone. A Codex brief inherits the caller's model, effort and
+tools, and its `access` states a scope, not a grant. A nested `AGENTS.md` only
+points to the `.claude/rules/` for its path. A path-scoped rule loads for every
+file its globs match and is then re-read each turn, so scope it to the code it
+governs. Run
 `pnpm agents:check` after instruction changes and select any other checks from
 `pnpm checks:changed` for the actual risk. For a discovery or enforcement change, plant a failing case and restore
 a passing one through `/gate-probe`. Never weaken a check to admit a missing

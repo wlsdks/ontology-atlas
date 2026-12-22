@@ -5,6 +5,7 @@ import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { isContained, makeGit, planBundle } from '../../../landing/bundle-branches.mjs';
+import { runFastChecks } from './fast-checks.mjs';
 import { createGithub, ghRun } from './github-cli.mjs';
 import { classifyHolderLiveness } from './landing-lock.mjs';
 import { appendLanding } from './landing-log.mjs';
@@ -145,6 +146,7 @@ export function defaultDeps(io = console) {
     },
     cleanupWorktree: (path) => cleanupWorktree(path, (line) => io.log(`[pr-land] ${line}`)),
     sharedTests: (input) => runSharedTests({ repo: process.cwd(), ...input, log: (line) => io.log(`[pr-land] ${line}`) }),
+    fastChecks: (input) => runFastChecks({ repo: process.cwd(), ...input }),
     recordLanding: (line) => {
       const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       appendLanding(join(resolve(common), 'atlas', 'landings.jsonl'), line);

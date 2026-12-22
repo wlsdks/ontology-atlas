@@ -107,7 +107,7 @@ export async function sendTurn(
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
   activeTurnRef.current = {
     start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, stopping: false,
-    removedConcepts: [], removalsAllowed: false, undoNoticeShown: false,
+    removedConcepts: [], removalsAllowed: false, undoNoticeShown: false, undoTurnId: null,
   };
   setActiveTurnReadOnly(readOnly);
   setActiveTurnOutlivesScreen(outlivesScreen);
@@ -130,9 +130,12 @@ export async function sendTurn(
     }
   }
   if (undoableTurns && turnTakesUndo(start)) {
-    const toldWhy = await startTurnUndo(start, () => activeTurnRef.current?.start === start, push);
-    // The reason already stands in the transcript, so the first write that asks does not say it again.
-    if (toldWhy && activeTurnRef.current?.start === start) activeTurnRef.current.undoNoticeShown = true;
+    const { toldWhy, turnId } = await startTurnUndo(start, () => activeTurnRef.current?.start === start, push);
+    if (activeTurnRef.current?.start === start) {
+      activeTurnRef.current.undoTurnId = turnId;
+      // The reason already stands in the transcript, so the first write that asks does not say it again.
+      if (toldWhy) activeTurnRef.current.undoNoticeShown = true;
+    }
   }
   const active = activeTurnRef.current;
   const capturedBaseline = active?.start === start ? active.taskBaseline : null;

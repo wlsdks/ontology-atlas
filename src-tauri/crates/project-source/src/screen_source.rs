@@ -67,28 +67,60 @@ impl ProjectSourceScope {
     }
 }
 
-/// What the ontology says of a project now: the hash a receipt is dated against and its claims.
+/// What the hash of the project's notes is, which only the whole of them can say.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DeclaredGraph {
+    Hashed(String),
+    /// The slugs of the notes that are there, or may be, and could not be read.
+    NotesUnread(Vec<String>),
+}
+
+/// What the ontology says of a project now: the graph a receipt is dated against and its claims.
 #[derive(Debug)]
 pub struct DeclaredSource {
-    pub graph_hash: String,
+    pub graph: DeclaredGraph,
+    /// The claims of the notes that were read.
     pub claims: Vec<WitnessClaim>,
 }
 
-/// Reads the project's notes and what they declare; a note that is gone or cannot be read is left
-/// out. O(the bytes of the project's notes).
+impl DeclaredSource {
+    /// Whether the concept claims `witness`, or claimed it when measured and cannot be read now.
+    fn may_claim(&self, witness: &Witness) -> bool {
+        let is_unread = match &self.graph {
+            DeclaredGraph::Hashed(_) => false,
+            DeclaredGraph::NotesUnread(slugs) => slugs.contains(&witness.node_slug),
+        };
+        is_unread
+            || self.claims.iter().any(|claim| {
+                claim.node_slug == witness.node_slug
+                    && claim.path == witness.path
+                    && claim.role == witness.role
+            })
+    }
+}
+
+/// Reads the project's notes and what they declare. A note that is gone is left out; one that
+/// cannot be read is named. O(the bytes of the project's notes).
 pub fn declared_source(
     root: &VaultRoot,
     project_slug: &str,
     scope: &ProjectSourceScope,
 ) -> DeclaredSource {
-    let documents: Vec<LoadedDocument> = scope
-        .documents
-        .iter()
-        .filter_map(|document| LoadedVault::read_named(root, &document.slug).ok()?)
-        .collect();
+    let mut documents: Vec<LoadedDocument> = Vec::with_capacity(scope.documents.len());
+    let mut unread = Vec::new();
+    for ScopeDocument { slug, .. } in &scope.documents {
+        match LoadedVault::read_named(root, slug) {
+            Ok(document) => documents.extend(document),
+            Err(_) => unread.push(slug.clone()),
+        }
+    }
     let documents: Vec<&LoadedDocument> = documents.iter().collect();
     DeclaredSource {
-        graph_hash: project_graph_hash(project_slug, &documents),
+        graph: if unread.is_empty() {
+            DeclaredGraph::Hashed(project_graph_hash(project_slug, &documents))
+        } else {
+            DeclaredGraph::NotesUnread(unread)
+        },
         claims: derive_screen_claims(project_slug, &documents, &scope.loose),
     }
 }
@@ -587,10 +619,11 @@ fn is_probed_source(probe: &SourceProbe, receipt: &SourceReceipt) -> bool {
 }
 
 /// Judges the project's bindings. `probe` is asked for the bound folder only when it can be read and
-/// a stored receipt still matches the ontology, the one case a walk of the folder can decide.
+/// a stored receipt still matches the ontology, the one case a walk of the folder can decide. While
+/// a note cannot be read, whether it matches is open, as it is while the folder cannot be read.
 fn judge<'a>(
     bindings: &'a [&ProjectSourceBinding],
-    graph_hash: &str,
+    graph: &DeclaredGraph,
     standing: impl FnOnce(&Path) -> SourceFolderStanding,
     probe: impl FnOnce(&Path) -> Option<SourceProbe>,
 ) -> Judged<'a> {
@@ -634,14 +667,18 @@ fn judge<'a>(
             Action::MeasureSource,
         );
     };
-    if receipt.graph_hash != graph_hash {
-        return Judged::outdated(receipt, Gap::OntologyChanged);
-    }
-    let currentness = match probe(Path::new(&binding.root_path)) {
-        // The folder cannot be read now: a valid receipt stays, and only its currentness is open.
-        None => Currentness::Unavailable,
-        Some(probe) if is_probed_source(&probe, receipt) => Currentness::Current,
-        Some(_) => return Judged::outdated(receipt, Gap::SourceChanged),
+    let currentness = match graph {
+        DeclaredGraph::NotesUnread(_) => Currentness::Unavailable,
+        DeclaredGraph::Hashed(hash) if *hash != receipt.graph_hash => {
+            return Judged::outdated(receipt, Gap::OntologyChanged);
+        }
+        DeclaredGraph::Hashed(_) => match probe(Path::new(&binding.root_path)) {
+            // The folder cannot be read now: a valid receipt stays, and only its currentness is
+            // open.
+            None => Currentness::Unavailable,
+            Some(probe) if is_probed_source(&probe, receipt) => Currentness::Current,
+            Some(_) => return Judged::outdated(receipt, Gap::SourceChanged),
+        },
     };
     Judged::recorded(receipt, currentness)
         .unwrap_or_else(|| Judged::outdated(receipt, Gap::ReceiptMalformed))
@@ -706,17 +743,11 @@ fn reading(
         .iter()
         .filter(|binding| binding.project_slug == project_slug)
         .collect();
-    let mut judged = judge(&held, &declared.graph_hash, standing, probe);
-    // The concept must still claim that path in that role, and be the only one the slug opens.
+    let mut judged = judge(&held, &declared.graph, standing, probe);
+    // The concept must be the only one the slug opens.
     let repair = judged
         .repair_witness()
-        .filter(|witness| {
-            declared.claims.iter().any(|claim| {
-                claim.node_slug == witness.node_slug
-                    && claim.path == witness.path
-                    && claim.role == witness.role
-            }) && scope.concepts_at(&witness.node_slug) == 1
-        })
+        .filter(|witness| declared.may_claim(witness) && scope.concepts_at(&witness.node_slug) == 1)
         .map(|witness| ProjectSourceRepair {
             node_slug: witness.node_slug.clone(),
             path: witness.path.clone(),
@@ -793,7 +824,8 @@ impl From<WitnessSummary> for ProposalSupport {
 
 /// The folder to propose for a project, from a probe of the vault itself, which climbs to the
 /// repository around it. A folder without Git is the vault, notes and no code, and is never
-/// proposed. One that holds few of the declared paths is offered with that count.
+/// proposed. One that holds few of the declared paths is offered with that count; while a note
+/// cannot be read the count is not known, and nothing is proposed.
 pub fn propose_project_source(
     declared: &DeclaredSource,
     project_slug: &str,
@@ -806,9 +838,12 @@ pub fn propose_project_source(
     if vault_probe.kind != SourceKind::Git || is_filesystem_root {
         return None;
     }
+    let DeclaredGraph::Hashed(graph_hash) = &declared.graph else {
+        return None;
+    };
     let receipt = mint_source_receipt(&MintInput {
         project_slug,
-        graph_hash: &declared.graph_hash,
+        graph_hash,
         probe: vault_probe,
         claims: &declared.claims,
         measured_at: "",
@@ -871,9 +906,9 @@ impl ProjectSourceMeasurement {
 }
 
 /// Measures `chosen`, or the one folder the project is bound to, and replaces the project's binding
-/// with it. Nothing is written unless the folder was measured and every binding in the file can be
-/// trusted; the other projects' bindings are kept as they were found. `standing` is asked only about
-/// the recorded folder, when it could not be measured.
+/// with it. Nothing is written unless the folder was measured, every note of the project was read
+/// and every binding in the file can be trusted; the other projects' bindings are kept as they were
+/// found. `standing` is asked only about the recorded folder, when it could not be measured.
 pub fn measure_project_source(
     root: &VaultRoot,
     project_slug: &str,
@@ -930,6 +965,9 @@ pub fn measure_project_source(
         }
         ProjectSourceReadStatus::Ok | ProjectSourceReadStatus::Missing => {}
     }
+    let DeclaredGraph::Hashed(graph_hash) = &declared.graph else {
+        return failed(ProjectSourceFailure::MeasurementFailed);
+    };
     let binding = NewBinding {
         project_slug: project_slug.to_string(),
         source_id: probe.source_id.clone(),
@@ -938,7 +976,7 @@ pub fn measure_project_source(
         bound_at: measured_at.to_string(),
         receipt: mint_source_receipt(&MintInput {
             project_slug,
-            graph_hash: &declared.graph_hash,
+            graph_hash,
             probe: &probe,
             claims: &declared.claims,
             measured_at,

@@ -244,3 +244,223 @@ describe('kept agent panels', () => {
     expect(keptAwayRuntimeId()).toBe('codex');
   });
 });
+
+describe('a typed request', () => {
+  const held = { text: 'Tidy', lead: 'Tidy', seatedDetail: null, runtimeId: 'claude', vaultRoot: '/a' };
+  const seated = (key: string, runtimeId = 'claude') => keptPanels.seat(key, props('/a', { runtimeId }));
+  const handed = (key: string) => keptPanels.read().find((panel) => panel.key === key)?.handed ?? [];
+
+  it('goes to the next tool of its dock, and to no other dock', () => {
+    seated('project:/a:claude');
+    keptPanels.typedReporter('project:/a:claude')(held);
+    keptPanels.leave('project:/a:claude');
+    seated('map:/a:codex', 'codex');
+    seated('project:/a:codex', 'codex');
+    keptPanels.dropLeft();
+    expect(handed('map:/a:codex')).toEqual([]);
+    expect(handed('project:/a:codex')).toMatchObject([{ held }]);
+    expect(keptPanels.handedTaker('project:/a:codex')()).toEqual([held]);
+    expect(keptPanels.handedTaker('project:/a:codex')()).toEqual([]);
+  });
+
+  it('is said once to be unsent when its panel goes with the dock, and waits there for the next one', () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    seated('map:/a:claude');
+    keptPanels.typedReporter('map:/a:claude')(held);
+    keptPanels.leave('map:/a:claude');
+    keptPanels.dropLeft();
+    expect(keys()).toEqual([]);
+    expect(say.mock.calls).toEqual([['Tidy', 'alone']]);
+    seated('map:/a:claude');
+    keptPanels.leave('map:/a:claude');
+    keptPanels.dropLeft();
+    seated('map:/a:codex', 'codex');
+    expect(keptPanels.handedTaker('map:/a:codex')()).toEqual([held]);
+    expect(say).toHaveBeenCalledOnce();
+    keptPanels.sayThrough(null);
+  });
+
+  it('is nothing to give back once it was sent', () => {
+    seated('map:/a:claude');
+    keptPanels.typedReporter('map:/a:claude')(held);
+    keptPanels.typedSettledReporter('map:/a:claude')();
+    keptPanels.typedReporter('map:/a:claude')(null);
+    keptPanels.leave('map:/a:claude');
+    keptPanels.dropLeft();
+    expect(keptPanels.waitingRequests('map:/a:claude', null)).toEqual([]);
+  });
+});
+
+describe('a request the person stopped', () => {
+  const stopped = (nonce: number) => {
+    const onOpeningRequestUnsent = vi.fn();
+    const screen = props('/a', { openingRequest: { text: 'find', nonce }, onOpeningRequestUnsent });
+    keptPanels.seat('project:/a:claude', screen);
+    keptPanels.stopReporter('project:/a:claude')(nonce);
+    return { screen, onOpeningRequestUnsent };
+  };
+  const shown = (key: string) => keptPanels.read().find((panel) => panel.key === key)?.props.openingRequest ?? null;
+
+  it('stays for Connect again in its own panel, and goes from there to no other', () => {
+    const { screen, onOpeningRequestUnsent } = stopped(90);
+    keptPanels.update('project:/a:claude', screen);
+    expect(shown('project:/a:claude')).not.toBeNull();
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('project:/a:codex', { ...screen, runtimeId: 'codex' });
+    expect(shown('project:/a:codex')).toBeNull();
+    expect(onOpeningRequestUnsent.mock.calls).toEqual([[90]]);
+  });
+
+  it('is not sent by a panel that opens after its own is gone', () => {
+    const { screen } = stopped(91);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.dropLeft();
+    keptPanels.seat('project:/a:claude', screen);
+    expect(shown('project:/a:claude')).toBeNull();
+  });
+
+  it('may go to another tool once the person connected again, or after a start that failed on screen', () => {
+    const { screen } = stopped(92);
+    keptPanels.stuckReporter('project:/a:claude')(null);
+    keptPanels.stuckReporter('project:/a:claude')(92);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('project:/a:codex', { ...screen, runtimeId: 'codex' });
+    expect(shown('project:/a:codex')?.nonce).toBe(92);
+  });
+});
+
+describe('a door behind a turn, for a screen that comes back without it', () => {
+  const door = (nonce: number, text = 'find') => ({ text, nonce, shown: `Door ${text}` });
+  const host = () => ({ withdraw: vi.fn(), started: vi.fn(), taken: vi.fn(), unsent: vi.fn() });
+  const comeBack = (nonce: number) => {
+    keptPanels.seat('project:/a:claude', props('/a', { openingRequest: door(nonce) }));
+    keptPanels.busyReporter('project:/a:claude')(true);
+    keptPanels.followLeft('project:/a:claude', nonce, host());
+    keptPanels.leave('project:/a:claude');
+    keptPanels.dropLeft();
+    keptPanels.seat('project:/a:claude', props('/a'));
+    keptPanels.update('project:/a:claude', props('/a'));
+  };
+  const carried = () => keptPanels.read()[0]?.props.openingRequest?.nonce;
+
+  it('stays with the conversation until it is sent, through a second time away', () => {
+    comeBack(80);
+    expect(carried()).toBe(80);
+    expect(keptPanels.waitingRequests('project:/a:claude', null)).toMatchObject([{ kind: 'door', nonce: 80, named: 'Door find' }]);
+    expect(keptPanels.followLeft('project:/a:claude', 80, host())).toBe(true);
+    keptPanels.sentReporter('project:/a:claude')(80);
+    keptPanels.update('project:/a:claude', props('/a'));
+    expect(carried()).toBeUndefined();
+  });
+
+  it('goes with the person to the next tool of its dock, and is named when they leave that one', () => {
+    comeBack(83);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('project:/a:codex', props('/a', { runtimeId: 'codex' }));
+    keptPanels.dropLeft();
+    keptPanels.update('project:/a:codex', props('/a', { runtimeId: 'codex' }));
+    const holders = keptPanels.read().filter((panel) => panel.props.openingRequest?.nonce === 83);
+    expect(holders.map(({ key }) => key)).toEqual(['project:/a:codex']);
+    expect(keptPanels.waitingRequests('project:/a:codex', null)).toMatchObject([{ nonce: 83, named: 'Door find' }]);
+  });
+
+  it('is said once to be unsent when another dock takes the place of its conversation', () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    comeBack(84);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('map:/a:claude', props('/a'));
+    keptPanels.dropLeft();
+    expect(say.mock.calls).toEqual([['Door find', 'beside']]);
+    expect(keptPanels.read().map(({ key }) => key)).toEqual(['map:/a:claude']);
+    expect(carried()).toBeUndefined();
+    keptPanels.seat('project:/a:claude', props('/a', { openingRequest: door(84) }));
+    expect(keptPanels.read().every((panel) => !panel.props.openingRequest)).toBe(true);
+    keptPanels.sayThrough(null);
+  });
+
+  it('gives way to the next request pressed there, and is said to be unsent', () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    comeBack(81);
+    keptPanels.update('project:/a:claude', props('/a', { openingRequest: door(82, 'write') }));
+    expect(carried()).toBe(82);
+    expect(say.mock.calls).toEqual([['Door find', 'replaced']]);
+    keptPanels.sayThrough(null);
+  });
+});
+
+describe('a request behind a turn that goes on without its screen', () => {
+  const request = { text: 'find', nonce: 70 };
+  const leftBehindATurn = (nonce: number) => {
+    const host = { withdraw: vi.fn(), started: vi.fn(), taken: vi.fn(), unsent: vi.fn() };
+    keptPanels.seat('project:/a:claude', props('/a', { openingRequest: { ...request, nonce } }));
+    keptPanels.busyReporter('project:/a:claude')(true);
+    expect(keptPanels.followLeft('project:/a:claude', nonce, host)).toBe(true);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.dropLeft();
+    keptPanels.busyReporter('project:/a:claude')(false);
+    return host;
+  };
+
+  it('tells its host when the agent goes before taking it', () => {
+    const host = leftBehindATurn(70);
+    keptPanels.stuckReporter('project:/a:claude')(70);
+    expect(host.unsent).toHaveBeenCalledOnce();
+  });
+
+  it('tells its host once it is sent', () => {
+    const host = leftBehindATurn(71);
+    keptPanels.sentReporter('project:/a:claude')(71);
+    keptPanels.stuckReporter('project:/a:claude')(71);
+    expect(host.started).toHaveBeenCalledOnce();
+    expect(host.unsent).not.toHaveBeenCalled();
+  });
+
+  it('tells its host when another dock of the folder ends the turn', () => {
+    const host = leftBehindATurn(72);
+    keptPanels.seat('map:/a:claude', props('/a'));
+    expect(host.unsent).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a panel that threw', () => {
+  const heard = () => {
+    const host = { onOpeningRequestUnsent: vi.fn(), onTurnEnded: vi.fn(), onOpeningRequestSent: vi.fn() };
+    keptPanels.seat('map:a', props('/a', { ...host, openingRequest: { text: 'find', nonce: 7 } }));
+    return host;
+  };
+
+  it('reports a request still waiting as unsent', () => {
+    const host = heard();
+    keptPanels.crashed('map:a');
+    expect(host.onOpeningRequestUnsent.mock.calls).toEqual([[7, true]]);
+    expect(host.onTurnEnded).not.toHaveBeenCalled();
+  });
+
+  it('ends a busy or held panel as a failed turn, not as an unsent request', () => {
+    const busy = heard();
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.crashed('map:a');
+    keptPanels.reset();
+    const held = heard();
+    keptPanels.hold('map:a', keptPanels.read()[0]!.props, () => {});
+    keptPanels.crashed('map:a');
+    for (const host of [busy, held]) {
+      expect(host.onOpeningRequestUnsent).not.toHaveBeenCalled();
+      expect(host.onTurnEnded).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('tells nobody anything once the request was sent and its turn ended', () => {
+    const host = heard();
+    keptPanels.sentReporter('map:a')(7);
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.busyReporter('map:a')(false);
+    keptPanels.crashed('map:a');
+    expect(host.onOpeningRequestSent.mock.calls).toEqual([[7]]);
+    expect(host.onOpeningRequestUnsent).not.toHaveBeenCalled();
+    expect(host.onTurnEnded).not.toHaveBeenCalled();
+  });
+});

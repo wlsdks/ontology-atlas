@@ -1,0 +1,210 @@
+{
+  "causes": {
+    "stale-held-value": {
+      "cause": "The author read or received a value, waited or let the person type, and then wrote or acted on it as if nobody else could have changed it meanwhile.",
+      "ask": "Between reading this and using it, who else can change it, and do I compare with the text or state it was made from?",
+      "includes": "Check-then-act races, late answers that overwrite newer ones, cancel checks missing after an await, drafts compared with the latest value instead of the value they started from, drafts treated as untouched because they equal the start again.",
+      "not": "Nearest is state-outlives-owner. Here the owner is still there and the value went out of date; there the screen, folder, turn or item that owned the state went away or was replaced."
+    },
+    "state-outlives-owner": {
+      "cause": "The author wrote how state begins but not what happens to it when its owner leaves, is replaced, pauses or comes back.",
+      "ask": "For each piece of state, what clears, saves or hands it over on leave, switch, block, cancel and return?",
+      "includes": "Notices that follow into another folder, drafts lost or written to the wrong item on leaving, flags left set after a mode ends, turns or requests orphaned by an unmount, one-time notes taken too early or never dropped.",
+      "not": "Nearest is stale-held-value: use that when another writer changed the value while the owner stayed in place. For leftovers on disk or processes after a cut-short operation, use half-done-steps."
+    },
+    "failure-read-as-answer": {
+      "cause": "The author handled only success, so an error, refusal, timeout or unknown became empty, clean, permitted or the wrong kind of error.",
+      "ask": "Make each call fail once and assert that the result differs from empty and from success.",
+      "includes": "Swallowed errors, ignored return values, guards that open when a read fails, error codes with no mapping that fall back to a false reason, failures never retried.",
+      "not": "Nearest is claim-not-backed: use that when nothing failed but the sentence is untrue. If the call succeeded but the outside tool behaves differently than believed, use outside-tool-assumed."
+    },
+    "claim-not-backed": {
+      "cause": "The author wrote a message, hint, card, document or comment from intention or memory and did not trace it to the condition that makes it true.",
+      "ask": "For each sentence, which line of code guarantees it, in every state where it is shown?",
+      "includes": "Hints for keys that do nothing, verdicts without the needed evidence, cards that differ from what the handler writes, stale or false documentation, comments, instructions and decision records.",
+      "not": "Nearest is unread-as-newcomer: there the text is true but unclear, repeated or badly placed. If a number is wrong because the wrong thing was measured, use wrong-yardstick."
+    },
+    "rule-kept-twice": {
+      "cause": "The author wrote a second copy of a decision, constant or count instead of calling the existing one, and the copies gave different answers.",
+      "ask": "Does another place already answer this question, and can both call one function or be held equal by a test?",
+      "includes": "App and server hashing differently, page and Rust judging the same thing, a painter with a private copy of a tested rule, two figures on one card from different row sets.",
+      "not": "Nearest is sibling-missed: there a place never received a change or treatment. Here both places actively compute the same answer and differ."
+    },
+    "sibling-missed": {
+      "cause": "The author added or changed behaviour at the place in front of them and did not search for the other callers, doors, adapters, scripts, lists or strings that need the same change.",
+      "ask": "Search for every user of the thing changed and list each as done or not needed.",
+      "includes": "Another entry to the same action left unguarded, one vendor adapter updated and not the rest, renamed screens still named the old way, scripts and selectors that still expect the old shape, new modules missing from a package or load list.",
+      "not": "Nearest is rule-kept-twice (two live copies that disagree). If an automatic repository rule would have named the missed place before hand-back, use repo-gate-skipped."
+    },
+    "platform-assumed": {
+      "cause": "The author relied on behaviour of one operating system, file system, browser, runtime or system language.",
+      "ask": "What do Windows, Linux, macOS, Safari and another system language do with this call, and which run proves it?",
+      "includes": "Path prefixes and letter forms, folder handles, cloud placeholders, directory order, codecs, focus on press, sorting by system language, code unused on one platform.",
+      "not": "Nearest is outside-tool-assumed: use that when the outside behaviour is the same on every machine and was misunderstood. Here it differs between machines."
+    },
+    "case-not-listed": {
+      "cause": "The author wrote for the usual shape and did not list the other values the type, format or data allows.",
+      "ask": "What happens with none, one, two the same, empty, odd characters, a link, a very long value and a not-yet-started state?",
+      "includes": "Duplicate questions, empty lists, line breaks in names, non-finite or tiny numbers, special keys, repositories without a commit, unusual but valid Git states, linked folders.",
+      "not": "Nearest is wrong-yardstick: there even ordinary input is judged by the wrong thing. If the case exists only on another platform use platform-assumed; if it is a way round a protection use protection-bypassed."
+    },
+    "wrong-yardstick": {
+      "cause": "The author used something easy to read (a time, a name, an order, a nearby date, a raw text match, a different unit) as if it were the fact in question.",
+      "ask": "What exactly does this value measure, and when can it differ from what I claim it means?",
+      "includes": "Start time used as identity, a shared name used as a relation, the week's start used for its end, last write used for running, text pattern counts used for drawn items, cost counted in a form that is not sent.",
+      "not": "Nearest is case-not-listed: there the measure is right but one input was forgotten. If two places measure the same fact differently, use rule-kept-twice."
+    },
+    "one-picture-judged": {
+      "cause": "The author looked at one window, text size, zoom and resting picture and assumed the rest would hold.",
+      "ask": "Capture the smallest window, larger text, longest name and open panel, and sample the frames between start and end for overlap, cut-off and jumps.",
+      "includes": "Fixed pixel widths, controls or names under a panel, overlapping labels, stages that scroll at the smallest window, jumps, blinks and crossings during motion.",
+      "not": "Nearest is unread-as-newcomer: there everything is visible and steady but says too much, too little or in the wrong order. Lost keyboard focus belongs to focus-not-followed."
+    },
+    "unread-as-newcomer": {
+      "cause": "The author placed correct information without reading the whole screen from the top as someone who does not know the code.",
+      "ask": "Does each line tell this reader something new, in the order they need it, in words they know?",
+      "includes": "The same fact repeated on every row, an explanation below the thing it explains, vague labels, rows that say nothing, help longer than the form, the key item hidden behind more.",
+      "not": "Nearest is claim-not-backed (the text is untrue). If the trouble is overlap, cut-off or motion, use one-picture-judged; if a written vocabulary or spacing rule forbids the word, use repo-gate-skipped."
+    },
+    "focus-not-followed": {
+      "cause": "The author assumed a mouse and eyes, and did not ask where focus, caret or selection stands after an element is replaced, opened or updated.",
+      "ask": "Do the whole task by keyboard and assert the focused element and selection after each step.",
+      "includes": "Focus falling to the page body, lost select-all or caret position, missing or misplaced focus marks, focus not restored after a dialog, too many or missing screen reader announcements.",
+      "not": "Nearest is state-outlives-owner: use that when text or data is lost or left over. Here only focus, caret, selection or what is announced is wrong."
+    },
+    "protection-bypassed": {
+      "cause": "The author guarded the expected path and trusted a name, file, variable or permission that someone else can set, or gave more access than needed.",
+      "ask": "Who can write each thing this check trusts, and which other route reaches the same action or secret?",
+      "includes": "Incomplete lists of secret files, trusted files that a sandboxed command can write, folders reachable under another name, writes that skip the permission card, over-wide capabilities, credentials stored in shared files.",
+      "not": "Nearest is case-not-listed: use that when the missed input causes only a wrong result, not access, exposure or an unapproved action. A guard that opens because a read failed is failure-read-as-answer."
+    },
+    "half-done-steps": {
+      "cause": "The author wrote a sequence of writes, moves or clean-ups with no plan for a stop between two of them.",
+      "ask": "Stop the operation after each step, start again, and assert that nothing is lost, stuck or left behind.",
+      "includes": "Removing the only copy before the new one is confirmed, records written only at the end, temporary files and processes left behind, one refused step undoing or blocking the others.",
+      "not": "Nearest is failure-read-as-answer: there one call's failure is hidden or mislabelled. Here the order of steps or the missing recovery is wrong even if the failure is known."
+    },
+    "work-not-bounded": {
+      "cause": "The author did not count how often the work runs or how it grows with folder size, keystrokes, renders or jobs.",
+      "ask": "How many reads, renders or runs does this cause for the largest folder, and what stops it?",
+      "includes": "Reading whole bodies for a stamp, drawing every row, climbing the graph once per node, asking for data no screen shows, repeating the same test or a rerun that cannot pass, holding a lock during long reads.",
+      "not": "Nearest is stale-held-value: use that when the result is wrong because of timing. Here the result is right but costs too much time, memory or queue."
+    },
+    "repo-gate-skipped": {
+      "cause": "The author ran only the checks of their own slice and did not know or run the repository-wide rule that covers the change.",
+      "ask": "The full contract, lint, vocabulary and registration set over the changed files before handing back.",
+      "includes": "Lint failures, forbidden words or spacing in a locale, comments in the wrong language, unregistered files or paths, dead exports, stale load lists, source shapes that a contract reads.",
+      "not": "Nearest is sibling-missed: use that when no existing check names the omission. Code that fails lint only because it is unused on one platform is platform-assumed."
+    },
+    "guard-without-failing-test": {
+      "cause": "The author added a rule or guard and saw green tests, but never checked that a test turns red without it.",
+      "ask": "Delete or invert each new condition and label mapping and require at least one failing test.",
+      "includes": "Untested guards, resets and label wiring, tests that check nothing, tests replaced by a stand-in that no longer reaches the real thing, removed assertions.",
+      "not": "Nearest is rule-kept-twice: use that when the test is green because it checks another copy of the rule. If the behaviour itself is wrong today, file it by that cause, not here."
+    },
+    "outside-tool-assumed": {
+      "cause": "The author relied on a belief about Git, GitHub, a test harness, a renderer, a web policy, a vendor or a licence without checking its documentation or a real answer.",
+      "ask": "Where is the recorded real output or the written rule that shows it behaves this way?",
+      "includes": "Delayed job lists, expiring artifacts, runner speed, output format, HTML escaping, refused requests under the content policy, licence duties, token permissions.",
+      "not": "Nearest is platform-assumed: use that when the behaviour differs by operating system, browser or file system. If the tool reported a failure and it was ignored, use failure-read-as-answer."
+    },
+    "no-author-mistake": {
+      "cause": "No assumption of an author was wrong: something outside moved, or the change was a planned next step or a refresh of generated content.",
+      "includes": "Dependency floors raised for new advisories, pins that follow a refreshed registry, regenerated files after an intended change, expectations dropped once a platform was compared.",
+      "not": "Nearest is sibling-missed: use that when the author's own earlier change should have included this update."
+    },
+    "other": {
+      "cause": "The text does not show a cause, or the cause fits no class above.",
+      "includes": "Pure housekeeping requests, requests for more evidence, ordering of rows in a document, notes to add to a record.",
+      "not": "Use only after every class above was tried. If a wrong assumption can be named in one sentence, file it by that assumption."
+    }
+  },
+  "moments": {
+    "every-time": {
+      "when": "The ordinary path on the author's own machine shows it at the first use or reading, with no special content, timing or size.",
+      "not": "Nearest is unusual-content: if an ordinary folder does not show it, use that. If an automatic check reports it before a person could, use repo-check."
+    },
+    "while-running": {
+      "when": "A save, read, build, agent turn or page load has not finished, and an action or late answer arrives in between.",
+      "not": "Nearest is changed-underneath: use that when another writer changed the content a person holds open. Here the unfinished operation itself is what matters."
+    },
+    "changed-underneath": {
+      "when": "An agent, another program or a refresh changes a file or value while a person has it open or holds an older copy.",
+      "not": "Nearest is while-running: use that when no other writer is involved. If it shows only as the person leaves the screen without such a change, use leave-or-return."
+    },
+    "leave-or-return": {
+      "when": "The person goes to another screen, folder or item, closes a panel, or returns to where they were, within one session.",
+      "not": "Nearest is later-run: use that when the app was restarted, time passed or the same action was repeated."
+    },
+    "later-run": {
+      "when": "The same action is done again, the app is relaunched, or hours or days pass, and what the earlier run left matters.",
+      "not": "Nearest is leave-or-return (moving between screens in one session). If the earlier run was cut short or refused, use after-failure."
+    },
+    "after-failure": {
+      "when": "A read, write, network call or process is refused, times out or dies, and the app must say so or recover.",
+      "not": "Nearest is while-running: there everything succeeds but in an awkward order. If the failure happens only on another platform, use other-setup."
+    },
+    "other-setup": {
+      "when": "The app or tool runs on another operating system, file system, browser, installed build or interface language than the author's.",
+      "not": "Nearest is unusual-content: use that when the same machine shows it with a different folder. A platform compile or lint failure first seen in CI also belongs here."
+    },
+    "tight-room": {
+      "when": "The space is smaller, larger or shared differently than in the author's picture, or the map rests at another zoom, and the still picture is wrong.",
+      "not": "Nearest is mid-motion: use that when the resting picture is right and only frames in between are wrong. If only one language's text does not fit, use other-setup."
+    },
+    "mid-motion": {
+      "when": "An animation, transition or redraw is under way, and a jump, blink, overlap or needless repaint shows in the frames between start and end.",
+      "not": "Nearest is tight-room: use that when the wrong picture stays after the motion ends."
+    },
+    "unusual-content": {
+      "when": "Valid content the author did not try is opened: duplicates, empty lists, odd names, links, no commit yet, missing fields.",
+      "not": "Nearest is large-amount: use that when only the number or length matters. If someone would craft the content to get round a protection, use protection-tested."
+    },
+    "large-amount": {
+      "when": "The number of files, rows, edges, bytes or keystrokes grows until it is slow, heavy, cut off or past a limit.",
+      "not": "Nearest is unusual-content: use that when one small item of an odd shape is enough to show it."
+    },
+    "keyboard-or-reader": {
+      "when": "The person moves, types or listens without the mouse, and focus, caret, visible focus mark, name or announcement is wrong.",
+      "not": "Nearest is changed-underneath: use that when focus or caret goes wrong only because the content was changed by someone else."
+    },
+    "repo-check": {
+      "when": "Lint, types, a contract, a vocabulary rule or a registration check turns red on the change or on main, before a person meets a fault.",
+      "not": "Nearest is landing-or-release: use that when the merge, build, packaging or publishing machinery itself misbehaves. A lint failure seen only on another platform is other-setup."
+    },
+    "landing-or-release": {
+      "when": "The merge queue, CI runner, release job, promotion or hosted check runs, and stops, waits, passes wrongly or leaves something out.",
+      "not": "Nearest is repo-check: there the machinery is right and the change breaks a rule. If the published app then fails for a person, use the moment they meet it."
+    },
+    "protection-tested": {
+      "when": "An agent, script, crafted file or unexpected route tries to read, write or run what should be refused, hidden or asked about, or a secret meets a place where it would be shown.",
+      "not": "Nearest is unusual-content: use that when the result is only wrong or ugly and nothing protected is reached."
+    },
+    "next-code-change": {
+      "when": "Today's behaviour is right, but a later edit can break or bypass the rule and no test or check will notice. It is found only by removing the rule or in review.",
+      "not": "Nearest is repo-check: there an existing check turns red. If the behaviour is already wrong for a person, use the moment they meet it."
+    }
+  },
+  "harms": {
+    "lost-or-wrong-data": "the person's data is lost, overwritten or wrong",
+    "exposed-or-unsafe": "a secret, a permission or an unsafe write",
+    "blocked": "the person cannot do or finish it",
+    "misled": "the person is told something untrue",
+    "slowed": "it takes longer than it should",
+    "looks-or-reads-badly": "it looks or reads badly",
+    "team-only": "only the people or agents building it notice"
+  },
+  "serious": [
+    "lost-or-wrong-data",
+    "exposed-or-unsafe",
+    "blocked"
+  ],
+  "areas": [
+    "app-ui",
+    "app-core-rust",
+    "website-docs",
+    "tests",
+    "ci-release-scripts",
+    "agent-harness"
+  ]
+}

@@ -96,7 +96,8 @@ export function AgentTranscript({
       {turns.map((turn, turnIndex) => {
         const lastAssistant = turn.events.reduce((found, event, index) => (event.kind === 'assistant' ? index : found), -1);
         const askedEvent = turn.events.find((event) => event.kind === 'user');
-        const asked = askedEvent?.kind === 'user' ? askedEvent.text : null;
+        // Asked again as a message, a build would run as an ordinary turn; its own button starts one.
+        const asked = askedEvent?.kind === 'user' && !turn.construction ? askedEvent.text : null;
         const conclusion = lastAssistant >= 0 ? turn.events[lastAssistant] : null;
         const unread = conclusion?.kind === 'assistant' && conclusion.grounding === 'unread';
         // An answer that read nothing offers to ask again in the next-step slot; its notice folds into that title.

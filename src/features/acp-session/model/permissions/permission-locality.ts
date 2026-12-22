@@ -1,4 +1,4 @@
-import { projectRootForVault } from '../runtime-wiring/vault-mcp-server';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 /** Every access still stops for an answer; this only says which situation it is, so the warning is not noise. */
 /**
@@ -27,7 +27,7 @@ export function permissionLocality(
   if (/(?:^|[/\\])\.\.(?:[/\\]|$)/.test(target)) return 'elsewhere';
   // The opened folder counts as inside first: without a `<project>/atlas` layout there is no project root.
   if (within(vaultPath, target)) return 'inside-folder';
-  const projectRoot = projectRootForVault(vaultPath);
+  const projectRoot = openedProjectOf(vaultPath);
   return projectRoot && within(projectRoot, target) ? 'inside-project' : 'elsewhere';
 }
 

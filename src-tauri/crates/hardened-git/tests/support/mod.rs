@@ -24,12 +24,9 @@ impl TempDir {
         }
     }
 
-    #[cfg_attr(
-        not(unix),
-        allow(
-            dead_code,
-            reason = "only the Unix-only executing-config tests ask for the folder itself"
-        )
+    #[allow(
+        dead_code,
+        reason = "only the Unix-only executing-config tests ask for the folder itself"
     )]
     pub fn path(&self) -> &Path {
         &self.path
@@ -123,9 +120,9 @@ pub fn plain_git(cwd: &Path, args: &[&str]) -> String {
 }
 
 /// An unhardened `git` whose failure is not an error (a weapon fired, or refused).
-#[cfg_attr(
-    not(unix),
-    allow(dead_code, reason = "some test files plant programs on Unix only")
+#[allow(
+    dead_code,
+    reason = "some test files plant no program, and others do on Unix only"
 )]
 pub fn plain_git_lenient(cwd: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
@@ -154,9 +151,9 @@ pub fn new_repository(base: &TempDir, name: &str) -> PathBuf {
     repo
 }
 
-#[cfg_attr(
-    not(unix),
-    allow(dead_code, reason = "some test files plant programs on Unix only")
+#[allow(
+    dead_code,
+    reason = "some test files plant no program, and others do on Unix only"
 )]
 pub fn commit_note(repo: &Path) {
     std::fs::write(repo.join("note.md"), "# one\n").expect("write note");

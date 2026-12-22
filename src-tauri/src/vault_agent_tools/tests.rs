@@ -279,7 +279,8 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
     let echoed: Value = serde_json::from_str(&reply.text).unwrap();
     assert_eq!(echoed["name"], "list_concepts");
     assert_eq!(echoed["arguments"]["limit"], 3);
-    assert_eq!(echoed["vault"], vault.to_string_lossy().as_ref());
+    let spelled = confined_files::real_path(&vault).unwrap();
+    assert_eq!(echoed["vault"], spelled.to_string_lossy().as_ref());
     assert_eq!(echoed["profile"], "construction");
     assert_eq!(
         echoed["home"], false,
@@ -555,8 +556,92 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
         "an ungranted project is not handed over"
     );
     crate::vault::grants::grant_source_root(&project);
-    assert_eq!(root_seen("c2"), json!(project.to_string_lossy()));
+    let spelled = confined_files::real_path(&project).unwrap();
+    assert_eq!(root_seen("c2"), json!(spelled.to_string_lossy()));
     conversations.close_window(None);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_opened_project_is_spelled_as_the_page_spells_it_and_never_by_text_alone() {
+    let base = temp_dir("spelled-project");
+    let project = base.join("code/shop");
+    std::fs::create_dir_all(project.join("atlas")).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&project));
+    let linked = base.join("linked");
+    std::os::unix::fs::symlink(base.join("code"), &linked).unwrap();
+    let home = base.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::os::unix::fs::symlink(project.join("atlas"), home.join("atlas")).unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    for (label, map, named) in [
+        ("as it is", project.join("atlas"), project.clone()),
+        (
+            "through a link",
+            linked.join("shop/atlas"),
+            linked.join("shop"),
+        ),
+        (
+            "from a link to the map alone",
+            home.join("atlas"),
+            project.clone(),
+        ),
+    ] {
+        assert_eq!(opened_project(&text(&map)), Some(text(&named)), "{label}");
+    }
+    // The page's rules compare text, so a connection of that project names it the same way.
+    bind_projects(&project.join("atlas"), &[&text(&project)]);
+    assert_eq!(
+        folder_to_connect(&text(&linked.join("shop/atlas")), Some("projects/0")),
+        Some(text(&linked.join("shop")))
+    );
+}
+
+/// Names the home folder the test below starts this binary again with, as `fake_program` does.
+const PLANTED_HOME: &str = "ATLAS_PLANTED_HOME";
+
+#[test]
+fn reports_the_opened_projects_of_a_planted_home() {
+    let Some(home) = std::env::var_os(PLANTED_HOME).map(PathBuf::from) else {
+        return;
+    };
+    let container = home.join("Ontology Atlas");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&container));
+    for (label, vault) in [("directly", "atlas"), ("in a folder", "shop/atlas")] {
+        println!("\nmade {label}: {:?}", project_root(&container.join(vault)));
+    }
+}
+
+/// The app grants `~/Ontology Atlas` to itself at every launch, and it holds other maps.
+#[test]
+fn the_folder_the_app_makes_maps_in_is_nobodys_opened_project() {
+    let home = temp_dir("planted-home");
+    let container = home.join("Ontology Atlas");
+    std::fs::create_dir_all(container.join("atlas")).unwrap();
+    std::fs::create_dir_all(container.join("shop/atlas")).unwrap();
+    let reported = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "vault_agent_tools::tests::reports_the_opened_projects_of_a_planted_home",
+            "--exact",
+            "--nocapture",
+        ])
+        .env(PLANTED_HOME, &*home)
+        .env("HOME", &*home)
+        .env("USERPROFILE", &*home)
+        .output()
+        .unwrap();
+    let reported = String::from_utf8(reported.stdout).unwrap();
+    let answer = |label: &str| {
+        reported
+            .lines()
+            .find_map(|line| line.strip_prefix(&format!("made {label}: ")))
+            .unwrap_or_else(|| panic!("no answer: {reported}"))
+    };
+    assert_eq!(
+        answer("in a folder"),
+        format!("{:?}", Some(container.join("shop")))
+    );
+    assert_eq!(answer("directly"), "None");
 }
 
 /// A secret-named or dot folder under the grant would make its files read as plain code.
@@ -720,6 +805,366 @@ fn a_handler_that_stopped_unexpectedly_on_apply_is_unconfirmed_and_a_refusal_is_
     let refused = apply("h3").unwrap();
     assert!(refused.is_error);
     assert_eq!(refused.text, "Error: read it first.");
+}
+
+#[test]
+fn a_held_write_the_server_answered_without_writing_is_not_applied() {
+    let long_title = "x".repeat(REPLY_CHAR_CAP);
+    let nothing = [
+        json!({"ok": true, "changed": false, "confirmed": false}).to_string(),
+        json!({"ok": true, "slug": "elements/a", "changed": false}).to_string(),
+        json!({"concepts": [{"slug": "elements/a", "ok": false, "error": long_title}]}).to_string(),
+        json!({"relations": [{"ok": true, "alreadyExists": true, "changed": false}, {"ok": false}]})
+            .to_string(),
+        json!({"concepts": []}).to_string(),
+    ];
+    let written = [
+        json!({"ok": true, "changed": true, "confirmed": true}).to_string(),
+        json!({"concepts": [{"ok": false}, {"ok": true, "changed": true}]}).to_string(),
+        json!({"ok": true, "patches": [{"ok": true, "changed": true}]}).to_string(),
+        "Bound it.".to_string(),
+    ];
+    let vault = temp_dir("nothing-written");
+    let replies: Vec<Value> = nothing
+        .iter()
+        .chain(&written)
+        .map(|text| json!({"text": text}))
+        .collect();
+    std::fs::write(
+        vault.join(SCRIPTED_REPLIES),
+        Value::Array(replies).to_string(),
+    )
+    .unwrap();
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    let apply = || {
+        conversations.hold("main", "c1", &vault, "h", "patch_concept", "{}".into());
+        conversations.apply_held(fake_program, "main", "c1", &vault_path, "h")
+    };
+    for text in &nothing {
+        let refused = apply().map(|reply| reply.text);
+        assert_eq!(
+            refused,
+            Err("tools-wrote-nothing: patch_concept".to_string()),
+            "{text:.80}"
+        );
+    }
+    for text in &written {
+        assert!(apply().is_ok(), "{text}");
+    }
+    conversations.close("main", "c1");
+}
+
+fn git_repository(folder: &Path) {
+    let made = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(folder)
+        .status()
+        .unwrap();
+    assert!(made.success(), "git init");
+}
+
+/// The repository root the child is told, if any; without one it asks Git from the vault.
+fn told_repository(vault: &Path) -> Option<PathBuf> {
+    child_environment(vault)
+        .into_iter()
+        .find(|(name, _)| name == "OATLAS_REPO_ROOT")
+        .map(|(_, value)| PathBuf::from(value))
+}
+
+/// Git answers with a home folder kept in Git from any folder below it. The app takes no such
+/// folder for a repository (`git::find_repo_root`), so it is not the server's to read either. A
+/// bundle stands in for home here: the app refuses both alike.
+#[test]
+fn a_repository_the_app_refuses_is_not_the_childs_to_read() {
+    let base = temp_dir("refused-repository");
+    let refused = base.join("Home.app");
+    let vault = refused.join("notes");
+    std::fs::create_dir_all(&vault).unwrap();
+    git_repository(&refused);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    assert_eq!(
+        told_repository(&vault),
+        Some(confined_files::real_path(&vault).unwrap())
+    );
+    let told = child_environment(&vault);
+    let folder = |wanted: &str| told.iter().find(|(name, _)| name == wanted).unwrap();
+    assert_eq!(
+        folder("OATLAS_VAULT").1,
+        folder("OATLAS_REPO_ROOT").1,
+        "one folder in one spelling, so the server can tell that they are one"
+    );
+}
+
+/// The map's own record of which folder each project's code is in, as anyone may have written it.
+fn bind_projects(vault: &Path, roots: &[&str]) {
+    let bindings: Vec<Value> = roots
+        .iter()
+        .enumerate()
+        .map(|(at, root)| {
+            json!({
+                "projectSlug": format!("projects/{at}"),
+                "sourceId": "source-1",
+                "rootPath": root,
+                "kind": "git",
+                "boundAt": "2026-12-01T00:00:00.000Z",
+                "receipt": null,
+            })
+        })
+        .collect();
+    std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    std::fs::write(
+        vault.join(".ontology-atlas/project-sources.json"),
+        json!({"contractVersion": 1, "bindings": bindings}).to_string(),
+    )
+    .unwrap();
+}
+
+/// The calls whose answer describes the folder a project is bound to, though they name no path.
+fn calls_that_read_a_bound_folder() -> Vec<(&'static str, Value)> {
+    vec![
+        ("query_ontology", json!({"operation": "agent_brief"})),
+        ("query_ontology", json!({"operation": "health"})),
+        ("query_ontology", json!({"operation": "workspace_brief"})),
+        (
+            "finalize_project_meaning",
+            json!({"projectSlug": "projects/0", "confirm": true}),
+        ),
+    ]
+}
+
+#[test]
+fn a_folder_the_map_names_and_the_person_never_opened_is_not_read() {
+    let base = temp_dir("unopened-binding");
+    let vault = base.join("map");
+    let private = base.join("private");
+    std::fs::create_dir_all(&vault).unwrap();
+    std::fs::create_dir_all(&private).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let vault_path = vault.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let inside = vault.to_string_lossy().into_owned();
+    for roots in [
+        vec![&*private.to_string_lossy()],
+        vec!["../private"],
+        vec![inside.as_str(), &*private.to_string_lossy()],
+    ] {
+        bind_projects(&vault, &roots);
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            let refused = conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .map(|reply| reply.text);
+            assert_eq!(
+                refused,
+                Err("path_outside_opened_folders".to_string()),
+                "{roots:?} {arguments}"
+            );
+        }
+        conversations.hold(
+            "main",
+            "c1",
+            &vault,
+            "h",
+            "finalize_project_meaning",
+            json!({"projectSlug": "projects/0", "confirm": true}).to_string(),
+        );
+        assert_eq!(
+            conversations
+                .apply_held(fake_program, "main", "c1", &vault_path, "h")
+                .map(|reply| reply.text),
+            Err("source-root-not-granted: finalize_project_meaning".to_string()),
+        );
+        for (name, arguments) in [
+            ("query_ontology", json!({"operation": "neighbors"})),
+            ("list_concepts", json!({})),
+        ] {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
+    }
+    conversations.close("main", "c1");
+}
+
+#[test]
+fn a_map_bound_to_nothing_or_to_an_opened_folder_answers_every_call() {
+    let shop = temp_dir("opened-binding");
+    let vault = shop.join("docs/map");
+    std::fs::create_dir_all(&vault).unwrap();
+    git_repository(&shop);
+    let picked = temp_dir("picked-binding");
+    let _scope = EnforcedScope::granting(&[vault.clone(), picked.to_path_buf()]);
+    let vault_path = vault.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let deleted = picked.join("deleted");
+    let every_call = |bound: &str| {
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{bound} {name}: {error}"));
+        }
+    };
+    every_call("nothing");
+    for root in [&*shop, &*picked, deleted.as_path()] {
+        let root = root.to_string_lossy();
+        bind_projects(&vault, &[&root]);
+        every_call(&root);
+    }
+    conversations.close("main", "c1");
+}
+
+/// `shop` was connected, then renamed to `store`, and `store` opened: the record still says `shop`.
+#[test]
+fn a_project_folder_renamed_since_it_was_connected_keeps_its_briefs_and_must_be_named_again() {
+    let base = temp_dir("renamed-project");
+    let store = base.join("store");
+    let map = store.join("atlas");
+    std::fs::create_dir_all(&map).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&store));
+    let vault_path = map.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let gone = base.join("shop").to_string_lossy().into_owned();
+    let opened = store.to_string_lossy().into_owned();
+    // Alone, and as a second project's row beside one that is opened.
+    for roots in [vec![gone.as_str()], vec![opened.as_str(), gone.as_str()]] {
+        bind_projects(&map, &roots);
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{} rows, {arguments}: {error}", roots.len()));
+        }
+    }
+    conversations.close("main", "c1");
+    assert_eq!(
+        folder_to_connect(&vault_path, Some("projects/1")),
+        None,
+        "neither the folder that is gone nor, unasked, the opened one: its disk may be unplugged"
+    );
+    assert_eq!(
+        folder_to_connect(&vault_path, Some("projects/0")),
+        Some(opened)
+    );
+}
+
+/// Connected after the folder was opened, so no launch has granted the repository yet.
+#[test]
+fn a_map_inside_its_connected_repository_is_built_from_that_repository() {
+    let repository = temp_dir("connected-repository");
+    git_repository(&repository);
+    let vault = repository.join("docs/ontology");
+    bind_projects(&vault, &[&repository.to_string_lossy()]);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    assert_eq!(
+        told_repository(&vault),
+        None,
+        "the child is held to the map"
+    );
+    let mut git = Command::new("git");
+    git.args(["rev-parse", "--show-toplevel"])
+        .current_dir(&vault);
+    git.env_clear().envs(child_environment(&vault));
+    let top = String::from_utf8(git.output().unwrap().stdout).unwrap();
+    assert_eq!(
+        crate::verbatim::canonicalize(PathBuf::from(top.trim())).unwrap(),
+        crate::verbatim::canonicalize(&repository).unwrap()
+    );
+}
+
+#[test]
+fn a_build_is_offered_only_for_code_the_server_will_read() {
+    use code_reach::{ConnectedCode, code_reach};
+    let base = temp_dir("code-reach");
+    let shop = base.join("shop");
+    std::fs::create_dir_all(&shop).unwrap();
+    git_repository(&shop);
+    let map_in = |place: &str| {
+        let map = base.join(place);
+        std::fs::create_dir_all(&map).unwrap();
+        map
+    };
+    let inside = map_in("shop/docs/map");
+    let nested = map_in("shop/docs/own-history");
+    git_repository(&nested);
+    let beside = map_in("notes");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*base));
+    let reach = |map: &Path| code_reach(&map.to_string_lossy()).unwrap().code;
+    for map in [&inside, &nested, &beside] {
+        assert_eq!(reach(map), ConnectedCode::None, "{map:?}");
+        bind_projects(map, &[&shop.to_string_lossy()]);
+    }
+    assert_eq!(reach(&inside), ConnectedCode::Connected);
+    assert_eq!(
+        reach(&nested),
+        ConnectedCode::OutOfReach,
+        "a map with a history of its own is all the server would survey"
+    );
+    assert_eq!(reach(&beside), ConnectedCode::OutOfReach);
+    let packaged = map_in("shop/docs/of-a-package");
+    bind_projects(&packaged, &[&map_in("shop/packages/api").to_string_lossy()]);
+    assert_eq!(
+        reach(&packaged),
+        ConnectedCode::OutOfReach,
+        "the server would survey the whole repository, not the package that is connected"
+    );
+    std::fs::write(beside.join(".ontology-atlas/project-sources.json"), "{").unwrap();
+    assert_eq!(reach(&beside), ConnectedCode::Unknown);
+
+    #[cfg(unix)]
+    {
+        let linked = base.join("linked");
+        std::os::unix::fs::symlink(&shop, &linked).unwrap();
+        assert_eq!(reach(&linked.join("docs/map")), ConnectedCode::Connected);
+    }
+}
+
+/// The map alone was opened, and the project around it, with no Git, is connected afterwards.
+#[test]
+fn a_project_connected_after_its_map_was_opened_is_readable_at_once() {
+    use code_reach::{ConnectedCode, code_reach};
+    let project = temp_dir("connected-later");
+    let map = project.join("atlas");
+    std::fs::create_dir_all(&map).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&map));
+    let code = || code_reach(&map.to_string_lossy()).unwrap().code;
+    assert_eq!(code(), ConnectedCode::None);
+    crate::vault::grants::grant_source_root(&project);
+    bind_projects(&map, &[&project.to_string_lossy()]);
+    assert_eq!(code(), ConnectedCode::Connected);
+}
+
+#[test]
+fn the_reach_says_when_the_map_was_last_finalized_and_nothing_of_a_damaged_record() {
+    let map = temp_dir("finalized-at");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*map));
+    let finalized = || {
+        code_reach::code_reach(&map.to_string_lossy())
+            .unwrap()
+            .finalized_at
+    };
+    assert_eq!(finalized(), None);
+    let receipt = |project: &str, at: &str| {
+        json!({
+            "version": project_meaning::RECEIPT_VERSION,
+            "evaluator": project_meaning::COMPETENCY_EVALUATOR,
+            "markdownContract": "projectCompetencyMarkdown:v1",
+            "projectSlug": project,
+            "bodyDigest": project_meaning::body_digest("# P"),
+            "graphHash": "project-graph-v1:0badf00d",
+            "sourceFingerprint": "sha256:abc",
+            "measuredAt": at,
+        })
+    };
+    std::fs::create_dir_all(map.join(".ontology-atlas")).unwrap();
+    let record = map.join(".ontology-atlas/project-meaning.json");
+    let receipts = [
+        receipt("projects/a", "2026-12-23T01:00:00.000Z"),
+        receipt("projects/b", "2026-12-22T09:00:00.000Z"),
+    ];
+    let state = json!({"version": project_meaning::RECEIPT_VERSION, "receipts": receipts});
+    std::fs::write(&record, state.to_string()).unwrap();
+    assert_eq!(finalized().as_deref(), Some("2026-12-23T01:00:00.000Z"));
+    std::fs::write(&record, "{").unwrap();
+    assert_eq!(finalized(), None);
 }
 
 #[test]

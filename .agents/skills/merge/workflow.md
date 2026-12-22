@@ -3,20 +3,24 @@
 The author never approves its own slice, and nothing is deleted until `main`
 provably has it. This is the order that keeps both promises cheap.
 
-## 1. Read the slice; brief one code-reviewer when one is due
+## 1. Read the slice; brief the review when one is due
 
 A single branch with its own draft starts its CI first, so the run is done or
 nearly done when you merge: `pnpm pr:ci <number>`. A slice of parallel work has
 no pull request and runs no CI until the integration pull request.
 
-Read a returned slice yourself against its brief. One `code-reviewer` is due, even
+Read a returned slice yourself against its brief. A review is due, even
 for a change you wrote, when the change is one-way (the `AGENTS.md` workflow
 table), adds or removes a primary surface or changes navigation or grouping,
-or touches a path `pnpm checks:changed` calls a security surface. Token and
+touches a path `pnpm checks:changed` calls a security surface, or makes Atlas
+write, commit, delete or send something it did not before. Token and
 primitive changes get the rendered inventory (`/ui-proof`), not a `code-reviewer`.
 
-Give a due review to one agent that did not write the change, with
-the current host's `code-reviewer` brief. The brief carries:
+A review is done by places: three `code-reviewer` contexts that never see each
+other, whose reports you join without dropping a finding, and a fourth on top for
+a one-way change, or one that decides what is read, sent or written without the
+person's consent ([how, and what it was worth](guides/review-by-places.md)). None
+of them wrote the change. Use the current host's `code-reviewer` brief. The brief carries:
 
 - **Kind**: returned slice, with its branch, its head SHA
   (`git rev-parse <branch>`), worktree path (read-only), the pull request

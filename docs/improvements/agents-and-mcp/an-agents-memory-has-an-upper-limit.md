@@ -30,7 +30,8 @@ in later sessions.
 ## What we compared it with
 
 200,000 and 400,000. One day later we chose 400,000, because the quality of the answers mattered
-more than the price.
+more than the price. Since Opus 5.6 the tool's own limit is also 400,000; ours still holds for a
+conversation that is resumed or starts on a schedule.
 
 ## What it can miss, and when to go back
 

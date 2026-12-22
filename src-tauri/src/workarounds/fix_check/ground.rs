@@ -23,12 +23,13 @@ pub(super) struct FixGround {
 }
 
 fn run(cwd: &Path, args: &[&str]) -> Result<Output, String> {
-    crate::git::git_command(cwd, args)
-        .map_err(|reason| format!("worktree-failed:{reason}"))?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
+    let failed = |reason: String| format!("worktree-failed:{reason}");
+    let mut command = crate::git::git_command(cwd, args).map_err(failed)?;
+    command.env("LC_ALL", "C").stdin(Stdio::null());
+    let output = command
         .output()
-        .map_err(|error| format!("worktree-failed:{error}"))
+        .map_err(|error| failed(error.to_string()))?;
+    crate::git::checked_output(&command, output).map_err(failed)
 }
 
 /// `git` in `cwd`, its output on success.
@@ -77,13 +78,19 @@ fn not_committed(why: &str, path: &str) -> String {
 /// uncommitted. Atlas stages each changed path itself (`staging::read_entry`), never `git add`
 /// over a tree a job of the agent may still change: an ordinary file's bytes from the descriptor
 /// its type and size came from, a link as its target's name. Anything else, a file over
-/// `LARGEST_FILE` or a change over `LARGEST_CHANGE` refuses the commit, and nothing is staged.
+/// `LARGEST_FILE`, a change over `LARGEST_CHANGE` or a file Git would pass through a filter refuses
+/// the commit, and nothing is staged.
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
 pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
     let (paths, left_out) = staging::changed_paths(&pinned.git(&STATUS)?);
+    // Atlas stores the bytes as they are, so a file that has a filter, the person's own too, would
+    // be stored in the form the filter exists to keep out of Git.
+    if let Some(path) = pinned.filtered(&paths)?.first() {
+        return Err(not_committed("filtered", path));
+    }
     let mut entries = Vec::new();
     let mut total = 0;
     for path in paths {
@@ -179,6 +186,13 @@ impl<'a> Pinned<'a> {
         with_input(self.repo_root, &self.args(args), input)
     }
 
+    /// Which of `paths` Git would store through a program.
+    fn filtered(&self, paths: &[String]) -> Result<Vec<String>, String> {
+        let stored = hardened_git::Filtered::StoredByAny(paths);
+        crate::git::filtered_files(self.repo_root, &self.options, stored)
+            .map_err(|reason| format!("worktree-failed:{reason}"))
+    }
+
     /// Writes `bytes` into the repository's objects as they are, no filter applied; answers the id.
     fn store(&self, bytes: &[u8]) -> Result<String, String> {
         let out = self.with_input(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
@@ -200,8 +214,9 @@ impl<'a> Pinned<'a> {
 /// `git` in `cwd` with `input` on its standard input, its output on success.
 fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Write as _;
-    let mut child = crate::git::git_command(cwd, args)
-        .map_err(|reason| format!("worktree-failed:{reason}"))?
+    let mut command =
+        crate::git::git_command(cwd, args).map_err(|reason| format!("worktree-failed:{reason}"))?;
+    let mut child = command
         .env("LC_ALL", "C")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -215,6 +230,8 @@ fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String
     let output = child
         .wait_with_output()
         .map_err(|error| format!("worktree-failed:{error}"))?;
+    let output = crate::git::checked_output(&command, output)
+        .map_err(|reason| format!("worktree-failed:{reason}"))?;
     let written = writer
         .join()
         .map_err(|_| "worktree-failed:stdin".to_string())?;

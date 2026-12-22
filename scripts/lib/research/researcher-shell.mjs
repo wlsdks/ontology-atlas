@@ -4,6 +4,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +21,19 @@ const inRepository = (folder) => {
   const below = path.relative(realPath(ROOT), realPath(folder));
   return below === '' || (!below.startsWith('..') && !path.isAbsolute(below));
 };
+
+/** Files that hold keys, tokens or a shell's own settings, by the start of a name anywhere in an address. */
+const SECRET_NAME = /(?:^|[/=])\.(?:env|ssh|aws|gnupg|netrc|npmrc|zsh|zprofile|zlogin|bash|profile|config|docker|kube)/;
+/** Why this word may not be read: it names a secret file, or a folder that holds the person's whole home. */
+function secretProblem({ text }, cwd) {
+  const home = homedir();
+  const address = text.replace(/^~(?=\/|$)/, home);
+  const below = path.relative(home, address);
+  const hiddenInHome = path.isAbsolute(address) && /^\.(?!\.|claude(?:\/|$))./.test(below);
+  if (SECRET_NAME.test(text) || hiddenInHome) return 'a password, key, `.env` or shell settings file is never read';
+  const holdsHome = /^(?:[/~]|\.\.?(?:\/|$))/.test(text) && !path.relative(path.resolve(cwd, address), home).startsWith('..');
+  return holdsHome ? "it reaches the person's whole home folder; name the folder you need" : null;
+}
 
 const LISTS_WORDS = /\{(?=[^}]*(?:,|\.\.))/;
 /** From where on a shell may replace a word by others (a glob, a brace list), or -1. `~` and `=` at the start give a full address, so the word still starts as written. */
@@ -259,6 +273,10 @@ export function researcherProblem(command, { cwd = ROOT, programsSetFor = progra
       const filledWords = own.map(fill);
       const unknown = [...filledRedirects, ...filledWords].find(({ problem }) => problem);
       if (unknown) return unknown.problem;
+      for (const word of [...filledWords.slice(1), ...filledRedirects]) {
+        const problem = secretProblem(word, cwd);
+        if (problem) return problem;
+      }
       for (const redirect of filledRedirects) {
         const problem = redirectProblem(redirect);
         if (problem) return problem;

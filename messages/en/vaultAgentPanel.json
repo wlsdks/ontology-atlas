@@ -100,7 +100,9 @@
   "construction": {
     "action": "Build from code",
     "boundary": "Sends the connected code's structure and the files it reads to {destination}, in up to {cap} requests. Each change is listed and can be undone.",
-    "request": "Build the map from the connected code. Survey it with analyze_repo_structure, add the concepts and relations it shows with add_concepts and add_relations, then run validate_vault, connect_project_source and finalize_project_meaning."
+    "request": "Build the map from the connected code. First read what the map already holds with list_concepts, and add only what is missing. Survey the code with analyze_repo_structure, add the concepts and relations it shows with add_concepts and add_relations, then run validate_vault, connect_project_source and finalize_project_meaning.",
+    "outOfReach": "The code you connected is not the folder this agent reads from here, so it cannot build from it.",
+    "unfinished": "The last build ended before the map was finished. Build from code again to add what is missing."
   },
   "connection": {
     "badgeKey": "API key",
