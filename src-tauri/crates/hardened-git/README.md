@@ -17,6 +17,7 @@ and it and `confined-files` are the only crates that may name `std::process`.
 | `src/direct_read.rs` | Reading a config's text and an index without `git`, so that a submodule that names no program and holds no other repository costs no process; what these readers do not know for sure they leave to `git` |
 | `src/filter_values.rs` | What stands in for a filter that does not run, where a run stores or writes files: it passes on only what the index already holds, tells the run's own `git` that any other file it merely looks at differs, and stops `git` at one the run would store. `git` looks at every file as new as the index on nearly every run, so a value that always fails would break a commit over a file nobody touched |
 | `src/replaced_filters.rs` | Refusing, before `git` starts and with the files' names, a run that would store or write a file whose filter only the repository's config names: a tool that encrypts files in `git` registers its filter there, and without it `git` would store plain text. A verb nobody listed is refused over any such file |
+| `src/stopped_by_filter.rs` | `checked_output`: a run that failed at such a file after it started gets the same refusal with the file's name, and no line with what stands in for the filter is passed on. `run_git` reads every answer through it, and so does whoever starts a `hardened_command` and shows what `git` said |
 | `src/late_config.rs` | Whether a pull could change the repository's config for a program that reads it afterwards: the config comes from a file of the working tree, and a filter program of the person's or a merge strategy that is a script would start |
 | `src/repository_files.rs` | Where a repository keeps its files, and the stamps (size, times, inode) that say whether they are still the ones read |
 | `src/text_files.rs` | The files of text `git` reads whole, at a fixed place (`info/attributes`, `info/exclude`, `info/grafts`, `info/sparse-checkout`, `objects/info/alternates`, `shallow`) or named by the repository's config (`core.attributesFile`, `core.excludesFile`): the run is refused when one is a pipe, a device or larger than 16 MiB |
@@ -29,7 +30,7 @@ and it and `confined-files` are the only crates that may name `std::process`.
 | `src/touch_history.rs` | `git log -z --raw` read as the paths each commit touched |
 
 Start with `Repository` for a read and `run_git` for a verb the typed reads do not cover. The app
-starts its own runs from `hardened_command`. The
+starts its own runs from `hardened_command` and reads them with `checked_output`. The
 tests: `tests/hostile_repositories.rs` plants a repository whose config would run a program and
 shows none runs, `tests/repository_programs.rs` does so for the programs a pull, fetch or merge
 reaches and compares the merge with `git`'s own, `tests/nested_repositories.rs` does so for

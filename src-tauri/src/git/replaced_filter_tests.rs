@@ -601,3 +601,44 @@ fn a_hook_of_a_commit_stores_no_plain_text_either() {
     assert_eq!(planted.stored(":plan.secret.md"), STORED.trim());
     assert_eq!(planted.text("plan.secret.md"), "a new secret\n");
 }
+
+/// A hook that has Git compare every file, as `pre-commit` does before it starts, meets the edited
+/// document outside the folder too. Git then repeats what it was given for the filter.
+#[cfg(unix)]
+#[test]
+fn a_commit_whose_hook_compares_a_filtered_document_names_it_and_blames_no_hook() {
+    let planted = Encrypted::new("filter-hook-compares");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/a.md", "one\n");
+    planted.settle();
+    planted.write("plan.secret.md", "a new secret\n");
+    planted.write("docs/a.md", "two\n");
+    let vault = planted.scratch.work.join("docs");
+    let press = || git_snapshot(vault.to_string_lossy().into_owned(), None, None, None);
+    let head = planted.scratch.git(&["rev-parse", "HEAD"]);
+    for hook in [
+        "git diff --exit-code >/dev/null || exit 1",
+        // A report of its own, with Git's words set in.
+        "said=$(git diff 2>&1 >/dev/null) || { echo Failed; echo \"$said\" | sed 's/^/    /'; exit 1; }",
+    ] {
+        planted.scratch.hook("pre-commit", hook);
+        let refused = press().err();
+        let expected = format!("{REFUSAL}: plan.secret.md");
+        assert_eq!(refused.as_deref(), Some(expected.as_str()), "{hook}");
+    }
+    // What stops this one is the hook's own word.
+    let hook = "git diff 2>&1 >/dev/null | head -n 1\necho a heading is missing\nexit 1";
+    planted.scratch.hook("pre-commit", hook);
+    let refused = press().err().unwrap();
+    assert!(refused.ends_with(": a heading is missing"), "{refused}");
+    assert_eq!(planted.scratch.git(&["rev-parse", "HEAD"]), head);
+    assert_eq!(planted.text("plan.secret.md"), "a new secret\n");
+    assert_eq!(planted.text("docs/a.md"), "two\n");
+
+    planted
+        .scratch
+        .hook("pre-commit", "git diff --quiet; exit 0");
+    press().expect("the commit");
+    assert_eq!(planted.scratch.git(&["show", "HEAD:docs/a.md"]), "two");
+    assert_eq!(planted.stored(":plan.secret.md"), STORED.trim());
+}

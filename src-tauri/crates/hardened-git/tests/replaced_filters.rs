@@ -7,10 +7,11 @@ mod support;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::process::Output;
 
 use hardened_git::{
-    Filtered, GitInvocation, GitOutput, GitRunError, HardeningError, filtered_files,
-    replaces_a_filter, run_git,
+    Filtered, GitInvocation, GitOutput, GitRunError, HardeningError, checked_output,
+    filtered_files, replaces_a_filter, run_git,
 };
 use support::{TempDir, isolated_environment, new_repository, plain_git};
 
@@ -331,6 +332,104 @@ fn a_file_that_changes_after_the_check_is_stopped_by_git_itself() {
         "{said}"
     );
     assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
+}
+
+/// The refusal a run gets that would store or write the file, whoever started it.
+fn is_refused_over(answer: Result<Output, HardeningError>, file: &str) -> bool {
+    matches!(answer, Err(HardeningError::FilterReplaced(files)) if files == [file])
+}
+
+#[test]
+fn a_run_stopped_at_a_filtered_file_is_answered_as_one_that_did_not_start() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-late-words");
+        // The tool that made the repository is not here, so `process` is named after its first commit.
+        let (process, others): (Vec<_>, Vec<_>) =
+            settings.into_iter().partition(|(key, _)| *key == "process");
+        let repo = repository(&base, &others);
+        for (_, value) in process {
+            plain_git(&repo, &["config", "filter.shift.process", value]);
+        }
+        let args = ["add", "--", "plan.secret"];
+        let mut command =
+            hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
+                .expect("nothing filtered has changed yet");
+        write(&repo, "plan.secret", "edited\n");
+        let output = command.output().expect("git starts");
+        let answer = checked_output(&command, output);
+        assert!(is_refused_over(answer, "plan.secret"), "{kind}");
+    }
+}
+
+/// A commit of `docs` with this hook before it, beside an edited `plan.secret`.
+#[cfg(unix)]
+fn commit_with_a_hook(repo: &Path, hook: &str) -> Result<GitOutput, GitRunError> {
+    let file = repo.join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(file.parent().expect("folder")).expect("folder");
+    std::fs::write(&file, format!("#!/bin/sh\n{hook}\n")).expect("hook");
+    std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+        .expect("a program");
+    write(repo, "plan.secret", "output: edited\n");
+    write(repo, "docs/open.md", "open two\n");
+    run(repo, &["commit", "-qm", "x", "--", "docs"])
+}
+
+/// The first hook compares the file, and the second has `git` write it again, which a filter that
+/// writes it as it is stored does not stop.
+#[cfg(unix)]
+#[test]
+fn a_commit_a_hook_stops_at_a_filtered_file_names_it() {
+    let compares = "git diff --exit-code >&2 || exit 1";
+    let writes = "rm plan.secret; git checkout -- plan.secret || exit 1";
+    for (kind, settings, _) in kinds() {
+        for hook in [compares, writes] {
+            if hook == writes && !settings.contains(&("smudge", SMUDGE)) {
+                continue;
+            }
+            let base = TempDir::new("filter-hook-stops");
+            let repo = repository_of(&base, &settings);
+            let answer = commit_with_a_hook(&repo, hook);
+            assert!(
+                matches!(&answer, Err(GitRunError::Hardening(HardeningError::FilterReplaced(files))) if files == &["plan.secret"]),
+                "{kind}, {hook}: {answer:?}"
+            );
+        }
+    }
+}
+
+/// The hook goes on, so the commit does, and only what `git` says of its own is passed on.
+#[cfg(unix)]
+#[test]
+fn a_run_that_ends_well_says_nothing_of_what_stands_in() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-hook-words");
+        let repo = repository_of(&base, &settings);
+        let output = commit_with_a_hook(&repo, "git diff --quiet\nexit 0").expect("git starts");
+        assert!(output.success(), "{kind}");
+        assert_eq!(
+            output.stderr_text(),
+            "fatal: plan.secret: clean filter 'shift' failed\n",
+            "{kind}"
+        );
+    }
+}
+
+/// A filter of the person's own runs, so its failure is told in `git`'s words.
+#[test]
+fn a_filter_of_the_persons_own_that_fails_is_not_called_the_repositorys() {
+    let base = TempDir::new("filter-own-fails");
+    let own = "[filter \"shift\"]\n\tclean = false\n\trequired = true\n";
+    let environment = with_global_config(&base, own);
+    let repo = repository(&base, &[]);
+    write(&repo, "plan.secret", "edited\n");
+    let output = run_in(&repo, &["add", "--", "plan.secret"], environment).expect("git starts");
+    let said = output.stderr_text();
+    assert!(!output.success(), "{said}");
+    assert!(said.contains("external filter 'false' failed"), "{said}");
+    assert!(
+        said.contains("plan.secret: clean filter 'shift' failed"),
+        "{said}"
+    );
 }
 
 /// Hangul in the form macOS programs save a folder's name in, letter by letter. `git` composes it

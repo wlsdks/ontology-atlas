@@ -34,6 +34,11 @@ const OVERWRITING: [&str; 5] = ["checkout", "merge", "pull", "restore", "worktre
 /// A filter value is one argument, and Linux allows one 128 KiB.
 const VALUE_LIMIT: usize = 64 * 1024;
 
+/// The start of every program here, the same in each and on one line with the rest. `git` repeats
+/// the value of a filter that fails, and `crate::stopped_by_filter` knows such a line by this. What
+/// the program itself would say is not said.
+pub(crate) const STAND_IN: &str = ": stands in for a filter; exec 2>/dev/null; ";
+
 /// Which files a run stores from the working tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Stores {
@@ -141,12 +146,14 @@ pub(crate) fn paths_of<S: AsRef<str>>(args: &[S]) -> Vec<&str> {
 }
 
 /// The paths of the run, when each is one from the top as what `git` calls a file is, and they fit
-/// into a value.
+/// into a value. One that holds a line end does not, or the value would not be one line.
 fn below<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Option<Vec<String>> {
     let paths = paths_of(args);
     let is_plain = |path: &&str| {
         let mut parts = Path::new(path).components();
-        !path.is_empty() && parts.all(|part| matches!(part, Component::Normal(_)))
+        !path.is_empty()
+            && !path.contains('\n')
+            && parts.all(|part| matches!(part, Component::Normal(_)))
     };
     // The run's own `--work-tree` names another top.
     let is_top = cwd.join(".git").exists() && subcommand_at(args) == Some(0);
@@ -239,7 +246,7 @@ fn clean(filter: &str, stores: &Stores) -> String {
         looked(stores),
         answer(stores)
     );
-    format!("f=%f; {}", body.replace('%', "%%"))
+    format!("{STAND_IN}f=%f; {}", body.replace('%', "%%"))
 }
 
 /// `filter.<name>.process`, for a filter that has one: no value takes it back, and beside it `git`
@@ -253,7 +260,7 @@ fn process(stores: &Stores) -> String {
     format!(
         // `n` reads a length, and `u` a list up to its end, giving each packet to `k`, which keeps
         // the name of the file, or to `d`, which reads past the content. `s` sends a list of lines.
-        "{}{}\
+        "{STAND_IN}{}{}\
          n() {{ l=$(dd bs=1 count=4 2>/dev/null); [ ${{#l}} -eq 4 ] && l=$((0x$l-4)); }}; \
          u() {{ while n; do if [ $l -lt 0 ]; then return 0; fi; \"$1\"; done; return 1; }}; \
          k() {{ v=$(dd bs=1 count=$l 2>/dev/null); case $v in pathname=*) f=${{v#pathname=}};; esac; }}; \
@@ -311,6 +318,7 @@ mod tests {
             (vec!["add", "--", "."], any.clone()),
             (vec!["add", "--", "a", "../b"], any.clone()),
             (vec!["add", "--", "/a"], any.clone()),
+            (vec!["add", "--", "a\nb"], any.clone()),
             (vec!["add", "--", &long], any.clone()),
             (vec!["--work-tree=/w", "add", "--", "a"], any.clone()),
             (vec!["a-later-verb"], any.clone()),
