@@ -16,6 +16,7 @@
 //! {"command":"read_note_texts","texts":["---\ntitle: A\n---\nText"]}
 //! {"command":"recorded_unknowns_in_texts","notes":[["domains/shop","---\nkind: domain\n---\n"]]}
 //! {"command":"for_you_rows_in_texts","notes":[["domains/shop","---\nkind: domain\n---\n"]],"locale":"en"}
+//! {"command":"document_answers_in_text","text":"---\nkind: domain\n---\n"}
 //! {"command":"read_round_texts","pages":[["---\nstatus: draft\n---\n",null]]}
 //! {"command":"read_listed_folder","files":[{"relativePath":"shop.md","mtimeMs":1,"bytes":"LS0t…"}]}
 //! {"command":"scan_agent_files","files":{"AGENTS.md":"# Guide"},"refused":{},"excludedFolder":null}
@@ -232,6 +233,8 @@ enum Request {
         notes: Vec<(String, String)>,
         locale: String,
     },
+    #[serde(rename = "document_answers_in_text")]
+    AnswersInText { text: String },
     #[serde(rename = "read_round_texts")]
     RoundTexts {
         pages: Vec<(String, Option<String>)>,
@@ -464,6 +467,7 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::ForYouInTexts { notes, locale }) => {
             answered(held_texts::for_you(notes, &locale))
         }
+        Ok(Request::AnswersInText { text }) => answered(held_texts::document_answers(&text)),
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
         Ok(Request::WikiJudgePageWrite(asked)) => {
