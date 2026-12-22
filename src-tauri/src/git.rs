@@ -10,6 +10,7 @@ pub(crate) mod document;
 pub(crate) mod enclosing;
 pub(crate) mod evidence;
 pub(crate) mod history;
+pub(crate) mod incoming;
 pub(crate) mod kept_dates;
 pub(crate) mod passages;
 pub(crate) mod recheck;

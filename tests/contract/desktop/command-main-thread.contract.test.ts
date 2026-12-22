@@ -105,6 +105,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/commits.rs', fn: 'git_commit_diff', because: 'runs git show' },
   { file: 'git/summary_freshness.rs', fn: 'summary_freshness', because: 'runs git log for up to 64 notes' },
   { file: 'git/passages.rs', fn: 'git_passages', because: 'runs git and reads up to 32 MiB of documents' },
+  { file: 'git/incoming.rs', fn: 'git_incoming', because: 'runs git log and git diff' },
   { file: 'git/document/text_before.rs', fn: 'git_text_before', because: 'runs git' },
   { file: 'git/document.rs', fn: 'git_document_diff', because: 'runs git' },
   { file: 'git/recheck.rs', fn: 'git_recheck_state', because: 'runs git' },

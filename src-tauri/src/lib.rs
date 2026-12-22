@@ -648,6 +648,7 @@ pub fn run() {
             git::commits::git_diff,
             git::commits::git_commit_diff,
             git::passages::git_passages,
+            git::incoming::git_incoming,
             git::remote::git_pull,
             git::remote::git_fetch,
             git::document::git_restore_file,
