@@ -78,7 +78,8 @@ Who decides: the owner. An agent may write, test and recommend.
 ## The order to try them in
 
 One planner's opinion on 2026-12-19, not a decision. Rewrite it when a test comes back. The rule: first
-the one whose next step costs a day or less and could end it.
+the one whose next step costs a day or less and could end it. The ideas for Git have their own order at
+the end.
 
 1. **[Where a problem should have been stopped](where-a-problem-should-have-stopped.md).** Chosen the
    same day and now [a spec](../specs/2026-12-19-fixed-later.md). One pasted paragraph did most of it, and checks
@@ -113,3 +114,21 @@ out when it no longer stops anything. If both survive, build them as one.
   unshaded and look safe. Look again when the map covers most changes. The worry is real: in one
   study agents made 54 students faster and left them understanding less
   ([July 2026](https://arxiv.org/abs/2607.26375); abstract).
+
+### Four ideas for Git, 2026-12-22
+
+The owner asked what experts do by typing and most people do not know exists. One planner's order, by the
+same rule, and by what each gives back against its cost:
+
+1. **[Find lost work](find-lost-work.md).** Sorting left 22 rows of 551 here. It only reads, and adds
+   one branch on a press. Next: the owner reads the 22 rows, ten minutes.
+2. **[Since when is this broken?](since-when-is-this-broken.md)** The most special of the four, and the
+   largest. Next, at the same time as the first: ten past problems and one pasted paragraph, a day.
+3. **[Take a secret out before pushing](take-a-secret-out-before-pushing.md).** The worst harm, but partly
+   stopped already. Next: count by file name.
+4. **[One pile into sensible commits](one-pile-into-sensible-commits.md).** Another program has it, and our
+   map names too few files to do it better.
+
+Looked at and not written: *how this feature came to be*, a concept's own history. The Ontology tab
+already shows the commits of a concept's document, and with 4% of changed code files on the map the story
+would leave out most of what happened. Look again when the map covers more.
