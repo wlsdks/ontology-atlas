@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use crate::child_process::process_key::ProcessKey;
 
@@ -9,8 +10,8 @@ use super::lock::{
 };
 use super::remote::host_and_slug;
 use super::{
-    KnownHeads, Standing, WorktreeRow, ZeroAheadEvidence, measure_heads, parse_porcelain,
-    read_repository, standing_of,
+    KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository, measure_heads,
+    parse_porcelain, read_repository, standing_of,
 };
 use crate::work_status::agent_processes::{
     AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
@@ -212,6 +213,34 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
         measured_without_git(&another_base),
         ((None, true), (None, false))
     );
+}
+
+#[test]
+fn a_listing_holds_until_git_or_a_folder_changes() {
+    let repo = Repo::new("kept-listing");
+    let worktree = repo.worktree("feat/kept");
+    let listed = || list_repository(&repo.main).expect("repository reads");
+    let holds = |listing: &Listing| listing.holds(&repo.main, listing.read_at);
+
+    let listing = listed();
+    assert!(holds(&listing));
+    assert!(!listing.holds(&worktree, listing.read_at));
+    assert!(!listing.holds(&repo.main, listing.read_at + Duration::from_secs(60)));
+
+    repo.commit(&worktree, "a.md");
+    assert!(!holds(&listing));
+
+    let listing = listed();
+    repo.commit(&repo.main, "b.md");
+    assert!(!holds(&listing));
+
+    let listing = listed();
+    repo.git(&repo.main, &["worktree", "lock", &git_arg(&worktree)]);
+    assert!(!holds(&listing));
+
+    let listing = listed();
+    fs::remove_dir_all(&worktree).unwrap();
+    assert!(!holds(&listing));
 }
 
 #[test]

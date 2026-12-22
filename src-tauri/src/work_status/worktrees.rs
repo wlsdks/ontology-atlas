@@ -1,6 +1,7 @@
 //! One row per worktree `git worktree list` reports, with where its head stands against the
 //! base branch and who holds it.
 
+mod kept_listing;
 mod known_heads;
 pub(crate) mod lock;
 mod remote;
@@ -10,7 +11,8 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::Arc;
+use std::time::{Instant, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -18,7 +20,9 @@ use crate::child_process::process_key::ProcessKey;
 use crate::git::{LocalReadFailure, refusal_status};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
+use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line};
+use kept_listing::Listing;
 use known_heads::{KnownHeads, LastCommit};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
@@ -89,6 +93,7 @@ pub(crate) struct WorktreeProcess {
     terminal: Option<TerminalProgram>,
 }
 
+#[derive(Clone)]
 pub(super) struct RepositoryRead {
     pub(super) root: PathBuf,
     pub(super) repository: String,
@@ -189,6 +194,22 @@ pub(super) fn read_repository(
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
 ) -> Result<RepositoryRead, &'static str> {
+    let listing = match kept_listing::that_holds(chosen) {
+        Some(listing) => listing,
+        None => {
+            let listing = Arc::new(list_repository(chosen)?);
+            kept_listing::keep(Arc::clone(&listing));
+            listing
+        }
+    };
+    let mut read = listing.read.clone();
+    attach_acp_sessions(&mut read.rows, acp_roots);
+    attach_agent_processes(&mut read.rows, processes);
+    Ok(read)
+}
+
+fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
+    let read_at = Instant::now();
     let refused = |failure| failure_status(failure, chosen);
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
     let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
@@ -198,8 +219,17 @@ pub(super) fn read_repository(
     )
     .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
+    let stamp = repository_stamp(&common_dir);
     let listing = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(refused)?;
     let entries = parse_porcelain(&listing);
+    let pointers = entries
+        .iter()
+        .map(|entry| Path::new(&entry.path).join(".git"))
+        .map(|pointer| {
+            let written = modified(&pointer);
+            (pointer, written)
+        })
+        .collect();
 
     let base = crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args).ok());
     let base_head = base
@@ -245,14 +275,19 @@ pub(super) fn read_repository(
     known_heads::keep(KnownHeads::of(&rows, base_head.as_deref(), |row| {
         !stands_on_base_branch(row, base_branch.as_deref())
     }));
-    attach_acp_sessions(&mut rows, acp_roots);
-    attach_agent_processes(&mut rows, processes);
-    Ok(RepositoryRead {
-        root,
-        repository,
-        host,
-        base_branch,
-        rows,
+    Ok(Listing {
+        chosen: chosen.to_path_buf(),
+        common_dir,
+        stamp,
+        pointers,
+        read_at,
+        read: RepositoryRead {
+            root,
+            repository,
+            host,
+            base_branch,
+            rows,
+        },
     })
 }
 
