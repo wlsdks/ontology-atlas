@@ -1,9 +1,8 @@
-import type { McpServerLaunch } from '@/shared/config';
-
-/** Wires the loaded vault into ACP without a user-written config; a Codex name collision silently discards the injected server, so use a distinct session name. */
+/** Wires the loaded vault into ACP without a user-written config. */
+import { VAULT_MCP_SERVER_NAME, type McpServerLaunch } from '@/shared/config';
 import { PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
-export const VAULT_MCP_SERVER_NAME = 'atlas-vault';
+export { VAULT_MCP_SERVER_NAME };
 
 export interface AcpMcpServer {
   name: string;

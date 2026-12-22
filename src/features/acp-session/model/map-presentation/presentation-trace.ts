@@ -1,4 +1,4 @@
-import { parseAtlasToolCall } from '../tool-calls/atlas-tool-call';
+import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { linkSlugs } from './link-slugs';
 import type { AcpEvent, AcpSessionStatus } from '../use-acp-session';
 

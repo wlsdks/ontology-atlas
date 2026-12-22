@@ -67,6 +67,8 @@ export function inspectMcpServerLaunch(
 }
 
 export const MCP_SERVER_NAME = "ontology-atlas";
+/** The same server as a hosted conversation gets it: a name of its own, since Codex drops an injected server whose name its config already holds. */
+export const VAULT_MCP_SERVER_NAME = "atlas-vault";
 
 /** Launching from the binary inside the app bundle; `mcp_bundled_server` reports the path. */
 export function bundledServerLaunch(binaryPath: string): McpServerLaunch {

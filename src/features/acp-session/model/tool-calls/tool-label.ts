@@ -5,7 +5,7 @@
 
 import { ownValue } from '@/shared/lib/own-value';
 
-import { atlasCallIntent } from './atlas-tool-call';
+import { atlasCallIntent } from '@/shared/lib/agent-chat/atlas-tool-call';
 
 /**
  * Every advertised tool must be listed: the inventory contract test reads `TOOLS_FOR_LIST`.
