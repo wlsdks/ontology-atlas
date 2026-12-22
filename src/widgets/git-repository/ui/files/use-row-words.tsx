@@ -26,11 +26,12 @@ export interface RowWords {
   shortReason: string | null;
   /** What happened to the file, where its lines alone do not say it. */
   happened: string | null;
-  /** What stands where a file has no lines to count, and the whole of it where a part may be cut. */
+  /** What stands where a file has no lines to count. With `whole` it may be cut at half the row; without, never. */
   instead: { words: ReactNode; whole?: string } | null;
 }
 
-/** Two commits or a link's target: cut from its front, since its end tells it apart. */
+const code = (chunks: ReactNode) => <span className="font-mono">{chunks}</span>;
+/** A link's target, of any length: cut from its front, since its end tells it apart. */
 const cutCode = (chunks: ReactNode) => (
   <span className="min-w-0 truncate font-mono [direction:rtl]">
     <bdi dir="ltr">{chunks}</bdi>
@@ -95,7 +96,7 @@ export function useRowWords() {
             return row.target === null ? null : { words: t.rich("files.link", { target: row.target, code: cutCode }), whole: row.target };
           case "submodule":
             return row.submodule?.from && row.submodule.to
-              ? { words: t.rich("files.submodule", { from: row.submodule.from, to: row.submodule.to, code: cutCode }) }
+              ? { words: t.rich("files.submodule", { from: row.submodule.from, to: row.submodule.to, code }) }
               : null;
           case "text":
             return null;

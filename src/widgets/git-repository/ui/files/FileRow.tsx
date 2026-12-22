@@ -90,7 +90,7 @@ export const FileRow = memo(function FileRow({
         className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
       >
         <FileName path={row.path} folder={folder} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
-        <span className="flex max-w-1/2 shrink-0 items-baseline gap-4">
+        <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>
           {words.happened ? <span className="text-label text-[color:var(--color-text-tertiary)]">{words.happened}</span> : null}
           {words.instead !== null ? (
             <span title={words.instead.whole} className="flex min-w-0 items-baseline text-label whitespace-pre text-[color:var(--color-text-tertiary)] tabular-nums">

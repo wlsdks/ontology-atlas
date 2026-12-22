@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { Checkbox } from "@/shared/ui";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 
@@ -51,7 +52,7 @@ export function FileHeading({ file, words, tick, onRenew }: {
         </h3>
         {words.happened ? <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)]">{words.happened}</span> : null}
         {words.instead !== null ? (
-          <span title={words.instead.whole} className="flex max-w-1/2 min-w-0 shrink-0 items-baseline text-body whitespace-pre text-[color:var(--color-text-tertiary)] tabular-nums">
+          <span title={words.instead.whole} className={cn("flex min-w-0 shrink-0 items-baseline text-body whitespace-pre text-[color:var(--color-text-tertiary)] tabular-nums", words.instead.whole && "max-w-1/2")}>
             {words.instead.words}
           </span>
         ) : isRefused ? null : (
