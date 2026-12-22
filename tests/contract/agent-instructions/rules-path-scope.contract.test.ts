@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { globSync } from "node:fs";
-import { join } from "node:path";
+import { globSync, readdirSync, readFileSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -96,24 +95,17 @@ describe("`.claude/rules` path scoping contract", () => {
     }
   });
 
-  /** Installed and built files: no rule is about them, and walking them takes most of a minute on a busy machine. */
-  const BUILT = /(?:^|\/)(?:node_modules|target|\.git)$/;
-
   it("**every glob matches something today** — one with zero matches is a silently vanished rule", () => {
-    const dead: string[] = [];
-    for (const rule of rules) {
-      if (rule.paths === null) continue;
-      for (const pattern of rule.paths) {
-        let hits = 0;
-        try {
-          hits = globSync(pattern, { exclude: (name) => BUILT.test(name) }).length;
-        } catch {
-          dead.push(`${rule.file}: ${pattern} (glob error)`);
-          continue;
-        }
-        if (hits === 0) dead.push(`${rule.file}: ${pattern}`);
-      }
-    }
+    const files = repositoryFiles();
+    // A pattern may name a folder itself.
+    const paths = [...new Set(files.flatMap((file) => file.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"))))];
+    const dead = rules.flatMap((rule) =>
+      (rule.paths ?? []).filter((pattern) => {
+        // Matching costs far more than comparing the part before the first wildcard.
+        const written = pattern.split(/[*?{[]/, 1)[0]!;
+        return !paths.some((path) => path.startsWith(written) && matchesGlob(path, pattern));
+      }).map((pattern) => `${rule.file}: ${pattern}`),
+    );
     expect(dead, `globs that match no file — this rule is not loaded:\n${dead.join("\n")}`).toEqual(
       [],
     );
