@@ -6,14 +6,14 @@ import type { useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
-import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, type ListedPart } from '@/shared/lib/git/tauri-recheck';
+import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { canMarkStillTrue, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
+import { canMarkStillTrue, isOnlyTidied, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
 import { documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
-import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk } from './recheck-desk';
+import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
 
 const NO_DOCS: readonly VaultDoc[] = [];
@@ -32,9 +32,9 @@ export interface RecheckBoard {
   settled: number;
   /** Rows a person checked that stay listed: their file is still gone, or their document is not committed yet. */
   checked: number;
-  /** The causes of some rows are being read: until then those stand in the first tier, under Other changes. */
+  /** The changes behind some rows are being read: until then those stand in the first tier. */
   readingCauses: boolean;
-  /** No cause is known yet, so the rows have no groups to stand in. */
+  /** Nothing is known of the changes yet, so the rows have no groups to stand in. */
   ungrouped: boolean;
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
   causesUnread: boolean;
@@ -89,13 +89,14 @@ function tell(desk: RecheckDesk, scope: string, notice: BoardNotice | null): voi
 }
 
 /** What `rows` stand on now, by `rowStand`; throws when Git does not say. O(rows). */
-async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Promise<Map<string, ListedPart>> {
+async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Promise<Map<string, StandingRow>> {
   const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
   if (!state?.standing) throw new Error('Git did not answer');
-  const byDocument = new Map(state.standing.parts.map((part) => [part.document, part]));
+  const { parts, changes = [] } = state.standing;
+  const byDocument = new Map(parts.map((part) => [part.document, { part, onlyTidied: isOnlyTidied(part.changes?.flatMap((at) => changes[at] ?? []) ?? null) }]));
   return new Map(rows.flatMap((row) => {
-    const part = byDocument.get(documentPath(row.docSlug!));
-    return part ? [[rowStand(row), part] as const] : [];
+    const standing = byDocument.get(documentPath(row.docSlug!));
+    return standing ? [[rowStand(row), standing] as const] : [];
   }));
 }
 
@@ -177,7 +178,8 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
     return counts;
   }, [presses]);
-  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, hidden, settledIn), [recheck, returned, causeMap, locale, hidden, settledIn]);
+  const onlyTidied = useMemo(() => new Set([...listedParts].flatMap(([stand, standing]) => (standing.onlyTidied ? [stand] : []))), [listedParts]);
+  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, { onlyTidied, hidden, settledIn }), [recheck, returned, causeMap, locale, onlyTidied, hidden, settledIn]);
 
   const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
   const steadyNow = useLatestRef(steady);
@@ -198,26 +200,27 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     undo: (input) => ownWrite(ledger, input.paths, () => gitRecheckUndo({ vaultPath: rootPath, ...input }), (result) => result?.undone),
   } : null), [ledger, rootPath]);
 
-  const unlisted = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && !listedParts.has(rowStand(row))), [listedParts, recheck]);
-  const asked = unlisted.map(rowStand).join('\n');
   /** The rows Git last said nothing of; a press asks again. */
-  const [unanswered, setUnanswered] = useState('');
+  const [unanswered, setUnanswered] = useState<ReadonlySet<string>>(new Set());
+  const asked = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && !listedParts.has(rowStand(row)) && !unanswered.has(rowStand(row))), [listedParts, recheck, unanswered]);
+  const readingStanding = bridge !== null && asked.length > 0;
   useEffect(() => {
-    if (!bridge || asked === '' || asked === unanswered) return;
+    if (!bridge || asked.length === 0) return;
     let live = true;
-    standingOf(bridge, unlisted).then((found) => {
+    const missed = (found: ReadonlyMap<string, StandingRow>) => setUnanswered((before) => new Set([...before, ...asked.map(rowStand).filter((stand) => !found.has(stand))]));
+    standingOf(bridge, asked).then((found) => {
       if (!live) return;
       const shown = new Set(recheck.groups.flatMap((group) => group.rows.map(rowStand)));
       desk.change(({ listed }) => ({ listed: new Map([...listed, ...found].filter(([stand]) => shown.has(stand))) }));
-      if (found.size === 0) setUnanswered(asked);
-      if ([...found.values()].some((part) => !part.isListed)) lookAtGitAgain();
+      if (found.size < asked.length) missed(found);
+      if ([...found.values()].some(({ part }) => !part.isListed)) lookAtGitAgain();
     }, () => {
-      if (live) setUnanswered(asked);
+      if (live) missed(new Map());
     });
     return () => {
       live = false;
     };
-  }, [asked, bridge, desk, recheck, unanswered, unlisted]);
+  }, [asked, bridge, desk, recheck]);
 
   const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
     if (!bridge || !steadyNow.current) return;
@@ -238,7 +241,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       }
       const { listed: known } = desk.read();
       const targets = waiting.map((row) => {
-        const part = known.get(rowStand(row));
+        const part = known.get(rowStand(row))?.part;
         return { key: rowKey(row), docSlug: row.docSlug!, seen: part?.isListed ? part : null };
       });
       const id = newPassId();
@@ -300,5 +303,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, ungrouped: readingCauses && causeMap.size === 0, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
 }

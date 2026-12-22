@@ -30,6 +30,7 @@ use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file
 
 pub mod causes;
 pub(crate) mod listed;
+mod since;
 #[cfg(test)]
 mod tests;
 

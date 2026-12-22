@@ -167,3 +167,7 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   each press, and one Undo takes back the press it stands beside, as its count says. Still true
   writes `evidence_checked:` with the commit the row was listed at, not the one `HEAD` names at the
   press; a part whose document or cited code changed in between is left unmarked and listed again.
+  A part stands under Tidy-ups only when every commit since its document was last checked, on every
+  file it cites, is of a tidy-up type and none reverts another or announces a breaking change,
+  footers included; when Git cannot say, it is looked at first. Groups still take the last change,
+  so one change can have a group in each tier.

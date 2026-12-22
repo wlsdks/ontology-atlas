@@ -46,9 +46,15 @@ export interface DeskState {
   /** Scopes whose press, and presses whose Undo, is running or waits for its turn. */
   busy: ReadonlySet<string>;
   /** What each listed row stood on when it was listed, by its `rowStand`. */
-  listed: ReadonlyMap<string, ListedPart>;
+  listed: ReadonlyMap<string, StandingRow>;
   /** Rows an Undo brought back that the last reading may not list yet. */
   returned: readonly RecheckRow[];
+}
+
+export interface StandingRow {
+  part: ListedPart;
+  /** Every change of its code since its document was last checked only tidied it. */
+  onlyTidied: boolean;
 }
 
 export interface RecheckDesk {

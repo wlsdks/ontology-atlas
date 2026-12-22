@@ -16,7 +16,7 @@ export interface RecheckGitState {
   remoteDefault: string | null;
   hold: { reason: 'git' | 'branch'; detail: string } | null;
   /** How the rows asked about stand; absent when none were asked about or Git could not say. */
-  standing?: { parts: ListedPart[] };
+  standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }
 
 /** A row of Recheck's list as the page shows it (`src-tauri/src/git/recheck/listed.rs`). */
@@ -40,6 +40,18 @@ export interface SeenPart {
 export interface ListedPart extends SeenPart {
   /** `false` when Git already says something newer of the part than its row does. */
   isListed: boolean;
+  /**
+   * Places in `changes` of the answer: every commit that touched a file the part cites since its
+   * document was last checked. Absent or null when Git could not say.
+   */
+  changes?: number[] | null;
+}
+
+/** What one commit says of itself; `breaking` and `reverts` are read from its whole message. */
+export interface ChangeSince {
+  subject: string;
+  breaking: boolean;
+  reverts: boolean;
 }
 
 export interface RecheckDiff {

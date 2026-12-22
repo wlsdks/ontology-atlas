@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { buildRecheck, type Recheck } from './recheck';
 import { useRecheckBoard } from './use-recheck-board';
 
@@ -85,7 +86,8 @@ describe('useRecheckBoard', () => {
     git.causes.mockImplementation(named);
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA, B) } });
     expect(result.current.ungrouped).toBe(true);
-    await waitFor(() => expect(groupsOf(result.current)).toEqual(['change a', 'change b']));
+    await waitFor(() => expect(result.current.readingCauses).toBe(false));
+    expect(groupsOf(result.current)).toEqual(['change a', 'change b']);
     expect(result.current.ungrouped).toBe(false);
     rerender({ list: listOf(B) });
     expect(groupsOf(result.current)).toEqual(['change b']);
@@ -265,6 +267,28 @@ describe('what a mark covers', () => {
     press(result, 'row:a', staleRows(list));
     await waitFor(() => expect(result.current.notices['row:a']).toEqual({ kind: 'failed', detail: 'Git did not answer' }));
     expect(git.commit).not.toHaveBeenCalled();
+  });
+
+  it('calls a part a tidy-up only when every change since its document was checked is one', async () => {
+    subjects = [{ subject: 'refactor: tidy', breaking: false, reverts: false }, { subject: 'feat: charge twice', breaking: false, reverts: false }];
+    const { result } = board(partsAt({ a: ONE }));
+    await steadied(result);
+    expect(result.current.triage.tidy.count).toBe(0);
+    expect(result.current.triage.first.count).toBe(1);
+  });
+
+  it('groups the rows once Git has said what is behind them, and calls none a tidy-up when it does not', async () => {
+    subjects = [{ subject: 'refactor: tidy', breaking: false, reverts: false }];
+    const { result } = board(partsAt({ a: ONE }));
+    expect(result.current.ungrouped).toBe(true);
+    await steadied(result);
+    expect(result.current.triage.tidy.count).toBe(1);
+    clearArrivalMemory();
+    git.state.mockResolvedValue({ repository: true, head: LISTED, hold: null });
+    const { result: silent } = board(partsAt({ a: ONE }));
+    await steadied(silent);
+    expect(silent.current.triage.tidy.count).toBe(0);
+    expect(silent.current.triage.first.count).toBe(1);
   });
 
   it('keeps the first press on a group, its count and its Undo, when the group is pressed again', async () => {

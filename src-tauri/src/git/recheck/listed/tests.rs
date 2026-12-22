@@ -250,6 +250,96 @@ fn a_part_that_cites_other_code_than_it_did_is_not_marked() {
     assert_eq!(shop.press(PAY, &[seen]).code_moved, [PAY]);
 }
 
+/// The subjects behind the one part of `standing`, by name.
+fn subjects(standing: &Standing) -> Vec<&str> {
+    let places = standing.parts[0].changes.as_ref().unwrap();
+    let mut subjects: Vec<&str> = places
+        .iter()
+        .map(|at| standing.changes[*at].subject.as_str())
+        .collect();
+    subjects.sort_unstable();
+    subjects
+}
+
+#[test]
+fn every_change_of_every_cited_file_since_the_document_was_checked_is_named() {
+    let shop = Shop::new("listed-changes");
+    shop.scratch.git(&["checkout", "-qb", "side", "HEAD^"]);
+    let card = shop.commit(
+        1,
+        "fix: card on a side branch",
+        &[("src/card.ts", "card(3);\n")],
+    );
+    shop.scratch.git(&["checkout", "-q", "main"]);
+    shop.commit(3, "feat: charge twice", &[("src/pay.ts", "pay(2);\n")]);
+    shop.commit(4, "feat: ship", &[("src/ship.ts", "ship();\n")]);
+    let moved = shop.commit(5, "refactor: pay", &[("src/pay.ts", "pay(2) ;\npaid();\n")]);
+    dated(
+        &shop.scratch,
+        6,
+        &["merge", "-q", "--no-ff", "-m", "Merge side", "side"],
+    );
+    let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
+    assert_eq!(
+        subjects(&standing),
+        [
+            "feat: charge twice",
+            "fix: card on a side branch",
+            "refactor: pay"
+        ],
+        "and {card}, dated before the document, came in after it"
+    );
+}
+
+#[test]
+fn a_mark_starts_the_changes_of_its_part_again() {
+    let shop = Shop::new("listed-changes-marked");
+    let moved = shop.commit(3, "feat: charge twice", &[("src/pay.ts", "pay(2);\n")]);
+    let seen = shop.seen(PAY, "src/pay.ts", &moved);
+    assert_eq!(shop.press(PAY, &[seen]).outcome, "committed");
+    dated(&shop.scratch, 4, &["commit", "-q", "--amend", "--no-edit"]);
+    let moved = shop.commit(5, "style: pay", &[("src/pay.ts", "pay(2);\npaid();\n")]);
+    assert_eq!(
+        subjects(&shop.standing(PAY, None, "src/pay.ts", &moved)),
+        ["style: pay"]
+    );
+}
+
+#[test]
+fn a_breaking_change_is_read_from_the_footer_and_a_revert_from_its_message() {
+    let shop = Shop::new("listed-footers");
+    shop.commit(
+        3,
+        "refactor: pay\n\nTidies.\n\nBREAKING CHANGE: pay takes cents",
+        &[("src/pay.ts", "pay(2);\n")],
+    );
+    shop.commit(
+        4,
+        "chore: pay\n\nBREAKING-CHANGE: pay takes euros",
+        &[("src/pay.ts", "pay(3);\n")],
+    );
+    let moved = shop.commit(
+        5,
+        "chore: card\n\nThis reverts commit 1234567.",
+        &[("src/card.ts", "card(2);\n")],
+    );
+    let standing = shop.standing(PAY, None, "src/card.ts", &moved);
+    let mut said: Vec<_> = standing
+        .changes
+        .iter()
+        .map(|change| (change.subject.as_str(), change.breaking, change.reverts))
+        .collect();
+    said.sort_unstable();
+    assert_eq!(
+        said,
+        [
+            ("chore: card", false, true),
+            ("chore: pay", true, false),
+            ("refactor: pay", true, false)
+        ]
+    );
+}
+
 #[test]
 fn a_row_older_than_what_git_says_is_not_listed_as_it_stands() {
     let shop = Shop::new("listed-behind");
@@ -277,6 +367,7 @@ fn the_code_of_a_connected_folder_is_compared_in_its_own_repository() {
     let part = &standing.parts[0];
     assert!(part.is_listed);
     assert_eq!(part.seen.code_head, moved);
+    assert_eq!(subjects(&standing), ["fix: pay"]);
     let seen = [part.seen.clone()];
     commit_on(&code, 4, "fix: card", &[("src/card.ts", "card(2);\n")]);
     assert_eq!(shop.press(PAY, &seen).code_moved, [PAY]);

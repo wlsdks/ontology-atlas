@@ -11,6 +11,7 @@ use hardened_git::RepoPath;
 use vault_document::{DocumentCache, LoadedVault};
 use vault_validation::{Changes, CitedPaths, EvidenceConcept, judge_concept, moved_pairs};
 
+use super::since::{ChangeSince, Checked, commits_since, described};
 use super::{
     CodeRoots, MARKS_MAX, RecheckDocument, Vault, committed_text, is_commit_name, without_marks,
 };
@@ -61,6 +62,9 @@ pub struct ListedPart {
     pub(super) seen: SeenPart,
     /// `false` when Git already says something newer of the part than its row does.
     pub(super) is_listed: bool,
+    /// The places in `Standing::changes` of every commit that touched a file the part cites since
+    /// its document was last checked; `None` when Git could not say.
+    pub(super) changes: Option<Vec<usize>>,
 }
 
 /// How the listed parts stand at one commit of each repository.
@@ -68,6 +72,8 @@ pub struct ListedPart {
 #[serde(rename_all = "camelCase")]
 pub struct Standing {
     pub(super) parts: Vec<ListedPart>,
+    /// Each commit behind the parts once.
+    pub(super) changes: Vec<ChangeSince>,
 }
 
 /// The code every document of the vault cites, by its vault-relative path, as `EvidenceRows` reads
@@ -183,6 +189,11 @@ impl Standing {
         });
         let unchanged = history.unchanged(kept, moved.collect());
         let head_at = |source: usize| heads.get(source).cloned().flatten();
+        let mut behind = Behind::default();
+        for (at, code) in facts.code.iter().enumerate() {
+            let of_source = parts.iter().filter(|part| part.source == at);
+            behind.read(facts, code, head_at(at).as_deref(), of_source);
+        }
         let parts = parts.into_iter().filter_map(|part| {
             let code = facts.code.get(part.source)?;
             let judged = judge_concept(
@@ -195,7 +206,9 @@ impl Standing {
             let is_listed = judged.gone.is_empty()
                 && last_moved == Some(&part.row.path)
                 && commit == part.row.commit.as_ref();
+            let changes = behind.by_document.remove(&part.row.document);
             Some(ListedPart {
+                changes,
                 seen: SeenPart {
                     document: part.row.document,
                     source: part.row.source,
@@ -208,6 +221,66 @@ impl Standing {
         });
         Self {
             parts: parts.collect(),
+            changes: behind.changes,
+        }
+    }
+}
+
+/// The commits behind the listed parts.
+#[derive(Default)]
+struct Behind {
+    changes: Vec<ChangeSince>,
+    /// By document; one Git could not say of is not here.
+    by_document: HashMap<String, Vec<usize>>,
+}
+
+impl Behind {
+    /// Adds the parts whose code is in the repository `code` tells of.
+    fn read<'a>(
+        &mut self,
+        facts: &GitFacts,
+        code: &CodeFacts,
+        head: Option<&str>,
+        parts: impl Iterator<Item = &'a Part>,
+    ) {
+        let is_folder = |file: &str| code.cited.get(file).is_some_and(|change| change.is_dir);
+        let (documents, checked): (Vec<&String>, Vec<Checked<'_>>) = parts
+            .filter_map(|part| {
+                let dated = facts.documents.get(&part.row.document)?;
+                let files = part.concept.evidence_paths.iter();
+                let checked = Checked {
+                    at: code.compared_from(dated.last_commit.as_deref()?)?,
+                    files: files
+                        .filter(|file| !is_folder(file))
+                        .filter_map(|file| RepoPath::new(file))
+                        .collect(),
+                };
+                Some((&part.row.document, checked))
+            })
+            .unzip();
+        let root = Path::new(&code.source.root);
+        let Some(since) = head
+            .filter(|_| !checked.is_empty())
+            .and_then(|head| commits_since(root, head, &checked))
+        else {
+            return;
+        };
+        let Some(described) = described(root, &since.iter().flatten().collect()) else {
+            return;
+        };
+        let mut places: HashMap<&String, usize> = HashMap::new();
+        for (commit, change) in &described {
+            places.insert(commit, self.changes.len());
+            self.changes.push(change.clone());
+        }
+        for (document, commits) in documents.into_iter().zip(&since) {
+            let changes: Option<Vec<usize>> = commits
+                .iter()
+                .map(|commit| places.get(commit).copied())
+                .collect();
+            if let Some(changes) = changes {
+                self.by_document.insert(document.clone(), changes);
+            }
         }
     }
 }
