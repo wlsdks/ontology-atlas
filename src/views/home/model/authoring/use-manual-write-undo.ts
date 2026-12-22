@@ -59,6 +59,11 @@ export function useManualWriteUndo({
     undoToastIdRef.current = null;
   }, [toast]);
 
+  // Undo never writes into another folder, so its offer does not follow the person there.
+  useEffect(() => {
+    if (folder !== null && lastWriteRef.current && lastWriteRef.current.folder !== folder) withdrawUndoToast();
+  }, [folder, withdrawUndoToast]);
+
   /** The file's text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
   const readText = useCallback(async (slug: string): Promise<string | null> => {
     const handle = vaultRef.current.fileHandles.get(slug);

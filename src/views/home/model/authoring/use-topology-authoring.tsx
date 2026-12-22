@@ -21,6 +21,7 @@ import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./creat
 import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { useTopologyEdgeInteractions } from "./use-topology-edge-interactions";
 
 /** A concept's document as the edit read it. */
@@ -484,6 +485,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       cancelled = true;
     };
   }, [nodeEditTarget, vault.manifest, vault.fileHandles]);
+  const failureSentence = useFailureSentence();
+  const whyNotSaved = useCallback(
+    (error: unknown) => error instanceof VaultConflictError ? t("explanationEdit.conflict") : failureSentence(error, t("explanationEdit.error")).sentence,
+    [failureSentence, t],
+  );
   /** Nothing is left to write to: the editor stays open with the text, as after any refused save. */
   const refuseLostDocument = useCallback((): never => {
     toast.show(t("documentGoneSave"), "error");
@@ -501,14 +507,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
         // A conflict says the file changed elsewhere and what the next save does, unlike a broken
         // disk.
         // Rethrown so `NodeExplanationEdit` stays open with the person's draft.
-        toast.show(
-          t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"),
-          "error",
-        );
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, vault, toast, t],
+    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, vault, toast, t, whyNotSaved],
   );
   const readEditTarget = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return null;
@@ -525,11 +528,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       try {
         await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
       } catch (error) {
-        toast.show(t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"), "error");
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [runManualWrite, t, toast, vault],
+    [runManualWrite, toast, vault, whyNotSaved],
   );
   // A key edit Rust writes; the person saw the manifest's version (`target.mtime`).
   const saveKeysInPlace = useCallback(
@@ -548,11 +551,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
           message,
         });
       } catch (error) {
-        toast.show(t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"), "error");
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [runManualWrite, t, toast, vault],
+    [runManualWrite, toast, vault, whyNotSaved],
   );
   const renameConcept = useCallback(
     async (next: string) => {
