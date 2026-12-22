@@ -185,6 +185,28 @@ fn a_recorded_folder_not_granted_here_is_named_with_a_way_to_choose_one() {
     assert_eq!(read(&folders)["view"]["currentness"], "current");
 }
 
+#[test]
+fn a_recorded_path_that_names_no_place_on_this_computer_is_not_looked_at() {
+    let folders = folders();
+    let _scope = EnforcedScope::granting(&[(&folders.vault).into(), (&folders.code).into()]);
+    connect(&folders.vault, &folders.code);
+    let recorded = record(&folders.vault);
+    let bindings = json!(read_project_source_bindings(folders.vault.clone()));
+    let spelled = bindings["bindings"][0]["rootPath"].to_string();
+    for planted in [r"\\host\share\code", "code"] {
+        let text = recorded.replace(&spelled, &json!(planted).to_string());
+        assert_ne!(text, recorded);
+        fs::write(Path::new(&folders.vault).join(RECORD), text).unwrap();
+        let bindings = json!(read_project_source_bindings(folders.vault.clone()));
+        assert_eq!(bindings["gone"], json!([]), "{planted} was asked about");
+        assert_eq!(
+            read(&folders)["view"]["topGap"]["id"],
+            "source_unreadable",
+            "{planted}"
+        );
+    }
+}
+
 /// The whole fault: a project that holds its own map in `atlas/`, connected, then renamed.
 #[cfg(unix)]
 #[test]
