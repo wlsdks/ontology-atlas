@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  dropRouteCrossfade,
   isRouteCrossfadeRunning,
   navigateWithCrossfade,
   readCrossfadeBudgetMs,
@@ -57,6 +58,17 @@ describe("route crossfade — the pane leaves, the route changes, the next pane 
     expect(phase()).toBe("arriving");
     endFade();
     expect(phase()).toBeNull();
+    expect(isRouteCrossfadeRunning()).toBe(false);
+  });
+
+  it("never opens the screen of a fade out that another way of leaving took over", () => {
+    const navigate = vi.fn();
+    navigateWithCrossfade("/architecture/", navigate, FROM);
+    dropRouteCrossfade();
+    expect(phase()).toBe("arriving");
+    endFade();
+    vi.runAllTimers();
+    expect(navigate).not.toHaveBeenCalled();
     expect(isRouteCrossfadeRunning()).toBe(false);
   });
 

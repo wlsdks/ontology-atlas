@@ -5,7 +5,6 @@ import type { FootprintTrailEntry, TrailStepCaption } from "../../lib/trail/foot
 
 const LABELS: TopologyTrailChipLabels = {
   heading: "걸어온 길",
-  triggerAriaLabel: "걸어온 길 열기",
   currentLabel: "지금 여기",
   justNowLabel: "방금 전",
   stepsAgoLabel: (count) => `${count}걸음 전`,

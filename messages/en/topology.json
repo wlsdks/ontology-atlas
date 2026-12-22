@@ -214,7 +214,6 @@
     "spotlightNeedsFolderTooltip": "Open your ontology folder to see which concepts changed recently",
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
-    "switchToMyDataAriaLabel": "Open your ontology folder and show its concepts on the map (⌘O)",
     "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
     "changeAnnouncement": "{count, plural, one {# concept updated} other {# concepts updated}}",
     "close": "Close",
@@ -358,7 +357,6 @@
   "footprint": {
     "chipLabel": "History · {count}",
     "heading": "History",
-    "triggerAriaLabel": "Open history",
     "currentLabel": "You are here",
     "justNowLabel": "Just now",
     "stepsAgoLabel": "{count} back",

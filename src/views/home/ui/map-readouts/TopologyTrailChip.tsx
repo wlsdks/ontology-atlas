@@ -20,7 +20,6 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 
 export interface TopologyTrailChipLabels {
   heading: string;
-  triggerAriaLabel: string;
   currentLabel: string;
   justNowLabel: string;
   stepsAgoLabel: (count: number) => string;
@@ -169,7 +168,7 @@ export function TopologyTrailChip({
           }}
           aria-haspopup="true"
           aria-expanded={open}
-          aria-label={labels.triggerAriaLabel}
+          aria-label={label}
           title={label}
           data-testid="topology-trail-chip-trigger"
           className={controlClass({
