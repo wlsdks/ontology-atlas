@@ -197,6 +197,16 @@ fn is_code_itself(vault: &Path) -> bool {
         .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
 }
 
+/// Whether the repository the server would find around the vault is one the app was not given: a
+/// home folder kept in Git is refused by the picker, yet Git answers with it from any folder below.
+fn stands_in_unopened_repository(vault: &Path) -> bool {
+    vault.ancestors().any(|folder| folder.join(".git").exists())
+        && !crate::git::find_repo_root(vault)
+            .ok()
+            .flatten()
+            .is_some_and(|top| crate::vault::grants::is_source_granted(&top))
+}
+
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.
 fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     let mut kept: Vec<(String, std::ffi::OsString)> = Vec::new();
@@ -211,7 +221,9 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     }
     kept.push(("OATLAS_VAULT".into(), vault.as_os_str().to_owned()));
     kept.push(("OATLAS_TOOL_PROFILE".into(), "construction".into()));
-    if let Some(root) = project_root(vault) {
+    if let Some(root) = project_root(vault)
+        .or_else(|| stands_in_unopened_repository(vault).then(|| vault.to_path_buf()))
+    {
         kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
     }
     kept

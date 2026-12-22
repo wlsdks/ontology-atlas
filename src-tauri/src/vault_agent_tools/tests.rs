@@ -770,6 +770,35 @@ fn a_held_write_the_server_answered_without_writing_is_not_applied() {
     conversations.close("main", "c1");
 }
 
+/// Git finds the repository around a vault by itself; one the app was never given, such as a home
+/// folder kept in Git, is not the server's to read.
+#[test]
+fn a_repository_around_the_vault_that_was_not_opened_is_not_the_childs_to_read() {
+    let home = temp_dir("dotfiles-home");
+    let made = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&home)
+        .status()
+        .unwrap();
+    assert!(made.success(), "git init");
+    let vault = home.join("notes");
+    std::fs::create_dir_all(&vault).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let root = |vault: &Path| {
+        child_environment(vault)
+            .into_iter()
+            .find(|(name, _)| name == "OATLAS_REPO_ROOT")
+            .map(|(_, value)| PathBuf::from(value))
+    };
+    assert_eq!(root(&vault), Some(vault.clone()));
+    crate::vault::grants::grant_source_root(&home);
+    assert_eq!(
+        root(&vault),
+        None,
+        "the server finds an opened one by itself"
+    );
+}
+
 #[test]
 fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
     let vault = temp_dir("unresolvable");
