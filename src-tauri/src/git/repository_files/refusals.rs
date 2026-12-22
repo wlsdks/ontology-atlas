@@ -6,9 +6,10 @@ use std::path::Path;
 use hardened_git::{Filtered, OperationInProgress};
 use serde::Serialize;
 
+use super::attributes::{Attributes, attributes};
 use super::differences::{Difference, differences, one_difference};
 use super::listing::{ChangedFile, How, Known, Listing, Mode};
-use super::{ended_by_nul, names_of, printed};
+use super::{ended_by_nul, names_of};
 use crate::git::document::withheld::{FileOnDisk, read_without_links};
 use crate::git::held_files::{HeldFiles, readable};
 use crate::git::runner::{filtered_files, run_git, run_git_with_input};
@@ -43,15 +44,8 @@ pub(in super::super) enum NoTick {
 pub(in super::super) struct Judged {
     reasons: HashMap<String, NoTick>,
     differences: HashMap<String, Difference>,
-    /// By name, the `filter` and `diff` attributes where they are set.
+    /// By name, where any is set.
     attributes: HashMap<String, Attributes>,
-}
-
-#[derive(Debug, Default, Clone)]
-struct Attributes {
-    filter: Option<String>,
-    is_never_compared: bool,
-    marker: Option<usize>,
 }
 
 impl Judged {
@@ -101,16 +95,16 @@ pub(in super::super) fn judge(
             outside,
         )
     });
-    let filtered = filtered??;
+    let (filtered, attributes) = (filtered??, attributes??);
     let head = listing.head.as_deref();
     let differences = head.map_or_else(
         || Ok(HashMap::new()),
-        |head| differences(repo_root, head, files, &filtered),
+        |head| differences(repo_root, head, files, &filtered, &attributes),
     )?;
     let mut judged = Judged {
         reasons: HashMap::new(),
         differences,
-        attributes: attributes??,
+        attributes,
     };
     let (kept, unregistered, outside) = (kept??, unregistered??, outside?);
     let folded = same_name_to_the_disk(repo_root, files)?;
@@ -297,37 +291,8 @@ fn holds_a_mark(text: &[u8], size: usize) -> bool {
     text.split(|byte| *byte == b'\n').any(|line| {
         let is_mark = |mark: u8| {
             line.iter().take_while(|byte| **byte == mark).count() == size
-                && line.get(size).is_none_or(|next| next.is_ascii_whitespace())
+                && line.get(size).is_none_or(u8::is_ascii_whitespace)
         };
         is_mark(b'<') || is_mark(b'>')
     })
-}
-
-fn attributes(repo_root: &Path, names: &[String]) -> Result<HashMap<String, Attributes>, String> {
-    let ask = [
-        "check-attr",
-        "-z",
-        "--stdin",
-        "filter",
-        "diff",
-        "conflict-marker-size",
-    ];
-    let names = ended_by_nul(names.iter().map(String::as_str));
-    let answer = printed(repo_root, &ask, &names)?;
-    let mut fields = answer.split(|byte| *byte == 0).map(readable);
-    let mut found: HashMap<String, Attributes> = HashMap::new();
-    while let (Some(name), Some(attribute), Some(value)) =
-        (fields.next(), fields.next(), fields.next())
-    {
-        if value == "unspecified" {
-            continue;
-        }
-        let of_file = found.entry(name).or_default();
-        match attribute.as_str() {
-            "filter" => of_file.filter = Some(value),
-            "diff" => of_file.is_never_compared = value == "unset",
-            _ => of_file.marker = value.parse().ok().filter(|size| *size > 0),
-        }
-    }
-    Ok(found)
 }

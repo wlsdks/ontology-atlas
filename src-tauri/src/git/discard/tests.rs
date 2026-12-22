@@ -11,7 +11,7 @@ use crate::app_shell::trash::Trash;
 use crate::app_shell::trash::stand_in::{StandIn, install};
 use crate::git::held_text::{self, Act, Aside, MOST_HELD, Standing, Taking, git_put_back};
 use crate::git::repository_changes::git_repository_changes;
-use crate::git::repository_files::planted::{Planted, numbered};
+use crate::git::repository_files::test_support::{Planted, numbered};
 
 #[cfg(target_os = "macos")]
 mod recorded;

@@ -26,9 +26,6 @@ pub(super) enum Sign {
     Added,
 }
 
-/// The pointer Git keeps in place of a file that LFS holds.
-const POINTER: &str = "version https://git-lfs.github.com/spec/";
-
 impl Patch {
     /// Reads `patch` line by line; what is no part of the format is passed over.
     pub(super) fn read(patch: &str) -> Self {
@@ -97,15 +94,16 @@ impl Patch {
         self.places.is_empty() && !self.is_binary && self.modes.len() == 2
     }
 
+    /// Whether a side of it is the pointer Git keeps in place of a file that LFS holds.
     pub(super) fn is_pointer(&self) -> bool {
         let first = self.places.first();
         first.is_some_and(|place| {
+            let side = |other: Sign| {
+                let lines = place.lines.iter().filter(move |(sign, _)| *sign != other);
+                lines.map(|(_, text)| text.as_str())
+            };
             place.old.max(place.new) == 1
-                && place
-                    .lines
-                    .iter()
-                    .take(2)
-                    .any(|(_, text)| text.starts_with(POINTER))
+                && (starts_a_pointer(side(Sign::Added)) || starts_a_pointer(side(Sign::Removed)))
         })
     }
 
@@ -114,6 +112,22 @@ impl Patch {
         let lines = self.places.iter().flat_map(|place| &place.lines);
         lines.filter(|(sign, _)| *sign != Sign::Same).count()
     }
+}
+
+/// By the form and not by one address, which an older LFS wrote otherwise. An extension of LFS writes
+/// lines of its own before the hash.
+fn starts_a_pointer<'a>(lines: impl Iterator<Item = &'a str>) -> bool {
+    let mut lines = lines.filter(|line| !line.starts_with("ext-"));
+    let mut next = || lines.next().unwrap_or_default();
+    let (version, id, size) = (next(), next(), next());
+    let hash = id.strip_prefix("oid sha256:").unwrap_or_default();
+    let size = size.strip_prefix("size ").unwrap_or_default();
+    version.starts_with("version https://")
+        && version.ends_with("/spec/v1")
+        && hash.len() == 64
+        && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && !size.is_empty()
+        && size.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// `@@ -old,count +new,count @@ words`.

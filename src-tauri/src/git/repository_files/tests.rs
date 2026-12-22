@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::time::{Duration, SystemTime};
 
-use super::planted::Planted;
+#[cfg(unix)]
+use super::differences::one_difference;
+use super::test_support::Planted;
 use super::*;
 use crate::git::runner::hardened_repository;
 
@@ -389,4 +391,87 @@ fn a_conflict_with_a_deleted_side_stays_one() {
     planted.write("a.txt", "three\n");
     let expected = [("a.txt", Some(NoTick::Conflict))];
     assert_eq!(planted.reasons(), reasons(expected));
+}
+
+/// Past the time within which a write could hide behind the one before it.
+#[cfg(unix)]
+fn settle() {
+    std::thread::sleep(Duration::from_millis(2_200));
+}
+
+#[cfg(unix)]
+impl Planted {
+    /// The count of `path` that is still known, `None` for one that has to be counted.
+    fn known(&self, path: &str) -> Option<kept_counts::Count> {
+        let set = attributes::attributes(&self.work, &[path.to_string()]).unwrap();
+        let moment = kept_counts::Moment::before_counting(&self.work, &set).unwrap();
+        moment.known(&[&self.listed(path)]).unwrap()[0]
+    }
+
+    fn difference(&self, path: &str) -> Option<Difference> {
+        let listing = Listing::read(&self.work).unwrap();
+        let judged = judge(&self.work, &listing, &listing.files, None).unwrap();
+        judged.difference(&self.listed(path))
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_count_is_kept_until_the_file_or_what_git_counts_by_changes() {
+    let files = [("a.txt", "one\n"), ("gone.txt", "1\n2\n")];
+    let planted = Planted::new("counts-kept", &files);
+    let lines = |added: usize, removed: usize| Some(Difference::Lines { added, removed });
+    let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    planted.write("a.txt", "two\nsix\n");
+    planted.set_time("a.txt", time);
+    planted.remove("gone.txt");
+    settle();
+    assert_eq!(planted.known("a.txt"), None, "nobody counted it yet");
+    assert_eq!(planted.difference("a.txt"), lines(2, 1));
+    assert_eq!(planted.known("a.txt"), Some(lines(2, 1)));
+    assert_eq!(planted.known("gone.txt"), Some(lines(0, 2)));
+
+    // As long as before, under the time it had.
+    planted.write("a.txt", "one\nsix\n");
+    planted.set_time("a.txt", time);
+    assert_eq!(planted.difference("a.txt"), lines(1, 0));
+    settle();
+    assert_eq!(planted.difference("a.txt"), lines(1, 0));
+    assert_eq!(planted.known("a.txt"), Some(lines(1, 0)));
+
+    planted.git(&["config", "core.autocrlf", "input"]);
+    assert_eq!(planted.known("a.txt"), None, "another setting");
+    assert_eq!(planted.difference("a.txt"), lines(1, 0));
+    planted.write(".git/info/attributes", "a.txt -diff\n");
+    assert_eq!(planted.known("a.txt"), None, "another attribute");
+    assert_eq!(planted.difference("a.txt"), Some(Difference::Binary));
+    planted.write(".git/info/attributes", "");
+    planted.git(&["rm", "-q", "--cached", "a.txt"]);
+    assert_eq!(planted.known("a.txt"), None, "taken out of Git");
+}
+
+/// The count may be of the content before or of the one after.
+#[cfg(unix)]
+#[test]
+fn a_count_during_which_the_file_was_written_is_not_kept() {
+    let planted = Planted::new("counts-raced", &[("a.txt", "one\n")]);
+    planted.write("a.txt", "two\n");
+    settle();
+    let set = BTreeMap::new().into_iter().collect();
+    let moment = kept_counts::Moment::before_counting(&planted.work, &set).unwrap();
+    let of_before = differences_of(&planted);
+    planted.write("a.txt", "two\nsix\nten\n");
+    settle();
+    let file = planted.listed("a.txt");
+    moment.keep(&[&file], &of_before).unwrap();
+    assert_eq!(planted.known("a.txt"), None);
+}
+
+#[cfg(unix)]
+fn differences_of(planted: &Planted) -> std::collections::HashMap<String, Difference> {
+    let found = one_difference(&planted.work, "HEAD", "a.txt").unwrap();
+    found
+        .map(|it| ("a.txt".to_string(), it))
+        .into_iter()
+        .collect()
 }
