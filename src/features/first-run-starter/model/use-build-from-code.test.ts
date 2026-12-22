@@ -20,7 +20,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
-  createTauriVaultHandle: (path: string) => ({ kind: 'directory', name: path.split('/').at(-1) }),
+  createTauriVaultHandle: (path: string, name?: string) => ({ kind: 'directory', name: name ?? path.split('/').at(-1) }),
 }));
 
 const pick = vi.hoisted(() => vi.fn(async (_title: string) => null));
@@ -77,7 +77,7 @@ describe('offering a code folder', () => {
   it('names the map it creates after the project, so the rail and recent folders do not all say atlas', async () => {
     await offered('/Users/dana/shop', CODE);
     expect(ensureChild).toHaveBeenCalledWith('/Users/dana/shop', 'atlas');
-    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/atlas' }));
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', handle: expect.objectContaining({ name: 'shop' }), desktopRootPath: '/Users/dana/shop/atlas' }));
   });
 
   it('goes on in the map the project keeps in docs/ontology and makes no second one', async () => {
