@@ -202,14 +202,15 @@ export function HarnessTableRows({
               onClick={() => onSelect(item.key)}
               className={cn(columns, 'w-full')}
             >
-              <span className={cn('flex min-w-0 items-baseline gap-2', parent && 'pl-5')}>
+              {/* The note drops under the name before the name is cut. */}
+              <span className={cn('flex min-w-0 flex-wrap items-baseline gap-x-2', parent && 'pl-5')}>
                 <MiddleTruncated
                   label={optionLabel(option)}
-                  className={cn('min-w-0 text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+                  className={cn('min-w-0 max-w-full text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
                 />
                 {/* Only a mark that carries a state is drawn; a plain file's would be the same dot on every row. */}
                 {mark === 'filled' ? null : <span className="self-center"><HarnessFileMark kind={mark} strong={selected} /></span>}
-                {note.length > 0 ? <span className="shrink-0 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{note.join(' · ')}</span> : null}
+                {note.length > 0 ? <span className="min-w-0 break-keep text-label text-[color:var(--color-text-tertiary)]">{note.join(' · ')}</span> : null}
               </span>
               <span className="flex min-w-0 items-center overflow-hidden">
                 {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}

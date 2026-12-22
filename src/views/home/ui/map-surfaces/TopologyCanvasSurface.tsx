@@ -53,6 +53,8 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   heldLocalGraphStack: string[];
   topologyVisibleCount: number | null;
   readoutStepsAside: boolean;
+  /** A panel or a card stands at the map's right. */
+  rightPanelOpen: boolean;
   requestVaultOpen: () => void;
   topologyInspectorState: Pick<
     ReturnType<typeof useTopologyInspectorState>,
@@ -101,7 +103,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
     mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
-    heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
+    heldLocalGraphStack, topologyVisibleCount, readoutStepsAside, rightPanelOpen,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
     topologyGraphProjection, topologyNavigationActions, topologyInspectorState,
@@ -327,6 +329,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           pending={(topologyRenderState.renderCanvas && !mapMountTaskReady) || mapAnalysis === undefined}
           // The workarounds lens keys its marks in its own panel and stands its strip above this row.
           folded={props.lensMarks != null}
+          besidePanel={rightPanelOpen}
           onCoverageShownChange={onCoverageShownChange}
           coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
             ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />

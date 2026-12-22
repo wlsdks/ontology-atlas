@@ -417,7 +417,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           ))}
           <div className="sticky left-0 z-10 flex-none bg-[color:var(--color-canvas)]" style={{ width: NAMES_WIDTH, height: geometry.height }}>
             {geometry.rows.map((row) => (
-              <div key={row.slug ?? 'not-known'} data-testid="flow-row" data-row={row.slug ?? ''} className="absolute left-6 right-3 flex items-center gap-2.5" style={{ top: row.markY - 12 }}>
+              <div key={row.slug ?? 'not-known'} data-testid="flow-row" data-row={row.slug ?? ''} className="absolute left-6 right-3 flex -translate-y-1/2 items-center gap-2.5" style={{ top: row.markY }}>
                 {row.slug ? (
                   // An empty frame reads as a checkbox: a row whose type is not known yet keeps only the space.
                   <span className={cn('flex size-6 flex-none items-center justify-center text-[color:var(--color-text-tertiary)]', rowGlyph(rowTypes.get(row.slug)) && 'rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)]')}>
@@ -429,7 +429,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
                     <circle cx="18" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1" />
                   </svg>
                 )}
-                <span className={cn('min-w-0 truncate text-body leading-body', row.slug ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                <span className={cn('line-clamp-2 min-w-0 break-keep text-body leading-body [overflow-wrap:anywhere]', row.slug ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
                   {row.title ?? t('map.notKnownYet')}
                 </span>
               </div>

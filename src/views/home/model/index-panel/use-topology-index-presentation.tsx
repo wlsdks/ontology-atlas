@@ -20,7 +20,7 @@ interface Options {
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "selectedEdge">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "selectedEdge">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "placeRoot">;
   topologyRouteControls: Pick<
@@ -42,11 +42,12 @@ export function useTopologyIndexPresentation({
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
   const { ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
-  const { canCreateNode, selectedEdge } = topologyAuthoring;
+  const { canCreateNode, createNodeOpen, selectedEdge } = topologyAuthoring;
 
   // Bound to the datasheet being shown, so when Neural's ✕ folds it and keeps the selection INDEX
-  // returns. An open edge panel docks in the same slot, so INDEX yields to it too.
-  const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null;
+  // returns. An open edge panel and the card that adds a concept dock in the same slot, so INDEX yields
+  // to them too.
+  const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null || createNodeOpen;
   const belowKeepWidth = useViewportBelow(SELECTION_KEEPS_INDEX_FROM_PX);
   const {
     manualExpand: indexManualExpandDuringSelection,

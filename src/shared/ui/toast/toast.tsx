@@ -13,6 +13,7 @@ import { toast as sonnerToast, Toaster, useSonner } from 'sonner';
 
 import { OVERLAY_CLOSE_BOX, OVERLAY_CLOSE_ICON_SIZE } from '../controls/close-button';
 import { ICON_SIZE } from '../tokens/icon-size';
+import { forgetToastMove, moveToastClear } from './toast-clearance';
 import {
   publishToastLane,
   TOAST_BOTTOM_WALL_VAR,
@@ -83,8 +84,8 @@ export function useToastAnchor(anchor: ToastAnchor | null): void {
 }
 
 /**
- * Republishes the lane on the next frame while a toast stands, because a wall can move under it
- * (dock opening, INDEX folding, resize). Nothing is observed with no toast shown.
+ * Republishes the lane on the next frame while a toast stands, and keeps the toast off the controls
+ * there, because a wall or a card can move under it (dock opening, INDEX folding, resize). Nothing is observed with no toast shown.
  */
 function useToastLane(active: boolean): void {
   useEffect(() => {
@@ -98,6 +99,7 @@ function useToastLane(active: boolean): void {
         observed.add(element);
         resize.observe(element);
       }
+      moveToastClear();
     };
     function schedule() {
       frames.request();
@@ -242,6 +244,7 @@ export function useToast(): ToastApi {
         : `${tone}:${message}`;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
+      forgetToastMove();
       const options = {
         id,
         ...(action ? { action: { label: action.label, onClick: action.onClick } } : {}),
