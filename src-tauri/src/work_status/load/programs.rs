@@ -51,6 +51,22 @@ pub(super) fn program_name(executable: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Whether an app brought `executable` along. Python for macOS is itself packed as an app.
+pub(super) fn is_an_apps_own(executable: &Path) -> bool {
+    executable
+        .components()
+        .rev()
+        .find_map(|part| part.as_os_str().to_str()?.strip_suffix(".app"))
+        .is_some_and(|innermost| innermost != "Python")
+}
+
+/// Whether `executable` is part of macOS itself; the person's own disk also has a path under
+/// `/System`.
+pub(super) fn is_macos_own(executable: &Path) -> bool {
+    (executable.starts_with("/System") && !executable.starts_with("/System/Volumes/Data"))
+        || executable.starts_with("/usr/libexec")
+}
+
 pub(super) fn shown_name(name: &str) -> Option<PlainText> {
     PlainText::line(name, NAME_MAX_CHARS)
 }
@@ -79,7 +95,7 @@ pub(super) fn outside_programs(observed: &[Observed<'_>]) -> Option<OutsideProgr
         .iter()
         .filter(|process| process.holder == Holder::Outside);
     for process in outside {
-        let (Some(name), Some(usage)) = (process.outside_name.as_deref(), process.usage) else {
+        let (Some(name), Some(usage)) = (process.name.as_deref(), process.usage) else {
             continue;
         };
         let one = ProgramSum {

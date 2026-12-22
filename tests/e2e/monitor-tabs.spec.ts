@@ -195,7 +195,7 @@ test.describe("Monitor's toolbar", () => {
     test(`stands CPU, memory and ports in the same place on every tab (${locale})`, async ({ page }) => {
       const four = monitorFour(Date.now());
       const [first] = four.load.ports!;
-      const twoPorts = [first!, { ...first!, port: 5173 }];
+      const twoPorts = [first!, { ...first!, ports: [5173] }];
       await openWorkStatus(page, four.rows, four.activity, { width: 1512, height: 900, locale, sessions: four.sessions, load: { ...sampleWith(four.load, { cpuCores: 10.9 }), ports: twoPorts }, pulse: four.pulse });
       for (const width of [1512, 1040]) {
         await page.setViewportSize({ width, height: 800 });
@@ -219,7 +219,7 @@ test.describe("Monitor's toolbar", () => {
     test(`gives up the pill's age, then its name, and leaves no hole where they stood (${cpuCores} cores)`, async ({ page }) => {
       const four = await openMonitorFour(page);
       const [first] = four.load.ports!;
-      await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, port: 5173 }] });
+      await setLoad(page, { ...sampleWith(four.load, { cpuCores }), ports: [first!, { ...first!, ports: [5173] }] });
       await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(`${cpuCores}`, { timeout: 15_000 });
       await tab(page, "worktrees").click();
       const pill = page.getByTestId("monitor-waiting-pill");

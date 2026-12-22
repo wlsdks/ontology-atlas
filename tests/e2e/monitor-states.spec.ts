@@ -173,9 +173,11 @@ test.describe("Monitor's states", () => {
     const line = (id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
     await expect(line("feat-export-csv")).toHaveAttribute("data-left", "files");
     await expect(line("feat-export-csv")).toContainText("2 not committed");
+    await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("last commit 15 min ago");
+    await expect(line("feat-export-csv"), "the same time as on Sessions").toContainText(/running (\d+ s|1 min)/);
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
-    await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Clean up merged");
+    await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Find merged");
 
     await page.goto("about:blank");
     await openWorkStatus(page, rows, { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900 });
@@ -393,7 +395,12 @@ test.describe("Monitor's states", () => {
     const laid = await drawField(page, pathsOf(SMALL), 71, ["fix-first-use-walk"]);
     await setLights(page, lightsOf(laid, [], Date.now(), 2));
     await readAgain(page);
-    await expect(page.getByTestId("field-left-out")).toHaveText("1 worktree is not drawn in full: too many file names or uncommitted files.");
+    await expect(page.getByTestId("field-left-out")).toHaveText("1 worktree drawn in part");
+    await expect(page.getByTestId("field-left-out")).toHaveAttribute("title", "1 worktree is not drawn in full: too many file names or uncommitted files.");
+    for (const width of [1280, 1440, 1728]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.getByTestId("field-left-out").evaluate((words) => words.scrollWidth - words.clientWidth), `cut at ${width}`).toBe(0);
+    }
     await setField(page, { ...laid.read, status: "failed", generation: 0, files: 0, folders: [], leaves: [], positions: "" });
     await readAgain(page);
     await expect(page.getByTestId("field-line")).toContainText("Git could not list the file names.");

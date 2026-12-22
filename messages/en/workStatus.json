@@ -71,7 +71,7 @@
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. It reads a program's name, never its command line or its files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. It opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
     "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
@@ -177,12 +177,13 @@
       "result": ":{port} stopped · {memory} came back",
       "stopped": ":{port} stopped",
       "notStopped": "Nothing was stopped on :{port}. Try again.",
-      "stillRunning": ":{port} is still running. Stop it in the terminal of session {number}.",
+      "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",
       "again": "Session {number} started :{port} again.",
-      "body": "The server session {number} started on localhost:{port} stops. The session keeps working and may start it again."
+      "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again.",
+      "bodyShort": "Session {number} keeps working."
     },
     "cancel": "Cancel",
     "changed": "Nothing was stopped. The server may have changed; check the list and try again."
@@ -199,7 +200,7 @@
     "chooseOther": "Choose another repository"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {Clean up merged} other {Clean up # merged}}",
+    "button": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
@@ -342,6 +343,7 @@
     "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
     "headingOne": "Files session {number} works in",
     "leftOut": "{count, plural, one {# worktree is} other {# worktrees are}} not drawn in full: too many file names or uncommitted files.",
+    "leftOutShort": "{count, plural, one {# worktree} other {# worktrees}} drawn in part",
     "changedAgo": "changed {age} ago"
   },
   "timeline": {
@@ -381,7 +383,14 @@
     "rest": "{count} more",
     "small": "{count, plural, one {# small program} other {# small programs}}",
     "outsidePrograms": "Programs outside sessions",
-    "under": "under {value}"
+    "under": "under {value}",
+    "outsideAgent": "Agent outside this repository",
+    "outsideAgentShort": "Outside this repository",
+    "macos": "macOS",
+    "openFor": "running {age}",
+    "openDays": "over {days, plural, one {# day} other {# days}}",
+    "morePorts": "+{count}",
+    "processes": "{count} programs"
   },
   "trees": {
     "unfinished": "Unfinished",

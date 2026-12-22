@@ -57,10 +57,10 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => run;
 
-/** What a row needs of a question once its yes is given: no command, and of its session no name. */
+/** What a row needs of a question once its yes is given: no command, no name of the program, its script or its folder, and of its session no name. */
 const withoutWords = (question: StopQuestion): StopQuestion => ({
   ...question,
-  line: { ...question.line, session: question.line.session && withoutName(withoutSteps(question.line.session)) },
+  line: { ...question.line, name: null, script: null, folder: null, session: question.line.session && withoutName(withoutSteps(question.line.session)) },
   step: null,
 });
 
