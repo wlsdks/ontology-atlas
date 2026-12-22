@@ -128,17 +128,25 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           case "git_file_lines": {
             const asked = (args.files as { path: string }[]).map((file) => file.path);
             const opens = args.open as string[];
-            type Listed = { path: string; stamp?: string; change: keyof typeof linesOfChange };
+            type Listed = { path: string; stamp?: string; change: keyof typeof linesOfChange; added: number | null; removed: number | null };
             const listed: Listed[] = args.commit === null
               ? ((nowChanges() as { rows?: Listed[] }).rows ?? [])
               : (opened.find((each) => each.hash === args.commit) ?? plainCommit).paths;
+            /** No more lines than the file's own counts; a renamed file has some only when it was edited too. */
+            const linesLikeIt = (row: Listed | undefined) => {
+              const count = (row?.added ?? 0) + (row?.removed ?? 0);
+              const like = linesOfChange[row?.change === "renamed" && count > 0 ? "added" : (row?.change ?? "modified")];
+              if (like.content.form !== "lines" || like.content.lines.some((line) => line.kind === "same")) return like;
+              const changed = like.content.lines.slice(0, count);
+              return { ...like, changed: changed.length, shown: changed.length, content: { form: "lines" as const, lines: changed } };
+            };
             return asked.map((path) => {
               const own = repository.lines.filter((each) => each.path === path);
               const row = listed.find((each) => each.path === path);
               const answer = own.find((each) => (each.content.form === "lines") === opens.includes(path))
                 ?? own[0]
                 ?? recordedLines.find((each) => each.path === path)
-                ?? { ...linesOfChange[row?.change ?? "modified"], path };
+                ?? { ...linesLikeIt(row), path };
               return { ...answer, stamp: row?.stamp ?? null };
             });
           }
