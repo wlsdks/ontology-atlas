@@ -33,7 +33,6 @@ function Subject({ text, found, room, className }: { text: string; found: string
   const [cut, setCut] = useState({ fits, from: 0 });
   if (cut.fits !== fits) setCut({ fits, from: 0 });
   // Where the word falls is known only once it is laid out; the answer is drawn before anything is painted.
-  /* eslint-disable react-hooks/set-state-in-effect */
   useLayoutEffect(() => {
     const box = boxRef.current;
     const mark = box?.querySelector("mark");
@@ -42,7 +41,6 @@ function Subject({ text, found, room, className }: { text: string; found: string
     const first = splitHighlightSegments(text, found ?? "")?.[0];
     if (first && !first.match) setCut({ fits, from: cutFrontAt(text, first.text.length, roomIn(box, text)) });
   }, [fits, cut.from, text, found]);
-  /* eslint-enable react-hooks/set-state-in-effect */
   return (
     <span ref={boxRef} title={text} className={cn("min-w-0 flex-1 truncate text-body", className)}>
       {cut.from > 0 ? (
