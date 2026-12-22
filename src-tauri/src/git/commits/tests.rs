@@ -1,6 +1,5 @@
 use super::*;
 use crate::git::test_support::Scratch;
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -118,9 +117,13 @@ fn the_diff_reply_carries_the_summary_and_counts_of_its_own_files() {
 
 #[test]
 fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
-    let small = diff_result(Vec::new(), "+small\n".to_string());
+    let small = diff_result(Vec::new(), "+small\n".to_string(), BTreeSet::new());
     assert_eq!((small.diff.as_str(), small.too_large), ("+small\n", false));
-    let huge = diff_result(Vec::new(), "+line\n".repeat(MAX_TREE_DIFF_BYTES / 6 + 1));
+    let huge = diff_result(
+        Vec::new(),
+        "+line\n".repeat(MAX_TREE_DIFF_BYTES / 6 + 1),
+        BTreeSet::new(),
+    );
     assert_eq!((huge.diff.as_str(), huge.too_large), ("", true));
 }
 
@@ -152,7 +155,7 @@ fn a_merge_lists_and_diffs_what_it_brought_in() {
     let fields: Vec<&String> = reply.as_object().unwrap().keys().collect();
     assert_eq!(
         fields,
-        ["diff", "tooLarge"],
+        ["diff", "tooLarge", "withheld"],
         "only what the commit's patch says, no counts of an empty list"
     );
 }

@@ -3,7 +3,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use super::briefing::valid_hash;
@@ -12,6 +12,7 @@ use super::changes::{
     format_snapshot_summary, get_porcelain_status, path_based_slug, read_kind_slug,
 };
 use super::document::vault_document_path;
+use super::document::withheld::patch_without_secrets;
 use super::repo::{require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 
@@ -45,6 +46,8 @@ pub struct GitDiffResult {
     summary: String,
     /// `files` by status, from the same entries as the list and the summary.
     counts: SnapshotCounts,
+    /// Files the patch leaves out because a name, old or new, says they hold a secret.
+    withheld: BTreeSet<String>,
 }
 
 /// One commit's vault-scope patch. The commit's files come with its `git_history` row, so this
@@ -54,6 +57,8 @@ pub struct GitDiffResult {
 pub struct GitCommitDiffResult {
     diff: String,
     too_large: bool,
+    /// As [`GitDiffResult::withheld`].
+    withheld: BTreeSet<String>,
 }
 
 /// The largest of this repository's 1,500 vault commits is 565 KB.
@@ -65,7 +70,7 @@ fn capped_diff(diff: String) -> (String, bool) {
     (if too_large { String::new() } else { diff }, too_large)
 }
 
-fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
+fn diff_result(files: Vec<ChangeEntry>, diff: String, withheld: BTreeSet<String>) -> GitDiffResult {
     let (diff, too_large) = capped_diff(diff);
     GitDiffResult {
         count: files.len(),
@@ -74,6 +79,7 @@ fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
         files,
         diff,
         too_large,
+        withheld,
     }
 }
 
@@ -302,20 +308,16 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
         let rows = get_porcelain_status(&repo_root, &pathspec)?;
         let changes = build_change_summary(&rows, &repo_root, &vault_dir);
 
-        let diff = if include_patch == Some(false) {
-            String::new()
+        let (diff, withheld) = if include_patch == Some(false) {
+            (String::new(), BTreeSet::new())
         } else {
             // Falls back to the index when there is no HEAD.
-            match run_git(&repo_root, &["diff", "HEAD", "--", &pathspec]) {
-                Ok(out) if out.success => out.stdout,
-                _ => match run_git(&repo_root, &["diff", "--", &pathspec]) {
-                    Ok(out) if out.success => out.stdout,
-                    _ => String::new(),
-                },
-            }
+            patch_without_secrets(&repo_root, &["diff", "HEAD"], &pathspec)
+                .or_else(|_| patch_without_secrets(&repo_root, &["diff"], &pathspec))
+                .unwrap_or_default()
         };
 
-        Ok(diff_result(changes, diff))
+        Ok(diff_result(changes, diff, withheld))
     })
 }
 
@@ -334,25 +336,21 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiff
             return Err("commit hash must be hexadecimal".to_string());
         }
 
-        let out = run_git(
-            &repo_root,
-            &[
-                "show",
-                "--format=",
-                "--no-color",
-                "--patch",
-                // A merge's default combined diff holds only its conflict resolutions, often nothing.
-                "--diff-merges=first-parent",
-                rev,
-                "--",
-                &pathspec,
-            ],
-        )?;
-        let (diff, too_large) = capped_diff(if out.success {
-            out.stdout
-        } else {
-            String::new()
-        });
-        Ok(GitCommitDiffResult { diff, too_large })
+        // A merge's default combined diff holds only its conflict resolutions, often nothing.
+        let shown = [
+            "show",
+            "--format=",
+            "--no-color",
+            "--diff-merges=first-parent",
+            rev,
+        ];
+        let (diff, withheld) =
+            patch_without_secrets(&repo_root, &shown, &pathspec).unwrap_or_default();
+        let (diff, too_large) = capped_diff(diff);
+        Ok(GitCommitDiffResult {
+            diff,
+            too_large,
+            withheld,
+        })
     })
 }

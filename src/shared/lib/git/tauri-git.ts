@@ -201,6 +201,8 @@ export interface GitDiffResult {
   summary: string;
   /** `files` by status, from the same reply. */
   counts: GitChangeCounts;
+  /** Files `diff` leaves out because a name, old or new, says they hold a secret. */
+  withheld?: string[];
 }
 
 /** Rust `GitPullResult`. */
@@ -279,6 +281,8 @@ export interface GitDocumentDiffResult {
   untracked: boolean;
   /** `true` when the document is too long to send whole; the caller falls back to its hunks. */
   tooLarge: boolean;
+  /** Why the text is not sent, a name that says secret or a link; `diff` is then empty. */
+  withheld?: 'secretName' | 'notAFile' | null;
 }
 
 /**
@@ -412,6 +416,8 @@ export async function gitDiff(
 export interface GitCommitDiffResult {
   diff: string;
   tooLarge: boolean;
+  /** As `GitDiffResult.withheld`. */
+  withheld?: string[];
 }
 
 /** The vault-scoped patch one commit wrote; `gitDiff` is the uncommitted working tree. */

@@ -13,9 +13,11 @@ use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
+use withheld::{FileOnDisk, Withheld, is_secret_name, read_without_links, withheld_names};
 
 #[cfg(test)]
 mod tests;
+pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +29,20 @@ pub struct GitDocumentDiffResult {
     untracked: bool,
     /// `diff` is then empty.
     too_large: bool,
+    /// Why the text is not sent; `diff` is then empty.
+    withheld: Option<Withheld>,
+}
+
+impl GitDocumentDiffResult {
+    fn withheld(path: String, untracked: bool, reason: Withheld) -> Self {
+        Self {
+            path,
+            diff: String::new(),
+            untracked,
+            too_large: false,
+            withheld: Some(reason),
+        }
+    }
 }
 
 /// The reader draws one element per line without windowing; past this ceiling
@@ -41,6 +57,7 @@ fn cap_document_diff(path: String, diff: String, untracked: bool) -> GitDocument
             diff: String::new(),
             untracked,
             too_large: true,
+            withheld: None,
         };
     }
     GitDocumentDiffResult {
@@ -48,7 +65,48 @@ fn cap_document_diff(path: String, diff: String, untracked: bool) -> GitDocument
         diff,
         untracked,
         too_large: false,
+        withheld: None,
     }
+}
+
+/// Context enough to send a document whole.
+const WHOLE: &str = "-U1000000";
+
+/// The file as text, empty when it is not there or is no text.
+fn text_in_folder(vault_dir: &Path, repo_root: &Path, repo_rel: &str) -> Result<String, Withheld> {
+    match read_without_links(vault_dir, &repo_root.join(repo_rel), u64::MAX) {
+        FileOnDisk::Read(bytes) => Ok(String::from_utf8(bytes).unwrap_or_default()),
+        FileOnDisk::NotAFile => Err(Withheld::NotAFile),
+        FileOnDisk::Missing | FileOnDisk::TooLarge | FileOnDisk::Unreadable => Ok(String::new()),
+    }
+}
+
+/// What `commit` changed in one document, against its first parent.
+fn diff_at_commit(
+    repo_root: &Path,
+    vault_spec: &str,
+    repo_rel: String,
+    commit: &str,
+) -> Result<GitDocumentDiffResult, String> {
+    let commit = validate_restore_source(commit)?;
+    // As `git_commit_diff`: a clean merge's combined diff is empty.
+    let shown = ["show", "--format=", "--diff-merges=first-parent", &commit];
+    let names = withheld_names(repo_root, &shown, vault_spec)
+        .map_err(|_| coded("restore-source-missing", ""))?;
+    if names.contains(&repo_rel) {
+        return Ok(GitDocumentDiffResult::withheld(
+            repo_rel,
+            false,
+            Withheld::SecretName,
+        ));
+    }
+    let mut args = shown.to_vec();
+    args.extend([WHOLE, "--no-color", "--", &repo_rel]);
+    let out = run_git(repo_root, &args)?;
+    if !out.success {
+        return Err(coded("restore-source-missing", ""));
+    }
+    Ok(cap_document_diff(repo_rel, out.stdout, false))
 }
 
 #[tauri::command(async)]
@@ -59,8 +117,6 @@ pub fn git_document_diff(
     previous_path: Option<String>,
 ) -> Result<GitDocumentDiffResult, String> {
     crate::blocking::in_place(|| {
-        const WHOLE: &str = "-U1000000";
-
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
@@ -75,27 +131,18 @@ pub fn git_document_diff(
             Some(previous) => Some(vault_document_path(previous, &vault_spec)?),
             None => None,
         };
+        let is_secret =
+            is_secret_name(&repo_rel) || previous_rel.as_deref().is_some_and(is_secret_name);
+        if is_secret {
+            return Ok(GitDocumentDiffResult::withheld(
+                repo_rel,
+                false,
+                Withheld::SecretName,
+            ));
+        }
 
         if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let src = validate_restore_source(hash)?;
-            let out = run_git(
-                &repo_root,
-                &[
-                    "show",
-                    WHOLE,
-                    "--no-color",
-                    "--format=",
-                    // As `git_commit_diff`: a clean merge's combined diff is empty.
-                    "--diff-merges=first-parent",
-                    &src,
-                    "--",
-                    &repo_rel,
-                ],
-            )?;
-            if !out.success {
-                return Err(coded("restore-source-missing", ""));
-            }
-            return Ok(cap_document_diff(repo_rel, out.stdout, false));
+            return diff_at_commit(&repo_root, &vault_spec, repo_rel, hash);
         }
 
         let rows = get_porcelain_status(&repo_root, &repo_rel)?;
@@ -103,7 +150,12 @@ pub fn git_document_diff(
             .iter()
             .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
         if untracked {
-            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let raw = match text_in_folder(&vault_dir, &repo_root, &repo_rel) {
+                Ok(raw) => raw,
+                Err(reason) => {
+                    return Ok(GitDocumentDiffResult::withheld(repo_rel, true, reason));
+                }
+            };
             let mut diff = format!(
                 "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
             );
@@ -114,12 +166,22 @@ pub fn git_document_diff(
             }
             return Ok(cap_document_diff(repo_rel, diff, true));
         }
+        let names = withheld_names(&repo_root, &["diff", "HEAD"], &vault_spec);
+        if names.as_ref().is_ok_and(|names| names.contains(&repo_rel)) {
+            return Ok(GitDocumentDiffResult::withheld(
+                repo_rel,
+                false,
+                Withheld::SecretName,
+            ));
+        }
         let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
         if let Some(previous) = previous_rel.as_deref() {
             args.push(previous);
         }
         let out = run_git(&repo_root, &args)?;
         let diff = if out.success {
+            // Without the names, nothing says this text did not come from a secret file.
+            names?;
             out.stdout
         } else {
             let mut staged: Vec<&str> = vec!["diff", WHOLE, "--no-color", "--", &repo_rel];
@@ -135,7 +197,12 @@ pub fn git_document_diff(
                 .lines()
                 .any(|line| line.starts_with('+') || line.starts_with('-'))
         {
-            let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
+            let raw = match text_in_folder(&vault_dir, &repo_root, &repo_rel) {
+                Ok(raw) => raw,
+                Err(reason) => {
+                    return Ok(GitDocumentDiffResult::withheld(repo_rel, false, reason));
+                }
+            };
             let mut context = format!("diff --git a/{repo_rel} b/{repo_rel}\n@@ -1,1 +1,1 @@\n");
             for line in raw.lines() {
                 context.push(' ');
