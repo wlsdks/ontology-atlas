@@ -80,7 +80,7 @@ function render(open: boolean) {
       changedSlugs,
       nodeBody: null,
       nodeEditTarget: null,
-      vaultLoaded: false,
+      bodyWritable: false,
       onSaveExplanation,
       datasheet: null,
     }),
@@ -124,7 +124,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
   it("updates reader state without rebuilding unchanged graph facts", () => {
     const initial: UseFullDetailModelArgs = {
       open: true, nodeFocus, selectedOntologyNode: selected, insight, changedSlugs,
-      nodeBody: null, nodeEditTarget: null, vaultLoaded: false, onSaveExplanation,
+      nodeBody: null, nodeEditTarget: null, bodyWritable: false, onSaveExplanation,
       datasheet: null,
     };
     const { result, rerender } = renderHook(useFullDetailModel, { initialProps: initial });
@@ -133,7 +133,7 @@ describe("useFullDetailModel: a closed surface does not traverse the graph", () 
       ...initial,
       nodeBody: { slug: "capability-alpha", raw: "Updated body", body: "Updated body" },
       nodeEditTarget: { vaultSlug: "capability-alpha" },
-      vaultLoaded: true,
+      bodyWritable: true,
       onSaveExplanation: save,
     });
     expect(result.current?.bodyMarkdown).toBe("Updated body");
@@ -170,7 +170,7 @@ describe("useFullDetailModel: a domain's partners", () => {
     renderHook(() =>
       useFullDetailModel({
         open: true, nodeFocus, selectedOntologyNode: domain, insight: { nodes: [domain], edges: [] },
-        changedSlugs, nodeBody: null, nodeEditTarget: null, vaultLoaded: false, onSaveExplanation,
+        changedSlugs, nodeBody: null, nodeEditTarget: null, bodyWritable: false, onSaveExplanation,
         datasheet: { nodeId: datasheetNodeId, domainUsage } as unknown as UseFullDetailModelArgs["datasheet"],
       }),
     ).result.current;
@@ -191,7 +191,7 @@ describe("useFullDetailModel: a domain's partners", () => {
     const insight = { nodes: [domain], edges: [] };
     const args = (datasheet: object): UseFullDetailModelArgs => ({
       open: true, nodeFocus, selectedOntologyNode: domain, insight,
-      changedSlugs, nodeBody: null, nodeEditTarget: null, vaultLoaded: false, onSaveExplanation,
+      changedSlugs, nodeBody: null, nodeEditTarget: null, bodyWritable: false, onSaveExplanation,
       datasheet: datasheet as UseFullDetailModelArgs["datasheet"],
     });
     const { rerender } = renderHook((props: UseFullDetailModelArgs) => useFullDetailModel(props), {

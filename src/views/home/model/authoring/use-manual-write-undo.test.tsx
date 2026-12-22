@@ -51,6 +51,28 @@ describe("undo of a manual write from the keyboard", () => {
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
   });
 
+  it("puts both files of one write back, the last one first", async () => {
+    const { files, vault, hook } = setup();
+    files.set("project", "before");
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/b",
+        write: async () => {
+          await vault.createDoc("domains/b", "made");
+          await vault.saveDoc("project", "linked");
+        },
+        written: "made",
+        alsoSlug: "project",
+        message: "created",
+      }),
+    );
+    await act(async () => {
+      hook.result.current.undoLastManualWrite();
+    });
+    expect(files.get("project")).toBe("before");
+    expect(files.has("domains/b")).toBe(false);
+  });
+
   it("writes nothing once another folder is open", async () => {
     const { files, vault, toast, hook, edit } = setup();
     await edit();
