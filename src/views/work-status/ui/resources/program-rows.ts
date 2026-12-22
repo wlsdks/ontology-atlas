@@ -58,10 +58,18 @@ export interface OutsideRows {
   system: Held | null;
 }
 
+/** The programs that hold the most of this computer, by cores or by memory, whichever is the larger share; largest memory first. */
+function largestOf(programs: readonly OutsideProgram[], mac: LoadRead['mac'], count: number): ReadonlySet<OutsideProgram> {
+  const shareOf = ({ cpuCores, memoryBytes }: OutsideProgram) =>
+    mac === null ? 0 : Math.max((cpuCores ?? 0) / mac.coreCount, memoryBytes / mac.memoryTotalBytes);
+  return new Set([...programs].sort((a, b) => shareOf(b) - shareOf(a)).slice(0, count));
+}
+
 /** The largest programs outside sessions, the other named ones as a sum, and what is left of the computer. */
 export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSession[], namedAtMost: number): OutsideRows {
   const programs: OutsideProgram[] | null = sample.outsidePrograms?.programs ?? null;
-  const past = programs?.slice(namedAtMost).map(heldBy) ?? [];
+  const largest = largestOf(programs ?? [], sample.mac, namedAtMost);
+  const past = programs?.filter(program => !largest.has(program)).map(heldBy) ?? [];
   const accounted = together([
     ...(programs ?? []).map(heldBy),
     ...sessions.flatMap(({ agent }) => {
@@ -71,7 +79,7 @@ export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSessio
   ]);
   const { mac } = sample;
   return {
-    named: programs?.slice(0, namedAtMost).map(program => ({ name: program.name, ...heldBy(program) })) ?? null,
+    named: programs?.filter(program => largest.has(program)).map(program => ({ name: program.name, ...heldBy(program) })) ?? null,
     more: past.length > 0 ? { count: past.length, ...together(past) } : null,
     system: mac && {
       cores: mac.cpuCores === null ? null : Math.max(0, mac.cpuCores - (accounted.cores ?? 0)),
