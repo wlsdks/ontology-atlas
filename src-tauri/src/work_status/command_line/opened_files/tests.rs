@@ -38,11 +38,12 @@ fn a_literal_path_given_to_a_program_that_opens_it_is_named() {
         ("rg -n --max-count 3 x a.ts", vec!["/w/a.ts"]),
         ("cat a.ts | grep x | head -5", vec!["/w/a.ts"]),
         ("git diff | grep x", vec![]),
-        ("cat a.ts 2>/dev/null; echo \"exit $?\"", vec!["/w/a.ts"]),
+        ("cat a.ts 2>&1 | head", vec!["/w/a.ts"]),
+        ("cat a.ts; cat b.ts 2>/dev/null", vec!["/w/a.ts"]),
+        ("cat a.ts; cat b.ts || true", vec!["/w/a.ts"]),
         ("FOO=1 cat a.ts", vec!["/w/a.ts"]),
         ("cat a.ts; sed -i '' s/a/b/ a.ts", vec!["/w/a.ts*"]),
         ("cargo test && cat a.ts", vec!["/w/a.ts"]),
-        ("cat a.ts || true", vec!["/w/a.ts"]),
         ("cat a.ts &&\n  cat b.ts", vec!["/w/a.ts", "/w/b.ts"]),
     ] {
         assert_eq!(named(command), expected, "{command}");
@@ -117,7 +118,6 @@ fn an_uncertain_form_names_nothing_at_all() {
 
 #[test]
 fn a_command_that_may_not_have_run_names_nothing() {
-    assert_eq!(named("cat a.ts || cat b.ts"), ["/w/a.ts"]);
     assert_eq!(
         named("cargo test && cat a.ts; echo done"),
         Vec::<String>::new()
@@ -136,6 +136,21 @@ fn a_command_that_may_not_have_run_names_nothing() {
         "it stops inside the first file"
     );
     assert_eq!(named("sed 5q a.ts"), ["/w/a.ts"]);
+}
+
+/// Review: a failure nobody sees may be a file that never opened.
+#[test]
+fn a_hidden_failure_names_nothing() {
+    for command in [
+        "cat a.ts || true",
+        "cat a.ts || cat b.ts",
+        "cat a.ts && ls || echo none",
+        "cat a.ts 2>/dev/null",
+        "cat a.ts 2>>log | head",
+        "cat a.ts &>/dev/null; echo done",
+    ] {
+        assert!(named(command).is_empty(), "{command}");
+    }
 }
 
 #[test]

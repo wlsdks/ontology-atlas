@@ -56,6 +56,8 @@ impl KnownStep {
 #[derive(Debug)]
 pub(crate) struct KnownHand {
     pub(crate) hand: HandKey,
+    /// Whose numbers `steps` have: a process that starts another conversation has another.
+    pub(crate) trail: u64,
     /// 0: its file was read from its first record.
     pub(crate) known_since_ms: i64,
     /// The lowest number still held, or the next one when none is.
@@ -212,7 +214,10 @@ impl Repository {
         let mut before: Vec<Hand> = std::mem::take(&mut self.hands);
         let mut changed = false;
         for known in hands {
-            let at = before.iter().position(|hand| hand.known.hand == known.hand);
+            // One of another trail stays behind and leaves below.
+            let at = before
+                .iter()
+                .position(|hand| hand.known.hand == known.hand && hand.known.trail == known.trail);
             let held = at.map(|at| before.swap_remove(at));
             let kept = held.filter(|held| {
                 let kept = !held.left && !held.lost_a_running_step(&known);
@@ -224,7 +229,7 @@ impl Repository {
                 kept
             });
             changed |= kept.is_none();
-            let mut hand = kept.unwrap_or_else(|| Hand::new(known.hand, serial));
+            let mut hand = kept.unwrap_or_else(|| Hand::new(&known, serial));
             changed |= hand.take(known, serial);
             self.hands.push(hand);
         }
@@ -280,10 +285,11 @@ fn remember_gone(gone: &mut Vec<(HandKey, u64)>, hand: HandKey, serial: u64) {
 }
 
 impl Hand {
-    fn new(hand: HandKey, serial: u64) -> Self {
+    fn new(known: &KnownHand, serial: u64) -> Self {
         Self {
             known: KnownHand {
-                hand,
+                hand: known.hand,
+                trail: known.trail,
                 known_since_ms: 0,
                 first_seq: 0,
                 steps: BTreeMap::new(),

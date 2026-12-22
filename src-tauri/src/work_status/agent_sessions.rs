@@ -27,6 +27,8 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+#[cfg(target_os = "macos")]
+use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -130,6 +132,8 @@ struct Reader {
     /// The session files' own pace, kept for steps asks.
     records_pace: RecordsPace,
     steps: StepsRead,
+    /// The repository of the last steps ask: no other's steps are held.
+    steps_root: Option<PathBuf>,
     /// The files were forgotten since the last ask, so the next one reads them again at once.
     files_forgotten: bool,
     status: ReadStatus,
@@ -171,6 +175,23 @@ pub(super) fn sessions_read(
     if steps_ask {
         STEPS.renew();
     }
+    let read = read_held(root, processes, working_folder, held_serial, steps_ask);
+    // Counts from the end of a read that took longer than the lease.
+    #[cfg(target_os = "macos")]
+    if steps_ask {
+        STEPS.renew();
+    }
+    read
+}
+
+/// `sessions_read` with the reader held.
+fn read_held(
+    root: &Path,
+    processes: &[AgentProcess],
+    working_folder: &Path,
+    held_serial: Option<u64>,
+    steps_ask: bool,
+) -> Option<SessionsRead> {
     let mut guard = READER.try_lock().ok()?;
     let reader = guard.get_or_insert_with(Reader::default);
     if reader.off {
@@ -188,11 +209,12 @@ pub(super) fn sessions_read(
     // The files follow the last list's sessions with each list read and, for a steps ask, on
     // their own pace. Rows some home gave are followed even when another home's call failed.
     #[cfg(target_os = "macos")]
-    let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask);
+    let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask.then_some(root));
     #[cfg(not(target_os = "macos"))]
     let _ = steps_ask;
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
+        && !reader.reads_steps_elsewhere(root)
         && files_due(
             list_read,
             steps_changed,
@@ -232,17 +254,21 @@ pub(super) fn sessions_read(
 const STEPS_LEASE: Duration = Duration::from_secs(10);
 /// Ends the steps on its own clock, so a page that asks nothing more leaves none held.
 #[cfg(target_os = "macos")]
-static STEPS: Lease = Lease::new(STEPS_LEASE, end_steps);
+static STEPS: Lease = Lease::trying(STEPS_LEASE, end_steps);
 
-/// `STEPS_LEASE` passed with no steps ask: every step held leaves memory, after the read in
-/// flight, which may still hold some.
+/// `STEPS_LEASE` passed with no steps ask: every step held leaves memory. `false` while a read
+/// holds the reader.
 #[cfg(target_os = "macos")]
-fn end_steps() {
-    if let Ok(mut guard) = READER.lock()
-        && let Some(reader) = guard.as_mut()
-    {
+fn end_steps() -> bool {
+    let mut guard = match READER.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => return false,
+    };
+    if let Some(reader) = guard.as_mut() {
         reader.end_steps();
     }
+    true
 }
 
 #[expect(
@@ -256,17 +282,32 @@ fn files_due(list_read: bool, steps_changed: bool, with_steps: bool, records_due
 }
 
 impl Reader {
-    /// Whether the files are read with steps at this ask: a steps ask while the switch is on
-    /// starts it, and any ask keeps it until `end_steps`. Whether they are read with steps, and
-    /// whether the files must be read again at once, because that changed or they were forgotten.
+    /// Whether the files are read with steps at this ask: a steps ask, which names its repository,
+    /// starts it while the switch is on, and any ask keeps it until `end_steps`. Whether they are
+    /// read with steps, and whether the files must be read again at once, because that changed or
+    /// they were forgotten: all that was held of another repository is.
     #[cfg(target_os = "macos")]
-    fn steps_for_ask(&mut self, steps_ask: bool) -> (bool, bool) {
-        if steps_ask && self.steps == StepsRead::NotAsked {
+    fn steps_for_ask(&mut self, steps_ask: Option<&Path>) -> (bool, bool) {
+        if let Some(root) = steps_ask
+            && self.steps != StepsRead::SwitchedOff
+        {
             self.steps = StepsRead::Asked;
+            if self.reads_steps_elsewhere(root) {
+                self.end_reading_steps();
+            }
+            self.steps_root = Some(root.to_path_buf());
         }
         let with_steps = self.steps == StepsRead::Asked;
         self.read_steps(with_steps);
         (with_steps, std::mem::take(&mut self.files_forgotten))
+    }
+
+    /// Whether steps are read of a repository other than `root`, whose files then wait: they would
+    /// be read with steps nobody asked for.
+    #[cfg(target_os = "macos")]
+    fn reads_steps_elsewhere(&self, root: &Path) -> bool {
+        self.steps == StepsRead::Asked
+            && self.steps_root.as_deref().is_some_and(|read| read != root)
     }
 
     /// A change forgets every session followed, so no step outlives it, and raises the serial.
@@ -285,6 +326,12 @@ impl Reader {
         if self.steps == StepsRead::Asked {
             self.steps = StepsRead::NotAsked;
         }
+        self.steps_root = None;
+        self.end_reading_steps();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn end_reading_steps(&mut self) {
         self.read_steps(false);
         step_trail::clear();
     }

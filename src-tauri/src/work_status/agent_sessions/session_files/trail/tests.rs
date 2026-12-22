@@ -361,6 +361,39 @@ fn a_step_whose_end_may_lie_unread_is_not_called_running() {
     assert_eq!(trail.starts(), [AT, AT + 90_000]);
 }
 
+/// Review: two stretches passed over with no step read between them have numbers of their own.
+#[test]
+fn two_stretches_with_no_step_between_them_share_no_number() {
+    let mut trail = Trail::default();
+    let mut first = trail.leave_room();
+    let mut second = trail.leave_room();
+    trail.take_earlier(&records(&[read_step("toolu_b", AT + 1000)]), &mut second);
+    trail.take_earlier(&records(&[read_step("toolu_a", AT)]), &mut first);
+    assert_eq!(trail.starts(), [AT, AT + 1000]);
+}
+
+/// Review: the same holds for a background command, whose notification may lie there.
+#[test]
+fn a_background_command_whose_end_may_lie_unread_is_not_called_running() {
+    let mut trail = Trail::default();
+    let background = |id: &str| {
+        let input = json!({"command": "pnpm dev", "run_in_background": true});
+        uses(AT, json!([tool(id, "Bash", input)]))
+    };
+    take(&mut trail, background("toolu_before"));
+    take(&mut trail, result(AT, "toolu_before", false));
+    let before = trail.leave_room();
+    take(&mut trail, background("toolu_after"));
+    trail.end_earlier(Some(before));
+    assert_eq!(trail.steps(true).background.len(), 1);
+    assert!(
+        trail
+            .background
+            .values()
+            .all(|held| held.id == "toolu_after")
+    );
+}
+
 #[test]
 fn only_the_steps_a_row_shows_hold_their_whole_command() {
     let mut trail = Trail::default();

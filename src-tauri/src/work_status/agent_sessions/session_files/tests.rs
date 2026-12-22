@@ -1167,12 +1167,16 @@ mod steps_lease {
     fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {
         let plants = plant("lease-alternate");
         let mut reader = Reader::default();
-        assert_eq!(reader.steps_for_ask(true), (true, false));
+        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
         assert!(read_at(&plants, &mut reader.follower, plants.now_ms));
         let counts = answer(&plants, &reader, true)["toolUses"].clone();
         for ask in 1..60u64 {
             let steps_ask = ask % 2 == 0;
-            assert_eq!(reader.steps_for_ask(steps_ask), (true, false), "ask {ask}");
+            assert_eq!(
+                reader.steps_for_ask(steps_ask.then_some(plants.repo.as_path())),
+                (true, false),
+                "ask {ask}"
+            );
             assert!(
                 !read_at(&plants, &mut reader.follower, plants.now_ms),
                 "ask {ask}: the cursors held, nothing read again"
@@ -1192,16 +1196,16 @@ mod steps_lease {
     fn the_lease_ending_drops_the_steps_with_no_ask_at_all() {
         let plants = plant("lease-ends");
         let mut reader = Reader::default();
-        reader.steps_for_ask(true);
+        reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         let serial = reader.serial;
-        assert_eq!(reader.steps_for_ask(false), (true, false));
+        assert_eq!(reader.steps_for_ask(None), (true, false));
         reader.end_steps();
         assert_eq!(reader.serial, serial + 1);
         assert!(!has_steps(&answer(&plants, &reader, true)), "nothing held");
         assert_eq!(
-            reader.steps_for_ask(false),
+            reader.steps_for_ask(None),
             (false, true),
             "the counts are read again at once"
         );
@@ -1211,7 +1215,7 @@ mod steps_lease {
             "read without steps"
         );
         assert_eq!(
-            reader.steps_for_ask(true),
+            reader.steps_for_ask(Some(&plants.repo)),
             (true, true),
             "a steps ask renews it"
         );
@@ -1222,7 +1226,7 @@ mod steps_lease {
     fn the_switch_going_off_drops_the_steps_at_once() {
         let plants = plant("lease-switch");
         let mut reader = Reader::default();
-        reader.steps_for_ask(true);
+        reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         reader.switch_steps(false);
@@ -1231,12 +1235,12 @@ mod steps_lease {
             "dropped at once"
         );
         assert_eq!(
-            reader.steps_for_ask(true),
+            reader.steps_for_ask(Some(&plants.repo)),
             (false, true),
             "a steps ask cannot turn it back on"
         );
         reader.switch_steps(true);
-        assert_eq!(reader.steps_for_ask(true), (true, true));
+        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, true));
     }
 
     /// Your turn asks without steps on its own clock and may be the one that reads the files each
@@ -1266,7 +1270,7 @@ mod steps_lease {
         reader.take(ReadStatus::Read, listed(&plants.repo, SESSION_ID));
         assert!(reader.pace.take_turn(now, &SESSIONS));
         reader.pace.read_ended(now);
-        reader.steps_for_ask(true);
+        reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         reader.records_pace.read_at(now);
         drop(guard);
@@ -1286,6 +1290,32 @@ mod steps_lease {
         assert_eq!(read.hands.len(), 5);
     }
 
+    /// Review: the lease never ends while another repository's Monitor keeps asking.
+    #[test]
+    fn a_steps_ask_for_another_repository_drops_what_was_held_of_the_first() {
+        let plants = plant("other-root");
+        let other = plants.repo.with_file_name("other");
+        let mut reader = Reader::default();
+        reader.steps_for_ask(Some(&plants.repo));
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        assert!(
+            !reader
+                .follower
+                .known_hands(&super::key(), super::PID)
+                .is_empty()
+        );
+        assert!(reader.reads_steps_elsewhere(&other));
+        assert!(!reader.reads_steps_elsewhere(&plants.repo));
+        assert_eq!(reader.steps_for_ask(Some(&other)), (true, true));
+        assert!(
+            reader
+                .follower
+                .known_hands(&super::key(), super::PID)
+                .is_empty()
+        );
+        assert!(!has_steps(&answer(&plants, &reader, true)));
+    }
+
     /// With a page that asks nothing more, the lease's own end empties the reader and the trail.
     #[test]
     fn the_lease_ending_with_no_ask_empties_the_trail() {
@@ -1297,7 +1327,7 @@ mod steps_lease {
         let hold = || {
             let mut guard = READER.lock().expect("the reader");
             let reader = guard.insert(Reader::default());
-            assert_eq!(reader.steps_for_ask(true), (true, false));
+            assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
             read_at(&plants, &mut reader.follower, plants.now_ms);
             let joined = joined(&listed, &SESSIONS, &worktrees);
             step_trail::publish(
@@ -1316,7 +1346,10 @@ mod steps_lease {
             hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
         };
         hold();
-        end_steps();
+        let reading = READER.lock().expect("the reader");
+        assert!(!end_steps(), "it waits on no read");
+        drop(reading);
+        assert!(end_steps());
         assert!(holds_none());
         hold();
         crate::work_status::agent_sessions::set_steps_read(false);
@@ -1387,6 +1420,46 @@ fn the_first_reads_of_a_60_mb_file_take_8_mib_at_most_and_2_mib_each() {
         starts.is_sorted(),
         "steps found later stand before the ones read first"
     );
+}
+
+/// Once all of a session's last 15 minutes are covered, a later stretch gets its own 8 MiB.
+#[test]
+fn a_session_covered_again_has_the_whole_allowance_again() {
+    let plants = plant("allowance");
+    let mut follower = Follower::default();
+    let taken = |follower: &Follower| {
+        let followed = follower.sessions.values().next().expect("the session");
+        followed.first_reads_bytes
+    };
+    let filler = line(json!({"type": "user", "message": {"content": "p".repeat(10_000)}}));
+    let stretch = |at_ms: i64, lines: usize| {
+        let step = tool_use(&plants.repo, at_ms, "Read", json!({"file_path": "x"}));
+        step.clone() + &filler.repeat(lines) + &step
+    };
+    read_at(&plants, &mut follower, plants.now_ms);
+    for round in 1..=6 {
+        let at_ms = plants.now_ms + round * 1000;
+        plants
+            .scratch
+            .append(&plants.session_file, &stretch(at_ms, 180));
+        read_at(&plants, &mut follower, at_ms);
+        assert_eq!(lead(&follower).file.known_from_ms(), None, "round {round}");
+        assert_eq!(taken(&follower), 0);
+    }
+
+    let at_ms = plants.now_ms + 10_000;
+    plants
+        .scratch
+        .append(&plants.session_file, &stretch(at_ms, 1000));
+    for _ in 0..8 {
+        read_at(&plants, &mut follower, at_ms);
+    }
+    assert!(
+        taken(&follower) > 7 * 1024 * 1024,
+        "given up: none is added"
+    );
+    read_at(&plants, &mut follower, at_ms + 16 * MINUTE_MS);
+    assert_eq!(taken(&follower), 0, "what is missing is too old to matter");
 }
 
 /// What the deeper stretch holds is reduced like the rest: an end found there ends its subagent,

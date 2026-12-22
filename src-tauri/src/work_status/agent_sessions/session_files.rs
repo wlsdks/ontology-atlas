@@ -44,7 +44,8 @@ const SESSION_READ_CAP_BYTES: u64 = 1024 * 1024;
 /// The most one read of a session and its subagents takes while it goes back for steps, what it
 /// read onward included.
 const BACK_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
-/// The most all those reads of one session take; what is not covered by then stays unread.
+/// The most all those reads of one session take before its last 15 minutes are covered, which
+/// starts the count again; what is not covered by then stays unread.
 const FIRST_READS_CAP_BYTES: u64 = 8 * 1024 * 1024;
 /// The most steps held of every session and subagent together, the oldest out first.
 const ALL_STEPS_KEPT: usize = 5000;
@@ -245,7 +246,7 @@ struct Followed {
     /// Each subagent's number, in start order from 1, kept while the session is followed.
     numbers: Numbers,
     facts: Option<SessionFacts>,
-    /// Bytes taken by the reads that went back for steps.
+    /// Bytes taken by the reads that went back for steps since all of it was last covered.
     first_reads_bytes: u64,
     /// The first read that found it no longer a target.
     left_at_ms: Option<i64>,
@@ -413,12 +414,21 @@ impl Hand<'_> {
 
 /// Reads back what the hands' onward reads passed over, the hand known for the shortest time
 /// first, until each covers its last 15 minutes. One pass takes `BACK_READ_CAP_BYTES` with the
-/// `onward_bytes` it already read, and all of a session's `FIRST_READS_CAP_BYTES`.
+/// `onward_bytes` it already read, and all of them until every hand is covered
+/// `FIRST_READS_CAP_BYTES`.
 fn read_back(hands: &mut [Hand], onward_bytes: u64, taken: &mut u64, reading: &Reading) {
-    let goes_back = hands.iter_mut().any(|hand| hand.file().turn().is_some());
-    if !goes_back && *taken > 0 {
-        return;
+    if hands.iter_mut().any(|hand| hand.file().turn().is_some()) {
+        go_back(hands, onward_bytes, taken, reading);
     }
+    if hands
+        .iter_mut()
+        .all(|hand| hand.file().is_covered(reading.now_ms))
+    {
+        *taken = 0;
+    }
+}
+
+fn go_back(hands: &mut [Hand], onward_bytes: u64, taken: &mut u64, reading: &Reading) {
     *taken += onward_bytes;
     let allowed = FIRST_READS_CAP_BYTES
         .saturating_sub(*taken)

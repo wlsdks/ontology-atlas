@@ -1,3 +1,4 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -26,4 +27,34 @@ fn the_end_runs_once_a_lease_and_again_after_a_later_renewal() {
         }
         assert_eq!(ENDED.load(Ordering::SeqCst), lease);
     }
+}
+
+/// Review: a read that outlasts the lease holds what its end takes. The renewal that follows the
+/// read neither waits for that end nor is undone by it.
+#[test]
+fn an_end_kept_out_by_a_long_read_neither_blocks_a_renewal_nor_undoes_it() {
+    static HELD: Mutex<()> = Mutex::new(());
+    static TRIED: AtomicUsize = AtomicUsize::new(0);
+    static ENDED: AtomicUsize = AtomicUsize::new(0);
+    static LEASE: Lease = Lease::trying(Duration::from_millis(400), || {
+        TRIED.fetch_add(1, Ordering::SeqCst);
+        let free = HELD.try_lock().is_ok();
+        ENDED.fetch_add(usize::from(free), Ordering::SeqCst);
+        free
+    });
+    LEASE.renew();
+    let read = HELD.lock().expect("free");
+    while TRIED.load(Ordering::SeqCst) == 0 {
+        std::thread::yield_now();
+    }
+    let asked = Instant::now();
+    LEASE.renew();
+    assert!(asked.elapsed() < Duration::from_millis(200), "no wait");
+    drop(read);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(ENDED.load(Ordering::SeqCst), 0, "the renewal holds");
+    while LEASE.lock().is_some() {
+        std::thread::yield_now();
+    }
+    assert_eq!(ENDED.load(Ordering::SeqCst), 1);
 }

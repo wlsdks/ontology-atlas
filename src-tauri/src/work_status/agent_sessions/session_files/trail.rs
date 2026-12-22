@@ -11,6 +11,7 @@ mod tests;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Serialize;
 
@@ -94,8 +95,10 @@ struct Background {
 }
 
 /// The steps read so far, by tool-use id; ids never leave Rust.
-#[derive(Default)]
 pub(crate) struct Trail {
+    /// No other trail's, so a new conversation of the same process is told from the one before,
+    /// whose steps have the same numbers.
+    id: u64,
     /// By number, which is record order: a stretch read back later takes lower ones.
     steps: BTreeMap<i64, Held>,
     background: BTreeMap<i64, Background>,
@@ -105,6 +108,21 @@ pub(crate) struct Trail {
     cut_ms: Option<i64>,
     /// While a stretch passed over may still be read back: ends whose step was not seen yet.
     unmatched: Option<Unmatched>,
+}
+
+impl Default for Trail {
+    fn default() -> Self {
+        static MADE: AtomicU64 = AtomicU64::new(0);
+        Self {
+            id: MADE.fetch_add(1, Ordering::Relaxed),
+            steps: BTreeMap::new(),
+            background: BTreeMap::new(),
+            next_seq: 0,
+            context_tokens: None,
+            cut_ms: None,
+            unmatched: None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -136,20 +154,23 @@ impl Trail {
 
     /// A stretch was passed over and may be read back: where the numbers after it start.
     pub(crate) fn leave_room(&mut self) -> i64 {
-        self.unmatched.get_or_insert_default();
-        if !self.steps.is_empty() {
+        // An earlier stretch still unread takes the numbers under where this one's would start.
+        if !self.steps.is_empty() || self.unmatched.is_some() {
             self.next_seq += SEQ_ROOM;
         }
+        self.unmatched.get_or_insert_default();
         self.next_seq
     }
 
     /// Nothing passed over is read back any more. `unread_before`: the newest stretch left unread
-    /// lies before this number, so a step under it with no end seen may have ended there and goes.
+    /// lies before this number, so a step or a background command under it with no end seen may
+    /// have ended there and goes.
     pub(crate) fn end_earlier(&mut self, unread_before: Option<i64>) {
         self.unmatched = None;
         if let Some(before) = unread_before {
             self.steps
                 .retain(|seq, held| *seq >= before || held.step.ended_at_ms.is_some());
+            self.background.retain(|seq, _| *seq >= before);
         }
     }
 
@@ -292,6 +313,10 @@ impl Trail {
         self.steps
             .range(self.first_recent()..)
             .map(|(_, held)| held)
+    }
+
+    pub(crate) fn id(&self) -> u64 {
+        self.id
     }
 
     /// Every step held, by its number.

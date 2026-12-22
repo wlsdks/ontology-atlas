@@ -46,6 +46,7 @@ impl FileRead {
         let first_seq = steps.keys().next().copied();
         KnownHand {
             hand,
+            trail: self.trail.id(),
             known_since_ms: self
                 .known_from_ms
                 .max(self.trail.cut_ms())
@@ -116,10 +117,19 @@ impl FileRead {
     /// Lets go of what is past the window or the most kept, and of the stretches behind that.
     pub(crate) fn settle(&mut self, now_ms: i64) {
         self.trail.settle(now_ms);
-        let wanted_from = self.trail.cut_ms().max(Some(now_ms - WINDOW_MS));
-        if self.known_from_ms <= wanted_from {
+        if self.is_known_far_enough(now_ms) {
             self.stop_going_back();
         }
+    }
+
+    /// Whether nothing the window or the most kept would hold is missing.
+    fn is_known_far_enough(&self, now_ms: i64) -> bool {
+        self.known_from_ms <= self.trail.cut_ms().max(Some(now_ms - WINDOW_MS))
+    }
+
+    /// Whether its last 15 minutes are all read: a stretch given up counts until it is that old.
+    pub(crate) fn is_covered(&self, now_ms: i64) -> bool {
+        self.gaps.is_empty() && self.is_known_far_enough(now_ms)
     }
 
     /// Gives up the stretches still unread: what is known starts after the newest of them.

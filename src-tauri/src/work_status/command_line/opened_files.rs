@@ -188,11 +188,10 @@ fn certain_files(tokens: &[Token], folder: Option<&Path>) -> Option<Vec<NamedFil
     let mut files: Vec<NamedFile> = vec![];
     let mut chains = chains(tokens)?.into_iter().peekable();
     while let Some(chain) = chains.next() {
-        let failure_shows =
-            chains.peek().is_none() && !chain.iter().any(|link| link.joined_by == Operator::Or);
-        let mut runs = true;
+        let is_last = chains.peek().is_none();
+        // What stands after `||` may not run, and what stands before it may fail unseen.
+        let mut runs = !chain.iter().any(|link| link.joined_by == Operator::Or);
         for link in chain {
-            runs &= link.joined_by != Operator::Or;
             let alone = link.pipeline.len() == 1;
             for (index, command) in link.pipeline.iter().enumerate() {
                 match effect_of(command, index > 0)? {
@@ -202,7 +201,7 @@ fn certain_files(tokens: &[Token], folder: Option<&Path>) -> Option<Vec<NamedFil
                         }
                         folder = Some(from_folder(folder.as_deref(), to)?);
                     }
-                    Effect::Files(named) if runs => {
+                    Effect::Files(named) if runs && !hides_errors(command) => {
                         for (path, act) in named {
                             let path = from_folder(folder.as_deref(), path)?;
                             match files.iter_mut().find(|file| file.path == path) {
@@ -219,7 +218,7 @@ fn certain_files(tokens: &[Token], folder: Option<&Path>) -> Option<Vec<NamedFil
                 .pipeline
                 .iter()
                 .all(|command| only_sets_the_scene(command))
-                || (failure_shows && !link.pipeline.iter().any(|command| may_answer_no(command)));
+                || (is_last && !link.pipeline.iter().any(|command| may_answer_no(command)));
         }
     }
     files.truncate(FILES_MAX);
@@ -336,6 +335,14 @@ fn program_of(command: &[Token]) -> Option<&str> {
 fn only_sets_the_scene(command: &[Token]) -> bool {
     program_of(command)
         .is_none_or(|program| LEAD_IN.contains(&program) || PRINTERS.contains(&program))
+}
+
+/// Its messages go to a file, which an agent asks for when it expects a failure.
+fn hides_errors(command: &[Token]) -> bool {
+    command.iter().any(|token| {
+        matches!(token, Token::Redirect(redirect) if redirect.kind == RedirectKind::Output
+            && redirect.op.starts_with(['2', '&']))
+    })
 }
 
 fn may_answer_no(command: &[Token]) -> bool {

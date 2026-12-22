@@ -44,6 +44,7 @@ fn step(started_at_ms: i64, ended_at_ms: Option<i64>, file: &str) -> Arc<KnownSt
 fn hand(hand: HandKey, known_since_ms: i64, steps: &[(i64, Arc<KnownStep>)]) -> KnownHand {
     KnownHand {
         hand,
+        trail: 0,
         known_since_ms,
         first_seq: steps.first().map_or(0, |(seq, _)| *seq),
         steps: steps.iter().cloned().collect::<BTreeMap<_, _>>(),
@@ -206,6 +207,39 @@ fn a_running_step_no_longer_held_gives_the_hand_anew() {
     held.publish(root(), vec![hand(LEAD, 0, &[(0, first), (9, new)])], NOW);
     let read = held.read(root(), &none, Some(serial)).expect("a trail");
     assert_eq!(numbers(&read), (vec![(LEAD, vec![0, 9])], vec![LEAD]));
+}
+
+/// Review: another conversation in the same process numbers its steps from the start again.
+#[test]
+fn another_conversation_of_the_same_process_replaces_the_steps_of_the_one_before() {
+    let mut held = Held::new();
+    let names = tracked(&["a", "b"]);
+    let old = [
+        (0, step(NOW - 9, Some(NOW - 9), "a")),
+        (1, step(NOW - 8, Some(NOW - 8), "a")),
+    ];
+    held.publish(root(), vec![hand(LEAD, 0, &old)], NOW);
+    let serial = held.read(root(), &names, None).expect("a trail").serial;
+    let new = || KnownHand {
+        trail: 1,
+        ..hand(LEAD, 0, &[(0, step(NOW, Some(NOW), "b"))])
+    };
+    held.publish(root(), vec![new()], NOW);
+    let read = held.read(root(), &names, Some(serial)).expect("a trail");
+    assert_eq!(numbers(&read), (vec![(LEAD, vec![0])], vec![LEAD]));
+    let opened = held.opened(root(), &names, NOW);
+    let paths: Vec<&str> = opened.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["b", "a", "a"], "what it opened before stays lit");
+
+    held.publish(root(), vec![hand(LEAD, 0, &old)], NOW);
+    let back = held
+        .read(root(), &names, Some(read.serial))
+        .expect("a trail");
+    assert_eq!(
+        numbers(&back),
+        (vec![(LEAD, vec![0, 1])], vec![LEAD]),
+        "resumed"
+    );
 }
 
 #[test]
