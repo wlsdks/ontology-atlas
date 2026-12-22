@@ -12,9 +12,8 @@ Every agent that judges or builds runs on Opus (owner, 2026-12-11); the
 because they decide nothing: Explore, with `model: sonnet` on the call, since a
 built-in agent otherwise runs on the lead's model, and `citation-checker`
 ([why](../research/2026-12-19-how-to-build-a-research-agent.md)). A lookup that
-needs judgment goes to a judging agent. Fable runs only with the owner's yes for
-one task: ask first, naming the task and why Opus is not enough. Each agent's
-name says what it does, and each has one role (owner, 2026-11-27).
+needs judgment goes to a judging agent. No agent runs on Fable (owner,
+2026-12-22). Each agent's name says what it does, and each has one role (owner, 2026-11-27).
 
 An effort level is calibrated per model, so a level chosen on an older model is
 a guess on the next one. Anthropic's
