@@ -160,15 +160,9 @@ impl SetAside {
         } in self.files
         {
             take_away(repo_root, &path, &written);
-            if let Err(error) = aside.give_back() {
-                failed.push(error.to_string());
-            }
+            failed.extend(aside.give_back().err());
         }
-        if failed.is_empty() {
-            Ok(())
-        } else {
-            Err(coded("git-file-aside", failed.join(", ")))
-        }
+        failed.into_iter().next().map_or(Ok(()), Err)
     }
 
     /// The press is done, and what the person was told of goes.
