@@ -48,7 +48,8 @@ export async function resolvePickedVaultFolder(
     // A project's own map, picked or reopened: a folder inside it with the same name is part of it.
     if (!root.endsWith(separator + path.join(separator))) continue;
     const own = await namesAt([]);
-    if (own !== null && isMap(own)) return stay;
+    // A code project that is itself called `atlas` has a README too, and its map stands inside it.
+    if (own !== null && isMap(own) && !own.some(isCodeManifest)) return stay;
   }
   for (const { path, isMap } of PLACES) {
     const names = await namesAt(path);
@@ -64,6 +65,10 @@ const CODE_PROJECT_MANIFESTS = new Set([
   'Gemfile', 'composer.json', 'Package.swift', 'mix.exs', 'CMakeLists.txt', 'deno.json',
 ]);
 
+function isCodeManifest(name: string): boolean {
+  return CODE_PROJECT_MANIFESTS.has(name) || /\.(sln|csproj)$/.test(name);
+}
+
 /** Root entries that already make the folder a map: its concepts, its documents wiki, or the app's records. */
 const MAP_ROOT_ENTRIES = new Set([
   'project.md', 'projects', 'domains', 'capabilities', 'elements', 'wiki', 'sources', '.ontology-atlas',
@@ -75,5 +80,5 @@ const MAP_ROOT_ENTRIES = new Set([
  */
 export function isCodeProjectWithoutMap(rootEntryNames: readonly string[]): boolean {
   if (rootEntryNames.some((name) => MAP_ROOT_ENTRIES.has(name))) return false;
-  return rootEntryNames.some((name) => CODE_PROJECT_MANIFESTS.has(name) || /\.(sln|csproj)$/.test(name));
+  return rootEntryNames.some(isCodeManifest);
 }

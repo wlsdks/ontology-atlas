@@ -65,6 +65,12 @@ describe('finding the map inside a picked folder: a person picks a project and e
     expect(result).toEqual({ rootPath: '/Users/dana/my-product/atlas', redirected: false });
   });
 
+  it('finds the map inside a code project that is itself called atlas', async () => {
+    const read = vaultInside({ '': ['README.md', 'package.json', 'docs'], 'docs/ontology': ['project.md', 'domains'] });
+    const result = await resolvePickedVaultFolder('/Users/dana/atlas', read);
+    expect(result).toEqual({ rootPath: '/Users/dana/atlas/docs/ontology', redirected: true });
+  });
+
   it('treats an unreadable folder as "open as is", not an error', async () => {
     const read = vi.fn(async () => {
       throw new Error('permission denied');
