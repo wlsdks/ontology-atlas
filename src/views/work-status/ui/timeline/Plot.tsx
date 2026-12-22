@@ -85,7 +85,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
 
   const drawing = { frame, window, load: load && scale ? { record: load.record, scale, nowValue, dim: !load.live } : null, hues: sessions.map(session => session.hue), single, waitSinceMs, bands: placed, bins: uses.bins, usesTop: uses.top };
   // What is drawn, by value: a pointer that moves the crosshair repaints nothing.
-  const drawnKey = JSON.stringify([frame, window, load?.unit, load?.moments.at(-1), load?.live, load?.record.runs.length, drawing.hues, waitSinceMs, placed.map(({ lane, from, to, band }) => [lane, from, to, band.session.key]), uses]);
+  const drawnKey = JSON.stringify([frame, window, sessions.map(({ key }) => key), load?.unit, load?.moments.at(-1), load?.live, load?.record.runs.length, load?.record.unread, drawing.hues, waitSinceMs, placed.map(({ lane, from, to, band }) => [lane, from, to, band.session.key]), uses]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawnKey` holds every value it reads
   const paint = useMemo(() => paintPlot(drawing), [drawnKey]);
 

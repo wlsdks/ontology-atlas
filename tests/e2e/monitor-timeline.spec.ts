@@ -146,6 +146,8 @@ test.describe("Monitor's timeline", () => {
     await expect(page.getByTestId("timeline-chart")).toContainText("Tool uses");
     await expect(page.getByTestId("timeline-now")).toHaveCount(0);
     await expect(plate(page)).toHaveCount(0);
+    const heights = await watch(page).evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    expect(heights).toEqual(Array(6).fill(40));
     await page.getByTestId("timeline-off").getByRole("button").click();
     await passTime(page, 5, 0);
     await expect(page.getByTestId("timeline-now")).toHaveText("14.4");

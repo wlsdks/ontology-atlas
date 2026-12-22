@@ -16,6 +16,8 @@ import { figure } from './timeline-words';
 
 const ROW_AT_MOST: Record<TimelineSize, number> = { s: 104, m: 104, w: 120 };
 const ROW_AT_LEAST = 32;
+/** With the load switched off no row has a figure: a name line and its air. */
+const ROW_OF_NAME = 44;
 const FULL_FROM = 80;
 const FULL_ROWS_UP_TO = 5;
 const LIST_AIR = 16;
@@ -66,7 +68,7 @@ function WatchRow({ selected, onSelect, tile, name, usage, old, height, size, sp
           selected ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]',
         )}
       >
-        <span className={cn('absolute left-3 flex items-center gap-2', full ? 'right-3 top-3' : 'right-19 top-1/2 -translate-y-1/2')}>
+        <span className={cn('absolute left-3 flex items-center gap-2', full ? 'right-3 top-3' : cn('top-1/2 -translate-y-1/2', usage ? 'right-19' : 'right-3'))}>
           {tile}
           <span className="truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" title={name}>{name}</span>
         </span>
@@ -104,7 +106,8 @@ export function WatchList({ monitor, size }: { monitor: Monitor; size: TimelineS
   const newest = newestUsage(history);
   const rows = sessions.length + 1;
   const share = Math.floor(((box?.height ?? 0) - LIST_AIR) / rows);
-  const height = Math.max(ROW_AT_LEAST, rows > FULL_ROWS_UP_TO + 1 ? share : Math.min(ROW_AT_MOST[size], share));
+  const tallest = !monitor.switches.load ? ROW_OF_NAME : rows > FULL_ROWS_UP_TO + 1 ? share : ROW_AT_MOST[size];
+  const height = Math.max(ROW_AT_LEAST, Math.min(tallest, share));
   const row = { height, size, old: newest?.old ?? false };
   const usageOf = ({ agent, endedAtMs }: MonitorSession) => {
     const pid = pidOfAgentKey(agent.key);
