@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { X } from "lucide-react";
 import { Link } from "@/shared/ui/routing/link";
-import { docsVaultAddress } from "@/entities/docs-vault";
+import { docsVaultAddress, openedFromProject } from "@/entities/docs-vault";
 import { topologyFocusAddress } from "@/entities/project";
 import { OntologyMapKindGlyph, buttonVariants } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
@@ -18,6 +18,7 @@ import { DriftTrack } from "./DriftTrack";
 export function CapabilityInspector({
   cell,
   domainTitle,
+  projectSlug,
   drift,
   recent,
   path,
@@ -28,6 +29,7 @@ export function CapabilityInspector({
 }: {
   cell: CompositionCell;
   domainTitle: string;
+  projectSlug: string;
   drift: DriftMarks | null;
   recent: boolean;
   path: string | null;
@@ -120,7 +122,7 @@ export function CapabilityInspector({
         ) : null}
         {cell.docSlug ? (
           <Link
-            {...docsVaultAddress({ slug: cell.docSlug })}
+            {...docsVaultAddress({ slug: cell.docSlug, via: openedFromProject(projectSlug) })}
             data-testid="project-detail-inspector-document"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >

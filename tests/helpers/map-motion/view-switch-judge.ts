@@ -17,7 +17,7 @@ export type SwitchFrame = {
   at: number;
   phase: string | null;
   elapsedMs: number;
-  /** `picture` is how much of the ground the outgoing and incoming pictures cover, 0 to 1. */
+  /** `picture` is how much of the outgoing picture still shows, 0 to 1. */
   overlay: { opacity: number; centres: [number, number][]; picture: number } | null;
   marks: ({ id: string } & Point)[];
   under: { view: "flat" | "hex"; pose: string; arrived: boolean; at: Readonly<Record<string, readonly [number, number]>> } | null;
@@ -33,13 +33,15 @@ const FADE_STEP_CEILING = 0.5;
 /** How far a concept may land from where the incoming view draws it, and that view move it after. */
 const LANDING_PX = 2;
 const COVERED = 0.999;
+/** The share of the travel by which the outgoing map is gone: later, the board forms over a second map. */
+const OUTGOING_GONE_BY = 0.5;
 
 const apart = (a: Point, [x, y]: readonly [number, number]) => Math.hypot(a.x - x, a.y - y);
 const name = (frame: SwitchFrame, from: number) => `${Math.round(frame.at - from)} ms (${frame.phase ?? "no overlay"})`;
 
-/** The frames that showed neither a view that has drawn nor the overlay's picture over the whole map. */
+/** The frames that showed no view that has drawn, and neither the outgoing picture nor the travelling concepts on the overlay. */
 export function bareFrames(frames: readonly SwitchFrame[]): string[] {
-  return frames.filter(({ overlay, under }) => under === null && !(overlay && overlay.opacity >= COVERED && overlay.picture >= COVERED)).map((f) => name(f, frames[0]!.at));
+  return frames.filter(({ overlay, under }) => under === null && !(overlay && overlay.opacity >= COVERED && (overlay.picture >= COVERED || overlay.centres.length > 0))).map((f) => name(f, frames[0]!.at));
 }
 
 /** The frames that took away more than half the picture at once, a stall counted as the one frame it shows. */
@@ -74,6 +76,7 @@ export function carriedSwitchFaults(frames: readonly SwitchFrame[], run: MorphRe
     before = now;
     const strays = f.overlay!.centres.filter(([x, y]) => !f.marks.some((m) => apart(m, [x, y]) < 0.5));
     if (f.overlay!.centres.length === 0) faults.push(`painted no concept at ${f.elapsedMs.toFixed(0)} ms`);
+    if (f.elapsedMs > OUTGOING_GONE_BY * run.plannedMs && f.overlay!.picture > 0) faults.push(`still showed the outgoing map at ${f.elapsedMs.toFixed(0)} ms`);
     if (strays.length > 0) faults.push(`painted ${strays.length} shapes off their concepts at ${f.elapsedMs.toFixed(0)} ms`);
   });
   if (ninety === null || ninety > NINETY_PERCENT_BY_MS) faults.push(`reached ninety percent at ${ninety} ms`);

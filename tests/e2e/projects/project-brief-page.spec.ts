@@ -34,19 +34,20 @@ async function openProjectPage(page: Page) {
 test.describe("the Overview reads as a map of the project", () => {
   test.use({ viewport: { width: 1512, height: 982 } });
 
-  test("the header, the legend, the map, its relations band and what to check sit in the first screen at 1280x720 and 1040x720", async ({ page }) => {
+  test("the header, the legend, the whole map and what to check sit in the first screen at 1280x720 and 1040x720, the relations band right under the map", async ({ page }) => {
     for (const [width, height] of [
       [1280, 720],
       [1040, 720],
     ] as const) {
       await page.setViewportSize({ width, height });
       if (width === 1280) await openProjectPage(page);
-      // The band ends one breath above the window's bottom at most, once the map has laid out for this window.
+      // The map takes the height that names what each domain holds; the band follows it whole and may end below the window.
       await expect.poll(async () => {
+        const map = (await page.getByTestId("project-detail-map").boundingBox())!;
         const band = (await page.getByTestId("project-detail-relations").boundingBox())!;
-        return band.y + band.height;
-      }).toBeLessThanOrEqual(height - 40 + 1);
-      for (const testId of ["project-detail-header", "project-detail-legend", "project-detail-map", "project-detail-relations", "project-detail-drift"]) {
+        return Math.round(band.y - (map.y + map.height));
+      }).toBe(12);
+      for (const testId of ["project-detail-header", "project-detail-legend", "project-detail-map", "project-detail-drift"]) {
         const box = (await page.getByTestId(testId).boundingBox())!;
         expect(box.y + box.height, `${testId} ends below the first screen at ${width}`).toBeLessThanOrEqual(height);
       }

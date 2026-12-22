@@ -1,27 +1,35 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Map as MapIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { parseTopologyReturnMarker, topologyReturnAddress } from '@/entities/knowledge-graph';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { PageHeaderBar, controlClass } from '@/shared/ui';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { DocsVaultPage } from '@/views/docs-vault';
 import { LibraryConstellations } from '@/views/library';
 
+import { documentReturn } from './document-return';
 import styles from './map-documents-workspace.module.css';
 
 type DocumentsView = 'documents' | 'sets';
 
+const RETURN = {
+  review: { label: 'backToReview', icon: DESTINATION_ICON.changes },
+  domains: { label: 'backToDomains', icon: DESTINATION_ICON.projects },
+  map: { label: 'backToMap', icon: DESTINATION_ICON.map },
+} as const;
+
 /**
  * The map's Documents view: the concept documents as a list and text, or the saved concept sets.
- * The way back names the map, returning to the node a document was opened from.
+ * The way back names the screen a document was opened from: the map, with its concept selected, Review
+ * or Domains.
  */
 export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('docsVault.workspace');
@@ -29,8 +37,8 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
   const vault = useLocalVaultState('handle', 'manifest', 'status');
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const view: DocumentsView = search.ontologyView ?? 'documents';
-  const returnNode = parseTopologyReturnMarker(search.via);
-  const mapAddress = returnNode ? topologyReturnAddress(returnNode) : DESTINATION_ADDRESS.map;
+  const back = documentReturn(search.via, useMapReadingContext(vault.handle).selectedId);
+  const { label: backLabel, icon: backIcon } = RETURN[back.to];
   const selectView = (next: DocumentsView) => {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
   };
@@ -52,12 +60,13 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
           )}
           actions={(
             <Link
-              {...mapAddress}
-              data-testid="map-documents-back-to-map"
+              {...back.address}
+              data-testid="map-documents-back"
+              data-return={back.to}
               className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}
             >
-              <MapIcon size={ICON_SIZE.md} aria-hidden />
-              <span>{t('backToMap')}</span>
+              <AtlasIcon name={backIcon} size={ICON_SIZE.md} />
+              <span>{t(backLabel)}</span>
             </Link>
           )}
         />

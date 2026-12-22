@@ -4,7 +4,7 @@ import type { useDocWriteActions } from '../model/use-doc-write-actions';
 import type { useVaultManifest } from '../model/use-vault-manifest';
 import type { useDocOutline } from '../model/use-doc-outline';
 import type { useDocsVaultAddress } from '../model/use-docs-vault-url';
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { IconButton, controlClass, useToast } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
@@ -104,6 +105,9 @@ export function DocsVaultDocumentPane({
   const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
   const { open: openFolder, saveDoc } = useLocalVaultActions();
   const projects = projectsOfManifest(manifest);
+  const intent = useFocusIntent();
+  /** The document without a kind whose kind form is open. */
+  const [choosingKind, setChoosingKind] = useState<string | null>(null);
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
   // The header's Map action already opens a concept on the map; the strip offers it only where the
   // header has none, so one document never shows two links to the same place.
@@ -264,10 +268,23 @@ export function DocsVaultDocumentPane({
                     resolveRef={(token) => refSlugResolver.get(token) ?? null}
                     agentActivityStatus={localVault.agentActivityStatus}
                     selfEditTimestamps={localVault.selfEditTimestamps}
+                    choosingKind={choosingKind === selectedDoc.slug}
+                    onKindChosen={() => {
+                      setChoosingKind(null);
+                      intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-choose-kind"], [data-testid="doc-map-open"]'));
+                    }}
                   />
                 <DocMetaBar
                   doc={selectedDoc}
                   projects={projects}
+                  {...(canEditCurrent && choosingKind !== selectedDoc.slug
+                    ? {
+                        onChooseKind: () => {
+                          setChoosingKind(selectedDoc.slug);
+                          intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-frontmatter-kind-select"]'));
+                        },
+                      }
+                    : {})}
                   {...(selectedReviewRow ? { reviewRow: selectedReviewRow } : {})}
                   {...(canEditCurrent && getDocContent
                     ? {

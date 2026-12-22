@@ -41,7 +41,7 @@ it('gives each touched concept its plain change titles and the two next steps', 
   expect(within(card).getByRole('button', { name: 'reach.change round the tax' })).toBeVisible();
   expect(within(card).queryByText(/fix\(checkout\)/)).toBeNull();
   expect(within(card).getByRole('link', { name: 'reach.showOnMapLabel Checkout' }).getAttribute('href')).toContain('/$locale/topology/');
-  expect(within(card).getByRole('link', { name: 'reach.openDocumentLabel Checkout' }).getAttribute('href')).toBe('/$locale/docs/?slug=capabilities%2Fcheckout');
+  expect(within(card).getByRole('link', { name: 'reach.openDocumentLabel Checkout' }).getAttribute('href')).toBe('/$locale/docs/?slug=capabilities%2Fcheckout&via=review');
 });
 
 it('opens a listed change in the full list and sends the outside card to every change', () => {

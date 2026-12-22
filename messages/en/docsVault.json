@@ -109,11 +109,8 @@
     "codeLocationsCopyAriaLabel": "Copy the path {path}",
     "issueSeverityError": "error",
     "issueSeverityWarning": "warning",
-    "setKindAction": "Set a kind",
     "editKindUnset": "Not set yet",
-    "diagnosticAriaLabel": "Why this document is not on the map",
-    "notOnMapTitle": "This document is not on the map: its kind is not set",
-    "notOnMapBody": "Set a kind and this document becomes a concept on the map that agents can cite."
+    "diagnosticAriaLabel": "Why this document is not on the map"
   },
   "readingAids": {
     "backToTop": "Back to top",
@@ -384,7 +381,11 @@
   },
   "proofHealthOpenQueue": "Open Ontology documents",
   "review": {
-    "writeFailed": "Could not save your review to the file. Nothing was changed."
+    "writeFailed": "Could not save your review to the file. Nothing was changed.",
+    "conflict": "This document changed since, so its review was left as it is.",
+    "confirmed": "Marked as checked.",
+    "released": "Marked as decided.",
+    "undo": "Undo"
   },
   "workspace": {
     "title": "Documents",
@@ -392,9 +393,21 @@
     "conceptDocuments": "Concept documents",
     "conceptSets": "Concept sets",
     "backToMap": "Back to the map",
+    "backToReview": "Back to Review",
+    "backToDomains": "Back to Domains",
     "allDocuments": "All documents"
   },
   "tree": {
     "kindFolder": "{kind, select, other {{folder}}}"
+  },
+  "emptyFolder": {
+    "title": "No documents here yet",
+    "body": "What you write is kept in this folder as Markdown.",
+    "create": "New document",
+    "starter": "Make starter documents",
+    "starterBody": "Use this to start without an agent. Atlas creates five starter documents and the agent settings files in this folder. You can edit or delete them later.",
+    "starterBusy": "Creating…",
+    "starterFailed": "Starter documents could not be finished. Saved files are kept. Check the folder’s write permissions and available disk space, then try again. Existing files will not be overwritten.",
+    "retry": "Try again"
   }
 }

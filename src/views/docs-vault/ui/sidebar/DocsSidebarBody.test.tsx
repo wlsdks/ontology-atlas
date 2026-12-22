@@ -213,6 +213,16 @@ describe("DocsSidebarBody search answers that arrive late", () => {
     expect(screen.getByText("주문 문서")).toBeInTheDocument();
   });
 
+  it("counts as recently changed only documents the open list holds", () => {
+    const docs = ["guide", "payment", "order"].map((slug) => makeDoc(slug, slug, new Date().toISOString()));
+    answering.recentNotes = ["guide", "order"];
+    renderSidebar(docs, { tree: flatTree(docs), visibleSlugs: ["payment", "order"] });
+    fireEvent.click(screen.getByTestId("docs-sidebar-recently-changed-toggle"));
+    expect(screen.getByTestId("docs-sidebar-recently-changed-toggle")).toHaveTextContent("1");
+    expect(screen.getByTestId("docs-sidebar-recently-changed-list")).toHaveTextContent("order");
+    expect(screen.getByTestId("docs-sidebar-recently-changed-list")).not.toHaveTextContent("guide");
+  });
+
   it("drops the answered tree in the commit the folder changes, and asks nothing for a cleared field", async () => {
     const docs = [
       makeDoc("payment", "결제 문서", new Date().toISOString()),

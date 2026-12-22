@@ -78,11 +78,12 @@ describe("buildProjectToCheck", () => {
     expect(rows.map((r) => r.name)).toEqual(["Alpha", "Beta"]);
   });
 
-  it("leaves out concepts of another project and stale marks on anything but a capability", () => {
+  it("counts every kind of this project's concepts Review lists, and the folder's beside them", () => {
     const nodes = [
       concept("mine", "capability", "Mine"),
       concept("theirs", "capability", "Theirs", ["other"]),
       concept("part", "element", "Part"),
+      concept("gap", "capability", "Gap"),
     ];
     const stalePaths = new Map([
       ["capability:mine", { path: "src/mine.ts", gone: false, changedAt: null, documentChangedAt: null }],
@@ -90,8 +91,9 @@ describe("buildProjectToCheck", () => {
       ["element:part", { path: "src/part.ts", gone: false, changedAt: null, documentChangedAt: null }],
     ]);
     const reviewRows: ReviewQueueRow[] = [{ slug: "docs/theirs", title: "Theirs", reason: "raised" }];
-    const { rows } = buildProjectToCheck(input({ nodes, stalePaths, reviewRows }));
-    expect(rows.map((r) => r.nodeId)).toEqual(["capability:mine"]);
+    const result = buildProjectToCheck(input({ nodes, stalePaths, reviewRows, undefinedSlugs: new Set(["docs/gap"]) }));
+    expect([...result.reviewIds].sort()).toEqual(["capability:mine", "element:part"]);
+    expect(result.folderReviewCount, "raised and stale at once is one concept").toBe(3);
   });
 
   it("lists a missing definition once, for the document that lacks it, not for the concepts it names", () => {

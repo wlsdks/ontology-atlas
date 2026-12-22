@@ -4,15 +4,15 @@ import { cn } from "@/shared/lib/cn";
 import type { Box } from "@/shared/lib/treemap/binary-treemap";
 import { useRemScale } from "./use-composition-frame";
 
-/** The fold's rem-sized parts, in px at a 16px root: padding plus border, the "+N" line, a name line. */
+/** The fold's rem-sized parts, in px at a 16px root: padding plus border, the words, a name line. */
 const FOLD_PAD_Y_PX = 8;
 const FOLD_COUNT_LINE_PX = 22;
 const FOLD_NAME_LINE_PX = 16;
 
 /**
- * What the map could not draw at its size, as one "+N" tile counting the concepts a domain had no
- * room for, or one "+N domains" column, naming as many as its height has lines for. Pressing it
- * seats the list of what it holds beside the map.
+ * What the map could not draw at its size: one chip saying how many more concepts a domain holds, or
+ * one column of domains, naming as many as its height has lines for. Pressing it seats the list of
+ * what it holds beside the map.
  */
 export const FoldedSlot = forwardRef<
   HTMLButtonElement,
@@ -50,18 +50,20 @@ export const FoldedSlot = forwardRef<
       onFocus={onFocus}
       style={{ left: box.x - origin.x, top: box.y - origin.y, width: box.width, height: box.height }}
       className={cn(
-        "absolute flex flex-col items-start justify-start gap-0.5 overflow-hidden border px-2 py-[0.4375rem] text-left",
-        variant === "concepts" ? "rounded-chip" : "rounded-card bg-[color:var(--color-panel)]",
+        "@container absolute scroll-my-4 flex flex-col gap-0.5 overflow-hidden border px-2.5 text-left",
+        nameLines > 0 ? "justify-start py-[0.4375rem]" : "justify-center",
+        variant === "concepts" ? "rounded-micro" : "rounded-card",
         "transition-[opacity,background-color,border-color] duration-[var(--motion-base)]",
         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
         selected
           ? "border-[color:var(--map-edge-selected)] bg-[color:var(--color-overlay-2)]"
-          : "border-transparent hover:bg-[color:var(--color-overlay-2)]",
+          : "border-transparent bg-[color:var(--color-overlay-1)] hover:bg-[color:var(--color-overlay-2)]",
         dimmed && "opacity-[.42]",
       )}
     >
-      <span aria-hidden className="font-mono text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
-        {t("plusCount", { count })}
+      <span aria-hidden className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
+        <span className="@max-[7rem]:hidden">{words}</span>
+        <span className="@min-[7rem]:hidden">{t("foldedConceptsShort", { count })}</span>
       </span>
       {nameLines > 0 ? (
         <span aria-hidden className="flex w-full min-w-0 flex-col text-label leading-label text-[color:var(--color-text-tertiary)]">

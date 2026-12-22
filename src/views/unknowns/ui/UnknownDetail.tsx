@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -60,7 +60,7 @@ function QueueBar({ row, batch }: { row: RecordedUnknown; batch: readonly Record
 /**
  * The selected unknown in full: its state, the line, its concept and domain with the ways out,
  * then what moves it on. A question or a run line takes the answer, shown as the change it makes
- * to the document before it is written; a Not read yet line shows its files and its place in the
+ * to the document as it is typed; a Not read yet line shows its files and its place in the
  * next turn. A reserved document has no field: no writer may change it.
  */
 export function UnknownDetail({
@@ -154,7 +154,7 @@ export function UnknownDetail({
           {raised ? null : (
             <Link {...topologyReturnAddress(row.slug)} data-testid="unknowns-show-on-map" className={linkClass}>{tMap('show')}</Link>
           )}
-          <Link {...docsVaultAddress({ slug: row.slug })} data-testid="unknowns-open-document" className={linkClass}>{tDetail('openDocument')}</Link>
+          <Link {...docsVaultAddress({ slug: row.slug, via: OPENED_FROM_REVIEW })} data-testid="unknowns-open-document" className={linkClass}>{tDetail('openDocument')}</Link>
         </span>
       </div>
 
@@ -230,9 +230,9 @@ export function UnknownDetail({
 }
 
 /**
- * The answer, and below it the change the request asks the agent to make: the line struck from the
- * uncertainty section, the answer with its stamp, and the done item when nothing else stays open.
- * The agent writes it; a contradiction keeps the line instead, said under the preview.
+ * The answer and its press, and once something is typed the change the request asks the agent to
+ * make: the line struck from the uncertainty section, the answer with its stamp, and the done item
+ * when nothing else stays open. The agent writes it; a contradiction keeps the line instead.
  */
 function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, unblock, focusOnMount, onAnswer }: {
   row: RecordedUnknown;
@@ -277,7 +277,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         ref={field}
         data-testid="unknowns-answer"
         aria-label={t(subject === 'run' ? 'resultLabel' : 'answerLabel')}
-        aria-describedby="unknowns-answer-diff"
+        aria-describedby={diff.answer ? 'unknowns-answer-diff' : undefined}
         placeholder={t(subject === 'run' ? 'resultPlaceholder' : 'answerPlaceholder')}
         value={answer}
         disabled={elsewhere !== null}
@@ -289,36 +289,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         }}
         className="min-h-19 w-full resize-y rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55"
       />
-      <p className={cn(quiet, 'mt-3.5 flex min-w-0 items-center gap-2')}>
-        {t('diffLabel')}
-        <span className="min-w-0 truncate font-mono text-[color:var(--color-text-quaternary)]">{diff.path}</span>
-      </p>
-      {/* Off: the section around it is live, and the preview changes with every key typed. */}
-      <div
-        id="unknowns-answer-diff"
-        data-testid="unknowns-answer-diff"
-        aria-live="off"
-        className="mt-2.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3 py-2.5 font-mono text-label leading-body"
-      >
-        <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-quaternary)]">
-          <span aria-hidden>−</span>
-          <del data-testid="unknowns-diff-removed" className="break-words">{diff.removed}</del>
-        </p>
-        <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-primary)]">
-          <span aria-hidden className="text-[color:var(--color-indigo-accent)]">+</span>
-          <ins data-testid="unknowns-diff-added" className="whitespace-pre-wrap break-words no-underline">
-            {diff.answer ? diff.answer : <span className="text-[color:var(--color-text-quaternary)]">{t('answerEmpty')}</span>} {diff.stamp}
-          </ins>
-        </p>
-        {diff.done ? (
-          <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-primary)]">
-            <span aria-hidden className="text-[color:var(--color-indigo-accent)]">+</span>
-            <ins data-testid="unknowns-diff-done" className="break-words no-underline">{diff.done}</ins>
-          </p>
-        ) : null}
-      </div>
-      <p data-testid="unknowns-diff-contradiction" className={cn(quiet, 'mt-2')}>{t('diffContradiction', { subject })}</p>
-      <div className="mt-3.5 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button
           type="submit"
           size="sm"
@@ -337,6 +308,39 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
           </button>
         ) : null}
       </div>
+      {diff.answer ? (
+        <>
+          <p className={cn(quiet, 'mt-4.5 flex min-w-0 items-center gap-2')}>
+            <span className="flex-none">{t('diffLabel')}</span>
+            <span className="min-w-0 truncate font-mono text-[color:var(--color-text-quaternary)]">{diff.path}</span>
+          </p>
+          {/* Off: the section around it is live, and the preview changes with every key typed. */}
+          <div
+            id="unknowns-answer-diff"
+            data-testid="unknowns-answer-diff"
+            aria-live="off"
+            className="mt-2.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3 py-2.5 font-mono text-label leading-body"
+          >
+            <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-quaternary)]">
+              <span aria-hidden>−</span>
+              <del data-testid="unknowns-diff-removed" className="break-words">{diff.removed}</del>
+            </p>
+            <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-primary)]">
+              <span aria-hidden className="text-[color:var(--color-indigo-accent)]">+</span>
+              <ins data-testid="unknowns-diff-added" className="whitespace-pre-wrap break-words no-underline">
+                {diff.answer} {diff.stamp}
+              </ins>
+            </p>
+            {diff.done ? (
+              <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-primary)]">
+                <span aria-hidden className="text-[color:var(--color-indigo-accent)]">+</span>
+                <ins data-testid="unknowns-diff-done" className="break-words no-underline">{diff.done}</ins>
+              </p>
+            ) : null}
+          </div>
+          <p data-testid="unknowns-diff-contradiction" className={cn(quiet, 'mt-2')}>{t('diffContradiction', { subject })}</p>
+        </>
+      ) : null}
     </form>
   );
 }

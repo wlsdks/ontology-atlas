@@ -1,10 +1,10 @@
 import { cn } from "@/shared/lib/cn";
 
 /**
- * The corner fold that marks code changed after its document: a right triangle in the warning ink,
- * the same mark on a cell's corner, in a domain's header count and in the legend.
+ * The corner fold that marks a concept to review: a right triangle in the warning ink, the same mark
+ * on a tile's or a domain's corner, in a domain's header count and in the legend.
  */
-export function StaleFold({ large = false, className, testId }: { large?: boolean; className?: string; testId?: string }) {
+export function ReviewFold({ large = false, className, testId }: { large?: boolean; className?: string; testId?: string }) {
   return (
     <span
       aria-hidden

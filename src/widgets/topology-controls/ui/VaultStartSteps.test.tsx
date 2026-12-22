@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import { VaultStartSteps, type VaultStartStepsProps } from "./VaultStartSteps";
 
 /** The first-steps card: one step at a time, blocking nothing, with an end. */
 function renderSteps(props: Partial<VaultStartStepsProps> = {}) {
   const base: VaultStartStepsProps = {
+    folder: null,
     analyzePrompt: "분석해줘",
     onCreateNode: vi.fn(),
   };
@@ -109,7 +110,7 @@ describe('the order of the steps', () => {
   it('keeps the step being read when an agent is found while the card is open', () => {
     const steps = (props: Partial<VaultStartStepsProps>) => (
       <IntlProvider locale="ko" messages={koMessages}>
-        <VaultStartSteps analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} {...props} />
+        <VaultStartSteps folder={null} analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} {...props} />
       </IntlProvider>
     );
     const { rerender } = render(steps({}));
@@ -122,7 +123,7 @@ describe('the order of the steps', () => {
   it('goes on, not back, when the open step is answered and leaves the list', () => {
     const steps = (props: Partial<VaultStartStepsProps>) => (
       <IntlProvider locale="ko" messages={koMessages}>
-        <VaultStartSteps analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} documentCount={2} {...props} />
+        <VaultStartSteps folder={null} analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} documentCount={2} {...props} />
       </IntlProvider>
     );
     const { rerender } = render(steps({}));
@@ -130,5 +131,25 @@ describe('the order of the steps', () => {
     expect(card().dataset.step).toBe('agent');
     rerender(steps({ agentConnected: true }));
     expect(card().dataset.step).toBe('analyze');
+  });
+});
+
+describe("the step reached", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("is still there after the card was left, and another folder starts at its first step", () => {
+    const first = renderSteps({ folder: "/notes/shop" });
+    expect(card().dataset.stepIndex).toBe("0");
+    fireEvent.click(screen.getByTestId("start-step-skip"));
+    const reached = card().dataset.step;
+    first.unmount();
+
+    const back = renderSteps({ folder: "/notes/shop" });
+    expect(card().dataset.step).toBe(reached);
+    expect(card().dataset.stepIndex).toBe("1");
+    back.unmount();
+
+    renderSteps({ folder: "/notes/other" });
+    expect(card().dataset.stepIndex).toBe("0");
   });
 });

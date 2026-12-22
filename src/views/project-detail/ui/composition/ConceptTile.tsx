@@ -2,12 +2,12 @@ import { forwardRef, type KeyboardEvent } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import type { TileLayout, TileMode } from "../../model/composition-layout";
-import { StaleFold } from "./StaleFold";
+import { ReviewFold } from "./ReviewFold";
 
 export interface TileState {
   recent: boolean;
-  /** Its code changed after its document: the corner fold. */
-  stale: boolean;
+  /** Review lists it: the corner fold. */
+  toReview: boolean;
   /** Pressed: the selected capability, or the element pointed at inside it. */
   pressed: boolean;
   /** A row beside the map points at this concept. */
@@ -17,8 +17,7 @@ export interface TileState {
 /**
  * One concept, one tile of one size, so counting tiles counts concepts: its kind glyph and name,
  * then in tile mode one line of fact (a drift, a missing definition, a path, a date or a count).
- * One mark at most: a corner fold where its code changed after its document. What changed lately
- * is the side column's list, not a second mark here. Pressing it selects its capability beside the map.
+ * One mark at most: a corner fold where Review lists the concept. What changed lately is the side column's list, not a second mark here. Pressing it selects its capability beside the map.
  */
 export const ConceptTile = forwardRef<
   HTMLButtonElement,
@@ -46,7 +45,7 @@ export const ConceptTile = forwardRef<
       data-testid={capability ? "project-detail-capability-cell" : "project-detail-element-tile"}
       data-cell-id={tile.conceptId}
       data-recent={state.recent ? "true" : undefined}
-      data-stale={state.stale ? "true" : undefined}
+      data-to-review={state.toReview ? "true" : undefined}
       data-linked={state.linked ? "true" : undefined}
       aria-label={label}
       aria-pressed={state.pressed}
@@ -58,7 +57,7 @@ export const ConceptTile = forwardRef<
       onPointerLeave={onPointerLeave}
       style={{ left: tile.box.x - origin.x, top: tile.box.y - origin.y, width: tile.box.width, height: tile.box.height }}
       className={cn(
-        "absolute flex flex-col items-stretch justify-center gap-1 overflow-hidden rounded-micro border px-2.5 text-left",
+        "absolute scroll-my-4 flex flex-col items-stretch justify-center gap-1 overflow-hidden rounded-micro border px-2.5 text-left",
         "transition-[background-color,border-color] duration-[var(--motion-base)]",
         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
         state.pressed
@@ -95,7 +94,7 @@ export const ConceptTile = forwardRef<
           {fact.mono ? <bdi dir="ltr">{fact.text}</bdi> : fact.text}
         </span>
       ) : null}
-      {state.stale ? <StaleFold testId="project-detail-capability-fold" className="motion-stagger-fade absolute top-0 right-0" /> : null}
+      {state.toReview ? <ReviewFold testId="project-detail-tile-fold" className="motion-stagger-fade absolute top-0 right-0" /> : null}
     </button>
   );
 });

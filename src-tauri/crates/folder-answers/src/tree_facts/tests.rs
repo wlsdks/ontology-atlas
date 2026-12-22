@@ -169,6 +169,18 @@ fn a_project_s_capabilities_and_elements_come_most_connected_first() {
     };
     let shop = project("shop");
     assert_eq!((shop.domains, shop.capabilities, shop.elements), (2, 1, 3));
+    let TreeFactsReply::ConceptIndex { index } = tree_facts(
+        &FolderRows::of(&folder),
+        TreeFactsQuestion::ConceptIndex {
+            language: ReaderLanguage::En,
+        },
+    ) else {
+        panic!("another list was answered");
+    };
+    assert_eq!(
+        shop.relations, index.map.relations,
+        "the only project's relations are the map's"
+    );
     let [pay, sell] = &shop.composition[..] else {
         panic!("two domains");
     };

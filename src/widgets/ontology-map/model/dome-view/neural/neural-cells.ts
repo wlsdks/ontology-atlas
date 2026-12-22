@@ -42,6 +42,31 @@ export function neuralFocusSets(edges: readonly NeuralEdgeInput[], focusId: stri
   return { needs, usedBy };
 }
 
+const partnersOf = new WeakMap<object, Map<string, { needs: Set<string>; usedBy: Set<string> }>>();
+
+/**
+ * The domains a domain needs and is needed by: the clusters its members' dependencies reach, as the
+ * detail panel counts them (`domainPartners`). O(edges) once per world and domain.
+ */
+export function neuralDomainPartners(edges: readonly NeuralEdgeInput[], graph: NeuralGraph, domainId: string): { needs: Set<string>; usedBy: Set<string> } {
+  let known = partnersOf.get(edges);
+  if (!known) partnersOf.set(edges, (known = new Map()));
+  let partners = known.get(domainId);
+  if (!partners) {
+    partners = { needs: new Set(), usedBy: new Set() };
+    for (const edge of edges) {
+      if (!isNeuralDependency(edge)) continue;
+      const from = graph.clusterOf.get(edge.sourceId);
+      const to = graph.clusterOf.get(edge.targetId);
+      if (from === undefined || to === undefined || from === to) continue;
+      if (from === domainId) partners.needs.add(to);
+      else if (to === domainId) partners.usedBy.add(from);
+    }
+    known.set(domainId, partners);
+  }
+  return partners;
+}
+
 /** How far a focus's signal has run along its lit axons: 1 once it has arrived, and at once under reduced motion. */
 export function neuralSignalProgress(nowMs: number, startMs: number, signalMs: number, reducedMotion: boolean): number {
   if (reducedMotion || signalMs <= 0) return 1;

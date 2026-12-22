@@ -2,9 +2,8 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from "@/shared/lib/preferences/text-size";
 import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 
-/** The map fills the window below its top edge, down to this breath; never shorter than the floor. */
+/** The map fills the window below its top edge, down to this breath. */
 const BOTTOM_BREATH_PX = 40;
-const MIN_HEIGHT_PX = 340;
 /** jsdom and a frame not yet measured lay out at this size; a browser measures before the first paint. */
 const UNMEASURED = { width: 960, height: 600 } as const;
 
@@ -47,7 +46,7 @@ export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { 
       if (node.offsetWidth === 0) return;
       const scale = screenScaleOf(node, box.width);
       const room = screenRoomBelow(node, box.top) / scale - BOTTOM_BREATH_PX;
-      const next = { width: node.offsetWidth, height: Math.max(MIN_HEIGHT_PX, Math.round(room)) };
+      const next = { width: node.offsetWidth, height: Math.max(0, Math.round(room)) };
       setFrame((previous) => (previous.width === next.width && previous.height === next.height ? previous : next));
       // The page rises in on a transform no observer reports: measure each frame until the top holds still.
       if (box.top !== lastTop) schedule();

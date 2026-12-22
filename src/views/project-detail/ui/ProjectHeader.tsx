@@ -23,7 +23,8 @@ export function ProjectHeader({
   name: string;
   description: string;
   descriptionEditable: boolean;
-  updated: string;
+  /** `null` while Git is asked for the date. */
+  updated: string | null;
   editable: boolean;
   onSaveName: (next: string) => Promise<void>;
   onSaveDescription: (next: string) => Promise<void>;
