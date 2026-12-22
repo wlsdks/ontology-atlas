@@ -396,8 +396,14 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   const box = (await page.locator(MAP_CANVAS).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const before = (await lastPlaceWrites(page)).length;
-  for (let notch = 0; notch < 4; notch += 1) await page.mouse.wheel(0, -60);
-  const lastInput = await page.evaluate(() => performance.now());
+  // Sent from inside the page: on a busy machine four round trips can lie more than 150 ms apart,
+  // and a wheel that rested that long is rightly two gestures.
+  const lastInput = await page.locator(MAP_CANVAS).evaluate((canvas) => {
+    const area = canvas.getBoundingClientRect();
+    const at = { clientX: area.left + area.width / 2, clientY: area.top + area.height / 2 };
+    for (let notch = 0; notch < 4; notch += 1) canvas.dispatchEvent(new WheelEvent("wheel", { ...at, deltaY: -60, bubbles: true, cancelable: true }));
+    return performance.now();
+  });
   const target = await page.evaluate(() => (window as unknown as { __atlasMap: { cameraTarget: () => { x: number; y: number; scale: number } } }).__atlasMap.cameraTarget());
   await expect.poll(async () => (await lastPlaceWrites(page)).length, { timeout: 5_000 }).toBe(before + 1);
   // measurement window: "exactly one write" needs a span after the first in which a second could land.
