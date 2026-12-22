@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import type { AnswerSendResult, AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf } from '../../model/answer-turn';
+import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionGone, isResultHeld, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { conceptLineOf } from '../ForYouQueue';
@@ -33,6 +33,8 @@ export interface ForYouAnswers {
   onSend: (row: ForYouQuestionRow) => void;
   /** The person went on to the next item from this one: its result, if it has one, is done with. */
   onMoveOn: (row: ForYouQuestionRow) => void;
+  /** Lets go of the row's result at once, where no next item can be gone on to. */
+  onDone: (row: ForYouQuestionRow) => void;
   onCancel: (turn: AnswerTurn) => void;
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
@@ -51,6 +53,10 @@ export interface QuestionStageProps {
   onLeaveField: () => void;
   /** Opens the next row; `null` on the last. */
   onNext: (() => void) | null;
+  /** Ends the last row's result, which has no next item; `null` on every other row. */
+  onDone: (() => void) | null;
+  /** The item is fading out: it stays as it last stood, though its result is gone already. */
+  leaving?: boolean;
   /** Selects the permission request a turn stands on; `null` when no row here holds it. */
   onSeeRequest: (turn: AnswerTurn) => (() => void) | null;
 }
@@ -60,6 +66,13 @@ function useSwapped(key: string): string | undefined {
   const [held, setHeld] = useState({ key, swapped: false });
   if (held.key !== key) setHeld({ key, swapped: true });
   return held.swapped ? 'motion-swap-in' : undefined;
+}
+
+/** What `now` was when the item began to leave, and `now` itself until then. */
+function useAsItStood<T>(leaving: boolean, now: T): T {
+  const [stood, setStood] = useState(now);
+  if (!leaving && !Object.is(stood, now)) setStood(now);
+  return leaving ? stood : now;
 }
 
 const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body';
@@ -80,13 +93,14 @@ const OVER_FLOOR = 'min-h-43';
  * while the document scrolls. In a narrow pane or a card the agent's half goes over the document
  * instead, until the answer is written and the two are one pair.
  */
-export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeRequest }: QuestionStageProps) {
+export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const turn = answers.turnOf(row);
+  const turn = useAsItStood(leaving, answers.turnOf(row));
+  const last = useAsItStood(leaving, onNext === null);
   const stage = answerStageOf(turn);
   const underWay = isUnderWay(turn);
   const draft = answers.draftOf(row);
@@ -155,15 +169,21 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
   else if (refused) sendSays = t(`blocked.${refused}`);
   else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
-  const next = onNext ? (
-    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-next" onClick={onNext}>
-      {t('turn.next')}
+  const goOn = (does: 'next' | 'done', press: (() => void) | null, disabled = false) => (
+    <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid={`for-you-${does}`} disabled={disabled} onClick={press ?? undefined}>
+      {t(`turn.${does}`)}
       <KeyMark>J</KeyMark>
     </Button>
-  ) : null;
+  );
+  const done = last && turn !== null && isResultHeld(row, turn) ? goOn('done', onDone, !canLetGo(turn)) : null;
   let personActs: ReactNode;
   if (paired) {
-    personActs = <>{next}{stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t('turn.undoHere')}`}</Says> : null}</>;
+    personActs = (
+      <>
+        {last ? done : goOn('next', onNext)}
+        {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
+      </>
+    );
   } else if (underWay) {
     personActs = stage === 'asking' ? null : <Says>{t('turn.meanwhile')}</Says>;
   } else if (answers.agent === null && !answers.checking) {
@@ -180,6 +200,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
           {tAnswer('answerAction')}
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>
+        {done}
         <Says id={`${id}-send`} live>{sendSays}</Says>
       </>
     );
@@ -229,7 +250,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
         <HalfCaption className="mt-3 mb-0.5">{t('answer.yours')}</HalfCaption>
         <PaneScroll focusable className="max-h-24">{typed}</PaneScroll>
         {agentActs('mt-3')}
-        {next || stage === 'written' ? <div className={cn(ACTS, 'mt-2')}>{personActs}</div> : null}
+        <div className={cn(ACTS, 'mt-2')}>{personActs}</div>
       </div>
     );
   } else {

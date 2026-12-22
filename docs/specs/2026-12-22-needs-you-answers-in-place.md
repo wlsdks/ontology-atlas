@@ -140,8 +140,8 @@ A click on a row selects it and never focuses the field. An input method still c
 
 - The answered row keeps its place, marked with its state. When the turn starts it leaves the title
   bar's and the rail's counts; a question still open after the turn returns to both.
-- A written answer offers **Next item**, which does what J does; it is absent on the last row. Nothing
-  moves on by itself.
+- A written answer offers **Next item**, which does what J does. On the last row **Done** stands there
+  with J: the result goes at once and the row above opens, or the calm page. Nothing moves on by itself.
 - With only answered rows left, the group heading reads **Answered**, and the calm page waits until
   they leave.
 - While the turn runs, the ring is on this tile and the turn's card opens this row. A turn started in
@@ -200,8 +200,8 @@ New keys are under `forYou`. Reused unchanged: `unknowns.answerAction` (Record t
 | `turn.unchanged` | {agent} did not finish. The document did not change. |
 | `turn.partly` | This is not finished. The document was partly changed. |
 | `turn.undoDoes` | Undo opens the question again. |
-| `turn.next` | Next item |
-| `turn.leaves` / `undoHere` | The question is gone from the document. / You can undo it here until you go on to the next item. |
+| `turn.next` / `done` | Next item / Done |
+| `turn.leaves` / `undoHere` / `undoUntilDone` | The question is gone from the document. / You can undo it here until you go on to the next item. / You can undo it here until you press Done. |
 | `turn.undone` | Undone. The question is open again. |
 | `turn.conversation` | See the conversation |
 | `blocked.working` | You can send when the agent finishes. Your text stays. |
@@ -315,4 +315,4 @@ in this slice; both faults under Today are fixed with it.
   reopens the answer's own conversation, and is absent where that cannot be done.
 - 2026-12-22: a review found that link could end a turn running on the map, and show another answer's conversation
   when a panel was parked on it. It is now absent while another agent works or waits here, read again at the press,
-  and moves the parked panel.
+  and moves the parked panel. The last row had no way to let its result go: Done.

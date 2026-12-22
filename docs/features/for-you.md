@@ -81,6 +81,8 @@ Needs input), and the waiting count stays on its tile.
   beside the button why, which file held it back and whether part went back; pressing again goes on.
 - Leaving the page forgets no result: the row they left is open on return, with its Undo. A result goes
   once the person went on from it with Next item (J) and then leaves the page, or when the app closes.
+  On the last row Done (J) stands there instead: it lets the result go at once and shows the row above,
+  or the calm page. An arrow, a held J, and a turn or an undo still running clear nothing.
   The page holds the latest 64 answers sent. Open the document shows the section the line went into.
   Words Atlas could not find in the document stay as the question's draft.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the

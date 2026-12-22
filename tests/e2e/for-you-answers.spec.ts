@@ -570,6 +570,24 @@ test.describe('a question answered where it is read', () => {
     await expect(dock).not.toContainText('What is a launch?');
   });
 
+  test('Done lets the only result go at once, and the page says nothing waits', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await expect(stageOf(page).getByTestId('for-you-done')).toHaveCount(0);
+    await page.keyboard.press('j');
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(stageOf(page).getByTestId('for-you-done')).toHaveText('DoneJ');
+    await expect(stageOf(page)).toContainText('You can undo it here until you press Done.');
+    await page.keyboard.press('j');
+    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+    await expect(rowOf(page, LONG)).toHaveCount(0);
+    await leave(page);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+  });
+
   test('the request the answer waits on is a row here, answered on its card', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG, SHORT], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await send(page, opened, LONG);

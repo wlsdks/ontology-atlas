@@ -85,8 +85,10 @@
     "undoFailed": "撤销没有完成。请检查文档。",
     "undone": "已撤销。问题重新打开了。",
     "next": "下一项",
+    "done": "完成",
     "leaves": "问题已从文档中删除。",
     "undoHere": "进入下一项之前，可以在这里撤销。",
+    "undoUntilDone": "按下“完成”之前，可以在这里撤销。",
     "conversation": "查看对话"
   },
   "blocked": {

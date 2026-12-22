@@ -11,7 +11,7 @@ import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifie
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
-import { answerSectionOf, folderForAnswers, isUnderWay } from './answer-turn';
+import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
 import { forYouRowAddress } from './for-you-row-address';
@@ -49,7 +49,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
     return () => {
       for (const [key, startedAt] of done) {
         const now = answerTurns.read().get(key);
-        if (now?.startedAt === startedAt && now.undo !== 'running') forgetAnswer(key);
+        if (now?.startedAt === startedAt && canLetGo(now)) forgetAnswer(key);
       }
       done.clear();
     };
@@ -98,6 +98,10 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
     onOpenDocument: (row) => {
       const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
+    },
+    onDone: (row) => {
+      const turn = answerTurns.read().get(keyOf(row));
+      if (turn && canLetGo(turn)) forgetAnswer(turn.key);
     },
     conversationDoorOf: (row) => {
       if (doorOf(row, { turns, folder, runs }) === null) return null;

@@ -20,6 +20,11 @@ export function isUnderWay(turn: AnswerTurn | null): boolean {
   return turn !== null && turn.phase !== 'settled' && turn.phase !== 'undone';
 }
 
+/** Whether a result can go: its turn is over, and so is its undo. */
+export function canLetGo(turn: AnswerTurn): boolean {
+  return !isUnderWay(turn) && turn.undo !== 'running';
+}
+
 /**
  * What the folder's agents do, for the next answer: a finished turn's document is still being read
  * back after its agent stopped, and until then no other answer goes.
@@ -34,6 +39,12 @@ export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
 
 /** Whether the question has left its document. */
 export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
+
+/** Whether the item holds a result only the person can clear: the pair, or a question its document no longer asks. */
+export function isResultHeld(row: { left?: boolean }, turn: AnswerTurn | null): boolean {
+  const stage = answerStageOf(turn);
+  return isPaired(stage) || (row.left === true && turn?.phase === 'settled');
+}
 
 /**
  * Where a question stands by its document, not by its turn: `asked` while the document asks it, so

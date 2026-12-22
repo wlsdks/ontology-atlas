@@ -85,8 +85,10 @@
     "undoFailed": "Undo did not finish. Check the document.",
     "undone": "Undone. The question is open again.",
     "next": "Next item",
+    "done": "Done",
     "leaves": "The question is gone from the document.",
     "undoHere": "You can undo it here until you go on to the next item.",
+    "undoUntilDone": "You can undo it here until you press Done.",
     "conversation": "See the conversation"
   },
   "blocked": {

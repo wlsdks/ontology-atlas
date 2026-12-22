@@ -88,7 +88,7 @@ const waiting: ForYouSourceReads = {
 
 /** No answer under way, and an agent free to write one. */
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
-  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
+  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onDone: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
@@ -947,18 +947,79 @@ describe('Answering a question', () => {
     }
   });
 
-  it('offers Undo in words only where there is one', () => {
-    const { leaves, undoHere } = enMessages.forYou.turn;
-    for (const [undo, says] of [['ready', `${leaves} ${undoHere}`], ['none', leaves]] as const) {
-      renderView(reads({ ...asked, asSent: asked, left: true }), { answers: withTurn({ outcome: 'written', undo }) });
+  it('offers Undo in words only where there is one, until Next item or, on the last row, Done', () => {
+    const { leaves, undoHere, undoUntilDone } = enMessages.forYou.turn;
+    const written = { ...asked, asSent: asked, left: true };
+    for (const [rows, undo, says] of [
+      [[written, other], 'ready', `${leaves} ${undoHere}`], [[written], 'ready', `${leaves} ${undoUntilDone}`], [[written, other], 'none', leaves], [[written], 'none', leaves],
+    ] as const) {
+      renderView(reads(...rows), { answers: withTurn({ outcome: 'written', undo }) });
       expect(within(stage()).getByText(leaves, { exact: false })).toHaveTextContent(new RegExp(`^${says}$`));
       cleanup();
     }
   });
 
-  it('offers no next item on the last row', () => {
-    renderView(reads({ ...asked, asSent: asked, left: true }), { answers: withTurn({ outcome: 'written', undo: 'ready' }) });
-    expect(within(stage()).queryByTestId('for-you-next')).toBeNull();
+  it('ends the last row with Done or J, and opens the row above it', () => {
+    const last = { ...asked, asSent: asked, left: true };
+    // The queue stands in the documents' order.
+    const above = { ...other, slug: 'capabilities/audit' };
+    for (const press of [
+      () => fireEvent.click(within(stage()).getByTestId('for-you-done')),
+      () => fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' }),
+      () => fireEvent.keyDown(document.body, { key: 'ㅓ', code: 'KeyJ' }),
+    ]) {
+      const onDone = vi.fn();
+      renderView(reads(above, last), { answers: withTurn({ outcome: 'written' }, { onDone }) });
+      expect(within(stage()).queryByTestId('for-you-done')).toBeNull();
+      fireEvent.click(shownRows()[1]!);
+      expect(within(stage()).queryByTestId('for-you-next')).toBeNull();
+      press();
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ slug: asked.slug }));
+      expect(shownRows()[0]).toHaveFocus();
+      expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
+      cleanup();
+    }
+  });
+
+  it('clears nothing on the last row for an arrow or a held key, or while a turn or its undo runs', () => {
+    const last = { ...asked, asSent: asked, left: true };
+    const j = (more = {}) => fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ', ...more });
+    for (const [next, press, button] of [
+      [{ outcome: 'written' }, () => fireEvent.keyDown(document.body, { key: 'ArrowDown', code: 'ArrowDown' }), true],
+      [{ outcome: 'written' }, () => j({ repeat: true }), true],
+      [{ outcome: 'written', undo: 'running' }, j, true],
+      [{ phase: 'writing' }, j, false],
+      [{ phase: 'reading' }, j, false],
+    ] as const) {
+      const onDone = vi.fn();
+      renderView(reads(last), { answers: withTurn(next, { onDone }) });
+      press();
+      expect(onDone).not.toHaveBeenCalled();
+      expect(within(stage()).queryByTestId('for-you-done') !== null).toBe(button);
+      cleanup();
+    }
+  });
+
+  it('offers Done for an answer kept under a new question, whose old one no document asks', () => {
+    for (const [left, offered] of [[true, true], [false, false]] as const) {
+      const onDone = vi.fn();
+      renderView(reads(left ? { ...asked, asSent: asked, left } : asked), { answers: withTurn({ outcome: 'keptOpen' }, { onDone }) });
+      expect(within(stage()).queryByTestId('for-you-done') !== null).toBe(offered);
+      fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
+      expect(onDone).toHaveBeenCalledTimes(offered ? 1 : 0);
+      cleanup();
+    }
+  });
+
+  it('fades a finished result out as it stood, not as a question again', () => {
+    const last = { ...asked, asSent: asked, left: true };
+    const { update } = renderView(reads(last), { answers: withTurn({ outcome: 'written' }) });
+    update(reads(), answersOf());
+    const leaving = screen.getByTestId('for-you-detail-leaving');
+    expect(within(leaving).getByTestId('for-you-own')).toHaveTextContent(typed);
+    expect(within(leaving).getByTestId('for-you-done')).toBeInTheDocument();
+    expect(within(leaving).queryByTestId('answer-field')).toBeNull();
   });
 
   it('keeps a contradicted question waiting, its answer under it and the agent quoted', () => {

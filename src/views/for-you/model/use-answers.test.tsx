@@ -130,6 +130,18 @@ describe('a result the person leaves on the page', () => {
   });
 });
 
+describe('Done on a result', () => {
+  it('lets it go at once, and never one still running or being undone', () => {
+    for (const [next, gone] of [[{}, true], [{ outcome: 'partly' }, true], [{ phase: 'writing', outcome: null }, false], [{ phase: 'reading', outcome: null }, false], [{ undo: 'running' }, false]] as const) {
+      const { result, unmount } = answers(turnOf(next));
+      act(() => result.current.onDone(row));
+      expect(panel.forget.mock.calls).toEqual(gone ? [['q:Shared?']] : []);
+      unmount();
+      panel.forget.mockClear();
+    }
+  });
+});
+
 describe('the door to an answer\'s conversation', () => {
   const withRun = (next: Partial<AnswerTurn> = {}) => {
     workRuns.beginTurn({ folder: 'f', folderName: 'f', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1 });
