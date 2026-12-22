@@ -8,13 +8,13 @@ type Options = Parameters<typeof useTopologyIndexPresentation>[0];
 const nothing = () => {};
 
 /** The page round the list: `window` is the window's width, `selected` a concept whose panel is open. */
-function optionsOf({ folder = "/work/a", selected = false }: { folder?: string; selected?: boolean }): Options {
+function optionsOf({ folder = "/work/a", selected = false, creating = false }: { folder?: string; selected?: boolean; creating?: boolean }): Options {
   return {
     datasheetModel: selected ? { slug: "domain:orders" } : null, analysisMode: "overview", setRouteState: nothing,
     routeState: { askIntent: null, askBusinessFlow: null }, meaningEditorIntent: false, indexState: null,
-    topologyAuthoring: { canCreateNode: true, selectedEdge: null },
+    topologyAuthoring: { canCreateNode: true, createNodeOpen: creating, selectedEdge: null },
     homeWorkbenchController: { acpDockFrameOpen: false, vaultAgentOpen: false },
-    topologyVaultReadModel: { ontologyInsight: { nodes: [{}] }, vaultIdentity: folder },
+    topologyVaultReadModel: { ontologyInsight: { nodes: [{}] }, placeRoot: folder },
     topologyRouteControls: { setIndexPreference: nothing, setIndexManualExpandWhileEmpty: nothing, baseRenderedIndexState: "expanded", indexManualExpandWhileEmpty: false },
     topologyCanvasFocus: { nodePopoverDismissed: false, nodePopoverPositionerRef: { current: null }, lastCanvasPointerRef: { current: null } },
     codeReaderRoom: { state: "none", withdraw: nothing },
@@ -30,12 +30,14 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("choosing a concept", () => {
-  it.each(["flat", "hex", "neural"] as const)("leaves the list open in %s where the map keeps room beside it, and folds it where it does not", (view) => {
+describe("a panel that takes the right rail", () => {
+  it.each([
+    ["flat", "choosing"], ["hex", "choosing"], ["neural", "choosing"], ["flat", "adding"],
+  ] as const)("leaves the list open in %s while %s a concept where the map keeps room beside it, and folds it where it does not", (view, doing) => {
     writeMapView(view);
     const listAt = (px: number) => {
       width = px;
-      const { result, unmount } = renderHook(() => useTopologyIndexPresentation(optionsOf({ selected: true })));
+      const { result, unmount } = renderHook(() => useTopologyIndexPresentation(optionsOf({ selected: doing === "choosing", creating: doing === "adding" })));
       const state = result.current.renderedIndexState;
       unmount();
       return state;

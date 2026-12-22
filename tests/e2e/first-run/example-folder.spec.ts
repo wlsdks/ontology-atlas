@@ -69,6 +69,15 @@ async function openExampleAfterReading(page: Page): Promise<string> {
   return before;
 }
 
+test('closing the example from another screen returns to the start screen and stores nothing', async ({ page }) => {
+  const before = await openExampleAfterReading(page);
+  await page.getByTestId('app-nav-rail-item-projects').click();
+  await page.getByTestId('vault-switch-chip').click();
+  await page.getByTestId('vault-switch-close-example').click();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  expect(await storedState(page)).toBe(before);
+});
+
 /** Leaving the app is leaving the example: the next launch finds the door and the same records. */
 async function expectNothingStored(page: Page, before: string) {
   await page.goto('/en/?guides=off');
@@ -98,7 +107,8 @@ test('a write in the example is refused with the reason and the way to a folder'
   await openExample(page, 'en');
 
   await navigateInApp(page, '/en/?p=capabilities/refund&guides=off');
-  await page.getByTestId('map-detail-panel-action-edit').first().click();
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-edit').click();
   await expect(page.getByRole('dialog')).toContainText('Open ontology folder');
 
   await navigateInApp(page, '/en/changes/?view=unverified&guides=off');

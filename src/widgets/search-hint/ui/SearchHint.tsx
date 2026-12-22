@@ -15,11 +15,6 @@ interface Props {
   allExpanded?: boolean;
   density?: 'default' | 'compact-focus';
   /**
-   * In selected-node focus the popover takes input priority; below xl this lane
-   * hides, or the toolbar overlaps the 352px detail panel.
-   */
-  phoneFocusSuppressed?: boolean;
-  /**
    * Below `md` the expanded INDEX is a full-bleed sheet; with it open this lane
    * withdraws, as the utility lane does, or its top edge pokes out above the sheet.
    */
@@ -66,7 +61,6 @@ export function SearchHint({
   onToggleExpandAll,
   allExpanded = false,
   density = 'default',
-  phoneFocusSuppressed = false,
   phoneSheetSuppressed = false,
   className,
   folderSegment,
@@ -113,18 +107,11 @@ export function SearchHint({
        */
       className={cn(
         'pointer-events-none max-w-full min-w-0 shrink grow basis-0',
-        phoneFocusSuppressed && !realmChip
-          ? 'hidden xl:block'
-          : phoneSheetSuppressed
-            ? 'block'
-            : undefined,
+        phoneSheetSuppressed && 'block',
         className,
       )}
       data-testid="topology-search-action-lane"
       data-search-lane-density={density}
-      data-phone-focus-utility-contract={
-        phoneFocusSuppressed ? (realmChip ? 'scope-return-remains-visible' : 'hidden-below-xl-while-node-popover-owns-focus') : undefined
-      }
       data-phone-sheet-utility-contract={
         phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
       }
@@ -135,11 +122,11 @@ export function SearchHint({
           data-testid="map-command-bar"
           data-chrome-group="identity-find-draw"
           // Only the folder's name shrinks, once everything beside it has folded.
-          className={cn('pointer-events-auto min-w-0 shrink', phoneFocusSuppressed && realmChip && 'hidden xl:inline-flex')}
+          className="pointer-events-auto min-w-0 shrink"
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.
-            <div className="flex min-w-[calc(8ch+3.75rem)] items-center [&_[data-chrome-segment]]:shrink [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
+            <div className="flex min-w-0 items-center group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 [&_[data-chrome-segment]]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
               <ChromeDivider />
             </div>
@@ -196,7 +183,7 @@ export function SearchHint({
                           className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)]"
                         />
                       ) : null}
-                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />
+                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)] group-data-[toolbar-folded~=menu-mark]/map-toolbar:hidden" />
                     </>
                   }
                   aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
@@ -205,7 +192,7 @@ export function SearchHint({
                   <span className="group-data-[toolbar-folded~=view-word]/map-toolbar:hidden">{t('viewLabel')}{' '}</span>
                   <span
                     className={cn(
-                      'font-[var(--font-weight-signature)]',
+                      'font-[var(--font-weight-signature)] group-data-[toolbar-folded~=view-name]/map-toolbar:hidden',
                       viewMenuOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
                     )}
                   >
@@ -256,7 +243,8 @@ export function SearchHint({
             data-testid="topology-status-chip-group"
           >
             {realmChip}
-            {phoneFocusSuppressed && realmChip ? <div className="hidden xl:contents">{pathChip}{trailChip}</div> : <>{pathChip}{trailChip}</>}
+            {pathChip}
+            {trailChip}
           </div>
         ) : null}
         {conceptSetChip}

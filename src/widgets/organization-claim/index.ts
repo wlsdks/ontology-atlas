@@ -7,4 +7,4 @@ export { NotKnownMark } from './ui/NotKnownMark';
 export { AddByHandLink, StartActions, StartStage, useStartBody } from './ui/sources/StartStage';
 export { useAddSources } from './ui/sources/use-add-sources';
 export { WaitingSourceRows } from './ui/sources/WaitingSourceRows';
-export { takeHandRequest, type HandKind } from './model/hand-request';
+export { takeHandRequest } from './model/hand-request';

@@ -275,7 +275,7 @@ export function LibrarySection({
               className={cn("w-full justify-start", INDEX_QUIET_INSET)}
             >
               <IndexGlyph><Search size={ICON_SIZE.sm} aria-hidden /></IndexGlyph>
-              <span className="min-w-0 truncate">{t("sources.find")}</span>
+              <span className="min-w-0 break-keep">{t("sources.find")}</span>
             </RowButton>
           </Tooltip>
           <Tooltip content={t("sources.importTooltip")} {...INDEX_CHIP_TIP}>
@@ -293,7 +293,7 @@ export function LibrarySection({
               className={cn("w-full justify-start", INDEX_QUIET_INSET)}
             >
               <IndexGlyph><CloudDownload size={ICON_SIZE.sm} aria-hidden /></IndexGlyph>
-              <span className="min-w-0 truncate">{t("sources.import")}</span>
+              <span className="min-w-0 break-keep">{t("sources.import")}</span>
             </RowButton>
           </Tooltip>
         </div>

@@ -12,6 +12,7 @@ import {
   type HarnessImproveState,
   type HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
@@ -160,7 +161,7 @@ function ImproveBody({
   const t = useTranslations('harnessImprove');
   const locale = useLocale();
   const { actions } = improve;
-  const [chosen, setChosen] = useState<BoardKey | null>(null);
+  const [chosen, setChosen] = useArrivalMemory<BoardKey | null>(`${repoRoot}:harness-improve-row`, null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<ReadonlyMap<HarnessImproveKind, HarnessImproveWriteError | null>>(new Map());
   const [undoFailed, setUndoFailed] = useState<ReadonlyMap<string, HarnessImproveWriteError | null>>(new Map());

@@ -79,7 +79,7 @@ export const ConceptTile = forwardRef<
         >
           {tile.title}
         </span>
-      </span>
+      </span>{" "}
       {mode === "tiles" && fact ? (
         <span
           aria-hidden

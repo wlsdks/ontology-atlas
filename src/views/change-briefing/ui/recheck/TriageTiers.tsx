@@ -17,7 +17,8 @@ const PEEK_NAMES = 3;
 
 const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
 /** Name, plain line capped near 40 characters so the row's action stays near its text, and the action. */
-const ROW_GRID = 'grid grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto] items-center gap-3';
+/** Name, reason, press; below `xl` the reason stands under the name, where one line holds it. */
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 xl:grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto]';
 
 export const singleScope = (row: RecheckRow) => `row:${rowKey(row)}`;
 
@@ -77,6 +78,14 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const chosenAt = useState(() => group.rows.findIndex((row) => rowKey(row) === selectedKey))[0];
   const [open, setOpen] = useState(defaultOpen || chosenAt >= 0);
   const [showAll, setShowAll] = useState(chosenAt >= ROWS_SHOWN);
+  // The selection moved on into this group, so its row is drawn, however the group stood.
+  const [shownKey, setShownKey] = useState(selectedKey);
+  if (shownKey !== selectedKey) {
+    setShownKey(selectedKey);
+    const at = group.rows.findIndex((row) => rowKey(row) === selectedKey);
+    if (at >= 0) setOpen(true);
+    if (at >= ROWS_SHOWN) setShowAll(true);
+  }
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
   const markable = group.rows.filter(canMarkStillTrue);
   const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
@@ -124,12 +133,12 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
   const scope = singleScope(row);
   const markable = canMarkStillTrue(row) && board.canWrite;
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
-    className={cn('group/row relative pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
+    className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
       <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
-        className="col-span-2 grid min-h-[2.125rem] grid-cols-subgrid items-center gap-3 pl-9 text-left">
+        className="grid min-h-[2.125rem] items-center gap-x-3 py-1 pl-9 text-left xl:col-span-2 xl:grid-cols-subgrid xl:py-0">
         <span className="truncate text-body text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>
-        <span className="truncate text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]" title={row.path ?? line}>{line}</span>
+        <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={row.path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
         {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}

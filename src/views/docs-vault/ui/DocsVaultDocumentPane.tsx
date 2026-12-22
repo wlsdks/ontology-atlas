@@ -10,7 +10,7 @@ import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { IconButton, controlClass, useToast } from '@/shared/ui';
+import { IconButton, controlClass } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
@@ -20,7 +20,6 @@ import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for
 import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
 import { DocMetaBar } from './DocMetaBar';
 import { DocFrontmatterBlock } from './DocFrontmatterBlock';
-import { persistEditorSave } from '../lib/persistence';
 
 function splitVaultSlugPath(slug: string): { dir: string; name: string } {
   const parts = slug.split('/');
@@ -100,7 +99,6 @@ export function DocsVaultDocumentPane({
   resolveImage: ReturnType<typeof useDocAccess>['resolveImage'];
 }) {
   const t = useTranslations('docsVault');
-  const toast = useToast();
   const tExample = useTranslations('firstRun.example');
   const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
   const { open: openFolder, saveDoc } = useLocalVaultActions();
@@ -244,12 +242,8 @@ export function DocsVaultDocumentPane({
                 doc={selectedDoc}
                 getDocContent={editResolver}
                 onSave={(slug, content, expectedText) =>
-                  // Rethrow so the editor stays dirty and the next poll cannot clobber the buffer.
-                  persistEditorSave(
-                    saveDoc,
-                    { slug, content, expectedText },
-                    () => toast.show(t('dialog.vaultConflict'), 'error'),
-                  )
+                  // A refusal reaches the editor, which stays dirty and says what happened.
+                  saveDoc(slug, content, { expectedText })
                 }
                 onClose={() => setEditing(false)}
                 allDocs={manifest.docs}

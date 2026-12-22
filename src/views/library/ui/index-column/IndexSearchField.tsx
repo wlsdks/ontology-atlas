@@ -53,7 +53,8 @@ export function IndexSearchField({
           <Input
             data-testid="library-search"
             frame="bare"
-            className="min-w-0 flex-1"
+            // The hidden clear mark keeps its width; an empty field gives it to the placeholder.
+            className="min-w-0 flex-1 [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden"
             type="search"
             aria-label={t("search.placeholder")}
             placeholder={t("search.placeholder")}

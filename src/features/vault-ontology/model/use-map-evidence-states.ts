@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useDataSourceMode } from '@/entities/vault-session';
-import type { ChangedConcept } from '@/shared/lib/open-vault/evidence-protocol';
+import type { ChangedConcept, CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import { evidenceStatesOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
 import { sameEntries, useGitAnswer, useOpenFolderRoot, type GitAnswer, type GitQuestion } from './git-answers';
 
@@ -18,6 +18,8 @@ export interface StaleEvidencePath {
   documentChangedAt: string | null;
   /** The commit that last moved `path`, the change Recheck groups the concept under; null for a gone file. */
   commit: string | null;
+  /** The repository `path` was looked for in. */
+  source: CodeSource;
 }
 
 export interface MapEvidence {
@@ -25,9 +27,11 @@ export interface MapEvidence {
   states: ReadonlyMap<string, MapEvidenceState>;
   movedPaths: ReadonlyMap<string, string>;
   stalePaths: ReadonlyMap<string, StaleEvidencePath>;
+  /** Connected code folders that hold cited code and cannot be read now; an empty root is one the record does not tell. */
+  unreached: readonly CodeSource[];
 }
 
-const UNMEASURED = { states: new Map(), movedPaths: new Map(), stalePaths: new Map() } as const;
+const UNMEASURED = { states: new Map(), movedPaths: new Map(), stalePaths: new Map(), unreached: [] } as const;
 const APP_ONLY: MapEvidence = { availability: 'app-only', ...UNMEASURED };
 const READING: MapEvidence = { availability: 'reading', ...UNMEASURED };
 const UNREADABLE: MapEvidence = { availability: 'unreadable', ...UNMEASURED };
@@ -47,10 +51,18 @@ const CONCEPT_STATES: GitQuestion<MapEvidence> = {
     shown.availability === next.availability &&
     sameEntries(shown.states, next.states) &&
     sameEntries(shown.movedPaths, next.movedPaths) &&
-    sameEntries(shown.stalePaths, next.stalePaths, sameStalePath),
+    sameEntries(shown.stalePaths, next.stalePaths, sameStalePath) &&
+    shown.unreached.length === next.unreached.length &&
+    shown.unreached.every((source, at) => source.root === next.unreached[at]!.root),
 };
 
-function measured(reply: { current: readonly number[]; changed: readonly ChangedConcept[] }, idAt: (at: number) => string | undefined): MapEvidence {
+interface Measured {
+  current: readonly number[];
+  changed: readonly ChangedConcept[];
+  sources: readonly CodeSource[];
+}
+
+function measured(reply: Measured, idAt: (at: number) => string | undefined): MapEvidence {
   const states = new Map<string, MapEvidenceState>();
   const movedPaths = new Map<string, string>();
   const stalePaths = new Map<string, StaleEvidencePath>();
@@ -58,14 +70,18 @@ function measured(reply: { current: readonly number[]; changed: readonly Changed
     const id = idAt(at);
     if (id !== undefined) states.set(id, 'current');
   }
-  for (const { concept, firstPath, ...stale } of reply.changed) {
+  for (const { concept, firstPath, source: at, ...stale } of reply.changed) {
     const id = idAt(concept);
-    if (id === undefined) continue;
+    const source = reply.sources[at];
+    if (id === undefined || !source) continue;
     states.set(id, 'stale');
     movedPaths.set(id, firstPath ?? stale.path);
-    stalePaths.set(id, stale);
+    stalePaths.set(id, { ...stale, source });
   }
-  return { availability: 'measured', states, movedPaths, stalePaths };
+  const cited = reply.sources.filter((source) => source.cited);
+  const unreached = cited.filter((source) => !source.reached);
+  const isNoneRead = cited.length > 0 && unreached.length === cited.length;
+  return { availability: isNoneRead ? 'unreadable' : 'measured', states, movedPaths, stalePaths, unreached };
 }
 
 function sameStalePath(a: StaleEvidencePath, b: StaleEvidencePath): boolean {
@@ -74,7 +90,8 @@ function sameStalePath(a: StaleEvidencePath, b: StaleEvidencePath): boolean {
     a.gone === b.gone &&
     a.changedAt === b.changedAt &&
     a.documentChangedAt === b.documentChangedAt &&
-    a.commit === b.commit
+    a.commit === b.commit &&
+    a.source.root === b.source.root
   );
 }
 

@@ -1,5 +1,5 @@
 import { parseSearch } from '@/shared/lib/navigation/atlas-search';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import en from '../../../../messages/en.json';
 import type { RoundPassEntry, RoundRecord, ScheduleRecord } from '@/entities/library-round';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
 
+import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 import { AutomationsPage } from './AutomationsPage';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
@@ -124,6 +125,7 @@ describe('Automations manager', () => {
     fireEvent.click(screen.getByTestId('automation-block-when'));
     fireEvent.click(screen.getByRole('radio', { name: 'Day' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    act(() => answerAskedClose(true));
     await waitFor(() => expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument());
     expect(screen.getByTestId('automations-new')).toHaveFocus();
     fireEvent.click(screen.getByTestId('automations-new'));

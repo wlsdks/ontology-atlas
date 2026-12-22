@@ -2,5 +2,12 @@
   "title": "放弃未保存的更改？",
   "body": "有未保存的更改。仍要离开吗？",
   "keepEditing": "继续编辑",
-  "discardAndLeave": "放弃并离开"
+  "discardAndLeave": "放弃并离开",
+  "quitTitle": "要退出 Atlas 吗？",
+  "quitBody": "有输入的文字尚未保存或发送。退出后就会消失。",
+  "restartTitle": "要重启 Atlas 吗？",
+  "restartBody": "有输入的文字尚未保存或发送。重启后就会消失。",
+  "keepWorking": "继续工作",
+  "discardAndQuit": "放弃并退出",
+  "discardAndRestart": "放弃并重启"
 }

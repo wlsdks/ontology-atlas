@@ -87,9 +87,9 @@ async function selectConcept(page: Page, { zoomSteps = 0, id: wanted }: { zoomSt
   return takeMapStage(page, readAtlasMapPose);
 }
 
-async function turnBy120(stage: GestureStage): Promise<void> {
-  const turn = await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 120, y: 0 }], PRESS_HOLD_RELEASE));
-  expect(Math.abs(changeOver(turn, "yaw")), "the cloud turned").toBeGreaterThan(0.5);
+async function turnBy(stage: GestureStage, px: number): Promise<void> {
+  const turn = await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: px, y: 0 }], PRESS_HOLD_RELEASE));
+  expect(Math.abs(changeOver(turn, "yaw")), "the cloud turned").toBeGreaterThan(px / 240);
 }
 
 /** Escape with the concept still selected, until the panel has left the page and the map rests. */
@@ -148,11 +148,11 @@ test("Neural: turned with a concept selected, a slow drag of the window's edge k
   test.setTimeout(180_000);
   await page.clock.install();
   await openNeural(page, THREE_DOMAINS_OF_SIX);
-  // Four turns bring it close to the panel and still clear of it.
+  // These turns bring it close to the panel and still clear of it.
   const concept = "capability:d1c2";
   const stage = await selectConcept(page, { id: concept });
-  for (let turn = 0; turn < 4; turn += 1) await turnBy120(stage);
-  const narrower = Array.from({ length: 12 }, (_, step) => 1416 - step * 8);
+  for (const px of [120, 120, 120, 78]) await turnBy(stage, px);
+  const narrower = Array.from({ length: 12 }, (_, step) => 1504 - step * 16);
   const reframed: string[] = [];
   for (const [pass, widths] of Object.entries({ narrower, wider: narrower.toReversed(), again: narrower })) {
     for (const width of widths) {

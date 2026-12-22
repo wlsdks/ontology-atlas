@@ -6,7 +6,9 @@ import {
   useState,
 } from "react";
 import { cn } from "@/shared/lib/cn";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { useTypedWords } from "@/shared/lib/navigation/unsaved-text";
 import { fieldClass } from '@/shared/ui/control-class';
 import { Textarea } from './input';
 
@@ -28,8 +30,9 @@ interface Props {
 }
 
 /**
- * Click to edit in place, commit on Enter or blur, cancel on Escape. A failed save is the
- * caller's to report: the throw is swallowed and the field stays open on what was typed.
+ * Click to edit in place, commit on Enter or blur, cancel on Escape. Back and a shortcut take the
+ * field away without a blur, so leaving saves as a blur does. A failed save is the caller's to
+ * report: the throw is swallowed and the field stays open on what was typed.
  */
 export function InlineEditable({
   value,
@@ -47,6 +50,7 @@ export function InlineEditable({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
+  useTypedWords(editing && draft.trim() !== "" && draft !== value);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -95,8 +99,14 @@ export function InlineEditable({
     }
   };
 
+  const leaveRef = useLatestRef(() => {
+    if (editing) void commit();
+  });
+  useEffect(() => () => leaveRef.current(), [leaveRef]);
+
   const handleKeyDownEdit = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (e.key === "Escape") {
+    // While a syllable is being composed, Escape belongs to the input method.
+    if (e.key === "Escape" && !isImeComposing(e)) {
       e.preventDefault();
       cancel();
       return;

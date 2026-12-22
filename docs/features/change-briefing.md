@@ -83,10 +83,28 @@ last in its group with the day it was checked, and counts as settled; a review m
 deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
 says it leaves the list once the document is committed.
 
-When every row is there only for a missing file, the headline says so and names the Git repository the
-files were looked for in. When more concepts miss their file than have it, the section first asks whether
-this is the right folder, with **Open another folder**: the files are looked for in the repository that
-holds the map, so opening the right folder is what changes the answer.
+When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
+kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
+never marks the concept that has just come into the first one's place. A group beyond the seven named
+ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
+press or its Undo writes is the app's own write, so no notice calls it a change made outside.
+
+The files a concept cites are looked for in one place: the code folder connected for its project, or
+the Git repository that holds the map when none is connected (`src-tauri/src/git/code_sources.rs`). A
+concept in no project takes the folder's only project's. Whether a file is gone, when it was deleted,
+whether it moved, the change it is grouped under and the commit a recheck compares from all come from
+that place, on the map, here and in the nightly check. A document's own commit names nothing in another
+repository, so its files are compared there from the commit the code's branch stood at when the document
+was written. A connected folder that cannot be read says nothing of its files: the section names it and
+offers **Connect code folder**, and no other place is searched instead.
+
+When every row is there only for a missing file, the headline says so and names the folder the files were
+looked for in. When more concepts miss their file than have it and no code folder is connected, the
+section first asks whether this is the right folder, with **Open another folder**: the files are looked
+for in the repository that holds the map, so opening the right folder is what changes the answer.
+
+Until the folder has opened and its reviews and its Git have answered for the first time, the tab stands
+without a number and the section says only that it is reading.
 
 With nothing due the section says so. While no concept names a code file it says that and opens the map;
 where Git cannot be read it says so and offers another folder.

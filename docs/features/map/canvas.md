@@ -45,7 +45,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   then returns to the view before the selection as if the person had never left. The map widget keeps
   one such view per folder for the run (`ui/camera/left-view.ts`, in the route arrival memory). It is
   used only for the same view and the same selection; a camera no hand moved also needs the same
-  window size and number of concepts, and otherwise the map fits itself. Switching to another view or
+  window size and number of concepts, and otherwise the map fits itself. Hex also keeps the room it
+  was fitted and laid out for, so its tiles keep their size and names beside a concept's panel; come
+  back with another concept chosen, it starts from where it stood and moves for that concept. A
+  screen is measured with its panels while the shell still prepares it out of sight. Switching to another view or
   leaving from inside an opened area forgets it. The Flat picture is laid out for the map without a
   concept's panel, so building it beside an open one places it the same.
 
@@ -226,10 +229,13 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
     the room asks for, in one order: the word History, the change after the
     workarounds count, that chip's word, the recheck line's words, the word
-    Search, its ⌘K, the word View, the History chip, the workarounds chip. A
-    folded word stays in the tooltip, which also says what a workaround, a
-    review and History are. The room History needs is kept from the start, so
-    the first visit moves neither the bar nor Chat;
+    Search, its ⌘K, the word View, the History chip, the workarounds chip, and
+    last, once the folder's name is at its narrowest, the map shape's name and
+    the folder's. A folded word stays in the tooltip, which also says what a
+    workaround, a review and History are. With a panel open at the right the
+    row, and the legend at the bottom, stand in the map the panel leaves, at
+    every window width. The room History needs is kept from the start, so the
+    first visit moves neither the bar nor Chat;
   - the **code-analysis fact** after it, tertiary ink with the share in
     secondary ink. It yields full, then short, then hidden when it no longer
     fits beside the activity group, and then appears under the folder name in

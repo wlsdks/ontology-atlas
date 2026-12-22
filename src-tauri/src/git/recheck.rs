@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
+use super::code_sources::CodeSources;
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
     hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
@@ -186,6 +187,8 @@ fn remote_default_branch(repo_root: &Path) -> Option<String> {
 pub struct RecheckDiffRequest {
     commit: String,
     path: String,
+    /// The connected code folder the file is in; `null` for the repository around the vault.
+    source: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -203,7 +206,8 @@ pub struct RecheckDiff {
     cut: bool,
 }
 
-/// What changed in each cited file from its document's commit to `HEAD`, whitespace ignored.
+/// What changed in each cited file from the commit it is compared from to `HEAD`, whitespace
+/// ignored, each read in the repository its code is in.
 #[tauri::command(async)]
 pub fn git_recheck_diffs(
     vault_path: String,
@@ -211,17 +215,39 @@ pub fn git_recheck_diffs(
     max_lines: usize,
 ) -> Result<Vec<RecheckDiff>, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
-        let repo_root = super::repo::require_repo_root(&vault_dir)?;
+        let code = CodeRoots::of(&vault_path)?;
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&repo_root, request, max_lines))
+            .map(|request| cited_diff(&code, request, max_lines))
             .collect())
     })
 }
 
-fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -> RecheckDiff {
+/// The repositories a vault's cited code is in: the one around it, and its connected code folders.
+struct CodeRoots {
+    around: PathBuf,
+    sources: CodeSources,
+}
+
+impl CodeRoots {
+    fn of(vault_path: &str) -> Result<Self, String> {
+        let vault_dir = validate_vault_dir(vault_path)?;
+        let around = super::repo::require_repo_root(&vault_dir)?;
+        let sources = CodeSources::of(&vault_dir, &around);
+        Ok(Self { around, sources })
+    }
+
+    /// `None` for a folder that is not connected to this vault, or cannot be read now.
+    fn root(&self, source: Option<&str>) -> Option<PathBuf> {
+        match source {
+            None => Some(self.around.clone()),
+            Some(named) => self.sources.connected(named),
+        }
+    }
+}
+
+fn cited_diff(code: &CodeRoots, request: RecheckDiffRequest, max_lines: usize) -> RecheckDiff {
     let refused = path_refusal(&request.path).is_some();
     let mut answer = RecheckDiff {
         commit: request.commit,
@@ -234,8 +260,11 @@ fn cited_diff(repo_root: &Path, request: RecheckDiffRequest, max_lines: usize) -
     if refused || !is_commit_name(&answer.commit) || answer.path.starts_with('-') {
         return answer;
     }
+    let Some(repo_root) = code.root(request.source.as_deref()) else {
+        return answer;
+    };
     let Ok(out) = run_git_read_lines_bounded(
-        repo_root,
+        &repo_root,
         &[
             "-c",
             "core.quotepath=false",
@@ -329,17 +358,21 @@ fn without_marks(text: &str) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct UncommittedPaths {
     changed: Vec<String>,
-    /// Paths past the request cap, which Git was not asked about: treat them as changed.
+    /// Paths past the request cap or in a code folder that cannot be read, which Git was not asked
+    /// about: treat them as changed.
     unchecked: Vec<String>,
 }
 
 /// Which of the given paths have uncommitted changes, staged or not, as the caller wrote them:
-/// `vault_paths` vault-relative, `repo_paths` repository-relative. A run skips those concepts.
+/// `vault_paths` vault-relative, `code_paths` under the top of the repository their code is in,
+/// `source` being the connected code folder and `null` the repository around the vault. A run
+/// skips those concepts.
 #[tauri::command(async)]
 pub fn git_uncommitted_paths(
     vault_path: String,
     vault_paths: Vec<String>,
-    repo_paths: Vec<String>,
+    code_paths: Vec<String>,
+    source: Option<String>,
 ) -> Result<UncommittedPaths, String> {
     crate::blocking::in_place(|| {
         let vault = open_vault(&vault_path)?;
@@ -348,51 +381,61 @@ pub fn git_uncommitted_paths(
         } else {
             format!("{}/", vault.pathspec)
         };
-        let mut wanted: Vec<(String, String)> = vault_paths
-            .iter()
-            .map(|path| (path.clone(), format!("{prefix}{path}")))
-            .chain(repo_paths.iter().map(|path| (path.clone(), path.clone())))
-            .filter(|(key, _)| {
-                !key.is_empty() && !key.starts_with('-') && normalize_relative_path(key).is_ok()
-            })
-            .collect();
-        let unchecked: Vec<String> = if wanted.len() > super::evidence::MAX_EVIDENCE_PATHS {
-            wanted
-                .split_off(super::evidence::MAX_EVIDENCE_PATHS)
-                .into_iter()
-                .map(|(key, _)| key)
-                .collect()
-        } else {
-            Vec::new()
+        let is_askable = |path: &String| {
+            !path.is_empty() && !path.starts_with('-') && normalize_relative_path(path).is_ok()
         };
-        if wanted.is_empty() {
-            return Ok(UncommittedPaths {
-                changed: Vec::new(),
-                unchecked,
-            });
-        }
-        let mut args = PORCELAIN_STATUS.to_vec();
-        args.extend(["--untracked-files=no", "--"]);
-        args.extend(wanted.iter().map(|(_, resolved)| resolved.as_str()));
-        let out = run_git(&vault.repo_root, &args)?;
-        if !out.success {
-            return Err(short_detail(&out.stderr));
-        }
-        let rows = parse_porcelain(&out.stdout);
-        let changed: std::collections::HashSet<&str> = rows
-            .iter()
-            .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
-            .map(String::as_str)
+        let documents = vault_paths.into_iter().filter(is_askable);
+        let mut documents: Vec<(String, String)> = documents
+            .map(|path| (path.clone(), format!("{prefix}{path}")))
             .collect();
-        Ok(UncommittedPaths {
-            changed: wanted
-                .into_iter()
-                .filter(|(_, resolved)| changed.contains(resolved.as_str()))
-                .map(|(key, _)| key)
-                .collect(),
-            unchecked,
-        })
+        let cited = code_paths.into_iter().filter(is_askable);
+        let mut cited: Vec<(String, String)> = cited.map(|path| (path.clone(), path)).collect();
+        let mut answer = UncommittedPaths::default();
+        let most = super::evidence::MAX_EVIDENCE_PATHS;
+        let past = documents.split_off(documents.len().min(most));
+        let past_cited = cited.split_off(cited.len().min(most - documents.len()));
+        answer.unchecked = past
+            .into_iter()
+            .chain(past_cited)
+            .map(|(key, _)| key)
+            .collect();
+        match CodeRoots::of(&vault_path)?.root(source.as_deref()) {
+            Some(root) if root == vault.repo_root => documents.append(&mut cited),
+            Some(root) => answer.changed = uncommitted_in(&root, cited)?,
+            None => answer
+                .unchecked
+                .extend(cited.into_iter().map(|(key, _)| key)),
+        }
+        answer
+            .changed
+            .extend(uncommitted_in(&vault.repo_root, documents)?);
+        Ok(answer)
     })
+}
+
+/// The keys of `wanted`, as (key, path under `repo_root`), whose path has uncommitted changes.
+fn uncommitted_in(repo_root: &Path, wanted: Vec<(String, String)>) -> Result<Vec<String>, String> {
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = PORCELAIN_STATUS.to_vec();
+    args.extend(["--untracked-files=no", "--"]);
+    args.extend(wanted.iter().map(|(_, resolved)| resolved.as_str()));
+    let out = run_git(repo_root, &args)?;
+    if !out.success {
+        return Err(short_detail(&out.stderr));
+    }
+    let rows = parse_porcelain(&out.stdout);
+    let changed: std::collections::HashSet<&str> = rows
+        .iter()
+        .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
+        .map(String::as_str)
+        .collect();
+    Ok(wanted
+        .into_iter()
+        .filter(|(_, resolved)| changed.contains(resolved.as_str()))
+        .map(|(key, _)| key)
+        .collect())
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

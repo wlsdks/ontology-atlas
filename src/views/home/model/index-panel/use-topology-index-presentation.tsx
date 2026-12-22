@@ -20,9 +20,9 @@ interface Options {
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "selectedEdge">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "selectedEdge">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "vaultIdentity">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "placeRoot">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
     | "setIndexPreference"
@@ -40,13 +40,14 @@ export function useTopologyIndexPresentation({
 }: Options) {
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
-  const { ontologyInsight, vaultIdentity } = topologyVaultReadModel;
+  const { ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
-  const { canCreateNode, selectedEdge } = topologyAuthoring;
+  const { canCreateNode, createNodeOpen, selectedEdge } = topologyAuthoring;
 
   // Bound to the datasheet being shown, so when Neural's ✕ folds it and keeps the selection INDEX
-  // returns. An open edge panel docks in the same slot, so INDEX yields to it too.
-  const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null;
+  // returns. An open edge panel and the card that adds a concept dock in the same slot, so INDEX yields
+  // to them too.
+  const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null || createNodeOpen;
   const belowKeepWidth = useViewportBelow(SELECTION_KEEPS_INDEX_FROM_PX);
   const {
     manualExpand: indexManualExpandDuringSelection,
@@ -102,12 +103,12 @@ export function useTopologyIndexPresentation({
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
   // Another folder has its own answer, read before its first frame.
-  const [startSteps, setStartSteps] = useState(() => ({ folder: vaultIdentity, skipped: startStepsSkipped(vaultIdentity) }));
-  if (startSteps.folder !== vaultIdentity) setStartSteps({ folder: vaultIdentity, skipped: startStepsSkipped(vaultIdentity) });
+  const [startSteps, setStartSteps] = useState(() => ({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) }));
+  if (startSteps.folder !== placeRoot) setStartSteps({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) });
   const dismissStartSteps = useCallback(() => {
-    skipStartSteps(vaultIdentity);
-    setStartSteps({ folder: vaultIdentity, skipped: true });
-  }, [vaultIdentity]);
+    skipStartSteps(placeRoot);
+    setStartSteps({ folder: placeRoot, skipped: true });
+  }, [placeRoot]);
 
   const startStepsVisible =
     canCreateNode && !startSteps.skipped && !agentDockRequestedOpen;

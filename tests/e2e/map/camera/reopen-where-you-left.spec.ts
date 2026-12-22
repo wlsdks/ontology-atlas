@@ -494,4 +494,11 @@ test("a switch opens the next folder at its own place: none of the last folder's
     .filter((write) => write.rootPath === SECOND_ROOT)
     .filter((write) => write.record.place.p === chosen || (write.record.place.open ?? "").includes("domain:order"));
   expect(leaked, "no write stores the first folder's keys as the second's").toEqual([]);
+
+  await chooseDesktopFolder(page, DESKTOP_VAULT_ROOT);
+  await page.getByTestId("vault-switch-chip").click();
+  await page.getByTestId("vault-switch-pick-other").click();
+  await expect(page.getByTestId("vault-switch-chip")).not.toContainText("second-folder", { timeout: 30_000 });
+  await expect.poll(() => search(page).get("p"), { message: "the first folder opens on the concept chosen in it", timeout: 30_000 }).toBe(chosen);
+  await expect(page.getByText(/Concept not found/)).toHaveCount(0);
 });

@@ -370,7 +370,7 @@
     "noHeadings": "这篇文档没有 h2/h3 标题。",
     "notLocalFile": "这篇文档不是本地文件夹里的文件。",
     "tocFailed": "无法插入目录，请重试。",
-    "vaultConflict": "此文件被外部修改过（其他编辑器或智能体）。请刷新后再保存。",
+    "vaultConflict": "未保存：此文件已先在外部被修改（其他编辑器或智能体）。请查看更改后再试。",
     "moveFailed": "无法移动文件，请重试。",
     "notRendered": "这篇文档还没有绘制出来，请重试。",
     "renameAlreadyExists": "文档已存在：{slug}",

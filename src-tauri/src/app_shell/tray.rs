@@ -1,3 +1,4 @@
+use super::quit::ask_to_quit;
 use super::window::show_main_window;
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE};
 use objc2_foundation::NSLocale;
@@ -78,7 +79,7 @@ pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().0.as_str() {
             NATIVE_TRAY_OPEN_ID => show_main_window(app),
-            NATIVE_TRAY_QUIT_ID => app.exit(0),
+            NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
             _ => {}
         })
         .build(app)?;

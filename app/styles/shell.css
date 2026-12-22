@@ -141,14 +141,13 @@ body *::-webkit-scrollbar {
   right: calc(var(--chrome-inset) / 2);
 }
 
-@media (min-width: 1280px) {
-  [data-testid='topology-top-toolbar'][data-right-inspector-reserve='recenter-in-remaining-map'] {
-    margin-right: calc(var(--map-panel-width) + var(--topology-node-popover-right-inset));
-  }
+/* The top row stands in the map the panel leaves at every width, folding by measure (`use-toolbar-fold.ts`). */
+[data-testid='topology-top-toolbar'][data-right-inspector-reserve='recenter-in-remaining-map'] {
+  margin-right: calc(var(--map-panel-width) + var(--topology-node-popover-right-inset));
+}
 
-  [data-right-inspector-reserve='recenter-in-remaining-map'] > [data-toolbar-right-column] {
-    margin-right: calc(-1 * (var(--map-panel-width) + var(--topology-node-popover-right-inset)));
-  }
+[data-right-inspector-reserve='recenter-in-remaining-map'] > [data-toolbar-right-column] {
+  margin-right: calc(-1 * (var(--map-panel-width) + var(--topology-node-popover-right-inset)));
 }
 
 [data-testid='topology-top-toolbar'][data-agent-dock-adjacent-rail='true'] {
@@ -201,6 +200,11 @@ html [data-sonner-toaster][data-x-position='center'] {
       (100% - var(--app-toast-left-wall, 0px) - var(--app-toast-right-wall, 0px)) / 2
   );
   transform: translateX(-50%);
+}
+
+/* A toast that would lie over a control stands aside or above it (`toast-clearance.ts`). */
+html [data-sonner-toaster] {
+  translate: var(--app-toast-shift, 0px) calc(-1 * var(--app-toast-lift, 0px));
 }
 
 /* The close button sits visibly at the right end of the box, with hover and keyboard

@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
@@ -35,6 +36,7 @@ vi.mock("@/entities/vault-session", async (importOriginal) => ({
 }));
 
 import { VaultConflictError } from "@/entities/vault-session";
+import failures from "@/messages/en/failures.json";
 import { useTopologyAuthoring } from "./use-topology-authoring";
 
 const RAW = "---\nslug: capabilities/doctor\nkind: capability\ntitle: Doctor\n---\n\nOld body.\n";
@@ -48,6 +50,10 @@ function node(overrides: Partial<KnowledgeGraphNode>): KnowledgeGraphNode {
     ...overrides,
   } as KnowledgeGraphNode;
 }
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <IntlProvider locale="en" messages={{ failures }}>{children}</IntlProvider>
+);
 
 type Write = (...args: unknown[]) => Promise<unknown>;
 
@@ -82,6 +88,7 @@ function renderAuthoring(
   // Built once, since the hook's effects key on these identities.
   const options = {
     setRouteState: vi.fn(),
+    selectedSlug: null,
     meaningEditorIntent: ask.meaningEditorIntent,
     meaningEditParam: ask.meaningEditParam,
     toast,
@@ -115,6 +122,7 @@ function renderAuthoring(
       expectRemoval: () => () => undefined,
       expectMade: vi.fn(),
       vaultIdentity: "local:fixture" as const,
+      placeRoot: null,
     },
   };
   const hook = renderHook(() => {
@@ -123,7 +131,7 @@ function renderAuthoring(
       ask.seen?.push(authoring.meaningEditorState);
     });
     return authoring;
-  });
+  }, { wrapper });
   return { ...hook, toast };
 }
 
@@ -212,6 +220,18 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
       }),
     ).rejects.toThrow("disk full");
     expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error");
+  });
+
+  it("says why when the computer gave a reason", async () => {
+    const saveDocBody = vi.fn(async () => {
+      throw new Error("Permission denied (os error 13)");
+    });
+    const { result, toast } = renderAuthoring({ saveDocBody });
+    await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
+    await expect(act(async () => {
+      await result.current.saveNodeExplanation("My draft.");
+    })).rejects.toThrow();
+    expect(toast.show).toHaveBeenCalledWith(failures["permission-denied"], "error");
   });
 });
 

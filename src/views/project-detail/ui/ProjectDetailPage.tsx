@@ -56,7 +56,7 @@ import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { resolveSubscribeUpdate } from "../model/resolve-subscribe-update";
 import { resolveProjectDescription } from "../model/project-description";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
-import { projectHoldings, type DomainCompositionRow } from "../model/domain-composition";
+import { projectHoldings, type DomainCompositionRow, type ProjectHoldings } from "../model/domain-composition";
 import { buildDomainRelations } from "../model/domain-relations";
 import { buildConnectedProjects, findRelatesGraphProjectSlugs } from "../model/connected-projects";
 import { buildAgentHandoffSnippet } from "../model/agent-handoff-snippet";
@@ -70,13 +70,14 @@ import { ProjectActions } from "./ProjectActions";
 import type { ProjectMenuItem } from "./ProjectMoreMenu";
 import { ProjectHeader } from "./ProjectHeader";
 import { ProjectOverviewBody } from "./ProjectOverviewBody";
-import { CompositionLegend } from "./composition/CompositionLegend";
+import { CompositionLegend, UnheldConcepts } from "./composition/CompositionLegend";
 import { CompositionEmpty } from "./composition/CompositionEmpty";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
+const NO_CONCEPTS: ProjectHoldings["unheld"] = [];
 const NO_DOMAINS: readonly DomainCompositionRow[] = [];
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 /** Connected projects the menu names; the map holds the rest. */
@@ -468,6 +469,7 @@ export function ProjectDetailPage({
           toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           showMarks={!noDomains}
         />
+        <UnheldConcepts concepts={holdings?.unheld ?? NO_CONCEPTS} />
 
         {holdings === null ? (
           <div data-testid="project-detail-composition-pending" aria-busy="true" className="mt-4 min-h-[340px]" />

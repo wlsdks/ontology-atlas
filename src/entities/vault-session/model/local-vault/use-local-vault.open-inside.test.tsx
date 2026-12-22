@@ -18,9 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   /** What the native picker hands back — the folder the person actually chose. */
   pickedPath: '/Users/dana/my-product' as string | null,
-  /** Directory listings by absolute path; a missing key means "not a directory". */
-  listings: {} as Record<string, string[]>,
-  /** Every entry name of a folder, files included, by absolute path. */
+  /** Every entry name of a folder, files included, by absolute path; a missing key means "not a directory". */
   entries: {} as Record<string, string[]>,
   /** Resolves the picker when called; null while the picker is still up. */
   releasePicker: null as (() => void) | null,
@@ -31,12 +29,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  listTauriDirectoryNames: async (rootPath: string) => {
-    const names = mocks.listings[rootPath];
-    if (!names) throw new Error(`not a directory: ${rootPath}`);
+  listTauriEntryNames: async (rootPath: string, relativePath = '') => {
+    const names = mocks.entries[relativePath ? `${rootPath}/${relativePath}` : rootPath];
+    if (!names) throw new Error(`not a directory: ${rootPath}/${relativePath}`);
     return names;
   },
-  listTauriEntryNames: async (rootPath: string) => mocks.entries[rootPath] ?? [],
   tauriVaultPathExists: async () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
@@ -79,7 +76,7 @@ const MAP_FILES = ['orders.md', 'billing.md'];
 
 beforeEach(() => {
   mocks.pickedPath = '/Users/dana/my-product';
-  mocks.listings = {};
+  mocks.entries = {};
   mocks.entries = {};
   mocks.holdPicker = false;
   mocks.releasePicker = null;
@@ -89,7 +86,7 @@ beforeEach(() => {
 
 describe('opening a folder: a person who picked a project expects the map inside it', () => {
   it('registers the map inside a project as the vault and says it opened a different folder', async () => {
-    mocks.listings['/Users/dana/my-product/atlas'] = MAP_FILES;
+    mocks.entries['/Users/dana/my-product/atlas'] = MAP_FILES;
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
@@ -130,7 +127,7 @@ describe('opening a folder: a person who picked a project expects the map inside
   });
 
   it('does not switch to a source folder that merely shares the name', async () => {
-    mocks.listings['/Users/dana/my-product/atlas'] = ['index.ts', 'render.ts'];
+    mocks.entries['/Users/dana/my-product/atlas'] = ['index.ts', 'render.ts'];
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {

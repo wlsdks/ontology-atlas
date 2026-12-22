@@ -129,6 +129,40 @@ test('adding inside a capability, searching from the relation editor, and leavin
   });
 });
 
+test('Back never reopens a closed card or editor, and an open card stands when the person returns', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Refunds');
+  await select(page, 'Checkout');
+  const card = page.getByTestId('create-node-form');
+  const editor = page.getByTestId('meaning-editor-panel');
+
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-create-linked').click();
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-edit').click();
+  await expect(editor).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page.getByTestId('map-detail-panel')).toHaveAttribute('data-selected-node-title', 'Refunds', { timeout: 15_000 });
+  await expect(card).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
+
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-create-linked').click();
+  await page.getByTestId('create-node-title').fill('Cart');
+  await page.getByTestId('app-nav-rail-item-projects').click();
+  await expect(card).toHaveCount(0);
+  await page.getByTestId('app-nav-rail-item-map').click();
+  await expect(page.getByTestId('create-node-title')).toHaveValue('Cart', { timeout: 15_000 });
+});
+
 test('the right-click menu stays whole in a small window at the largest text', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('atlas.appearance.text-size', 'larger'));
   await openFolder(page, SHOP);

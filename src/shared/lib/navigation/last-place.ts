@@ -72,11 +72,10 @@ const FOLDER_KEYS: readonly string[] = [
   HOME_QUERY_KEYS.edit,
 ];
 
-/** The address without another folder's concepts: their keys, a path mode and an open editor go. */
+/** The address without another folder's place: its concepts, its lens and window, and an open editor go. */
 export function withoutFolderKeys(search: AddressSearch): Partial<Record<string, string | undefined>> {
   const kept: Partial<Record<string, string | undefined>> = { ...search };
-  for (const key of FOLDER_KEYS) delete kept[key];
-  if (kept[HOME_QUERY_KEYS.mode] === "path") delete kept[HOME_QUERY_KEYS.mode];
+  for (const key of [...FOLDER_KEYS, ...LAST_PLACE_KEYS]) delete kept[key];
   if (kept[HOME_QUERY_KEYS.workbench] === "edit") delete kept[HOME_QUERY_KEYS.workbench];
   return kept;
 }

@@ -200,6 +200,8 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
 /** Sync commands that only read memory or hand off a signal, so they never wait on the main thread. */
 const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
   { file: 'app_shell/deep_link.rs', fn: 'take_install_link', because: 'hands over an address held in memory' },
+  { file: 'app_shell/quit.rs', fn: 'quit_words_held', because: 'keeps one flag in memory' },
+  { file: 'app_shell/quit.rs', fn: 'quit_question_answered', because: 'keeps the answer in memory, or asks the event loop to end' },
   { file: 'acp/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
   { file: 'acp/session.rs', fn: 'acp_fix_agent_start', because: 'reads the fix start kept with the session in memory' },
   { file: 'acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },

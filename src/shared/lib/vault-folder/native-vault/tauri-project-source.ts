@@ -5,6 +5,7 @@ import type {
   ProjectSourceScope,
   ProposedProjectSource,
 } from '@/shared/lib/project-source/project-source-protocol';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /** One project of the open folder, asked of Rust. */
@@ -29,8 +30,12 @@ export const proposeTauriProjectSource = (question: ProjectSourceQuestion) =>
   ask<ProposedProjectSource>('propose_project_source', { ...question });
 
 /** Measures `rootPath`, or the folder the project is already bound to, and stores the receipt. */
-export const measureTauriProjectSource = (question: ProjectSourceQuestion & { rootPath: string | null }) =>
-  ask<ProjectSourceMeasurement>('measure_project_source', { ...question });
+export async function measureTauriProjectSource(question: ProjectSourceQuestion & { rootPath: string | null }): Promise<ProjectSourceMeasurement | null> {
+  const measured = await ask<ProjectSourceMeasurement>('measure_project_source', { ...question });
+  // The connected folder is where cited code is looked for, and connecting it moves no revision of the map.
+  lookAtGitAgain();
+  return measured;
+}
 
 export interface ProjectSourceInspection {
   rootPath: string;

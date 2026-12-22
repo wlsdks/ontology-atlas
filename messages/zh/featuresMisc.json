@@ -19,6 +19,8 @@
     "digestKindOther": "其他 {count} 项",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": "、"
+    "digestJoin": "、",
+    "outside": "在外部更改：{changes}",
+    "open": "打开文档"
   }
 }

@@ -22,7 +22,6 @@ import { Surface, controlClass } from "@/shared/ui";
 import { FrameMeter } from "@/shared/ui/status/frame-meter";
 import { useCallback, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
-import { TopologyChangeAnnouncement } from "../map-readouts/TopologyChangeAnnouncement";
 import { TopologyScopeReadout } from "../map-readouts/TopologyScopeReadout";
 import { MapLegendRow } from "../map-readouts/MapLegendRow";
 import { hasCoverageFact, MapCoverageFact } from "../map-readouts/MapCoverageFact";
@@ -54,6 +53,8 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   heldLocalGraphStack: string[];
   topologyVisibleCount: number | null;
   readoutStepsAside: boolean;
+  /** A panel or a card stands at the map's right. */
+  rightPanelOpen: boolean;
   requestVaultOpen: () => void;
   topologyInspectorState: Pick<
     ReturnType<typeof useTopologyInspectorState>,
@@ -61,12 +62,11 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug">;
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "neural" | "hexBoard">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "audiencePlain" | "neural" | "hexBoard">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
-    | "vaultIdentity"
+    "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimesPending">;
   topologyAuthoring: Pick<
@@ -103,7 +103,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
     mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
-    heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
+    heldLocalGraphStack, topologyVisibleCount, readoutStepsAside, rightPanelOpen,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
     topologyGraphProjection, topologyNavigationActions, topologyInspectorState,
@@ -121,12 +121,12 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
   const { acpRuntimesPending } = acpRuntimeController;
   const {
-    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot, vaultIdentity
+    vault, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
   const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null, vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null);
-  const { t, neural, hexBoard } = topologyPreferences;
+  const { neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { selectedEdgeOwnsRightRail, selectedNodeFocusActive } = topologyInspectorState;
@@ -188,8 +188,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               <SilentSuspense>
                 <VaultStartSteps
                   // A folder opened next starts at its own first step.
-                  key={vaultIdentity}
-                  folder={vaultIdentity}
+                  key={placeRoot}
+                  folder={placeRoot}
                   agentConnected={agentConnect.status.kind === "connected"}
                   agentPending={acpRuntimesPending}
                   documentCount={plainDocumentCount(vault.manifest)}
@@ -240,12 +240,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             />
           ) : null}
           {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /> : null}
-          {topologyRenderState.renderCanvas ? (
-            <TopologyChangeAnnouncement
-              touchedCount={changedSlugs.size}
-              message={(count) => t('controls.changeAnnouncement', { count })}
-            />
-          ) : null}
         </div>
         {/* A plain element: `jsx` was styled-jsx's mark, which the Vite build does not read, so React reported it as an attribute. Keyframe names were global there too. */}
         <style>{`
@@ -335,6 +329,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           pending={(topologyRenderState.renderCanvas && !mapMountTaskReady) || mapAnalysis === undefined}
           // The workarounds lens keys its marks in its own panel and stands its strip above this row.
           folded={props.lensMarks != null}
+          besidePanel={rightPanelOpen}
           onCoverageShownChange={onCoverageShownChange}
           coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
             ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />

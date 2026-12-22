@@ -5,6 +5,7 @@ import { AGENT_TOOL_LABELS, type AgentTool } from '@/entities/agent-files';
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { harnessImproveAvailable, type HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
@@ -185,10 +186,16 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const [arrival, setArrival] = useState<{ root: string; empty: boolean } | null>(null);
   if (improveRoot !== null && improveState !== null && arrival?.root !== improveRoot) setArrival({ root: improveRoot, empty: readNothing(improveState) });
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
-  const view = resolveAddressView(useScreenSearch(search, harnessSearch), {
+  const address = useScreenSearch(search, harnessSearch);
+  // The menu opens Harness by its plain address: it lands on the tab this folder was left on.
+  const [leftOn, setLeftOn] = useArrivalMemory<HarnessView | undefined>(vaultRoot && `${vaultRoot}:harness-view`, undefined);
+  const view = resolveAddressView(address, {
     drawn: improveRoot !== null,
     empty: arrival !== null && arrival.root === improveRoot && arrival.empty,
-  });
+  }, leftOn);
+  useEffect(() => {
+    if (address.view !== undefined && address.view === view) setLeftOn(view);
+  }, [address.view, setLeftOn, view]);
   const scrollerRef = useKeptScroll<HTMLDivElement>(vaultRoot && `${vaultRoot}:harness:${view}`, setScroller);
   const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
   /* One line at the top of the section tabs until the first check ends; Improve's first-check panel is its own. */
@@ -474,9 +481,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           {door ? (
             doorBody
           ) : view === 'conflicts' ? (
-            <HarnessConflictsView key={improveRoot} conflicts={conflicts} />
+            <HarnessConflictsView key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
           ) : view === 'experiments' ? (
             <HarnessExperimentsView
+              vaultRoot={vaultRoot}
               experiments={experiments}
               subject={search.subject}
               onSubject={(subject) => replaceSearch((previous) => withHarnessSubject(previous, subject))}

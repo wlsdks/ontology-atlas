@@ -18,6 +18,7 @@ import { Button, Checkbox, Dialog, IconButton, RowButton, Surface, Textarea, Too
 import { Input } from '@/shared/ui/fields/input';
 import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -276,6 +277,10 @@ export function SavedConstellationsControl({
     Boolean(intent && intent !== 'new' && store.status === 'ready') &&
     !store.constellations.some((saved) => saved.folder.id === intent);
 
+  /** What the editor opened with: anything else in it is not saved yet. */
+  const [opened, setOpened] = useState({ name, purpose, memberDrafts });
+  const kept = useUnsavedText(editorOpen && (opened.name !== name || opened.purpose !== purpose || opened.memberDrafts !== memberDrafts));
+
   const openEditor = (saved: SavedConstellation | null) => {
     setListOpen(false);
     setSaveError(null);
@@ -284,30 +289,33 @@ export function SavedConstellationsControl({
     setDeleteArmed(false);
     setConflictReview(null);
     setQuery('');
-    if (saved) {
-      setEditingId(saved.folder.id);
-      setName(saved.folder.name);
-      setPurpose(saved.folder.purpose ?? '');
-      setMemberDrafts(constellationMemberDrafts(saved));
-    } else {
-      const selected = selectedSlug ? candidates.findLast((candidate) => candidate.mapId === selectedSlug) : undefined;
-      setEditingId(null);
-      setName('');
-      setPurpose('');
-      setMemberDrafts(new Map(selected ? [[selected.uid, {
-        uid: selected.uid,
-        lastKnownPath: selected.lastKnownPath,
-        label: selected.label,
-      }]] : []));
-    }
+    const selected = !saved && selectedSlug ? candidates.findLast((candidate) => candidate.mapId === selectedSlug) : undefined;
+    const start = saved
+      ? { name: saved.folder.name, purpose: saved.folder.purpose ?? '', memberDrafts: constellationMemberDrafts(saved) }
+      : {
+          name: '',
+          purpose: '',
+          memberDrafts: new Map(selected ? [[selected.uid, {
+            uid: selected.uid,
+            lastKnownPath: selected.lastKnownPath,
+            label: selected.label,
+          }]] : []),
+        };
+    setEditingId(saved?.folder.id ?? null);
+    setName(start.name);
+    setPurpose(start.purpose);
+    setMemberDrafts(start.memberDrafts);
+    setOpened(start);
     setEditorOpen(true);
   };
 
   const closeEditor = () => {
     if (saving) return;
-    setEditorOpen(false);
-    setConflictReview(null);
-    if (intent === 'new') onClear();
+    closeKeepingUnsavedText(() => {
+      setEditorOpen(false);
+      setConflictReview(null);
+      if (intent === 'new') onClear();
+    });
   };
 
   const save = async (saveAsNew = false) => {
@@ -324,6 +332,7 @@ export function SavedConstellationsControl({
     };
     try {
       await store.saveConstellation(draft);
+      kept();
       setEditorOpen(false);
       setListOpen(true);
       if (intent === 'new') onClear();
@@ -399,6 +408,7 @@ export function SavedConstellationsControl({
     setSaving(true);
     try {
       await store.deleteConstellation(editingId);
+      kept();
       if (editingId === activeId) onClear();
       setEditorOpen(false);
       setListOpen(true);
@@ -555,7 +565,9 @@ export function SavedConstellationsControl({
             label={t('nameLabel')}
             placeholder={t('namePlaceholder')}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
             onBlur={() => setNameTouched(true)}
             maxLength={120}
             autoComplete="off"
@@ -564,7 +576,9 @@ export function SavedConstellationsControl({
           <Textarea
             label={t('purposeLabel')}
             value={purpose}
-            onChange={(event) => setPurpose(event.target.value)}
+            onChange={(event) => {
+              setPurpose(event.target.value);
+            }}
             rows={2}
             maxLength={4000}
             autoGrow

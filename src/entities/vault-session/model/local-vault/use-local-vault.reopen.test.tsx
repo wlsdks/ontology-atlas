@@ -17,7 +17,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
-  listTauriDirectoryNames: vi.fn<(rootPath: string) => Promise<string[]>>(
+  listTauriEntryNames: vi.fn<(rootPath: string, relativePath?: string) => Promise<string[]>>(
     async () => [],
   ),
   createTauriVaultHandle: vi.fn((rootPath: string) => ({
@@ -59,6 +59,7 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
+import { answerAskedClose, askedClose, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useLocalVaultInternal } from './use-local-vault';
 
 function desktopRecord(): LocalFsHandleRecord {
@@ -107,7 +108,7 @@ async function mountHook() {
 
 beforeEach(() => {
   tauri.tauriVaultPathExists.mockResolvedValue(true);
-  tauri.listTauriDirectoryNames.mockResolvedValue([]);
+  tauri.listTauriEntryNames.mockResolvedValue([]);
   store.getLocalFsHandle.mockResolvedValue(undefined);
 });
 
@@ -118,8 +119,8 @@ afterEach(() => {
 
 describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
   it('builds only the one atlas child with Markdown even when a recent project root is opened', async () => {
-    tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
-      rootPath.endsWith('/atlas') ? ['project.md'] : [],
+    tauri.listTauriEntryNames.mockImplementation(async (_rootPath: string, relativePath?: string) =>
+      relativePath === 'atlas' ? ['project.md'] : [],
     );
     heldOpens.read.mockResolvedValue(successfulBuild());
     const hook = await mountHook();
@@ -145,8 +146,8 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
   it('corrects an older project-root record to its atlas child on app start restore and builds only that', async () => {
     store.getLocalFsHandle.mockResolvedValue(projectRootRecord());
-    tauri.listTauriDirectoryNames.mockImplementation(async (rootPath: string) =>
-      rootPath.endsWith('/atlas') ? ['project.md'] : [],
+    tauri.listTauriEntryNames.mockImplementation(async (_rootPath: string, relativePath?: string) =>
+      relativePath === 'atlas' ? ['project.md'] : [],
     );
     heldOpens.read.mockResolvedValue(successfulBuild());
 
@@ -178,6 +179,29 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.status).toBe('permission-needed');
     expect(hook.result.current.errorMessage).toBeNull();
     expect(heldOpens.read).not.toHaveBeenCalled();
+  });
+
+  it('asks before another folder takes unsaved text away, and opens nothing when the person stays', async () => {
+    heldOpens.read.mockResolvedValue(successfulBuild());
+    const hook = await mountHook();
+    const form = renderHook(() => useUnsavedText(true));
+
+    let result: Promise<{ opened: boolean }>;
+    act(() => void (result = hook.result.current.openRecent(desktopRecord())));
+    expect(askedClose()).not.toBeNull();
+    await act(async () => {
+      answerAskedClose(false);
+      expect((await result).opened).toBe(false);
+    });
+    expect(heldOpens.read).not.toHaveBeenCalled();
+
+    await act(async () => {
+      const again = hook.result.current.openRecent(desktopRecord());
+      answerAskedClose(true);
+      expect((await again).opened).toBe(true);
+    });
+    expect(hook.result.current.status).toBe('loaded');
+    form.unmount();
   });
 
   it('classifies a vanished saved folder as path-missing and never attempts a manifest build', async () => {

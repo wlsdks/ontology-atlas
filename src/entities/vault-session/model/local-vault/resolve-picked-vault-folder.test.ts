@@ -7,7 +7,7 @@ describe('finding the map inside a picked folder: a person picks a project and e
     vi.fn(async (path: string) => names[path] ?? null);
 
   it('opens the map inside when a project was picked and holds one', async () => {
-    const read = vaultInside({ '/Users/dana/my-product/atlas': ['orders.md', 'billing.md'] });
+    const read = vaultInside({ atlas: ['orders.md', 'billing.md'] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product', read);
 
     expect(result.rootPath).toBe('/Users/dana/my-product/atlas');
@@ -29,7 +29,7 @@ describe('finding the map inside a picked folder: a person picks a project and e
    * this whole function exists to fix.
    */
   it('does not redirect for a folder that merely shares the name; a map needs Markdown', async () => {
-    const read = vaultInside({ '/Users/dana/my-product/atlas': ['index.ts', 'render.ts'] });
+    const read = vaultInside({ atlas: ['index.ts', 'render.ts'] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product', read);
     expect(result.rootPath, 'opening a source folder as a vault would show an empty map').toBe(
       '/Users/dana/my-product',
@@ -37,8 +37,16 @@ describe('finding the map inside a picked folder: a person picks a project and e
     expect(result.redirected).toBe(false);
   });
 
+  it('opens a map kept in docs/ontology, but not pages that only write about one', async () => {
+    const repository = '/Users/dana/my-product';
+    const map = vaultInside({ 'docs/ontology': ['project.md', 'domains', 'capabilities'] });
+    expect(await resolvePickedVaultFolder(repository, map)).toEqual({ rootPath: `${repository}/docs/ontology`, redirected: true });
+    const pages = vaultInside({ 'docs/ontology': ['what-is-an-ontology.md', 'images'] });
+    expect(await resolvePickedVaultFolder(repository, pages)).toEqual({ rootPath: repository, redirected: false });
+  });
+
   it('does not treat an empty atlas folder as a map either', async () => {
-    const read = vaultInside({ '/Users/dana/my-product/atlas': [] });
+    const read = vaultInside({ atlas: [] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product', read);
     expect(result.redirected).toBe(false);
   });
@@ -51,6 +59,12 @@ describe('finding the map inside a picked folder: a person picks a project and e
     expect(result.redirected).toBe(false);
   });
 
+  it('stays in a project\'s own map although it holds a folder of the same name', async () => {
+    const read = vaultInside({ '': ['project.md', 'atlas'], atlas: ['naming.md'] });
+    const result = await resolvePickedVaultFolder('/Users/dana/my-product/atlas', read);
+    expect(result).toEqual({ rootPath: '/Users/dana/my-product/atlas', redirected: false });
+  });
+
   it('treats an unreadable folder as "open as is", not an error', async () => {
     const read = vi.fn(async () => {
       throw new Error('permission denied');
@@ -61,7 +75,7 @@ describe('finding the map inside a picked folder: a person picks a project and e
   });
 
   it('does not let a trailing separator corrupt the path', async () => {
-    const read = vaultInside({ '/Users/dana/my-product/atlas': ['a.md'] });
+    const read = vaultInside({ atlas: ['a.md'] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product/', read);
     expect(result.rootPath).toBe('/Users/dana/my-product/atlas');
   });

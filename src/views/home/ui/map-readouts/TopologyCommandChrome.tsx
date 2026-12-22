@@ -118,7 +118,6 @@ interface TopologyCommandChromeProps {
     | "topologyUtilityChromeCompact"
     | "topologyUtilityLaneSuppressionContract"
     | "searchLaneCrowded"
-    | "selectedNodeFocusActive"
     | "inspectorOwnsRightRail"
     | "activityInboxOpen"
     | "setActivityInboxOpen"
@@ -156,7 +155,7 @@ export function TopologyCommandChrome({
   const { t, tAtlasGit } = topologyPreferences;
   const {
     topologyUtilityChromeState, topologyUtilityChromeCompact, topologyUtilityLaneSuppressionContract,
-    searchLaneCrowded, selectedNodeFocusActive, inspectorOwnsRightRail, activityInboxOpen,
+    searchLaneCrowded, inspectorOwnsRightRail, activityInboxOpen,
     setActivityInboxOpen
   } = topologyInspectorState;
   const { createNodeOpen, setSelectedEdge } = topologyAuthoring;
@@ -392,7 +391,6 @@ export function TopologyCommandChrome({
             // No auto margin: from `md` this lane holds the free map's left edge and the activity
             // group's `ml-auto` the right, and it stays put while the inspector owns the right rail.
             density={topologyUtilityChromeCompact || searchLaneCrowded ? "compact-focus" : "default"}
-            phoneFocusSuppressed={selectedNodeFocusActive}
             conceptSetChip={(
               <>
               <SavedConstellationsControl

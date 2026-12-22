@@ -180,7 +180,7 @@ export function TopologyIndexSlot({
                   onEnablePlainMode={() => setAudiencePlain(true)}
                   plainMode={audiencePlain}
                   vaultLoaded={canCreateNode}
-                  onCreateConcept={canCreateNode ? () => setRouteState((current) => ({ ...current, createNodeIntent: true })) : undefined}
+                  onCreateConcept={canCreateNode ? () => setRouteState((current) => ({ ...current, createNodeIntent: true }), { replace: true }) : undefined}
                   onAddInGroup={canCreateNode ? addConceptInGroup : undefined}
                   domainCensus={conceptIndex?.census ?? null}
                   recentChanges={{

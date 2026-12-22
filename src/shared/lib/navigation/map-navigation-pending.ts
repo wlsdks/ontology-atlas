@@ -38,6 +38,8 @@ export function useMapNavigationPending() {
 }
 
 export function beginMapNavigation(navigate: () => void, from: string, focusCanvas = false): number | null {
+  // An earlier press still fading out must not take this one's place, whichever way it goes on.
+  dropRouteCrossfade();
   // The leave question answers first, over the text it asks about: a cover would hide that text, and
   // would stay up for a move the person took back.
   if (hasUnsavedText()) {
@@ -49,7 +51,6 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
     return current.id;
   }
   timeout?.();
-  dropRouteCrossfade();
   const id = ++sequence;
   const underWay = stripLocalePrefix(window.location.pathname);
   flushSync(() => {

@@ -21,10 +21,22 @@ import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./creat
 import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
+import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { useTopologyEdgeInteractions } from "./use-topology-edge-interactions";
+
+/** A concept's document as the edit read it. */
+interface ConceptEdit {
+  target: { vaultSlug: string; mtime?: number };
+  node: { display?: string; title: string };
+  raw: string;
+}
+
+const nameOf = (node: ConceptEdit["node"]) => node.display ?? node.title;
 
 interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
+  selectedSlug: string | null;
   meaningEditorIntent: boolean;
   meaningEditParam: string | null;
   toast: ReturnType<typeof useToast>;
@@ -42,10 +54,11 @@ interface Options {
     | "documentLost"
     | "expectRemoval"
     | "expectMade"
+    | "placeRoot"
   >;
 }
-export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
-  const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade } = topologyVaultReadModel;
+export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
+  const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade, placeRoot } = topologyVaultReadModel;
   const { tMeaningEditor, t, relationVocabulary, relationRegister, activeLocale } = topologyPreferences;
   const { runManualWrite, undoLastManualWrite } = useManualWriteUndo({ vault, folder: vaultIdentity, expectRemoval, toast, t });
 
@@ -146,12 +159,14 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       relation?: MeaningEditRelation;
       targetId?: string | null;
     }) => {
+      // A choice of another concept is a step Back takes; the editor on it is not, so no Back reopens it.
+      setRouteState((current) => selectTopologyNodeRouteState(current, sourceId));
       setRouteState((current) => ({
-        ...selectTopologyNodeRouteState(current, sourceId),
+        ...current,
         createNodeIntent: false,
         meaningEditorIntent: true,
         meaningEditParam: targetId ? `${relation}:${targetId}` : null,
-      }));
+      }), { replace: true });
     },
     [setRouteState],
   );
@@ -162,7 +177,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       ...current,
       meaningEditorIntent: false,
       meaningEditParam: null,
-    }));
+    }), { replace: true });
   }, [setRouteState, setMeaningEditorState, setMeaningPreview]);
   /*
    * The editor follows the address's edit intent. What the address asks for is read while rendering,
@@ -227,7 +242,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   // The address is the router's: writing the intent out of it is the one step an effect takes.
   useEffect(() => {
     if (!editNeedsVault) return;
-    setRouteState((current) => ({ ...current, meaningEditorIntent: false, meaningEditParam: null }));
+    setRouteState((current) => ({ ...current, meaningEditorIntent: false, meaningEditParam: null }), { replace: true });
   }, [editNeedsVault, setRouteState]);
   // A relation another concept wrote about this one is changed in that concept's document.
   const applyMeaningEditor = useCallback(
@@ -239,6 +254,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       try {
         const wrote = await runManualWrite({
           slug: document.vaultSlug,
+          name: source,
           write: () => vault.updateFrontmatter(document.vaultSlug, {}, { expectedMtime: document.mtime, relation }),
           message: tMeaningEditor(`written.${what}`, { source, target: targetTitle }),
         });
@@ -288,13 +304,19 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     () => (agentFocusNodeId && recentChanges.recentNodeIds.has(agentFocusNodeId) ? agentFocusNodeId : null),
     [agentFocusNodeId, recentChanges],
   );
-  const [createNodeOpen, setCreateNodeOpen] = useState(false);
+  // The card stands where the person left it open, on the same concept, until this run ends; the
+  // address never holds it, so no Back reopens one that was closed.
+  const cardMemory = placeRoot && `${placeRoot}:create-card-open-on`;
+  const [createNodeOpen, setCreateNodeOpen] = useState(() => cardMemory !== null && readArrivalMemory<string | null>(cardMemory) === (selectedSlug ?? ""));
+  useEffect(() => {
+    if (cardMemory !== null) writeArrivalMemory(cardMemory, createNodeOpen ? selectedSlug ?? "" : null);
+  }, [cardMemory, createNodeOpen, selectedSlug]);
   const closeCreateNode = useCallback(() => {
     setCreateNodeOpen(false);
     setRouteState((current) => ({
       ...current,
       createNodeIntent: false,
-    }));
+    }), { replace: true });
   }, [setRouteState, setCreateNodeOpen]);
   const canCreateNode = vault.manifest !== null && !vault.example;
   const {
@@ -332,6 +354,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
         let linked = true;
         await runManualWrite({
           slug: built.slug,
+          name: input.title,
           write: async () => {
             const made = await vault.createNodeDoc(node);
             written = made.text;
@@ -473,6 +496,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       cancelled = true;
     };
   }, [nodeEditTarget, vault.manifest, vault.fileHandles]);
+  const failureSentence = useFailureSentence();
+  const whyNotSaved = useCallback(
+    (error: unknown) => error instanceof VaultConflictError ? t("explanationEdit.conflict") : failureSentence(error, t("explanationEdit.error")).sentence,
+    [failureSentence, t],
+  );
   /** Nothing is left to write to: the editor stays open with the text, as after any refused save. */
   const refuseLostDocument = useCallback((): never => {
     toast.show(t("documentGoneSave"), "error");
@@ -490,14 +518,11 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
         // A conflict says the file changed elsewhere and what the next save does, unlike a broken
         // disk.
         // Rethrown so `NodeExplanationEdit` stays open with the person's draft.
-        toast.show(
-          t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"),
-          "error",
-        );
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, vault, toast, t],
+    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, vault, toast, t, whyNotSaved],
   );
   const readEditTarget = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return null;
@@ -508,22 +533,22 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   }, [documentLost, nodeBody, nodeEditTarget, refuseLostDocument, selectedOntologyNode, vault.fileHandles]);
   // The person saw the manifest's version (`target.mtime`); `raw` is what `content` was made from.
   const saveInPlace = useCallback(
-    async (edit: { target: { vaultSlug: string; mtime?: number }; raw: string }, content: string, message: string) => {
+    async (edit: ConceptEdit, content: string, message: string) => {
       const slug = edit.target.vaultSlug;
       const expected = { expectedMtime: edit.target.mtime, expectedText: edit.raw };
       try {
-        await runManualWrite({ slug, write: () => vault.saveDoc(slug, content, expected), written: content, message });
+        await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
       } catch (error) {
-        toast.show(t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"), "error");
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [runManualWrite, t, toast, vault],
+    [runManualWrite, toast, vault, whyNotSaved],
   );
   // A key edit Rust writes; the person saw the manifest's version (`target.mtime`).
   const saveKeysInPlace = useCallback(
     async (
-      edit: { target: { vaultSlug: string; mtime?: number } },
+      edit: Pick<ConceptEdit, "target" | "node">,
       updates: Record<string, string | null>,
       alongside: { heading?: { previous: string; next: string } },
       message: string,
@@ -532,15 +557,16 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       try {
         await runManualWrite({
           slug,
+          name: nameOf(edit.node),
           write: () => vault.updateFrontmatter(slug, updates, { expectedMtime: edit.target.mtime, ...alongside }),
           message,
         });
       } catch (error) {
-        toast.show(t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"), "error");
+        toast.show(whyNotSaved(error), "error");
         throw error;
       }
     },
-    [runManualWrite, t, toast, vault],
+    [runManualWrite, toast, vault, whyNotSaved],
   );
   const renameConcept = useCallback(
     async (next: string) => {
@@ -565,6 +591,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
         let written: string | null = null;
         await runManualWrite({
           slug,
+          name: node.title,
           write: async () => {
             const made = await vault.createNodeDoc({
               ...newNodeRequestOf({ kind: node.kind, title: node.title, description }),
@@ -594,7 +621,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       if (!edit) return;
       const content = await editDescription(edit.raw, next);
       if (content === edit.raw) return;
-      await saveInPlace(edit, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
+      await saveInPlace(edit, content, t("conceptEdit.described", { name: nameOf(edit.node) }));
     },
     [readEditTarget, saveInPlace, selectedOntologyNode, t, unwrittenSlug, writeFirstDescription],
   );
@@ -615,9 +642,10 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     try {
       await runManualWrite({
         slug,
+        name: nameOf(selectedOntologyNode),
         write: () => vault.deleteDoc(slug, { expectedMtime: nodeEditTarget.mtime }),
         written: null,
-        message: t("conceptEdit.deleted", { name: selectedOntologyNode.display ?? selectedOntologyNode.title }),
+        message: t("conceptEdit.deleted", { name: nameOf(selectedOntologyNode) }),
       });
       setRouteState((current) => ({ ...current, selectedSlug: null }));
     } catch (error) {

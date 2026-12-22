@@ -8,7 +8,8 @@ use vault_validation::{
 };
 
 use super::{
-    ChangedConcept, EvidenceReply, EvidenceRows, GitFacts, MovedCode, StaleNote, kind_of, position,
+    ChangedConcept, CodeFacts, CodeSource, EvidenceReply, EvidenceRows, GitFacts, MovedCode,
+    SourceChoice, StaleNote, kind_of, position,
 };
 
 /// The kinds `validate_vault` counts: a recheck takes the stale notes of all three.
@@ -19,12 +20,17 @@ pub struct CitingNotes {
     notes: Vec<EvidenceConcept>,
     /// Of each, its place in the list it was taken from.
     positions: Vec<u32>,
+    /// Of each, the source its code is in.
+    sources: Vec<usize>,
 }
+
+/// Per source, the pairs whose file differs only in comments, imports or layout.
+pub type UnchangedPairs = [HashSet<EvidencePair>];
 
 impl CitingNotes {
     /// The note of each concept that has its own, in the order of the folder's concepts.
     /// O(concepts + cited paths).
-    pub fn of_concepts(rows: &EvidenceRows) -> Self {
+    pub fn of_concepts(rows: &EvidenceRows, choice: &SourceChoice) -> Self {
         let notes: HashMap<&str, &DocumentRow> = rows
             .notes
             .iter()
@@ -33,6 +39,7 @@ impl CitingNotes {
         let concepts = rows.concepts.iter().enumerate();
         Self::of(
             rows,
+            choice,
             concepts
                 .filter(|(_, concept)| concept.has_own_document)
                 .filter_map(|(at, concept)| Some((at, *notes.get(&*concept.source)?))),
@@ -40,17 +47,24 @@ impl CitingNotes {
     }
 
     /// The notes a recheck may take, in the order of the folder's notes. O(notes + cited paths).
-    pub fn of_rechecked(rows: &EvidenceRows) -> Self {
+    pub fn of_rechecked(rows: &EvidenceRows, choice: &SourceChoice) -> Self {
         let is_rechecked =
             |note: &DocumentRow| kind_of(note).is_some_and(|kind| RECHECKED_KINDS.contains(&kind));
         let notes = rows.notes.iter().map(|note| &**note).enumerate();
-        Self::of(rows, notes.filter(|(_, note)| is_rechecked(note)))
+        Self::of(rows, choice, notes.filter(|(_, note)| is_rechecked(note)))
     }
 
-    fn of<'a>(rows: &EvidenceRows, notes: impl Iterator<Item = (usize, &'a DocumentRow)>) -> Self {
+    fn of<'a>(
+        rows: &EvidenceRows,
+        choice: &SourceChoice,
+        notes: impl Iterator<Item = (usize, &'a DocumentRow)>,
+    ) -> Self {
         let paths = rows.cited_paths();
+        let of_note = rows.note_sources(choice);
+        let mut sources = Vec::new();
         let (positions, notes) = notes
             .map(|(at, note)| {
+                sources.push(of_note.of(&note.slug));
                 let note = EvidenceConcept {
                     slug: note.slug.to_string(),
                     kind: kind_of(note).unwrap_or_default().to_string(),
@@ -60,86 +74,157 @@ impl CitingNotes {
                 (position(at), note)
             })
             .unzip();
-        Self { notes, positions }
+        Self {
+            notes,
+            positions,
+            sources,
+        }
     }
 
-    /// Every cited path once, in the order first cited; empty when there is nothing to ask Git.
-    pub fn cited_paths(&self) -> Vec<String> {
-        let mut seen: HashSet<&str> = HashSet::new();
-        self.notes
+    /// Whether any note cites code, so there is something to ask Git.
+    pub fn cite_code(&self) -> bool {
+        self.documents().next().is_some()
+    }
+
+    /// The path of every note that cites code, whose date its files are compared with.
+    pub fn documents(&self) -> impl Iterator<Item = &str> {
+        let citing = self
+            .notes
             .iter()
+            .filter(|note| !note.evidence_paths.is_empty());
+        citing.map(|note| note.doc_path.as_str())
+    }
+
+    /// Every path cited in `source` once, in the order first cited.
+    pub fn cited_paths(&self, source: usize) -> Vec<String> {
+        let mut seen: HashSet<&str> = HashSet::new();
+        self.in_source(source)
             .flat_map(|note| &note.evidence_paths)
             .filter(|path| seen.insert(path))
             .cloned()
             .collect()
     }
 
-    /// The files Git dates after a note that cites them, with the commit that dates the note. Their
-    /// text tells whether more than comments, imports or layout changed.
-    pub fn moved_pairs(&self, git: &GitFacts) -> Vec<EvidencePair> {
-        moved_pairs(&self.notes, changes(git))
+    fn in_source(&self, source: usize) -> impl Iterator<Item = &EvidenceConcept> {
+        self.notes
+            .iter()
+            .zip(&self.sources)
+            .filter(move |(_, of_note)| **of_note == source)
+            .map(|(note, _)| note)
+    }
+
+    /// Per source, the files Git dates after a note that cites them, with the commit that dates the
+    /// note. Their text tells whether more than comments, imports or layout changed.
+    pub fn moved_pairs(&self, git: &GitFacts) -> Vec<Vec<EvidencePair>> {
+        git.code
+            .iter()
+            .enumerate()
+            .map(|(source, code)| {
+                let notes: Vec<EvidenceConcept> = self.in_source(source).cloned().collect();
+                moved_pairs(&notes, changes(git, code))
+            })
+            .collect()
+    }
+
+    /// Each note with its position, the source of its code and how it stands on it.
+    fn judged<'a>(
+        &'a self,
+        git: &'a GitFacts,
+        unchanged: &'a UnchangedPairs,
+    ) -> impl Iterator<Item = (&'a EvidenceConcept, u32, usize, &'a CodeFacts, Judgement)> {
+        let notes = self.notes.iter().zip(&self.positions).zip(&self.sources);
+        notes.filter_map(|((note, &at), &source)| {
+            let code = git.code.get(source)?;
+            let judged = judge_concept(note, changes(git, code), unchanged.get(source));
+            Some((note, at, source, code, judged))
+        })
     }
 
     /// `unchanged` holds the moved pairs that differ only in comments, imports or layout.
-    pub fn states(&self, git: &GitFacts, unchanged: &HashSet<EvidencePair>) -> EvidenceReply {
+    pub fn states(&self, git: &GitFacts, unchanged: &UnchangedPairs) -> EvidenceReply {
         let mut current = Vec::new();
         let mut changed = Vec::new();
-        for (note, &at) in self.notes.iter().zip(&self.positions) {
-            let judged = judge_concept(note, changes(git), Some(unchanged));
+        for (note, at, source, code, judged) in self.judged(git, unchanged) {
             match judged.verdict {
                 Verdict::Current => current.push(at),
                 Verdict::Stale | Verdict::Missing => {
-                    changed.extend(changed_concept(at, note, judged, git));
+                    changed.extend(changed_concept(
+                        (at, position(source)),
+                        note,
+                        judged,
+                        git,
+                        code,
+                    ));
                 }
                 Verdict::Unknown => {}
             }
         }
-        EvidenceReply::Measured { current, changed }
+        let is_cited = |source| {
+            self.in_source(source)
+                .any(|note| !note.evidence_paths.is_empty())
+        };
+        let sources = git
+            .code
+            .iter()
+            .enumerate()
+            .map(|(source, code)| CodeSource {
+                cited: is_cited(source),
+                ..code.source.clone()
+            });
+        EvidenceReply::Measured {
+            current,
+            changed,
+            sources: sources.collect(),
+        }
     }
 
-    pub fn stale_notes(&self, git: &GitFacts, unchanged: &HashSet<EvidencePair>) -> EvidenceReply {
-        let stale = |note: &EvidenceConcept| {
-            let judged = judge_concept(note, changes(git), Some(unchanged));
-            if judged.verdict != Verdict::Stale {
-                return None;
-            }
-            let dated = git.documents.get(&note.doc_path)?;
-            let moved = judged.moved.into_iter().map(|moved| MovedCode {
-                commit: commit_of(git, &moved.path),
-                path: moved.path,
-            });
-            Some(StaleNote {
-                slug: note.slug.clone(),
-                path: note.doc_path.clone(),
-                commit: dated.last_commit.clone()?,
-                changed_at: dated.last_changed_at.clone()?,
-                moved: moved.collect(),
-            })
-        };
+    pub fn stale_notes(&self, git: &GitFacts, unchanged: &UnchangedPairs) -> EvidenceReply {
+        let stale =
+            |(note, _, _, code, judged): (&EvidenceConcept, _, _, &CodeFacts, Judgement)| {
+                if judged.verdict != Verdict::Stale {
+                    return None;
+                }
+                let dated = git.documents.get(&note.doc_path)?;
+                let commit = dated.last_commit.clone()?;
+                let moved = judged.moved.into_iter().map(|moved| MovedCode {
+                    commit: commit_of(code, &moved.path),
+                    path: moved.path,
+                });
+                Some(StaleNote {
+                    slug: note.slug.clone(),
+                    path: note.doc_path.clone(),
+                    changed_at: dated.last_changed_at.clone()?,
+                    source: code.source.connected.then(|| code.source.root.clone()),
+                    compared_from: code.compared_from(&commit).map(ToString::to_string),
+                    commit,
+                    moved: moved.collect(),
+                })
+            };
         EvidenceReply::StaleNotes {
-            notes: self.notes.iter().filter_map(stale).collect(),
+            notes: self.judged(git, unchanged).filter_map(stale).collect(),
         }
     }
 }
 
-fn changes(git: &GitFacts) -> Changes<'_> {
+fn changes<'a>(git: &'a GitFacts, code: &'a CodeFacts) -> Changes<'a> {
     Changes {
         documents: &git.documents,
-        cited: &git.cited,
+        cited: &code.cited,
     }
 }
 
-fn commit_of(git: &GitFacts, path: &str) -> Option<String> {
-    git.cited
+fn commit_of(code: &CodeFacts, path: &str) -> Option<String> {
+    code.cited
         .get(path)
         .and_then(|change: &PathChange| change.last_commit.clone())
 }
 
 fn changed_concept(
-    at: u32,
+    (concept, source): (u32, u32),
     note: &EvidenceConcept,
     judged: Judgement,
     git: &GitFacts,
+    code: &CodeFacts,
 ) -> Option<ChangedConcept> {
     let document_changed_at = git
         .documents
@@ -156,14 +241,15 @@ fn changed_concept(
     let Some((newest, _)) = newest else {
         let path = judged.gone.into_iter().next()?;
         // Its last commit is the one that deleted it.
-        let changed_at = git
+        let changed_at = code
             .cited
             .get(&path)
             .and_then(|change| change.last_changed_at.clone());
         return Some(ChangedConcept {
-            concept: at,
+            concept,
             path,
             gone: true,
+            source,
             first_path: None,
             changed_at,
             commit: None,
@@ -171,16 +257,17 @@ fn changed_concept(
         });
     };
     Some(ChangedConcept {
-        concept: at,
+        concept,
         path: newest.path.clone(),
         gone: false,
+        source,
         first_path: judged
             .moved
             .first()
             .filter(|first| first.path != newest.path)
             .map(|first| first.path.clone()),
         changed_at: Some(newest.changed_at.clone()),
-        commit: commit_of(git, &newest.path),
+        commit: commit_of(code, &newest.path),
         document_changed_at,
     })
 }

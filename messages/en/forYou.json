@@ -172,7 +172,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Running",
+    "sessions": "“What this screen reads” in Running",
     "harness": "Harness",
     "vault": "Unverified"
   },

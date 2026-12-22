@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
@@ -169,7 +170,14 @@ export function HarnessSectionView({
   const categories: SetupCategory[] = (area ? [...area.categories, ...area.aside] : []).filter(
     (entry) => tab !== 'checks' || isHookGroup(entry.id),
   );
-  const [chosenItem, setChosenItem] = useState<string | null>(initialItem);
+  /* The chosen row waits for the person's return, as the scroll does; a file opened from another tab goes before it. */
+  const [keptItem, keepItem] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:${tab}`, null);
+  const [openedItem, setOpenedItem] = useState(initialItem);
+  const chosenItem = openedItem ?? keptItem;
+  const setChosenItem = (key: string | null) => {
+    setOpenedItem(null);
+    keepItem(key);
+  };
   const listPane = useRef<HTMLDivElement>(null);
   /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
   useEffect(() => {
@@ -179,7 +187,7 @@ export function HarnessSectionView({
     /* A DOM without layout (jsdom) has no scrollIntoView. */
     if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
   }, [initialItem]);
-  const [checksStage, setChecksStage] = useState<PathStageId | null>(null);
+  const [checksStage, setChecksStage] = useArrivalMemory<PathStageId | null>(scrollScope && `${scrollScope}:harness-stage`, null);
   const [allScripts, setAllScripts] = useState(false);
 
   const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);

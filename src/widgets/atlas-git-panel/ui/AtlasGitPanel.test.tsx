@@ -778,7 +778,7 @@ describe("AtlasGitPanel empty workbench", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     const station = await screen.findByTestId("git-track-station-pending");
-    expect(station).toHaveTextContent("0고친 문서");
+    expect(station).toHaveTextContent("0 고친 문서");
     expect(station.querySelector("[data-state-mark]")).toBeNull();
     expect(screen.queryByText("모두 커밋했어요")).toBeNull();
     const sections = screen.getAllByTestId("atlas-git-section").map((section) => section.getAttribute("data-section"));

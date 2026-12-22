@@ -1,6 +1,5 @@
 import { verifyHandlePermission, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import {
-  listTauriDirectoryNames,
   listTauriEntryNames,
   tauriVaultPathExists,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
@@ -53,9 +52,9 @@ export async function resolveVaultHandle(
   const pickedPath = getTauriVaultRootPath(handle);
   if (!pickedPath) return { handle, redirectedFrom: null, codeProjectRoot: null };
 
-  const resolved = await resolvePickedVaultFolder(pickedPath, async (candidate) => {
+  const resolved = await resolvePickedVaultFolder(pickedPath, async (relativePath) => {
     try {
-      return await listTauriDirectoryNames(candidate);
+      return await listTauriEntryNames(pickedPath, relativePath);
     } catch {
       return null;
     }

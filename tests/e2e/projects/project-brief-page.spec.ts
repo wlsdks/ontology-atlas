@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { FIXTURE_VAULT } from "../fixture-vault";
+import { setTextSize, SMALLEST_WINDOW } from "../page-fit";
 
 const PROJECT_PAGE = "/ko/project/fallback/?slug=storefront&guides=off";
 const DAY_MS = 86_400_000;
@@ -124,4 +125,12 @@ test.describe("the Overview reads as a map of the project", () => {
     expect(Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width))).toBeLessThan(1);
     await expect(page.getByTestId("project-detail-changes-link")).toHaveAttribute("href", /\/changes\/$/);
   });
+});
+
+test("the smallest window with larger text gives the description its column, the date under it", async ({ page }) => {
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await setTextSize(page, "larger");
+  await openProjectPage(page);
+  const [description, updated] = [(await page.getByTestId("project-detail-description").boundingBox())!, (await page.getByTestId("project-detail-updated").boundingBox())!];
+  expect(updated.y).toBeGreaterThanOrEqual(description.y + description.height - 1);
 });

@@ -36,6 +36,7 @@ export function parseKey(text) {
     if (!(part in MODIFIERS)) throw new Error(`key:${text}: no modifier ${part}; use ${Object.keys(MODIFIERS).join(", ")}`);
     return sum | MODIFIERS[part];
   }, 0);
+  if (flags & MODIFIERS.Meta && /^[cxv]$/i.test(name)) throw new Error(`key:${text}: the clipboard belongs to the person at this computer; use type:, or read window.walkCopied after a copy button`);
   const [chars, code] = NAMED_KEYS[name] ?? [name, LETTER_CODES[name?.toLowerCase()]];
   if (code === undefined) throw new Error(`key:${text}: no key ${name}; use ${Object.keys(NAMED_KEYS).join(", ")}, a letter or a digit`);
   return { chars, code, flags };

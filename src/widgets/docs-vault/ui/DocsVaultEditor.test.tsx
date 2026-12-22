@@ -311,11 +311,7 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
 
     // Rejected save: no phantom "Saved"; the conflict message shows once the rejection settles.
-    expect(
-      await screen.findByText(
-        '디스크에서 먼저 변경되어 저장하지 못했어요. 편집 내용은 유지돼요. 내용을 복사한 뒤 새로고침해 최신 파일에 다시 반영하세요.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(koMessages.vaultWidgets.editor.saveConflict)).toBeInTheDocument();
     expect(screen.queryByText('저장됨')).not.toBeInTheDocument();
 
     // buffer must still be dirty → a subsequent poll re-fetch must not clobber it
@@ -328,6 +324,28 @@ describe('DocsVaultEditor', () => {
       expect(screen.getByDisplayValue('my unsaved edits')).toBeInTheDocument(),
     );
     expect(screen.queryByDisplayValue('DISK VERSION')).not.toBeInTheDocument();
+  });
+
+  it('shows the file\'s new text after a conflict, gives the person\'s own back, and saves it only when asked', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = vi.fn(async (_slug: string, content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+      disk = content;
+    });
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
+    expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
+    disk = 'theirs again';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(await screen.findByRole('button', { name: words.conflictKeepMine }));
+    await waitFor(() => expect(disk).toBe('mine'));
+    await waitFor(() => expect(screen.queryByTestId('editor-conflict')).not.toBeInTheDocument());
   });
 
   // A save blocked by the identity guard is translated like a conflict.

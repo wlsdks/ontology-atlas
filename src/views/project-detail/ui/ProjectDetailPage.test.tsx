@@ -229,6 +229,22 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByTestId("project-detail-legend")).not.toHaveTextContent("Changed in 7 days");
   });
 
+  it("says which concepts of the map no project holds, so its counts and the map's add up", () => {
+    mocks.insightNodes = [...BASE_NODES, ontologyNode("domain:elsewhere", "domain", ["other"], "Elsewhere")];
+    mocks.insightEdges = BASE_EDGES;
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId("project-detail-unheld")).not.toBeInTheDocument();
+    unmount();
+
+    const adrift = Array.from({ length: 5 }, (_, at) => ontologyNode(`capability:adrift-${at}`, "capability", [], `Adrift ${at}`));
+    mocks.insightNodes = [...BASE_NODES, ...adrift];
+    renderPage();
+    expect(screen.getByTestId("project-detail-legend-capabilities")).toHaveTextContent("Capabilities1");
+    const line = screen.getByTestId("project-detail-unheld");
+    expect(line).toHaveTextContent("These counts leave out 5 concepts linked to no project, and their relations: Adrift 0, Adrift 1, Adrift 2 and 2 more");
+    expect(within(line).getByRole("link", { name: "Adrift 0" }).getAttribute("href")).toContain("capability%3Aadrift-0");
+  });
+
   it("has one door to the project's own node on the map", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
@@ -282,7 +298,7 @@ describe("ProjectDetailPage", () => {
     expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
     expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, 1 component, capability"]);
     // One tile per concept: the capability's element under it, then the domain's own element in a group with no capability.
-    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2${detail.tileNoPath}`, `CLI${detail.tileNoPath}`]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2 ${detail.tileNoPath}`, `CLI ${detail.tileNoPath}`]);
     expect(within(blocks[0]).getAllByTestId("project-detail-group").map((group) => group.getAttribute("data-cell-id"))).toEqual(["capability:mcp-server", "domain:views#loose"]);
     expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("Sync");
     expect(within(blocks[1]).getByTestId("project-detail-element-tile")).toHaveTextContent("Queue");

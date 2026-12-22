@@ -3,6 +3,7 @@ import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/r
 
 import type { BoardSelectionMove, KeptHexCamera } from "../../model/board/hex-camera";
 import type { HexCamera as Camera } from "../../morph/hex-marks";
+import type { Rect } from "../../interaction/free-area";
 import type { SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 
@@ -31,9 +32,14 @@ export interface LeftBoardView {
   view: "hex";
   slug: string | null;
   size: { w: number; h: number };
+  /** The room the board was fitted to and laid out for: read again beside a concept's panel, it would fit smaller. */
+  room: Rect;
+  aspect: number;
   camera: Camera;
   kept: KeptHexCamera;
   selection: BoardSelectionMove | null;
+  /** Fitted, with nothing chosen: in a room of another size it fits itself again. */
+  atRest: boolean;
 }
 
 export type LeftView = LeftCanvasView | LeftBoardView;
@@ -51,9 +57,10 @@ export function leftCanvasViewOf(dataSourceKey: string, view: LeftCanvasView["vi
   return left && left.view !== "hex" && left.view === view && left.slug === slug ? left : null;
 }
 
-export function leftBoardViewOf(dataSourceKey: string, slug: string | null): LeftBoardView | null {
+/** How the folder's board was left, whatever it held: the board answers another concept by moving, not by fitting anew. */
+export function leftBoardViewOf(dataSourceKey: string): LeftBoardView | null {
   const left = readArrivalMemory<LeftView | null>(keyOf(dataSourceKey));
-  return left && left.view === "hex" && left.slug === slug ? left : null;
+  return left && left.view === "hex" ? left : null;
 }
 
 /** Whether `left` still shows what it showed, now that `now` is what a fit would answer to. */

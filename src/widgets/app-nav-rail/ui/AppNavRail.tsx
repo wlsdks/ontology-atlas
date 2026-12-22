@@ -30,7 +30,7 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
-import { screenPathOf, withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
@@ -132,8 +132,7 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you
-  // tile, and Harness's tile still lands on Improve while any wait.
+  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you tile.
   const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const waitingCount = forYouCount + harnessImproveCount;
@@ -174,10 +173,8 @@ export function AppNavRail({
     },
     architecture: {
       id: "architecture",
-      // With proposals waiting the item lands on them; otherwise Harness's own arrival rule decides.
-      address: harnessImproveCount > 0
-        ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
-        : DESTINATION_ADDRESS.architecture,
+      // Harness decides where it lands: the tab left open, or its arrival rule.
+      address: DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
     },
     git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
@@ -227,7 +224,11 @@ export function AppNavRail({
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
       >
         <TooltipProvider delayDuration={RAIL_HINT_DELAY_MS}>
-        <ul ref={containerRef} className="relative flex w-full flex-col gap-0.5">
+        {/*
+         * Every label stays on the rail at the smallest window: larger text and the usage tile take
+         * their room from the air around the tiles, never from the last entries.
+         */}
+        <ul ref={containerRef} className="relative flex max-h-full w-full flex-col gap-0.5">
           <span
             aria-hidden
             data-testid="app-nav-rail-active-indicator"
@@ -285,14 +286,14 @@ export function AppNavRail({
                    * the box size.
                    */
                   /*
-                   * `py-1`: the compact pitch the rail was measured with at the 1040x720 window
-                   * floor (`destination-shortcuts.contract.test.ts` holds the padding).
+                   * No padding of its own: the entry's height is the `li`'s, which gives its air
+                   * back first.
                    */
                   /*
                    * `border-0`: this borrows `card` only for the focus ring geometry, not its
                    * hairline.
                    */
-                  className={controlClass({ shape: "card", className: "group relative w-full flex-col gap-1 border-0 px-0 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]" })}
+                  className={controlClass({ shape: "card", className: "group relative h-auto min-h-fit w-full flex-1 flex-col justify-center gap-1 border-0 px-0 py-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]" })}
                 >
                   <span
                     ref={itemRef(id)}
@@ -352,7 +353,7 @@ export function AppNavRail({
             );
             const opensGroup = groupStarts.has(index);
             return (
-              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn(opensGroup && "mt-3")}>
+              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[calc(var(--app-nav-rail-tile-height)+var(--leading-caption)+12px)] flex-col", opensGroup && "mt-3")}>
                 {hint ? (
                   /*
                    * The label says the name; the hint says the job, in one line, on hover and on

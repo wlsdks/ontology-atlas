@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 
+import { useTypedWords } from '@/shared/lib/navigation/unsaved-text';
+
 export type ReviewDepth = 'summary' | 'compare' | 'details';
 
 /**
@@ -27,6 +29,7 @@ export function useTaskReviewState(reviewStateKey: string) {
   const [acceptingMeaning, setAcceptingMeaning] = useState(false);
   const [meaningRationale, setMeaningRationale] = useState({ key: reviewStateKey, value: '' });
   const rationale = meaningRationale.key === reviewStateKey ? meaningRationale.value : '';
+  useTypedWords(rationale.trim() !== '');
   const setRationale = (value: string) => setMeaningRationale({ key: reviewStateKey, value });
   const [detailsAvailability, setDetailsAvailability] = useState({ key: reviewStateKey, available: false });
   const fullDetailsAvailable = detailsAvailability.key === reviewStateKey && detailsAvailability.available;

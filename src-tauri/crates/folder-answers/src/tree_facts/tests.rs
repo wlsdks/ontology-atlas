@@ -198,6 +198,33 @@ fn a_project_s_capabilities_and_elements_come_most_connected_first() {
     assert!(project("gone").composition.is_empty());
 }
 
+/// A concept in no domain is in no project: its page leaves it out of the counts and says so, and
+/// then they add up to what the map counts.
+#[test]
+fn a_project_names_the_concepts_the_map_counts_and_it_does_not() {
+    let adrift = "---\nkind: capability\ntitle: Adrift\ndepends_on: [capabilities/take]\n---\n";
+    let mut files = SHOP.to_vec();
+    files.push(("capabilities/adrift.md", adrift));
+    let (folder, _) = held(&files);
+    let rows = FolderRows::of(&folder);
+    let language = ReaderLanguage::En;
+    let slug = "shop".to_string();
+    let TreeFactsReply::Project { project } =
+        tree_facts(&rows, TreeFactsQuestion::Project { language, slug })
+    else {
+        panic!("another list was answered");
+    };
+    let TreeFactsReply::ConceptIndex { index } =
+        tree_facts(&rows, TreeFactsQuestion::ConceptIndex { language })
+    else {
+        panic!("another list was answered");
+    };
+    assert_eq!(titles(&folder, &project.unheld), ["Adrift"]);
+    let held = project.domains + project.capabilities + project.elements;
+    assert_eq!(held + 1 + 1, index.map.concepts, "and the project itself");
+    assert_eq!(project.relations + 1, index.map.relations);
+}
+
 /// `refund` sits under another capability, `gateway` under an element, and `shared` is named by
 /// the domain after a capability claimed it.
 const NESTED: [(&str, &str); 9] = [

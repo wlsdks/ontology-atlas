@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hardened_git::{CommitId, GitReadError, RepoPath, Repository, TouchedCommit};
+use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository, TouchedCommit};
 
 /// Paths one call dates at most. A screen paint asks about this many; concept documents are
 /// asked first, so cited code cannot starve them of a date.
@@ -95,6 +95,60 @@ pub fn date_folder(
     }
     let cut_at = repository.shallow_commits()?;
     Ok(Some(fold_dating(wanted, &commits, &cut_at)))
+}
+
+/// What [`date_crowded_folders`] found out.
+pub struct CrowdedDates {
+    /// In the order asked; `None` for a path nothing dates and for one still in `open`.
+    pub dates: Vec<Option<DatingCommit>>,
+    /// The places of the paths still to be dated by name, in the order of the paths, so that a page
+    /// of [`MAX_DATED_PATHS`] opens few folders in every commit.
+    pub open: Vec<usize>,
+}
+
+/// The first half of dating any number of paths: a folder that holds more of `wanted` than one page
+/// is asked as a folder. The rest, and a folder whose history is too long to be read whole, are left
+/// open.
+pub fn date_crowded_folders(
+    repository: &Repository,
+    from: &CommitId,
+    wanted: &[WantedPath],
+) -> Result<CrowdedDates, GitReadError> {
+    let mut by_folder: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (place, path) in wanted.iter().enumerate() {
+        let folder = path.resolved.as_str().rsplit_once('/');
+        let folder = folder.map_or("", |(folder, _)| folder);
+        by_folder.entry(folder).or_default().push(place);
+    }
+    let mut dates: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
+    let mut open = Vec::new();
+    for (folder, places) in by_folder {
+        let root = folder.is_empty().then(RepoPath::root);
+        let folder = root.or_else(|| RepoPath::from_parts(folder.split('/')));
+        let Some(folder) = folder.filter(|_| places.len() > MAX_DATED_PATHS) else {
+            open.extend(places);
+            continue;
+        };
+        // As many commits as the folder's pages by name would read together.
+        let window = DATING_WINDOW_COMMITS * places.len().div_ceil(MAX_DATED_PATHS);
+        let paths: Vec<WantedPath> = places
+            .iter()
+            .filter_map(|place| wanted.get(*place).cloned())
+            .collect();
+        match date_folder(repository, Some(from), &folder, &paths, window) {
+            Ok(Some(dated)) => {
+                for (place, date) in places.into_iter().zip(dated) {
+                    if let Some(slot) = dates.get_mut(place) {
+                        *slot = date;
+                    }
+                }
+            }
+            Ok(None) | Err(GitReadError::Run(GitRunError::OutputTooLarge)) => open.extend(places),
+            Err(error) => return Err(error),
+        }
+    }
+    open.sort_unstable_by_key(|place| wanted.get(*place).map(|path| path.resolved.as_str()));
+    Ok(CrowdedDates { dates, open })
 }
 
 /// What is known about one wanted path while the commits are read newest first.

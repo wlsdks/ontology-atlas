@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
+import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { InlineEditable } from './inline-editable';
 
 describe('InlineEditable — readonly', () => {
@@ -121,6 +122,23 @@ describe('InlineEditable — editable', () => {
     expect(container.querySelector('input')).toBeNull();
   });
 
+  it('saves what was typed when the screen goes away without a blur, and nothing after Escape', () => {
+    const onSave = vi.fn();
+    const open = (typed: string) => {
+      const view = render(<InlineEditable value="원본" editable onSave={onSave} />);
+      fireEvent.click(view.container.firstElementChild as HTMLElement);
+      const input = view.container.querySelector('input') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: typed } });
+      return { ...view, input };
+    };
+    open('반쯤 쓴 말').unmount();
+    expect(onSave.mock.calls).toEqual([['반쯤 쓴 말']]);
+    const cancelled = open('취소될 값');
+    fireEvent.keyDown(cancelled.input, { key: 'Escape' });
+    cancelled.unmount();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it('empty value with allowEmpty=false cancels (no onSave)', async () => {
     const onSave = vi.fn();
     const { container } = render(
@@ -180,4 +198,14 @@ it('keeps the typed words in the field when the save fails', async () => {
   await act(async () => fireEvent.keyDown(input()!, { key: 'Enter' }));
   expect(onSave).toHaveBeenCalledOnce();
   expect(input()).toHaveValue('After');
+});
+
+it('holds an edit nothing saved yet, so quitting asks, and lets it go when it is cancelled', () => {
+  render(<InlineEditable value="Online Store" editable onSave={() => {}} ariaLabel="Name" />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(endingLosesWords()).toBe(false);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Online Store and' } });
+  expect(endingLosesWords()).toBe(true);
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+  expect(endingLosesWords()).toBe(false);
 });

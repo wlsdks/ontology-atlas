@@ -35,6 +35,8 @@ const FILES = {
   'capabilities/ship.md': capability('Ship', 'path: src/ship.ts'),
   'capabilities/list.md': capability('List', 'path: src/list.ts'),
 };
+/** The made-up history's one repository (`site-data`). */
+const AROUND = { root: '/repository', connected: false, reached: true, cited: true };
 const written = { exists: true, lastChangedAt: DOC_TIME, lastCommit: WRITTEN };
 const moved = (lastChangedAt: string, lastCommit: string) => ({ exists: true, lastChangedAt, lastCommit });
 
@@ -71,8 +73,8 @@ describe('how the open folder stands on the code it cites', () => {
     expect(shown()).toBe('reading');
     await waitFor(() => expect(shown()).toBe('measured list:current pay:stale ship:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40) });
-    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40), source: AROUND });
+    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null, source: AROUND });
     expect(movedPaths).toEqual(new Map([['capability:pay', 'src/pay.ts'], ['capability:ship', 'src/ship.ts']]));
   });
 
@@ -82,7 +84,7 @@ describe('how the open folder stands on the code it cites', () => {
     render(page());
     await waitFor(() => expect(shown()).toContain('pay:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40) });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40), source: AROUND });
     expect(movedPaths.get('capability:pay')).toBe('src/pay.ts');
   });
 
@@ -102,6 +104,16 @@ describe('how the open folder stands on the code it cites', () => {
     await act(() => Promise.resolve());
     expect(drawn.at(-1)).toBe(first);
     expect(drawn).toHaveLength(2);
+  });
+
+  it('names a connected code folder that cannot be read, and draws no state of its concepts', async () => {
+    const away = { root: '/work/code', connected: true, reached: false, cited: true };
+    const sources = [{ ...AROUND, cited: false }, away];
+    api.invoke.mockImplementation(async (command: string, args: unknown) =>
+      command === 'open_vault_evidence_states' ? { answer: 'measured', current: [], changed: [], sources } : bridgeWithHistory(folder, () => history)(command, args as never));
+    render(page());
+    await waitFor(() => expect(shown()).toBe('unreadable'));
+    expect(drawn.at(-1)!.unreached).toEqual([away]);
   });
 
   it('follows a commit made outside Atlas at the next look', async () => {

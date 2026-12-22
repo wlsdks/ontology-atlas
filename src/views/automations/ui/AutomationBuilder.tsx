@@ -6,6 +6,7 @@ import { RECHECK_MAX_SENT_BYTES, type AgentReadiness, type ServiceList } from '@
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { Link } from '@/shared/ui/routing/link';
@@ -98,6 +99,10 @@ export function AutomationBuilder({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const [opened] = useState({ chain, settings });
+  const kept = useUnsavedText(opened.chain !== chain || opened.settings !== settings);
+  const close = () => closeKeepingUnsavedText(onClose);
+
   useEffect(() => {
     doRef.current?.focus({ preventScroll: true });
   }, []);
@@ -135,14 +140,17 @@ export function AutomationBuilder({
       saved = false;
     }
     setSaving(false);
-    if (saved) onClose();
+    if (saved) {
+      kept();
+      onClose();
+    }
     else setFailed(true);
   };
 
   const cancelOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented || isImeComposing(event) || saving) return;
     event.preventDefault();
-    onClose();
+    close();
   };
 
   const blockName = (block: ChainBlock) => t(`builder.block.${block}.name`);
@@ -167,7 +175,7 @@ export function AutomationBuilder({
         {lastFailed && !running ? (
           <p data-testid="automation-builder-last-failed" className={cn('text-body leading-body', WARNING_INK)}>
             {t('builder.lastFailed')}{' '}
-            <button type="button" onClick={onShowHistory} className={cn(controlClass({ shape: 'link', tone: 'accent' }), 'inline-flex')}>{t('historyTitle')}</button>
+            <button type="button" onClick={() => closeKeepingUnsavedText(onShowHistory)} className={cn(controlClass({ shape: 'link', tone: 'accent' }), 'inline-flex')}>{t('historyTitle')}</button>
           </p>
         ) : null}
         <Input label={t('sheetName')} className="w-full max-w-md" value={settings.name ?? derivedName} disabled={saving}
@@ -223,7 +231,7 @@ export function AutomationBuilder({
       {failed ? <p role="alert" data-testid="automation-save-failed" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('saveFailed')}</p> : null}
 
       <footer className="flex justify-end gap-2 border-t border-[color:var(--color-divider)] pt-4">
-        <Button variant="ghost" onClick={onClose} disabled={saving} data-testid="automation-cancel">{t('cancel')}</Button>
+        <Button variant="ghost" onClick={close} disabled={saving} data-testid="automation-cancel">{t('cancel')}</Button>
         <Button onClick={() => void save()} disabled={!canSave} data-testid="automation-save">
           {saving ? (round ? t('savingChanges') : t('saving')) : !round ? t('allowAndSchedule') : asksToAllow ? t('allowAndSave') : t('saveChanges')}
         </Button>

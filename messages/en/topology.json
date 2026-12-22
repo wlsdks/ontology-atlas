@@ -28,7 +28,7 @@
     "evidenceNeedsFolder": "Open a folder to mark the capabilities to review from its Git history",
     "evidenceUnreadable": "Git history could not be read, so evidence is unknown",
     "evidenceNoPaths": "No capability names a code path, so evidence is unknown",
-    "evidenceChecked": "{count, plural, one {# capability left} other {# capabilities left}} the review list because an agent rechecked the document against the code, not because someone edited it.",
+    "evidenceChecked": "{count, plural, one {# capability left} other {# capabilities left}} the review list because the document was checked against the code again, not because someone edited it.",
     "trustMatches": "matches its code",
     "trustChanged": "to review · code changed after its description",
     "trustCheckFirst": "to review · code changed after its description · check first, {rank}",
@@ -216,7 +216,6 @@
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
     "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
-    "changeAnnouncement": "{count, plural, one {# concept updated} other {# concepts updated}}",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "spotlightWindowSummary": "Last {days}d · {count}",
@@ -326,7 +325,6 @@
   },
   "cluster": {
     "hint": "Large groups are folded into +N buttons: click one to expand the group, click again to collapse.",
-    "expandAria": "Expand {count, plural, one {# hidden concept} other {# hidden concepts}}",
     "barExpand": "Expand",
     "barExpandCount": "Expand {count}",
     "barCollapse": "Collapse",
@@ -441,7 +439,7 @@
   },
   "manualWrite": {
     "undo": "Undo",
-    "undone": "Undone. The file is back as it was.",
+    "undone": "Undid the change to “{name}”. The file is back as it was.",
     "undoChanged": "Not undone: the file changed on disk after that change.",
     "undoNotLatest": "Only the most recent change can be undone.",
     "undoOtherFolder": "Not undone: that change was made in another folder.",

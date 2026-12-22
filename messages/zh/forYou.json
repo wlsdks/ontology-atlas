@@ -172,7 +172,7 @@
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {
-    "sessions": "运行中页面",
+    "sessions": "运行中页面的“此画面读取的内容”",
     "harness": "Harness",
     "vault": "未验证"
   },

@@ -48,7 +48,6 @@ const labels = {
   editConflictMessage: "This document changed elsewhere — check before you overwrite",
   summaryFreshnessPrefix: "Description lags membership",
   summaryFreshnessLag: "1d",
-  summaryFreshnessAction: "Review description",
   summaryHistoryUnavailable: "History could not be compared",
   noConnections: "no relations recorded yet · relations are declared in frontmatter",
   domainLinks: (count: number) => `${count} links with this domain`,
