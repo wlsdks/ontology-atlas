@@ -40,4 +40,9 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: '복사' }).className).toBe(screen.getByRole('button', { name: '열기' }).className);
     expect(screen.getByRole('button', { name: '열기' })).not.toHaveAttribute('aria-disabled');
   });
+
+  it('size=xs is the 28px press of a heading or a row', () => {
+    render(<Button variant="outline" size="xs">버리기</Button>);
+    expect(screen.getByRole('button').className.split(' ')).toEqual(expect.arrayContaining(['h-7', 'px-3', 'text-body', 'rounded-chip']));
+  });
 });

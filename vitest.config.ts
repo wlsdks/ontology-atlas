@@ -241,6 +241,7 @@ const isolatedUnitFiles = [
   'src/shared/lib/edit-provenance/edit-age.test.ts',
   'src/shared/lib/failures/report-webview-error.test.ts',
   'src/shared/lib/git/tauri-git.test.ts',
+  'src/shared/lib/git/repository/repository.test.ts',
   'src/shared/lib/harness-improve/tauri-harness-improve.test.ts',
   'src/shared/lib/llm-connection/llm-audit-summary.test.ts',
   'src/shared/lib/llm-connection/tauri-agent-turn.test.ts',

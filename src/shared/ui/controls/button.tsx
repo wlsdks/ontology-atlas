@@ -40,6 +40,8 @@ const buttonVariants = cva(
        * and fields beside it; only content boxes wear their own radius.
        */
       size: {
+        /** A press inside a heading or a row: a taller one outweighs the name beside it. */
+        xs: 'h-7 px-3 rounded-chip text-body leading-caption',
         sm: 'h-8 px-3.5 rounded-chip text-body leading-caption',
         md: 'h-10 px-4.5 rounded-chip text-body-lg leading-caption',
         lg: 'h-11 px-6 rounded-chip text-body-lg leading-caption',

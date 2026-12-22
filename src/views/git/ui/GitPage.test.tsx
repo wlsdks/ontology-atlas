@@ -3,6 +3,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import koMessages from "../../../../messages/ko.json";
+import recordedChanges from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 
@@ -43,6 +44,8 @@ const TRACKING = {
 };
 const NEVER_SENT = { ...TRACKING, branch: "feature-x", upstream: null, ahead: null, behind: null };
 const NO_REMOTE = { ...NEVER_SENT, hasOrigin: false };
+/** Rust's own answer for a repository with nothing uncommitted. */
+const CHANGES = recordedChanges.find((each) => each.state === "nothing changed")!.answer!;
 const OUTSIDE = { initialized: false, repoRoot: null, branch: null, upstream: null, changedCount: 0, stagedOutsideVault: [], ahead: null, behind: null };
 
 type Answer = unknown | ((args: Record<string, unknown>) => unknown);
@@ -53,7 +56,7 @@ function answerWith(answers: Record<string, Answer> = {}) {
     git_probe: { installed: true, version: "git version 2.49.0" },
     git_status: TRACKING,
     git_incoming: { lastCheck: Date.now() - 12 * 60_000 },
-    git_repository_changes: { hooks: { commit: false, prePush: false } },
+    git_repository_changes: CHANGES,
     git_changed_file_count: 3,
     git_diff: { count: 0, files: [], diff: "", counts: { added: 0, modified: 0, deleted: 0, renamed: 0, total: 0 } },
     git_history: [],
@@ -118,7 +121,7 @@ describe("the bar over both tabs", () => {
   });
 
   it("says that Push skips a pre-push hook only where Push can act", async () => {
-    const hooks = { git_repository_changes: { hooks: { commit: false, prePush: true } } };
+    const hooks = { git_repository_changes: { ...CHANGES, hooks: { commit: false, prePush: true } } };
     answerWith({ ...hooks, git_status: { ...TRACKING, ahead: 1 } });
     const first = await openPage();
     await waitFor(async () => expect(await facts()).toContain("pre-push 훅 건너뜀"));

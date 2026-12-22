@@ -504,6 +504,22 @@
   --git-context-w: 500px;
   --git-setup-measure: 520px;
   /*
+   * Repository: from the text edge of the list to the border of the lines beside it. Only Git sets a
+   * list against code, and the code matters most, so the list takes what its rows need: 428 of text at
+   * 1440, 328 below a 1100 window, 492 from 1700.
+   */
+  --git-list-w: 456px;
+  --git-list-w-narrow: 348px;
+  --git-list-w-wide: 520px;
+  /*
+   * Changed lines. The gutter holds a line's number and its sign; `-narrow` below a 1100 window. The
+   * measure keeps a commit's own words readable where the lines beside them run to the window's edge.
+   */
+  --git-code-line-h: 22px;
+  --git-code-gutter: 60px;
+  --git-code-gutter-narrow: 52px;
+  --git-measure: 720px;
+  /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).
    */

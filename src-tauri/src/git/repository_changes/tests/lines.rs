@@ -178,6 +178,45 @@ fn the_changed_words_of_two_lines_are_marked() {
     assert_eq!(lines[3]["pieces"], json!([piece("new text", false)]));
 }
 
+/// Words that came on both sides of a bracket are one change to a reader.
+#[test]
+fn marks_parted_by_a_sign_or_two_are_one_on_both_lines() {
+    let planted = Planted::new("lines-joined", &[("a.md", "\n")]);
+    let marked = |before: &str, after: &str| {
+        planted.write("a.md", format!("{before}\n"));
+        planted.commit_all("before");
+        planted.write("a.md", format!("{after}\n"));
+        let answer = planted.lines(None, &["a.md"], &[]);
+        let line = |at: usize| {
+            let pieces = answer[0]["content"]["lines"][at]["pieces"].as_array();
+            let drawn = pieces.unwrap().iter().map(|piece| {
+                let text = piece["text"].as_str().unwrap();
+                if piece["marked"] == true {
+                    format!("<{text}>")
+                } else {
+                    text.to_string()
+                }
+            });
+            drawn.collect::<String>()
+        };
+        (line(0), line(1))
+    };
+    let of = |before: &str, after: &str| (before.to_string(), after.to_string());
+    let (few, more) = (
+        "call () then stop all of it",
+        "call one(two) then stop all of it",
+    );
+    let joined = "call <one(two>) then stop all of it";
+    assert_eq!(marked(few, more), of(few, joined), "words that came");
+    assert_eq!(marked(more, few), of(joined, few), "words that went");
+    let (few, more) = (
+        "call (), () then stop all",
+        "call (one), (two) then stop all",
+    );
+    let apart = "call (<one>), (<two>) then stop all";
+    assert_eq!(marked(few, more), of(few, apart), "four signs between them");
+}
+
 /// A minified file has lines of megabytes, and comparing two of those by word would take minutes.
 #[test]
 fn a_very_long_line_is_sent_whole_without_marks_and_in_time() {
