@@ -52,7 +52,6 @@ rename lands on included (`--no-renames`), and names it.
 | A tick per file (common in Git clients; general knowledge, an assumption) | The choice is visible without learning the index; fails when a late file joins unseen | The tick; new: a late file never joins, and a changed one stops the commit |
 | Carry or leave the changes on a switch, answer remembered (P 8: 26 reactions, 38 comments) | One question at the moment it matters; an unrememberable one drove people away | Both; new: the result line always says which happened |
 | The Trash | Everyone knows how to get a file back | For new files, which Git cannot return |
-| Settings per repository (Git's own `config`) | Every program obeys them; hard to see and to undo | The place; new: a sentence before the press, Undo after |
 
 ## Problem and alternatives
 
@@ -125,11 +124,12 @@ the files near what is on screen. Each file's heading carries the same tick as i
 starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. Folded, it is still ticked and committed. *Wrong if* someone
 commits a folded file they did not mean to.
 
-**What starts ticked.** If anything is staged, exactly the wholly staged files. Otherwise every file except those the table starts unticked. Ticks stay in page
-memory. Once the person touches a tick or the message, **a file that appears later arrives unticked** and says so, and the button's count never rises by itself.
-*Select all* ticks every file but those exceptions; each of them is ticked by hand, one at a time. While any file is unticked the heading's tick shows a dash,
-and one press beside it lists only those files, each with its reason if Atlas left it out. A row ticked there stays until *Show all*; the view changes no tick.
-The heading's tick selects all, or clears when nothing more would be selected.
+**What starts ticked.** If anything is staged, exactly the wholly staged files. Otherwise every file except those the table starts unticked. Ticks stay in
+page memory, and **a file the person unticked stays unticked after their commit**: the next press would else take what they had just left out. Once the person
+touches a tick or the message, **a file that appears later arrives unticked** and says so, and the button's count never rises by itself. *Select all* ticks
+every file but those exceptions; each of them is ticked by hand, one at a time. While any file is unticked the heading's tick shows a dash, and one press
+beside it lists only those files, each with its reason if Atlas left it out. A row ticked there stays until *Show all*; the view changes no tick. The
+heading's tick selects all, or clears when nothing more would be selected.
 
 | Kind of file | Starts | What the row says and does |
 |---|---|---|
@@ -157,8 +157,11 @@ One component for both tabs: subject, *Add description*, the count, *Commit*, *a
 - **From Ontology** it commits the changed documents. When other files are uncommitted it says how many and offers them: a press opens Repository with the
   message kept and ticks as *What starts ticked* says, so a secret, partly staged or very large file is never ticked by that press.
 - **What was shown, before Git starts.** Rust receives each path with what its row was drawn from: size, time in nanoseconds, change time, inode, mode, and
-  for a submodule its commit. If one differs, nothing is committed, the files are named, and the row says it shows older text. Rows are read again; the next
-  press commits.
+  for a submodule its commit. If one differs, nothing is committed and the files are named.
+- **A file whose shown lines are out of date** is marked on its row and heading as soon as a read finds it, and its old lines stay until the person presses *Read
+  again*. While one is ticked, Commit waits and names it; *Read again* or unticking it frees the press. Atlas never renews lines somebody has read: the next press
+  would then commit text they had not. A file whose lines were not shown yet has nothing old on screen, so its row renews itself. The check in Rust stands
+  either way, for a change between two reads; the files it names then follow the same two rules.
 - **What went in, after Git ends.** Rust compares the commit's paths and contents with the ticked files as they stood at that check, through Git's own
   conversion, or every file with CRLF or in LFS would be named. A hook that formats or stages, or an agent that wrote meanwhile, shows here: the result names
   those files and offers their lines. Nothing is undone unasked.
@@ -313,7 +316,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Reading; read failed | Out of scope — as above | frame at once, quiet rows; the last answer dimmed with its time · Read again |
 | Nothing changed | Out of scope — as above | `calm.clean`, commits directly under it · sync, read commits |
 | 1 to 5,000 changed files; more | Out of scope — as above | all rows, drawn as they scroll; past 5,000 the first 5,000, the true total, and `files.tooMany` · Commit takes the ticked; Select all leaves out those that start unticked |
-| Changed since shown | Out of scope — as above | `files.changedSince` on the row and the file's heading, the lines read stay until pressed · Read again; Commit once more |
+| Changed since shown | Out of scope — as above | `files.changedSince` on the row and the file's heading, the lines read stay, and Commit waits while it is ticked (`commit.waitsStale`) · Read again; untick |
 | New since the person started | Out of scope — as above | `files.newSince`, unticked · tick |
 | Partly staged; staged unticked | Out of scope — as above | `files.partlyStaged`; `files.staged` · tick for the whole file, or commit the part in a terminal |
 | Cannot be ticked: removed from Git but on disk, a repository of its own, a replaced filter, a name Git refuses | Out of scope — as above | the *Changed files* table · commit it in a terminal |
@@ -324,7 +327,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Hooks running | Out of scope — as above | `commit.hooks` with the time · Stop; the rest can be read |
 | Refused by a hook, by signing | Out of scope — as above | `commitRefused.title` with the output · Commit again |
 | Stopped: before the commit, or after it was made | Out of scope — as above | `commit.stopped`; `commit.stoppedAfter` · Commit again; Push |
-| Committed, and something else went in | Out of scope — as above | `commit.alsoHeld`, named · See the lines |
+| Committed; and something else went in | Out of scope — as above | `commit.done`, counting all the commit holds; `commit.alsoHeld`, named · View commit; See the lines |
 | Push with a `pre-push` hook | Out of scope — as above | `bar.pushSkipsHook` before the press · Push |
 | Pull would replace an ignored or new file | Out of scope — as above | the file, named; nothing pulled · move or rename it, Pull again |
 | No commits yet | Out of scope — as above | every file as new, `empty.noCommits` · Commit; Pull and history wait |
@@ -348,23 +351,29 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | Key | Where | English |
 |---|---|---|
 | `tabs.repository`, `tabs.ontology`, `tabs.documents` | tabs | Repository · Ontology · Documents |
-| `files.tickAll`, `files.showLeftOut`, `files.showAll` | over the list | Select all · Show {count} unselected {file/files} · Show all |
+| `files.tickAll`, `files.showLeftOut`, `files.showAll` | over the list | Select all · Show {count} {file/files} not included · Show all |
 | `files.showLines`, `files.showFirst` | a folded file | Show {count} changed lines · Show the first {shown} of {total} changed lines |
 | `agent.working`, `agent.waiting`, `agent.open`, `agent.several` | beside the branch | {agent} is working in this folder · {agent} is waiting for you in this folder · {agent} is open in this folder · {count} agent sessions in this folder |
 | `agent.hint` | its hint | Atlas sees Claude Code sessions started in this folder. Others may be working here too. |
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
-| `files.changedSince`, `files.changedSinceBody`, `commit.changedSince` | row; the file's heading; under the button | Showing older text · This is older text. Read it again to commit. · Not committed. Changed since you saw it: {name} |
+| `files.changedSince`, `files.changedSinceBody` | row; the file's heading | Read again first · This file changed after it was shown. Read it again to commit. |
+| `commit.waitsStale`, `commit.changedSince` | under the waiting button; after a refusal | Changed after it was shown: {name} · Not committed. Changed after it was shown: {name} |
 | `files.partlyStaged`, `files.staged`, `files.partlyStagedTicked` | row while unticked, both; once ticked | Left out · partly staged · Left out · staged · Commits the whole file |
 | `files.secretLeftOut`, `files.secretTicked` | secret name, unticked; ticked | Left out · may hold secrets · Once pushed, everyone who can read this repository can read it. |
-| `files.filter`, `files.removedKept`, `files.ownRepository`, `files.gitRefuses` | rows without a tick | A Git filter changes this file on commit. Commit it in a terminal. · Removed from Git, still on this computer. Commit it in a terminal. · A repository of its own · Git cannot commit this file on its own. Commit it in a terminal. |
+| `files.filter`, `files.removedKept`, `files.ownRepositoryBody`, `files.gitRefuses` | heading of a file without a tick | A Git filter changes this file on commit. Commit it in a terminal. · Removed from Git, still on this computer. Commit it in a terminal. · This is a repository of its own. Open that folder to commit in it. · Git cannot commit this file on its own. Commit it in a terminal. |
+| `files.terminalShort`, `files.removedKeptShort`, `files.ownRepository`, `files.tooLarge` | their rows; a file over 50 MB | Commit in a terminal · Removed from Git only · A repository of its own · Left out · over {size} |
 | `commit.others`, `commit.includeOthers` | form, from Ontology | {count} other uncommitted {file/files} · Add them in Repository |
 | `commit.addBody`, `commit.hooks`, `commit.stopped`, `commit.stoppedAfter` | form | Add description · Running commit hooks · {time} · Stopped. Nothing was committed. · Stopped, but the commit was already made. |
-| `commit.alsoHeld`, `commit.seeLines` | result | This commit also holds changes made while it ran: {names} · See the lines |
+| `commit.done`, `commit.donePushed`, `commit.view`, `commit.alsoHeld`, `commit.seeLines` | result | Committed {count} {file/files}. · … and pushed. · View commit · {count} of them {was/were} changed or added while committing: {names} · See the lines |
 | `commit.willRunHooks` | form, once (1c only) | Committing runs this repository's hooks. |
-| `bar.pushSkipsHook`, `bar.pullInWay` | beside Push; after Pull | Atlas skips the pre-push hook. · Not pulled. First move the file Pull would replace: {name} |
+| `bar.pushSkipsHookShort`, `bar.pushSkipsHook`, `bar.pullInWay` | beside Push; its hint; after Pull | Skips the pre-push hook · Atlas skips the pre-push hook. · Not pulled. First move the file Pull would replace: {name} |
 | `merge.finish`, `merge.abort`, `merge.abortBody` | stopped merge | Finish merge · Abort merge · Your edits in {count} conflicted {file/files} go, and cannot be recovered. |
-| `merge.keepOurs`, `merge.takeTheirs`, `merge.ready` | conflict without marks; a settled file | Use this branch's file · Use the other side's file · Resolved |
+| `merge.conflicts`, `merge.places`, `merge.remaining`, `merge.clean` | stopped merge | {count} {file/files} in conflict · {count} {conflict/conflicts} · Resolve {count} more {file/files} to finish. · {count} {file/files} merged without conflicts |
+| `merge.abortKept`, `merge.abortWaits` | Abort's question; in place of its press | Your later edits in {count} merged {file/files} go too. You can put them back until you close Atlas. · First discard your edits, or copy them out: {name} |
+| `merge.pickSide`, `merge.keepOurs`, `merge.takeTheirs` | conflict without marks | Choose a side · Use this branch's file · Use the other side's file |
+| `merge.ready`, `merge.usesOurs`, `merge.usesTheirs`, `merge.fileKept`, `merge.fileDeleted` | a settled file | Resolved · This branch's file · Other side's file · File kept · File deleted |
+| `stopped.body`, `stopped.bodyConflicts`, `stopped.sideHere`, `stopped.sideApplied` | rebase, cherry-pick, revert, bisect stopped | Finish it or abort it in a terminal. · Fix the conflicts and run git add in a terminal, then continue. Or abort. · Already here · Being applied |
 | `discard.toTrash` | after a new file's Discard | Moved {name} to the Trash. |
 | `discard.body`, `discard.bodyNotHeld`, `discard.bodyUncounted`, `discard.bodyNotHeldUncounted` | question: held; no room; a binary, both | {count} uncommitted {change goes/changes go}. You can put it back until you close Atlas. · … and cannot be recovered: Atlas has no room to keep the text. |
 | `restoreConfirmPendingHeld`, `restoreUndo`, `restoreUndone`; `restoreConfirmPending` | Restore from 1b; when there is no room | {count} uncommitted {change goes/changes go} too. You can put {it/them} back until you close Atlas. · Undo restore · Your uncommitted changes are back. · …, and cannot be recovered. |
@@ -398,13 +407,15 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 Rust tests run on planted repositories, against the built commands, never the page's promise; e2e specs in `tests/e2e/git/` prove what is drawn and pressed.
 Paths are under `src-tauri/src/git/`.
 
-1. **What was chosen, or what else went in (1a).** Checked: `repository_commit/tests.rs`.
+1. **What was chosen, or what else went in (1a).** Checked: `repository_commit/tests.rs`, `commit-form.spec.ts`.
 
    | Given | Then |
    |---|---|
    | edits, a new file, a rename with an edit, a Hangul name, a name `-rf`, one staged and one partly staged file; also with no commits yet, and with 5,000 files | a commit of three chosen paths holds those and no other; a staged entry left out is byte-identical in the index |
    | `git rm --cached .env`, new text on disk | one row, no tick; the command refuses the path; `HEAD` and the index are unchanged |
    | a file written after it was shown: other size; same size with the old time put back; only its mode; a submodule on another commit | no new commit; the file is named |
+   | two files unticked by hand, the rest committed | the two are still unticked |
+   | a ticked file changed after its lines were shown; after only its row was | Commit waits and names it, and the old lines stay until *Read again*; the row renews itself, and Commit does not wait |
    | a `pre-commit` that edits and stages the ticked file; one that adds a file and updates another; a write during a sleeping hook | the commit exists; the result names exactly those files; the next status shows no file of the commit as staged, and a plain commit of one other file changes only that one; the same when the ticked file was staged before |
    | a ticked file with CRLF under `autocrlf`, one in LFS, no hook | nothing is named |
    | a worktree inside the project; a rename of letter case only; a new file outside a sparse checkout; only line ends changed | no tick; the command refuses each |
@@ -497,4 +508,4 @@ None.
   of file lose their tick; ready, Abort, Discard, Stop and Undo were redefined so that no unnamed text goes; Push says which hook it skips; the door has its
   own grant; every criterion became planted cases. Accounts became its own spec, since another builder builds it. The owner allowed Git to read which Claude
   Code sessions are in the folder: a slice of 1a. A second reading corrected Abort, the index after a commit, Pull and which repositories the door takes; a
-  third, that widening a grant goes through the system's window.
+  third, that widening a grant goes through the system's window. After the designer's panels, Commit waits while a ticked file's shown lines are out of date.
