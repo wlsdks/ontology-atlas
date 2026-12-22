@@ -267,6 +267,56 @@ fn a_file_without_lines_says_why_and_the_others_keep_theirs() {
     assert_eq!(signed(&answer[expected.len()]), ["-1", "+2"]);
 }
 
+/// No attribute names the file here, as in a commit from before LFS was set up or after it left.
+#[test]
+fn a_pointer_is_known_by_its_form_and_its_text_is_never_sent() {
+    let (one, two) = ("a1".repeat(32), "b2".repeat(32));
+    let pointer = |host: &str, more: &str, hash: &str| {
+        format!("version https://{host}/spec/v1\n{more}oid sha256:{hash}\nsize 12345\n")
+    };
+    let of_now = pointer("git-lfs.github.com", "", &one);
+    let older = pointer("hawser.github.com", "", &one);
+    let extended = pointer("git-lfs.github.com", "ext-0-foo sha256:ab\n", &one);
+    let short = pointer("git-lfs.github.com", "", "a1b2");
+    let text = "version https://example.com/spec/v1\nand what it says\n".to_string();
+    let files = [
+        ("now.bin", &of_now, true),
+        ("older.bin", &older, true),
+        ("extended.bin", &extended, true),
+        ("short.txt", &short, false),
+        ("text.txt", &text, false),
+        ("word.txt", &"version 2 of the plan\n".to_string(), false),
+    ];
+    let planted = Planted::new("lines-pointer", &[("a.txt", "1\n")]);
+    let paths = files.map(|(path, _, _)| path);
+    let check = |answer: &Value, at: &str| {
+        for (index, (path, _, is_pointer)) in files.into_iter().enumerate() {
+            let why = &answer[index]["content"]["why"];
+            assert_eq!(why == "lfs", is_pointer, "{path} {at}: {why}");
+            assert_eq!(why.is_null(), !is_pointer, "{path} {at}: {why}");
+        }
+        for hash in [&one, &two] {
+            assert!(!answer.to_string().contains(hash.as_str()), "{at}");
+        }
+    };
+    for (path, before, _) in files {
+        planted.write(path, before);
+    }
+    check(&planted.lines(None, &paths, &paths), "new");
+    let added = planted.commit_all("added");
+    check(&planted.lines(Some(&added), &paths, &paths), "added");
+    for (path, before, _) in files {
+        planted.write(
+            path,
+            before.replace(&one, &two).replace("12345", "67") + "more\n",
+        );
+    }
+    check(&planted.lines(None, &paths, &paths), "changed");
+    planted.write("now.bin", "the file itself\n");
+    let answer = planted.lines(None, &["now.bin"], &[]);
+    assert_eq!(answer[0]["content"]["why"], "lfs", "one side is a pointer");
+}
+
 #[test]
 fn a_conflict_shows_the_file_with_its_marks() {
     let planted = Planted::unborn("lines-conflict");

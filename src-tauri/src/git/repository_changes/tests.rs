@@ -3,7 +3,7 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::git::repository_files::planted::{Planted, numbered};
+use crate::git::repository_files::test_support::{Planted, numbered};
 
 mod lines;
 #[cfg(target_os = "macos")]
