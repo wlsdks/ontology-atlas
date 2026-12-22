@@ -161,6 +161,13 @@ describe("describeSnapshotSubject", () => {
     });
   });
 
+  it("adds the files that are no concept to what was added", () => {
+    expect(describeSnapshotSubject("ontology snapshot: +2 concepts, +1 file (project, a, .mcp.json)")).toMatchObject({
+      matched: true,
+      added: 3,
+    });
+  });
+
   it("a snapshot with no changes is also our format", () => {
     expect(describeSnapshotSubject("ontology snapshot: no concept changes")).toMatchObject({
       matched: true,

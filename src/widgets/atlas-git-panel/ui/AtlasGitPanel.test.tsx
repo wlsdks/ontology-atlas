@@ -1648,6 +1648,42 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(snapshotInvokeCalls()).toHaveLength(0);
   });
 
+  it.each([
+    ["gone from the disk", null, "마지막 커밋 내용으로 돌아와요", "되찾을 수 없어요"],
+    // `git rm --cached` drops the document from the index and leaves the edited file.
+    ["still on the disk", 1_790_000_000_002, "되찾을 수 없어요", "4줄 삭제"],
+  ])("says what a discard loses for a deleted document %s", async (_, readAt, said, unsaid) => {
+    installDesktopGit({
+      diff: {
+        ...DIFF_WITH_CHANGES,
+        files: [{ ...DIFF_WITH_CHANGES.files[1]!, status: "deleted", readAt }],
+        diff: "diff --git a/docs/elements/bar.md b/docs/elements/bar.md\n-a\n-b\n-c\n-d\n",
+      } as never,
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-discard"));
+    const step = await screen.findByTestId("atlas-git-discard-step");
+    expect(step).toHaveTextContent(said);
+    expect(step).not.toHaveTextContent(unsaid);
+  });
+
+  it("counts no lines on a restore over edits to a document only the index dropped", async () => {
+    installDesktopGit({
+      diff: {
+        ...DIFF_WITH_CHANGES,
+        files: [{ ...DIFF_WITH_CHANGES.files[0]!, status: "deleted" }],
+        diff: "diff --git a/docs/capabilities/foo.md b/docs/capabilities/foo.md\n-a\n-b\n-c\n-d\n",
+      } as never,
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-lens-files"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    const step = await screen.findByTestId("atlas-git-restore-step");
+    expect(step).toHaveTextContent("커밋하지 않은 변경이 있는데, 그것도 같이 사라져요");
+    expect(step).not.toHaveTextContent("4줄 삭제");
+  });
+
   it("puts the discard control in the document header at readable size and touch floor", async () => {
     installDesktopGit();
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
@@ -1685,7 +1721,12 @@ describe("AtlasGitPanel single-document revert", () => {
     fireEvent.click(await screen.findByTestId("atlas-git-restore"));
     const step = await screen.findByTestId("atlas-git-restore-step");
     expect(step).toHaveTextContent("docs/capabilities/foo.md");
-    expect(step).toHaveTextContent("커밋하지 않은 변경으로 남아요");
+    expect(step).toHaveTextContent("커밋하지는 않아요");
+    // The document is uncommitted and the diff carries no lines for it, as past the diff ceiling:
+    // the loss is still said, and Discard cannot bring it back.
+    expect(step).toHaveTextContent("커밋하지 않은 변경이 있는데, 그것도 같이 사라져요");
+    expect(step).toHaveTextContent("버리기를 눌러도 돌아오지 않아요");
+    expect(step).not.toHaveTextContent("마음이 바뀌면 버리기로");
     expect(restoreCalls()).toHaveLength(0);
 
     fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
@@ -1824,6 +1865,8 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(await screen.findByTestId("atlas-git-restore-step")).toHaveTextContent(
       "docs/capabilities/orders.md",
     );
+    // Nothing uncommitted here goes with it, so Discard does undo the restore.
+    expect(screen.getByTestId("atlas-git-restore-step")).toHaveTextContent("마음이 바뀌면 버리기로");
     fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
     await waitFor(() => expect(restoreCalls()).toHaveLength(1));
     expect(restoreCalls()[0][1]).toMatchObject({

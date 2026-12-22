@@ -33,6 +33,7 @@ export {
 export { AGENT_CLIENTS, filesForClient, type AgentClientId } from './lib/agent-clients';
 export {
   buildCodexConfigTomlTemplate,
+  buildClaudeMcpAddCommand,
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
   shellQuote,

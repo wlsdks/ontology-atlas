@@ -104,7 +104,7 @@ describe('opening a folder: a person who picked a project expects the map inside
     // ⚠️ Registration matters as much as opening: whatever lands here is what reopens next session
     // and what later writes are relative to.
     const registered = mocks.putRecords.at(-1);
-    expect(registered?.name).toBe('/Users/dana/my-product/atlas');
+    expect(registered?.name, 'every project\'s map folder is called atlas, so it is kept under the project\'s name').toBe('my-product');
 
     await waitFor(() =>
       expect(

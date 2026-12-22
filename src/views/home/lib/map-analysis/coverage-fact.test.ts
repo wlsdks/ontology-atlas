@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverageFitsBesideKeys, coverageMeterSteps } from "./coverage-fact";
+import { bottomRowRoom, coverageMeterSteps } from "./coverage-fact";
 
 describe("coverageMeterSteps", () => {
   it("fills the share of ten steps", () => {
@@ -20,20 +20,24 @@ describe("coverageMeterSteps", () => {
   });
 });
 
-describe("coverageFitsBesideKeys", () => {
-  const widths = { rowPx: 928, rowGapPx: 12, cameraPx: 360, legendChromePx: 26, keysPx: 120, coveragePx: 260 };
+describe("bottomRowRoom", () => {
+  const widths = { rowPx: 1060, rowGapPx: 12, cameraPx: 240, scopePx: 120, legendChromePx: 26, keysPx: 400, coveragePx: 260 };
+  const camera = widths.rowGapPx + widths.cameraPx;
+  const keys = widths.legendChromePx + widths.keysPx;
 
-  it("fits when the keys, the fact and the camera group share the row", () => {
-    expect(coverageFitsBesideKeys(widths)).toBe(true);
+  it("keeps the scope line and the coverage fact while the row holds both", () => {
+    const exact = keys + camera + widths.scopePx + widths.coveragePx;
+    expect(bottomRowRoom({ ...widths, rowPx: exact })).toEqual({ scope: true, coverage: true });
+    expect(bottomRowRoom({ ...widths, rowPx: exact - 1 })).toEqual({ scope: true, coverage: false });
   });
 
-  it("steps out whole when the row is one pixel short", () => {
-    const exact = widths.legendChromePx + widths.keysPx + widths.coveragePx + widths.rowGapPx + widths.cameraPx;
-    expect(coverageFitsBesideKeys({ ...widths, rowPx: exact })).toBe(true);
-    expect(coverageFitsBesideKeys({ ...widths, rowPx: exact - 1 })).toBe(false);
+  it("drops the scope line before the keys would leave their one line", () => {
+    const exact = keys + camera + widths.scopePx;
+    expect(bottomRowRoom({ ...widths, rowPx: exact }).scope).toBe(true);
+    expect(bottomRowRoom({ ...widths, rowPx: exact - 1 })).toEqual({ scope: false, coverage: false });
   });
 
   it("counts no gap for a camera group that is not drawn", () => {
-    expect(coverageFitsBesideKeys({ ...widths, rowPx: 406, cameraPx: 0 })).toBe(true);
+    expect(bottomRowRoom({ ...widths, rowPx: keys + widths.coveragePx, cameraPx: 0, scopePx: 0 }).coverage).toBe(true);
   });
 });

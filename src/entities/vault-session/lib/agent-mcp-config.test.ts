@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildClaudeMcpAddCommand,
   buildCodexConfigToml,
   buildCodexConfigTomlTemplate,
   buildCodexMcpAddCommandTemplate,
@@ -136,5 +137,26 @@ describe("buildCodexMcpAddCommandTemplate", () => {
     expect(command).toContain(
       "OATLAS_VAULT='<absolute path to your team'\\''s vault folder>'",
     );
+  });
+});
+
+describe("commands for a map inside the project it maps", () => {
+  const launch = { kind: "app-bundled" as const, command: "/Applications/Atlas App/mcp", args: ["--stdio"] };
+
+  it("registers with Claude Code from the project, where the agent is started", () => {
+    expect(buildClaudeMcpAddCommand("/r/my shop/atlas", "/r/my shop", launch)).toBe(
+      "cd '/r/my shop' && { claude mcp remove ontology-atlas -s local 2>/dev/null; claude mcp add ontology-atlas -e OATLAS_VAULT='/r/my shop/atlas' -e OATLAS_REPO_ROOT='/r/my shop' -- '/Applications/Atlas App/mcp' '--stdio'; }",
+    );
+  });
+
+  it("keeps a folder name that tries to end its quote inside the one word it is", () => {
+    const command = buildClaudeMcpAddCommand("/r/'; touch x; '/atlas", "/r/'; touch x; '", launch);
+    expect(command.startsWith("cd '/r/'\\''; touch x; '\\''' && {")).toBe(true);
+    expect(command).toContain("OATLAS_VAULT='/r/'\\''; touch x; '\\''/atlas'");
+  });
+
+  it("gives Codex the project beside the map, and leaves it out for a folder that is its own project", () => {
+    expect(buildCodexMcpAddCommandTemplate("shop", "/r/shop/atlas", launch, "/r/shop")).toContain("--env OATLAS_REPO_ROOT='/r/shop'");
+    expect(buildCodexMcpAddCommandTemplate("shop", "/r/shop", launch)).not.toContain("OATLAS_REPO_ROOT");
   });
 });

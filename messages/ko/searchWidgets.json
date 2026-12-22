@@ -74,7 +74,9 @@
       "emptyFiltered": "이 필터로는 남는 개념이 없어요. ‘{value}’ 필터를 빼면 {count}개가 보여요.",
       "removeValue": "‘{value}’ 빼기",
       "shortcutFilters": "Tab 필터"
-    }
+    },
+    "emptyDocumentsOnly": "이 폴더에 문서 {count}개가 있지만, 아직 검색할 개념은 없어요.",
+    "openDocuments": "문서 열기"
   },
   "projectSearch": {
     "matchFieldName": "이름",

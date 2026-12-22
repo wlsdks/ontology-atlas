@@ -137,7 +137,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(store.putLocalFsHandle).toHaveBeenCalledWith(
       expect.objectContaining({
         desktopRootPath: '/Users/dana/work/project/atlas',
-        name: 'atlas',
+        name: 'project',
       }),
     );
     expect(hook.result.current.openedInsidePickedFolder).toBe('/Users/dana/work/project');

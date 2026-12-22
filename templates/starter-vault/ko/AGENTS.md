@@ -35,7 +35,7 @@
 - `components` — 프로젝트 뿌리에서 못 닿는 노드는 어느 프로젝트에도 속하지
   않습니다. 새 도메인은 저절로 안 붙으니
   `add_relations({ relations: [{ from: '<project>', to: 'domains/<새>', type: 'domains' }] })` 를 부르세요.
-- `relation_recommendations` — `domain: X` 를 가진 역량은 `X` 쪽에서도 되받아
+- `relation_recommendations` — `domain: X` 를 가진 기능은 `X` 쪽에서도 되받아
   걸어야 합니다.
   `add_relations({ relations: [{ from: 'domains/X', to: 'capabilities/<새>', type: 'capabilities' }] })`.
 

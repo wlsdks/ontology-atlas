@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
+import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
+
 import { NodeExplanationEdit, type NodeExplanationEditLabels } from "./node-explanation-edit";
 
 const labels: NodeExplanationEditLabels = {
@@ -95,6 +97,19 @@ describe("NodeExplanationEdit", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
   });
 
+  it("keeps changed text on Escape until the person answers", () => {
+    render(<NodeExplanationEdit value="old" onSave={vi.fn()} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    fireEvent.change(screen.getByTestId("node-explanation-input"), { target: { value: "unsaved" } });
+    fireEvent.keyDown(screen.getByTestId("node-explanation-input"), { key: "Escape" });
+    expect(screen.getByTestId("node-explanation-input")).toHaveValue("unsaved");
+    act(() => answerAskedClose(false));
+    expect(screen.getByTestId("node-explanation-input")).toHaveValue("unsaved");
+    fireEvent.keyDown(screen.getByTestId("node-explanation-input"), { key: "Escape" });
+    act(() => answerAskedClose(true));
+    expect(screen.getByTestId("node-explanation-read")).toHaveTextContent("old");
+  });
+
   it("consumes editor Escape and returns focus without closing its containing detail", () => {
     const close = vi.fn();
     const save = vi.fn();
@@ -103,6 +118,7 @@ describe("NodeExplanationEdit", () => {
     fireEvent.change(screen.getByTestId("node-explanation-input"), {target:{value:"unsaved"}});
     fireEvent.keyDown(screen.getByTestId("node-explanation-input"), {key:"Escape",isComposing:true});
     expect(screen.getByTestId("node-explanation-input")).toHaveValue("unsaved");
+    fireEvent.change(screen.getByTestId("node-explanation-input"), {target:{value:"old"}});
     fireEvent.keyDown(screen.getByTestId("node-explanation-input"), {key:"Escape"});
     expect(close).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();

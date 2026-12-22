@@ -391,7 +391,8 @@
     "views": "文書の表示",
     "conceptDocuments": "概念の文書",
     "conceptSets": "概念セット",
-    "backToMap": "マップに戻る"
+    "backToMap": "マップに戻る",
+    "allDocuments": "すべての文書"
   },
   "tree": {
     "kindFolder": "{kind} {folder}"

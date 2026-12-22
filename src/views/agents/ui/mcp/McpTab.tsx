@@ -31,6 +31,7 @@ export function McpTab({
   onCopyFix,
   onCopyConfig,
   configTextOf,
+  startFolder,
 }: {
   /** One row per MCP config target, in `AGENT_CLIENTS` order. */
   rows: readonly AgentRow[];
@@ -45,11 +46,14 @@ export function McpTab({
   onCopyConfig: (client: AgentClientId) => void;
   /** The entry Connect writes or a copy hands over; null until the app's server is found. */
   configTextOf: (client: AgentClientId) => string | null;
+  /** The folder an agent is started in to reach this one. */
+  startFolder: string;
 }) {
   const t = useTranslations('agents');
   const [selectedId, setSelectedId] = useState<string | null>(initialClient);
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0] ?? null;
-  const connected = rows.filter((row) => row.mcp.state === 'open').length;
+  // An agent connected by a command keeps it in its own settings, so no count here could be true.
+  const connected = rows.some((row) => row.mcp.reason === 'byCommand') ? null : rows.filter((row) => row.mcp.state === 'open').length;
   return (
     <div className="grid min-w-0 content-start gap-8">
       <div className="grid min-w-0 gap-4">
@@ -62,9 +66,11 @@ export function McpTab({
       <section aria-labelledby="agents-mcp-clients-heading" className="grid min-w-0 gap-3">
         <h2 id="agents-mcp-clients-heading" className={SECTION_HEADING}>
           {t('mcp.clientsTitle')}
-          <span className="text-label leading-label font-normal tabular-nums text-[color:var(--color-text-quaternary)]">
-            {t('mcp.clientsCount', { count: connected, total: rows.length })}
-          </span>
+          {connected === null ? null : (
+            <span className="text-label leading-label font-normal tabular-nums text-[color:var(--color-text-quaternary)]">
+              {t('mcp.clientsCount', { count: connected, total: rows.length })}
+            </span>
+          )}
         </h2>
         <div
           data-testid="agents-mcp"
@@ -92,6 +98,7 @@ export function McpTab({
               onCopyFix={() => selected.client && onCopyFix(selected.client.id)}
               onCopyConfig={() => selected.client && onCopyConfig(selected.client.id)}
               configText={configTextOf(selected.client.id)}
+              startFolder={startFolder}
             />
           ) : null}
         </div>

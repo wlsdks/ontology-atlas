@@ -129,7 +129,6 @@ function ChosenAutomation({ automation }: { automation: ListedAutomation }) {
           <p data-testid="organization-automation-sentence" className="max-w-[var(--measure-stage-column)] break-words text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
             {automationSentence(t as ChainWords, locale, answer.automation, answer.sentence)}
           </p>
-          <p data-testid="organization-automations-not-run" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('notRunYet')}</p>
         </>
       ) : answer.state === 'refused' ? (
         <div data-testid="organization-automation-refusals" className="flex min-w-0 flex-col gap-2">

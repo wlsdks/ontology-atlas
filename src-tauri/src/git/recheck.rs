@@ -137,7 +137,9 @@ fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Option<String> 
     operation_in_progress(repo_root).map(|operation| format!("{operation} in progress"))
 }
 
-fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
+/// Every operation Git can be stopped in, where `repo::operation_in_progress` names the two the
+/// Git screen words.
+pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
     let out = run_git(repo_root, &["rev-parse", "--absolute-git-dir"]).ok()?;
     if !out.success {
         return None;

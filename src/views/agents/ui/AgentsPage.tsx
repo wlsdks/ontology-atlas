@@ -220,6 +220,7 @@ function McpScreen({
       onConnect={(client) => void folder.connect(client)}
       onCopyFix={(client) => void folder.copyFix(client)}
       onCopyConfig={(client) => void folder.copyConfig(client)}
+      startFolder={folder.startFolder}
       configTextOf={(client) => (folder.server.launch ? folder.configTextOf(client) : null)}
     />
   );

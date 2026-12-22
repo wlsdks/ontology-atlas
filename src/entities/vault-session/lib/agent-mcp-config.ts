@@ -96,16 +96,45 @@ export function buildCodexMcpAddCommandTemplate(
   vaultName: string,
   vaultPath?: string | null,
   launch?: McpServerLaunch | null,
+  projectRoot?: string | null,
 ): string {
-  const resolvedVaultPath = vaultPath ?? `<absolute path to your ${vaultName} folder>`;
+  return addCommandOf(
+    ['codex', 'mcp', 'add', 'ontology-atlas'],
+    '--env',
+    { OATLAS_VAULT: vaultPath ?? `<absolute path to your ${vaultName} folder>`, OATLAS_REPO_ROOT: projectRoot },
+    launch,
+  );
+}
+
+/**
+ * Registers the folder with Claude Code for the project it maps. Claude Code keeps the entry in its
+ * own settings under the Git repository of the folder it runs in, so the command goes to the project
+ * first, and refuses a name it already holds there, so the entry before it is removed.
+ */
+export function buildClaudeMcpAddCommand(
+  vaultPath: string,
+  projectRoot: string,
+  launch?: McpServerLaunch | null,
+): string {
+  const add = addCommandOf(
+    ['claude', 'mcp', 'add', 'ontology-atlas'],
+    '-e',
+    { OATLAS_VAULT: vaultPath, OATLAS_REPO_ROOT: projectRoot },
+    launch,
+  );
+  return `cd ${shellQuote(projectRoot)} && { claude mcp remove ontology-atlas -s local 2>/dev/null; ${add}; }`;
+}
+
+function addCommandOf(
+  head: readonly string[],
+  envFlag: string,
+  env: Readonly<Record<string, string | null | undefined>>,
+  launch?: McpServerLaunch | null,
+): string {
   const resolved = resolveLaunch(launch);
   return [
-    'codex',
-    'mcp',
-    'add',
-    'ontology-atlas',
-    '--env',
-    `OATLAS_VAULT=${shellQuote(resolvedVaultPath)}`,
+    ...head,
+    ...Object.entries(env).flatMap(([name, value]) => (value ? [envFlag, `${name}=${shellQuote(value)}`] : [])),
     '--',
     shellQuote(resolved.command),
     ...resolved.args.map(shellQuote),

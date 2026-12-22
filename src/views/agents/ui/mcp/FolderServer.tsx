@@ -30,7 +30,8 @@ export function FolderServerBand({
   server,
 }: {
   handle: FileSystemDirectoryHandle | null;
-  connectedCount: number;
+  /** Null when no count can be read back, and only the time of the read is shown. */
+  connectedCount: number | null;
   lastReadAt: number | null;
   server: ServerFacts;
 }) {
@@ -75,7 +76,7 @@ export function FolderServerBand({
               <Fact label={t('server')}>{server.state === 'ready' ? t('serverReady') : t('serverMissing')}</Fact>
             )}
             {lastReadAt ? (
-              <Fact label={t('checked')}>{t('checkedValue', { when: format.relativeTime(lastReadAt, now), count: connectedCount })}</Fact>
+              <Fact label={t('checked')}>{connectedCount === null ? format.relativeTime(lastReadAt, now) : t('checkedValue', { when: format.relativeTime(lastReadAt, now), count: connectedCount })}</Fact>
             ) : null}
           </dl>
         ) : (
@@ -90,7 +91,8 @@ export function FolderServerBand({
       <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2 xl:col-start-3 xl:justify-end">
         {handle ? (
           <>
-            <AgentSetupSection openerLabel={t('checkAgain')} />
+            {/* It reads the connection files, which an agent connected by a command never opens. */}
+            {connectedCount === null ? null : <AgentSetupSection openerLabel={t('checkAgain')} />}
             <Chip
               size="md"
               tone="secondary"

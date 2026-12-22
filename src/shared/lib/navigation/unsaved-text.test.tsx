@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { dropUnsavedText, hasUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
+import { answerAskedClose, askedClose, closeKeepingUnsavedText, dropUnsavedText, hasUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
@@ -42,5 +42,28 @@ describe('unsaved text on screen', () => {
     expect(hasUnsavedText()).toBe(true);
     act(() => dropUnsavedText());
     expect(moveDropsUnsavedText(at('/en/a/'), at('/en/b/'))).toBe(false);
+  });
+});
+
+describe('closing a surface that is no move of the router', () => {
+  it('closes at once with nothing unsaved', () => {
+    const close = vi.fn();
+    act(() => closeKeepingUnsavedText(close));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(askedClose()).toBeNull();
+  });
+
+  it('waits for the answer while text is unsaved: staying keeps both, leaving drops the text and closes', () => {
+    const close = vi.fn();
+    render(<Form unsaved />);
+    act(() => closeKeepingUnsavedText(close));
+    expect(askedClose()).not.toBeNull();
+    act(() => answerAskedClose(false));
+    expect(close).not.toHaveBeenCalled();
+    expect(hasUnsavedText()).toBe(true);
+    act(() => closeKeepingUnsavedText(close));
+    act(() => answerAskedClose(true));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedText()).toBe(false);
   });
 });

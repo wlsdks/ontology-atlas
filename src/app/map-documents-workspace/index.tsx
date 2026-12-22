@@ -6,6 +6,7 @@ import { parseTopologyReturnMarker, topologyReturnAddress } from '@/entities/kno
 import { useLocalVaultState } from '@/entities/vault-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
+import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { PageHeaderBar, controlClass } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -45,7 +46,7 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
             <SegmentedControl<DocumentsView> value={view} onChange={selectView}
               ariaLabel={t('views')} size="lg" testId="map-documents-views"
               options={[
-                { value: 'documents', label: t('conceptDocuments'), testId: 'map-documents-concepts' },
+                { value: 'documents', label: plainDocumentCount(vault.manifest) > 0 ? t('allDocuments') : t('conceptDocuments'), testId: 'map-documents-concepts' },
                 { value: 'sets', label: t('conceptSets'), testId: 'map-documents-sets' },
               ]} />
           )}

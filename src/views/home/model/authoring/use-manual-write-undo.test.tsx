@@ -51,6 +51,52 @@ describe("undo of a manual write from the keyboard", () => {
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
   });
 
+  it("puts both files of one write back, the last one first", async () => {
+    const { files, vault, hook } = setup();
+    files.set("project", "before");
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/b",
+        write: async () => {
+          await vault.createDoc("domains/b", "made");
+          await vault.saveDoc("project", "linked");
+        },
+        written: "made",
+        alsoSlug: "project",
+        message: "created",
+      }),
+    );
+    await act(async () => {
+      hook.result.current.undoLastManualWrite();
+    });
+    expect(files.get("project")).toBe("before");
+    expect(files.has("domains/b")).toBe(false);
+  });
+
+  it("says a change was only partly undone, and leaves the file it could not put back for the next Undo", async () => {
+    const { files, vault, toast, hook } = setup();
+    files.set("project", "before");
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/b",
+        write: async () => {
+          await vault.createDoc("domains/b", "made");
+          await vault.saveDoc("project", "linked");
+        },
+        written: "made",
+        alsoSlug: "project",
+        message: "created",
+      }),
+    );
+    vault.deleteDoc.mockRejectedValueOnce(new Error("busy"));
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect(files.get("project")).toBe("before");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoPartly", "error");
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect(files.has("domains/b")).toBe(false);
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+  });
+
   it("writes nothing once another folder is open", async () => {
     const { files, vault, toast, hook, edit } = setup();
     await edit();

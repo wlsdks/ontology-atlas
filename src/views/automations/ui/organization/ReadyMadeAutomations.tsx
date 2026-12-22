@@ -67,7 +67,7 @@ export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
           <h3 id={`ready-made-${fits.name}`} className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{fits.answer.automation.title}</h3>
           <AutomationChainDrawing automation={fits.answer.automation} layout={fits.answer.layout} size="large" label={t('chainLabel', { title: fits.answer.automation.title })} />
           <ReadyMadeSentence automation={fits} className="max-w-[var(--measure-stage-column)] text-body-lg leading-body-lg text-[color:var(--color-text-primary)]" />
-          <AddAction {...addProps(fits)} saysNotRun />
+          <AddAction {...addProps(fits)} />
         </section>
       ) : null}
       {others.length > 0 ? (
@@ -96,11 +96,9 @@ function ReadyMadeSentence({ automation, className }: { automation: Judged; clas
   return <p data-testid="ready-made-sentence" className={`break-words ${className}`}>{automationSentence(t as ChainWords, locale, automation.answer.automation, automation.answer.sentence)}</p>;
 }
 
-/** The add button, with why the add failed beside it, or on the first starting point the fact that Atlas does not run it yet. */
-function AddAction({ automation, busy, disabled, failure, saysNotRun = false, onAdd }: {
+/** The add button, with why the add failed beside it. */
+function AddAction({ automation, busy, disabled, failure, onAdd }: {
   automation: Judged;
-  /** The first starting point says that Atlas does not run automations yet, once for the screen. */
-  saysNotRun?: boolean;
   busy: boolean;
   disabled: boolean;
   failure: AddFailure | null;
@@ -117,8 +115,6 @@ function AddAction({ automation, busy, disabled, failure, saysNotRun = false, on
         <p role="alert" data-testid="ready-made-add-failed" className="min-w-0 text-label leading-label text-[color:var(--color-status-warning)]">
           {failure.already ? t('alreadyThere', { path: automation.path }) : t('addFailed')}
         </p>
-      ) : saysNotRun ? (
-        <p data-testid="organization-automations-not-run" className="min-w-0 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('notRunYet')}</p>
       ) : null}
     </div>
   );

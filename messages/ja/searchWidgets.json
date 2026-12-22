@@ -74,7 +74,9 @@
       "emptyFiltered": "この絞り込みでは何も残りません。「{value}」を外すと{count}件表示されます。",
       "removeValue": "「{value}」を外す",
       "shortcutFilters": "Tab絞り込み"
-    }
+    },
+    "emptyDocumentsOnly": "このフォルダには文書が{count}件ありますが、検索できる概念はまだありません。",
+    "openDocuments": "文書を開く"
   },
   "projectSearch": {
     "matchFieldName": "名前",

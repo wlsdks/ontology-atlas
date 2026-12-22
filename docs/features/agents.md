@@ -27,7 +27,8 @@ The page's tabs are Chat agents, MCP and Models, in the order of
 `?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects Chat
 agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
 whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
-Connect there lets a coding agent read the map before it works; otherwise, with no folder, and
+Connect there lets a coding agent read the map before it works; otherwise, with no folder, for a map
+connected by a command (below), and
 before the folder's config files are read, Chat agents. Doors that ask for a chat agent (the map
 dock, a chat that failed to launch, Review's Unverified check) name `?tab=agents`
 (`AGENTS_CHAT_ADDRESS` in `src/shared/config/destinations.ts`).
@@ -89,7 +90,12 @@ the entry **and** the agent is detected on this computer; a file written for an 
 absent reads "written" with a restart note. Atlas neither writes nor reads back Cursor's
 `.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
 config (the folder's entry with its absolute path, to paste into that file) and never turn
-connected; a note under the list says an unlisted MCP agent takes the same entry. Copy config and
+connected. A map inside the project it maps (`<project>/atlas`) is different: its agents start in the
+project and never read a file one folder below, so Claude Code and Codex show a command to copy
+instead (`claude mcp add`, stored for the repository in place of the entry before it; `codex mcp add`,
+stored for every project). Atlas does not run it and cannot read the result back, so nothing there
+reads connected or counted, and the file check is not offered. On Windows such a folder keeps the
+files, because the command is written for a POSIX shell. A note under the list says an unlisted MCP agent takes the same entry. Copy config and
 Copy the corrected config hand over the entry the preview shows, never a placeholder launch. The
 connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
