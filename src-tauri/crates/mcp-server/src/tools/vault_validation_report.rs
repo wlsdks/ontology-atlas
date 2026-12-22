@@ -216,7 +216,7 @@ fn checks_of(
     Ok(context
         .kept_checks()
         .checks(documents, asked, |asked: &ChecksAsked| {
-            let probed = disk.map(|disk| ProbedSource::new(disk));
+            let probing = disk.map(|disk| ProbedSource::new(disk));
             let measured_against = asked
                 .survey
                 .as_deref()
@@ -224,12 +224,12 @@ fn checks_of(
                 .map(|(survey, reads)| MeasuredAgainst { survey, reads });
             let checks = make_checks(
                 documents,
-                probed.as_ref().map(|probed| probed as &dyn SourceFiles),
+                probing.as_ref().map(|probing| probing as &dyn SourceFiles),
                 measured_against,
                 place,
                 asked.raw_sources.clone(),
             );
-            let probes = probed.map_or_else(SourceProbes::none, ProbedSource::into_probes);
+            let probes = probing.map_or_else(SourceProbes::none, ProbedSource::into_probes);
             (checks, probes)
         }))
 }

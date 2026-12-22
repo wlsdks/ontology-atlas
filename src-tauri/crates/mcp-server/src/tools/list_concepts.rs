@@ -30,8 +30,8 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::{ReceivedValue, ToolError};
 
-const DEFAULT_LIMIT: f64 = 100.0;
-const MAXIMUM_LIMIT: f64 = 500.0;
+const DEFAULT_LIMIT: usize = 100;
+const MAXIMUM_LIMIT: usize = 500;
 
 #[derive(Serialize)]
 struct VaultWarnings {
@@ -119,15 +119,6 @@ fn filter_refusal(error: FilterError) -> ToolError {
 }
 
 #[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start the vault bounds"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
-
-#[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
@@ -142,10 +133,9 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     let summary = optional_boolean(arguments, "summary")?;
     let mentions = optional_non_blank_text(arguments, "mentions")?;
     let filter_text = optional_non_blank_text(arguments, "filter")?;
-    let offset = optional_non_negative_integer(arguments, "offset", None)?.unwrap_or(0.0);
+    let offset = optional_non_negative_integer(arguments, "offset", None)?.unwrap_or(0);
     let limit = optional_positive_integer(arguments, "limit", Some(MAXIMUM_LIMIT))?
         .unwrap_or(DEFAULT_LIMIT);
-    let (offset, limit) = (count(offset), count(limit));
     let filter = filter_text
         .as_deref()
         .map(QueryFilter::parse)

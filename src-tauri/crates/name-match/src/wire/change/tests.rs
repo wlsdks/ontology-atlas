@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use answer_format::number::of_count;
+
 use super::super::{Ask, GraphSnapshot, NameList, NodeKind, answer, decode_snapshot};
 use super::*;
 use crate::{SearchFilter, SearchProject};
@@ -207,7 +209,8 @@ fn add_concept(graph: &mut GraphSnapshot, at: usize, serial: usize, dice: &mut D
         .insert(at, NodeKind::ALL[dice.below(NodeKind::ALL.len())]);
     graph.node_names.insert(at, vec![name(dice), name(dice)]);
     graph.node_summaries.insert(at, name(dice));
-    let members = (0..graph.project_ids.len() as u32).filter(|_| dice.below(3) == 0);
+    let members =
+        (0..u32::try_from(graph.project_ids.len()).unwrap()).filter(|_| dice.below(3) == 0);
     graph.node_projects.insert(at, members.collect());
 }
 
@@ -236,7 +239,7 @@ fn made_project(serial: usize, dice: &mut Dice) -> SearchProject {
         tags: vec![name(dice)],
         stack: Vec::new(),
         category: None,
-        updated_at_ms: (dice.below(3) > 0).then(|| dice.below(5) as f64),
+        updated_at_ms: (dice.below(3) > 0).then(|| of_count(dice.below(5))),
         is_hub: dice.below(2) == 0,
     }
 }

@@ -13,6 +13,7 @@ pub mod walk;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 use vault_index::{Searcher, canonical_vault_root, index_dir};
 
 /// Every test in this binary shares one index root; each vault gets its own folder under it. The
@@ -180,7 +181,14 @@ impl Lcg {
         self.0 >> 33
     }
     pub fn pick<'a>(&mut self, list: &[&'a str]) -> &'a str {
-        list[(self.next() as usize) % list.len()]
+        list[self.below(list.len())]
+    }
+    pub fn below(&mut self, count: usize) -> usize {
+        usize::try_from(self.next()).unwrap() % count
+    }
+    /// From nothing up to `whole`, in thousandths.
+    pub fn part_of(&mut self, whole: Duration) -> Duration {
+        whole * u32::try_from(self.next() % 1000).unwrap() / 1000
     }
 }
 

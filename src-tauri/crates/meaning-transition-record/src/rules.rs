@@ -8,6 +8,7 @@
 //! its digest, as it did. Each check below keeps the TypeScript check's order and message.
 
 use answer_format::iso_time::{parse_iso, to_iso_string};
+use answer_format::number;
 use answer_format::whitespace::trim;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -23,8 +24,6 @@ const LIMIT: usize = 1_000_000;
 const ARTIFACT_REF_PREFIX: &str = ".ontology-atlas/meaning-transitions/artifacts/";
 const QUESTIONS_HEADING: &str = "\n---\n## Remaining questions\n\n";
 const NO_QUESTIONS: &str = "None recorded.";
-/// `Number.MAX_SAFE_INTEGER`.
-const SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 /// Why a record was not prepared, checked or read. Shown as `<code>: <detail>`; each detail is the
 /// sentence the TypeScript module threw.
@@ -220,8 +219,7 @@ fn exact_time(value: Option<&Json>) -> bool {
 }
 
 fn safe_integer(value: Option<&Json>) -> bool {
-    matches!(value, Some(Json::Number(number))
-        if number.is_finite() && number.fract() == 0.0 && number.abs() <= SAFE_INTEGER)
+    matches!(value, Some(Json::Number(whole)) if number::safe_integer(*whole).is_some())
 }
 
 fn request_id(value: Option<&Json>) -> bool {

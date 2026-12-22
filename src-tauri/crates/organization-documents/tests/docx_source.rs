@@ -16,21 +16,34 @@ use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{overview, read_folder};
 
+/// A length as a ZIP header holds it.
+fn four_bytes(length: usize) -> [u8; 4] {
+    u32::try_from(length)
+        .expect("a small archive")
+        .to_le_bytes()
+}
+
+fn two_bytes(length: usize) -> [u8; 2] {
+    u16::try_from(length)
+        .expect("a small archive")
+        .to_le_bytes()
+}
+
 /// A ZIP of stored entries, built as `raw-source-text`'s own tests build theirs
 /// (`crates/raw-source-text/tests/hostile_sources.rs`); its reader checks no CRC.
 fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut directory = Vec::new();
     for (name, data) in entries {
-        let size = (data.len() as u32).to_le_bytes();
-        let offset = (out.len() as u32).to_le_bytes();
+        let size = four_bytes(data.len());
+        let offset = four_bytes(out.len());
         out.extend(0x0403_4b50_u32.to_le_bytes());
         out.extend([20, 0, 0, 0, 0, 0]);
         out.extend([0; 4]);
         out.extend(0_u32.to_le_bytes());
         out.extend(size);
         out.extend(size);
-        out.extend((name.len() as u16).to_le_bytes());
+        out.extend(two_bytes(name.len()));
         out.extend([0, 0]);
         out.extend(name.as_bytes());
         out.extend(*data);
@@ -40,18 +53,18 @@ fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         directory.extend(0_u32.to_le_bytes());
         directory.extend(size);
         directory.extend(size);
-        directory.extend((name.len() as u16).to_le_bytes());
+        directory.extend(two_bytes(name.len()));
         directory.extend([0; 12]);
         directory.extend(offset);
         directory.extend(name.as_bytes());
     }
-    let start = (out.len() as u32).to_le_bytes();
+    let start = four_bytes(out.len());
     out.extend(&directory);
     out.extend(0x0605_4b50_u32.to_le_bytes());
     out.extend([0; 4]);
-    out.extend((entries.len() as u16).to_le_bytes());
-    out.extend((entries.len() as u16).to_le_bytes());
-    out.extend((directory.len() as u32).to_le_bytes());
+    out.extend(two_bytes(entries.len()));
+    out.extend(two_bytes(entries.len()));
+    out.extend(four_bytes(directory.len()));
     out.extend(start);
     out.extend([0, 0]);
     out

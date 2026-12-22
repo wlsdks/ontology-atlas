@@ -8,6 +8,7 @@
 )]
 
 use answer_format::collation::compare_text;
+use answer_format::number::of_count;
 
 const EXHAUSTIVE_MAX: usize = 9;
 /// A kept order stands until another is at least this much cheaper.
@@ -88,8 +89,7 @@ fn as_work(terms: usize) -> u64 {
 
 fn ring_distance(a: usize, b: usize, slots: usize) -> f64 {
     let along = a.abs_diff(b);
-    // A ring holds at most as many slots as a folder has domains, far under 2^52.
-    along.min(slots - along) as f64
+    of_count(along.min(slots - along))
 }
 
 /// A circular arrangement of every domain. Each move prices only the pairs that touch what moved
@@ -262,7 +262,7 @@ impl<'a> Ring<'a> {
 fn triangle_wave(quarter_slot: usize, domains: usize) -> f64 {
     let half = 2 * domains;
     let from_half = (quarter_slot % (4 * domains)).abs_diff(half);
-    (from_half as f64 - domains as f64) / domains as f64
+    (of_count(from_half) - of_count(domains)) / of_count(domains)
 }
 
 /// Removes the constant vector and `against` from `y` under the degree inner product, then scales
@@ -647,7 +647,7 @@ mod tests {
                 (a + 1..domains).map(move |b| Joined {
                     a,
                     b,
-                    total: 1 + ((a * 31 + b * 17) % 5) as u32,
+                    total: 1 + u32::try_from((a * 31 + b * 17) % 5).unwrap(),
                 })
             })
             .collect()

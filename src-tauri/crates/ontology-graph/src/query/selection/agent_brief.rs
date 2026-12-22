@@ -80,10 +80,10 @@ pub fn project_holdings(
             [] => return Ok(None),
             [only] => *only,
             many => {
-                let names: Vec<&str> = many.iter().map(|&root| graph.node(root).slug()).collect();
+                let slugs: Vec<&str> = many.iter().map(|&root| graph.node(root).slug()).collect();
                 return Err(QueryError::Invalid(format!(
                     "project is required when the vault contains multiple project nodes. Choose one of: {}.",
-                    names.join(", ")
+                    slugs.join(", ")
                 )));
             }
         }

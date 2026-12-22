@@ -8,6 +8,7 @@
 use std::collections::HashSet;
 
 use answer_format::collation::compare_text;
+use answer_format::number;
 use answer_format::whitespace::trim;
 use rayon::prelude::*;
 
@@ -61,7 +62,7 @@ impl EvidenceQuery {
             .iter()
             .filter(|word| title_words.contains(word.as_str()))
             .count();
-        shared as f64 / self.words.len() as f64 * OVERLAP_WEIGHT
+        number::share(shared, self.words.len()) * OVERLAP_WEIGHT
     }
 
     /// The score of a document that matched by `base`.

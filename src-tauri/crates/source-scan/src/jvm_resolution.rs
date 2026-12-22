@@ -167,7 +167,7 @@ pub fn place_jvm_imports(
     let mut resolved: HashMap<String, Vec<PathBuf>> = HashMap::new();
     let mut seen: HashSet<(String, String)> = HashSet::new();
 
-    let mut resolver = TypeResolver {
+    let mut type_resolver = TypeResolver {
         facts,
         declared_in: &declared_in,
         source_roots: &source_roots,
@@ -180,7 +180,7 @@ pub fn place_jvm_imports(
             let key = format!("{}{}", if import.wildcard { "*" } else { "" }, import.spec);
             let targets = resolved
                 .entry(key)
-                .or_insert_with(|| resolver.targets_of(import));
+                .or_insert_with(|| type_resolver.targets_of(import));
             if targets.is_empty() {
                 findings.leads_outside(
                     from,

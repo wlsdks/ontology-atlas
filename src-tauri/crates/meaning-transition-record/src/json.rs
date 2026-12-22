@@ -13,6 +13,7 @@
 use std::fmt;
 
 use answer_format::collation::sort_text_by;
+use answer_format::number::safe_integer;
 use serde::ser::{SerializeMap, SerializeSeq};
 use serde::{Serialize, Serializer};
 
@@ -461,15 +462,10 @@ impl Serialize for Json {
         match self {
             Self::Null => serializer.serialize_unit(),
             Self::Bool(value) => serializer.serialize_bool(*value),
-            Self::Number(number) => {
-                const SAFE: f64 = 9_007_199_254_740_991.0;
-                if number.fract() == 0.0 && number.abs() <= SAFE {
-                    // A whole number within 2^53 is exactly an i64.
-                    serializer.serialize_i64(*number as i64)
-                } else {
-                    serializer.serialize_f64(*number)
-                }
-            }
+            Self::Number(number) => match safe_integer(*number) {
+                Some(whole) => serializer.serialize_i64(whole),
+                None => serializer.serialize_f64(*number),
+            },
             Self::String(text) => serializer.serialize_str(text),
             Self::Array(items) => {
                 let mut sequence = serializer.serialize_seq(Some(items.len()))?;

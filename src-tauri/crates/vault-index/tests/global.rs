@@ -137,7 +137,11 @@ fn a_folder_holding_only_vectors_is_swept_like_one_holding_the_search_file() {
             Ok::<_, std::convert::Infallible>(
                 texts
                     .iter()
-                    .map(|text| (0..8).map(|i| (text.len() + i) as f32).collect())
+                    .map(|text| {
+                        (0..8)
+                            .map(|i| f32::from(u16::try_from(text.len() + i).unwrap()))
+                            .collect()
+                    })
                     .collect(),
             )
         })

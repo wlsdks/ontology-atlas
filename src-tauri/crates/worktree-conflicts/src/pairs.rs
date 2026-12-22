@@ -46,7 +46,7 @@ impl Branch {
     }
 
     pub(crate) fn is_quiet(&self, now_ms: i64) -> bool {
-        self.agent.is_none() && now_ms - self.changes.committed_at_ms >= QUIET_MS
+        self.agent.is_none() && now_ms.saturating_sub(self.changes.committed_at_ms) >= QUIET_MS
     }
 
     pub(crate) fn side(&self, files: &BTreeSet<&Vec<u8>>) -> ConflictSide {

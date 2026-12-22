@@ -19,11 +19,11 @@ use crate::work::each;
 /// Every line of the frontmatter that holds such text, in order; a comment without the space before
 /// it, any other line as written.
 pub fn unread_text(document: &Document) -> Vec<TakenText> {
-    let head = document
+    let front_matter = document
         .raw()
         .get(..document.body_range().start)
         .unwrap_or_default();
-    let lines = Line::all(head);
+    let lines = Line::all(front_matter);
     let between_fences = 1..lines.len().saturating_sub(1);
     // A key written again has its last lines here, which are the ones read.
     let mut written: HashMap<&str, Range<usize>> = HashMap::new();

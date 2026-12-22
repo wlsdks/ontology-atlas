@@ -546,7 +546,7 @@ pub fn symbol_context(
             });
         }
     }
-    let callers: Vec<CallerSite> = caller_rows
+    let caller_sites: Vec<CallerSite> = caller_rows
         .iter()
         .map(|row| CallerSite {
             name: row.caller.name.clone(),
@@ -924,15 +924,21 @@ pub fn symbol_context(
 
     let mut deciding = None;
     let caller_shown = parts.iter().any(|part| part.role == ContextRole::Caller);
-    if !caller_shown && !callers.is_empty() && (!body_decides || callers.len() > MAX_CALLERS) {
-        let named: Vec<String> = callers
+    if !caller_shown
+        && !caller_sites.is_empty()
+        && (!body_decides || caller_sites.len() > MAX_CALLERS)
+    {
+        let named: Vec<String> = caller_sites
             .iter()
             .take(4)
             .map(|row| format!("{} ({}:L{})", row.name, row.path, row.line))
             .collect();
-        let first = callers.first();
-        let more = if found_sites.total > callers.len() {
-            format!(" and {} more call sites", found_sites.total - callers.len())
+        let first = caller_sites.first();
+        let more = if found_sites.total > caller_sites.len() {
+            format!(
+                " and {} more call sites",
+                found_sites.total - caller_sites.len()
+            )
         } else {
             String::new()
         };
@@ -944,7 +950,7 @@ pub fn symbol_context(
                 } else {
                     "This body holds no condition; the deciding condition"
                 },
-                if callers.len() > 1 { "s" } else { "" },
+                if caller_sites.len() > 1 { "s" } else { "" },
                 named.join(", "),
                 first.path,
                 first.name
@@ -952,12 +958,11 @@ pub fn symbol_context(
         });
     }
     omitted.truncate(6);
-    let total_callers = callers;
     SymbolContext {
         parts,
         bytes: usize::try_from(bytes).unwrap_or(0),
         omitted,
-        callers: total_callers.into_iter().take(6).collect(),
+        callers: caller_sites.into_iter().take(6).collect(),
         deciding,
         callees,
     }

@@ -19,6 +19,16 @@ pub fn now_nanoseconds() -> i128 {
         .map_or(0, |elapsed| i128::try_from(elapsed.as_nanos()).unwrap_or(0))
 }
 
+/// `time` in whole milliseconds since 1970, rounded down and negative before it: what a file's
+/// `lastModified` is to the page. A time past what 64 bits hold is the last one they do.
+pub fn epoch_milliseconds(time: SystemTime) -> i64 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => i64::try_from(after.as_millis()).unwrap_or(i64::MAX),
+        Err(before) => i64::try_from(before.duration().as_nanos().div_ceil(1_000_000))
+            .map_or(i64::MIN, |milliseconds| -milliseconds),
+    }
+}
+
 /// Whether a file last changed at `changed_ns` was at least [`SETTLE_NANOSECONDS`] old at
 /// `read_at_ns`. A time in the future is never settled.
 pub fn is_settled_at(changed_ns: i128, read_at_ns: i128) -> bool {
@@ -28,6 +38,19 @@ pub fn is_settled_at(changed_ns: i128, read_at_ns: i128) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_before_1970_is_negative_and_rounds_down() {
+        use std::time::Duration;
+        let at = |nanoseconds: u64| Duration::from_nanos(nanoseconds);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH + at(1_999_999)), 1);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(1)), -1);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(1_500_000)), -2);
+        assert_eq!(epoch_milliseconds(UNIX_EPOCH - at(2_000_000)), -2);
+        let last = UNIX_EPOCH + Duration::from_secs(9_223_372_036_854_775);
+        assert_eq!(epoch_milliseconds(last), 9_223_372_036_854_775_000);
+        assert_eq!(epoch_milliseconds(last + Duration::from_secs(1)), i64::MAX);
+    }
 
     #[test]
     fn a_file_is_settled_once_two_seconds_separate_its_change_from_the_read() {

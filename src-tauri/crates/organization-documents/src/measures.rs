@@ -29,8 +29,12 @@ impl Serialize for MeasureValue {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let Self(value) = *self;
         if value.fract() == 0.0 && value.abs() <= EXACT_WHOLE {
-            // Exact: a whole number within 2^53 converts without loss.
-            serializer.serialize_i64(value as i64)
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a whole number within 2^53, checked here, is exact"
+            )]
+            let whole = value as i64;
+            serializer.serialize_i64(whole)
         } else {
             serializer.serialize_f64(value)
         }

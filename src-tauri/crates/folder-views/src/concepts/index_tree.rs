@@ -83,9 +83,9 @@ impl IndexTree {
 
         // Where two siblings' names are the same to the reader: the folder's order for the top, the
         // order of the relations that place them below it.
-        let mut placed: BySlot<u32> = BySlot::filled(graph.slot_count(), 0);
+        let mut rank_of: BySlot<u32> = BySlot::filled(graph.slot_count(), 0);
         for (&slot, rank) in containment.placed.iter().zip(0..) {
-            placed[slot] = rank;
+            rank_of[slot] = rank;
         }
         arrivals.sort_by_key(|(siblings, _)| by_list(siblings));
         for arriving in arrivals.chunk_by(|(left, _), (right, _)| left == right) {
@@ -96,7 +96,7 @@ impl IndexTree {
             let name = |slot: Slot| &*graph.concept(slot).name;
             let after = |slot: Slot| match siblings {
                 None => graph.position(slot).unwrap_or_default(),
-                Some(_) => placed[slot],
+                Some(_) => rank_of[slot],
             };
             let compare = |&left: &Slot, &right: &Slot| -> Ordering {
                 before(left)

@@ -87,16 +87,16 @@ fn main() {
                     })
                     .collect();
                 runs.sort_by(f64::total_cmp);
-                medians.push(percentile(&mut runs, 0.5));
+                medians.push(percentile(&mut runs, 50));
                 samples.extend(runs);
             }
             println!(
                 "{{\"queries\":{},\"p50Ms\":{:.2},\"p95Ms\":{:.2},\"maxMs\":{:.2},\"p95OfMediansMs\":{:.2}}}",
                 queries.len(),
-                percentile(&mut samples, 0.5),
-                percentile(&mut samples, 0.95),
-                percentile(&mut samples, 1.0),
-                percentile(&mut medians, 0.95)
+                percentile(&mut samples, 50),
+                percentile(&mut samples, 95),
+                percentile(&mut samples, 100),
+                percentile(&mut medians, 95)
             );
         }
         "read-loop" => {
@@ -230,6 +230,15 @@ fn json_string(text: &str) -> String {
     quoted
 }
 
+/// A pseudo-random number from -1 to 1.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the top 24 bits are what a single float holds whole"
+)]
+fn noise(state: u64) -> f32 {
+    (state >> 40) as f32 / (1u64 << 23) as f32 - 1.0
+}
+
 /// A unit-free pseudo-random vector seeded by the text's SHA-256: equal texts get equal vectors.
 fn fake_embedding(text: &str, dimensions: usize) -> Vec<f32> {
     let digest = Sha256::digest(text.as_bytes());
@@ -240,7 +249,7 @@ fn fake_embedding(text: &str, dimensions: usize) -> Vec<f32> {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            (state >> 40) as f32 / (1u64 << 23) as f32 - 1.0
+            noise(state)
         })
         .collect()
 }
@@ -253,7 +262,7 @@ fn footprint() -> Option<(u64, u64)> {
     // SAFETY: `info` is the RUSAGE_INFO_V4 buffer the call fills, for this process's own pid.
     let read = unsafe {
         libc::proc_pid_rusage(
-            std::process::id() as libc::c_int,
+            std::process::id().cast_signed(),
             libc::RUSAGE_INFO_V4,
             (&raw mut info).cast(),
         )
@@ -281,8 +290,17 @@ fn relieve_allocator() {
 #[cfg(not(target_os = "macos"))]
 fn relieve_allocator() {}
 
+/// `bytes` to divide and print to a few digits.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a size printed to a few digits needs only the nearest double"
+)]
+fn nearest(bytes: u64) -> f64 {
+    bytes as f64
+}
+
 fn mb(bytes: u64) -> f64 {
-    bytes as f64 / (1024.0 * 1024.0)
+    nearest(bytes) / (1024.0 * 1024.0)
 }
 
 /// Megabytes above `base`, as JSON (`null` where the footprint is not measured).
@@ -349,7 +367,7 @@ fn vectors_prepare(root: &Path, files: &[String], options: &Options) {
         remaining.passages,
         remaining.chars,
         prepared.passages,
-        vector_bytes as f64 / text_bytes.max(1) as f64,
+        nearest(vector_bytes) / nearest(text_bytes.max(1)),
         status.passages_stored,
         status.files_ready,
         status.files_capped,
@@ -391,9 +409,9 @@ fn vectors_search(root: &Path, files: &[String], options: &Options) {
     println!(
         "{{\"vectors\":{vectors_held},\"openMs\":{open_ms:.1},\"statusMs\":{status_ms:.1},\"changedFilesMs\":{changed_ms:.1},\"queries\":{},\"p50Ms\":{:.2},\"p95Ms\":{:.2},\"maxMs\":{:.2},\"hits\":{hits},\"stale\":{stale},\"steadyMb\":{},\"peakMb\":{},\"afterDropMb\":{},\"afterDropRelievedMb\":{}}}",
         options.queries,
-        percentile(&mut samples, 0.5),
-        percentile(&mut samples, 0.95),
-        percentile(&mut samples, 1.0),
+        percentile(&mut samples, 50),
+        percentile(&mut samples, 95),
+        percentile(&mut samples, 100),
         over(base, loaded),
         over(base, peak),
         over(base, dropped),
@@ -402,9 +420,9 @@ fn vectors_search(root: &Path, files: &[String], options: &Options) {
 }
 
 /// Nearest-rank percentile.
-fn percentile(values: &mut [f64], share: f64) -> f64 {
+fn percentile(values: &mut [f64], percent: usize) -> f64 {
     values.sort_by(f64::total_cmp);
-    let rank = ((values.len() as f64 * share).ceil() as usize).max(1);
+    let rank = (values.len() * percent).div_ceil(100).max(1);
     values
         .get(rank - 1)
         .or_else(|| values.last())

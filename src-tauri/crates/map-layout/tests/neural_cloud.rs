@@ -227,7 +227,7 @@ fn a_settled_cloud_fills_the_fit_radius_and_turns_about_its_middle() {
             .map(|&d| cloud.places[d][axis])
             .sum::<f64>()
     };
-    let count = cloud.domains.len() as f64;
+    let count = f64::from(u32::try_from(cloud.domains.len()).unwrap());
     assert!((sum(0) / count).hypot(sum(2) / count) < FIT_RADIUS * 0.1);
 }
 

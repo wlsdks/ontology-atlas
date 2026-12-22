@@ -2,6 +2,7 @@
 //! each an outline, a symbol or a line range of one path, with the refusal sentences of the
 //! script server so an agent's repair stays the same.
 
+use answer_format::number::safe_integer;
 use serde_json::{Map, Value};
 
 pub const MAX_SELECTORS: usize = 16;
@@ -9,7 +10,6 @@ pub const MAX_PATH_CHARACTERS: usize = 1024;
 /// Lines one read may ask for.
 pub const MAX_LINES: usize = 200;
 const MAX_SYMBOL_CHARACTERS: usize = 200;
-const SAFE_INTEGER_LIMIT: f64 = 9_007_199_254_740_991.0;
 
 /// What a selector reads of its file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,20 +57,11 @@ fn refused(message: String) -> SelectorRefusal {
     }
 }
 
-/// A JSON number that is an integer JavaScript holds exactly.
-fn safe_integer(value: &Value) -> Option<i64> {
-    let number = value.as_f64()?;
-    if number.fract() == 0.0 && number.abs() <= SAFE_INTEGER_LIMIT {
-        value.as_i64().or(Some(number as i64))
-    } else {
-        None
-    }
-}
-
+/// A JSON number that is an integer from one up JavaScript holds exactly.
 fn positive(value: &Value) -> Option<usize> {
-    safe_integer(value)
+    usize::try_from(safe_integer(value.as_f64()?)?)
+        .ok()
         .filter(|number| *number > 0)
-        .and_then(|number| usize::try_from(number).ok())
 }
 
 /// `^[A-Za-z_$#][\w$#]*(?:\.[A-Za-z_$#][\w$#]*)?$`
