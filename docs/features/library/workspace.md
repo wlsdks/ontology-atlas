@@ -734,27 +734,35 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   dropping one vault folder on the empty stage opens the same confirm. Rust walks the vault
   without writing to it (`scan_note_vault`, **Back** stops it with `stop_note_vault_scan`)
   under note rules: Markdown and the allowed document formats at any size, no folder or
-  notice name pruned; never a dot entry, so `.obsidian/` is never opened; names that read
-  like a password or key file refused; images, canvases and other files counted as not
-  copied; notes only in iCloud counted and never opened, since opening one starts a
-  download. The confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki
-  reads them as sources; above the list, that the copies will be in the next commit when the
+  notice name pruned; never a dot entry, so `.obsidian/` is never opened; files and folders
+  whose names read like a password or key refused, and the files agents load as instructions
+  (`CLAUDE.md`); images, canvases and other files counted as not copied, and so is what the
+  walk did not look into (no access, a link, too deep), whose copies are never called gone;
+  notes only in iCloud counted and never opened, since opening one starts a download. The
+  confirm says the notes land in `sources/obsidian/<vault>/`, where the Wiki reads them as
+  sources; above the list, that the copies will be in the next commit when the
   open folder is in a Git work tree (read by looking for a `.git` entry, never by running
   Git), as a quiet inset. The list is one bordered table: a header row with Select all in the
   rows' checkbox column, the heading that takes focus (no ring at rest; the first Tab reaches
   Select all) and the count column's name, then the notes at the top of the vault and each
   first-level folder with its count as a bare number (a folder with nothing to copy is
-  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list: what is
-  and is not copied, and what leaves the computer. A
+  hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list,
+  **Not brought from this vault** gives each reason with its count and first five names
+  (named like a secret, instructions for agents, not looked into, and copies of the ticked
+  folders edited here or with no record of which side changed) and says how to take the
+  vault's version of a kept copy; then instruction files an earlier bring copied, what is and is not
+  copied, and what leaves the computer. A numbered folder says why. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
   progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy
   question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
   folders brought before and counts new, changed and unchanged notes by path and the
   copies whose note left the vault; **Bring N changes** copies new notes and replaces
-  changed copies (`replaced`, counted as added), and gone ones stay. Only offers from a
-  note-vault scan replace a file or skip the sha256 refusal; an absent file gets that one
-  name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
+  changed copies (`replaced`, counted as added), and gone ones stay. A copy edited here, or
+  differing with no record of it, is never replaced, and another vault of the same name gets `<vault> (2)/`: which vault a folder
+  came from and what Atlas wrote there are in `.ontology-atlas/note-vault-copies.json`. Only
+  offers from a note-vault scan replace a file or skip the sha256 refusal; an absent file
+  gets that one name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an
   edge: the notes are raw sources, and Compile's brief gains a paragraph on how Obsidian
   links read when a waiting source sits under `sources/obsidian/`.
 - **Compile** — starts one in-app ACP turn whose brief embeds `wiki/_template.md`

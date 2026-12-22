@@ -6,7 +6,7 @@ import { controlClass } from "@/shared/ui/control-class";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;
 
-const SKIP_REASONS: readonly SourceCopySkipReason[] = ["same", "notDocument", "secretName", "licence"];
+const SKIP_REASONS: readonly SourceCopySkipReason[] = ["same", "notDocument", "secretName", "agentInstructions", "unread", "licence"];
 /** The failed line names this many files, then the count says the rest. */
 const FAILED_NAMES_SHOWN = 5;
 

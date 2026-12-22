@@ -326,7 +326,9 @@
       "same": "追加済みの資料と同じファイル",
       "notDocument": "文書ではないファイル（画像、プログラムファイルなど）",
       "secretName": "パスワードや鍵のファイルに見える名前",
-      "licence": "ライセンス・告知ファイル"
+      "licence": "ライセンス・告知ファイル",
+      "agentInstructions": "CLAUDE.mdなど、エージェントへの指示ファイル",
+      "unread": "開いていないもの（権限なし、リンク、深すぎるフォルダ）"
     },
     "reasonCount": "{reason}：{count, number}件",
     "skippedShow": "コピーしなかったファイルを表示",
@@ -336,6 +338,7 @@
     "skippedUnlisted": "ここに載せていないものがほかに{count, number}件あります",
     "failureReasons": {
       "sourceChanged": "ドロップした後にファイルが変わりました",
+      "copyChanged": "ここにあるコピーが変更されていたため、そのまま残しました",
       "sourceMissing": "ファイルがその場所にありません",
       "sourceUnreadable": "ファイルを読み取れません",
       "notOffered": "後からドロップしたファイルがこの一覧に置き換わりました",

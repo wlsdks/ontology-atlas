@@ -119,6 +119,12 @@ fn nfkc_lowercase(text: &str) -> String {
         .to_lowercase()
 }
 
+/// Whether a Markdown file named `stem` is one coding agents load as their instructions, in any
+/// letter case.
+pub fn names_agent_instructions(stem: &str) -> bool {
+    AGENT_INSTRUCTION_FILE_STEMS.contains(&nfkc_lowercase(stem).as_str())
+}
+
 /// Why a write tool may not create, edit or delete the file `slug` names, or `None` when it may:
 /// an invisible character, a backslash or a colon on Windows, a Windows short-name ending, a hidden
 /// segment, an agent instruction file in any letter case, a file under `organization/` in any letter
@@ -154,8 +160,7 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
         });
     }
     let last = segments.last().copied().unwrap_or("");
-    let stem = nfkc_lowercase(last);
-    if AGENT_INSTRUCTION_FILE_STEMS.contains(&stem.as_str()) {
+    if names_agent_instructions(last) {
         return Some(UnwritableReason::AgentInstructionFile {
             file_name: last.to_string(),
         });
@@ -164,7 +169,8 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
     if segments.len() > 1 && ORGANIZATION_DOCUMENTS_DIRS.contains(&nfc_lowercase(first).as_str()) {
         return Some(UnwritableReason::OrganizationDocument);
     }
-    (segments.len() == 1 && stem == "readme").then_some(UnwritableReason::VaultReadme)
+    (segments.len() == 1 && nfkc_lowercase(last) == "readme")
+        .then_some(UnwritableReason::VaultReadme)
 }
 
 /// The segment of `slug` that Windows opens as a device, when a write would create the file it

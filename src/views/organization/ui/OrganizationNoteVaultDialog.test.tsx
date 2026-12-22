@@ -33,10 +33,10 @@ const SCAN: NoteVaultScan = {
     { folder: null, broughtBefore: false, files: [file('Ideas.md')] },
     { folder: 'Projects', broughtBefore: false, files: [file('Projects/Alpha.md')] },
   ],
-  gone: 0,
+  nameTaken: false, gone: 0, instructionCopies: [],
   icloudOnly: 0,
   skipped: [],
-  skippedCounts: { secretName: 0, licence: 0, notDocument: 0 },
+  skippedCounts: { secretName: 0, licence: 0, notDocument: 0, agentInstructions: 0, unread: 0 },
   truncated: false,
 };
 

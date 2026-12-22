@@ -326,7 +326,9 @@
       "same": "与已添加的来源相同",
       "notDocument": "不是文档（图片、程序文件等）",
       "secretName": "名称像密码或密钥文件",
-      "licence": "许可证或声明文件"
+      "licence": "许可证或声明文件",
+      "agentInstructions": "给智能体的指令文件，如 CLAUDE.md",
+      "unread": "未查看：没有权限、是链接或层级过深"
     },
     "reasonCount": "{reason}：{count, number}",
     "skippedShow": "显示未复制的文件",
@@ -336,6 +338,7 @@
     "skippedUnlisted": "另有 {count, number} 个未在此列出",
     "failureReasons": {
       "sourceChanged": "拖放后文件已更改",
+      "copyChanged": "这里的副本已被更改，因此予以保留",
       "sourceMissing": "文件已不在原处",
       "sourceUnreadable": "无法读取文件",
       "notOffered": "之后拖放的文件取代了此列表",

@@ -8,11 +8,14 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   allNoteVaultRowsTicked,
   isBringAgain,
+  namesShown,
   noteVaultChangeCounts,
   noteVaultFilesToCopy,
+  noteVaultKeptCopies,
   noteVaultRowKey,
 } from '../model/note-vault-flow';
 import type { NoteVaultState } from '../model/use-note-vault';
+import { NoteVaultLeftOut } from './NoteVaultLeftOut';
 
 const NOTE = 'break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]';
 
@@ -70,6 +73,7 @@ export function ImportNoteVaultStep({
         <p role="status" data-testid={`${id}-${scan.state}`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
           {t(scan.state, { name: scan.vault })}
         </p>
+        <NoteVaultLeftOut id={id} scan={scan} kept={[]} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" onClick={onBack}>
             {tImport('back')}
@@ -90,6 +94,7 @@ export function ImportNoteVaultStep({
     <div data-testid={id} data-state="ready" data-again={again} className="mt-1 flex flex-col">
       <p data-testid={`${id}-landing`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
         {t('landing', { landing: scan.landing })}
+        {scan.nameTaken ? ` ${t('nameTaken')}` : null}
       </p>
       {counts ? (
         <div className="mt-3 flex flex-col gap-1">
@@ -170,7 +175,14 @@ export function ImportNoteVaultStep({
         })}
       </ul>
 
+      <NoteVaultLeftOut id={id} scan={scan} kept={noteVaultKeptCopies(scan, ticked)} className="mt-3" />
+
       <div className="mt-3 flex flex-col gap-2">
+        {scan.instructionCopies.length > 0 ? (
+          <p data-testid={`${id}-instruction-copies`} className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+            {t('instructionCopies', { names: namesShown(scan.instructionCopies), landing: scan.landing })}
+          </p>
+        ) : null}
         <p data-testid={`${id}-not-taken`} className={NOTE}>{t('notTaken')}</p>
         {again && scan.gone > 0 ? (
           <p data-testid={`${id}-gone`} className={NOTE}>{t('gone', { count: scan.gone })}</p>

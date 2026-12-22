@@ -1,9 +1,11 @@
 //! Writes one imported file into the vault under the first free name, or for a note-vault copy at
 //! its one path, replacing only an earlier copy there; never leaving the destination folder.
 //!
-//! A copy that fails says where: a source it could not read (`source-unreadable`), a full disk
-//! (`disk-full`), a folder that refused the write (`permission-denied`), or else a vault file it
-//! could not write (`import-destination-unwritable`).
+//! A copy that fails says where: a source it could not read (`source-unreadable`) or that was
+//! saved while it was copied (`source-changed-since-offered`), a copy someone edited
+//! (`copy-changed-here`), a full disk (`disk-full`), a folder that refused the write
+//! (`permission-denied`), or else a vault file it could not write
+//! (`import-destination-unwritable`).
 
 #[cfg(windows)]
 use std::fs;
@@ -15,12 +17,14 @@ use crate::canonical_root;
 use super::file_hashing::copy_hashing;
 
 /// Writes the copy under the first of `names` still free in `folder_relative`, never replacing
-/// a file: `(sha256, length, name used)`, or `None` when every name was taken.
+/// a file: `(sha256, length, name used)`, or `None` when every name was taken. Nothing is
+/// published unless the source still holds `source_hash`.
 #[cfg(unix)]
 pub(super) fn copy_source_into(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
+    source_hash: &str,
     source: &mut impl Read,
 ) -> Result<Option<(String, u64, String)>, String> {
     let root = canonical_root(root_path)?;
@@ -29,7 +33,7 @@ pub(super) fn copy_source_into(
         crate::confined_files::open_entry_parent(&root_handle, &format!("{folder_relative}/name"))
             .map_err(|_| "import-destination-not-a-folder".to_string())?;
     let names = names.filter_map(|name| std::ffi::CString::new(name).ok());
-    let mut source = Watched::new(source);
+    let mut source = Watched::new(source, source_hash);
     let mut written = None;
     let published =
         crate::confined_files::create_first_free_entry_with(&parent, names, 0o666, |file| {
@@ -40,18 +44,19 @@ pub(super) fn copy_source_into(
 }
 
 /// Windows lacks `openat`/`O_NOFOLLOW`: the folder is resolved as `write_vault_text_file`
-/// resolves it, then held open and checked on its handle (`HeldFolder`), and every name is
-/// created through that handle, so a junction swapped in after the check carries nothing out of
-/// the vault. A name taken, even by a link, is passed over; a copy that fails removes only the file
-/// it created.
+/// resolves it, then held open and checked on its handle (`HeldFolder`), and the copy is made
+/// through that handle, so a junction swapped in after the check carries nothing out of the vault.
+/// A name taken, even by a link, is passed over; a copy that fails leaves nothing behind.
 #[cfg(windows)]
 pub(super) fn copy_source_into(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
+    source_hash: &str,
     source: &mut impl Read,
 ) -> Result<Option<(String, u64, String)>, String> {
-    copy_source_into_after_check(root_path, folder_relative, names, source, || {})
+    let mut source = Watched::new(source, source_hash);
+    copy_source_into_after_check(root_path, folder_relative, names, &mut source, || {})
 }
 
 #[cfg(windows)]
@@ -59,39 +64,33 @@ fn copy_source_into_after_check(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
-    source: &mut impl Read,
+    source: &mut Watched<'_, impl Read>,
     after_check: impl FnOnce(),
 ) -> Result<Option<(String, u64, String)>, String> {
     let probe = crate::resolve_write_target_inside(root_path, &format!("{folder_relative}/name"))?;
     after_check();
     let (folder, _) = crate::vault::scope::held_parent(&probe)?;
-    let mut source = Watched::new(source);
-    for name in names {
-        if let Some((hash, length)) = create_copy(&folder, &name, &mut source)? {
-            return Ok(Some((hash, length, name)));
-        }
-    }
-    Ok(None)
+    create_copy(&folder, names, source)
 }
 
-/// The copy written into a new file `name` of `folder`, or `None` when the name is taken.
+/// The copy written whole under the first of `names` still free in `folder`, or `None` when every
+/// one was taken. A copy cut short, by a crash too, never holds a note's name.
 #[cfg(windows)]
 fn create_copy(
     folder: &::confined_files::HeldFolder,
-    name: &str,
+    names: impl Iterator<Item = String>,
     source: &mut Watched<'_, impl Read>,
-) -> Result<Option<(String, u64)>, String> {
-    let mut file = match folder.create_new(std::ffi::OsStr::new(name)) {
-        Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
-        Err(error) => return Err(write_failure(error.kind())),
-    };
-    let mut written = None;
-    if let Ok(copied) = source.copy_into(&mut file, &mut written) {
-        return Ok(Some(copied));
-    }
-    let _ = ::confined_files::HeldFolder::discard_new(file);
-    Err(source.failure(written))
+) -> Result<Option<(String, u64, String)>, String> {
+    let (mut copied, mut failed) = (None, None);
+    let placed = folder
+        .create_first_free_with(names.map(std::ffi::OsString::from), |file| {
+            copied = Some(source.copy_into(file, &mut failed)?);
+            Ok(())
+        })
+        .map_err(|error| source.failure(failed.or_else(|| Some(error.kind()))))?;
+    Ok(copied
+        .zip(placed)
+        .map(|((hash, length), name)| (hash, length, name.to_string_lossy().into_owned())))
 }
 
 /// What a note-vault copy found at its path and did there.
@@ -103,8 +102,12 @@ pub(super) enum Placed {
     Same,
 }
 
-/// Writes the copy at exactly `folder_relative/name`: creates it when free, replaces a regular
-/// file there that holds other bytes, and leaves one that holds `source_hash`. Any other entry
+/// Refused because the file at the copy's path holds bytes Atlas did not write there.
+const COPY_CHANGED_HERE: &str = "copy-changed-here";
+
+/// Writes the copy at exactly `folder_relative/name`: creates it when free, leaves one that holds
+/// `source_hash`, and replaces only a regular file that holds `replaces`, the bytes Atlas last
+/// wrote there. A file holding anything else is somebody's words and is kept; any other entry
 /// there (a folder, a link) is refused, never followed. Returns what was placed and the
 /// `(sha256, length)` of the bytes now at the path.
 #[cfg(unix)]
@@ -113,6 +116,7 @@ pub(super) fn place_source_at(
     folder_relative: &str,
     name: &str,
     source_hash: &str,
+    replaces: Option<&str>,
     source: &mut (impl Read + Seek),
 ) -> Result<(Placed, String, u64), String> {
     use crate::directory_handles::{entry_facts_at, open_file_at, open_file_facts};
@@ -125,7 +129,7 @@ pub(super) fn place_source_at(
         &format!("{folder_relative}/{name}"),
     )
     .map_err(|_| "import-destination-not-a-folder".to_string())?;
-    let mut source = Watched::new(source);
+    let mut source = Watched::new(source, source_hash);
     // A name another writer takes between the look and the create is looked at again, once.
     for _ in 0..2 {
         let facts = match entry_facts_at(&parent, file_name.as_c_str()) {
@@ -161,11 +165,20 @@ pub(super) fn place_source_at(
         if earlier_hash == source_hash {
             return Ok((Placed::Same, earlier_hash, earlier_length));
         }
+        if replaces != Some(earlier_hash.as_str()) {
+            return Err(COPY_CHANGED_HERE.into());
+        }
         rewind(&mut source)?;
-        // The name must still hold the copy judged above, so a file put there since is kept.
-        let still_the_earlier_copy = || match entry_facts_at(&parent, file_name.as_c_str()) {
-            Ok(now) if (now.device, now.inode) == (facts.device, facts.inode) => Ok(()),
-            _ => Err(std::io::Error::other("the earlier copy changed")),
+        // The name must still hold the copy judged above, unwritten since: a file put there or an
+        // edit saved meanwhile is kept.
+        let untouched = std::cell::Cell::new(true);
+        let still_the_earlier_copy = || {
+            let now = entry_facts_at(&parent, file_name.as_c_str());
+            untouched.set(now.is_ok_and(|now| now == opened));
+            untouched
+                .get()
+                .then_some(())
+                .ok_or_else(|| std::io::Error::other(COPY_CHANGED_HERE))
         };
         let mut written = None;
         let (hash, length) = crate::confined_files::write_entry_atomically_with_guard(
@@ -175,7 +188,13 @@ pub(super) fn place_source_at(
             |file| source.copy_into(file, &mut written),
             still_the_earlier_copy,
         )
-        .map_err(|_| source.failure(written))?;
+        .map_err(|_| {
+            if untouched.get() {
+                source.failure(written)
+            } else {
+                COPY_CHANGED_HERE.into()
+            }
+        })?;
         return Ok((Placed::Replaced, hash, length));
     }
     Err("import-destination-unwritable".into())
@@ -191,6 +210,7 @@ pub(super) fn place_source_at(
     folder_relative: &str,
     name: &str,
     source_hash: &str,
+    replaces: Option<&str>,
     source: &mut (impl Read + Seek),
 ) -> Result<(Placed, String, u64), String> {
     use std::os::windows::fs::MetadataExt;
@@ -206,8 +226,9 @@ pub(super) fn place_source_at(
     match fs::symlink_metadata(&target) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             rewind(source)?;
-            match create_copy(&folder, name, &mut Watched::new(source))? {
-                Some((hash, length)) => Ok((Placed::Created, hash, length)),
+            let names = std::iter::once(name.to_string());
+            match create_copy(&folder, names, &mut Watched::new(source, source_hash))? {
+                Some((hash, length, _)) => Ok((Placed::Created, hash, length)),
                 None => Err("import-destination-unwritable".into()),
             }
         }
@@ -218,7 +239,7 @@ pub(super) fn place_source_at(
         {
             Err("import-destination-unwritable".into())
         }
-        Ok(_) => {
+        Ok(judged) => {
             let mut earlier = fs::File::open(&target).map_err(unwritable)?;
             let (earlier_hash, earlier_length) =
                 copy_hashing(&mut earlier, &mut std::io::sink()).map_err(unwritable)?;
@@ -226,8 +247,23 @@ pub(super) fn place_source_at(
             if earlier_hash == source_hash {
                 return Ok((Placed::Same, earlier_hash, earlier_length));
             }
+            if replaces != Some(earlier_hash.as_str()) {
+                return Err(COPY_CHANGED_HERE.into());
+            }
             rewind(source)?;
-            let mut source = Watched::new(source);
+            let mut source = Watched::new(source, source_hash);
+            // An edit saved since the copy was judged above is kept.
+            let untouched = std::cell::Cell::new(true);
+            let still_the_earlier_copy = || {
+                untouched.set(fs::symlink_metadata(&target).is_ok_and(|now| {
+                    now.file_size() == judged.file_size()
+                        && now.last_write_time() == judged.last_write_time()
+                }));
+                untouched
+                    .get()
+                    .then_some(())
+                    .ok_or_else(|| std::io::Error::other(COPY_CHANGED_HERE))
+            };
             let mut copied = None;
             let mut placed = None;
             let written = folder.write_file_with(
@@ -236,8 +272,11 @@ pub(super) fn place_source_at(
                     placed = Some(source.copy_into(file, &mut copied)?);
                     Ok(())
                 },
-                || Ok(()),
+                still_the_earlier_copy,
             );
+            if !untouched.get() {
+                return Err(COPY_CHANGED_HERE.into());
+            }
             if let Err(error) = written {
                 return Err(source.failure(copied.or_else(|| Some(error.kind()))));
             }
@@ -263,37 +302,51 @@ fn write_failure(kind: ErrorKind) -> String {
 
 /// The source being copied, watched: a read that fails is remembered, so a failed copy can tell
 /// a source it could not read (a drive pulled out, a cloud file that would not download) from a
-/// vault file it could not write.
+/// vault file it could not write. So are bytes other than the ones hashed before the copy: an
+/// editor that saves by emptying the file and writing it again was at work, and the copy would
+/// hold part of a note.
 struct Watched<'a, R: ?Sized> {
     source: &'a mut R,
+    expected_hash: &'a str,
     failed: bool,
+    changed: bool,
 }
 
 impl<'a, R: Read + ?Sized> Watched<'a, R> {
-    fn new(source: &'a mut R) -> Self {
+    fn new(source: &'a mut R, expected_hash: &'a str) -> Self {
         Self {
             source,
+            expected_hash,
             failed: false,
+            changed: false,
         }
     }
 
-    /// Copies the source into `file`, keeping in `written` how a failed copy failed.
+    /// Copies the source into `file`, keeping in `written` how a failed copy failed. A copy of
+    /// other bytes than the expected ones fails too, so its caller publishes nothing.
     fn copy_into(
         &mut self,
         file: &mut impl Write,
         written: &mut Option<ErrorKind>,
     ) -> std::io::Result<(String, u64)> {
-        let copied = copy_hashing(self, file);
-        if let Err(error) = &copied {
-            *written = Some(error.kind());
+        let (hash, length) =
+            copy_hashing(self, file).inspect_err(|error| *written = Some(error.kind()))?;
+        if hash != self.expected_hash {
+            self.changed = true;
+            return Err(std::io::Error::other(
+                "the source changed while it was copied",
+            ));
         }
-        copied
+        Ok((hash, length))
     }
 
     /// The code a failed copy reports: the source's read first, else the vault file's write.
     fn failure(&self, written: Option<ErrorKind>) -> String {
         if self.failed {
             return "source-unreadable".into();
+        }
+        if self.changed {
+            return "source-changed-since-offered".into();
         }
         written.map_or_else(|| unwritable(()), write_failure)
     }
@@ -373,6 +426,7 @@ mod failure_tests {
             &root,
             "sources",
             std::iter::once("plan.pdf".to_string()),
+            "",
             &mut BreaksAfter(100_000),
         );
         assert_eq!(failed, Err("source-unreadable".to_string()));
@@ -389,7 +443,7 @@ mod failure_tests {
             (ErrorKind::BrokenPipe, "import-destination-unwritable"),
         ] {
             let mut source: &[u8] = b"bytes";
-            let mut source = Watched::new(&mut source);
+            let mut source = Watched::new(&mut source, "");
             let mut written = None;
             assert!(source.copy_into(&mut Refuses(kind), &mut written).is_err());
             assert_eq!(source.failure(written), code, "{kind:?}");

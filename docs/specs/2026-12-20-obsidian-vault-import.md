@@ -365,3 +365,27 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
   dropped on the organization page opens the same confirm; its Back shows the
   tiles, where the Obsidian tile and **Add files** still work and a service
   tile says where an import runs, since that page starts no import.
+- 2026-12-22: repairs. (1) Whose a copy folder is comes from a record, not from
+  its name: `.ontology-atlas/note-vault-copies.json` in the open folder (kept out
+  of Git) holds the vault each folder came from and the sha256 of every copy as
+  Atlas wrote it. Another vault of the same name lands in `<vault> (2)/`. With
+  the record gone, or its vault moved, the folder is recognised when more copies
+  hold this vault's bytes than do not, and nothing starts ticked. (2) Bringing
+  again replaces only a copy that still holds what Atlas wrote. One edited here,
+  or that Atlas has no record of, is `edited` and stays: this narrows "changed
+  notes replace their copies" in decision 35332ab3, since a copy may hold the
+  person's words. (3) A note saved while it is copied is refused, never cut
+  short. (4) What the walk does not look into (no access, a link, deeper than 8
+  folders) is counted and named, never called gone; a vault nobody could read is
+  `unreadable`, not `empty`. (5) A folder named like a secret, and files agents
+  load as instructions (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), are left out,
+  counted and named in the line after the copy.
+- 2026-12-23: the confirm says all of that before the press. Under the folders,
+  **Not brought from this vault** lists each reason with its count and first
+  five names: a secret-like name, instructions for agents, not looked into, and
+  the copies of the ticked folders that stay: edited here, or, with no record of
+  who changed which (a bring before the record existed), `unrecorded`. It says
+  how to take the vault's version instead. It also says why a folder is numbered
+  and names the instruction files an earlier bring copied. The secret-name rule
+  stays as wide for folders as for files. Decision: "Bringing a vault again
+  keeps a copy the person edited" (2026-12-23).
