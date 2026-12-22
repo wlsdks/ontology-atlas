@@ -271,7 +271,8 @@ port, kind and result, no path or name, the last 1,000. Why:
 Unfinished (files not committed, or commits not merged), No changes, and Merged.
 A line gives the branch, its sessions, a square for each file not committed with
 the newest brightest, its commits, how far it is behind, and how old the read is.
-**Clean up merged** stands at Merged; the Git screen's toolbar leads here when a
+**Clean up merged** stands at Merged, and reads **Find merged** while Git knows of
+none, since the press asks origin first; the Git screen's toolbar leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
 

@@ -18,6 +18,18 @@ export const RunningBar = ({ hue, small = false }: { hue: SessionHue; small?: bo
   <span aria-hidden className={cn('h-1 flex-none rounded-full', small ? 'w-2' : 'w-2.5')} style={{ background: sessionColour(hue) }} />
 );
 
+/** How long a step has run, in its session's colour. */
+export function RunningChip({ hue, sinceMs, nowMs }: { hue: SessionHue; sinceMs: number; nowMs: number }) {
+  const t = useTranslations('workStatus.row');
+  const age = useAge(sinceMs, nowMs);
+  return (
+    <span className={cn(CHIP_CLASS, 'text-[color:var(--color-text-primary)]')} style={{ background: `color-mix(in srgb, ${sessionColour(hue)} 20%, transparent)` }}>
+      <RunningBar hue={hue} />
+      {age.underOneSecond ? t('justStarted') : t('running', { age: age.words })}
+    </span>
+  );
+}
+
 function Since({ sinceMs, nowMs, children }: { sinceMs: number; nowMs: number; children: (age: Age) => ReactNode }) {
   return children(useAge(sinceMs, nowMs));
 }
@@ -28,16 +40,7 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
   const { agent, hue } = row;
   const newest = newestStepOf(agent)?.step ?? null;
   const failed = ({ words }: Age) => t('row.failed', { age: words });
-  const running = (sinceMs: number) => (
-    <Since sinceMs={sinceMs} nowMs={nowMs}>
-      {age => (
-        <span className={cn(CHIP_CLASS, 'text-[color:var(--color-text-primary)]')} style={{ background: `color-mix(in srgb, ${sessionColour(hue)} 20%, transparent)` }}>
-          <RunningBar hue={hue} />
-          {age.underOneSecond ? t('row.justStarted') : t('row.running', { age: age.words })}
-        </span>
-      )}
-    </Since>
-  );
+  const running = (sinceMs: number) => <RunningChip hue={hue} sinceMs={sinceMs} nowMs={nowMs} />;
 
   switch (agent.state) {
     case 'failed': {

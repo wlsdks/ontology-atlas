@@ -199,7 +199,7 @@
     "chooseOther": "다른 저장소 고르기"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {머지된 것 정리} other {머지된 #개 정리}}",
+    "button": "{count, plural, =0 {머지된 것 찾기} other {머지된 #개 정리}}",
     "buttonHint": "origin을 가져온 뒤, 작업이 이미 {base}에 들어간 워크트리와 브랜치를 지워요",
     "first": {
       "title": "이미 {base}에 들어간 것을 지울까요?",
@@ -340,6 +340,7 @@
     "twiceShort": "두 워크트리 파일 {count}개",
     "headingOne": "세션 {number}번이 일하는 파일",
     "leftOut": "워크트리 {count}개는 파일이 너무 많아 다 그리지 못했어요.",
+    "leftOutShort": "워크트리 {count}개는 일부만 그렸어요",
     "changedAgo": "{age} 전 바뀜"
   },
   "timeline": {

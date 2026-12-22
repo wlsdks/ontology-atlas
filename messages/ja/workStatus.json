@@ -199,7 +199,7 @@
     "chooseOther": "別のリポジトリを選ぶ"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {マージ済みを片付ける} other {マージ済み#件を片付ける}}",
+    "button": "{count, plural, =0 {マージ済みを探す} other {マージ済み#件を片付ける}}",
     "buttonHint": "originを取得してから、作業がすでに{base}に入っているワークツリーとブランチを削除します",
     "first": {
       "title": "すでに{base}に入っているものを削除しますか？",
@@ -340,6 +340,7 @@
     "twiceShort": "2つのワークツリーのファイル{count}件",
     "headingOne": "セッション{number}が作業しているファイル",
     "leftOut": "ワークツリー{count}件は、ファイル名か未コミットのファイルが多すぎて、すべては描けていません。",
+    "leftOutShort": "ワークツリー{count}件は一部だけ表示",
     "changedAgo": "{age}前に変更"
   },
   "timeline": {

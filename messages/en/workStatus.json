@@ -199,7 +199,7 @@
     "chooseOther": "Choose another repository"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {Clean up merged} other {Clean up # merged}}",
+    "button": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
@@ -340,6 +340,7 @@
     "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
     "headingOne": "Files session {number} works in",
     "leftOut": "{count, plural, one {# worktree is} other {# worktrees are}} not drawn in full: too many file names or uncommitted files.",
+    "leftOutShort": "{count, plural, one {# worktree} other {# worktrees}} drawn in part",
     "changedAgo": "changed {age} ago"
   },
   "timeline": {
