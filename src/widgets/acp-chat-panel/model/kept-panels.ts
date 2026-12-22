@@ -278,8 +278,7 @@ export const keptPanels = {
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
     } else if (request && request.nonce !== sentNonces.get(key)) {
-      const unsent: ((nonce: number, panelGone: true) => void) | undefined = panel.props.onOpeningRequestUnsent;
-      unsent?.(request.nonce, true);
+      panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
     patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null });
     prune();

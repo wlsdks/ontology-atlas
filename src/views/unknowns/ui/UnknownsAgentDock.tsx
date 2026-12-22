@@ -8,10 +8,7 @@ import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
-type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>> & {
-  /** `panelGone` when the panel threw with the request still waiting, not when its session refused it. */
-  onOpeningRequestUnsent: (nonce: number, panelGone?: true) => void;
-};
+type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation' | 'onTurnEnded'>>;
 
 /**
  * The page's reports with the conversation's own, which follow an answer sent from Needs you; neither
