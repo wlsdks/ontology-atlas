@@ -37,6 +37,12 @@ it('opens the map Rust found in the picked project, under the name of the projec
   expect(savedNameOf(resolved, 'todo-shop')).toBe('todo-shop');
 });
 
+it('writes a wiki or an organization in the folder picked, whatever map stands inside it', async () => {
+  await picked('/work/acme', { map: 'atlas' });
+  const handle = createTauriVaultHandle('/work/acme');
+  expect(await resolveVaultHandle(handle, { followHeldMap: false })).toMatchObject({ handle, redirectedFrom: null });
+});
+
 it('names a map picked by itself after its project, and keeps a name the person gave', async () => {
   const resolved = await picked('/work/todo-shop/docs/ontology', { map: '' });
   expect(savedNameOf(resolved, 'ontology')).toBe('todo-shop');

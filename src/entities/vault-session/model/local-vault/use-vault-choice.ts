@@ -139,7 +139,8 @@ export function useVaultChoice({
        */
       // A map is asked about whichever door picked the code; a wiki or an organization folder is another thing to make.
       const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: wanted.map && !wanted.organization });
+      const forMap = wanted.map && !wanted.organization;
+      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap, followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);

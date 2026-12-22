@@ -49,10 +49,11 @@ export function savedNameOf({ handle, redirectedFrom }: ResolvedVaultHandle, nam
 /**
  * Opens the map a picked project holds, by what Rust read in it (`picked_folder.rs`).
  * `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map.
+ * `followHeldMap`: a door that writes something else than a map (a wiki, an organization) writes in the folder picked.
  */
 export async function resolveVaultHandle(
   handle: FileSystemDirectoryHandle,
-  { detectCodeProject = false }: { detectCodeProject?: boolean } = {},
+  { detectCodeProject = false, followHeldMap = true }: { detectCodeProject?: boolean; followHeldMap?: boolean } = {},
 ): Promise<ResolvedVaultHandle> {
   const asPicked: ResolvedVaultHandle = { handle, redirectedFrom: null, codeProjectRoot: null };
   const pickedPath = getTauriVaultRootPath(handle);
@@ -60,7 +61,7 @@ export async function resolveVaultHandle(
   // eslint-disable-next-line no-restricted-syntax -- a folder that cannot be read opens as picked, which reports its own access problem
   const folder = await readPickedFolder(pickedPath).catch(() => null);
   if (!folder) return asPicked;
-  if (folder.map) {
+  if (folder.map && followHeldMap) {
     const root = pickedPath.replace(/[/\\]+$/, '');
     const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
     const mapPath = [root, ...folder.map.split('/')].join(separator);

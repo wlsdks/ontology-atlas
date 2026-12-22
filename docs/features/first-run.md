@@ -130,11 +130,14 @@ optional automatic folder-opening guide remains controlled in Screen settings.
 
 What a picked folder is comes from its contents, never from a folder name or a README alone
 (`src-tauri/crates/folder-answers/src/picked_folder.rs`). A map is a folder whose notes say so in
-their frontmatter (a map kind, the vault README's kind, or an organization type) or that holds the
-app's records, and an empty `atlas/` is one waiting for its first note: the picked folder itself, else its `atlas/`, else its `docs/ontology/`, and the
-screen says when the one inside opened. Every screen calls a map by its project's name.
+their frontmatter (a map kind, the vault README's kind, or one of the organization document types) or that holds the
+app's records; in a code folder an `atlas/` with nothing in it, hidden files included, is one waiting for its first note. It is
+the picked folder itself, else its `atlas/`, else its `docs/ontology/`, and the
+screen says when the one inside opened. A project further down answers for itself: a repository
+called `atlas`, or a package of a monorepo with its own map, is not the map of the folder above. A
+door that makes a wiki or an organization writes in the folder picked, whatever map stands inside. Every screen calls a map by its project's name.
 A folder is code when its root holds a build file or it has more source files than notes, its own
-`docs/`, hidden, dependency and build folders left out. A map kept anywhere else is not looked for;
+`docs/`, a wiki's `sources/`, hidden, dependency and build folders left out. A map kept anywhere else is not looked for;
 picking that folder opens it.
 
 Picking a code folder with no map in the folder picker (the rail's folder switcher, the first-run
