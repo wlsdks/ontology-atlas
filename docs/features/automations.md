@@ -210,7 +210,9 @@ says the whole result, so a state changes the words and never the row's height o
 waiting for a busy computer, checking, how many concepts were compared with what is new and what this
 check found in all, then one sentence for each thing left out (concepts that could not be compared,
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
-run that was stopped, ran over five minutes, could compare no concept, had no Git, or could not read
+run that was stopped, ran over five minutes, could compare no concept (with the next step under it: Link a code file, a draft in the map's
+conversation, when no concept names one, else Open Git, since only committed documents and code are
+compared), had no Git, or could not read
 the folder, ask Git or save its result says which, and never that nothing is due; none of these
 replaces the last finished check. A finding is new when the last finished check did not list it and
 either compared its concept or ended before its change. One in a concept that check left out, with no
@@ -267,7 +269,7 @@ them; `ready_made_automations` answers the six ready-made files of an organizati
 the language of the app's locale, built into the app and judged the same way (none yet for a
 codebase folder), and `add_ready_made_automation` writes one of them by name through the
 person's create-only writer.
-Only the organization folder's screen shows them; the codebase folder's schedules above are
+Only the organization folder's screen shows them, on a button that says the plan does not run yet; the codebase folder's schedules above are
 unchanged.
 
 The frontmatter holds `title`, `blocks` and `lines`. Each block has an `id` (a short lowercase
