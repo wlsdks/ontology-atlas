@@ -105,6 +105,7 @@
     "subagents": "サブエージェント{total}件のうち{count}件"
   },
   "askInCard": "会話の許可カードで許可または拒否します",
+  "askNotWhole": "Atlasがコマンド全体を確認できないため、ここでは許可できません。会話で答えてください。",
   "action": {
     "conversation": "会話を開く",
     "workshop": "実行中画面で表示",

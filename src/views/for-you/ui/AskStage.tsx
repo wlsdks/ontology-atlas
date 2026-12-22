@@ -68,7 +68,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
               </Button>
             }
           >
-            {t('askInCard')}
+            {t(row.command === null ? 'askInCard' : 'askNotWhole')}
           </StageAct>
         ) : (
           <Answers row={row} requests={requests} />

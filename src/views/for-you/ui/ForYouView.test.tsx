@@ -634,6 +634,8 @@ describe('Allow and Deny on a request', () => {
     const sent = opened(row);
     renderView(asks(row), { onOpen });
     expect(within(stage()).queryByTestId('for-you-allow')).toBeNull();
+    // The same card has both answers for a command read whole, so this one says why it has none.
+    expect(within(stage()).getByText(enMessages.forYou.askNotWhole)).toBeInTheDocument();
     expect(within(stage()).getAllByRole('button')).toEqual([within(stage()).getByTestId('for-you-action')]);
     enter();
     expect(onOpen).toHaveBeenCalledWith(row);

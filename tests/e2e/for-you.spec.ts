@@ -376,14 +376,17 @@ async function answerCommandRead(page: Page, whole: boolean) {
     const inner = internals.invoke.bind(internals);
     internals.invoke = (command, args = {}) =>
       command === 'work_status_command_line'
-        ? Promise.resolve({ line: { words: [String(args.command)], full: whole ? String(args.command) : null, description: null, scriptLines: null, kind: 'test' }, push: null, whole })
+        ? Promise.resolve({ line: { words: whole ? [String(args.command)] : ['pnpm', 'build'], full: String(args.command), description: null, scriptLines: null, kind: 'test' }, push: null, whole })
         : inner(command, args);
   }, whole);
 }
 
+/** A chain and a loop: more than one command, so Rust shows only its first and never calls it whole. */
+const CHAINED_COMMAND = 'pnpm build && for width in 1040 1440 1728; do\n  node scripts/design/ui-look.mjs --route=/ko/for-you/ --widths=$width --out=shots/$width\ndone';
+
 /** An Atlas agent stopped on a command, over the conversation that raised it. */
 async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true) {
-  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: 'pnpm vitest run src/views/for-you' });
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: whole ? 'pnpm vitest run src/views/for-you' : CHAINED_COMMAND });
   await answerVaultRows(page, { kept: [], ...asked(longQuestion(locale)) });
   await answerCommandRead(page, whole);
   await openFolderFromFirstRun(page, 'en');
@@ -435,6 +438,7 @@ test.describe("an Atlas agent's command answered on its card", () => {
     await openStoppedAgent(page, 'en', false);
     await expect(page.getByTestId('for-you-allow')).toHaveCount(0);
     await expect(page.getByTestId('for-you-detail').getByRole('button')).toHaveCount(1);
+    await expect(page.getByTestId('for-you-foot')).toContainText('Atlas could not read the whole command');
     await page.getByTestId('for-you-action').click();
     await expect(page).toHaveURL(/\/topology\//);
   });

@@ -105,6 +105,7 @@
     "subagents": "{count} of {total, plural, one {# subagent} other {# subagents}}"
   },
   "askInCard": "Allow or deny it on the conversation's permission card",
+  "askNotWhole": "Atlas could not read the whole command, so it can't be allowed here. Answer in the conversation.",
   "action": {
     "conversation": "Open the conversation",
     "workshop": "Show in Running",

@@ -105,6 +105,7 @@
     "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
+  "askNotWhole": "명령 전체를 확인할 수 없어서 여기서는 허용할 수 없어요. 대화에서 답해 주세요.",
   "action": {
     "conversation": "대화 열기",
     "workshop": "실행 중 화면에서 보기",
