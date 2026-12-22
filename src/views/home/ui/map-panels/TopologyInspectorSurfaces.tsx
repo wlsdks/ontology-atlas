@@ -434,7 +434,6 @@ export function TopologyInspectorSurfaces({
                     count: summaryFreshness.get(panelDatasheetModel.slug)!.daysBehind,
                   })
                   : undefined,
-                summaryFreshnessAction: tSummaryFreshness("action"),
                 summaryHistoryUnavailable: tSummaryFreshness("unavailable"),
                 editConflictMessage: tEditProvenance("conflictMessage"),
                 close: t("controls.close"),

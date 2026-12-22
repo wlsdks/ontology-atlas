@@ -182,11 +182,10 @@ export function OntologyMapDetailPanel({
     <span role="status" data-testid="summary-history-unavailable" className="text-[color:var(--map-panel-text-tertiary)]">
       {labels.summaryHistoryUnavailable}
     </span>
-  ) : summaryStaleness && labels.summaryFreshnessPrefix && labels.summaryFreshnessLag && labels.summaryFreshnessAction ? (
+  ) : summaryStaleness && labels.summaryFreshnessPrefix && labels.summaryFreshnessLag ? (
     <SummaryFreshnessRow
       prefixLabel={labels.summaryFreshnessPrefix}
       lagLabel={labels.summaryFreshnessLag}
-      actionLabel={labels.summaryFreshnessAction}
     />
   ) : null;
   const judgmentItems: JudgmentItem[] = [

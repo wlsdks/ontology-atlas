@@ -28,7 +28,7 @@
     "evidenceNeedsFolder": "フォルダを開くと、Gitの履歴からレビューするケイパビリティに印を付けます",
     "evidenceUnreadable": "Gitの履歴を読み取れなかったため、根拠は不明です",
     "evidenceNoPaths": "コードのパスを書いたケイパビリティがないため、根拠は不明です",
-    "evidenceChecked": "ケイパビリティ{count}件は、文書の編集ではなく、エージェントが文書をコードと再確認したため、レビューするものから外れました。",
+    "evidenceChecked": "ケイパビリティ{count}件は、文書の編集ではなく、文書をコードと照合し直したため、レビューするものから外れました。",
     "trustMatches": "コードと一致",
     "trustChanged": "レビューするもの · 説明の後にコードが変更",
     "trustCheckFirst": "レビューするもの · 説明の後にコードが変更 · 先に確認{rank}",

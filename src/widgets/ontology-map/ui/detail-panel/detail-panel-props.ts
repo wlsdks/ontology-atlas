@@ -32,7 +32,6 @@ export interface OntologyMapDetailPanelLabels {
   /** Preformatted by the caller; undefined in the browser (no Git history), so the row never mounts. */
   summaryFreshnessPrefix?: string;
   summaryFreshnessLag?: string;
-  summaryFreshnessAction?: string;
   summaryHistoryUnavailable?: string;
   /** Project-only source receipt copy, preformatted by the caller. */
   sourceHeading?: string;
