@@ -3,10 +3,37 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
+import { checkCommitMessage, formatRejection } from '../../.githooks/commit-msg-language.mjs';
 import { spawnWithInput } from '../lib/spawn-with-input.mjs';
+
+/** Hook processes running at once: a hook is a chain of short programs, and a table of spellings is long. */
+const AT_ONCE = 4;
+
+/** Runs a hook file as its host does, one JSON payload on its input, without holding up the others. */
+function runHook(hook, payload, { env = {}, cwd = process.cwd() } = {}) {
+  return new Promise((done, fail) => {
+    const child = spawn('bash', [hook], { cwd, env: { ...process.env, ...env } });
+    const result = { stdout: '', stderr: '' };
+    for (const name of ['stdout', 'stderr']) child[name].setEncoding('utf8').on('data', (text) => { result[name] += text; });
+    child.on('error', fail).on('close', (status) => done({ ...result, status }));
+    child.stdin.on('error', () => {}); // A hook may answer before it has read everything.
+    child.stdin.end(typeof payload === 'string' ? payload : JSON.stringify(payload));
+  });
+}
+
+/** `check` over every item, `AT_ONCE` at a time; the first failure is thrown. */
+async function eachOf(items, check) {
+  assert.ok(items.length > 0, 'nothing to check');
+  const waiting = [...items];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (waiting.length) await check(waiting.shift());
+  }));
+}
+
+const shellCall = (command) => (typeof command === 'string' ? { tool_name: 'Bash', tool_input: { command } } : command);
 
 const HOOK_CONFIGS = [
   {
@@ -96,15 +123,21 @@ describe('agent hooks', () => {
       const code = (await readFile(`.codex/hooks/${name}`, 'utf8'))
         .split('\n')
         .filter((line) => line.trim() && !line.startsWith('#'));
-      assert.ok(code.length <= 3, `.codex/hooks/${name} carries its own logic; put it in .claude/hooks/${name}`);
-      assert.ok(code.some((line) => line.includes(`.claude/hooks/${name}`)), `.codex/hooks/${name} does not run .claude/hooks/${name}`);
+      // Exactly this, so what the Claude script does with a call is what the Codex entry does: the
+      // tables below give each spelling to the Claude script, and each Codex guard a refusal and a pass.
+      assert.deepEqual(code, [
+        'here="${BASH_SOURCE[0]%/*}"; [[ "$here" == "${BASH_SOURCE[0]}" ]] && here=.',
+        'unset CLAUDE_PROJECT_DIR',
+        `ATLAS_HOOK_ENTRY=.codex/hooks/${name} exec bash "$here/../../.claude/hooks/${name}"`,
+      ], `.codex/hooks/${name} carries its own logic or runs another file; put it in .claude/hooks/${name}`);
       await access(`.claude/hooks/${name}`, constants.R_OK);
     }
   });
 
-  it('blocks publish commands at shell command boundaries', () => {
-    for (const config of HOOK_CONFIGS) {
-      for (const command of [
+  it('blocks publish commands at shell command boundaries', async () => {
+    const [claude, codex] = HOOK_CONFIGS;
+    await eachOf([
+      ...[
         'npm publish',
         'cd mcp && npm publish',
         'echo ok\nnpm publish',
@@ -132,22 +165,21 @@ describe('agent hooks', () => {
         'pnpm exec npm pub',
         'npm pa',
         'npm pac',
-      ]) {
-        const payload =
-          typeof command === 'string'
-            ? { tool_name: 'Bash', tool_input: { command } }
-            : command;
-        const result = runPublishHook(config.publishHook, payload);
-        assert.equal(result.status, 0, `${config.name}: ${result.stderr}`);
-        assert.match(result.stdout, /"permissionDecision": "deny"/, `${config.name}: ${command}`);
-        assert.match(result.stdout, /npm publish guard/, `${config.name}: ${command}`);
-      }
-    }
+      ].map((command) => [claude.publishHook, command]),
+      [codex.publishHook, 'cd mcp && npm publish'],
+      [codex.publishHook, { tool_name: 'functions.exec_command', tool_input: { cmd: 'pnpm publish --access public' } }],
+    ], async ([hook, command]) => {
+      const result = await runHook(hook, shellCall(command)), said = `${hook}: ${JSON.stringify(command)}`;
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.match(result.stdout, /"permissionDecision": "deny"/, said);
+      assert.match(result.stdout, /npm publish guard/, said);
+    });
   });
 
-  it('allows read-only package commands and non-Bash tools', () => {
-    for (const config of HOOK_CONFIGS) {
-      for (const payload of [
+  it('allows read-only package commands and non-Bash tools', async () => {
+    const [claude, codex] = HOOK_CONFIGS;
+    await eachOf([
+      ...[
         { tool_name: 'Bash', tool_input: { command: 'npm pack --dry-run' } },
         { tool_name: 'Bash', tool_input: { command: 'npm whoami && npm view ontology-atlas-mcp' } },
         { tool_name: 'Bash', tool_input: { command: 'cat <<EOF\nnpm publish\nEOF' } },
@@ -156,30 +188,24 @@ describe('agent hooks', () => {
         { tool_name: 'Bash', tool_input: { command: 'echo npm publish && rg "pnpm publish" docs' } },
         { tool_name: 'Bash', tool_input: { command: 'pnpm vitest run scripts/publish.test.mjs' } },
         { tool_name: 'Bash', tool_input: { command: 'npm pa --dry-run && npm view publisher && npm run build' } },
-      ]) {
-        const result = runPublishHook(config.publishHook, payload);
-        assert.equal(result.status, 0, `${config.name}: ${result.stderr}`);
-        assert.equal(result.stdout, '', config.name);
-      }
-    }
+      ].map((payload) => [claude.publishHook, payload]),
+      [codex.publishHook, { tool_name: 'exec_command', tool_input: { cmd: 'npm pack --dry-run' } }],
+    ], async ([hook, payload]) => {
+      const result = await runHook(hook, payload);
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.equal(result.stdout, '', `${hook}: ${JSON.stringify(payload.tool_input)}`);
+    });
   });
 
   /**
    * Each command defeats a step of `pnpm pr:land`: shared lock, main merge, local lanes, single CI
    * run.
    */
-  const LANDING_HOOKS = [
-    { name: 'Claude Code', hook: '.claude/hooks/block-manual-landing.sh' },
-    { name: 'Codex', hook: '.codex/hooks/block-manual-landing.sh' },
-  ];
+  const [LANDING, CODEX_LANDING] = ['.claude/hooks/block-manual-landing.sh', '.codex/hooks/block-manual-landing.sh'];
 
-  function runLandingHook(hookPath, payload) {
-    return spawnWithInput('bash', [hookPath], { input: JSON.stringify(payload), encoding: 'utf8' });
-  }
-
-  it('refuses landing a pull request by hand', () => {
-    for (const config of LANDING_HOOKS) {
-      for (const command of [
+  it('refuses landing a pull request by hand', async () => {
+    await eachOf([
+      ...[
         'gh pr merge 1',
         'gh pr merge 1572 --squash --delete-branch',
         'cd /repo && gh pr merge 12 --admin',
@@ -191,22 +217,22 @@ describe('agent hooks', () => {
         'gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash',
         { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } },
         { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } },
-      ]) {
-        const payload =
-          typeof command === 'string' ? { tool_name: 'Bash', tool_input: { command } } : command;
-        const result = runLandingHook(config.hook, payload);
-        assert.equal(result.status, 0, `${config.name}: ${result.stderr}`);
-        assert.match(result.stdout, /"permissionDecision": "deny"/, `${config.name}: ${JSON.stringify(command)}`);
-        assert.match(result.stdout, /merge guard/, `${config.name}: ${JSON.stringify(command)}`);
-        // A refusal that does not name the replacement is a wall, not a gate.
-        assert.match(result.stdout, /pnpm pr:land/, `${config.name}: ${JSON.stringify(command)}`);
-      }
-    }
+      ].map((command) => [LANDING, command]),
+      [CODEX_LANDING, { tool_name: 'functions.exec_command', tool_input: { cmd: 'gh pr merge 3' } }],
+      [CODEX_LANDING, { tool_name: 'exec_command', tool_input: { cmd: 'gh pr create --title x' } }],
+    ], async ([hook, command]) => {
+      const result = await runHook(hook, shellCall(command)), said = `${hook}: ${JSON.stringify(command)}`;
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.match(result.stdout, /"permissionDecision": "deny"/, said);
+      assert.match(result.stdout, /merge guard/, said);
+      // A refusal that does not name the replacement is a wall, not a gate.
+      assert.match(result.stdout, /pnpm pr:land/, said);
+    });
   });
 
-  it('passes the lander, a draft pull request, and every read-only gh command', () => {
-    for (const config of LANDING_HOOKS) {
-      for (const payload of [
+  it('passes the lander, a draft pull request, and every read-only gh command', async () => {
+    await eachOf([
+      ...[
         { tool_name: 'Bash', tool_input: { command: 'pnpm pr:land 1572' } },
         { tool_name: 'Bash', tool_input: { command: 'pnpm pr:land 1572 --cleanup /tmp/wt' } },
         { tool_name: 'Bash', tool_input: { command: 'pnpm run pr:land 1572' } },
@@ -222,12 +248,13 @@ describe('agent hooks', () => {
         // A pull request body may quote the very commands this guard refuses.
         { tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --body "$(cat <<EOF\nnever gh pr merge by hand\nEOF\n)"' } },
         { tool_name: 'Read', tool_input: { command: 'gh pr merge 1' } },
-      ]) {
-        const result = runLandingHook(config.hook, payload);
-        assert.equal(result.status, 0, `${config.name}: ${result.stderr}`);
-        assert.equal(result.stdout, '', `${config.name}: ${JSON.stringify(payload.tool_input)}`);
-      }
-    }
+      ].map((payload) => [LANDING, payload]),
+      [CODEX_LANDING, { tool_name: 'exec_command', tool_input: { cmd: 'pnpm pr:land 1572' } }],
+    ], async ([hook, payload]) => {
+      const result = await runHook(hook, payload);
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.equal(result.stdout, '', `${hook}: ${JSON.stringify(payload.tool_input)}`);
+    });
   });
 });
 
@@ -237,17 +264,13 @@ describe('guards without a working python3', () => {
     try {
       await writeFile(join(bin, 'python3'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-      for (const name of ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit']) {
-        for (const hook of [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]) {
-          const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm publish' } });
-          const result = spawnWithInput('bash', [hook], { input, encoding: 'utf8', env });
-          assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-          assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
-        }
-      }
-      const secret = spawnWithInput('bash', ['.codex/hooks/block-secret-read.sh'], {
-        input: JSON.stringify({ tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }), encoding: 'utf8', env,
+      const guards = ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit'];
+      await eachOf(guards.flatMap((name) => [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]), async (hook) => {
+        const result = await runHook(hook, shellCall('npm publish'), { env });
+        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+        assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
       });
+      const secret = await runHook('.codex/hooks/block-secret-read.sh', { tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }, { env });
       assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
     } finally {
       await rm(bin, { recursive: true, force: true });
@@ -259,66 +282,68 @@ describe('guards without a working python3', () => {
 // reads each host's payload, knows the web-researcher, and cannot be switched off by an agent.
 describe('source guard', () => {
   const GUARDS = ['.claude/hooks/block-refused-source.sh', '.codex/hooks/block-refused-source.sh'];
-  const ask = (hook, payload, env = {}) => {
-    const result = spawnWithInput('bash', [hook], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ATLAS_RESEARCH_ALLOW: '', ...env } });
+  const ask = async (hook, payload, env = {}) => {
+    const result = await runHook(hook, payload, { env: { ATLAS_RESEARCH_ALLOW: '', ...env } });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout === '' ? null : JSON.parse(result.stdout).hookSpecificOutput;
   };
   const page = (url) => ({ tool_name: 'WebFetch', tool_input: { url, prompt: 'What does it say?' } });
   const shell = (command, agent) => ({ tool_name: 'Bash', tool_input: { command }, ...(agent && { agent_type: agent }) });
 
-  it('refuses a refused page and shell fetch for every agent, says what to do instead, and opens a fine page', () => {
-    for (const hook of GUARDS) {
-      for (const payload of [
-        page('https://x.com/a/status/1'),
-        { ...page('https://open.example/?u=https%3A%2F%2FX.com%2Fa'), agent_type: 'web-fetch' },
-        { tool_name: 'mcp__browser__navigate', tool_input: { url: 'https://www.youtube.com/watch?v=1' } },
-        shell('curl https://old.reddit.com/r/rust'),
-        shell('curl https://old.reddit.com/r/rust', 'implementer'),
-        { tool_name: 'functions.exec_command', tool_input: { cmd: 'wget https://old.reddit.com/r/rust' } },
-      ]) {
-        const decision = ask(hook, payload);
-        assert.equal(decision?.permissionDecision, 'deny', `${hook}: ${JSON.stringify(payload)}`);
-        assert.match(decision.permissionDecisionReason, /Instead: /);
-      }
-      for (const payload of [
-        page('https://code.claude.com/docs/en/hooks'),
-        shell('curl -fsS http://127.0.0.1:3000/'),
-        { tool_name: 'Read', tool_input: { file_path: 'docs/README.md' } },
-      ]) assert.equal(ask(hook, payload), null, `${hook}: ${JSON.stringify(payload)}`);
-    }
+  it('refuses a refused page and shell fetch for every agent, says what to do instead, and opens a fine page', async () => {
+    const [claude, codex] = GUARDS;
+    const refused = [
+      page('https://x.com/a/status/1'),
+      { ...page('https://open.example/?u=https%3A%2F%2FX.com%2Fa'), agent_type: 'web-fetch' },
+      { tool_name: 'mcp__browser__navigate', tool_input: { url: 'https://www.youtube.com/watch?v=1' } },
+      shell('curl https://old.reddit.com/r/rust'),
+      shell('curl https://old.reddit.com/r/rust', 'implementer'),
+      { tool_name: 'functions.exec_command', tool_input: { cmd: 'wget https://old.reddit.com/r/rust' } },
+    ];
+    await eachOf([...refused.map((payload) => [claude, payload]), [codex, refused.at(-1)]], async ([hook, payload]) => {
+      const decision = await ask(hook, payload);
+      assert.equal(decision?.permissionDecision, 'deny', `${hook}: ${JSON.stringify(payload)}`);
+      assert.match(decision.permissionDecisionReason, /Instead: /);
+    });
+    const opened = [
+      page('https://code.claude.com/docs/en/hooks'),
+      shell('curl -fsS http://127.0.0.1:3000/'),
+      { tool_name: 'Read', tool_input: { file_path: 'docs/README.md' } },
+    ];
+    await eachOf([...opened.map((payload) => [claude, payload]), [codex, opened[1]]], async ([hook, payload]) =>
+      assert.equal(await ask(hook, payload), null, `${hook}: ${JSON.stringify(payload)}`));
   });
 
-  it('holds only the web-researcher to reading commands', () => {
+  it('holds only the web-researcher to reading commands', async () => {
     const [hook] = GUARDS;
-    assert.match(ask(hook, shell('curl https://open.example/', 'web-researcher')).permissionDecisionReason, /reading commands only/);
-    assert.equal(ask(hook, shell('curl https://open.example/', 'implementer')), null);
-    assert.equal(ask(hook, shell('git log -3', 'web-researcher')), null);
-    assert.equal(ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: process.cwd() }), null);
-    assert.match(ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: tmpdir() }).permissionDecisionReason, /only in this repository/);
+    assert.match((await ask(hook, shell('curl https://open.example/', 'web-researcher'))).permissionDecisionReason, /reading commands only/);
+    assert.equal(await ask(hook, shell('curl https://open.example/', 'implementer')), null);
+    assert.equal(await ask(hook, shell('git log -3', 'web-researcher')), null);
+    assert.equal(await ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: process.cwd() }), null);
+    assert.match((await ask(hook, { ...shell('git log -3', 'web-researcher'), cwd: tmpdir() })).permissionDecisionReason, /only in this repository/);
   });
 
-  it('opens one page the owner named when the session started, and refuses an agent that sets the switch', () => {
+  it('opens one page the owner named when the session started, and refuses an agent that sets the switch', async () => {
     const [hook] = GUARDS;
     const env = { ATLAS_RESEARCH_ALLOW: 'https://x.com/a/status/1' };
-    assert.equal(ask(hook, page('https://x.com/a/status/1'), env), null);
-    assert.ok(ask(hook, page('https://x.com/a/status/2'), env));
-    assert.match(ask(hook, shell('ATLAS_RESEARCH_ALLOW=https://x.com/b claude -p hi')).permissionDecisionReason, /owner's own switch/);
-    assert.equal(ask(hook, page('https://x.com/b?note=ATLAS_RESEARCH_ALLOW=https://x.com/b')).permissionDecision, 'deny');
+    assert.equal(await ask(hook, page('https://x.com/a/status/1'), env), null);
+    assert.ok(await ask(hook, page('https://x.com/a/status/2'), env));
+    assert.match((await ask(hook, shell('ATLAS_RESEARCH_ALLOW=https://x.com/b claude -p hi'))).permissionDecisionReason, /owner's own switch/);
+    assert.equal((await ask(hook, page('https://x.com/b?note=ATLAS_RESEARCH_ALLOW=https://x.com/b'))).permissionDecision, 'deny');
   });
 
   it('refuses when it cannot read the call, and only what could reach the web when node does not run', async () => {
     const [hook] = GUARDS;
-    assert.equal(ask(hook, 'not json').permissionDecision, 'deny');
+    assert.equal((await ask(hook, 'not json')).permissionDecision, 'deny');
     const bin = await mkdtemp(join(tmpdir(), 'atlas-nonode-'));
     try {
       await writeFile(join(bin, 'node'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
-      const broken = (call) => ask(hook, call, { PATH: `${bin}:${process.env.PATH}` })?.permissionDecision ?? 'allow';
-      assert.equal(broken(shell('curl open.example')), 'deny');
-      assert.equal(broken({ tool_name: 'WebFetch', tool_input: { url: 'open.example' } }), 'deny');
-      assert.equal(broken(shell('ls', 'web-researcher')), 'deny');
+      const broken = async (call) => (await ask(hook, call, { PATH: `${bin}:${process.env.PATH}` }))?.permissionDecision ?? 'allow';
+      assert.equal(await broken(shell('curl open.example')), 'deny');
+      assert.equal(await broken({ tool_name: 'WebFetch', tool_input: { url: 'open.example' } }), 'deny');
+      assert.equal(await broken(shell('ls', 'web-researcher')), 'deny');
       // The shell that repairs the guard keeps working.
-      assert.equal(broken(shell('git checkout --ours a.mjs')), 'allow');
+      assert.equal(await broken(shell('git checkout --ours a.mjs')), 'allow');
     } finally {
       await rm(bin, { recursive: true, force: true });
     }
@@ -326,13 +351,11 @@ describe('source guard', () => {
 });
 
 describe('Git safety guard', () => {
-  const GUARDS = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
-  const run = (hook, command) =>
-    spawnWithInput('bash', [hook], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8' });
+  const [CLAUDE, CODEX] = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
 
-  it('refuses bypass, force push, a push to main, and reset --hard in every spelling', () => {
-    for (const hook of GUARDS) {
-      for (const command of [
+  it('refuses bypass, force push, a push to main, and reset --hard in every spelling', async () => {
+    await eachOf([
+      ...[
         'git commit --no-verify -m x',
         'git commit -n -m x',
         'git push --force origin feat/x',
@@ -344,29 +367,31 @@ describe('Git safety guard', () => {
         'git reset --hard origin/main',
         'git -c core.x=1 reset --hard',
         'pnpm lint && git push --force',
-      ]) {
-        const result = run(hook, command);
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /"permissionDecision": "deny"/, `${hook}: ${command}`);
-      }
-    }
+      ].map((command) => [CLAUDE, command]),
+      [CODEX, 'git push --force origin feat/x'],
+    ], async ([hook, command]) => {
+      const result = await runHook(hook, shellCall(command));
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.match(result.stdout, /"permissionDecision": "deny"/, `${hook}: ${command}`);
+    });
   });
 
-  it('passes ordinary pushes, branches named after main, and read-only git', () => {
-    for (const hook of GUARDS) {
-      for (const command of [
+  it('passes ordinary pushes, branches named after main, and read-only git', async () => {
+    await eachOf([
+      ...[
         'git push -u origin chore/harness',
         'git push origin main-5',
         'git -C /a/b status',
         'git reset --soft HEAD~1',
         'git log --oneline main',
         'git commit -m "$(cat <<EOF\nnever --no-verify\nEOF\n)"',
-      ]) {
-        const result = run(hook, command);
-        assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.equal(result.stdout, '', `${hook}: ${command}`);
-      }
-    }
+      ].map((command) => [CLAUDE, command]),
+      [CODEX, 'git push -u origin chore/harness'],
+    ], async ([hook, command]) => {
+      const result = await runHook(hook, shellCall(command));
+      assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+      assert.equal(result.stdout, '', `${hook}: ${command}`);
+    });
   });
 });
 
@@ -522,21 +547,18 @@ function executablePathFromHookCommand(command) {
   return path;
 }
 
-function runPublishHook(hookPath, payload) {
-  return spawnWithInput('bash', [hookPath], {
-    input: JSON.stringify(payload),
-    encoding: 'utf8',
-  });
-}
-
 // The commit-message language gate. Its first draft used `grep -P`, which BSD
 // grep does not have, so on macOS `sh` resolved `/usr/bin/grep`, the `|| true`
 // swallowed the error and every Korean subject passed. It looked alive from an
-// interactive shell with GNU grep on PATH. These cases therefore drive the real
-// hook through `sh`, the way Git invokes it, rather than importing the module
-// and trusting that the wiring around it works.
+// interactive shell with GNU grep on PATH. So the real hook runs through `sh`, the way Git invokes
+// it, for an accepted message, each kind of refusal and a message of comments; it ends by handing
+// the file to `commit-msg-language.mjs`, which the other spellings ask directly.
 describe('commit-msg language gate', () => {
-  const runHook = async (message) => {
+  const judged = (message) => {
+    const verdict = checkCommitMessage(message);
+    return { status: verdict.ok ? 0 : 1, stderr: verdict.ok ? '' : formatRejection(verdict) };
+  };
+  const runGitHook = async (message) => {
     const directory = await mkdtemp(join(tmpdir(), 'commit-msg-'));
     try {
       const file = join(directory, 'COMMIT_EDITMSG');
@@ -563,40 +585,44 @@ describe('commit-msg language gate', () => {
       !/grep\s+-[a-zA-Z]*P/.test(code),
       'commit-msg must not use grep -P: BSD grep has no PCRE and the gate fails open',
     );
+    assert.equal(code.trim().split('\n').at(-1), 'exec node "$(dirname "$0")/commit-msg-language.mjs" "$msg_file"');
   });
 
   it('accepts an English subject and body', async () => {
-    const { status } = await runHook('fix: restore the alpha token\n\nThe ramp move dropped it.\n');
+    const { status } = await runGitHook('fix: restore the alpha token\n\nThe ramp move dropped it.\n');
     assert.equal(status, 0);
   });
 
   it('rejects a non-English subject and names the offending line', async () => {
-    const { status, stderr } = await runHook('feat: 관문 모션 셋\n');
+    const { status, stderr } = await runGitHook('feat: 관문 모션 셋\n');
     assert.equal(status, 1, 'a Korean subject must not commit');
     assert.match(stderr, /must be English/);
     assert.match(stderr, /rules\/git\.md/);
   });
 
   it('rejects a non-English body under an English subject', async () => {
-    const { status } = await runHook('fix: restore tokens\n\n토큰이 빠졌다.\n');
+    const { status } = await runGitHook('fix: restore tokens\n\n토큰이 빠졌다.\n');
     assert.equal(status, 1);
   });
 
   it('catches kana and Han, not only Hangul', async () => {
-    assert.equal((await runHook('chore: テスト\n')).status, 1);
-    assert.equal((await runHook('docs: 测试\n')).status, 1);
+    assert.equal(judged('chore: テスト\n').status, 1);
+    assert.equal(judged('docs: 测试\n').status, 1);
   });
 
   it('catches jamo-only Korean and halfwidth kana too (bug sweep 2026-09-01)', async () => {
     // Compatibility jamo (laughter shorthand, U+3131) and halfwidth forms sat
     // outside the class while the markdown HANGUL inventory counts them.
-    assert.equal((await runHook(`fix: ${'\u3131\u3131'} cleanup\n`)).status, 1);
-    assert.equal((await runHook(`chore: ${'\uFF76\uFF80\uFF76\uFF85'} pass\n`)).status, 1);
+    assert.equal(judged(`fix: ${'\u3131\u3131'} cleanup\n`).status, 1);
+    assert.equal(judged(`chore: ${'\uFF76\uFF80\uFF76\uFF85'} pass\n`).status, 1);
   });
 
   it('refuses a subject with no conventional prefix and quotes the allowed list', async () => {
-    for (const subject of ['wip', 'wip2', 'WIP: the library work', 'just fixing things']) {
-      const { status, stderr } = await runHook(`${subject}\n`);
+    const subjects = ['wip', 'wip2', 'WIP: the library work', 'just fixing things'];
+    for (const { subject, status, stderr } of [
+      { subject: subjects[0], ...await runGitHook(`${subjects[0]}\n`) },
+      ...subjects.map((subject) => ({ subject, ...judged(`${subject}\n`) })),
+    ]) {
       assert.equal(status, 1, `"${subject}" must not commit`);
       assert.match(stderr, /conventional prefix/);
       // A blocked agent reads only the refusal, so the whole list has to be in it.
@@ -610,18 +636,18 @@ describe('commit-msg language gate', () => {
 
   it('accepts every prefix the rule lists, with and without a scope', async () => {
     for (const prefix of ['feat', 'fix', 'docs', 'refactor', 'chore', 'test', 'style', 'perf', 'design']) {
-      assert.equal((await runHook(`${prefix}: make the thing clearer\n`)).status, 0, prefix);
-      assert.equal((await runHook(`${prefix}(map): make the thing clearer\n`)).status, 0, `${prefix}(map)`);
+      assert.equal(judged(`${prefix}: make the thing clearer\n`).status, 0, prefix);
+      assert.equal(judged(`${prefix}(map): make the thing clearer\n`).status, 0, `${prefix}(map)`);
     }
   });
 
   it('refuses a near-miss shape rather than guessing what was meant', async () => {
     // No space after the colon, a capitalised prefix, and a prefix that is not on
     // the list. Each one looks conventional and is not.
-    assert.equal((await runHook('feat:no space\n')).status, 1);
-    assert.equal((await runHook('Feat: capitalised\n')).status, 1);
-    assert.equal((await runHook('build: not on the list\n')).status, 1);
-    assert.equal((await runHook('feat(): empty scope\n')).status, 1);
+    assert.equal(judged('feat:no space\n').status, 1);
+    assert.equal(judged('Feat: capitalised\n').status, 1);
+    assert.equal(judged('build: not on the list\n').status, 1);
+    assert.equal(judged('feat(): empty scope\n').status, 1);
   });
 
   // Shapes this repository's history carries, injected so the test never reads live history.
@@ -643,19 +669,18 @@ describe('commit-msg language gate', () => {
   ];
 
   it('refuses none of the subject shapes this repository writes', async () => {
-    const { checkCommitMessage } = await import('../../.githooks/commit-msg-language.mjs');
     const refused = PRACTICE_SUBJECTS.filter((subject) => !checkCommitMessage(`${subject}\n`).ok);
     assert.deepEqual(refused, [], `the gate refuses subjects this repository writes:\n${refused.join('\n')}`);
   });
 
   it('leaves generated subjects alone — merge, revert, fixup', async () => {
-    assert.equal((await runHook("Merge branch 'x' into main\n")).status, 0);
-    assert.equal((await runHook('Revert "feat: 관문 모션 셋"\n')).status, 0);
-    assert.equal((await runHook('fixup! feat: 관문 모션 셋\n')).status, 0);
+    assert.equal(judged("Merge branch 'x' into main\n").status, 0);
+    assert.equal(judged('Revert "feat: 관문 모션 셋"\n').status, 0);
+    assert.equal(judged('fixup! feat: 관문 모션 셋\n').status, 0);
   });
 
   it('ignores Git comment lines, which never ship', async () => {
-    const { status } = await runHook('# Please enter the commit message\n# 한국어 안내문\n');
+    const { status } = await runGitHook('# Please enter the commit message\n# 한국어 안내문\n');
     assert.equal(status, 0);
   });
 });
@@ -673,16 +698,13 @@ describe('Codex secret read guard', () => {
   const HOOK = '.codex/hooks/block-secret-read.sh';
   const root = process.cwd();
 
-  const fire = (command) => {
-    const result = spawnWithInput('bash', [HOOK], {
-      cwd: root,
-      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
-      encoding: 'utf8',
-      env: { ...process.env, ATLAS_HOOK_ROOT: root },
-    });
-    return (result.stdout ?? '').trim();
+  const fire = async (command) => {
+    const result = await runHook(HOOK, shellCall(command), { env: { ATLAS_HOOK_ROOT: root } });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
   };
-  const blocks = (command) => fire(command) !== '';
+  const refuses = async (command) => assert.notEqual(await fire(command), '', `${command} must be refused`);
+  const passes = async (command) => assert.equal(await fire(command), '', `${command} must not be refused`);
 
   it('is executable where .codex/hooks.json points', async () => {
     await access(HOOK, constants.X_OK);
@@ -694,39 +716,33 @@ describe('Codex secret read guard', () => {
       .map((line) => line.trim())
       .filter((line) => /^\.env(\.[A-Za-z0-9._-]+)?$/.test(line));
     assert.ok(names.length >= 3, '.gitignore lists no .env names — this sweep would pass vacuously');
-    for (const name of names) {
-      assert.ok(blocks(`cat ${name}`), `cat ${name} must be refused`);
-    }
+    await eachOf(names.map((name) => `cat ${name}`), refuses);
   });
 
-  it('follows the secret through pipelines, chains and command substitution', () => {
-    for (const command of [
+  it('follows the secret through pipelines, chains and command substitution', async () => {
+    await eachOf([
       'pnpm build && cat .env',
       'echo hi; sed -n 1p .env',
       'xxd .env | head',
       'echo $(cat .env)',
       'grep KEY .env.prod',
       'cat config/.env',
-    ]) {
-      assert.ok(blocks(command), `${command} must be refused`);
-    }
+    ], refuses);
   });
 
-  it('leaves the tracked placeholder and ordinary work alone', () => {
-    for (const command of [
+  it('leaves the tracked placeholder and ordinary work alone', async () => {
+    await eachOf([
       'cat .env.example',
       'cp .env.example .env.local',
       'cat README.md',
       'pnpm test',
       'git commit -m "document .env handling"',
       'rg SECRET .',
-    ]) {
-      assert.equal(blocks(command), false, `${command} must not be refused`);
-    }
+    ], passes);
   });
 
-  it('treats a heredoc body as data, not as a command', () => {
-    assert.equal(blocks("cat <<'EOF'\ncat .env\nEOF"), false);
+  it('treats a heredoc body as data, not as a command', async () => {
+    await passes("cat <<'EOF'\ncat .env\nEOF");
   });
 
   const KEY_SAMPLES = {
@@ -750,14 +766,12 @@ describe('Codex secret read guard', () => {
     const keyRules = deny.filter((rule) => !/^Read\(\.env/.test(rule));
     assert.ok(keyRules.length >= 10, 'the Claude deny list names no key files');
     assert.deepEqual(keyRules.filter((rule) => !(rule in KEY_SAMPLES)), [], 'a Claude deny rule has no Codex sample');
-    for (const rule of keyRules) assert.ok(blocks(KEY_SAMPLES[rule]), `${KEY_SAMPLES[rule]} must be refused (${rule})`);
-    for (const command of ['cat src/keyboard.ts', 'ls ~/.ssh', 'cat docs/DESKTOP-MACOS.md']) {
-      assert.equal(blocks(command), false, `${command} must not be refused`);
-    }
+    await eachOf(keyRules.map((rule) => KEY_SAMPLES[rule]), refuses);
+    await eachOf(['cat src/keyboard.ts', 'ls ~/.ssh', 'cat docs/DESKTOP-MACOS.md'], passes);
   });
 
-  it('names the file, the rule, and the readable alternative when it refuses', () => {
-    const parsed = JSON.parse(fire('cat .env'));
+  it('names the file, the rule, and the readable alternative when it refuses', async () => {
+    const parsed = JSON.parse(await fire('cat .env'));
     assert.equal(parsed.hookSpecificOutput.permissionDecision, 'deny');
     const reason = parsed.hookSpecificOutput.permissionDecisionReason;
     assert.match(reason, /\.env/);
