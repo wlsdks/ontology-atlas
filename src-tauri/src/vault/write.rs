@@ -1,26 +1,14 @@
 use super::save_over::{Over, SIDECAR_FOLDER, SaveOver};
+#[cfg(not(unix))]
+use super::scope::resolve_write_target_inside;
 use super::scope::{
     canonical_root, normalize_relative_path, resolve_directory_target_inside, resolve_inside,
 };
-#[cfg(not(unix))]
-use super::scope::{ensure_inside_canonical, resolve_write_target_inside};
 use crate::blocking::run_blocking;
 #[cfg(unix)]
 use crate::confined_files;
 use std::fs;
 use std::path::Path;
-
-/// The rename already published the file, so a failed folder flush is a log line, not a failed
-/// write: the person would otherwise be told a save failed that landed.
-#[cfg(not(unix))]
-fn log_failed_folder_flush(path: &std::path::Path, flush: ::confined_files::FolderFlush) {
-    if let ::confined_files::FolderFlush::Failed(error) = flush {
-        log::warn!(
-            "wrote {} but could not flush its folder: {error}",
-            path.display()
-        );
-    }
-}
 
 /// The answer a save gets when the file is no longer the version it was made from: the crate's
 /// `VaultConflict`, whose words the WebView turns into its conflict error.
@@ -456,29 +444,31 @@ fn write_noting_conflict(
         )
     };
 
-    #[cfg(not(unix))]
+    // The path is resolved to the real place a link leads, but the write is confined by the
+    // folder's handle: what the path named when it was resolved no longer decides where it lands.
+    #[cfg(windows)]
     let written = {
         let _ = mode;
         let path = resolve_write_target_inside(root_path, relative_path)?;
         after_validation();
-        #[cfg(windows)]
+        let (folder, file_name) = super::scope::held_parent(&path)?;
         windows_checks::check_writable(&path)
             .map_err(|error| read_only_refusal(relative_path, &error))?;
-        ::confined_files::write_file_durably_with(
-            &path,
-            |file| {
-                use std::io::Write;
-                file.write_all(content)
-            },
-            || {
-                #[cfg(test)]
-                super::another_writer::may_change(root_path);
-                replacing = Some(one_at_a_time());
-                refuse_conflict(conflict_at(Entry { path: &path }, relative_path, over)?)
-            },
-        )
-        .map(|flush| log_failed_folder_flush(&path, flush))
-        .map_err(|error| error.to_string())
+        folder
+            .write_file_with(
+                file_name,
+                |file| {
+                    use std::io::Write;
+                    file.write_all(content)
+                },
+                || {
+                    #[cfg(test)]
+                    super::another_writer::may_change(root_path);
+                    replacing = Some(one_at_a_time());
+                    refuse_conflict(conflict_at(Entry { path: &path }, relative_path, over)?)
+                },
+            )
+            .map_err(|error| error.to_string())
     };
 
     drop(replacing);
@@ -649,13 +639,11 @@ fn ensure_vault_directory_after_validation(
         parent.sync_all().map_err(|error| error.to_string())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
         let path = resolve_directory_target_inside(root_path, relative_path)?;
         after_validation();
-        fs::create_dir_all(&path).map_err(|err| err.to_string())?;
-        ensure_inside_canonical(root_path, &path)?;
-        Ok(())
+        super::scope::create_directory_inside(root_path, &path)
     }
 }
 
@@ -902,6 +890,55 @@ mod atomic_write_tests {
             std::fs::read_to_string(original_sidecar.join("project-sources.json")).unwrap(),
             "inside-new"
         );
+    }
+
+    /// The folder is resolved inside the vault, then swapped for a junction to a folder outside
+    /// before the write opens it: the write is refused, and nothing reaches the outside folder.
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path();
+        let vault = base.join("vault");
+        let notes = vault.join("notes");
+        let original_notes = vault.join("notes-original");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&notes).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(notes.join("kept.md"), "inside").unwrap();
+
+        let result = write_vault_bytes_after_validation(
+            &vault.to_string_lossy(),
+            "notes/new.md",
+            b"carried",
+            None,
+            Over::NewFile,
+            || {
+                std::fs::rename(&notes, &original_notes).unwrap();
+                let made = std::process::Command::new("cmd")
+                    .args(["/C", "mklink", "/J"])
+                    .arg(&notes)
+                    .arg(&outside)
+                    .output()
+                    .unwrap();
+                assert!(made.status.success(), "{made:?}");
+            },
+        );
+
+        let reached: Vec<_> = std::fs::read_dir(&outside)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        std::fs::remove_dir(&notes).ok();
+        assert!(
+            reached.is_empty(),
+            "the write followed the junction outside the vault: {reached:?}"
+        );
+        assert_eq!(
+            result,
+            Err("resolved path must stay inside the selected vault".to_string())
+        );
+        assert!(!original_notes.join("new.md").exists());
     }
 
     #[cfg(unix)]

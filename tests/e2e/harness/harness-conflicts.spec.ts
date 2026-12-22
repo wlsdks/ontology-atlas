@@ -141,7 +141,7 @@ async function installConflicts(page: Page, answer: Answer): Promise<void> {
           case "work_status_fingerprint":
             return Promise.resolve(`v${state.version}`);
           case "work_status_read":
-            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", worktrees: rows });
+            return Promise.resolve({ status: "ready", root, repository: "storefront", host: "github.com", baseBranch: "main", agentProcessesRead: { kind: "known" }, worktrees: rows });
           default:
             return inner(command, args);
         }

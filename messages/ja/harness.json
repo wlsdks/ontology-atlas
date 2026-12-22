@@ -4,7 +4,7 @@
   "viewsAria": "ハーネスの表示",
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
-    "problemsAria": "{label}、直すもの{problems}件",
+    "problemsAria": "{label} {problems}、直すもの",
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {

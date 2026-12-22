@@ -28,7 +28,7 @@ export function row(branch: string, patch: Row = {}, root = REPO_ROOT): Row {
   const id = branch.replace(/[^a-z0-9]+/gi, "-");
   return {
     id, path: `${root}/.claude/worktrees/${id}`, branch, head: "abc1234", mainCheckout: false, missing: false,
-    standing: "ahead", ahead: 2, lastCommitAt: NOW_S - 600, lastCommitAuthor: "stark", lock: null, acpPid: null, agentProcesses: [],
+    standing: "ahead", ahead: 2, lastCommitAt: NOW_S - 600, lastCommitAuthor: "stark", lock: null, acpPids: [], agentProcesses: [],
     ...patch,
   };
 }
@@ -99,8 +99,10 @@ export interface CommandLineAnswer {
 export interface OpenOptions {
   /** The first answer of the file-change pulse; `null` answers as a system without one. */
   pulse?: unknown;
-  /** The first load sample; `null` answers as a system without load. */
+  /** The first load sample; `{ kind: "unknown", why: "no-source" }` answers as a system without load. */
   load?: unknown;
+  /** What `work_status_read` says of the agent-process read; known by default. */
+  agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" };
   /** What the session list says from the first read. */
   sessions?: unknown[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
@@ -120,6 +122,7 @@ interface InitArgs {
   reads: Activity;
   pulse: unknown;
   load: unknown;
+  agentProcessesRead: unknown;
   sessions: unknown[];
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
@@ -137,12 +140,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     reads: activity,
     pulse: "pulse" in options ? options.pulse : { worktrees: {} },
     load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null },
+    agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     sessions: options.sessions ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
   };
-  await page.addInitScript(({ initial, reads, pulse, load, sessions: firstSessions, root, commandLines, over }: InitArgs) => {
+  await page.addInitScript(({ initial, reads, pulse, load, agentProcessesRead, sessions: firstSessions, root, commandLines, over }: InitArgs) => {
     type Args = Record<string, unknown> & { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null; command?: string };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read", pulse, load };
@@ -316,7 +320,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }
       if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       if (command === "work_status_read") {
-        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", worktrees: structuredClone(state.rows) });
+        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, worktrees: structuredClone(state.rows) });
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
@@ -582,7 +586,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     row(branch, { lastCommitAt: nowS - 900, agentProcesses: [at(pid, agoS, terminal)] }, root);
 
   const asksRow = options.asks === "atlas"
-    ? row(PUSH_BRANCH, { lastCommitAt: nowS - 300, acpPid: pids.atlas }, root)
+    ? row(PUSH_BRANCH, { lastCommitAt: nowS - 300, acpPids: [pids.atlas] }, root)
     : agentRow(PUSH_BRANCH, pids.asks, 41_828, "iterm");
   const rows: Row[] = [
     mainRow(root),

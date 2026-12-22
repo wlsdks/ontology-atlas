@@ -187,11 +187,7 @@ pub fn work_status_cleanup_plan(
             .map_err(|_| "unreadable".to_string())?;
         let root =
             crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = super::acp_pids(&sessions);
         let plan = fetch_and_plan(&root, holders(&acp_pids)).map_err(str::to_string)?;
         let id = uuid::Uuid::new_v4().to_string();
         let shown = PlanView {
@@ -245,11 +241,7 @@ pub fn work_status_cleanup_run(
     crate::blocking::in_place(|| {
         let log = log_at(&app)?;
         let plan = take_plan(&plan_id).map_err(str::to_string)?;
-        let acp_pids: Vec<u32> = sessions
-            .session_roots()
-            .iter()
-            .map(|(pid, _)| *pid)
-            .collect();
+        let acp_pids = super::acp_pids(&sessions);
         std::thread::spawn(move || {
             let fresh = || holders(&acp_pids);
             let inputs = RunInputs {

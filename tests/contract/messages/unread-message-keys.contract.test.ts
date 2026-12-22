@@ -25,7 +25,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.row.live.ask', 'workStatus.row.subagent.ended', 'workStatus.row.subagent.quiet',
     'workStatus.tower.other', 'workStatus.tower.pressure.critical', 'workStatus.tower.pressure.normal',
     'workStatus.tower.pressure.warning', 'workStatus.tower.subagents.quiet', 'workStatus.tower.subagents.row',
-    'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.tower.windows', 'workStatus.waits.none',
+    'workStatus.tower.subagents.title', 'workStatus.tower.subagents.unknown', 'workStatus.waits.none',
   ],
   'docs/specs/2026-12-19-fixed-later.md': [
     'harness.checks.missed.cameBack', 'harness.checks.missed.checking', 'harness.checks.missed.column.kind',
