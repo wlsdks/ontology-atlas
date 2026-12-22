@@ -34,7 +34,7 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
             has_own_commits |= own > 0;
         }
     }
-    let head = match brings[..] {
+    let incoming = match brings[..] {
         [] => return Ok(Vec::new()),
         [head] => head,
         // Another strategy merges several at once.
@@ -43,9 +43,9 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
     let terms = MergeTerms::read(repo_root)?;
     let forwards = !has_own_commits && terms.may_forward();
     let mut coming = if forwards {
-        changes(repo_root, &["HEAD", head])?
+        changes(repo_root, &["HEAD", incoming])?
     } else {
-        merged(repo_root, head, &terms)?
+        merged(repo_root, incoming, &terms)?
     };
     keep_what_is_laid_out(repo_root, &mut coming)?;
 

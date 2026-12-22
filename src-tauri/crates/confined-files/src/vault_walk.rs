@@ -201,7 +201,7 @@ impl WalkedFile<'_> {
             WalkedEntry::Held(stamp) => Some((
                 stamp.size(),
                 // Held times are whole milliseconds, so either rounding gives them back.
-                i64::try_from(stamp.modified_whole_milliseconds()).ok()?,
+                stamp.modified_whole_milliseconds(),
             )),
         }
     }

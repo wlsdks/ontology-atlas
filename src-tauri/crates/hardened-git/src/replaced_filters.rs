@@ -225,9 +225,9 @@ pub fn filtered_files(
     about.push("status".to_string());
     let replaced =
         || config_overrides_for(cwd, &about, &environment).map(|overrides| overrides.replaced);
-    let named = |names: &[String]| names.iter().map(|name| name.clone().into_bytes()).collect();
+    let as_bytes = |names: &[String]| names.iter().map(|name| name.clone().into_bytes()).collect();
     let carrying = match question {
-        Filtered::Stored(names) => git.carrying(&named(names), &replaced()?.clean, None)?,
+        Filtered::Stored(names) => git.carrying(&as_bytes(names), &replaced()?.clean, None)?,
         Filtered::Committed(paths) => {
             let clean = replaced()?.clean;
             if clean.is_empty() {
@@ -235,7 +235,7 @@ pub fn filtered_files(
             }
             git.carrying(&git.stored(paths, true)?, &clean, None)?
         }
-        Filtered::Written(names) => git.carrying(&named(names), &replaced()?.smudge, None)?,
+        Filtered::Written(names) => git.carrying(&as_bytes(names), &replaced()?.smudge, None)?,
         Filtered::CheckedOut(commit) => {
             refuse_unread_settings(cwd, &environment)?;
             git.carried_by(commit, &replaced()?.smudge)?
@@ -245,7 +245,7 @@ pub fn filtered_files(
                 ClaimedNames::read(&Place::of(cwd, &about), &environment, CONFIG_OUTPUT_LIMIT)?;
             let mut filters = claimed.filters_through_a_program(End::Clean);
             filters.extend(replaced()?.clean);
-            git.carrying(&named(names), &filters, None)?
+            git.carrying(&as_bytes(names), &filters, None)?
         }
     };
     Ok(readable(&carrying))

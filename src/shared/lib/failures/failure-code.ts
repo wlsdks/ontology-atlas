@@ -111,18 +111,26 @@ export function failureCodeOf(error: unknown): string | null {
 }
 
 /**
- * The one reading of a failure: a code the catalogue knows wins over the OS wording its detail
- * quotes; any other failure tries the OS signatures, then takes the screen's own sentence. The
- * input never becomes the sentence.
+ * Whose words a failure with no known code carries. `atlas`: Atlas itself touched a file, so the
+ * operating system's wording names what happened to it. `other-program`: Git, npm, an agent, a model
+ * runner, or a stored run line; the same wording there is about a file of theirs (Git's `index.lock':
+ * File exists`), so it is not matched.
  */
-export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup): FailureReading {
+export type FailureSource = 'atlas' | 'other-program';
+
+/**
+ * The one reading of a failure: a code the catalogue knows wins over the OS wording its detail
+ * quotes; any other failure tries the OS signatures, unless the words are another program's, then
+ * takes the screen's own sentence. The input never becomes the sentence.
+ */
+export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup, source: FailureSource = 'atlas'): FailureReading {
   // `String(null)` would read as the code `null`.
   const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(error);
   const known = parsed.code === null ? undefined : lookup(parsed.code);
   if (parsed.code !== null && known !== undefined) {
     return { sentence: known, code: parsed.code, detail: parsed.detail || null };
   }
-  const signature = signatureCodeOf(error);
+  const signature = source === 'atlas' ? signatureCodeOf(error) : null;
   const matched = signature === null ? undefined : lookup(signature);
   const detail = failureDetailOf(error);
   if (signature !== null && matched !== undefined) return { sentence: matched, code: signature, detail };

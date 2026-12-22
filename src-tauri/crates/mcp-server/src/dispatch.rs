@@ -236,9 +236,9 @@ fn run_checked(
     let permit = Permit::pass(context, tool, &arguments)?;
     // Caught here as well as around the whole call, so a handler that stops after a plan landed
     // still leaves the line below.
-    let handled = catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments)))
+    let outcome = catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments)))
         .unwrap_or_else(|payload| Err(unexpected_stop(name, payload.as_ref())));
-    let done = match handled {
+    let done = match outcome {
         Ok(done) => done,
         Err(error) => {
             // A call that fails after a plan of it landed changed the vault all the same, so the

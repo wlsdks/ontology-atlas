@@ -60,11 +60,19 @@ fn distance(a: Point, b: Point) -> f64 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt()
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the golden and a wire reply hold single floats"
+)]
+fn single(number: f64) -> f32 {
+    number as f32
+}
+
 /// A point at the golden's precision: the TypeScript writer stored every position as `f32`.
 fn as_stored(p: Point) -> Point {
     Point {
-        x: f64::from(p.x as f32),
-        y: f64::from(p.y as f32),
+        x: f64::from(single(p.x)),
+        y: f64::from(single(p.y)),
     }
 }
 
@@ -108,7 +116,7 @@ fn displacement(golden: &[Point], other: &[Point], unit: f64) -> Displacement {
         .map(|(&a, &b)| distance(a, b) / unit)
         .collect();
     moved.sort_by(f64::total_cmp);
-    let p95 = moved[((moved.len() as f64 * 0.95).ceil() as usize).saturating_sub(1)];
+    let p95 = moved[(moved.len() * 95).div_ceil(100).saturating_sub(1)];
     Displacement {
         p95,
         largest: *moved.last().unwrap(),
@@ -135,8 +143,8 @@ fn digest_f64(layout: &FlatLayout) -> u64 {
 fn digest_f32(layout: &FlatLayout) -> u64 {
     digest(layout.positions.iter().flat_map(|(_, p)| {
         [
-            u64::from((p.x as f32).to_bits()),
-            u64::from((p.y as f32).to_bits()),
+            u64::from(single(p.x).to_bits()),
+            u64::from(single(p.y).to_bits()),
         ]
     }))
 }
@@ -477,7 +485,8 @@ fn separated_bodies(case: &Case, domain_id: &str) -> usize {
 
 /// The iterations a cluster of this many bodies gets before the one-pass floor is applied.
 fn unclamped_iterations(iterations: u32, bodies: usize) -> f64 {
-    let ratio = FULL_ITERATION_BODIES as f64 / bodies as f64;
+    let count = |of: usize| f64::from(u32::try_from(of).unwrap());
+    let ratio = count(FULL_ITERATION_BODIES) / count(bodies);
     (f64::from(iterations) * ratio * ratio + 0.5).floor()
 }
 

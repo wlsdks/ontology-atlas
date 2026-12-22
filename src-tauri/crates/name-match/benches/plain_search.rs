@@ -225,8 +225,10 @@ fn keystrokes() -> Vec<String> {
 }
 
 /// The nearest-rank quantile of sorted times.
-fn quantile(sorted: &[f64], share: f64) -> f64 {
-    let rank = ((share * sorted.len() as f64).ceil() as usize).clamp(1, sorted.len());
+fn quantile(sorted: &[f64], percent: usize) -> f64 {
+    let rank = (percent * sorted.len())
+        .div_ceil(100)
+        .clamp(1, sorted.len());
     sorted.get(rank - 1).copied().unwrap_or(0.0)
 }
 
@@ -244,8 +246,8 @@ fn timed(keystrokes: &[String], mut search: impl FnMut(&str) -> Vec<usize>) -> [
     }
     times.sort_by(f64::total_cmp);
     [
-        quantile(&times, 0.5),
-        quantile(&times, 0.95),
+        quantile(&times, 50),
+        quantile(&times, 95),
         times.last().copied().unwrap_or(0.0),
     ]
 }

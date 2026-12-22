@@ -364,7 +364,7 @@ fn another_system_reads_nothing_and_says_so() {
 fn a_file_of_the_bound_is_read_and_one_byte_more_is_refused() {
     let f = Fixture::new();
     let _scope = f.grant();
-    let limit = CODE_FILE_MAX_BYTES as usize;
+    let limit = usize::try_from(CODE_FILE_MAX_BYTES).unwrap();
     f.put("big.ts", "a\n".repeat(limit / 2));
     let window = f.read("big.ts").unwrap();
     assert_eq!(window.lines.len(), WINDOW_MAX_LINES as usize);

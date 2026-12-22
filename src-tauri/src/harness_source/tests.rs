@@ -396,11 +396,11 @@ fn refuses_a_file_over_the_size_limit() {
     let _scope = f.grant();
     f.put(
         "AGENTS.md",
-        vec![b'a'; read::HARNESS_TEXT_MAX_BYTES as usize + 1],
+        vec![b'a'; usize::try_from(read::HARNESS_TEXT_MAX_BYTES).unwrap() + 1],
     );
     f.put(
         "CLAUDE.md",
-        vec![b'a'; read::HARNESS_TEXT_MAX_BYTES as usize],
+        vec![b'a'; usize::try_from(read::HARNESS_TEXT_MAX_BYTES).unwrap()],
     );
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-file-too-large");
     assert_eq!(
@@ -496,7 +496,7 @@ fn answers_existence_without_leaving_the_repository() {
 fn the_harness_scan_is_registered() {
     let source = include_str!("../lib.rs");
     let handler = source
-        .split(".invoke_handler(tauri::generate_handler![")
+        .split("tauri::generate_handler![")
         .nth(1)
         .and_then(|rest| rest.split("])").next())
         .expect("Tauri invoke handler");

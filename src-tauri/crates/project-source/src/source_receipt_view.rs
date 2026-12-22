@@ -119,8 +119,10 @@ fn whole_count(value: &Value) -> Option<usize> {
     if let Some(count) = value.as_u64() {
         return usize::try_from(count).ok();
     }
-    let number = value.as_f64()?;
-    (number >= 0.0 && number.fract() == 0.0 && number < 9.0e15).then_some(number as usize)
+    let whole = answer_format::number::safe_integer(value.as_f64()?)?;
+    usize::try_from(whole)
+        .ok()
+        .filter(|_| whole < 9_000_000_000_000_000)
 }
 
 fn safe_relative_path(path: &str) -> bool {

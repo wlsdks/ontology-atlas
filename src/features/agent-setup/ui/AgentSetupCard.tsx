@@ -3,8 +3,10 @@ import { Check, Circle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { sizeLabel, type SetupError, type SetupPlan } from '../model/agent-setup';
@@ -88,13 +90,18 @@ export function AgentSetupCard({
 
 function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; removing: boolean; error: string | null }) {
   const t = useTranslations('agentSetup.remove');
+  const tFailure = useTranslations('acpChat.trouble');
+  const failureSentence = useFailureSentence();
   return (
     <>
       <p className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('body')}</p>
       {error ? (
-        <p role="alert" data-testid="agent-setup-remove-error" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
-          {t('failed', { reason: error })}
-        </p>
+        <div className="grid min-w-0 gap-1">
+          <p role="alert" data-testid="agent-setup-remove-error" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+            {failureSentence(error, t('failed'), 'other-program').sentence}
+          </p>
+          <FailureDetails label={tFailure('details')} raw={error} />
+        </div>
       ) : null}
       <div>
         <Button variant="ghost" size="sm" data-testid="agent-setup-remove" disabled={removing} onClick={onRemove}>
@@ -134,6 +141,7 @@ function Facts({ plan }: { plan: SetupPlan }) {
 
 function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof useAgentSetup> }) {
   const t = useTranslations('agentSetup');
+  const tFailure = useTranslations('acpChat.trouble');
   const action = (label: string, onClick: () => void, variant: 'primary' | 'outline' = 'primary') => (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <Button size="md" variant={variant} data-testid="agent-setup-action" onClick={onClick}>
@@ -177,7 +185,10 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
         line(t('error.unsupported'), true)
       ) : (
         <>
-          {line(<ErrorLine error={phase.error} />, true)}
+          <div className="grid min-w-0 gap-1">
+            {line(<ErrorLine error={phase.error} />, true)}
+            <FailureDetails label={tFailure('details')} raw={phase.error.code === 'installFailed' ? phase.error.raw : null} />
+          </div>
           {action(t('error.tryAgain'), setup.tryAgain)}
         </>
       );
@@ -192,6 +203,7 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
 
 function ErrorLine({ error }: { error: SetupError }) {
   const t = useTranslations('agentSetup.error');
+  const failureSentence = useFailureSentence();
   switch (error.code) {
     case 'offline':
       return t('offline', { size: sizeLabel(error.size) });
@@ -202,7 +214,7 @@ function ErrorLine({ error }: { error: SetupError }) {
     case 'network':
       return t('network');
     case 'installFailed':
-      return t('installFailed', { reason: error.reason });
+      return failureSentence(error.raw, t('installFailed'), 'other-program').sentence;
     case 'unsupported':
     case 'stopped':
     case 'planChanged':

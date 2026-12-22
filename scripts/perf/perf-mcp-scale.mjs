@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { serverBuildInputs } from '../../mcp/src/index.js';
 import { hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
 import { generateScaleVault } from './gen-scale-vault.mjs';
 
@@ -65,7 +66,9 @@ function builtBinary() {
   const triple = hostProgramTriple();
   if (!triple) usage(`no MCP program is built for ${process.platform}/${process.arch}; pass --server=<binary>`);
   const path = sidecarPath(ROOT, triple);
-  if (!existsSync(path)) usage(`--check gates the compiled server; build it with \`pnpm mcp:build-binary\` or pass --server=<binary> (looked for ${path})`);
+  if (!statSync(path, { throwIfNoEntry: false })?.size) usage(`--check gates the compiled server; build it with \`pnpm mcp:build-binary\` or pass --server=<binary> (looked for ${path})`);
+  const stale = serverBuildInputs(ROOT).find((file) => statSync(file).mtimeMs > statSync(path).mtimeMs);
+  if (stale) usage(`${path} is older than ${stale}; build it with \`pnpm mcp:build-binary\``);
   return path;
 }
 

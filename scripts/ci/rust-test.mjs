@@ -6,8 +6,8 @@
  * `src-tauri/.config/nextest.toml`. When cargo-nextest is missing it exits 1 with one line naming
  * the install command, never falling back to `cargo test` silently.
  *
- * Doc-tests are not nextest's; the workspace has none that run (2026-12-17: 0 run, 1 ignored), and
- * CI runs `cargo test --doc` after its nextest step so one added later is covered there.
+ * Doc-tests are not nextest's: `scripts/lib/check-rules/rust-doc-tests.mjs` names the libraries that
+ * have them and the command that runs them, which CI and `checks:changed` use.
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

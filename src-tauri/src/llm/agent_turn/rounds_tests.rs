@@ -6,7 +6,7 @@ use std::cell::RefCell;
 
 use super::golden_tests::{
     WRITE_ENV, apply_departures, assert_all, assert_case, case_key, cases, departures, golden,
-    goldens_dir, number, strings, text,
+    goldens_dir, number, strings, text, whole,
 };
 use super::ordered_json::Json;
 use super::protocol::{
@@ -62,7 +62,7 @@ fn list(value: Option<&Json>) -> Vec<Json> {
 }
 
 fn count_at(value: Option<&Json>, key: &str) -> Option<usize> {
-    value?.get(key)?.as_f64().map(|count| count as usize)
+    whole(value?.get(key)?)
 }
 
 impl Script {
@@ -139,15 +139,15 @@ impl Outbound for Fakes<'_, '_> {
                 ]),
             ),
         ]));
-        let sent = recorder.sends.len();
-        if world.script.stop_after_send == Some(sent) {
+        let send_number = recorder.sends.len();
+        if world.script.stop_after_send == Some(send_number) {
             world.stop.request();
         }
         let step = world
             .script
             .answers
-            .get(sent - 1)
-            .unwrap_or_else(|| panic!("no scripted provider answer for send {sent}"));
+            .get(send_number - 1)
+            .unwrap_or_else(|| panic!("no scripted provider answer for send {send_number}"));
         if let Some(thrown) = step.get("throws") {
             return Err(recorded_failure(thrown.as_str().unwrap()));
         }
@@ -155,7 +155,9 @@ impl Outbound for Fakes<'_, '_> {
             return Err(SendFailure::Cancelled);
         }
         Ok(Echo {
-            status: count_at(Some(step), "status").unwrap_or(200) as u16,
+            status: step
+                .get("status")
+                .map_or(200, |status| whole(status).unwrap()),
             body: text(step, "body"),
             key_echoed: false,
             mentions_key: false,

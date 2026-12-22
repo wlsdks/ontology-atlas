@@ -12,6 +12,7 @@ mod execution_advice;
 mod planned_arguments;
 mod traversal_estimate;
 
+use answer_format::number;
 use serde::Serialize;
 
 use self::cost_class::CostClass;
@@ -166,7 +167,7 @@ fn read_neighbors(graph: &CompiledGraph, request: &QueryRequest) -> Result<Readi
             strategy: "adjacency_lookup",
             edge_scans: rows,
             result_upper_bound: rows.min(limit),
-            cost_class: CostClass::of(rows as f64),
+            cost_class: CostClass::of(number::of_count(rows)),
         },
         warnings: Vec::new(),
     })
@@ -204,7 +205,7 @@ fn read_paths(
         indexes.push("edge.type filter");
     }
     let potential = traversal.potential_path_upper_bound;
-    let cost_class = CostClass::of(traversal.edge_scans as f64 + potential);
+    let cost_class = CostClass::of(number::of_count(traversal.edge_scans) + potential);
     Ok(Reading {
         arguments,
         indexes,
@@ -263,7 +264,7 @@ fn read_expansion(
             edge_scans: traversal.edge_scans,
             reachable_within_depth: traversal.reachable_within_depth,
             result_upper_bound: traversal.reachable_within_depth.min(limit),
-            cost_class: CostClass::of(traversal.edge_scans as f64),
+            cost_class: CostClass::of(number::of_count(traversal.edge_scans)),
             frontier_by_depth: traversal.frontier_by_depth,
         },
         warnings: Vec::new(),
@@ -298,7 +299,7 @@ fn read_match_nodes(graph: &CompiledGraph, request: &QueryRequest) -> Result<Rea
             node_scans: nodes,
             total_matches: total,
             result_upper_bound: total.min(limit),
-            cost_class: CostClass::of(nodes as f64),
+            cost_class: CostClass::of(number::of_count(nodes)),
         },
         warnings: Vec::new(),
     })
@@ -352,7 +353,7 @@ fn read_whole_graph(
             strategy: "aggregate_scan",
             node_scans: nodes,
             edge_scans: edges,
-            cost_class: CostClass::of((nodes + edges) as f64),
+            cost_class: CostClass::of(number::of_count(nodes + edges)),
         },
         warnings: Vec::new(),
     })

@@ -4,6 +4,7 @@
 
 use super::{OVERLAP_MINUTES, WAIT_TURNS};
 use crate::harness_improve::contract::{Instance, Kind, SessionRow, WAIT_RULE};
+use answer_format::number;
 use std::collections::BTreeMap;
 
 /// One session or run as one kind counts it.
@@ -15,9 +16,11 @@ pub(super) struct Unit<'a> {
     pub changed_at_ms: u64,
     /// `None` when any of its files left the figure unknown: such a unit raises nothing.
     pub figure: Option<f64>,
-    pub count: u32,
+    pub count: usize,
     pub cost: f64,
     pub typed_messages: u32,
+    /// The first file's tool calls: for a subagent brief, one file being the unit, its run's.
+    pub tool_calls: u32,
     pub max_context: f64,
     /// The kind's instances, each with the subagent it happened in.
     pub instances: Vec<(&'a Instance, Option<&'a str>)>,
@@ -79,7 +82,7 @@ pub(super) fn units<'a>(rows: &[&'a SessionRow], kind: Kind) -> Vec<Unit<'a>> {
 
 fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
     let mut figure = Some(0.0);
-    let mut count: u32 = 0;
+    let mut count: usize = 0;
     let mut cost = 0.0;
     let mut instances = Vec::new();
     for row in members {
@@ -119,6 +122,7 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
         count,
         cost,
         typed_messages: main.map_or(0, |row| row.typed_messages),
+        tool_calls: members.first().map_or(0, |row| row.tool_calls),
         max_context: members
             .iter()
             .map(|row| own_context(row))
@@ -129,5 +133,5 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
 
 /// Mean of the known figures, `None` with none.
 pub(crate) fn mean(values: &[f64]) -> Option<f64> {
-    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
+    (!values.is_empty()).then(|| values.iter().sum::<f64>() / number::of_count(values.len()))
 }

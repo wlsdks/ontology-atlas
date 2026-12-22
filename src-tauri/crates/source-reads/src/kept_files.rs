@@ -77,7 +77,7 @@ pub fn kept_text(root: &SourceRoot, path: &str) -> Arc<str> {
             return held.text.clone();
         }
     }
-    let text: Arc<str> = DiskSource::new(root, MAX_FILE_BYTES as usize)
+    let text: Arc<str> = DiskSource::new(root, MAX_FILE_BYTES)
         .read_text(&absolute)
         .map_or_else(|_| Arc::from(""), |text| Arc::from(&*text));
     if stamp.is_settled_at(read_at) {

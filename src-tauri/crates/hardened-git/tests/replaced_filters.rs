@@ -733,8 +733,8 @@ fn a_hook_stores_nothing_a_filter_did_not_see() {
             let tried = repo.join(".git/tried");
             let hook = repo.join(".git/hooks/post-commit");
             std::fs::create_dir_all(hook.parent().expect("folder")).expect("folder");
-            let tries = format!("#!/bin/sh\n{start}\ngit add -A || touch .git/tried\n");
-            std::fs::write(&hook, tries).expect("hook");
+            let program = format!("#!/bin/sh\n{start}\ngit add -A || touch .git/tried\n");
+            std::fs::write(&hook, program).expect("hook");
             std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
                 .expect("a program");
             let stored = plain_git(&repo, &["rev-parse", ":plan.secret"]);
@@ -794,8 +794,8 @@ fn a_pull_stores_no_answer_a_filter_did_not_see() {
     let output = run(&repo, &pull).expect("git starts");
     assert!(!output.success(), "a conflict: {}", output.stdout_text());
     assert_eq!(text(&repo, "plan.secret"), "a\nboth\noutput\nc\n");
-    let staged = plain_git(&repo, &["ls-files", "--stage", "plan.secret"]);
-    let stages: Vec<&str> = staged
+    let listed = plain_git(&repo, &["ls-files", "--stage", "plan.secret"]);
+    let stages: Vec<&str> = listed
         .lines()
         .filter_map(|line| line.split('\t').next()?.rsplit(' ').next())
         .collect();

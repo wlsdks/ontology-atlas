@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { createPassStore } from '../lib/ci/check-passes.mjs';
 import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
@@ -595,7 +596,7 @@ describe('focused checks --run prepares the site-data program for the checks tha
   const BUILD = 'node scripts/packaging/build-site-data.mjs';
   const SPEC_A = 'pnpm exec playwright test tests/e2e/a.spec.ts';
   const SPEC_B = 'PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/b.spec.ts';
-  const NOT_BUILT = `src-tauri/target/release/site-data is not built; run \`${BUILD}\``;
+  const NOT_BUILT = `src-tauri/target/local/site-data is not built; run \`${BUILD}\``;
   const LAYOUT_TEST = 'src/map/layout-parity.test.ts';
   const LAYOUT_SWEEP = 'src/map/layout-sweep.perf.test.ts';
   const PLAIN_TEST = 'src/map/plain.test.ts';

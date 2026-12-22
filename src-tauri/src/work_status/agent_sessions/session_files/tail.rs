@@ -70,7 +70,7 @@ pub(crate) fn read_small(path: &Path, cap: u64) -> Option<Vec<u8>> {
     if meta.len() > cap {
         return None;
     }
-    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).ok()?);
     file.take(cap + 1).read_to_end(&mut bytes).ok()?;
     (bytes.len() as u64 <= cap).then_some(bytes)
 }
@@ -111,7 +111,7 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Opt
         cursor.skipping_from.get_or_insert(cursor.offset);
     }
     let taken = (length - start).min(limit);
-    let mut bytes = Vec::with_capacity(taken as usize);
+    let mut bytes = Vec::with_capacity(usize::try_from(taken).ok()?);
     file.seek(SeekFrom::Start(start)).ok()?;
     file.take(taken).read_to_end(&mut bytes).ok()?;
     #[cfg(test)]
@@ -178,7 +178,7 @@ pub(crate) fn read_back(
             });
         }
         start -= size;
-        let mut stretch = vec![0; size as usize];
+        let mut stretch = vec![0; usize::try_from(size).ok()?];
         file.seek(SeekFrom::Start(start)).ok()?;
         file.read_exact(&mut stretch).ok()?;
         #[cfg(test)]

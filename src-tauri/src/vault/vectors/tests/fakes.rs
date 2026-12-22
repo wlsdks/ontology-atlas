@@ -22,7 +22,8 @@ pub(super) struct TestClock(AtomicU64);
 
 impl TestClock {
     pub(super) fn set(&self, at: Duration) {
-        self.0.store(at.as_millis() as u64, Ordering::SeqCst);
+        self.0
+            .store(u64::try_from(at.as_millis()).unwrap(), Ordering::SeqCst);
     }
 }
 
@@ -219,7 +220,7 @@ impl FakeModel {
                 seed ^= seed << 13;
                 seed ^= seed >> 7;
                 seed ^= seed << 17;
-                (seed % 2001) as f32 / 1000.0 - 1.0
+                f32::from(u16::try_from(seed % 2001).unwrap()) / 1000.0 - 1.0
             })
             .collect();
         let norm = vector.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);

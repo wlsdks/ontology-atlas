@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use answer_format::number::of_count;
 use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 use vault_document::Document;
@@ -178,7 +179,7 @@ fn block_numbers<'a>(
     blocks
         .iter()
         .map(|block| {
-            let next = numbers.len() as u32;
+            let next = u32::try_from(numbers.len()).unwrap_or(u32::MAX);
             *numbers
                 .entry((block.part, block.text.as_str()))
                 .or_insert(next)
@@ -296,10 +297,10 @@ impl WordBag {
         if all == 0 {
             return 0.0;
         }
-        let both = 2.0 * shared as f64 / all as f64;
+        let both = 2.0 * of_count(shared) / of_count(all);
         let shorter = self.0.len().min(other.0.len());
-        let holds =
-            shared >= FEWEST_WORDS_TO_HOLD && shared as f64 >= MOST_OF_THE_SHORTER * shorter as f64;
+        let holds = shared >= FEWEST_WORDS_TO_HOLD
+            && of_count(shared) >= MOST_OF_THE_SHORTER * of_count(shorter);
         if holds { both.max(SAME_PASSAGE) } else { both }
     }
 }

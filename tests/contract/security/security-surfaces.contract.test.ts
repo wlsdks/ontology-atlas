@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -6,11 +5,12 @@ import { describe, expect, it } from 'vitest';
 
 import { rules } from '../../../scripts/lib/check-rules/security.mjs';
 import { changedPaths } from '../../../scripts/quality/source-areas.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
 import { judgeRatchet, resolveRatchetBase } from '../lib/ratchet-base';
 
 const ROOT = process.cwd();
 const patterns: RegExp[] = rules.flatMap((rule: { matches: RegExp[] }) => rule.matches);
-const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+const tracked = repositoryFiles([], { tracked: true });
 const covered = (path: string): boolean => patterns.some((pattern) => pattern.test(path));
 const read = (root: string, path: string): string =>
   existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '';

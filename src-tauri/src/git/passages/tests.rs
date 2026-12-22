@@ -351,7 +351,7 @@ fn a_limit_leaves_a_count_of_what_it_left_out() {
     folder.write("docs/wide.md", &wide);
     folder.write(
         "docs/huge.md",
-        &"word ".repeat(MAX_DOCUMENT_BYTES as usize / 5 + 1),
+        &"word ".repeat(usize::try_from(MAX_DOCUMENT_BYTES).unwrap() / 5 + 1),
     );
     let first = folder.commit_all("first");
     for commit in [None, Some(first.as_str())] {

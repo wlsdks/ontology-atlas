@@ -235,7 +235,7 @@ pub fn hardened_command<S: AsRef<str>>(
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let (argv, shows_nesting) = hardened_git_argv(cwd, args, network, &base)?;
+    let (command_line, shows_nesting) = hardened_git_argv(cwd, args, network, &base)?;
     let keeps_transports = network || subcommand_of(args) == Some("commit");
     let mut environment = git_env(base, keeps_transports);
     if shows_nesting {
@@ -243,7 +243,7 @@ pub fn hardened_command<S: AsRef<str>>(
     }
     let mut command = Command::new("git");
     hide_console(&mut command);
-    command.args(&argv).env_clear().envs(environment);
+    command.args(&command_line).env_clear().envs(environment);
     Ok(command)
 }
 

@@ -1,15 +1,15 @@
 ---
-title: "Migration: the planned order, twenty-eight slices, each shippable alone"
+title: "Migration: the planned order, twenty-nine slices, each shippable alone"
 doc_type: architecture
 status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Migration: the planned order, twenty-eight slices, each shippable alone
+# Migration: the planned order, twenty-nine slices, each shippable alone
 
 **In one minute.** This is the plan the refactor follows, slice by slice. The target is reached in
-twenty-eight slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
+twenty-nine slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
 its merge, names the paths it owns and what it deletes, says what happens on Linux and Windows, and
 has an acceptance test that fails on today's code and passes after. Six are small fixes of defects
 found in today's code and need no new structure (S01 to S03, S25 to S27). The rest build the structure in the order its parts are first needed: the
@@ -72,7 +72,7 @@ and is already split as far as it can ship.
  first ─► S01 S03 S25 S26, then S02 S27   small fixes; S02 and S27 need S03
           │
           ▼
-         S04 S28              the catalogue and the dispatcher: everything after stands on it
+         S04 S28 S29          the catalogue and the dispatcher: everything after stands on it
           │
      ┌────┴───────────────┬───────────────────────┐
      ▼                    ▼                       ▼
@@ -174,7 +174,7 @@ make the common case cheap.
 
 | | **S04. The catalogue, the dispatcher in front of the handler list, and the first typed queries** |
 |---|---|
-| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds the `topics!` list with its compile-fail test. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
+| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
 | Owns | two new crates; `src-tauri/src/transports/page.rs` (new); `src/shared/contract/` (new); `src-tauri/src/lib.rs`, its invoke handler (`lib.rs:388`); `src/shared/lib/work-status/tauri-work-status.ts`: it exports 35 types at the base, and the slice names which are hand-written bridge types before deleting them |
 | Keeps | every command name and its JSON, so no page call site and no browser fake changes |
 | Fails today | (0) the inventory test of R-PERS-1 fails on day one for each file [detail/persistence.md](detail/persistence.md) 2.1 lists and the walk finds, until its line is written; (1) the probe: three fall-through commands, one with a `Channel` argument, one with a raw-bytes reply, one that is not `async`, answer byte for byte as before through the composed handler; (2) the generator test compares the committed TypeScript with the Rust types, and a renamed Rust field fails it; today a renamed field compiles and the page gets an empty row; (3) `pnpm operation:new --dry-run` lists what Q24 allows; (4) a compile-fail case builds a `Caller` without a mint, and a schema test refuses an input with a `caller` field (I3); (5) the rulebook's test fails on a planted `enforced` row with no check that prints its id (R-CHECK-1, R-TEST-14), and `pnpm architecture:check` fails on a planted rule with no row (R-JOINT-1). The other rules the dispatcher will hold land with the first slice that needs them ([detail/rulebook.md](detail/rulebook.md), section 3) |
@@ -197,11 +197,37 @@ make the common case cheap.
 | On Linux, Windows | the same on all three |
 | Size | M |
 
+| | **S29. A newer file is kept: the owners S25 left** |
+|---|---|
+| Does | S25 gave the files of [detail/persistence.md](detail/persistence.md) 2.1's "Today" table their kind's behaviour. S04's list found 29 more lines of `app-files.toml` with no case of T22. This slice gives each the behaviour of its kind and its `a_newer_<file>_is_kept_as_it_is` test, in the order of the table below: the consent files and the undo store first, because they lose something a person cannot get back |
+| Owns | `src-tauri/src/vault/grants.rs`; `src-tauri/crates/agent-undo/src/`; `src-tauri/src/git/recheck.rs`; `src-tauri/src/acp/isolation/sign_in.rs`; `src-tauri/src/harness_improve/`; `src-tauri/src/git/briefing/prs/cache/confined.rs`; `src-tauri/src/llm/embed/builtin.rs`, `builtin/download.rs`; `src-tauri/src/agent_setup/stable_copy.rs`; `src-tauri/crates/map-analysis-record/`; `src-tauri/crates/mcp-server/src/audit/map_analysis_fold.rs`; `src-tauri/src/analysis_archive.rs`; `src-tauri/src/meaning_transition_archive/`; `src/shared/lib/meaning-transition/acp-work-receipt.ts`; `src/entities/library-collection/model/`; the S29 list of `NO_CASE_YET` |
+| Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
+| Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
+| Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
+| Rollback | revert. A `format` field this slice adds is an unknown key to the older build, which must read past it: a file whose older reader refuses that (the two grant lists, bare arrays today) keeps its bytes and is told from a newer one by its shape |
+| Deletes | the paths that overwrite, drop or delete what this build could not read, and the S29 list of `NO_CASE_YET` |
+| On Linux, Windows | the same on all three; the suite runs on each runner |
+| Size | M |
+
+| In order | What an older build does with a newer file today | What must hold |
+|---|---|---|
+| `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`vault/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
+| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index with one line this build cannot read is not swept: no line and no pack goes |
+| `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived and lives under its format number |
+| `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
+| `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
+| `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: the pair lives under its format number |
+| `models/bge-m3/manifest.json`, `download/open-run.json` | another manifest reads as a mismatch and the next prepare replaces the model (`llm/embed/builtin.rs:288-293`); a run marker that does not parse is deleted, and its transfer line is never closed (`builtin/download.rs:246-257`) | the model's folder is named by its format, so two builds keep two; an unread marker stays, and its transfer reads as not closed |
+| `bin/<program>`, `<program>.version` | a newer copy is kept; one whose version does not parse is replaced (`agent_setup/stable_copy.rs:28-39`) | a version this build cannot read is kept too |
+| `.atlas-signed-in-here`; the source briefing's `llm-audit.jsonl` | kept: only its presence is read; only appended to | the same, with a test; the log as S28 leaves the vault's |
+| `map-analysis.jsonl`, `acp-work.jsonl` | a line of another `v` is skipped with no count, and goes once it is past the newest 200 (`map_analysis_fold.rs:14`, `acp-work-receipt.ts:128,222`) | log: such a line is kept and counted, "N lines from a newer Atlas" |
+| `library-collections.json`, `analyses/`, `meaning-transitions/`, `artifacts/` | kept: a save over another schema is refused, and a record is made once and never replaced (`library-collection.ts:116`, `analysis_archive.rs:247-280`) | the same, with a test |
+
 ### Facts
 
 | | **S05. One process listing per round: `actor-kit`, `machine-calls`, the process lane, `machine-facts`** |
 |---|---|
-| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port with its three readings, `run_blocking`, lane) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner, and the load and process reads become queries (T8, Q44). Adds the service lint file and T19 |
+| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port with its three readings, `run_blocking`, lane) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner, and the load and process reads become queries (T8, Q44). Adds the `topics!` list to `atlas-contract` with its compile-fail test (I7). Adds the service lint file and T19 |
 | Owns | three new crates; `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` move |
 | Keeps | every figure Running shows; the read caps (N16) |
 | Fails today | a counting process source: one board ask causes exactly one listing (Q3). Today it causes up to three (`work_status/mod.rs:84,114,143`). A planted panic in a read: the next read still answers, and the restart is counted (Q11); and the rules the first service crate is the first to need, each with a planted offender that its check refuses: a crate named `-utils`, a file `types.rs`, a new `mod.rs`, a `Manager` type, a test named `test_x` or not beside its file, an `operations.rs` with two kinds of line, a bare numeric limit, a crate lint table, an `#[allow]`, a service crate without `#![forbid(unsafe_code)]`, a product Cargo feature, an unlisted environment variable, a golden written by another switch, and a new `#[expect(` that `weakened-checks.mjs` must list (R-NAME-1 to R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-NAME-18, R-LINT-1, R-LINT-2, R-LINT-6, R-FLAG-1, R-FLAG-2, R-TEST-1, R-TEST-10, R-TEST-11, R-CHECK-4); the first owner's queries are the first typed operations, so the generator test refuses a skipped `Option`, an untagged enum, a raw `u64`, an id that is not a newtype, a quantity without its unit, a hand-written TypeScript type, an input with an unknown field or an unbounded field, and a clamped input (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2 to R-VAL-4, R-VAL-1 for the page); a failure with no class, with text, or reached by `?` alone does not build (R-ERR-2, R-ERR-3, R-ERR-6), an operation without its examples fails (R-TEST-3, R-PAGE-3), a log line carrying a path fails the log contract (R-OBS-6, R-ERR-10), an ask before admission is answered `starting` (R-LIFE-7), and the first family counted by R15 sets its baseline |
@@ -478,7 +504,7 @@ pass the door (S10).
 | I1, I10, I16, I17 | S05 |
 | I9 | S06 |
 | I4 | S09 |
-| I11 | S04 (the list and its inventory test), complete at S25 (T22) |
+| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
 | I2, I5, I6, I14 | S10 |
 | I8 | S16, complete at S18 |
 | I15 | S19 |
@@ -508,3 +534,12 @@ pass the door (S10).
     `<module>/operations.rs` and `<module>/operations/<name>.rs`; S04 sets it and S28 uses it.
   - `atlas-contract` and `act-door` are `kind = "foundation"`, `domain = "shared"`; the crate
     register in `docs/ARCHITECTURE.md` is regenerated by its test, never edited by hand.
+- 2026-12-22: `topics!` and its compile-fail test (I7) move from S04 to S05. S04 declares only
+  fetches, so its topic list would be a public item that no shipped code names, which
+  `unread-rust-code.contract.test.ts` refuses. S05 makes the first owner whose facts change, and
+  R-NAME-8, the rule about topic names, is planned there too.
+- 2026-12-22: S29 is added after S04, beside S28. S04's `app-files.toml` holds 38 lines of Atlas's
+  own formats with no case of T22: one waits for S10, eight for S28, and 29 belonged to no slice.
+  They get one of their own, with the consent files and the undo store first, because only those
+  lose what a person cannot get back. Until then each stands in `NO_CASE_YET` of
+  `act-door/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.

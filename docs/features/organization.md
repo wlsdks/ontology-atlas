@@ -451,7 +451,7 @@ by hand").
 - **Refusals** read as sentences beside the field they are about, and the
   form keeps what was typed; a taken title names the document carrying it
   and offers Show it. The judge's refusal and any code the map does not know
-  read as one general sentence with the raw code under it. When the folder
+  read as one general sentence with the raw refusal under Details. When the folder
   changes under a write, it is tried once more before the person is told.
   The map re-reads with every shown position held. The files of a write are
   marked as the app's own so the folder's change toasts stay quiet: the

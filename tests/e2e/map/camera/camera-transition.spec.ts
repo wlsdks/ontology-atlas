@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
+import { waitForMapStill } from "../../settle";
 // The `window.__atlasMap` type is declared in exactly one place — two copies raise TS2717.
 import "../../atlas-map-probe";
 
@@ -103,9 +104,8 @@ async function walkUntilCameraMoves(page: import("@playwright/test").Page) {
       });
       await startCameraTrace(page);
       await page.keyboard.press(key);
-      // measurement window: the trace records the transition itself, so it must stay open
-      // past the 420 ms clamp plus the one-frame start delay for its end to be inside it.
-      await page.waitForTimeout(900);
+      // The trace holds the whole transition, so it closes once the camera has reached its target.
+      await waitForMapStill(page, { what: "camera" });
       const trace = await readCameraTrace(page);
       const span = movingSpan(trace);
       const after = await page.evaluate(() => {

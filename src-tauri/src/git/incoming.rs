@@ -204,7 +204,8 @@ fn last_check(repo_root: &Path) -> Option<f64> {
             written.duration_since(UNIX_EPOCH).ok()
         })
         .max()
-        .map(|since| since.as_millis() as f64)
+        .and_then(|since| u64::try_from(since.as_millis()).ok())
+        .map(answer_format::number::nearest)
 }
 
 /// A line of `FETCH_HEAD` is a commit, a mark and `branch '<name>' of <address>`; a repository with

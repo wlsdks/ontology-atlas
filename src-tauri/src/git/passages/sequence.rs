@@ -42,7 +42,7 @@ struct Reach {
 impl Reach {
     fn new(edits: usize) -> Self {
         Self {
-            edits: edits as isize,
+            edits: edits.cast_signed(),
             furthest: vec![-1; 2 * edits + 1],
         }
     }
@@ -81,7 +81,7 @@ fn shortest_edit(old: &[u32], new: &[u32]) -> Vec<(usize, usize)> {
     if old.is_empty() || new.is_empty() {
         return Vec::new();
     }
-    let (old_end, new_end) = (old.len() as isize, new.len() as isize);
+    let (old_end, new_end) = (old.len().cast_signed(), new.len().cast_signed());
     let same = |old_at: isize, new_at: isize| {
         let item = |list: &[u32], at: isize| {
             usize::try_from(at)
@@ -94,7 +94,7 @@ fn shortest_edit(old: &[u32], new: &[u32]) -> Vec<(usize, usize)> {
     let mut rounds: Vec<Reach> = Vec::new();
     for edits in 0..=MAX_EDITS.min(old.len() + new.len()) {
         let mut reach = Reach::new(edits);
-        let span = edits as isize;
+        let span = edits.cast_signed();
         for diagonal in (-span..=span).step_by(2) {
             let mut old_at = match rounds.last() {
                 Some(last) => last.step_onto(diagonal),
@@ -125,7 +125,7 @@ fn walk_back(rounds: &[Reach], old_end: isize, end_diagonal: isize) -> Vec<(usiz
         let started = before.map_or(0, |last| last.step_onto(diagonal));
         while old_at > started {
             old_at -= 1;
-            pairs.push((old_at as usize, (old_at - diagonal) as usize));
+            pairs.push((old_at.cast_unsigned(), (old_at - diagonal).cast_unsigned()));
         }
         if let Some(last) = before {
             if last.at(diagonal + 1) == started {

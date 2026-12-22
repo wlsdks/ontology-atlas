@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
 use tauri::{Emitter, Manager};
 
 /// Reads only. With `probe_login` it briefly launches each CLI and reads the exit code;
@@ -102,8 +101,8 @@ pub(crate) struct AcpInstallProgress {
     total: Option<u64>,
     note: Option<String>,
     /// The setup's step number, step count and step kind; `None` for every other job.
-    step: Option<u32>,
-    steps: Option<u32>,
+    step: Option<usize>,
+    steps: Option<usize>,
     step_kind: Option<&'static str>,
     /// Epoch ms, so an old completion is not shown as fresh.
     at: u64,
@@ -148,9 +147,9 @@ fn emit_install_progress(
 }
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64)
+    ::confined_files::epoch_milliseconds(std::time::SystemTime::now())
+        .max(0)
+        .cast_unsigned()
 }
 
 /// The setup's progress on the same event: `job: "setup"`, the step and its place in the run,

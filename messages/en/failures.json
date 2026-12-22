@@ -1,5 +1,5 @@
 {
-  "permission-denied": "This folder refused the write, so nothing changed. Allow Ontology Atlas to reach this folder in System Settings, under Privacy & Security, then try again.",
+  "permission-denied": "Access to this file or folder was refused. Check that your account can open and change it, and on a Mac also allow Ontology Atlas in System Settings, under Privacy & Security. Then try again.",
   "target-missing": "That folder or file is no longer there. It may have moved or been deleted, so open the folder again and retry.",
   "already-exists": "A file of that name is already there, so nothing was overwritten. Check the existing file or use another name, then try again.",
   "app-required": "This action creates a file directly in the folder, so only the desktop app can do it.",

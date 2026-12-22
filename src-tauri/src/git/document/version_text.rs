@@ -366,8 +366,8 @@ impl Folder {
                 return Err(coded("git-command-failed", out.stderr));
             }
             for record in out.stdout.split('\0') {
-                let (hash, patch) = record.split_once('\n').unwrap_or((record, ""));
-                if !patch.trim().is_empty() {
+                let (hash, printed) = record.split_once('\n').unwrap_or((record, ""));
+                if !printed.trim().is_empty() {
                     wrote.insert(hash.to_string());
                 }
             }

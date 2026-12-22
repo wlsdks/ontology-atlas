@@ -130,7 +130,7 @@ fn send_logged(
     } else {
         Err(Failure::Invalid("audit-line-mismatch".into()))
     };
-    let duration_ms = started.elapsed().as_millis() as u64;
+    let duration_ms = llm_audit::elapsed_ms(started);
     let (status, response_chars) = match &answer {
         Ok((status, text)) => (Some(*status), text.chars().count()),
         Err(_) => (None, 0),
@@ -348,14 +348,14 @@ impl<'a> LoggedOutbound<'a> {
             .headers(&route.headers)
             .total(timeout);
         let mut stopped = self.control.arm_send();
-        let sent = send_logged(
+        let exchange = send_logged(
             line,
             &call,
             self.transport,
             Stop::Signal(&mut stopped),
             agent_outcome,
         );
-        match sent {
+        match exchange {
             Sent {
                 answer: Ok((status, body)),
                 closed: Ok(()),

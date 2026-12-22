@@ -50,7 +50,7 @@ fn kill_mid_build_leaves_a_usable_or_rebuilt_index() {
     for round in 0..20 {
         delete(Some(&vault.root)).unwrap();
         let mut child = bench(&["build", &root]).spawn().unwrap();
-        let kill_after = full_build.mul_f64((rng.next() % 1000) as f64 / 1000.0);
+        let kill_after = rng.part_of(full_build);
         std::thread::sleep(kill_after);
         let _ = child.kill();
         let _ = child.wait();
@@ -257,7 +257,7 @@ fn a_second_process_reads_while_one_writes() {
             let mut rounds = 0;
             while reading.load(Ordering::Relaxed) {
                 for _ in 0..200 {
-                    let file = &files[(rng.next() as usize) % files.len()];
+                    let file = &files[rng.below(files.len())];
                     let mut text = std::fs::read_to_string(vault.root.join(file)).unwrap();
                     text.push_str(" 지도를 다시 쓴다");
                     std::fs::write(vault.root.join(file), text).unwrap();
@@ -306,11 +306,7 @@ fn korean_english_and_mixed_recall() {
             );
             let got = found(&vault.root, query);
             let hit = got.intersection(&expected).count();
-            assert_eq!(
-                hit as f64 / expected.len() as f64,
-                1.0,
-                "{class} recall for {query}"
-            );
+            assert_eq!(hit, expected.len(), "{class} recall for {query}");
             assert_eq!(got, expected, "{class} precision for {query}");
             if *class != "English" {
                 korean_truth += expected.len();
@@ -320,11 +316,11 @@ fn korean_english_and_mixed_recall() {
             }
         }
     }
-    let baseline_recall = korean_baseline as f64 / korean_truth as f64;
-    eprintln!("default tokenizer recall on Korean and mixed queries: {baseline_recall:.2}");
+    let baseline_recall = format!("{korean_baseline} of {korean_truth}");
+    eprintln!("default tokenizer recall on Korean and mixed queries: {baseline_recall}");
     assert!(
-        baseline_recall < 0.5,
-        "the default tokenizer is the failing baseline ({baseline_recall:.2})"
+        korean_baseline * 2 < korean_truth,
+        "the default tokenizer is the failing baseline ({baseline_recall})"
     );
 }
 
@@ -337,11 +333,11 @@ fn default_tokenizer_index(
     let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE VIRTUAL TABLE plain USING fts5(body)")
         .unwrap();
-    for (id, file) in files.iter().enumerate() {
+    for (id, file) in (0_i64..).zip(files) {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         conn.execute(
             "INSERT INTO plain(rowid, body) VALUES (?1, ?2)",
-            rusqlite::params![id as i64, text],
+            rusqlite::params![id, text],
         )
         .unwrap();
     }
@@ -366,7 +362,7 @@ fn baseline_hits(
         .collect::<Result<_, _>>()
         .unwrap();
     ids.into_iter()
-        .map(|id| files[id as usize].clone())
+        .map(|id| files[usize::try_from(id).unwrap()].clone())
         .collect()
 }
 

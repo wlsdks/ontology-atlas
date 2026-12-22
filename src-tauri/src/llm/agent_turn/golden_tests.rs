@@ -68,6 +68,12 @@ pub(super) fn number(value: usize) -> Json {
     Json::Number(value.to_string())
 }
 
+/// A recorded whole number, in the type the runner holds it in.
+pub(super) fn whole<T: TryFrom<i64>>(value: &Json) -> Option<T> {
+    let whole = answer_format::number::safe_integer(value.as_f64()?)?;
+    T::try_from(whole).ok()
+}
+
 pub(super) fn strings(values: &[String]) -> Json {
     Json::Array(values.iter().map(|value| Json::str(value)).collect())
 }

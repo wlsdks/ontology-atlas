@@ -543,7 +543,7 @@ fn uncommitted_versions(
         })
         .collect();
     let mut committed = texts_at(repo_root, &wanted)?.into_iter();
-    let mut held = 0;
+    let mut bytes_read = 0;
     let versions = files
         .into_iter()
         .map(|file| {
@@ -563,12 +563,12 @@ fn uncommitted_versions(
                 read_at: file_time(&on_disk),
                 new: if withheld.contains(file.path) {
                     Some(Text::SecretName)
-                } else if held > MAX_READ_BYTES {
+                } else if bytes_read > MAX_READ_BYTES {
                     Some(Text::TooLarge)
                 } else {
                     let text = text_on_disk(&on_disk, file.path, vault_dir);
                     let read = text.as_ref().and_then(Text::as_read);
-                    held += read.map_or(0, |text| text.len() as u64);
+                    bytes_read += read.map_or(0, |text| text.len() as u64);
                     text
                 },
                 staged_apart: file.staged_apart,

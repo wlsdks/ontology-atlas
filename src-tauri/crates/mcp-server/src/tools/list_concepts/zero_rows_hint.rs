@@ -5,6 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use answer_format::collation::compare_text;
+use answer_format::number;
 use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::Value;
@@ -174,7 +175,7 @@ fn near_titles<'a>(query: &str, candidates: &[&'a LoadedDocument]) -> Vec<NearTi
                 return None;
             }
             let all = query_words.union(&title_words).count();
-            let score = shared as f64 / all as f64;
+            let score = number::share(shared, all);
             (score >= NEAR_TITLE_FLOOR).then(|| NearTitle {
                 slug: document.slug(),
                 title,

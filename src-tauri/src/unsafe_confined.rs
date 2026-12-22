@@ -220,7 +220,10 @@ fn unsafe_code_is_written_only_under_system_calls() {
         .into_iter()
         .partition(|site| site.starts_with(CONFINED_FOLDER));
     assert!(!inside.is_empty(), "the confined folder is read");
-    assert!(outside.is_empty(), "{outside:?}");
+    assert!(
+        outside.is_empty(),
+        "[R-DOC-4] unsafe code outside {CONFINED_FOLDER}: {outside:?}"
+    );
 }
 
 /// A write to the environment is sound only where nothing else reads it at that moment, which
@@ -254,26 +257,26 @@ fn each_environment_write_is_called_only_from_its_one_place() {
     assert_eq!(
         startup.len(),
         2,
-        "PATH and the Linux renderer flag: {startup:?}"
+        "[R-TEST-8] PATH and the Linux renderer flag: {startup:?}"
     );
     assert!(
         startup
             .iter()
             .all(|(file, line)| file == "lib.rs" && *line < first_thread_line),
-        "set_before_any_thread runs in lib.rs before line {first_thread_line}: {startup:?}"
+        "[R-TEST-8] set_before_any_thread runs in lib.rs before line {first_thread_line}: {startup:?}"
     );
 
     let removed = callers_of("remove_before_any_thread");
     assert!(
         matches!(&removed[..], [(file, line)] if file == "lib.rs" && *line < first_thread_line),
-        "remove_before_any_thread runs once in lib.rs before line {first_thread_line}: {removed:?}"
+        "[R-TEST-8] remove_before_any_thread runs once in lib.rs before line {first_thread_line}: {removed:?}"
     );
 
     let tests = callers_of("set_test_index_folder");
     assert!(!tests.is_empty(), "set_test_index_folder is called");
     assert!(
         tests.iter().all(|(file, _)| file == "test_folder.rs"),
-        "set_test_index_folder: {tests:?}"
+        "[R-TEST-8] set_test_index_folder: {tests:?}"
     );
 }
 

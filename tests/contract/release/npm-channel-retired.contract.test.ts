@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repositoryFiles } from "../../helpers/repository-files";
 
 /**
  * Guidance must not resurrect the retired npm channel (`docs/DECISIONS.md`). The gate is an allowlist,
@@ -132,16 +133,8 @@ function report(offences: Offence[]): string {
 
 describe("the npm channel is retired: block dead npx instructions", () => {
   it("Tier C: source does not produce a bare `ontology-atlas <command>` that cannot run", async () => {
-    const { execFileSync } = await import("node:child_process");
-    const files = execFileSync("git", ["ls-files", "src", "app"], {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    })
-      .split("\n")
+    const files = repositoryFiles(["src", "app"])
       .filter((f) => /\.(ts|tsx)$/.test(f))
-      // `git ls-files` still lists deleted-but-unstaged files from the index. The gate
-      // must read the current working tree for a deletion itself to be verifiable.
-      .filter((f) => existsSync(join(process.cwd(), f)))
       .filter((f) => !f.includes(".test."))
       // The generated mirror contains repository prose and would make **documentation be mistaken for source**.
       .filter((f) => !f.includes("docs-vault/data"))

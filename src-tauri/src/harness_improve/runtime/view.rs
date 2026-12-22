@@ -53,7 +53,6 @@ fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
         .filter(|(started, _)| *started > keep.at_ms)
         .map(|(_, figure)| figure)
         .collect();
-    let after_count = u32::try_from(after.len()).unwrap_or(u32::MAX);
     KeptRow {
         keep_id: keep.keep_id.clone(),
         at_ms: keep.at_ms,
@@ -64,7 +63,7 @@ fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
         watching: keep
             .judgment
             .is_none()
-            .then_some(after_count.min(WATCH_SESSIONS)),
+            .then_some(after.len().min(WATCH_SESSIONS)),
         verdict: keep.judgment.clone(),
         edited: edited.contains(&keep.keep_id),
         bytes_added: keep.write.bytes_added,
@@ -171,7 +170,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             .iter()
             .filter(|row| !row.gone)
             .map(|row| row.long_commands_skipped)
-            .fold(0, u32::saturating_add),
+            .fold(0, usize::saturating_add),
     };
 
     ImproveState {
@@ -221,7 +220,7 @@ mod tests {
         let all: Vec<Proposal> = Kind::ALL
             .iter()
             .enumerate()
-            .map(|(rank, kind)| proposal(*kind, 0.1 - rank as f64 * 0.01))
+            .map(|(rank, kind)| proposal(*kind, 0.1 - answer_format::number::of_count(rank) * 0.01))
             .collect();
         let (shown, more) = shown_proposals(&all, &Ledger::default(), &[], &[]);
         assert_eq!(shown.len(), 3);

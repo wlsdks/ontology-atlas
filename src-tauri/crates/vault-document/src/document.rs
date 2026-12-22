@@ -415,7 +415,11 @@ mod tests {
         );
         assert_eq!(document.value_range("blocks"), Some(blocks));
         assert_eq!(document.entry_range("id"), None);
-        assert_eq!(document.parts().concat(), text);
+        assert_eq!(
+            document.parts().concat(),
+            text,
+            "[R-PERS-7] a person's file keeps its byte-order mark, line ends and blank lines"
+        );
     }
 
     #[test]

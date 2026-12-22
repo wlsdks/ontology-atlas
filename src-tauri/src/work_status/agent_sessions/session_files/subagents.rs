@@ -191,8 +191,7 @@ pub(crate) fn created_ms(path: &Path) -> Option<i64> {
 }
 
 fn epoch_ms(time: SystemTime) -> i64 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64)
+    ::confined_files::epoch_milliseconds(time).max(0)
 }
 
 impl Subagent {

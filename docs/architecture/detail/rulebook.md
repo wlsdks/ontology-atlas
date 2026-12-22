@@ -27,18 +27,18 @@ from its rows:
 | DOC | 2 | 0 | 1 | 2 | 5 |
 | LINT | 2 | 0 | 3 | 1 | 6 |
 | FLAG | 0 | 0 | 4 | 0 | 4 |
-| CHECK | 0 | 0 | 3 | 1 | 4 |
+| CHECK | 1 | 0 | 2 | 1 | 4 |
 | VAL | 1 | 0 | 5 | 0 | 6 |
 | SER | 0 | 0 | 10 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 3 | 1 | 9 | 2 | 15 |
+| TEST | 2 | 1 | 10 | 2 | 15 |
 | ERR | 2 | 2 | 9 | 0 | 13 |
-| LIFE | 2 | 1 | 5 | 0 | 8 |
+| LIFE | 1 | 1 | 6 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 3 | 2 | 5 | 0 | 10 |
 | STATE | 0 | 0 | 6 | 0 | 6 |
 | PAGE | 0 | 6 | 16 | 0 | 22 |
-| JOINT | 0 | 0 | 3 | 0 | 3 |
+| JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 0 | 0 | 11 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
 | PROC | 0 | 0 | 12 | 0 | 12 |
@@ -105,8 +105,8 @@ column; a row that names two slices is listed under both.
 | Slice | Rows whose check lands with it |
 |---|---|
 | S03 | R-LIFE-6, I5 |
-| S04 | R-NAME-4, R-NAME-6, R-NAME-7, R-NAME-16, R-FLAG-4, R-CHECK-1, R-CHECK-2, R-TEST-13, R-TEST-14, R-PERS-1, R-JOINT-1, I3, I7, I11, T1, T2, T3, T4, T5, T6, T15, T16, T17, T18, T20, R1, R2, R11 |
-| S05 | R-NAME-1, R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-9, R-NAME-10, R-NAME-11, R-NAME-12, R-NAME-14, R-NAME-17, R-NAME-18, R-NAME-19, R-LINT-1, R-LINT-2, R-LINT-5, R-LINT-6, R-FLAG-1, R-FLAG-2, R-CHECK-4, R-VAL-1, R-VAL-2, R-VAL-3, R-VAL-4, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10, R-TEST-1, R-TEST-2, R-TEST-3, R-TEST-4, R-TEST-5, R-TEST-6, R-TEST-10, R-TEST-11, R-ERR-2, R-ERR-3, R-ERR-6, R-ERR-8, R-ERR-10, R-LIFE-1, R-LIFE-2, R-LIFE-6, R-LIFE-7, R-OBS-2, R-OBS-5, R-OBS-6, R-PERS-6, R-STATE-6, R-PAGE-3, R-FACT-1, R-FACT-2, R-FACT-3, R-EVT-1, R-EVT-3, R-EVT-5, R-PROC-1, R-PROC-2, I1, I10, I16, I17, C1, C2, C4, C5, C6, T8, T19, R4, R8, R15 |
+| S04 | R-NAME-4, R-NAME-6, R-NAME-7, R-NAME-16, R-FLAG-4, R-CHECK-2, R-TEST-13, R-TEST-14, I3, I11, T1, T2, T3, T4, T5, T6, T15, T16, T17, T18, T20, R1, R2, R11 |
+| S05 | R-NAME-1, R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-9, R-NAME-10, R-NAME-11, R-NAME-12, R-NAME-14, R-NAME-17, R-NAME-18, R-NAME-19, R-LINT-1, R-LINT-2, R-LINT-5, R-LINT-6, R-FLAG-1, R-FLAG-2, R-CHECK-4, R-VAL-1, R-VAL-2, R-VAL-3, R-VAL-4, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10, R-TEST-1, R-TEST-2, R-TEST-3, R-TEST-4, R-TEST-5, R-TEST-6, R-TEST-10, R-TEST-11, R-ERR-2, R-ERR-3, R-ERR-6, R-ERR-8, R-ERR-10, R-LIFE-1, R-LIFE-2, R-LIFE-6, R-LIFE-7, R-OBS-2, R-OBS-5, R-OBS-6, R-PERS-6, R-STATE-6, R-PAGE-3, R-FACT-1, R-FACT-2, R-FACT-3, R-EVT-1, R-EVT-3, R-EVT-5, R-PROC-1, R-PROC-2, I1, I7, I10, I16, I17, C1, C2, C4, C5, C6, T8, T19, R4, R8, R15 |
 | S06 | R-FACT-7, R-FACT-8, I9 |
 | S07 | R-FACT-4, R-FACT-11 |
 | S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3 |
@@ -156,15 +156,16 @@ list. Computed from the rows whose Mechanism starts with "review".
 
 ## 5. How this file is checked
 
-The package check reads this file and every owner file. Slice S04 adds it to the repository as
-`pnpm architecture:check`, beside the rulebook's own test (R-CHECK-1), with the command table of
-`docs/DEVELOPMENT-CHECKS.md`; until then the review of a change to this package runs it.
+The package check, `pnpm architecture:check`, reads this file and every owner file, and holds the
+rulebook to the checks that exist (R-CHECK-1).
 
 | The package check fails when | Because |
 |---|---|
 | a rule id is bolded in an owner file and has no row here | a rule nobody can look up is a rule nobody follows |
 | a row here names no bolded owner statement | an index entry with no argued rule behind it is a second statement |
 | one id is bolded in two owner files | a rule has one owner |
+| the count line or the table by area differs from the rows | a figure kept by hand is wrong after the first row that changes |
+| a check prints an id with no row here, or no check prints the id of an `enforced` row | the rulebook and the checks are one list |
 
 Because no row copies its rule's sentence, a row cannot drift from its owner; the first version of
 this file kept a copy, and the review of 2026-12-22 found copies that had (I6 had lost its
@@ -217,7 +218,7 @@ commit.
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | planned, S05 | all |
 | R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
 | R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
-| R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | planned, S04 | new |
+| R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | planned, S04 | new |
 | R-CHECK-3 | [conventions.md 7](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-TEST-14 | none |
 | R-CHECK-4 | [conventions.md 7](conventions.md) | review: whether a pull request explains each weakening is a person's reading. The tool it relies on, `pnpm review:facts`, lists each new opt-out, list entry and switch; S05 adds `#[expect(` to the silenced patterns of `scripts/harness/weakened-checks.mjs`, so the tool sees opt-outs written under R-LINT-2 | none: held by review (section 4) | planned, S05 (the tool's `#[expect(` pattern); the rest held by review | all |
@@ -258,7 +259,7 @@ commit.
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
 | R-TEST-1 | [testing.md 2.1](testing.md) | lint files per kind; ratchet R15 | "[R-TEST-1] rule crate `x` names `Clock` in a test: a rule crate is tested by inputs and outputs only, so pass the instant in"; for the page half, that of R15 | planned, S05 | new |
-| R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | enforced for package contracts (24 case tables); planned for the rest, S05 to S19 | new |
+| R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | planned, S05 to S19; package contracts do it today (24 case tables run by both sides), and no check fails when one side stops running its table | new |
 | R-TEST-3 | [testing.md 3](testing.md) | generator test; ratchet R15 | "[R-TEST-3] `ListeningPortsFailure::ProcessGone` has no example: add `.failure(\"process-gone\", …)` to `examples()`" | planned, S05 | new, then each moved family |
 | R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | planned, S05 | new |
 | R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | planned, S05 | new |
@@ -298,7 +299,7 @@ commit.
 | R-LIFE-1 | [lifecycle.md 2](lifecycle.md) | type (stage constructors), suite (a failed stage gives the table's result) | "[R-LIFE-1] stage N needs stage M's value: pass it, do not look it up" | planned, S05 | new |
 | R-LIFE-2 | [lifecycle.md 3](lifecycle.md) | suite (a stuck part at each stage; quit still ends within the sum of bounds) | "[R-LIFE-2] this stage has no bound: give it one from quality-and-budgets.md" | enforced for the blocking drain (`lib.rs:728-741`); planned for the rest: S05 | all |
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | suite (one planted leftover per row), generated-and-compared against `app-files.toml` | "[R-LIFE-3] this file kind has no row in the start-cleanup suite: add one" | planned, S10 | new |
-| R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | enforced for the app (`lib.rs:205`); planned for keepers: S20 | all |
+| R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |
 | R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | planned, S03, S05 | new |
 | R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | planned, S05 | new |
@@ -319,7 +320,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-PERS-1 | [persistence.md 2](persistence.md) | generated-and-compared (inventory test against `app-files.toml`) | "[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a kind: record, derived, log or scratch" | planned, S04 | new |
+| R-PERS-1 | [persistence.md 2](persistence.md) | generated-and-compared (inventory test against `app-files.toml`) | "[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a kind: record, derived, log or scratch" | enforced (`act-door/tests/app_files_inventory.rs`; the page's files: `page-written-records.contract.test.ts`) | new |
 | R-PERS-2 | [persistence.md 3](persistence.md) | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "[R-PERS-2] write through confined_files::write_atomically or the log port" | ratcheted, ps-1 | new, then touched |
 | R-PERS-3 | [persistence.md 3.1](persistence.md) | type (`write_atomically` takes an `Expectation`) | "[R-PERS-3] say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) | all |
 | R-PERS-4 | [persistence.md 3.2](persistence.md) | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "[R-PERS-4] build the whole line, then append once" | planned, S10 | new |
@@ -328,7 +329,7 @@ commit.
 | R-PERS-7 | [persistence.md 6](persistence.md) | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "[R-PERS-7] this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 | all |
 | R-PERS-8 | [persistence.md 7](persistence.md) | suite (the inventory test checks the mode of every file it finds) | "[R-PERS-8] create this file through the port: it sets 0600" | planned, S10 | new |
 | R-PERS-9 | [persistence.md 7](persistence.md) | lint (`disallowed-methods`: `std::env::temp_dir` outside `scratch-files`) | "[R-PERS-9] ask scratch-files for a folder: it is removed at the next start" | ratcheted, ps-7 | new, then touched |
-| R-PERS-10 | [persistence.md 7](persistence.md) | generated-and-compared (inventory test) | "[R-PERS-10] add a cap to app-files.toml, and name what trims it" | enforced for the app log's size (`lib.rs:111`); planned for the rest: S10 (the act log, Q13), then each slice that adds a grown file | all |
+| R-PERS-10 | [persistence.md 7](persistence.md) | generated-and-compared (inventory test) | "[R-PERS-10] add a cap to app-files.toml, and name what trims it" | planned, S10 (the act log, Q13), then each slice that adds a grown file; the app log's size has a cap today (`src-tauri/src/lib.rs:111`, used at `:250`), and no check fails when it goes | all |
 
 ### State after a crash, and what cannot be known ([crash-table.md](crash-table.md), [state-and-recovery.md](../state-and-recovery.md))
 
@@ -372,7 +373,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-JOINT-1 | [joints.md 1](joints.md) | the package check fails a joint of README's part list with no row in joints.md; an architecture test when the joints table gains its full rows | "[R-JOINT-1] a new joint has no row: add it to detail/joints.md with its status" | planned, S04 (the package check, `pnpm architecture:check`); the architecture test planned with the full rows | new |
+| R-JOINT-1 | [joints.md 1](joints.md) | the package check fails a joint of README's part list with no row in joints.md; an architecture test when the joints table gains its full rows | "[R-JOINT-1] a new joint has no row: add it to detail/joints.md with its status" | enforced (the package check, `pnpm architecture:check`); the architecture test planned with the full rows | new |
 | R-JOINT-2 | [joints.md 1](joints.md) | review: whether evidence supports the joint itself or only one side is a reading of the evidence | none: held by review (section 4) | planned, no check can hold it | new |
 | R-JOINT-3 | [joints.md 2](joints.md) | review: a second decider is a property of a design, not of a line; the door suite and the fleet gate hold the two named cases | none: held by review (section 4); the two named cases print the door suite's and the fleet gate's | planned, S10 | new |
 
@@ -479,11 +480,11 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | I4 | [README.md 2](../README.md) | type: `Life::Ended` only from an exit proof, a receipt has `Unsettled`; a property test removes each source in turn | "[I4] with source `session-list` removed, agent `a1` became ended: say unknown with a reason" | planned, S09 | new |
 | I5 | [README.md 2](../README.md) | type: effect functions take `Verified<T>`, which only the door's verify step returns and which cannot be stored | "[I5] an effect was called without `Verified<T>`: verify the target in the door's verify step" (the compile-fail case's name) | planned, S03 (processes), S10 | new |
 | I6 | [README.md 2](../README.md) | type: effect functions take `Logged`, which the act log's writer returns after the flush; only the acts that take something away (`TAKES_AWAY_ONLY`: the stops and the narrowing revocations, record D7) are handed the unrecorded form, and only the four take-away ports accept it; a file port that accepts it does not compile | "[I6] an effect was called without `Logged`: write the will-do line first" (the compile-fail case's name) | planned, S10 | new |
-| I7 | [README.md 2](../README.md) | type: `topics!` accepts only id types; a compile-fail case holds a text field | "[I7] topic `Worktrees` has a text field: a signal carries ids only" | planned, S04 | all |
+| I7 | [README.md 2](../README.md) | type: `topics!` accepts only id types; a compile-fail case holds a text field | "[I7] topic `Worktrees` has a text field: a signal carries ids only" | planned, S05 | all |
 | I8 | [README.md 2](../README.md) | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running | that of R6 | planned, S16, S18 | new, then touched |
 | I9 | [README.md 2](../README.md) | architecture test: only a lane, or the owner's one fresh-read function within an act's deadline, calls a source; a test with counting sources sees no read after the lease is gone (Q2) | "[I9] source `git` was read after its last lease ended: a lane reads only what the lease table wants" | planned, S06 | new |
 | I10 | [README.md 2](../README.md) | the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program with no deadline; ratchet R8 | that of R-LINT-5, and of R8 | planned, S05 | new, then touched |
-| I11 | [README.md 2](../README.md) | inventory test over every file the app process can write under app data; a test that starts with empty app data gets the same facts, with nothing alive and with a live keeper | that of R-PERS-1; the empty-app-data test: "[I11] fact `tower_agents` differs after a start with empty app data: keep only what can be rebuilt, records and consent" | planned, S04, S25 | all |
+| I11 | [README.md 2](../README.md) | inventory test over every file the app process can write under app data; a test that starts with empty app data gets the same facts, with nothing alive and with a live keeper | that of R-PERS-1; the empty-app-data test: "[I11] fact `tower_agents` differs after a start with empty app data: keep only what can be rebuilt, records and consent" | planned, S04, S25, S29 | all |
 | I12 | [README.md 2](../README.md) | dependency check on the keeper's closure; its message list is a committed file with no domain word | "[I12] the keeper's closure includes `turn-engine`: a keeper holds handles, never rules" | planned, S20 | new |
 | I13 | [README.md 2](../README.md) | architecture test: `family_boundary.rs` | the existing check's own message (`family_boundary.rs` names the edge) | enforced (`family_boundary.rs`) | all |
 | I14 | [README.md 2](../README.md) | generated-and-compared: the authority table by caller kind, and the table of every act generated from it (T7) | that of T7 | planned, S10 | new |

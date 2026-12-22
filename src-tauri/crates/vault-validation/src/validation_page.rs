@@ -359,10 +359,10 @@ fn split_repeated_remedies(problems: &[Problem]) -> (Vec<Problem>, HashMap<&'sta
                 .iter()
                 .zip(parts)
                 .map(|(issue, part)| {
-                    let shares = remedies
+                    let is_shared = remedies
                         .get(issue.code)
                         .is_some_and(|remedy| part.guidance.replace(OWN_SLUG, "<slug>") == *remedy);
-                    if shares {
+                    if is_shared {
                         Issue {
                             message: Some(part.named.clone()),
                             ..issue.clone()
@@ -454,14 +454,14 @@ pub fn page_validation<'a>(
             path_drift: &frame.path_drift,
         };
         let spent = pretty_bytes(&empty) + HINT_AND_ENVELOPE_BYTES;
-        let mut room = PAGE_TEXT_BYTES as i64 - i64::try_from(spent).unwrap_or(i64::MAX);
+        let mut room = PAGE_TEXT_BYTES.saturating_sub(spent);
         let mut fitting = 0;
         for row in &rows {
-            let bytes = i64::try_from(row_bytes(row)).unwrap_or(i64::MAX);
+            let bytes = row_bytes(row);
             if fitting > 0 && bytes > room {
                 break;
             }
-            room -= bytes;
+            room = room.saturating_sub(bytes);
             fitting += 1;
         }
         stopped_for_size = fitting < rows.len();

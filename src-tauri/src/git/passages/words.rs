@@ -49,7 +49,8 @@ pub(super) struct Vocabulary<'a>(HashMap<&'a str, u32>);
 
 impl<'a> Vocabulary<'a> {
     pub(super) fn number(&mut self, piece: &'a str) -> u32 {
-        let next = self.0.len() as u32;
+        // A text has far fewer words than that: `MAX_DOCUMENT_BYTES`.
+        let next = u32::try_from(self.0.len()).unwrap_or(u32::MAX);
         *self.0.entry(piece).or_insert(next)
     }
 }

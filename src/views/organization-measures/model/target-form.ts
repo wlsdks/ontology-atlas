@@ -34,7 +34,7 @@ export type TargetField = 'bound' | 'value' | 'judged' | 'basis' | 'by' | 'sente
 export interface TargetRefusal {
   key: string;
   field: TargetField;
-  /** The raw refusal, shown in small text under a general sentence so a report carries it. */
+  /** The raw refusal, under Details below a general sentence so a report carries it. */
   code: string | null;
 }
 

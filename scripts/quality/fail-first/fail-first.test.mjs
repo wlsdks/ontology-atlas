@@ -8,13 +8,13 @@ import { dirname, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { giveOwnGitHome } from '../../lib/test-git/own-git-config.mjs';
 import { failFirst, findingLines, summaryLine } from './fail-first.mjs';
 import { cleanEnv } from './old-worktree.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const COMMAND = join(HERE, 'fail-first.mjs');
 const MODULES = resolve(HERE, '..', '..', '..', 'node_modules');
-const env = cleanEnv(process.env);
 const folders = [];
 
 function folder(prefix) {
@@ -22,6 +22,9 @@ function folder(prefix) {
   folders.push(made);
   return made;
 }
+
+giveOwnGitHome();
+const env = cleanEnv(process.env);
 
 /** A repository whose `commit(subject, files)` writes the files (`null` deletes one) and commits. */
 function repository() {
