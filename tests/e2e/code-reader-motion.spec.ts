@@ -16,7 +16,7 @@ const POSITIONER = '[data-testid="topology-node-popover-positioner"]';
 const MAX_STEP_SHARE = 0.5;
 /** The reader's room declares the one reflow it animates. */
 const REFLOW = ["width"] as const;
-/** criterion 4: a file that does not change for this long draws, reads and mutates nothing. */
+/** criterion 4: a file that does not change for this long, on the page's clock, draws, reads and mutates nothing. */
 const REST_WINDOW_MS = 60_000;
 
 type Sample = { t: number; readerX: number; readerWidth: number; readerOpacity: number; seatWidth: number; panelOpacity: number; lineY: number };
@@ -178,7 +178,7 @@ test.describe("Code reader motion", () => {
   });
 
   test("open on a file that does not change, it reads, changes and animates nothing for a minute", async ({ page }) => {
-    test.setTimeout(REST_WINDOW_MS * 3);
+    await page.clock.install();
     await openOnConcept(page);
     await page.getByTestId("map-detail-panel-code").click();
     await settled(page);
@@ -191,8 +191,7 @@ test.describe("Code reader motion", () => {
       (window as unknown as { __restCounts: typeof counts }).__restCounts = counts;
       return { calls: { ...calls } };
     });
-    // measurement window: criterion 4 asks what the reader does over a minute at rest.
-    await page.waitForTimeout(REST_WINDOW_MS);
+    await page.clock.runFor(REST_WINDOW_MS);
     const after = await page.evaluate(() => {
       const calls = (window as unknown as { __codeReaderCalls: { window: number; stamp: number } }).__codeReaderCalls;
       const reader = document.querySelector('[data-testid="code-reader"]')!;
