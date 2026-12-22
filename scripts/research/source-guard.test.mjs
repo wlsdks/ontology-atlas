@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { refusedFetch, setsOverrule } from '../lib/research/command-verdict.mjs';
@@ -277,6 +277,25 @@ describe('the web-researcher’s shell', () => {
       'for f in /private/tmp/a; do ls; done; cat b > $f/Users/me/c',
       'for f in /private/tmp/a docs; do cat b > "$f/c"; done',
     ]) assert.ok(researcherProblem(command), command);
+  });
+
+  it('never reads a secret file or the whole home folder, and still reads what research needs', () => {
+    for (const command of [
+      'cat ~/.zshrc.local',
+      `cat ${homedir()}/.zshrc.local`,
+      'cat ~/.aws/credentials',
+      'cat ~/.ssh/config',
+      'cat .env.local',
+      'cat docs/../.env',
+      'grep -r KEY ~/.config',
+      'grep -r KEY ~',
+      `grep -r KEY ${homedir()}`,
+      `rg KEY ${dirname(homedir())}`,
+      'for f in ~/.netrc; do cat "$f"; done',
+      'cat < ~/.ssh/id_ed25519',
+      'cd ~; cat .ssh/config',
+    ]) assert.ok(researcherProblem(command), command);
+    for (const command of ['cat docs/research/README.md', 'rg "process.env" src', 'ls .', 'grep -rn "a" docs']) assert.equal(researcherProblem(command), null, command);
   });
 
   it('refuses what the shell would turn into another command or option', () => {

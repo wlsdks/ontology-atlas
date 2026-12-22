@@ -47,9 +47,8 @@
   its body has a `No change record: <why no user can notice it>` line.
 - Never `gh pr merge` or `gh pr update-branch`; `block-manual-landing.sh`
   refuses them.
-- Several branches merge through one integration branch (`/integrate`), each
-  by `git merge --no-ff`; never squash, rebase or cherry-pick a component.
-  Its CI run is Checks; rendered slices attach their local spec runs.
+- An integration branch's CI run is Checks; rendered slices attach their local
+  spec runs.
 - Title: a conventional prefix. Body: the template's parts; `Test plan` names the
   checks that passed. Attach dark-mode before/after screenshots of visual
   changes to the PR; never commit them.
@@ -58,5 +57,3 @@
 
 - Do not bypass hooks with `--no-verify`. If a lane is wrong, repair it
   (`docs/DECISIONS.md` (96)).
-- Run `git reset --hard` or `git push --force` only when the user asks, and
-  never on `main`.
