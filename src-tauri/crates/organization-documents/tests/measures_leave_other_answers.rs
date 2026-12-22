@@ -149,13 +149,13 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
 
     let goal_path = root.path().join(GOAL);
     let text = fs::read_to_string(&goal_path).unwrap();
-    let measured = text.replacen(
+    let with_measures = text.replacen(
         "---\n\n## Summary",
         &format!("{MEASURE_CLAIMS}---\n\n## Summary"),
         1,
     );
-    assert_ne!(measured, text);
-    fs::write(&goal_path, measured).unwrap();
+    assert_ne!(with_measures, text);
+    fs::write(&goal_path, with_measures).unwrap();
     let after = read(root.path());
 
     let goal = after
