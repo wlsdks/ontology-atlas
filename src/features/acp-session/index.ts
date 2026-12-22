@@ -57,6 +57,7 @@ export {
   commandRowWords,
   isVaultTool,
   labelWithoutRepeatedPath,
+  TOOL_LOOKUPS,
   toolLabel,
   withKindFallback,
   type ToolLabel,

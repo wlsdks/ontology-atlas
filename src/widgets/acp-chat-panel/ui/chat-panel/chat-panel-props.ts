@@ -134,6 +134,12 @@ export interface AcpChatPanelProps {
    * mount states it: a dock that forgot it would drop the conversation a person left.
    */
   resumeLatest: boolean;
+  /**
+   * With `resumeLatest`: a new panel opens this conversation instead of the latest, or the latest when
+   * the agent no longer lists it. A new object is a new ask, which moves a panel that rests on another
+   * conversation. One the agent cannot load leaves a blank conversation, after a move an unlisted one too.
+   */
+  resumeFirst?: { readonly sessionId: string } | null;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;

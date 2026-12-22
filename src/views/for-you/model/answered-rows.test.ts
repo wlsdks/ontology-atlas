@@ -11,7 +11,7 @@ import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouQuesti
 const document = (definition: string, readingChars = 20): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null, readingChars });
 const question = (statement: string, line = 4): ForYouQuestionRow => ({ kind: 'question', slug: 'q', line, statement, name: 'Cache', domain: null, document: document('What it is.') });
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
-  key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
+  key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 

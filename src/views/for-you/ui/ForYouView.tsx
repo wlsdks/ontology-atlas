@@ -17,7 +17,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { questionStandingOf, rowMarkOf } from '../model/answer-turn';
+import { canLetGo, isResultHeld, questionStandingOf, rowMarkOf } from '../model/answer-turn';
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouRow, type RequestChoice } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { usePressGuard, type PressGuard } from '../model/use-press-guard';
@@ -452,6 +452,31 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     wentTo.current = key;
     setSelected({ key, index });
   }, []);
+  const { onMoveOn, onDone } = answers;
+  /** Next item, by its button or its key. */
+  const selectNext = () => {
+    const next = selectedIndex + 1;
+    if (keys[next] === undefined) return;
+    if (selectedRow?.kind === 'question') onMoveOn(selectedRow);
+    focusOnSelect.current = true;
+    select(keys[next], next);
+  };
+  const lastTurn = selectedRow?.kind === 'question' && selectedIndex === keys.length - 1 ? answers.turnOf(selectedRow) : null;
+  /** Done, by its button or J: the last row's result goes at once, and the row above it opens. */
+  const finishLast = selectedRow?.kind === 'question' && lastTurn !== null && isResultHeld(selectedRow, lastTurn) && canLetGo(lastTurn) ? () => {
+    // The row above may hold a result too, with its Done under the same press.
+    if (!guard.ready()) return;
+    guard.settle();
+    const above = selectedIndex - 1;
+    onDone(selectedRow);
+    if (keys[above] === undefined) {
+      // Still asked by its document, the question stays as a row; else the page has nothing left.
+      focusRow(selectedKey);
+      return;
+    }
+    focusOnSelect.current = true;
+    select(keys[above], above);
+  } : null;
 
   const focusInStage = (selector: string) => rootRef.current?.querySelector<HTMLElement>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${selector}`)?.focus();
   // Enter pressed while Rust still reads the command does what it would have done once the read lands.
@@ -471,10 +496,10 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(field.value.length, field.value.length);
   };
-  const latest = useRef({ keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument });
+  const latest = useRef({ keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument });
   // Before paint: a key pressed as soon as a row is seen acts on that row, not on the list before it.
   useLayoutEffect(() => {
-    latest.current = { keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument };
+    latest.current = { keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument };
   });
   // J/K and Up/Down move, N sets a proposal aside. Enter keeps a proposal, focuses Deny on a request
   // answered here, puts the cursor in a question's answer and opens any other row. No key fires in a
@@ -493,7 +518,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       const onPage = target === null || target === document.body || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
       const onText = target?.matches(TEXT_SCROLL) ?? false;
-      const { keys: rowKeys, selectedIndex: index, selectedRow: row, onOpen: open, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
+      const { keys: rowKeys, selectedIndex: index, selectedRow: row, selectNext: goNext, finishLast: finish, onOpen: open, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
       if (verb === 'open') {
         // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
         if (!row || !(onRow || onText || target === null || target === document.body)) return;
@@ -523,9 +548,15 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       // own, and never from the open item's text, which they scroll.
       if (((!onPage || onText) && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) || rowKeys.length === 0) return;
       event.preventDefault();
-      const next = Math.max(0, Math.min(rowKeys.length - 1, index + (verb === 'next' ? 1 : -1)));
+      if (verb === 'next') {
+        // J alone, pressed anew: an arrow or a held key runs to the last row and must clear nothing there.
+        if (finish && event.code === 'KeyJ' && !event.repeat) finish();
+        else goNext();
+        return;
+      }
+      const previous = Math.max(0, index - 1);
       focusOnSelect.current = true;
-      select(rowKeys[next]!, next);
+      select(rowKeys[previous]!, previous);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -549,7 +580,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     answers,
     wide,
     onLeaveField: () => focusRow(selectedKey),
-    onNext: selectedIndex < keys.length - 1 ? () => go(keys[selectedIndex + 1]) : null,
+    onNext: selectedIndex < keys.length - 1 ? selectNext : null,
+    onDone: finishLast,
     onSeeRequest: (turn: AnswerTurn) => {
       const request = turn.waitKey === null ? undefined : `ask:${turn.waitKey}`;
       return request !== undefined && keys.includes(request) ? () => go(request) : null;

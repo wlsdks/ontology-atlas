@@ -10,12 +10,17 @@ import type { ForYouQuestionRow } from './for-you-row';
 /** Each question sent from this page as it stood at the press, by its turn; kept while the app runs, so a result waits for a person who left. */
 const sentRows = new Map<string, ForYouQuestionRow>();
 
+/** Results stay until the person moves on from them, so the oldest one gives way past this many. */
+export const KEPT_ANSWERS = 64;
+
 /** Holds the question as it stands now; the answer to it may take it out of its document. */
 export function keepSentRow(key: string, { asSent: _asSent, left: _left, ...asked }: ForYouQuestionRow): void {
+  sentRows.delete(key);
   sentRows.set(key, asked);
+  if (sentRows.size > KEPT_ANSWERS) forgetAnswer(sentRows.keys().next().value!);
 }
 
-/** Lets go of a result the person has seen. */
+/** Lets go of a result the person moved on from. */
 export function forgetAnswer(key: string): void {
   answerTurns.forget(key);
   if (!answerTurns.read().has(key)) sentRows.delete(key);

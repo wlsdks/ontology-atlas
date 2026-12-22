@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { shouldShowOutlineRail } from '@/widgets/doc-reading-pane';
 import type { VaultDocDetail } from '@/entities/docs-vault';
@@ -11,10 +12,22 @@ const NO_HEADINGS: VaultHeading[] = [];
 export function useDocOutline({
   docHeadings = NO_HEADINGS,
   setActiveHeadingSlug,
+  paintedDoc,
 }: {
   docHeadings: VaultHeading[] | undefined;
   setActiveHeadingSlug: (slug: string | null) => void;
+  /** The document whose body stands on the page; `null` before the first. */
+  paintedDoc: string | null;
 }) {
+  const router = useRouter();
+  // The router looks for the address's heading as soon as the page is drawn, before the body was read, and never again.
+  const landed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (paintedDoc === null || landed.current === paintedDoc) return;
+    landed.current = paintedDoc;
+    const { hash } = router.latestLocation;
+    if (hash) document.getElementById(hash)?.scrollIntoView({ block: 'start' });
+  }, [paintedDoc, router]);
   const reducedMotion = usePrefersReducedMotion();
   const replaceSearch = useReplaceSearch();
   const outlineHeadings = useMemo(() => {

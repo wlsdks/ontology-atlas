@@ -16,6 +16,7 @@ import { resolveNodeAgentTarget, type KnowledgeProjectInsight } from '@/entities
 
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { presentationRelationKey, presentationRelationKeysForGraphEdge } from '../map-presentation/presentation-trace';
+import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
 import type { AcpTurnCompletion, AcpTurnStart } from '../use-acp-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -173,7 +174,7 @@ export async function buildAnalysisRun(
   const reasons: string[] = [];
   for (const event of completion.events) {
     if (event.kind !== 'tool') continue;
-    if (['ToolSearch', 'tool_search'].includes(event.title)) continue;
+    if (TOOL_LOOKUPS.has(event.title)) continue;
     const call = parseAtlasToolCall(event.title, event.rawInput);
     toolReads.push({ id: bounded(event.id, 200), name: bounded(call?.name ?? event.title, 200), status: bounded(event.status, 100) });
     if (!call || !READ_TOOLS.has(call.name)) sourceAccess = 'unproven';

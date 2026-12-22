@@ -39,8 +39,9 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     mode: 'default',
   };
 
-  function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; resumed?: boolean } = {}) {
+  function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; resumed?: boolean; first?: string } = {}) {
     const client = {
+      listSessions: vi.fn(async () => [{ sessionId: 'earlier', updatedAt: '2026-12-01T00:00:00Z' }, { sessionId: 'latest', updatedAt: '2026-12-02T00:00:00Z' }]),
       newSession: vi.fn(async () => ({ sessionId: 'new', choices: choicesOffering([], null) })),
       loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
       setMode: vi.fn(async (_session: string, mode: string) => mode === 'read-only' || options.modeTaken !== false),
@@ -57,7 +58,8 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
       rememberChoices: false,
       isStale: () => false,
       resumeIdRef: ref(options.resumed ? 'old' : null),
-      resumeLatestRef: ref(false),
+      resumeLatestRef: ref(options.first !== undefined),
+      resumeFirstRef: ref<string | null>(options.first ?? null),
       freshRequestedRef: ref(false),
       disposedRef: ref(false),
       idleStoppedSessionIdRef: ref(null),
@@ -94,6 +96,14 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
     expect(await opened).toMatchObject({ fixSandboxed: true });
     expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ meta: CLAUDE.sessionMeta }));
     expect(client.setMode.mock.calls).toEqual([['old', 'default']]);
+  });
+
+  it('reopens the conversation asked for before the latest, and the latest once the agent no longer lists it', async () => {
+    for (const [first, reopened] of [['earlier', 'earlier'], ['deleted', 'latest']] as const) {
+      const { client, opened } = open('claude-acp', null, { first });
+      await opened;
+      expect(client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: reopened }));
+    }
   });
 
   it('does not open when Claude refuses the mode, since it might approve for itself', async () => {

@@ -30,6 +30,17 @@ describe('a Library turn that may write, held by the app session', () => {
     expect(turn(id)).toMatchObject({ phase: 'written', written: ['wiki/a.md', 'wiki/b.md'], card: 'open', unseen: true });
   });
 
+  it("keeps each conversation's latest turn once it has nothing left to say, for its door", () => {
+    const end = (id: number) => {
+      workRuns.finishTurn(id, { outcome: 'completed', events: [], vaultRoot: ROOT }, 2_000);
+      workRuns.closeRun(`turn:${id}`);
+    };
+    const [first, second] = [begin(), begin()];
+    [first, second].forEach(end);
+    workRuns.beginScheduled({ id: 'pass-1', roundId: 'r', name: 'Pages', lane: 'wiki-check' as never, folder: FOLDER, startedAt: 3_000 });
+    expect([...workRuns.read().runs.keys()]).toEqual([`turn:${second}`, 'scheduled:pass-1']);
+  });
+
   it('leaves an Unknowns turn off the Library ring, which still follows a Library turn', () => {
     for (const door of ['settle', 'answer'] as const) {
       workRuns.beginTurn({
