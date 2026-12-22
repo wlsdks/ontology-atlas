@@ -42,6 +42,9 @@
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
   landing. A release never holds it.
+- Run `pr:land` and any long job in the background and go on, or end the turn:
+  its exit is the signal. Until then do not read its log, `sleep`, or ask
+  GitHub about it; each look re-reads the whole conversation.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.

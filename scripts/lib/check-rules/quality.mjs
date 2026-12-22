@@ -18,6 +18,12 @@ export const rules = [
     ],
   },
   {
+    order: 204,
+    command: 'pnpm test:brief:new',
+    reason: 'the delegation brief, or the labelled mistakes it draws its questions from, changed',
+    matches: [/^scripts\/harness\/(?:brief-new(?:\.test)?\.mjs$|mistakes\/)/, /^scripts\/data\/mistakes\.tsv$/],
+  },
+  {
     order: 210,
     command: 'pnpm knip',
     reason: 'dead-code analyzer scope, configuration, package, or implementation changed',

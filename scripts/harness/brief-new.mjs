@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { rules as securityRules } from '../lib/check-rules/security.mjs';
+
 export const USAGE = 'Usage: pnpm brief:new -- --slug=<slug> --owns=<path,...> [--branch=<name>] [--worktree=<path>] [--read=<path,...>] [--budget=<text>] [--port|--no-server]';
 
 const list = (value) => value.split(',').map((item) => item.trim()).filter(Boolean);
@@ -52,6 +54,28 @@ export function suggestedChecks(paths, { cwd = process.cwd() } = {}) {
     .map((line) => line.trim().split(/\s+#\s/)[0].trim());
 }
 
+/** Every tracked file at or below the owned paths, and a path no file has yet as it is. */
+function ownedFiles(paths, { cwd = process.cwd() } = {}) {
+  return paths.flatMap((path) => {
+    const result = spawnSync('git', ['ls-files', '--', path], { cwd, encoding: 'utf8' });
+    const files = String(result.stdout).split('\n').filter(Boolean);
+    return files.length ? files : [path];
+  });
+}
+
+/**
+ * Which model to call the implementer on (docs/engineering/agent-effort.md). Sonnet was measured on
+ * small screen repairs alone, so one owned file outside screen code and its documents keeps the agent's own model.
+ */
+export function suggestedModel(owns, { cwd = process.cwd(), files = ownedFiles } = {}) {
+  const paths = files(owns, { cwd });
+  const exposed = paths.find((path) => securityRules[0].matches.some((pattern) => pattern.test(path)));
+  if (exposed) return `the implementer's own model with effort: high; ${exposed} is a security surface`;
+  const other = paths.find((path) => !/^(?:src|messages|app\/styles|docs)\//.test(path));
+  if (other) return `the implementer's own model; ${other} is not screen code`;
+  return 'model: sonnet, effort: high for a small repair whose cause and failing test the brief names; the implementer\'s own model for anything else';
+}
+
 /** Six handoff headings in order (docs/engineering/agent-team.md), the mechanical lines filled in. */
 export function renderBrief({ slug, branch, worktree, shared, owns, read, budget, port, checks }) {
   const portLine = port
@@ -69,7 +93,7 @@ export function renderBrief({ slug, branch, worktree, shared, owns, read, budget
     `- Worktree: \`${worktree}\`, your own;${sharedNote}. The lead creates it: \`git worktree add ${worktree} -b ${branch}\`.`,
     `- Branch: \`${branch}\`. Before every commit run \`git -C ${worktree} branch --show-current\`; if it does not print \`${branch}\`, do not commit: stop and send \`ESCALATE\` to the lead.`,
     `- Port: ${portLine}`,
-    `- Owned files: ${owns.map((p) => `\`${p}\``).join(', ')}; everything else is read-only. If the slice adds modules loaded at runtime (glob, readdir, dynamic import), it also owns \`scripts/quality/dead-code/\`.`,
+    `- Owned files: ${owns.map((p) => `\`${p}\``).join(', ')}; everything else is read-only, except a call site, type or test that must follow your own change: edit it without asking and list it in the report. If the slice adds modules loaded at runtime (glob, readdir, dynamic import), it also owns \`scripts/quality/dead-code/\`.`,
     '- No `git stash`, no `git add -A`, and no worktree deletion; the lead cleans up.',
     '- Scratch: your session scratchpad only; never ~/scratch or the repository.',
     `- Merge: commit on branch \`${branch}\` in your own worktree; do not push and open no pull request. The lead merges it into the integration branch with \`--no-ff\` as soon as it returns; never squash, rebase or cherry-pick.`,
@@ -105,7 +129,7 @@ export function renderBrief({ slug, branch, worktree, shared, owns, read, budget
   ].join('\n');
 }
 
-export async function main({ argv = process.argv.slice(2), stdout = process.stdout, stderr = process.stderr, cwd = process.cwd(), checks = suggestedChecks, shared = sharedCheckout } = {}) {
+export async function main({ argv = process.argv.slice(2), stdout = process.stdout, stderr = process.stderr, cwd = process.cwd(), checks = suggestedChecks, model = suggestedModel, shared = sharedCheckout } = {}) {
   let options;
   let worktree;
   const sharedPath = shared({ cwd });
@@ -117,6 +141,7 @@ export async function main({ argv = process.argv.slice(2), stdout = process.stdo
     return 1;
   }
   stdout.write(renderBrief({ ...options, worktree, shared: sharedPath, checks: checks(options.owns, { cwd }) }));
+  stderr.write(`[brief-new] Call it on: ${model(options.owns, { cwd })}.\n`);
   return 0;
 }
 
