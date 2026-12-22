@@ -41,7 +41,7 @@ impl Folder {
         let modified = std::fs::metadata(self.root.join(name))
             .and_then(|metadata| metadata.modified())
             .expect("a time");
-        reading(crate::vault::read::whole_milliseconds_since_epoch(modified).into()).milliseconds()
+        reading(crate::vault::read::whole_milliseconds_since_epoch(modified)).milliseconds()
     }
 
     /// The version of the note on the disk, as a person who just opened it saw it.

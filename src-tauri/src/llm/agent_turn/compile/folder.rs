@@ -86,7 +86,7 @@ impl<'a> VaultFolder<'a> {
         let parts = PlainParts::new(&parts).map_err(|_| Unreadable)?;
         match self.pages_root.read_repository_file(&parts, FILE_MAX_BYTES) {
             Ok(file) => Ok(Some(PageSnapshot {
-                mtime: i64::try_from(file.stamp.modified_whole_milliseconds()).unwrap_or_default(),
+                mtime: file.stamp.modified_whole_milliseconds(),
                 text: as_web_text(file.bytes),
             })),
             Err(RepositoryFileRefusal::NotFound) => Ok(None),

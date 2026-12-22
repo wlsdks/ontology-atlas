@@ -162,7 +162,7 @@ fn file_at(root: &VaultRoot, relative: &str, kind: WalkedKind) -> Option<Changed
         WalkedKind::Source => ChangedFile::Source {
             relative: relative.to_string(),
             bytes: stamp.size(),
-            mtime: i64::try_from(stamp.modified_whole_milliseconds()).unwrap_or(0),
+            mtime: stamp.modified_whole_milliseconds(),
         },
         WalkedKind::Image => ChangedFile::Image(nfc(relative).into_owned()),
     })

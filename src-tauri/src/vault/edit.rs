@@ -40,7 +40,7 @@ use crate::open_vault::session::HeldFolders;
 /// A note as the save read it.
 struct ReadNote {
     text: String,
-    modified_ms: i128,
+    modified_ms: i64,
 }
 
 fn relative_path(slug: &str) -> Result<String, String> {
@@ -75,7 +75,7 @@ fn missing(slug: &str) -> String {
 }
 
 /// The conflict sentence the WebView turns into its conflict error, as the writer words it.
-fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i128>) -> String {
+fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i64>) -> String {
     VaultConflict {
         slug: format!("{slug}.md"),
         expected_modified: expected_ms.map(ModifiedTime::from_milliseconds),

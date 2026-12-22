@@ -266,8 +266,7 @@ fn read_note(vault: &VaultRoot, path: &str, before: u64) -> Result<(ReadRow, u64
     let digest = sha256_hex(&snapshot.bytes);
     // Strict UTF-8 that keeps a byte-order mark: the text must give back every byte it came from.
     let raw = String::from_utf8(snapshot.bytes).map_err(|_| CaptureFailure::ReadFailed)?;
-    let mtime = i64::try_from(snapshot.stamp.modified_whole_milliseconds())
-        .map_err(|_| CaptureFailure::ReadFailed)?;
+    let mtime = snapshot.stamp.modified_whole_milliseconds();
     Ok((ReadRow { raw, mtime, digest }, size))
 }
 
