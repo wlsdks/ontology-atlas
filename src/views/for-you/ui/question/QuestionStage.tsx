@@ -13,6 +13,7 @@ import { conceptLineOf } from '../ForYouQueue';
 import { KEYED, KeyMark, PaneScroll, PRIMARY, QUIET_BUTTON, SECONDARY, STAGE_CENTRE, StageCard, TERTIARY } from '../stage-parts';
 import { AgentActs, AgentBody, AgentCaption, HalfCaption, type AgentActions } from './AgentHalf';
 import { DocumentHead } from './DocumentHead';
+import { MoveAnswer } from './MoveAnswer';
 
 /** Why a press sent nothing while the question still stands. */
 export type SendRefusal = Exclude<AnswerSendResult, 'sent' | 'gone'>;
@@ -30,6 +31,14 @@ export interface ForYouAnswers {
   /** Why the last press sent nothing; `null` when it went, or nothing was pressed since. */
   refusedOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => SendRefusal | null;
   onDraft: (row: ForYouQuestionRow, text: string) => void;
+  /** The cursor came into the question's field: its item stays under it, whatever becomes of the question. */
+  onEnterField: (row: ForYouQuestionRow) => void;
+  /** Lets go of the words typed for a gone question. */
+  onDiscard: (row: ForYouQuestionRow) => void;
+  /** Puts back words a discard let go of. */
+  onRestore: (row: ForYouQuestionRow, text: string) => void;
+  /** Takes the words typed for a gone question to one that is still asked. */
+  onMove: (from: ForYouQuestionRow, to: ForYouQuestionRow) => void;
   onSend: (row: ForYouQuestionRow) => void;
   /** The person went on to the next item from this one: its result, if it has one, is done with. */
   onMoveOn: (row: ForYouQuestionRow) => void;
@@ -39,8 +48,6 @@ export interface ForYouAnswers {
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
   onOpenDocument: (row: ForYouQuestionRow) => void;
-  /** Goes on, in Unverified, with the words typed for a question a kept document asks. */
-  onGoOn: (slug: string, line: number) => void;
   /** Opens the conversation the row's answer went through; `null` when it cannot be opened. */
   conversationDoorOf: (row: ForYouQuestionRow) => (() => void) | null;
   onConnect: () => void;
@@ -59,6 +66,10 @@ export interface QuestionStageProps {
   onDone: (() => void) | null;
   /** Discards the words typed for a question that is gone, and its item with them unless a result stands there. */
   onDiscard: () => void;
+  /** The questions the words of a gone one can move to. */
+  movesOf: (row: ForYouQuestionRow) => readonly ForYouQuestionRow[];
+  /** Moves the words there and opens it with the cursor at their end. */
+  onMove: (to: ForYouQuestionRow) => void;
   /** The item is fading out: it stays as it last stood, though its result is gone already. */
   leaving?: boolean;
   /** Selects the permission request a turn stands on; `null` when no row here holds it. */
@@ -73,11 +84,14 @@ function useSwapped(key: string): string | undefined {
 }
 
 /** What `now` was when the item began to leave, and `now` itself until then. */
-function useAsItStood<T>(leaving: boolean, now: T): T {
+function useAsItStood<T>(leaving: boolean, now: T, isSame: (a: T, b: T) => boolean = Object.is): T {
   const [stood, setStood] = useState(now);
-  if (!leaving && !Object.is(stood, now)) setStood(now);
+  if (!leaving && !isSame(stood, now)) setStood(now);
   return leaving ? stood : now;
 }
+
+const NO_ROWS: readonly ForYouQuestionRow[] = [];
+const sameRows = (a: readonly ForYouQuestionRow[], b: readonly ForYouQuestionRow[]) => a.length === b.length && a.every((row, index) => row === b[index]);
 
 const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body';
 const RULE = 'border-t border-[color:var(--color-border-strong)] pt-2';
@@ -97,7 +111,7 @@ const OVER_FLOOR = 'min-h-43';
  * while the document scrolls. In a narrow pane or a card the agent's half goes over the document
  * instead, until the answer is written and the two are one pair.
  */
-export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, onDiscard, leaving = false, onSeeRequest }: QuestionStageProps) {
+export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, onDiscard, movesOf, onMove, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const id = useId();
@@ -107,13 +121,17 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const last = useAsItStood(leaving, onNext === null);
   const stage = answerStageOf(turn);
   const underWay = isUnderWay(turn);
-  const draft = answers.draftOf(row);
+  const draft = useAsItStood(leaving, answers.draftOf(row));
   const sheet = opensAsSheet(row);
   const beside = sheet && wide;
   const paired = turn !== null && isPaired(stage);
   const bodyKey = stage === 'asking' ? 'writing' : stage;
   const swap = useSwapped(bodyKey);
   const gone = isQuestionClosed(row, turn);
+  const holdsWords = gone && row.gone === 'words';
+  // With no turn of its own it still takes words: a sentence under way is finished here and moved, not cut off.
+  const takesWords = holdsWords || (gone && turn === null);
+  const moves = useAsItStood(leaving, takesWords ? movesOf(row) : NO_ROWS, sameRows);
 
   // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
   useEffect(() => {
@@ -162,7 +180,8 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
       onSend={() => answers.onSend(row)}
       onLeave={onLeaveField}
       canSend={canSend}
-      disabled={underWay || gone}
+      onEnter={() => answers.onEnterField(row)}
+      disabled={underWay || (gone && !takesWords)}
       label={tAnswer('answerLabel')}
       placeholder={stage === 'keptOpen' ? t('answer.again') : tAnswer('answerPlaceholder')}
       size="page"
@@ -192,14 +211,18 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   } else if (gone) {
     personActs = (
       <>
-        {row.gone === 'words' ? (
+        {holdsWords ? (
           // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
           // click's second press must not reach the words of the item that takes this one's place.
           <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
             {t('answer.discard')}
           </Button>
         ) : done}
-        <Says id={`${id}-send`}>{t(row.gone === 'words' ? 'answer.questionGone' : 'answer.questionClosed')}</Says>
+        <Says id={`${id}-send`} live>
+          {/* Without its document nothing says what became of the question. */}
+          {t(row.setAside ? 'answer.questionSetAside' : row.document === null ? 'answer.questionClosed' : 'answer.questionChanged')}
+          {holdsWords ? ` ${t('answer.wordsStay', { canMove: moves.length > 0 ? 'yes' : 'no' })}` : null}
+        </Says>
       </>
     );
   } else if (underWay) {
@@ -235,6 +258,8 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
   const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;
   const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className={cn(className, swap)} />;
+  const movesBeside = beside && turn === null;
+  const moveList = moves.length > 0 ? <MoveAnswer to={moves} onMove={onMove} beside={movesBeside} empty={!holdsWords} /> : null;
   const typed = turn ? <p data-testid="for-you-own" className={cn('whitespace-pre-wrap break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{turn.typed}</p> : null;
 
   let answerBand: ReactNode;
@@ -253,7 +278,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
           )}
           <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
         </div>
-        {gone && turn === null ? null : (
+        {gone && turn === null ? (moveList ? <div className={HALF}>{moveList}</div> : null) : (
           <div data-testid="for-you-agent" className={HALF}>
             {agentCaption}
             <div className={cn(RULE, 'flex min-h-0 flex-col')}><PaneScroll focusable>{agentBody}</PaneScroll></div>
@@ -286,6 +311,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const added = turn?.passage && turn.phase === 'settled' ? { text: addedWords(turn.passage.text, row.asSent?.document ?? null, row.statement), stamp: turn.passage.stamp } : null;
   const says = documentSays(row.document) ? row.document : null;
   const agentOver = !beside && !paired && !(gone && turn === null);
+  const movesOver = moveList !== null && !movesBeside;
   const pad = sheet ? 'px-[var(--for-you-pad)]' : 'px-6 @min-[1101px]/for-you:px-8';
   const body = (
     <>
@@ -294,8 +320,9 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
         <div className="mt-5">{question}</div>
         <div className="mt-5 border-b border-[color:var(--color-divider)] pb-5">{answerBand}</div>
       </div>
-      {agentOver || says ? (
+      {agentOver || says || movesOver ? (
         <PaneScroll focusable className={cn('flex-1 pt-6', sheet ? 'pb-8' : 'flex-[0_1_auto] pb-7', pad)}>
+          {movesOver ? <div className={agentOver || says ? 'mb-7' : undefined}>{moveList}</div> : null}
           {agentOver ? (
             <div data-testid="for-you-agent" className={says ? 'mb-7' : undefined}>
               {agentCaption}

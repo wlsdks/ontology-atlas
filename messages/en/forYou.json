@@ -61,9 +61,14 @@
     "yours": "Your answer",
     "again": "Write here to answer again",
     "discard": "Discard answer",
-    "questionGone": "This question is no longer open here, so your answer cannot be sent. It stays until you discard it.",
-    "questionClosed": "This question is no longer open here.",
-    "goOn": "Continue your answer"
+    "questionChanged": "This question was changed or removed in the document.",
+    "questionSetAside": "This document is kept for a person to decide, so no answer can be sent now.",
+    "wordsStay": "Your answer stays until you {canMove, select, yes {move or discard} other {discard}} it.",
+    "answerThis": "Answer this one",
+    "asksNow": "Questions this document asks now",
+    "move": "Move answer here",
+    "discarded": "Answer discarded",
+    "questionClosed": "This question is no longer open here."
   },
   "turn": {
     "connecting": "Connecting to {agent}",

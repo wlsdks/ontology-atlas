@@ -17,8 +17,9 @@ import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { canLetGo, isQuestionClosed, isResultHeld, questionStandingOf, rowMarkOf } from '../model/answer-turn';
-import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouRow, type RequestChoice } from '../model/for-you-row';
+import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isResultHeld, isUnderWay, questionStandingOf, rowMarkOf } from '../model/answer-turn';
+import { questionsToMoveTo } from '../model/answered-rows';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouQuestionRow, type ForYouRow, type RequestChoice } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { usePressGuard, type PressGuard } from '../model/use-press-guard';
 import { DENY, REQUEST_ANSWER, type RequestAnswers } from './AskStage';
@@ -409,8 +410,10 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   const t = useTranslations('forYou');
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
-  // Rows that arrive above the open one in its group never push it out of the queue.
-  const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findIndex((row) => forYouRowKey(row) === selected?.key) + 1);
+  // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
+  // typed words is never behind "more": quitting asks about them, so they must be found.
+  const holdsWords = (row: ForYouRow) => row.kind === 'question' && answers.draftOf(row).trim() !== '';
+  const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findLastIndex((row) => forYouRowKey(row) === selected?.key || holdsWords(row)) + 1);
   const [stopped, questions, harness] = [reach('stopped'), reach('questions'), reach('harness')];
   if (stopped > shown.stopped || questions > shown.questions || harness > shown.harness) setShown({ stopped, questions, harness });
   const drawn: QueueGroup[] = useMemo(() => {
@@ -455,6 +458,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     wentTo.current = key;
     setSelected({ key, index });
   }, []);
+  const toast = useToast();
   const { onMoveOn, onDone } = answers;
   /** Next item, by its button or its key. */
   const selectNext = () => {
@@ -499,6 +503,13 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(field.value.length, field.value.length);
   };
+  /** The next item opens with the cursor in its answer, not on its row. */
+  const answerOnSelect = useRef(false);
+  useEffect(() => {
+    if (!answerOnSelect.current) return;
+    answerOnSelect.current = false;
+    focusAnswer();
+  }, [selectedKey]);
   const latest = useRef({ keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument });
   // Before paint: a key pressed as soon as a row is seen acts on that row, not on the list before it.
   useLayoutEffect(() => {
@@ -511,6 +522,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
+      // A click on a row leaves the focus on the page's own `main`: WebKit gives a clicked button none.
+      const nowhere = target === null || target === document.body || target.matches('main');
       const onAnswerButton = target?.closest(REQUEST_ANSWER) != null;
       // A held Enter presses a focused button again and again.
       if (onAnswerButton && event.key === 'Enter' && event.repeat && !isImeComposing(event)) event.preventDefault();
@@ -518,21 +531,20 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       if (!verb) return;
       if (target && (target.isContentEditable || target.closest(KEYBOARD_OWNING))) return;
       if (blockingSurfaceOpen()) return;
-      const onPage = target === null || target === document.body || (rootRef.current?.contains(target) ?? false);
+      const onPage = nowhere || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
       const onText = target?.matches(TEXT_SCROLL) ?? false;
       const { keys: rowKeys, selectedIndex: index, selectedRow: row, selectNext: goNext, finishLast: finish, onOpen: open, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
       if (verb === 'open') {
         // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
-        if (!row || !(onRow || onText || target === null || target === document.body)) return;
+        if (!row || !(onRow || onText || nowhere)) return;
         event.preventDefault();
         if (!guard.ready()) return;
         if (row.kind === 'ask' && row.answer === 'here') focusInStage(DENY);
         else if (row.kind === 'ask' && row.answer === 'reading') enterWaits.current = forYouRowKey(row);
         // An answered question holds nothing to type in or open: its item already shows what became of it.
         else if (row.kind === 'question') {
-          if (row.gone === 'words') focusInStage('[data-testid="answer-field"]');
-          else if (row.document !== null || row.asSent || row.left) focusAnswer();
+          if (row.document !== null || row.asSent || row.left) focusAnswer();
           else openDocument(row);
         }
         else if (row.kind === 'harness' && keep) {
@@ -573,10 +585,10 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     return true;
   });
 
-  const go = (key: string | undefined) => {
+  const go = (key: string | undefined, index = key === undefined ? -1 : keys.indexOf(key)) => {
     if (key === undefined) return;
     focusOnSelect.current = true;
-    select(key, keys.indexOf(key));
+    select(key, index);
   };
   const paneRef = useRef<HTMLDivElement>(null);
   const wide = useWidePane(paneRef);
@@ -591,10 +603,32 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       guard.settle();
       const turn = answers.turnOf(selectedRow);
       const stays = turn !== null && isResultHeld(selectedRow, turn);
-      answers.onDraft(selectedRow, '');
+      const text = answers.draftOf(selectedRow);
+      answers.onDiscard(selectedRow);
+      if (text.trim() !== '') {
+        const restore = () => {
+          answers.onRestore(selectedRow, text);
+          go(forYouRowKey(selectedRow), selectedIndex);
+        };
+        toast.show(t('answer.discarded'), 'success', { label: t('undo'), onClick: restore });
+      }
       if (stays) return focusRow(selectedKey);
       if (turn) onDone(selectedRow);
       focusOnSelect.current = true;
+    },
+    movesOf: (row: ForYouQuestionRow) => questionsToMoveTo(row, groups.questions, (to) => {
+      const turn = answers.turnOf(to);
+      return !isUnderWay(turn) && !isPaired(answerStageOf(turn)) && answers.draftOf(to).trim() === '';
+    }),
+    onMove: (to: ForYouQuestionRow) => {
+      if (selectedRow?.kind !== 'question' || !guard.ready()) return;
+      guard.settle();
+      const turn = answers.turnOf(selectedRow);
+      answers.onMove(selectedRow, to);
+      if (turn && !isResultHeld(selectedRow, turn)) onDone(selectedRow);
+      answerOnSelect.current = true;
+      const key = forYouRowKey(to);
+      select(key, keys.indexOf(key));
     },
     onSeeRequest: (turn: AnswerTurn) => {
       const request = turn.waitKey === null ? undefined : `ask:${turn.waitKey}`;

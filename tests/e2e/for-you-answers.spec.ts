@@ -393,7 +393,7 @@ test.describe('a question answered where it is read', () => {
     await expect(rowOf(page, LONG)).toHaveCount(1);
     await rowOf(page, LONG).click();
     await expect(field(page)).toHaveValue(LONG.typed);
-    await expect(stageOf(page)).toContainText('This question is no longer open here, so your answer cannot be sent.');
+    await expect(stageOf(page)).toContainText('This question was changed or removed in the document. Your answer stays until you move or discard it.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(harness, page)).toBe(0);
 
@@ -404,6 +404,52 @@ test.describe('a question answered where it is read', () => {
     await expect(field(page)).toHaveValue(LONG.typed);
     await stageOf(page).getByTestId('for-you-discard').click();
     await expect(rowOf(page, LONG)).toHaveCount(0);
+
+    // Discarded by mistake, they come back; moved, they stand under the new words, ready to send.
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await rowOf(page, LONG).click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(stageOf(page).getByTestId('for-you-moves')).toContainText('Is this asked in other words now?');
+    // A press this soon after the last one is taken for its second click.
+    await expect(async () => {
+      await stageOf(page).getByTestId('for-you-move').click({ timeout: 500 });
+      await expect(stageOf(page).getByTestId('for-you-move')).toHaveCount(0, { timeout: 200 });
+    }).toPass();
+    await expect(rowOf(page, LONG)).toHaveCount(0);
+    await expect(stageOf(page)).toContainText('Is this asked in other words now?');
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(field(page)).toBeFocused();
+    await field(page).press('ControlOrMeta+Enter');
+    await expect.poll(() => prompts(harness, page)).toBe(1);
+  });
+
+  test('keeps the field under the person when its document is set aside mid-sentence', async ({ page }) => {
+    const { harness, documents } = await openNeedsYou(page);
+    await rowOf(page, LONG).click();
+    await field(page).click();
+    const setAside = LONG.text.replace(/^---\n/u, '---\nreview_state: human_decides\n');
+    documents.texts.set(LONG.slug, setAside);
+    await harness.mutateSource(page, `${LONG.slug}.md`, setAside);
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="kept"]')).toHaveCount(1);
+
+    await expect(field(page)).toBeFocused();
+    await expect(stageOf(page)).toContainText('This document is kept for a person to decide, so no answer can be sent now.');
+    await page.keyboard.type(LONG.typed);
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await field(page).press('ControlOrMeta+Enter');
+    expect(await prompts(harness, page)).toBe(0);
+    await rowOf(page, SHORT).click();
+    await expect(field(page)).toHaveValue('');
+    await rowOf(page, LONG).click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+
+    // Back among the open questions, the same words can go.
+    documents.texts.set(LONG.slug, LONG.text);
+    await harness.mutateSource(page, `${LONG.slug}.md`, LONG.text);
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="kept"]')).toHaveCount(0);
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await field(page).press('ControlOrMeta+Enter');
+    await expect.poll(() => prompts(harness, page)).toBe(1);
   });
 
   test('cannot be undone while an agent works in the folder, and can once it ends', async ({ page }) => {

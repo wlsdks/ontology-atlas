@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,6 +55,16 @@ describe('UnknownDetail', () => {
     expect(reason.compareDocumentPosition(screen.getByLabelText('Your answer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Connect a coding agent' }));
     expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it('keeps words typed before the document was set aside, sends none, and offers no field without them', () => {
+    const { onAnswer } = renderDetail({ reserved: true, answer: 'Yes, a credit note first.' });
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Yes, a credit note first.');
+    fireEvent.submit(screen.getByTestId('unknowns-answer-form'));
+    expect(onAnswer).not.toHaveBeenCalled();
+    cleanup();
+    renderDetail({ reserved: true });
+    expect(screen.queryByLabelText('Your answer')).toBeNull();
   });
 
   it('puts a person who came to answer straight into the field', () => {

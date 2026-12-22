@@ -88,8 +88,8 @@ const waiting: ForYouSourceReads = {
 
 /** No answer under way, and an agent free to write one. */
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
-  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onDone: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
-  onUndo: vi.fn(), onOpenDocument: vi.fn(), onGoOn: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
+  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onEnterField: vi.fn(), onDiscard: vi.fn(), onRestore: vi.fn(), onMove: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onDone: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
+  onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
 function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
@@ -1175,8 +1175,8 @@ describe('Answering a question', () => {
   it('never discards with a press meant for Record, as the question goes under it', () => {
     let now = NOW;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
-    const onDraft = vi.fn();
-    const answers = answersOf({ draftOf: () => typed, onDraft });
+    const onDiscard = vi.fn();
+    const answers = answersOf({ draftOf: () => typed, onDiscard });
     const { update } = renderView(reads(asked), { answers });
     const record = within(stage()).getByTestId('for-you-record');
     act(() => record.focus());
@@ -1185,19 +1185,20 @@ describe('Answering a question', () => {
     expect(discard).not.toBe(record);
     expect(discard).not.toHaveFocus();
     fireEvent.click(discard, { detail: 1 });
-    expect(onDraft).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
     now += 500;
     fireEvent.click(discard, { detail: 1 });
-    expect(onDraft).toHaveBeenCalledTimes(1);
+    expect(onDiscard).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });
 
-  it('keeps words typed for a question that is gone where they were typed, to copy or discard and never to send', () => {
+  it('keeps words typed for a question that is gone where they were typed, to finish, move or discard and never to send', () => {
     let now = NOW;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     const onDraft = vi.fn();
+    const onDiscard = vi.fn();
     const onSend = vi.fn();
-    const answers = answersOf({ draftOf: (of) => (of.statement === asked.statement ? typed : ''), onDraft, onSend });
+    const answers = answersOf({ draftOf: (of) => (of.statement === asked.statement ? typed : ''), onDraft, onDiscard, onSend });
     const { update } = renderView(reads(asked), { answers });
     act(() => field().focus());
     const reworded = { ...asked, statement: 'Is one cache shared by all?' };
@@ -1206,9 +1207,10 @@ describe('Answering a question', () => {
       expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
       expect(field()).toHaveValue(typed);
       expect(field()).toHaveFocus();
-      // Emptied by hand, it would take its item off the screen under the person's cursor.
-      expect(field()).toHaveAttribute('readonly');
-      expect(field()).toHaveAccessibleDescription(enMessages.forYou.answer.questionGone);
+      // A sentence under way is not cut off: it goes on to the question it is moved to.
+      expect(field()).not.toHaveAttribute('readonly');
+      expect(field()).toHaveAccessibleDescription(`${document === null ? enMessages.forYou.answer.questionClosed
+        : enMessages.forYou.answer.questionChanged} Your answer stays until you move or discard it.`);
       expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
       expect(within(stage()).queryByTestId('for-you-planned')).toBeNull();
       enter(field(), { metaKey: true });
@@ -1219,9 +1221,9 @@ describe('Answering a question', () => {
     enter(shownRows()[1]!);
     expect(field()).toHaveFocus();
     fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 2 });
-    expect(onDraft).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
     fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
-    expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+    expect(onDiscard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
     update(reads(reworded), answersOf());
     expect(shownRows()[0]).toHaveFocus();
     vi.restoreAllMocks();
@@ -1230,35 +1232,116 @@ describe('Answering a question', () => {
   it('offers no send for a question gone after its answer was undone or came to nothing, and lets both go with the words', () => {
     const left: ForYouQuestionRow = { ...asked, asSent: asked, left: true, gone: 'words' };
     for (const [turn, letsGo] of [[{ phase: 'undone', undo: 'none' }, true], [{ outcome: 'notWritten', undo: 'none' }, false]] as const) {
-      const onDraft = vi.fn();
+      const onDiscard = vi.fn();
       const onDone = vi.fn();
-      renderView(reads(left), { answers: withTurn(turn, { draftOf: () => typed, onDraft, onDone }) });
+      renderView(reads(left), { answers: withTurn(turn, { draftOf: () => typed, onDiscard, onDone }) });
       expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
       expect(field()).toHaveValue(typed);
       // What became of the answer stays beside the words.
       expect(within(stage()).getByTestId('for-you-agent')).toBeVisible();
       expect(within(stage()).getByTestId('for-you-agent')).not.toHaveTextContent(enMessages.unknowns.diffLabel);
       fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
-      expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+      expect(onDiscard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
       expect(onDone).toHaveBeenCalledTimes(letsGo ? 1 : 0);
       cleanup();
     }
   });
 
+  it('moves words typed for a gone question to one its document asks now, and goes on there', () => {
+    const goneRow: ForYouQuestionRow = { ...asked, line: null, document: cacheDocument, left: true, gone: 'words' };
+    const now = (statement: string, next: Partial<ForYouQuestionRow> = {}): ForYouQuestionRow => ({ ...asked, document: cacheDocument, statement, ...next });
+    const reworded = now('Is one cache shared by all?');
+    const begun = now('Who clears it?');
+    const elsewhere = now('Which currency?', { slug: 'capabilities/billing' });
+    let drafts: Record<string, string> = { [asked.statement]: typed, [begun.statement]: 'The nightly job.' };
+    const onMove = vi.fn((from: ForYouQuestionRow, to: ForYouQuestionRow) => {
+      drafts = { ...drafts, [from.statement]: '', [to.statement]: drafts[from.statement]! };
+    });
+    const answers = answersOf({ draftOf: (of) => drafts[of.statement] ?? '', onMove });
+    let clock = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    const { update } = renderView(reads(asked), { answers });
+    update(reads(reworded, begun, elsewhere, goneRow), answers);
+    expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
+    // One with words of its own, or of another document, is no place for these.
+    const moves = within(stage()).getAllByTestId('for-you-move');
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toHaveAccessibleDescription(reworded.statement);
+    clock += 500;
+    fireEvent.click(moves[0]!);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(goneRow, reworded);
+    update(reads(reworded, begun, elsewhere), answers);
+    expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(reworded.statement);
+    expect(field()).toHaveValue(typed);
+    expect(field()).toHaveFocus();
+    expect((field() as HTMLTextAreaElement).selectionStart).toBe(typed.length);
+    vi.restoreAllMocks();
+  });
+
+  it('names no question to move to where the document asks none that is free', () => {
+    const { update } = renderView(reads({ ...asked, line: null, document: cacheDocument, left: true, gone: 'words' }), { answers: answersOf({ draftOf: () => typed }) });
+    expect(within(stage()).queryByTestId('for-you-moves')).toBeNull();
+    expect(field()).toHaveAccessibleDescription('This question was changed or removed in the document. Your answer stays until you discard it.');
+    update(reads(asked));
+    expect(within(stage()).queryByTestId('for-you-moves')).toBeNull();
+  });
+
+  it('gives discarded words back with Undo', async () => {
+    const goneRow: ForYouQuestionRow = { ...asked, line: null, document: cacheDocument, left: true, gone: 'words' };
+    const onRestore = vi.fn();
+    renderView(reads(goneRow), { answers: answersOf({ draftOf: () => typed, onRestore }) });
+    fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
+    expect(await screen.findByText(enMessages.forYou.answer.discarded)).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: enMessages.forYou.undo }));
+    expect(onRestore).toHaveBeenCalledExactlyOnceWith(goneRow, typed);
+  });
+
   it('lets a question that is gone, its answer undone and no words left, go with Done', () => {
     const onDone = vi.fn();
     renderView(reads({ ...asked, asSent: asked, left: true, gone: 'empty' }), { answers: withTurn({ phase: 'undone', undo: 'none' }, { onDone }) });
-    expect(within(stage()).getByTestId('for-you-person')).toHaveTextContent(enMessages.forYou.answer.questionClosed);
+    expect(within(stage()).getByTestId('for-you-person')).toHaveTextContent(enMessages.forYou.answer.questionChanged);
     fireEvent.click(within(stage()).getByTestId('for-you-done'));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('leads from a document kept for a decision to the words typed for a question it asks', () => {
-    const onGoOn = vi.fn();
-    renderView(waiting, { answers: answersOf({ draftOf: (of) => (of.statement === 'Which currency?' ? typed : ''), onGoOn }) });
-    fireEvent.click(shownRows()[2]!);
-    fireEvent.click(within(stage()).getByTestId('for-you-go-on'));
-    expect(onGoOn).toHaveBeenCalledExactlyOnceWith('capabilities/billing', 7);
+  it('keeps the words of a question whose document was set aside, and says why they cannot go', () => {
+    renderView(reads({ ...asked, line: null, document: cacheDocument, left: true, gone: 'words', setAside: true }), { answers: answersOf({ draftOf: () => typed }) });
+    expect(field()).toHaveValue(typed);
+    expect(field()).toHaveAccessibleDescription(`${enMessages.forYou.answer.questionSetAside} Your answer stays until you discard it.`);
+    expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
+  });
+
+  it('goes on taking words where the cursor stands, though the question left before any was typed', () => {
+    const onDraft = vi.fn();
+    const onEnterField = vi.fn();
+    const answers = answersOf({ onDraft, onEnterField });
+    const { update } = renderView(reads(asked), { answers });
+    act(() => field().focus());
+    expect(onEnterField).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
+    const reworded = { ...asked, document: cacheDocument, statement: 'Is one cache shared by all?' };
+    update(reads(reworded, { ...asked, line: null, document: cacheDocument, left: true, gone: 'empty' }), answers);
+    expect(field()).toHaveFocus();
+    expect(field()).not.toHaveAttribute('readonly');
+    expect(within(stage()).queryByTestId('for-you-discard')).toBeNull();
+    expect(within(stage()).getByTestId('for-you-move')).toHaveTextContent(enMessages.forYou.answer.answerThis);
+    fireEvent.change(field(), { target: { value: 'Yes' } });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement, gone: 'empty' }), 'Yes');
+  });
+
+  it('opens the answer with Enter after a click that left the focus on the page, as WebKit does', () => {
+    renderView(reads(asked), { answers: answersOf() });
+    const main = screen.getByTestId('for-you');
+    act(() => main.focus());
+    enter(main);
+    expect(field()).toHaveFocus();
+  });
+
+  it('never folds a question that holds typed words behind the button for more', () => {
+    const many = Array.from({ length: QUESTIONS_FIRST + 4 }, (_, at): ForYouQuestionRow => ({ ...asked, slug: `capabilities/a-${at}`, statement: `Is ${at} new?` }));
+    const drafted = many[QUESTIONS_FIRST + 1]!;
+    renderView(reads(...many), { answers: answersOf({ draftOf: (of) => (of.statement === drafted.statement ? typed : '') }) });
+    expect(rowTitles()).toHaveLength(QUESTIONS_FIRST + 2);
+    expect(rowTitles().at(-1)).toContain(drafted.statement);
   });
 
   it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {

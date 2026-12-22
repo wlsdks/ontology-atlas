@@ -20,9 +20,12 @@ export function DocumentHead({ row, detail, standing = 'asked' }: { row: ForYouK
         </span>
         {row.kind === 'question' && row.line !== null ? <span data-testid="for-you-line"> · {t('questionLine', { line: row.line })}</span> : null}
       </span>
-      <Link {...topologyProjectAddress(row.slug)} data-testid="for-you-map" className={STAGE_LINK}>
-        {t('action.map')}
-      </Link>
+      {/* A question whose document is gone too has no place on the map. */}
+      {row.kind === 'question' && row.gone && row.document === null ? null : (
+        <Link {...topologyProjectAddress(row.slug)} data-testid="for-you-map" className={STAGE_LINK}>
+          {t('action.map')}
+        </Link>
+      )}
     </StageHead>
   );
 }

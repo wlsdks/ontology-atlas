@@ -61,9 +61,14 @@
     "yours": "あなたの答え",
     "again": "もう一度答えるにはここに書いてください",
     "discard": "答えを破棄",
-    "questionGone": "この質問にはもうここで答えられないため、送れません。書いた答えは破棄するまで残ります。",
-    "questionClosed": "この質問にはもうここで答えられません。",
-    "goOn": "書きかけの答えを続ける"
+    "questionChanged": "この質問はドキュメントで変更されたか、なくなりました。",
+    "questionSetAside": "このドキュメントは人が決めるために取り置かれているため、今は答えを送れません。",
+    "wordsStay": "書いた答えは{canMove, select, yes {移すか破棄する} other {破棄する}}まで残ります。",
+    "answerThis": "この質問に答える",
+    "asksNow": "このドキュメントが今たずねている質問",
+    "move": "この質問に答えを移す",
+    "discarded": "答えを破棄しました",
+    "questionClosed": "この質問にはもうここで答えられません。"
   },
   "turn": {
     "connecting": "{agent}に接続しています",

@@ -17,15 +17,16 @@ const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
 
 describe('questions with words typed for them', () => {
   const drafted = [{ slug: 'q', statement: 'Shared?' }];
+  const none = new Map<string, RowDocument>();
 
   it('keeps a reworded question under its old words, beside the new one, and no question that still stands', () => {
     const reworded = question('Is it shared?');
-    const rows = withGoneQuestions([reworded], drafted, new Map([['q', document('Now.')]]));
+    const rows = withGoneQuestions([reworded], { drafted, documents: new Map([['q', document('Now.')]]) });
     expect(rows).toEqual([reworded, { ...question('Shared?'), line: null, document: document('Now.'), left: true, gone: 'words' }]);
     const asked = [question('Shared?', 9)];
-    expect(withGoneQuestions(asked, drafted, new Map())).toEqual(asked);
+    expect(withGoneQuestions(asked, { drafted, documents: none })).toEqual(asked);
     // One only Unverified answers holds its words there.
-    expect(withGoneQuestions([], drafted, new Map([['q', { ...document(''), unverified: [{ line: 3, statement: 'Shared?' }] }]]))).toEqual([]);
+    expect(withGoneQuestions([], { drafted, documents: new Map([['q', { ...document(''), unverified: [{ line: 3, statement: 'Shared?' }] }]]) })).toEqual([]);
   });
 
   const kept = (...statements: string[]): ForYouKeptRow => ({ kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: statements.map((statement, line) => ({ line, statement })), document: null });
@@ -33,22 +34,37 @@ describe('questions with words typed for them', () => {
     asks: [], sessions: [], proposals: [], kept: rows.filter((row) => row.kind === 'kept'), questions: rows.filter((row) => row.kind === 'question'),
   }).questions;
 
-  it('keeps it when its document is gone, or set aside for a decision without it, and not while the kept document asks it', () => {
-    expect(withGoneQuestions([], drafted, new Map())).toMatchObject([{ slug: 'q', statement: 'Shared?', name: null, document: null, left: true }]);
-    expect(shownOf(withGoneQuestions([kept('Other?')], drafted, new Map()))).toMatchObject([{ kind: 'kept' }, { statement: 'Shared?', gone: 'words' }]);
-    expect(shownOf(withGoneQuestions([kept('Shared?')], drafted, new Map()))).toEqual([kept('Shared?')]);
+  it('keeps it when its document is gone, or set aside for a decision whether or not it still asks', () => {
+    const [gone] = withGoneQuestions([], { drafted, documents: none });
+    expect(gone).toMatchObject({ slug: 'q', statement: 'Shared?', name: null, document: null, left: true });
+    expect(gone).not.toHaveProperty('setAside');
+    // Its concept keeps the name it was last read by.
+    expect(withGoneQuestions([], { drafted, documents: none, labels: new Map([['q', { name: 'Cache', domain: 'Storage' }]]) })).toMatchObject([{ name: 'Cache', domain: 'Storage' }]);
+    for (const asks of ['Other?', 'Shared?']) {
+      expect(shownOf(withGoneQuestions([kept(asks)], { drafted, documents: none }))).toMatchObject([{ kind: 'kept' }, { statement: 'Shared?', gone: 'words', setAside: true }]);
+    }
+  });
+
+  it('keeps the question under the cursor though nothing is typed for it yet', () => {
+    const [inHand] = drafted;
+    for (const rows of [[question('Is it shared?')], [kept('Shared?')]]) {
+      expect(shownOf(withGoneQuestions(rows, { drafted: [], inHand, documents: none }))).toMatchObject([{}, { statement: 'Shared?', gone: 'empty' }]);
+    }
+    const asked = [question('Shared?', 9)];
+    expect(withGoneQuestions(asked, { drafted: [], inHand, documents: none })).toEqual(asked);
+    expect(withGoneQuestions([], { drafted, inHand, documents: none })).toMatchObject([{ gone: 'words' }]);
   });
 
   it('tells an answered question gone from its document from one a read before the end of its turn left out', () => {
     const left = { ...question('Shared?'), asSent: question('Shared?'), left: true };
-    const goneOf = (...args: Parameters<typeof withGoneQuestions>) => withGoneQuestions(...args).flatMap((row) => (row.kind === 'question' ? [row.gone] : []));
-    expect(goneOf([left], drafted, new Map())).toEqual(['words']);
-    expect(goneOf([left], [], new Map())).toEqual(['empty']);
-    expect(goneOf([left], drafted, new Map(), false)).toEqual([undefined]);
+    const goneOf = (row: typeof left, typed: typeof drafted, reread?: boolean) =>
+      withGoneQuestions([row], { drafted: typed, documents: none, reread }).flatMap((each) => (each.kind === 'question' ? [each.gone] : []));
+    expect(goneOf(left, drafted)).toEqual(['words']);
+    expect(goneOf(left, [])).toEqual(['empty']);
+    expect(goneOf(left, drafted, false)).toEqual([undefined]);
     // Its words stay in reach when the document was set aside meanwhile; a result alone does not.
-    expect(shownOf(withGoneQuestions([kept('Other?'), left], drafted, new Map()))).toHaveLength(2);
-    expect(shownOf(withGoneQuestions([kept('Other?'), left], [], new Map()))).toHaveLength(1);
-    expect(goneOf([kept('Shared?'), left], drafted, new Map())).toEqual([undefined]);
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted, documents: none }))).toHaveLength(2);
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], { drafted: [], documents: none }))).toHaveLength(1);
   });
 });
 

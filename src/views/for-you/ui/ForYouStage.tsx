@@ -12,8 +12,8 @@ import { documentSays, DocumentSections } from './DocumentText';
 import { useRowTitle } from './ForYouQueue';
 import { ProposalStage, type ForYouKeepState } from './ProposalStage';
 import { DocumentHead } from './question/DocumentHead';
-import { QuestionStage, type ForYouAnswers, type QuestionStageProps } from './question/QuestionStage';
-import { FactRows, KEYED, KeyMark, PRIMARY, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, STAGE_LINK, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { QuestionStage, type QuestionStageProps } from './question/QuestionStage';
+import { FactRows, KEYED, KeyMark, PRIMARY, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 export interface StageProps {
   row: ForYouRow;
@@ -49,7 +49,7 @@ function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, q
     case 'question':
       return <QuestionStage row={row} leaving={leaving} {...question} />;
     case 'kept':
-      return <KeptStage row={row} onOpen={onOpen} answers={question.answers} />;
+      return <KeptStage row={row} onOpen={onOpen} />;
     case 'ask':
       return <AskStage row={row} onOpen={onOpen} requests={requests} />;
     case 'session':
@@ -66,7 +66,7 @@ function OpenButton({ row, onOpen, children }: { row: ForYouRow; onOpen: (row: F
   );
 }
 
-function KeptStage({ row, onOpen, answers }: { row: ForYouKeptRow; onOpen: (row: ForYouRow) => void; answers: ForYouAnswers }) {
+function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
   const { document, note, questions } = row;
   return (
@@ -83,14 +83,7 @@ function KeptStage({ row, onOpen, answers }: { row: ForYouKeptRow; onOpen: (row:
               {questions.map((question) => (
                 <li key={question.line} className="flex items-baseline justify-between gap-4">
                   <span className={cn('min-w-0 break-keep text-reading leading-prose', PRIMARY)}>{question.statement}</span>
-                  <span className="flex flex-none items-baseline gap-4">
-                    {answers.draftOf({ slug: row.slug, statement: question.statement }).trim() ? (
-                      <button type="button" data-testid="for-you-go-on" className={STAGE_LINK} onClick={() => answers.onGoOn(row.slug, question.line)}>
-                        {t('answer.goOn')}
-                      </button>
-                    ) : null}
-                    <span className={cn('text-label leading-label tabular-nums', TERTIARY)}>{t('questionLine', { line: question.line })}</span>
-                  </span>
+                  <span className={cn('flex-none text-label leading-label tabular-nums', TERTIARY)}>{t('questionLine', { line: question.line })}</span>
                 </li>
               ))}
             </ul>

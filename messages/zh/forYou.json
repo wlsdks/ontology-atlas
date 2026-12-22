@@ -61,9 +61,14 @@
     "yours": "你的回答",
     "again": "要再次回答，请写在这里",
     "discard": "丢弃回答",
-    "questionGone": "这个问题已不能在这里回答，因此无法发送。你写的内容会保留，直到你丢弃它。",
-    "questionClosed": "这个问题已不能在这里回答。",
-    "goOn": "继续写回答"
+    "questionChanged": "文档中的这个问题已更改或已移除。",
+    "questionSetAside": "这份文档留待人来决定，因此现在无法发送回答。",
+    "wordsStay": "你写的内容会保留，直到你{canMove, select, yes {移动或丢弃} other {丢弃}}它。",
+    "answerThis": "回答这个问题",
+    "asksNow": "这份文档现在提出的问题",
+    "move": "把回答移到这个问题",
+    "discarded": "已丢弃回答",
+    "questionClosed": "这个问题已不能在这里回答。"
   },
   "turn": {
     "connecting": "正在连接 {agent}",
