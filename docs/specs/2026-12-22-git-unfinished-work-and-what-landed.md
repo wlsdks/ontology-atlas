@@ -278,6 +278,7 @@ the content-designer.
   `e2222feb`, another session) keeps a Worktrees tab the owner approved. Git owns branches; that page owns folders.
 - **Force push, deleting a remote branch, rewriting history**: a wrong press reaches other people (P 10).
 - **Reading GitHub**: a new way out of the computer, for facts one press shows there.
+- **A concept's facts, neighbours and amber mark**: a commit reads as its changed words; *Show on the map* opens the concept where those facts stand.
 - **Our own merge editor**: Harness › Conflicts and its note exist.
 
 ## Acceptance criteria
@@ -346,3 +347,5 @@ None.
   and 7 are decided before 3 and 5; the base needs a shared unfinished commit; reads check the folder, both names and links; counting no longer needs a newer
   Git; criteria carry the planted cases; seven claims about today corrected.
 - 2026-12-22: round 5 of the drawing: a refused commit's state, the put-back date, the words of `copy.md` sections 15 and 16; the list's heading carries no count. The lead settled the state words: *needs my answer*, *needs my approval*, *idle*. A branch on a remote and here says no place: a place stands only where work could be lost or is missing here.
+- 2026-12-22: split into slices. A concept's facts and neighbours leave the screen, and Rust answers a version's whole text, what a Restore takes away with its
+  commits, and the files a commit changed outside the folder, so the page takes no patch apart.
