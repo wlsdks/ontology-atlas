@@ -16,7 +16,7 @@ use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) use opened_files::{NamedFile, files_opened};
 #[cfg(test)]
 use secrets::{MASK, is_secret_name};

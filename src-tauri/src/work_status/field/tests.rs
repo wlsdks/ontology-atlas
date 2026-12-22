@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -672,6 +672,7 @@ mod planted {
     //! The three reads against a repository of two worktrees, through Git.
 
     use std::fs;
+    use std::path::Path;
     use std::process::Command;
 
     use super::*;

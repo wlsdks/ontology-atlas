@@ -13,10 +13,7 @@ use serde::Serialize;
 
 #[cfg(test)]
 pub(super) use lists::Unlisted;
-#[cfg_attr(
-    not(any(test, target_os = "macos")),
-    expect(unused_imports, reason = "only macOS reads steps")
-)]
+#[cfg(any(target_os = "macos", all(test, not(windows))))]
 pub(super) use lists::current;
 pub(super) use lists::{Lists, forget, held, hold};
 

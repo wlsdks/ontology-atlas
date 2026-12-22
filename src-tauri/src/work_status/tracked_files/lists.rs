@@ -77,10 +77,7 @@ fn held_lists() -> MutexGuard<'static, Option<Lists>> {
 }
 
 /// The lists held now; empty until read, and 10 s after the last ask.
-#[cfg_attr(
-    not(any(test, target_os = "macos")),
-    expect(dead_code, reason = "only macOS reads steps")
-)]
+#[cfg(any(target_os = "macos", all(test, not(windows))))]
 pub(in crate::work_status) fn current(root: &Path) -> Arc<TrackedFiles> {
     held(root).files
 }
