@@ -49,7 +49,7 @@
   },
   "questionLine": "{line}행",
   "decide": {
-    "harness": "{title}: 이 메모를 Claude Code 메모리에 넣을까요?",
+    "harness": "{title}: 이\u00a0메모를 Claude Code 메모리에 넣을까요?",
     "kept": "{concept} 문서에서 정할 것이 남아 있어요. 문서를 열어 정해 주세요.",
     "execute": "이 명령을 실행해도 될까요?",
     "edit": "이 파일을 바꿔도 될까요?",

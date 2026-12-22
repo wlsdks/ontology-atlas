@@ -476,6 +476,44 @@ test.describe('the two panes fill the window', () => {
   });
 });
 
+/**
+ * Undo stands for ten seconds after a Keep or Not now, while the person is already on the next item,
+ * so the toast covers neither of that item's buttons.
+ */
+test.describe('the Undo toast', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const { width, height, next } of [
+    { width: 1040, height: 720, next: 'harness' },
+    { width: 1040, height: 720, next: 'question' },
+    { width: 1440, height: 900, next: 'harness' },
+    { width: 1440, height: 900, next: 'question' },
+    { width: 1728, height: 1084, next: 'question' },
+  ]) {
+    test(`leaves the next ${next}'s buttons clear at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openScene(page, 'proposal', 'ko');
+      await page.getByTestId('for-you-not-now').click();
+      const toast = page.locator('[data-sonner-toast]').first();
+      await expect(toast).toBeVisible();
+      if (next === 'question') await page.locator(ROW('question')).first().click();
+      await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', next);
+      const stage = page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
+      await waitForAnimationsDone(page.locator('body'));
+      await expect(async () => {
+        const box = (await toast.boundingBox())!;
+        const sheet = (await page.getByTestId('for-you-stage').boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - (sheet.x + sheet.width / 2))).toBeLessThanOrEqual(2);
+        for (const button of await stage.getByTestId('for-you-foot').getByRole('button').all()) {
+          const at = (await button.boundingBox())!;
+          const apart = at.y + at.height <= box.y || box.y + box.height <= at.y || at.x + at.width <= box.x || box.x + box.width <= at.x;
+          expect(apart, `${await button.textContent()} under the toast`).toBe(true);
+        }
+      }).toPass({ timeout: 5_000 });
+    });
+  }
+});
+
 /** With `FOR_YOU_SHOTS=<dir>`, every form in both languages at the widths the design names. */
 const SHOTS = process.env.FOR_YOU_SHOTS;
 test.describe('every form, captured', () => {

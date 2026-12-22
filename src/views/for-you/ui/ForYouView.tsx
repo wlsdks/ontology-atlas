@@ -464,6 +464,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
         {queueShown || !calm ? (
           <div
             data-testid="for-you-queue"
+            data-toast-wall="left"
             inert={calm || undefined}
             className={cn('min-w-0 overflow-hidden transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', calm && 'opacity-0')}
           >

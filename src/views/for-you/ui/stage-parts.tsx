@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -45,6 +45,25 @@ export function PaneScroll({ focusable = false, className, children }: { focusab
 /** Sets its child on the sheet's centre, the free height split 2 above and 3 below. */
 export const STAGE_CENTRE = "flex flex-col items-center before:flex-[2_0_0] before:content-[''] after:flex-[3_0_0] after:content-['']";
 
+/** What a toast needs under a card to stand clear of it: 16px, a two-line toast, 16px. */
+const TOAST_ROOM_PX = 94;
+
+/** Whether less than a toast's room is free under the card, so a toast must stand above its foot. */
+function useCrowdsToast(ref: { current: HTMLElement | null }): boolean {
+  const [crowds, setCrowds] = useState(false);
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card || typeof ResizeObserver === 'undefined') return undefined;
+    const check = () => setCrowds(window.innerHeight - card.getBoundingClientRect().bottom < TOAST_ROOM_PX);
+    const observer = new ResizeObserver(check);
+    observer.observe(card);
+    if (card.parentElement) observer.observe(card.parentElement);
+    check();
+    return () => observer.disconnect();
+  }, [ref]);
+  return crowds;
+}
+
 interface StageFormProps {
   head: ReactNode;
   foot: ReactNode;
@@ -53,12 +72,14 @@ interface StageFormProps {
 
 /** A short item: one card at its own size on the sheet's centre, scrolling inside once it is taller. */
 export function StageCard({ head, foot, children }: StageFormProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const crowdsToast = useCrowdsToast(cardRef);
   return (
     <div className={cn(STAGE_CENTRE, 'min-h-0 flex-1 px-6 py-4 @min-[1101px]/for-you:px-[var(--for-you-pad)] @min-[1101px]/for-you:py-6')}>
-      <div data-testid="for-you-card" className="flex min-h-0 w-full flex-[0_1_auto] flex-col overflow-hidden rounded-panel bg-[color:var(--color-overlay-2)] @min-[1101px]/for-you:max-w-[47.5rem]">
+      <div ref={cardRef} data-testid="for-you-card" className="flex min-h-0 w-full flex-[0_1_auto] flex-col overflow-hidden rounded-panel bg-[color:var(--color-overlay-2)] @min-[1101px]/for-you:max-w-[47.5rem]">
         <div className="flex-none px-6 pt-4.5 @min-[1101px]/for-you:px-8">{head}</div>
         <PaneScroll focusable className="flex-[0_1_auto] px-6 pt-4.5 pb-6 @min-[1101px]/for-you:px-8">{children}</PaneScroll>
-        <div data-testid="for-you-foot" className="flex-none border-t border-[color:var(--color-divider)] px-6 pt-4 pb-5 @min-[1101px]/for-you:px-8">
+        <div data-testid="for-you-foot" data-toast-wall={crowdsToast ? 'bottom' : undefined} className="flex-none border-t border-[color:var(--color-divider)] px-6 pt-4 pb-5 @min-[1101px]/for-you:px-8">
           {foot}
         </div>
       </div>
@@ -72,7 +93,7 @@ export function StageSheet({ head, foot, children }: StageFormProps) {
     <div data-testid="for-you-sheet" className="flex min-h-0 flex-1 flex-col">
       <div className="flex-none px-[var(--for-you-pad)] pt-4.5">{head}</div>
       <PaneScroll focusable className="flex-1 px-[var(--for-you-pad)] pt-5 pb-8">{children}</PaneScroll>
-      <div data-testid="for-you-foot" className="flex-none border-t border-[color:var(--color-divider)] px-[var(--for-you-pad)] pt-4 pb-4.5">
+      <div data-testid="for-you-foot" data-toast-wall="bottom" className="flex-none border-t border-[color:var(--color-divider)] px-[var(--for-you-pad)] pt-4 pb-4.5">
         {foot}
       </div>
     </div>
