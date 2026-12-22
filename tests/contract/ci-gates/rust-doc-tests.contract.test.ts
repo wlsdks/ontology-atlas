@@ -115,13 +115,13 @@ describe("Rust doc-tests", () => {
 
   it.each([
     ["no step at all", (step: WorkflowStep) => ({ run: `echo ${step.run}` })],
-    ["a step without the environment", ({ env: _, ...step }: WorkflowStep) => step],
+    ["a step without the environment", (step: WorkflowStep) => ({ ...step, env: {} })],
     ["a step that is switched off", (step: WorkflowStep) => ({ ...step, if: "false" })],
   ])("counts %s as not running", (_, change) => {
-    const steps = Object.keys(DOC_TESTED).map((crate) => ({ if: "env.PLANNED == 'true'", env: DOC_TEST_ENV, run: docTestCommand(crate) }));
+    const steps = Object.keys(DOC_TESTED).map((crate): WorkflowStep => ({ if: "env.PLANNED == 'true'", env: DOC_TEST_ENV, run: docTestCommand(crate) }));
     const workflow = (written: WorkflowStep[]) => JSON.stringify({ jobs: { linux: { steps: written } } });
     expect(withoutAStep(workflow(steps))).toEqual([]);
-    expect(withoutAStep(workflow(steps.map(change)))).toEqual(Object.keys(DOC_TESTED));
+    expect(withoutAStep(workflow(steps.map<WorkflowStep>(change)))).toEqual(Object.keys(DOC_TESTED));
   });
 
   it("start again when a crate they are written against changes", () => {
