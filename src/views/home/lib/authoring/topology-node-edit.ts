@@ -1,7 +1,9 @@
 import {
   type KnowledgeGraphNode,
   resolveNodeAgentTarget,
+  resolveNodeDocument,
   resolveOntologyBuilderNodeSlug,
+  resolveOntologyBuilderNodeSlugFromGraphId,
 } from "@/entities/knowledge-graph";
 
 /**
@@ -12,6 +14,19 @@ import {
 export function resolveNodeVaultRef(node: KnowledgeGraphNode): string {
   const target = resolveNodeAgentTarget(node);
   return (target.ref ?? resolveOntologyBuilderNodeSlug(node)).replace(/^ontology\//, "");
+}
+
+/**
+ * The address a concept named only by other documents gets when a person writes it, or null when the
+ * name they wrote is not one a new document would answer to (a code path, a project).
+ */
+export function resolveUnwrittenNodeSlug(node: KnowledgeGraphNode): string | null {
+  const ref = node.hasOwnDocument === false ? node.ref?.trim() : null;
+  if (!ref) return null;
+  const slug = resolveOntologyBuilderNodeSlugFromGraphId(node.id);
+  const [folder, tail, ...deeper] = slug.split("/");
+  if (!folder || !tail || deeper.length > 0 || !/^[\p{Ll}\p{Lo}\p{N}-]+$/u.test(tail)) return null;
+  return ref === slug || ref === tail ? slug : null;
 }
 
 export interface TopologyNodeEditTarget {
@@ -27,14 +42,14 @@ interface VaultDocLite {
 }
 
 /**
- * `evidenceIds[0]` is the node's `sourceSlug` (from `derivationToInsight`).
- * Null for a synthetic stub, the static demo or no vault.
+ * The node's own document, the only one its panel may write or delete. Null for a concept another
+ * document only names (its `evidenceIds[0]` is that other document), the static demo or no vault.
  */
 export function resolveTopologyNodeEditTarget(
-  node: Pick<KnowledgeGraphNode, "evidenceIds">,
+  node: Pick<KnowledgeGraphNode, "evidenceIds" | "hasOwnDocument">,
   docs: readonly VaultDocLite[],
 ): TopologyNodeEditTarget | null {
-  const slug = node.evidenceIds[0];
+  const slug = resolveNodeDocument(node).ownSlug;
   if (!slug) return null;
   const doc = docs.find((d) => d.slug === slug);
   if (!doc) return null;

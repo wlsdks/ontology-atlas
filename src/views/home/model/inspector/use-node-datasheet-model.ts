@@ -86,6 +86,8 @@ export interface NodeDatasheetDerivation {
     owner: { id: string; title: string } | null;
     definition: string | null;
     definitionUnread: boolean;
+  /** Other documents name it and it has none of its own. */
+  undocumented: boolean;
     powered: boolean;
     /** `""` while Git is still dating documents; null with no date. */
     updatedAtLabel: string | null;
@@ -117,7 +119,7 @@ export interface NodeDatasheetDerivation {
      * one use it.
      */
     mentionDocumentAddress: AppAddress | null;
-    meaningEditAddress: AppAddress;
+    meaningEditAddress: AppAddress | null;
     lastEditSubject: { kind: LastEditSubjectKind; ageLabel: string } | null;
     mtimeConflict: boolean;
   } | null;
@@ -163,7 +165,8 @@ export function useNodeDatasheetModel({
     selfEditAtMs: number | null;
   };
   const currentNodeId = selectedOntologyNode?.id ?? null;
-  const currentSourceSlug = nodeFocus?.sourceSlug ?? null;
+  // Its own document only: a concept other documents name has no date, author or conflict of its own.
+  const currentSourceSlug = nodeFocus?.ownDocumentSlug ?? null;
   const currentFreshnessIso = currentSourceSlug ? docFileDateIndex.get(currentSourceSlug) ?? null : null;
   const baselineForCurrentNode: EditBaseline | null =
     editBaselineScopeKey === null ||
@@ -244,13 +247,13 @@ export function useNodeDatasheetModel({
       relatedNames: groups.related.rows.map((connection) => connection.title),
       domainUsage,
     });
-    const freshnessIso = nodeFocus.sourceSlug ? docFreshnessIndex.get(nodeFocus.sourceSlug) : undefined;
+    const freshnessIso = nodeFocus.ownDocumentSlug ? docFreshnessIndex.get(nodeFocus.ownDocumentSlug) : undefined;
     const ago = freshnessIso ? computeUpdatedAgo(freshnessIso, updatedAgoNowMs) : null;
 
     // Only a heartbeat match or a self-write record count as evidence.
     const lastEditSubjectFact = resolveNodeLastEditSubject({
       nodeId: selectedOntologyNode.id,
-      sourceSlug: nodeFocus.sourceSlug,
+      sourceSlug: nodeFocus.ownDocumentSlug,
       agentActivityStatus,
       agentFocusNodeId,
       selfEditTimestamps,
@@ -266,7 +269,7 @@ export function useNodeDatasheetModel({
       : null;
 
     const mtimeConflict = hasNodeMtimeConflict({
-      sourceSlug: nodeFocus.sourceSlug,
+      sourceSlug: nodeFocus.ownDocumentSlug,
       baselineFreshnessIso: activeBaseline?.freshnessIso ?? null,
       currentFreshnessIso,
       baselineSelfEditAtMs: activeBaseline?.selfEditAtMs ?? null,
@@ -281,7 +284,8 @@ export function useNodeDatasheetModel({
       owner: readOwner(nodeFocus.kind, nodeFocusData?.significance ?? null, groups),
       definition: selectedOntologyNode.summary?.trim() || null,
       definitionUnread: selectedOntologyNode.summaryUnread === true,
-      powered: nodeFocus.sourceSlug ? recentNotes.includes(nodeFocus.sourceSlug) : false,
+      undocumented: !agentTarget.documented,
+      powered: nodeFocus.ownDocumentSlug ? recentNotes.includes(nodeFocus.ownDocumentSlug) : false,
       updatedAtLabel: ago ? formatUpdatedLabel(ago.key, ago.count) : docDatesReading ? "" : null,
       metric,
       groups,
@@ -305,7 +309,7 @@ export function useNodeDatasheetModel({
             via: buildTopologyReturnMarker(selectedOntologyNode.id),
           })
         : null,
-      meaningEditAddress: topologyMeaningEditorNodeAddress(selectedOntologyNode.id),
+      meaningEditAddress: agentTarget.documented ? topologyMeaningEditorNodeAddress(selectedOntologyNode.id) : null,
       lastEditSubject,
       mtimeConflict,
     };

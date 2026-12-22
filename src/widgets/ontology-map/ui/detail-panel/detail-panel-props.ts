@@ -107,7 +107,8 @@ export interface OntologyMapDetailPanelProps {
   documentAddress: AppAddress | null;
   /** The "Edit Relations" action tile's target — the contextual
    * editor deep link (`/topology/?p=<id>&workbench=edit`). */
-  meaningEditAddress: AppAddress;
+  /** Null for a concept without its own document: its relations have nowhere to be written. */
+  meaningEditAddress: AppAddress | null;
   labels: OntologyMapDetailPanelLabels;
   onSelectConnection: (id: string) => void;
   /**
@@ -128,6 +129,8 @@ export interface OntologyMapDetailPanelProps {
   onRename?: (name: string) => Promise<void>;
   /** Saves the one-paragraph description in place. */
   onSaveDescription?: (text: string) => Promise<void>;
+  /** Other documents name this concept and it has none of its own; saving a description makes one. */
+  undocumented?: boolean;
   /** Deletes after a confirmation naming what still points here. */
   deleteConcept?: { referrers: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
   onCreateLinked?: () => void;

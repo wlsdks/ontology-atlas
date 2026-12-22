@@ -8,9 +8,10 @@ const WIKILINK = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g;
 const LINK = /\[([^[\]]+)\]\([^()\s]*\)/g;
 /** `**` at a word's edge; the one inside a glob such as `src/**\/x` stays. */
 const STRONG = /(?<![/\w])\*\*(?=\S)|(?<=[^\s/])\*\*(?![/\w])/g;
-const EMPHASIS = /(?<![\p{L}\p{N}*/])\*(?=[^\s*])([^*\n]{0,400}[^\s*])\*(?![\p{L}\p{N}*])/gu;
+/** A Korean or Japanese particle follows the closing mark with no space, so only a Latin letter or a digit holds it. */
+const EMPHASIS = /(?<![\p{L}\p{N}*/])\*(?=[^\s*])([^*\n]{0,400}[^\s*])\*(?![\p{Script=Latin}\p{N}*])/gu;
 
-const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{L}\p{N}_])/gu;
+const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{Script=Latin}\p{N}_])/gu;
 
 /**
  * Drops `_…_` and `__…__` around words, never an underscore that belongs to a name: `validate_vault`,

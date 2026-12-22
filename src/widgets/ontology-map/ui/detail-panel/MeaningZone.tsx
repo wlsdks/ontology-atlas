@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
+import { Button } from "@/shared/ui";
 import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
 
 const DEFINITION_TEXT =
@@ -10,7 +11,12 @@ const DEFINITION_TEXT =
  * The definition sentence as written, with no label: six lines, and a press opens the rest in
  * place. Only a sentence that is actually cut is pressable. A concept without one says so, quietly.
  */
-export function MeaningZone({ definition }: { definition: string | null }) {
+export function MeaningZone({ definition, undocumented, onWrite }: {
+  definition: string | null;
+  undocumented: boolean;
+  onWrite?: () => void;
+}) {
+  const tEdit = useTranslations("conceptPanel.edit");
   const t = useTranslations("docsVault.frontmatterBlock.validatorIssues");
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
@@ -38,8 +44,13 @@ export function MeaningZone({ definition }: { definition: string | null }) {
           data-definition="missing"
           className="text-body leading-body text-[color:var(--map-panel-text-quaternary)]"
         >
-          {t("definitionMissing")}
+          {undocumented ? tEdit("undocumented") : t("definitionMissing")}
         </p>
+        {onWrite ? (
+          <Button size="sm" className="mt-2" data-testid="map-detail-panel-write-document" onClick={onWrite}>
+            {tEdit("writeDocument")}
+          </Button>
+        ) : null}
       </div>
     );
   }

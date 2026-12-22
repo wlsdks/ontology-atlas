@@ -448,7 +448,8 @@
     "described": "“{name}” 설명을 저장했어요",
     "deleted": "“{name}” 삭제했어요",
     "deleteConflict": "삭제하지 않았어요. 디스크에서 파일이 먼저 바뀌었어요. 바뀐 내용을 확인하고 다시 해 주세요.",
-    "deleteFailed": "파일을 삭제하지 못했어요. 다시 해 주세요."
+    "deleteFailed": "파일을 삭제하지 못했어요. 다시 해 주세요.",
+    "documentMade": "“{name}” 문서를 만들었어요"
   },
   "workarounds": {
     "chip": "{count, plural, other {우회 코드 #곳}}",
