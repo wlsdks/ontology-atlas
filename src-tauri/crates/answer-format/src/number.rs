@@ -4,10 +4,11 @@
 /// `Number.MAX_SAFE_INTEGER`.
 pub const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
-/// `count` things as a number to divide or score by.
+/// `count` things as a number to divide or score by: exact below 2^53, which nothing held in memory
+/// reaches; a larger count, which only a file can claim, becomes the nearest double.
 #[expect(
     clippy::cast_precision_loss,
-    reason = "a count of things in memory is below 2^53, where a double is exact"
+    reason = "exact for every count of things in memory, and the nearest double past 2^53"
 )]
 pub const fn of_count(count: usize) -> f64 {
     count as f64

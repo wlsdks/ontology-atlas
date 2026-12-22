@@ -177,21 +177,39 @@ pub(crate) fn read_vault_binary_file(
 /// `confined_files::FileStamp::modified_whole_milliseconds` gives it.
 pub(crate) use ::confined_files::epoch_milliseconds as whole_milliseconds_since_epoch;
 
+/// The most a file read whole for the page may hold: the limit of an original in the Library.
+const BINARY_MAX_BYTES: u64 = raw_source_text::SOURCE_MAX_BYTES;
+const BINARY_TOO_LARGE: &str = "vault-file-too-large";
+
 fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
+    let file = fs::File::open(path).map_err(|err| err.to_string())?;
     let metadata = file.metadata().map_err(|err| err.to_string())?;
+    if metadata.len() > BINARY_MAX_BYTES {
+        return Err(BINARY_TOO_LARGE.to_string());
+    }
     let modified = metadata.modified().map_err(|err| err.to_string())?;
     let last_modified = whole_milliseconds_since_epoch(modified);
-    let mut stamped = last_modified.to_le_bytes().to_vec();
-    // `read_to_end` makes room for the file's own size and answers an error when there is none,
-    // where a `Vec` made that large up front would end the app.
-    file.read_to_end(&mut stamped)
+    read_within(file, BINARY_MAX_BYTES, last_modified.to_le_bytes().to_vec())
+}
+
+/// `start`, then all of `reader`, refused once it holds more than `max_bytes`: a file can grow after
+/// its size was asked.
+fn read_within(reader: impl Read, max_bytes: u64, mut start: Vec<u8>) -> Result<Vec<u8>, String> {
+    let read = reader
+        .take(max_bytes + 1)
+        .read_to_end(&mut start)
         .map_err(|err| err.to_string())?;
-    Ok(stamped)
+    if u64::try_from(read).is_ok_and(|read| read <= max_bytes) {
+        Ok(start)
+    } else {
+        Err(BINARY_TOO_LARGE.to_string())
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::io::Read;
+
     #[test]
     fn a_binary_read_is_the_mtime_then_the_raw_bytes() {
         let dir_temp = tempfile::tempdir().expect("a temporary folder");
@@ -212,23 +230,38 @@ mod tests {
         );
     }
 
-    /// A sparse file can claim any size, and room no allocator gives must be a refusal: asked for
-    /// without one, it ends the whole app and everything unsaved with it.
-    #[cfg(target_os = "macos")]
+    /// A sparse file can claim any size, and a page that shows a picture reads it without asking its
+    /// size, so an unlimited read let one planted file fill the memory of the whole computer.
     #[test]
-    fn a_file_larger_than_memory_can_be_is_refused_and_the_app_goes_on() {
+    fn a_file_over_the_limit_is_refused_unread_however_large_it_says_it_is() {
         let dir_temp = tempfile::tempdir().expect("a temporary folder");
         let file = dir_temp.path().join("sparse.png");
-        let hundred_terabytes = 100 << 40;
-        std::fs::File::create(&file)
-            .unwrap()
-            .set_len(hundred_terabytes)
-            .unwrap();
+        let sparse = std::fs::File::create(&file).unwrap();
+        for size in [super::BINARY_MAX_BYTES + 1, 1 << 40] {
+            sparse.set_len(size).unwrap();
+            assert_eq!(
+                super::read_stamped_bytes(&file).unwrap_err(),
+                super::BINARY_TOO_LARGE,
+                "{size}"
+            );
+        }
+    }
 
+    /// The size is asked before the read, so a file that grows after it is stopped by the read.
+    #[test]
+    fn a_read_stops_one_byte_past_the_limit_and_takes_a_file_exactly_at_it() {
+        let mut file = std::io::repeat(7).take(4);
         assert_eq!(
-            super::read_stamped_bytes(&file).unwrap_err(),
-            "out of memory"
+            super::read_within(&mut file, 4, vec![1]),
+            Ok(vec![1, 7, 7, 7, 7])
         );
+
+        let mut grown = std::io::repeat(7).take(1000);
+        assert_eq!(
+            super::read_within(&mut grown, 4, vec![1]),
+            Err(super::BINARY_TOO_LARGE.to_string())
+        );
+        assert_eq!(grown.limit(), 995, "the rest stays unread");
     }
 
     /// The note a screen shows comes only from the folder it opened: a name that climbs out, a
