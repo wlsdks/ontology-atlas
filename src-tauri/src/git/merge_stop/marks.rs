@@ -22,7 +22,11 @@ pub(super) struct Place<'a> {
     /// The line of the start mark, counted from 1.
     pub(super) line: usize,
     pub(super) ours: Vec<&'a str>,
+    /// The line after the mark between the sides.
+    pub(super) theirs_line: usize,
     pub(super) theirs: Vec<&'a str>,
+    /// The line of the end mark.
+    pub(super) end: usize,
 }
 
 /// The mark before what a side is called.
@@ -167,12 +171,17 @@ impl Marks {
                 places.push(Place {
                     line: at + 1,
                     ours: Vec::new(),
+                    theirs_line: 0,
                     theirs: Vec::new(),
+                    end: 0,
                 });
                 In::Ours
             } else if is(b'>') {
                 if now != In::Theirs {
                     return None;
+                }
+                if let Some(place) = places.last_mut() {
+                    place.end = at + 1;
                 }
                 In::Neither
             } else if is(b'|') && now == In::Ours {
@@ -180,6 +189,9 @@ impl Marks {
             } else if is(b'=') && now != In::Neither {
                 if now == In::Theirs {
                     return None;
+                }
+                if let Some(place) = places.last_mut() {
+                    place.theirs_line = at + 2;
                 }
                 In::Theirs
             } else {
@@ -248,7 +260,9 @@ mod tests {
         let expected = Place {
             line: 2,
             ours: vec!["x"],
+            theirs_line: 7,
             theirs: vec!["y"],
+            end: 8,
         };
         assert_eq!(places, [expected]);
         let half_edited = [

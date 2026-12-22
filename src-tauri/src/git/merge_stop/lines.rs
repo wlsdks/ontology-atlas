@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::conflicts::{GitConflict, Shape};
+use super::marks;
 use super::stopped::Conflict;
 use crate::git::document::withheld::{FileOnDisk, read_without_links};
 use crate::git::passages::words::word_count;
@@ -14,6 +15,8 @@ use crate::git::repository_files::printed;
 
 /// Lines sent at most, as of any other file.
 const MOST_SHOWN: usize = 3_000;
+/// Lines of the file sent on each side of a place.
+const AROUND: usize = 3;
 /// The largest text that is read, and with it what a side deleted on the other may hold.
 const LONGEST_TEXT: u64 = 2 * 1024 * 1024;
 /// A line is like another when it shares this many hundredths of its words.
@@ -68,12 +71,22 @@ enum Why {
     Unreadable,
 }
 
+/// Every line is counted from 1, in the file on disk.
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Place {
-    /// Of the start mark, counted from 1.
+    /// Of the start mark.
     line: usize,
+    /// The lines right above it.
+    before: Vec<String>,
     ours: Vec<SideLine>,
+    /// Of the first line after the mark between the sides.
+    theirs_line: usize,
     theirs: Vec<SideLine>,
+    /// Of the first line after the end mark.
+    after_line: usize,
+    /// The lines right below it; one that stands above the next place is there alone.
+    after: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -114,17 +127,23 @@ fn content(repo_root: &Path, conflict: &Conflict, of: &GitConflict) -> Result<Co
             total,
         });
     };
+    let lines: Vec<&str> = text.lines().collect();
+    let around = around(&lines, &sides);
     let total = sides
         .iter()
-        .map(|place| place.ours.len() + place.theirs.len())
+        .zip(&around)
+        .map(|(place, (before, after))| {
+            before.len() + place.ours.len() + place.theirs.len() + after.len()
+        })
         .sum();
     let mut room = MOST_SHOWN;
     let mut to_compare = COMPARED_IN_A_FILE;
     let mut places = Vec::new();
-    for place in sides {
+    for (place, (before, after)) in sides.iter().zip(around) {
         if room == 0 {
             break;
         }
+        let before = plain(before, &mut room);
         let mut side = |own: &[&str], other: &[&str]| {
             let own = own.get(..room).unwrap_or(own);
             room -= own.len();
@@ -132,8 +151,12 @@ fn content(repo_root: &Path, conflict: &Conflict, of: &GitConflict) -> Result<Co
         };
         places.push(Place {
             line: place.line,
+            before,
             ours: side(&place.ours, &place.theirs),
+            theirs_line: place.theirs_line,
             theirs: side(&place.theirs, &place.ours),
+            after_line: place.end + 1,
+            after: plain(after, &mut room),
         });
     }
     Ok(Content::Sides {
@@ -141,6 +164,35 @@ fn content(repo_root: &Path, conflict: &Conflict, of: &GitConflict) -> Result<Co
         shown: MOST_SHOWN - room,
         total,
     })
+}
+
+/// The lines above and below each place. What stands between two is nowhere twice.
+fn around<'t, 'l>(
+    lines: &'l [&'t str],
+    places: &[marks::Place<'_>],
+) -> Vec<(&'l [&'t str], &'l [&'t str])> {
+    let mut starts = places.iter().map(|place| place.line - 1);
+    let mut from = starts
+        .next()
+        .map_or(0, |start| start.saturating_sub(AROUND));
+    let each = places.iter().map(|place| {
+        let above = from..place.line - 1;
+        let next = starts.next();
+        let gap = next.unwrap_or(lines.len()).saturating_sub(place.end);
+        // The next place takes its lines first.
+        let of_next = next.map_or(0, |_| gap.min(AROUND));
+        from = place.end + gap - of_next;
+        let below = place.end..place.end + (gap - of_next).min(AROUND);
+        let at = |range| lines.get(range).unwrap_or_default();
+        (at(above), at(below))
+    });
+    each.collect()
+}
+
+fn plain(lines: &[&str], room: &mut usize) -> Vec<String> {
+    let lines = lines.get(..*room).unwrap_or(lines);
+    *room -= lines.len();
+    lines.iter().map(|line| (*line).to_string()).collect()
 }
 
 fn one_side(repo_root: &Path, conflict: &Conflict) -> Result<Content, Why> {

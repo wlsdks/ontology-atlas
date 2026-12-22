@@ -27,7 +27,8 @@ fn each_side_has_its_lines_and_the_words_only_it_has() {
     let answer = lines(&planted, "a.md");
     assert_eq!(answer["form"], "sides");
     assert_eq!(answer["stamp"], file(&planted, "a.md")["stamp"]);
-    assert_eq!((&answer["shown"], &answer["total"]), (&json!(3), &json!(3)));
+    // The line above and the one below are among them.
+    assert_eq!((&answer["shown"], &answer["total"]), (&json!(5), &json!(5)));
     let place = &answer["places"][0];
     assert_eq!(place["line"], 2);
     let line = |word: &str| {
@@ -54,10 +55,105 @@ fn the_text_both_started_from_is_under_neither_side() {
         planted.tries(&["merge", "side"]);
         assert!(text(&planted, "a.txt").unwrap().contains("|||||||"));
         let answer = lines(&planted, "a.txt");
-        let place = json!([{"line": 2, "ours": [plain("ours")], "theirs": [plain("theirs")]}]);
+        // The text both started from stands on lines 4 and 5.
+        let place = json!([{
+            "line": 2, "before": ["one"],
+            "ours": [plain("ours")],
+            "theirsLine": 7, "theirs": [plain("theirs")],
+            "afterLine": 9, "after": ["three"],
+        }]);
         assert_eq!(answer["places"], place, "{style}");
         assert!(!answer.to_string().contains("two"));
     }
+}
+
+/// `before` and `after` of each place, by the numbers their lines hold.
+fn around(planted: &Planted, text: &str) -> Vec<(Value, Value)> {
+    planted.write("a.txt", text);
+    let answer = lines(planted, "a.txt");
+    let on_disk: Vec<&str> = text.lines().collect();
+    let places = answer["places"].as_array().unwrap().iter();
+    let each = places.map(|place| {
+        let line_at = |name: &str| {
+            let at = usize::try_from(place[name].as_u64().unwrap()).unwrap();
+            on_disk.get(at - 1).copied()
+        };
+        assert_eq!(line_at("line"), Some("<<<<<<< HEAD"));
+        assert_eq!(line_at("theirsLine"), Some("theirs"));
+        assert_eq!(
+            line_at("afterLine"),
+            place["after"][0].as_str().or_else(|| line_at("afterLine"))
+        );
+        (place["before"].clone(), place["after"].clone())
+    });
+    each.collect()
+}
+
+const PLACE: &str = "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> side\n";
+
+#[test]
+fn a_line_between_two_places_stands_once() {
+    let planted = usual("lines-between");
+    let ends = |from: usize, to: usize| json!((from..to).collect::<Vec<_>>());
+    for apart in [0, 1, 3, 4, 6, 7] {
+        let between: String = (0..apart).map(|at| format!("{at}\n")).collect();
+        let found = around(&planted, &format!("{PLACE}{between}{PLACE}"));
+        // The place below takes its lines first.
+        let of_next = apart.min(3);
+        let numbers = |lines: &Value| -> Value {
+            let lines = lines.as_array().unwrap().iter();
+            lines
+                .map(|line| line.as_str().unwrap().parse::<usize>().unwrap())
+                .collect()
+        };
+        let [first, second] = &found[..] else {
+            panic!("{found:?}");
+        };
+        assert_eq!((&first.0, &second.1), (&json!([]), &json!([])));
+        assert_eq!(
+            numbers(&first.1),
+            ends(0, (apart - of_next).min(3)),
+            "{apart}"
+        );
+        assert_eq!(numbers(&second.0), ends(apart - of_next, apart), "{apart}");
+    }
+}
+
+#[test]
+fn the_lines_around_a_place_end_with_the_file() {
+    let planted = usual("lines-ends");
+    let long = "1\n2\n3\n4\n";
+    let expected = |before: &[&str], after: &[&str]| vec![(json!(before), json!(after))];
+    let three = ["2", "3", "4"];
+    let cases = [
+        (PLACE.to_string(), expected(&[], &[])),
+        (PLACE.trim_end().to_string(), expected(&[], &[])),
+        (
+            format!("{long}{PLACE}{long}"),
+            expected(&three, &["1", "2", "3"]),
+        ),
+        (format!("1\n{PLACE}last"), expected(&["1"], &["last"])),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(around(&planted, &text), expected, "{text}");
+        let text = text.replace('\n', "\r\n");
+        assert_eq!(around(&planted, &text), expected, "{text:?}");
+    }
+}
+
+#[test]
+fn a_side_with_no_line_has_the_number_of_the_next_mark() {
+    let planted = usual("lines-empty-side");
+    planted.write("a.txt", "<<<<<<< HEAD\nours\n=======\n>>>>>>> side\nx\n");
+    let place = &lines(&planted, "a.txt")["places"][0];
+    assert_eq!(
+        (&place["theirsLine"], &place["afterLine"]),
+        (&json!(4), &json!(5))
+    );
+    assert_eq!(
+        (&place["theirs"], &place["after"]),
+        (&json!([]), &json!(["x"]))
+    );
 }
 
 #[test]
