@@ -92,6 +92,14 @@ pub(crate) fn ensure_default_vault_parent_dir() -> Result<String, String> {
     Ok(canonical.to_string_lossy().to_string())
 }
 
+/// The app's "just start" container (`~/Ontology Atlas`), as the file system resolves it: a folder
+/// made there is named by the person, and the container above it holds other folders, never one
+/// project.
+pub(crate) fn just_start_container() -> Option<PathBuf> {
+    let home = crate::home::home_folder()?;
+    crate::verbatim::canonicalize(default_vault_parent_dir(&home)).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -175,7 +175,8 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 }
 
 /// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
-/// source and not a position the picker refuses (home, a system folder). `read_picked_folder`
+/// source and not a position the picker refuses (home, a system folder), nor the container the app
+/// grants to itself. `read_picked_folder`
 /// tells the page the same answer, which its permission rules go by. Without it the server finds
 /// the repository by itself, which for `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
@@ -186,10 +187,17 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     // A vault at a filesystem root has no project above it.
     parent.parent()?;
     (crate::vault::grants::is_source_granted(parent)
+        && !is_the_apps_container(parent)
         && crate::vault_root_rejection(parent).is_none()
         && !crate::harness_source::bound_inside_a_hidden_folder(parent)
         && !is_code_itself(vault))
     .then(|| parent.to_path_buf())
+}
+
+fn is_the_apps_container(folder: &Path) -> bool {
+    use crate::vault::grants::comparable;
+    crate::vault::location::just_start_container()
+        .is_some_and(|container| comparable(&container) == comparable(folder))
 }
 
 /// `project_root` of a vault by the path the page holds, as a call names a folder.

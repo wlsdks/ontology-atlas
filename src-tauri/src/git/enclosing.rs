@@ -15,6 +15,7 @@ use super::repo::find_repo_root;
 use super::runner::{run_git, validate_vault_dir};
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
+use crate::vault::location::just_start_container;
 
 #[cfg(test)]
 mod tests;
@@ -86,14 +87,6 @@ pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitI
 /// when Git tracks none of it. A folder deeper in a work tree, or the top of one, is not Atlas-made.
 pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
     enclosing_beside(vault, project, just_start_container().as_deref())
-}
-
-/// The app's "just start" container (`~/Ontology Atlas`), as the file system resolves it: a folder
-/// made there is named by the person, and the container above it holds other folders, never one
-/// project.
-fn just_start_container() -> Option<PathBuf> {
-    let home = crate::home::home_folder()?;
-    crate::verbatim::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
 }
 
 fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> Enclosing {

@@ -559,6 +559,53 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
     conversations.close_window(None);
 }
 
+/// Names the home folder the test below starts this binary again with, as `fake_program` does.
+const PLANTED_HOME: &str = "ATLAS_PLANTED_HOME";
+
+#[test]
+fn reports_the_opened_projects_of_a_planted_home() {
+    let Some(home) = std::env::var_os(PLANTED_HOME).map(PathBuf::from) else {
+        return;
+    };
+    let container = home.join("Ontology Atlas");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&container));
+    for (label, vault) in [("directly", "atlas"), ("in a folder", "shop/atlas")] {
+        println!("\nmade {label}: {:?}", project_root(&container.join(vault)));
+    }
+}
+
+/// The app grants `~/Ontology Atlas` to itself at every launch, and it holds other maps.
+#[test]
+fn the_folder_the_app_makes_maps_in_is_nobodys_opened_project() {
+    let home = temp_dir("planted-home");
+    let container = home.join("Ontology Atlas");
+    std::fs::create_dir_all(container.join("atlas")).unwrap();
+    std::fs::create_dir_all(container.join("shop/atlas")).unwrap();
+    let reported = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "vault_agent_tools::tests::reports_the_opened_projects_of_a_planted_home",
+            "--exact",
+            "--nocapture",
+        ])
+        .env(PLANTED_HOME, &*home)
+        .env("HOME", &*home)
+        .env("USERPROFILE", &*home)
+        .output()
+        .unwrap();
+    let reported = String::from_utf8(reported.stdout).unwrap();
+    let answer = |label: &str| {
+        reported
+            .lines()
+            .find_map(|line| line.strip_prefix(&format!("made {label}: ")))
+            .unwrap_or_else(|| panic!("no answer: {reported}"))
+    };
+    assert_eq!(
+        answer("in a folder"),
+        format!("{:?}", Some(container.join("shop")))
+    );
+    assert_eq!(answer("directly"), "None");
+}
+
 /// A secret-named or dot folder under the grant would make its files read as plain code.
 #[test]
 fn a_project_inside_a_secret_or_dot_folder_is_not_handed_over() {
