@@ -11,7 +11,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
 import { LocalVaultProvider } from '@/entities/vault-session';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
-import { triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
+import { rowKey, rowStand, triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { RecheckSection } from './RecheckSection';
@@ -34,6 +34,9 @@ const sample = buildRecheck({
 /** jsdom lays nothing out, so it has no such method. */
 const intoView = vi.fn();
 Element.prototype.scrollIntoView = intoView;
+
+/** The stands of the rows of these parts. */
+const standsOf = (recheck: Recheck, keys: readonly string[]) => new Set(recheck.groups.flatMap((group) => group.rows).filter((row) => keys.includes(rowKey(row))).map(rowStand));
 
 const NOW = new Date('2026-12-17T09:00:00Z');
 
@@ -289,7 +292,7 @@ describe('Recheck', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY }));
     const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], listed: [], place: { groupKey: TIDY, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
-    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', new Set(['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
+    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', standsOf(recheck, ['capability:schema', 'capability:relations'])), settled: 2, presses: { [TIDY]: press } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
     expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked 2 as still true.');
@@ -304,7 +307,7 @@ describe('Recheck', () => {
     const parts = Array.from({ length: 10 }, (_, at) => ({ id: `capability:p${at}`, title: name(at), kind: 'capability', projectIds: [], evidenceIds: [`capabilities/p${at}`] }));
     const recheck = buildRecheck({ locale: 'en', nodes: parts as never, reviewRows: [], stalePaths: new Map(parts.map((part, at) => [part.id, { path: `src/p${at}.ts`, gone: false, commit: commit(at), changedAt: '2026-12-16T05:02:00Z' }])) });
     const causes = new Map(parts.map((_, at) => [commit(at), { subject: `fix: change ${at}`, committedAt: `2026-12-${20 - at}T05:02:00Z` }]));
-    const board = (settled: readonly number[], extra: Partial<RecheckBoard> = {}) => boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', new Set(settled.map((at) => `capability:p${at}`))), ...extra });
+    const board = (settled: readonly number[], extra: Partial<RecheckBoard> = {}) => boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', standsOf(recheck, settled.map((at) => `capability:p${at}`))), ...extra });
     return { recheck, causes, page: (settled: readonly number[], extra?: Partial<RecheckBoard>) => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board(settled, extra)) };
   };
 
@@ -313,7 +316,7 @@ describe('Recheck', () => {
     const { rerender } = render(page([]));
     const place = { groupKey: '0'.repeat(40), tier: 'first' as const, title: 'change 0', meta: '' };
     const presses = { 'row:capability:p0': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], listed: [], place } };
-    rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', new Set(['capability:p0']), new Map([[place.groupKey, 1]])) }));
+    rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', standsOf(recheck, ['capability:p0']), new Map([[place.groupKey, 1]])) }));
     const settled = screen.getByTestId('recheck-settled');
     expect(settled).toHaveTextContent('part 0');
     expect(settled.compareDocumentPosition(screen.getByRole('button', { name: /^change 1/ }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -386,7 +389,7 @@ describe('Recheck', () => {
     const recheck = stalePage();
     const onSeeMerged = vi.fn();
     const board = boardFor(recheck, { settled: 3 });
-    board.triage = triageRecheck(recheck, new Map(), 'en', new Set(['capability:parser', 'capability:schema', 'capability:relations']));
+    board.triage = triageRecheck(recheck, new Map(), 'en', standsOf(recheck, ['capability:parser', 'capability:schema', 'capability:relations']));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board, onSeeMerged));
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('All settled. No document is older than the code it cites.');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();

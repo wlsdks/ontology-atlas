@@ -64,6 +64,9 @@ const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
+/** What a row was listed for: its part, the reason, and the change behind it. A mark settles this, not the part. */
+export const rowStand = (row: RecheckRow) => [rowKey(row), row.reason, row.pathGone ? 'gone' : 'moved', row.commit ?? `${row.path}@${row.changedAt}`].join('\0');
+
 /** `recheck` with the rows an Undo brought back that its last reading does not list yet. O(rows). */
 export function withReturned(recheck: Recheck, returned: readonly RecheckRow[]): Recheck {
   const listed = new Set(recheck.groups.flatMap((group) => group.rows.map(rowKey)));
@@ -105,8 +108,8 @@ function nameChangeGroups(tier: TierName, groups: TriageGroup[], settledIn: Read
 
 /**
  * Splits the recheck list into the two tiers, each concept once under its strongest reason, leaving
- * out the nightly check's own groups and the concepts in `hidden` (settled while the walk catches
- * up). `settledIn` counts the rows settled in each group: one with none left keeps its place, empty.
+ * out the nightly check's own groups and the rows whose `rowStand` is in `hidden` (settled while the
+ * walk catches up). `settledIn` counts the rows settled in each group: one with none left keeps its place, empty.
  * O(n log n) over rows.
  */
 export function triageRecheck(
@@ -142,7 +145,7 @@ export function triageRecheck(
     const rows: RecheckRow[] = [];
     for (const row of rowsByReason.get(reason) ?? []) {
       const key = rowKey(row);
-      if (placed.has(key) || hidden.has(key)) continue;
+      if (placed.has(key) || hidden.has(rowStand(row))) continue;
       placed.add(key);
       if (reason !== 'stale') rows.push(row);
       else if (row.pathGone) gone.push(row);

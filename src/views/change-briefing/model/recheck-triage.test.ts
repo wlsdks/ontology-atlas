@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recheck, RecheckRow } from './recheck';
-import { NAMED_GROUP_LIMIT, canMarkStillTrue, isTidyCause, triageRecheck, type RecheckCauseInfo } from './recheck-triage';
+import { NAMED_GROUP_LIMIT, canMarkStillTrue, isTidyCause, rowStand, triageRecheck, type RecheckCauseInfo } from './recheck-triage';
 
 const sha = (n: number) => n.toString(16).padStart(40, '0');
 const stale = (name: string, commit: string | null, extra: Partial<RecheckRow> = {}): RecheckRow =>
@@ -69,7 +69,7 @@ describe("Recheck's tiers", () => {
   it('leaves out concepts settled while the walk catches up, and the nightly check’s own groups', () => {
     const causes = new Map([[sha(1), cause('style: format')]]);
     const recheck = recheckOf([stale('a', sha(1)), stale('b', sha(1)), { ...stale('c', null), reason: 'names-gone' }]);
-    const triage = triageRecheck(recheck, causes, 'en', new Set(['capability:a']));
+    const triage = triageRecheck(recheck, causes, 'en', new Set([rowStand(stale('a', sha(1)))]));
     expect(triage.tidy.groups[0].rows.map((row) => row.name)).toEqual(['b']);
     expect(triage.total).toBe(1);
   });
@@ -78,7 +78,7 @@ describe("Recheck's tiers", () => {
     const causes = new Map([[sha(1), cause('style: format', 10)], [sha(2), cause('style: sort', 12)], [sha(3), cause('fix: save', 14)]]);
     const rows = [...['a', 'b', 'c'].map((name) => stale(name, sha(1))), ...['d', 'e'].map((name) => stale(name, sha(2))), stale('f', sha(3))];
     const groupsAfter = (settled: string[], commit: string, listed = rows) => {
-      const { first, tidy } = triageRecheck(recheckOf(listed), causes, 'en', new Set(settled.map((name) => `capability:${name}`)), new Map([[commit, settled.length]]));
+      const { first, tidy } = triageRecheck(recheckOf(listed), causes, 'en', new Set(rows.filter((row) => settled.includes(row.name)).map(rowStand)), new Map([[commit, settled.length]]));
       return [first, tidy].map(({ groups }) => groups.map((group) => [group.title, group.rows.length]));
     };
     expect(groupsAfter(['a', 'b'], sha(1))).toEqual([[['save', 1]], [['format', 1], ['sort', 2]]]);

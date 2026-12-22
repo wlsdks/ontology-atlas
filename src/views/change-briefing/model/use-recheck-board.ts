@@ -10,7 +10,7 @@ import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { rowKey, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
+import { rowKey, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
 import { settleStillTrue, undoStillTrue, type SettleBridge, type SettledPress } from './recheck-settle';
 import { domainTitles } from './use-change-digest';
 
@@ -160,7 +160,11 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const [notices, setNotices] = useState<Record<string, BoardNotice>>({});
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
-  const hidden = useMemo(() => new Set(Object.values(presses).flatMap((press) => press.rows.map((row) => row.key))), [presses]);
+  const settledRows = useMemo(() => Object.values(presses).flatMap(({ listed, rows }) => {
+    const marked = new Set(rows.map((row) => row.key));
+    return listed.filter((row) => marked.has(rowKey(row)));
+  }), [presses]);
+  const hidden = useMemo(() => new Set(settledRows.map(rowStand)), [settledRows]);
   const settledIn = useMemo(() => {
     const counts = new Map<string, number>();
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
@@ -251,11 +255,13 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     const doc = docOf(row);
     return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;
   }, [docOf, undoReview, undoable]);
-  const { checked, listed } = useMemo(() => {
+  const { checked, listed, settledAway } = useMemo(() => {
     const rows = rowsOf(triage);
-    return { checked: rows.filter((row) => row.checkedOn !== undefined).length, listed: new Set(rows.map((row) => row.docSlug)) };
-  }, [triage]);
+    const keys = new Set(rows.map(rowKey));
+    const away = new Set(settledRows.map(rowKey).filter((key) => !keys.has(key)));
+    return { checked: rows.filter((row) => row.checkedOn !== undefined).length, listed: new Set(rows.map((row) => row.docSlug)), settledAway: away.size };
+  }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: hidden.size + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, ungrouped: readingCauses && causeMap.size === 0, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, ungrouped: readingCauses && causeMap.size === 0, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
 }

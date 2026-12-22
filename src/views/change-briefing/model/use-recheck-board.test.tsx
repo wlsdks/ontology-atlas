@@ -1,8 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildRecheck } from './recheck';
+import { buildRecheck, type Recheck } from './recheck';
 import { useRecheckBoard } from './use-recheck-board';
 
 const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn() }));
@@ -18,9 +17,6 @@ vi.mock('@/entities/vault-session', async () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
-vi.mock('@/shared/lib/navigation/route-arrival-memory', () => ({
-  useArrivalMemory: <T,>(_key: string | null, fallback: T) => useState(fallback),
-}));
 vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   gitRecheckCauses: git.causes,
   gitRecheckCommit: git.commit,
@@ -30,7 +26,7 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
 
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string) => `${text} marked` }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string, commit: string) => `${text} marked ${commit}` }));
 
 const ledger = { markSelfWrite: (slug: string) => void own.marked.add(slug), unmarkSelfWrite: (slug: string) => void own.marked.delete(slug) };
 beforeEach(() => {
@@ -177,5 +173,55 @@ describe('useRecheckBoard', () => {
     await waitFor(() => expect(result.current.presses.g?.names).toEqual(['a']));
     expect(result.current.notices.g).toEqual({ kind: 'edited', keys: [], unread: ['b'] });
     disk.read.mockImplementation(async () => '# note');
+  });
+});
+
+/** Parts by name, each with the commit its row names. */
+const partsAt = (commits: Record<string, string>, reviewRows: { slug: string; title: string; reason: 'raised' }[] = []): Recheck => buildRecheck({
+  locale: 'en',
+  nodes: Object.keys(commits).map((name) => ({ id: `capability:${name}`, title: name, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/${name}`] })) as never,
+  reviewRows,
+  stalePaths: new Map(Object.entries(commits).map(([name, commit]) => [`capability:${name}`, { path: `src/${name}.rs`, gone: false, commit, changedAt: '2026-12-16T05:02:00Z' }])),
+});
+
+describe('what a mark covers', () => {
+  const [ONE, TWO, LISTED, LATER, MARK] = ['1', '2', '3', '4', '5'].map((digit) => digit.repeat(40));
+  const place = { groupKey: ONE, tier: 'first', title: '', meta: '' } as const;
+  let head = LISTED;
+  let subjects: { subject: string; breaking: boolean; reverts: boolean }[] = [];
+  const committed = (paths: string[], extra = {}) => ({ outcome: 'committed', commit: MARK, changedMeanwhile: [], written: paths, restored: [], left: [], copy: null, rewritten: [], detail: null, hold: null, ...extra });
+  const pathsOf = (input: { documents: { path: string }[] }) => input.documents.map((document) => document.path);
+  beforeEach(() => {
+    head = LISTED;
+    subjects = [{ subject: 'feat: a', breaking: false, reverts: false }];
+    git.commit.mockReset();
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input)));
+    git.causes.mockImplementation(async (_root: string, commits: readonly string[]) => commits.map((commit) => ({ commit, subject: 'refactor: tidy', committedAt: '2026-12-16T05:02:00Z' })));
+    git.state.mockReset();
+    git.state.mockImplementation(async (_root: string, listed?: readonly { document: string; source: string | null }[]) => ({
+      repository: true, head, hold: null,
+      ...(listed ? { standing: { changes: subjects, parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: true, changes: subjects.map((_, at) => at) })) } } : {}),
+    }));
+  });
+  const board = (list: Recheck) => renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list } });
+  const steadied = async (result: { current: ReturnType<typeof useRecheckBoard> }) => {
+    await waitFor(() => expect(result.current.readingCauses).toBe(false));
+    await waitFor(() => expect(result.current.steady).toBe(true));
+  };
+  const staleRows = (list: Recheck) => list.groups.find((group) => group.reason === 'stale')!.rows;
+  const press = (result: { current: ReturnType<typeof useRecheckBoard> }, scope: string, rows: readonly ReturnType<typeof staleRows>[number][]) => act(() => result.current.settle(scope, rows, place));
+
+  it('lists a settled part again for a new change, and for a decision raised on it', async () => {
+    const list = partsAt({ a: ONE });
+    const { result, rerender } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(result.current.triage.total).toBe(0));
+    expect(result.current.settled).toBe(1);
+    rerender({ list: partsAt({ a: TWO }) });
+    expect(result.current.triage.total, 'a new change').toBe(1);
+    expect(result.current.settled).toBe(0);
+    rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'raised' }]) });
+    expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
   });
 });
