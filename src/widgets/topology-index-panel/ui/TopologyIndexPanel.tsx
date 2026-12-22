@@ -7,7 +7,7 @@ import {
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ChevronLeft, Plus, Search, X } from "lucide-react";
+import { ChevronLeft, FileText, Plus, Search, X } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 import { Link } from '@/shared/ui/routing/link';
@@ -36,8 +36,7 @@ import { IndexSearchSlot } from "./IndexSearchSlot";
 import type { IndexAddConcept } from "./TopologyIndexAddRow";
 import { type IndexAddLabels, TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
 import { fieldClass } from '@/shared/ui/control-class';
-import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { docsVaultAddress } from "@/entities/docs-vault";
 
 const NO_ROOTS: OntologyTreeNode[] = [];
 
@@ -90,7 +89,12 @@ interface TopologyIndexPanelLabels {
   windowChipsAria?: string;
   agentBadge: string;
   brokenDocsLabel: string;
+  /** Marks a concept others name and no document describes. */
+  nameOnly?: string;
   brokenDocsAction: string;
+  brokenDocsHide: string;
+  /** Set when the folder has more of them than are named here. */
+  brokenDocsMore?: string;
   tidyHeading: string;
   /** Says the map inside the picked project was opened, so the substitution is never silent. */
   openedInsideLabel: string;
@@ -124,7 +128,8 @@ export interface TopologyIndexPanelProps {
     ids: ReadonlySet<string>;
     agentAttributedNodeId: string | null;
   } | null;
-  brokenDocCount?: number;
+  /** Every document with an error counted, and the first of them named. */
+  brokenDocs?: { count: number; documents: readonly { slug: string; title?: string }[] };
   /**
    * The node id of a project with no code folder bound, for the first-run door only; the project's
    * own panel carries the remedy.
@@ -184,7 +189,7 @@ export function TopologyIndexPanel({
   labels,
   className,
   recentChanges = null,
-  brokenDocCount,
+  brokenDocs,
   unboundProjectNodeId = null,
   noProjectsYet = false,
   sourceName = null,
@@ -329,24 +334,8 @@ export function TopologyIndexPanel({
     if (id && id !== activeRowId) setActiveRowId(id);
   };
 
-  const tidyRows: Array<{
-    key: string;
-    testId: string;
-    label: string;
-    action: string;
-    address?: AppAddress;
-    onClick?: () => void;
-  }> = [];
-  if (vaultLoaded && brokenDocCount && brokenDocCount > 0) {
-    tidyRows.push({
-      key: "broken",
-      testId: "topology-index-broken-docs",
-      label: labels.brokenDocsLabel,
-      action: labels.brokenDocsAction,
-      address: DESTINATION_ADDRESS.docs,
-    });
-  }
   const tidyHeadingId = useId();
+  const [brokenOpen, setBrokenOpen] = useState(false);
   const tabsId = useId();
   const activeTab = lensActive ? "recent" : "all";
   const projectRoots = roots.filter((root) => root.node.kind === "project").length;
@@ -608,31 +597,36 @@ export function TopologyIndexPanel({
 
       </div>
 
-      {tidyRows.length > 0 ? (
+      {vaultLoaded && brokenDocs && brokenDocs.count > 0 ? (
         <section data-testid="topology-index-tidy" aria-labelledby={tidyHeadingId} className="mt-3 shrink-0 border-t border-[color:var(--map-panel-zone-divider)] pt-2">
-          <p
-            id={tidyHeadingId}
-            className="sr-only"
-          >
+          <p id={tidyHeadingId} className="sr-only">
             {labels.tidyHeading}
           </p>
-          <ul className="flex flex-col gap-1">
-            {tidyRows.map((row) => (
-              <li key={row.key}>
-                {row.address ? (
-                  <Link {...row.address} data-testid={row.testId} className={TIDY_ROW_CLASS}>
-                    <span className="min-w-0 flex-1 truncate text-[color:var(--map-panel-text-secondary)]">{row.label}</span>
-                    <span className="shrink-0 text-[color:var(--color-indigo-text-strong)]">{row.action}</span>
+          <button
+            type="button"
+            aria-expanded={brokenOpen}
+            onClick={() => setBrokenOpen((open) => !open)}
+            data-testid="topology-index-broken-docs"
+            className={TIDY_ROW_CLASS}
+          >
+            <span className="min-w-0 flex-1 truncate text-[color:var(--map-panel-text-secondary)]">{labels.brokenDocsLabel}</span>
+            <span className="shrink-0 text-[color:var(--color-indigo-text-strong)]">{brokenOpen ? labels.brokenDocsHide : labels.brokenDocsAction}</span>
+          </button>
+          {brokenOpen ? (
+            <ul data-testid="topology-index-broken-docs-list" className="flex max-h-40 flex-col overflow-y-auto overscroll-contain">
+              {brokenDocs.documents.map(({ slug, title }) => (
+                <li key={slug}>
+                  <Link {...docsVaultAddress({ slug })} title={slug} data-testid="topology-index-broken-doc" className={TIDY_ROW_CLASS}>
+                    <FileText size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--map-panel-text-tertiary)]" />
+                    <span className="min-w-0 truncate text-[color:var(--map-panel-text-secondary)]">{title ?? `${slug.split("/").pop()}.md`}</span>
                   </Link>
-                ) : (
-                  <button type="button" onClick={row.onClick} data-testid={row.testId} className={TIDY_ROW_CLASS}>
-                    <span className="min-w-0 flex-1 truncate text-[color:var(--map-panel-text-secondary)]">{row.label}</span>
-                    <span className="shrink-0 text-[color:var(--color-indigo-text-strong)]">{row.action}</span>
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+              {labels.brokenDocsMore ? (
+                <li className="px-2 py-1 text-label text-[color:var(--map-panel-text-tertiary)]">{labels.brokenDocsMore}</li>
+              ) : null}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 

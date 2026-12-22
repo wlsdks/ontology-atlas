@@ -216,7 +216,7 @@ Heights come from one ladder, and a height outside it is a deviation: 24 (no tok
 
 - The `link` floor is 24 (`min-h-6`), the WCAG 2.5.8 floor every control keeps. Coarse pointers reach 44 through `--control-h-*` promotion or hit expansion (`.touch-hit-expand`, a coarse-only pseudo-element for icon and hand-drawn controls, only with at least 12px clearance, or a later `::after` steals the earlier tap).
 - Links inside markdown flow are not controls: they wear `.prose-link` (underline geometry only).
-- `CONTROL_DISABLED_CLASS` (`control-class.ts`) is the one disabled treatment: opacity 55, `not-allowed`, no shadow, no hover; dimming alone leaves a control that looks disabled and still reacts. Elements that cannot take `disabled:` use `opacity-55` directly (`disabled-affordance`).
+- `CONTROL_DISABLED_CLASS` (`control-class.ts`) is the one disabled treatment: opacity 55, `not-allowed`, no shadow; `hover:` itself skips a disabled control (`@custom-variant hover`, `app/globals.css`), so never write `disabled:hover:*`; dimming alone leaves a control that looks disabled and still reacts. Elements that cannot take `disabled:` use `opacity-55` directly (`disabled-affordance`).
 
 ### Fields
 

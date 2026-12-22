@@ -115,14 +115,23 @@ export function buildEvidenceDocumentRows(
   return rows;
 }
 
-/**
- * The last segment of a path-like string (a slug or vault path); with no `/` the source is
- * returned unchanged. Same last-slash split as `buildEvidenceDocumentRows`. The full source folds
- * into `title=`.
- */
-export function slugDisplaySegment(slug: string): string {
-  const lastSlash = slug.lastIndexOf("/");
-  return lastSlash === -1 ? slug : slug.slice(lastSlash + 1);
+/** The closest holder first: a component's capability says more than the domain around it. */
+const HOLDER_KINDS = ["capability", "domain", "project"] as const;
+
+export interface ConceptHolder {
+  id: string;
+  title: string;
+  kind: (typeof HOLDER_KINDS)[number];
+}
+
+/** The concept this one sits inside, or null at the top. */
+export function holderOf(groups: Pick<ConnectionGroupsView, "belongsTo">): ConceptHolder | null {
+  const rows = groups.belongsTo.allRows ?? groups.belongsTo.rows;
+  for (const kind of HOLDER_KINDS) {
+    const row = rows.find((candidate) => candidate.kind === kind);
+    if (row) return { id: row.id, title: row.title, kind };
+  }
+  return null;
 }
 
 export interface NodeHandoffInput {

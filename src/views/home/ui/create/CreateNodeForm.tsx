@@ -6,6 +6,7 @@ import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
@@ -27,6 +28,14 @@ export interface CreateNodeInput {
   domain?: string;
   localeLabels?: Record<string, string>;
   description?: string;
+}
+
+/** A document a new concept can go in; `domain` is the domain a capability belongs to. */
+export interface CreatePlace {
+  value: string;
+  label: string;
+  kind: "domain" | "capability";
+  domain?: string;
 }
 
 const KINDS: readonly CreateNodeKind[] = ["project", "domain", "capability", "element"];
@@ -78,7 +87,7 @@ function useSimilarConcept(title: string, kind: CreateNodeKind): KnowledgeGraphN
 export function CreateNodeForm({
   defaultKind,
   defaultParent,
-  parentOptions,
+  places,
   primaryLocale,
   secondaryLocale,
   onCreate,
@@ -88,7 +97,7 @@ export function CreateNodeForm({
 }: {
   defaultKind: CreateNodeKind;
   defaultParent: string;
-  parentOptions: readonly { value: string; label: string }[];
+  places: readonly CreatePlace[];
   primaryLocale: string;
   secondaryLocale: string;
   onCreate: (input: CreateNodeInput, options: { keepOpen: boolean }) => Promise<boolean>;
@@ -103,24 +112,35 @@ export function CreateNodeForm({
   const formRef = useRef<HTMLElement | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<CreateNodeKind>(defaultKind);
-  const [parent, setParent] = useState(defaultParent);
+  const [chosenParent, setParent] = useState(defaultParent);
   const [parentQuery, setParentQuery] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [secondaryName, setSecondaryName] = useState("");
   const [creating, setCreating] = useState(false);
+  // What had the keyboard before the name field took it. A menu's row is gone by then, and the map takes focus.
+  const [opener] = useState(() => document.activeElement);
+  const close = () => {
+    if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    onClose();
+  };
 
   const primaryEmpty = title.trim().length === 0;
   const secondaryOnly = primaryEmpty && secondaryName.trim().length > 0;
   const canCreate = !primaryEmpty && !creating;
   const hasParent = KINDS_WITH_PARENT.has(kind);
-  const parentLabel = parentOptions.find((option) => option.value === parent)?.label ?? "";
+  // Only an element goes in a capability; another kind goes in that capability's domain.
+  const parentOptions = useMemo(
+    () => (kind === "element" ? places : places.filter((place) => place.kind === "domain")),
+    [kind, places],
+  );
+  const chosenPlace = places.find((place) => place.value === chosenParent);
+  const parent = chosenPlace && !parentOptions.includes(chosenPlace) ? (chosenPlace.domain ?? "") : chosenParent;
+  const parentLabel = parentOptions.find((option) => option.value === parent)?.label ?? parent;
   const similar = useSimilarConcept(title, kind);
   const parentMatches = useMemo(() => {
     if (parentQuery === null) return [];
     const needle = parentQuery.trim().toLowerCase();
-    return parentOptions
-      .filter((option) => !needle || option.label.toLowerCase().includes(needle))
-      .slice(0, PARENT_MATCHES_SHOWN);
+    return parentOptions.filter((option) => !needle || option.label.toLowerCase().includes(needle));
   }, [parentOptions, parentQuery]);
 
   const submit = async (keepOpen: boolean) => {
@@ -151,6 +171,9 @@ export function CreateNodeForm({
     }
   };
 
+  const openParentList = () => {
+    setParentQuery((current) => current ?? "");
+  };
   const chooseParent = (value: string) => {
     setParent(value);
     setParentQuery(null);
@@ -160,7 +183,7 @@ export function CreateNodeForm({
     open: true,
     onEscape: () => {
       if (parentQuery !== null) setParentQuery(null);
-      else onClose();
+      else close();
     },
     within: [formRef],
   });
@@ -170,7 +193,8 @@ export function CreateNodeForm({
     const target = event.target as HTMLElement;
     if (target.tagName !== "INPUT") return;
     event.preventDefault();
-    if (parentQuery !== null && target.dataset.testid === "create-node-parent") {
+    // The list also stands open with nothing typed, where Enter still creates.
+    if (parentQuery?.trim() && target.dataset.testid === "create-node-parent") {
       chooseParent(parentMatches[0]?.value ?? parent);
       return;
     }
@@ -185,18 +209,18 @@ export function CreateNodeForm({
       data-surface-role="beside-map-composer"
       data-create-kind={kind}
       onKeyDown={handleKeyDown}
-      className="flex max-h-[var(--map-panel-max-height)] w-full flex-col overflow-y-auto rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--map-panel-shadow)]"
+      className="flex max-h-[var(--map-panel-max-height)] w-full flex-col overflow-hidden rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--map-panel-shadow)]"
     >
-      <header className="flex items-center gap-2 px-[var(--map-panel-pad)] pb-2 pt-3">
+      <header className="flex shrink-0 items-center gap-2 px-[var(--map-panel-pad)] pb-2 pt-3">
         <h2
           id={headingId}
           className="min-w-0 flex-1 text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--map-panel-text-primary)]"
         >
           {t("heading")}
         </h2>
-        <CloseButton label={t("cancel")} onClick={onClose} data-testid="create-node-cancel" />
+        <CloseButton label={t("cancel")} onClick={close} data-testid="create-node-cancel" />
       </header>
-      <div className="flex flex-col gap-3 px-[var(--map-panel-pad)] pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-[var(--map-panel-pad)] pb-4">
         <div className="flex flex-col gap-1.5">
           <Input
             ref={titleRef}
@@ -232,6 +256,7 @@ export function CreateNodeForm({
             value={kind}
             onChange={setKind}
             testId="create-node-kind"
+            className="grid grid-cols-2 [&>button]:justify-start"
             options={KINDS.map((value) => ({
               value,
               testId: `create-node-kind-${value}`,
@@ -243,11 +268,11 @@ export function CreateNodeForm({
               ),
             }))}
           />
-          <p data-testid="create-node-kind-meaning" className="text-label leading-prose text-[color:var(--map-panel-text-tertiary)]">
+          <p data-testid="create-node-kind-meaning" className="min-h-[2lh] text-label leading-prose text-[color:var(--map-panel-text-tertiary)]">
             {t(KIND_MEANING_KEY[kind])}
           </p>
         </div>
-        {hasParent ? (
+        {hasParent && parentOptions.length > 0 ? (
           <div
             className="flex flex-col gap-1"
             onBlur={(event) => {
@@ -258,13 +283,15 @@ export function CreateNodeForm({
               label={t("parentLabel")}
               className="w-full"
               value={parentQuery ?? parentLabel}
-              placeholder={t("domainNone")}
+              placeholder={parentLabel || t(kind === "element" ? "placeChoose" : "domainChoose", { count: parentOptions.length })}
               autoComplete="off"
               role="combobox"
               aria-expanded={parentQuery !== null}
               aria-autocomplete="list"
               disabled={creating}
-              onFocus={(event) => event.currentTarget.select()}
+              onFocus={openParentList}
+              // A choice leaves the field focused, so the next press opens the list again.
+              onClick={openParentList}
               onChange={(event) => setParentQuery(event.target.value)}
               data-testid="create-node-parent"
             />
@@ -276,7 +303,7 @@ export function CreateNodeForm({
                     <span className="text-[color:var(--map-panel-text-tertiary)]">{t("domainNone")}</span>
                   </RowButton>
                 </li>
-                {parentMatches.map((option) => (
+                {parentMatches.slice(0, PARENT_MATCHES_SHOWN).map((option) => (
                   <li key={option.value} role="presentation">
                     <RowButton
                       role="option"
@@ -285,13 +312,18 @@ export function CreateNodeForm({
                       onClick={() => chooseParent(option.value)}
                       data-testid="create-node-parent-option"
                     >
-                      <OntologyMapKindGlyph kind="domain" size={11} />
+                      <OntologyMapKindGlyph kind={option.kind} size={11} />
                       <span className="min-w-0 truncate">{option.label}</span>
                     </RowButton>
                   </li>
                 ))}
                 {parentMatches.length === 0 ? (
-                  <li className="px-2 py-1 text-label text-[color:var(--map-panel-text-quaternary)]">{t("parentNoMatch")}</li>
+                  <li className="px-2 py-1 text-label text-[color:var(--map-panel-text-quaternary)]">{t(kind === "element" ? "placeNoMatch" : "parentNoMatch")}</li>
+                ) : null}
+                {parentMatches.length > PARENT_MATCHES_SHOWN ? (
+                  <li data-testid="create-node-parent-more" className="px-2 py-1 text-label text-[color:var(--map-panel-text-tertiary)]">
+                    {t("placeMore", { count: parentMatches.length - PARENT_MATCHES_SHOWN })}
+                  </li>
                 ) : null}
               </ul>
             ) : null}
@@ -316,8 +348,8 @@ export function CreateNodeForm({
           data-testid="create-node-title-secondary"
         />
       </div>
-      <footer className="sticky bottom-0 flex items-center gap-3 border-t border-[color:var(--map-panel-divider)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-3">
-        <p className="min-w-0 flex-1 text-label leading-label text-[color:var(--map-panel-text-quaternary)]">{t("keysHint")}</p>
+      <footer className="flex shrink-0 items-center gap-3 border-t border-[color:var(--map-panel-divider)] px-[var(--map-panel-pad)] py-3">
+        <p className="min-w-0 flex-1 text-label leading-label text-[color:var(--map-panel-text-quaternary)]">{t("keysHint", { key: commandKey() })}</p>
         <Button variant="primary" disabled={!canCreate} onClick={() => void submit(false)} data-testid="create-node-submit">
           {t("create")}
         </Button>

@@ -54,7 +54,7 @@
     "handoffCopyFailed": "Could not copy. Try again.",
     "openFullDetail": "Details",
     "actionsGroupLabel": "Concept actions",
-    "actionDocument": "Document",
+    "actionDocument": "Open document",
     "actionMentionDocument": "Mentioned in",
     "actionCreateLinked": "Create linked concept",
     "actionEditRelations": "Edit relations",
@@ -64,7 +64,7 @@
     "actionCopyHandoff": "Copy prompt",
     "actionAskAgent": "Ask agent",
     "actionAskAgentShort": "Ask",
-    "actionPath": "Path",
+    "actionPath": "Find a path",
     "actionMentionDocumentTip": "This concept has no document of its own yet. Opens another document that writes about it",
     "actionAskAgentTip": "Ask the agent beside the map about this concept",
     "updated_today": "changed today",
@@ -142,6 +142,8 @@
     "heading": "Add concept",
     "kind": "Kind",
     "domainNone": "No domain",
+    "domainChoose": "Choose a domain ({count})",
+    "placeChoose": "Choose a capability or domain ({count})",
     "create": "Create",
     "cancel": "Cancel",
     "kindProject": "Project",
@@ -162,13 +164,15 @@
     "kindMeaningElement": "A part of the code with its own job that makes a capability work, such as a token signer.",
     "parentLabel": "Goes in",
     "parentNoMatch": "No domain has that name.",
+    "placeNoMatch": "No capability or domain has that name.",
     "descriptionLabel": "What it is, in one sentence (optional)",
     "similarExists": "“{name}” already exists as this kind.",
     "openSimilar": "Open it",
     "createAnyway": "Create anyway",
-    "keysHint": "Enter creates it. ⌘/Ctrl+Enter creates it and keeps this open for the next one.",
+    "keysHint": "{key}Enter creates it and stays open",
     "toastCreated": "Created “{name}”",
-    "toastUnlinked": "Created “{name}”, but could not connect it to the project. Add it to the project document's domains."
+    "toastUnlinked": "Created “{name}”, but could not put it in “{place}”. Add it there with Edit relations.",
+    "placeMore": "{count} more, type to find"
   },
   "explanationEdit": {
     "saved": "Explanation saved",
@@ -242,7 +246,7 @@
     "bodyAgentBuilding": "Concepts appear on this map as the agent reads the code and writes them. Follow along in the conversation on the right.",
     "bodyNoDeps": "Create one relation on the map and its line appears here.",
     "crossViewHint": "What you create also shows in the Ontology documents.",
-    "ctaCreateNode": "Add a concept",
+    "ctaCreateNode": "Start by hand",
     "ctaBuildFromCode": "Read the code and build the map",
     "ctaTree": "Browse concepts",
     "ctaOpenVaultPicker": "Open ontology folder",
@@ -283,7 +287,7 @@
     "recentEmptyHint": "Nothing changed in the last {days, plural, one {# day} other {# days}}",
     "agentBadge": "Agent just now",
     "brokenDocsLabel": "{count, plural, one {# doc} other {# docs}} with problems",
-    "brokenDocsAction": "Open Ontology documents",
+    "brokenDocsAction": "Show",
     "tidyHeading": "Needs attention",
     "plainHint": "Components are hidden: click a concept on the map to show its components",
     "openedInsideLabel": "Opened the ontology folder found inside the folder you picked.",
@@ -294,9 +298,15 @@
     "addCapability": "Add a capability",
     "addCapabilityField": "New capability name",
     "addElement": "Add a component",
-    "addElementField": "New component name"
+    "addElementField": "New component name",
+    "brokenDocsHide": "Hide",
+    "brokenDocsMore": "Showing {shown} of {count}",
+    "nameOnly": "No document"
   },
   "deeplinkNotFound": "Concept not found: {query}",
+  "documentGone": "The document of “{name}” was deleted or moved outside this screen.",
+  "documentGoneWhileTyping": "The document of “{name}” was deleted or moved outside this screen. What you were typing is still here.",
+  "documentGoneSave": "The document is no longer in the folder, so this cannot be saved. Copy your text before you close this.",
   "businessFlowRequest": "Use only Atlas MCP read tools to explain this ontology's business flow. Never call shell, file, source, web, or other tools.\n\nReturn exactly six ### headings with one paragraph each:\n1) Why this product exists.\n2) Which domains own which responsibilities.\n3) How the main capabilities form a business flow.\n4) How those capabilities appear in elements or paths.\n5) Which declared dependencies explain impact, and what remains unknown.\n6) Which partial, visible-gap, stale, or unverified limits must be retained.\n\nRules:\n- Inspect the project map first and choose one representative meaning-to-implementation chain; do not enumerate every concept.\n- Read at most 12 concepts with get_concepts(body: full).\n- Every paragraph names an exact full concept slug whose complete body was read this turn.\n- Write a from --type--> to relation only when it exists in the current ontology.\n- Keep partial, visible-gap, and unknown qualifiers throughout.\n- A capability's excludes bound that capability only; do not widen them to project scope.\n- If the ontology cannot answer, say why instead of filling the gap from other knowledge.",
   "edgePanel": {
     "kicker": "Relation",
@@ -432,7 +442,8 @@
       "body": "You can read them now. None is on the map yet: the map draws only documents that state a kind, such as project or capability.",
       "cta": "Open documents"
     },
-    "checking": "Checking which agents are on this computer…"
+    "checking": "Checking which agents are on this computer…",
+    "byHand": "Start by hand"
   },
   "manualWrite": {
     "undo": "Undo",

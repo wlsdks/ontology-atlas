@@ -31,11 +31,14 @@ interface ManualWriteRequest {
 export function useManualWriteUndo({
   vault,
   folder,
+  expectRemoval,
   toast,
   t,
 }: {
   vault: Vault;
   folder: string | null;
+  /** Says a document is about to leave because the person took its making back. */
+  expectRemoval: (slug: string) => () => void;
   toast: ReturnType<typeof useToast>;
   t: Translate;
 }) {
@@ -91,8 +94,13 @@ export function useManualWriteUndo({
       const writer = vaultRef.current;
       try {
         for (const { slug, step } of steps) {
-          if (step.action === "delete") await writer.deleteDoc(slug, { expectedText: step.written });
-          else if (step.action === "create") await writer.createDoc(slug, step.content);
+          if (step.action === "delete") {
+            const removalFailed = expectRemoval(slug);
+            await writer.deleteDoc(slug, { expectedText: step.written }).catch((error: unknown) => {
+              removalFailed();
+              throw error;
+            });
+          } else if (step.action === "create") await writer.createDoc(slug, step.content);
           else await writer.saveDoc(slug, step.content, { expectedText: step.written });
           write.files = write.files.filter((file) => file.slug !== slug);
         }
@@ -104,7 +112,7 @@ export function useManualWriteUndo({
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
       }
     },
-    [readText, t, toast, withdrawUndoToast],
+    [expectRemoval, readText, t, toast, withdrawUndoToast],
   );
 
   const runManualWrite = useCallback(

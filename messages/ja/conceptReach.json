@@ -6,5 +6,11 @@
   "domains": "ドメイン{count, number}",
   "describes": "説明している概念",
   "showMore": "あと{count, number}件を表示",
-  "showFewer": "折りたたむ"
+  "showFewer": "折りたたむ",
+  "inside": {
+    "domain": "ドメイン「{name}」の中",
+    "capability": "ケイパビリティ「{name}」の中",
+    "project": "プロジェクト「{name}」の中"
+  },
+  "noOthers": "ほかの概念とのつながりはまだありません"
 }

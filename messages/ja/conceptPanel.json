@@ -10,7 +10,7 @@
     "cancel": "キャンセル",
     "delete": "削除",
     "deleteTitle": "「{title}」を削除しますか？",
-    "deleteReferrers": "{count, plural, other {まだ#件の文書がここを指しています。その行は残り、関係として書かれた行なら、マップに文書のない名前として表示され続けます。}}",
+    "deleteReferrers": "{count}件の文書がこの概念を参照しています。その間「{title}」は名前だけがマップに残ります。",
     "deleteNoReferrers": "ここを指す文書はほかにありません。",
     "deleteMore": "ほか{count}件",
     "deleteConfirm": "削除",

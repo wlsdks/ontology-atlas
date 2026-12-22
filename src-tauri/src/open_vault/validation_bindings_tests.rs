@@ -6,7 +6,7 @@ use std::path::Path;
 
 use folder_answers::validation::{
     CodeEntry, CodeRange, DocumentCollection, DocumentDraft, DocumentIssue, DocumentLists,
-    DocumentProblems, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference,
+    DocumentProblems, DocumentWithError, IssueSeverity, ListCounts, MeaningGaps, MisfiledReference,
     NOTES_PER_QUESTION_MAX, NotMappedNote, NoteDetails, NoteHeading, PositionSet, ProblemCounts,
     ReviewQueueReason, ReviewQueueRow, ReviewStanding, ValidationAnswer, ValidationQuestion,
 };
@@ -84,6 +84,7 @@ fn generated_bindings() -> String {
         declaration::<ValidationQuestion>(&config),
         declaration::<ValidationAnswer>(&config),
         declaration::<ProblemCounts>(&config),
+        declaration::<DocumentWithError>(&config),
         declaration::<DocumentDraft>(&config),
         declaration::<DocumentProblems>(&config),
         declaration::<DocumentIssue>(&config),

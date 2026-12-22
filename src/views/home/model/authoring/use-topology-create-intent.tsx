@@ -15,7 +15,7 @@ interface Options {
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "setCreateNodeOpen" | "createSelection">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "setCreateNodeOpen" | "createSelection" | "firstKindToMake">;
 }
 
 export interface CreateNodeDefaults {
@@ -28,7 +28,7 @@ export function useTopologyCreateIntent({
   createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
   setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
 }: Options) {
-  const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection } = topologyAuthoring;
+  const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection, firstKindToMake } = topologyAuthoring;
   const { setFullDetailSlug } = topologyCanvasFocus;
 
   const createNodePending = createNodeIntent && !canCreateNode;
@@ -49,7 +49,7 @@ export function useTopologyCreateIntent({
   });
   /* Opens the form: this page's own state, so the address's ask can open it while rendering. */
   const openCreateForm = (overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
-    const defaults = { ...createDefaultsFromSelection(createSelection), ...overrides };
+    const defaults = { ...createDefaultsFromSelection(createSelection, firstKindToMake), ...overrides };
     setCreateNodeDefaults((current) => ({ ...defaults, opening: current.opening + 1 }));
     setOntologySearchOpen(false);
     setShortcutsOpen(false);
@@ -71,6 +71,7 @@ export function useTopologyCreateIntent({
     (kind: CreateNodeKind) => openCreateNode({ kind, parent: "" }),
     [openCreateNode],
   );
+  const openSearch = useCallback(() => setOntologySearchOpen(true), [setOntologySearchOpen]);
   /*
    * The address asks for the form (`createNodeIntent`): it opens in the render that first reads the
    * ask with a folder able to take it, React's "adjusting state when a prop changes". Each ask opens
@@ -84,6 +85,6 @@ export function useTopologyCreateIntent({
   }
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,
-    topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode,
+    topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, openSearch,
   };
 }

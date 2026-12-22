@@ -12,14 +12,17 @@
     "directLinks": "Direct relations {count, number}",
     "domainCount": "{count, plural, one {# domain} other {# domains}}",
     "domainLinks": "{count, plural, one {# relation} other {# relations}} with this domain",
-    "caption": "Incoming and outgoing relations are not all dependencies."
+    "caption": "Incoming and outgoing relations are not all dependencies.",
+    "showAll": "Show all ({count, number})",
+    "showFewer": "Show fewer"
   },
   "reach": {
-    "summary": "{count, plural, one {# concept} other {# concepts}} within {depth, plural, one {# step} other {# steps}} · {total} in all",
+    "summary": "{count, plural, one {# concept} other {# concepts}} within {depth, plural, one {# step} other {# steps}} along outgoing relations · {total} in all",
     "stepsAria": "Steps away from this concept",
     "selfDomainLabel": "this domain",
     "noDomainLabel": "no domain",
-    "domainsHidden": "{count, plural, one {# more domain is} other {# more domains are}} not shown in these bars"
+    "domainsHidden": "{count, plural, one {# more domain is} other {# more domains are}} not shown in these bars",
+    "direct": "Outgoing relations {out, number} · Incoming relations {in, number}"
   },
   "handoff": {
     "label": "Prompt for your agent",
@@ -42,6 +45,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "placeholder": "Describe this concept…",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "keysHint": "{key}Enter saves"
   }
 }

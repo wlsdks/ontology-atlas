@@ -140,7 +140,8 @@ external-change notices.
 The start card's steps follow what the person has. With an agent in the app the first step asks it
 for the map, one press away. Without one, a folder of notes is named first with a way to read them,
 then connecting an agent comes before the analysis it would run. Creating a starter or the first
-project by hand is last. The agent connection step opens the MCP tab of the Agents destination,
+project by hand is last, and every step before it also holds **Start by hand**, which opens the create
+card on Project and leaves the step as it was. The agent connection step opens the MCP tab of the Agents destination,
 where each agent's own connection is given, instead of maintaining a separate runtime support list.
 
 An empty Map keeps the Concepts panel out of the way until concepts exist. The

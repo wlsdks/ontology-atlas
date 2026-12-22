@@ -8,10 +8,10 @@
     "pickerTitle": "폴더 열기"
   },
   "vaultDiffToaster": {
-    "added": "추가: {name}",
-    "addedKind": "{kind} 추가: {name}",
-    "edited": "편집: {name}",
-    "editedKind": "{kind} 편집: {name}",
+    "added": "밖에서 추가됨: {name}",
+    "addedKind": "밖에서 추가된 {kind}: {name}",
+    "edited": "밖에서 바뀜: {name}",
+    "editedKind": "밖에서 바뀐 {kind}: {name}",
     "digestAdded": "{breakdown} 추가",
     "digestModified": "{breakdown} 편집",
     "digestRemoved": "{count}개 삭제",
@@ -19,7 +19,9 @@
     "digestKindOther": "그 외 {count}",
     "digestKindPlain": "{count}개",
     "digestKindJoin": " · ",
-    "digestJoin": ", "
+    "digestJoin": ", ",
+    "outside": "밖에서 바뀜: {changes}",
+    "open": "문서 열기"
   },
   "starterCta": {
     "errorFallback": "시작 파일을 만들지 못했어요. 다시 시도해 주세요.",

@@ -23,12 +23,14 @@ permission card (below).
   `?workbench=create`.
 - Fields, in order: the name in the screen language (focused); the kind as four
   chips with one sentence that changes per kind; where it goes, only for a
-  capability or element, prefilled from the selection (a selected domain puts
-  it inside that domain; a selected capability or element puts it under its
-  domain) and changeable by searching domains; an optional one-sentence
+  capability or element, prefilled from the selection and changeable by
+  searching; the field opens its list on focus; an optional one-sentence
   description, written as the body's first paragraph; the other language's
   name last. A same-kind concept with a near-identical name is named, with
   **Open it**.
+- The card starts on Project in a folder without one, on Domain when the person
+  came for a domain, on Capability from a selected domain, and on Component from
+  a selected capability, which then lists the new component as its own.
 - `Enter` writes the file, closes the card, selects the new concept and eases
   the camera to it. `⌘/Ctrl+Enter` writes it and keeps the card open with the
   same kind and place, the name cleared. `Esc` closes it.
@@ -43,16 +45,25 @@ permission card (below).
 ### Relations (`?workbench=edit`)
 
 - **Edit relations** swaps the concept panel, at the same anchor, into
-  `MeaningEditorPanel`. It lists the relations the concept's document declares
-  (`Depends on Orders`) and those other documents declare toward it
-  (`Billing contains this`), each with **Edit** and **Remove**. An incoming
-  relation is edited in, and removed from, the document that declares it.
-- **Add a relation** offers only the relations the kind allows (contains for a
+  `MeaningEditorPanel`. Its fixed header names the concept, what it is inside
+  and how many relations it has. Below, one line per relation says it as a
+  sentence, first those the concept's document declares (`Depends on Orders`),
+  then those other documents declare toward it (`Billing depends on this`).
+  Command K opens the search from here too.
+- Pressing a line opens that one relation: its type, the other concept, the
+  reason, **Remove**, **Cancel** and **Save relation**. Remove acts at once and
+  its toast offers **Undo**. A relation another document declares is edited in,
+  and removed from, that document, and the header says which.
+- **Add a relation** opens the same form empty; a concept without relations
+  starts on it. It offers only the relations the kind allows (contains for a
   project, domain or capability; is a kind of for a domain, capability or
-  element), a target search that matches the title or any `display_<locale>`
-  and shows each match's kind and domain, and the reason. A dependency
-  requires its reason, asked as what breaks here when that one changes. The
-  reason field grows to eight rows, then scrolls (`maxRows={8}`).
+  element). The list of concepts stays open until one is chosen; it matches the
+  title or any `display_<locale>` and shows each match's kind and domain. A
+  dependency requires its reason, asked as what breaks here when that one
+  changes. The reason field grows to eight rows, then scrolls (`maxRows={8}`).
+- `Esc` leaves the form for the list, then the list for the concept panel. A
+  reason not yet saved stays with its line, marked **Not saved**, while the
+  editor is open; leaving the editor with one asks first.
 - The map draws a dashed directional preview between the live endpoints while
   the draft has a target. It never enters the force graph. `Enter` writes.
 - A map edge whose line lives in the other end's document opens that
@@ -75,7 +86,8 @@ permission card (below).
   the title heading; slug and uid stay. The description is `description:` when
   the file keeps one, else the paragraph under the title heading
   (`src-tauri/crates/vault-edit/src/editor_description.rs`). Delete first names
-  every document that still points here.
+  every document that names the concept and says it stays on the map as a name
+  while they do; the list and the panel then mark it as having no document.
 - Create, relation add, change and remove, rename, description and delete each
   answer with a toast and **Undo**
   (`src/views/home/model/authoring/use-manual-write-undo.ts`). Undo restores the
@@ -85,6 +97,15 @@ permission card (below).
   `⌘Z` on the map (outside a text field) takes the same write back, and the
   shortcut sheet lists it. Undo writes nothing once another folder is open. It
   reads and writes through the folder's own handle, as the edit did.
+
+### Changes made outside
+
+- A change another program makes answers with a neutral notice that says it
+  changed outside; one changed document has **Open document**. The app's own
+  writes raise no such notice. When the panel holds text for a document that
+  changed since it was read, its warning row opens the document.
+- When the open concept's document is deleted or moved outside, a warning names
+  it, the panel stays, and the text being typed stays in its field.
 
 ### Agent writes
 
