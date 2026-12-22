@@ -31,11 +31,11 @@
     "unreadable": "{tool} 세션 목록을 읽지 못했어요. {reason}",
     "fallback": "읽을 수 있을 때까지는 어느 방도 세션이 내 답을 기다리는지 알려 주지 못해요. 10초 안에 다시 읽어 봐요.",
     "reason": {
+      "notFound": "Atlas가 찾아보는 폴더에 {tool}가 없어요.",
       "timedOut": "{tool}가 5초 안에 답하지 않았어요.",
       "failed": "{tool}가 오류로 끝났어요.",
       "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요."
-    },
-    "notInstalled": "이 컴퓨터에 {tool}가 없어서 보여 줄 세션이 없어요."
+    }
   },
   "reads": {
     "title": "이 화면이 읽는 것",

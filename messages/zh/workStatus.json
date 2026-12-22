@@ -31,11 +31,11 @@
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
     "fallback": "在能读取之前，任何房间都无法显示会话是否在等你回复。Atlas 会在 10 秒内重试。",
     "reason": {
+      "notFound": "在 Atlas 查找的文件夹里没有找到 {tool}。",
       "timedOut": "{tool} 在 5 秒内没有应答。",
       "failed": "{tool} 出错结束。",
       "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
-    },
-    "notInstalled": "这台电脑上没有 {tool}，所以没有可显示的会话。"
+    }
   },
   "reads": {
     "title": "此画面读取的内容",

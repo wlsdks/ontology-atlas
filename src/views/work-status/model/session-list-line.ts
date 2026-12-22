@@ -1,6 +1,6 @@
 import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 
-export type UnreadableReason = 'timedOut' | 'failed' | 'unknownForm';
+export type UnreadableReason = 'notFound' | 'timedOut' | 'failed' | 'unknownForm';
 
 /**
  * What the status line says of the session-list read. `on` carries what is true right now, when
@@ -11,8 +11,6 @@ export type SessionListLine =
   | { kind: 'hidden' }
   | { kind: 'off' }
   | { kind: 'on'; now: 'read' | 'noSession' | null }
-  /** No Claude Code on this computer: nothing to list, and nothing wrong. */
-  | { kind: 'notInstalled' }
   | { kind: 'unreadable'; reason: UnreadableReason };
 
 export function sessionListLine(status: SessionListStatus): SessionListLine {
@@ -26,8 +24,6 @@ export function sessionListLine(status: SessionListStatus): SessionListLine {
     case 'read':
     case 'noSession':
       return { kind: 'on', now: status };
-    case 'notFound':
-      return { kind: 'notInstalled' };
     default:
       return { kind: 'unreadable', reason: status };
   }
