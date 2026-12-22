@@ -7,6 +7,7 @@ import { harnessImproveWriteError, type HarnessImproveKind, type HarnessImproveP
 import { cn } from '@/shared/lib/cn';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { MOTION } from '@/shared/motion/tokens';
@@ -375,13 +376,12 @@ const ANSWER_FIELD = '[data-testid="answer-field"]:not([readonly])';
  * The verb a key press asks for, by the physical key so a Korean input source still moves; none
  * while an input method is composing, since that key is still being typed.
  */
-function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' | 'leave' | null {
+function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' | null {
   if (isImeComposing(event)) return null;
   if (event.key === 'ArrowDown' || event.code === 'KeyJ') return 'next';
   if (event.key === 'ArrowUp' || event.code === 'KeyK') return 'previous';
   // A held Enter or N repeats; only its first press decides.
   if (event.key === 'Enter') return event.repeat ? null : 'open';
-  if (event.key === 'Escape') return 'leave';
   if (event.code === 'KeyN') return event.repeat ? null : 'notNow';
   return null;
 }
@@ -465,7 +465,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     latest.current = { keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument };
   });
   // J/K and Up/Down move, N sets a proposal aside. Enter keeps a proposal, focuses Deny on a request
-  // answered here, puts the cursor in a question's answer and opens any other row; Esc leaves Allow and Deny for the row. No key fires in a
+  // answered here, puts the cursor in a question's answer and opens any other row. No key fires in a
   // field, in an open menu, under a dialog or while an input method is composing.
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -473,7 +473,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       const target = event.target instanceof HTMLElement ? event.target : null;
       const onAnswerButton = target?.closest(REQUEST_ANSWER) != null;
       // A held Enter presses a focused button again and again.
-      if (onAnswerButton && event.key === 'Enter' && event.repeat) event.preventDefault();
+      if (onAnswerButton && event.key === 'Enter' && event.repeat && !isImeComposing(event)) event.preventDefault();
       const verb = verbOf(event);
       if (!verb) return;
       if (target && (target.isContentEditable || target.closest(KEYBOARD_OWNING))) return;
@@ -500,12 +500,6 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
         } else open(row);
         return;
       }
-      if (verb === 'leave') {
-        if (!onAnswerButton) return;
-        event.preventDefault();
-        focusRow(rowKeys[index] ?? null);
-        return;
-      }
       if (verb === 'notNow') {
         if (row?.kind !== 'harness' || !setAside) return;
         event.preventDefault();
@@ -524,6 +518,13 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [guard]);
+
+  // Esc leaves Allow and Deny for the row.
+  useScreenEscape(true, (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest(REQUEST_ANSWER)) return false;
+    focusRow(selectedKey);
+    return true;
+  });
 
   const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
   const go = (key: string | undefined) => {
