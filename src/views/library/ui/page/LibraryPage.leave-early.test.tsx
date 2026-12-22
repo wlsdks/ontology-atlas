@@ -1,4 +1,4 @@
-import { openConversation, openLibrary, press, prompted, settle, type LibraryPage } from '@/tests/helpers/library-page-harness';
+import { openConversation, openLibrary, press, prompted, settle, type LibraryOptions, type LibraryPage } from '@/tests/helpers/library-page-harness';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -246,7 +246,7 @@ describe('a Library left before its agent has connected', () => {
 });
 
 describe('a Library that stays while its agent is starting', () => {
-  async function pressEarly(door: () => Promise<void>, runtimes = ['claude-acp']) {
+  async function pressEarly(door: () => Promise<void>, runtimes: LibraryOptions['runtimes'] = ['claude-acp']) {
     const page = await openLibrary({ files: FILES, address: SOURCES, runtimes });
     const agent = holdStarts(page);
     await door();
