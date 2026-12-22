@@ -79,8 +79,14 @@ when a new rejection teaches something the list does not already say.
 
 ## Space and what ships
 
-- **A wide window is neither bare nor piled in one corner.** Check 1440 and 2400. Size, weight
-  and space make the hierarchy before boxes, dividers or colour.
+- **A wide window is neither bare nor piled in one corner.** Check 1512, 1728 and 2400, with one
+  item and with many. An empty half means a fact the person needs to decide is missing: Needs you
+  was refused on 2026-12-22 with its content in the top-left corner, two days after this line was
+  written, and the fix was the evidence for the question, not a wider box. Size, weight and space
+  make the hierarchy before boxes, dividers or colour.
+- **A picture that passed is not a screen that passed.** Running, Needs you and Harness were each
+  approved as pictures and refused in the app. Judge the build with real data at the owner's window
+  size.
 - **The calm day is a product.** Zero waiting shows what is being watched and what earlier
   decisions changed.
 - **Show only what ships.** Actions that wait for a decision or a later slice go in a separate

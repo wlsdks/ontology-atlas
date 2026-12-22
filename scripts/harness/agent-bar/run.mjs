@@ -727,7 +727,7 @@ async function main() {
     console.error('--rescore needs --out=<the folder of a finished run>');
     process.exit(2);
   }
-  const runDir = option('out', join(tmpdir(), 'atlas-agent-bar', `${role}-${new Date().toISOString().replace(/[:.]/g, '-')}`));
+  const runDir = option('out', join(tmpdir(), 'atlas-role-bar', `${role}-${new Date().toISOString().replace(/[:.]/g, '-')}`));
   mkdirSync(runDir, { recursive: true });
   console.log(`[harness:bar] ${role}: cases and transcripts in ${runDir}`);
   if (option('probe')) {
