@@ -90,6 +90,18 @@ fn a_commit_under_another_programs_is_the_one_that_is_answered() {
     }
 }
 
+/// What was staged after a later commit of the same file may stand nowhere else.
+#[test]
+fn a_text_staged_after_a_later_commit_stays_staged() {
+    let planted = three_edits("others-staged-after", "true");
+    let shown = planted.shown(&["a.txt"]);
+    let theirs = "echo later > a.txt; git commit -qm agent -- a.txt; \
+                  echo staged > a.txt; git add a.txt; echo disk > a.txt";
+    let answer = beside(&planted, "true", theirs, || planted.press(shown));
+    assert_eq!(answer, committed(&planted, "HEAD~1", 1, &[]));
+    assert_eq!(planted.git(&["show", ":a.txt"]), "staged");
+}
+
 /// The lines shown were of another change, so the file is named beside those that went in.
 #[test]
 fn a_chosen_file_that_another_program_committed_between_is_named() {
@@ -118,7 +130,7 @@ fn files_another_program_committed_are_no_longer_as_they_were_shown() {
 fn a_refused_commit_is_not_taken_for_another_programs() {
     let planted = three_edits("others-same-words", "echo no; exit 1");
     let shown = planted.shown(&["a.txt", "new.txt"]);
-    let theirs = "git commit --no-verify -qm 'Say what changed, twice' -- b.txt a.txt";
+    let theirs = "git commit --no-verify -qm 'Say what changed' -- b.txt a.txt";
     let answer = beside(&planted, theirs, "true", || planted.press(shown));
     let expected = json!({ "state": "refused", "by": "hook", "output": ["no"], "stillStaged": [] });
     assert_eq!(answer, expected);
@@ -152,6 +164,7 @@ fn a_commit_whose_index_could_not_be_written_is_said_to_be_made() {
     let shown = planted.shown(&["a.txt"]);
     let lose = "[ \"$1\" = committed ] && rm -f .git/index.lock; exit 0";
     planted.hook("reference-transaction", lose);
+    planted.hook("commit-msg", "echo rewritten > \"$1\"");
     let answer = planted.press(shown);
     assert_only_what_was_chosen(&planted, &answer, 1);
     nothing_is_staged(&planted);
