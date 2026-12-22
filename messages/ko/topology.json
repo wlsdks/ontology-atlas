@@ -235,18 +235,7 @@
     "noMatchesBody": "검색어, 깊이, 허브 필터 때문에 개념과 프로젝트가 숨겨졌어요.",
     "sparseFilterTitle": "필터가 관계를 숨겼어요",
     "sparseFilterBody": "현재 필터 안에는 연결을 그릴 만큼의 개념이나 프로젝트가 남아 있지 않아요.",
-    "clearFilters": "필터 해제",
-    "kicker": "지도 · 개념 {count}개",
-    "titleNoProjects": "이 폴더는 아직 비어 있어요",
-    "titleAgentBuilding": "에이전트가 첫 지도를 그리고 있어요",
-    "bodyNoProjectsPicker": "개념을 하나 만들면 지도가 그려져요. 코딩 에이전트가 코드를 읽고 한 번에 채울 수도 있어요.",
-    "bodyAgentBuilding": "코드를 읽고 개념을 쓰는 대로 이 지도에 바로 나타나요. 진행은 오른쪽 대화에서 볼 수 있어요.",
-    "ctaCreateNode": "직접 만들기",
-    "ctaBuildFromCode": "코드를 읽고 지도 만들기",
-    "ctaOpenVaultPicker": "온톨로지 폴더 열기",
-    "titleDocuments": "이 폴더에 문서 {count}개가 있어요",
-    "bodyDocuments": "지금 바로 읽을 수 있어요. 지도에는 프로젝트나 기능처럼 종류가 적힌 문서만 나와서 아직 비어 있어요.",
-    "ctaOpenDocuments": "문서 열기"
+    "clearFilters": "필터 해제"
   },
   "errorBanner": {
     "retry": "다시 시도"
@@ -368,9 +357,6 @@
     "packetUndocumented": "아직 문서가 없어요(다른 문서에 이름만 적혀 있어요). add_concepts로 만들 수 있어요.",
     "packetPathHint": "처음과 마지막 개념 사이 경로 확인:"
   },
-  "startChecklist": {
-    "scaffoldToast": "개념 문서 {concepts}개 · 에이전트 연결 설정 파일 {configs}개를 만들었어요"
-  },
   "recentChangesNeedsVault": {
     "eyebrow": "최근 변경",
     "title": "온톨로지 폴더를 열면 켜져요",
@@ -391,51 +377,6 @@
     "body": "지금 보는 건 예시 지도라 고칠 수 없어요. 온톨로지 폴더를 열면 여기서 바로 새 개념을 만들고, 만든 개념이 그 폴더의 마크다운 파일로 저장돼요.",
     "action": "온톨로지 폴더 열기",
     "close": "닫기"
-  },
-  "startSteps": {
-    "title": "시작하기",
-    "progress": "{current} / {total}",
-    "skip": "건너뛰기",
-    "back": "이전",
-    "organizationAsk": "코드가 아니라 고객 조직의 메모와 문서인가요?",
-    "organizationUse": "조직 폴더로 쓰기",
-    "organizationFailed": "조직 폴더로 바꾸지 못했어요. 폴더의 쓰기 권한을 확인해 주세요.",
-    "agent": {
-      "title": "코딩 에이전트 연결",
-      "cta": "MCP 연결 열기",
-      "body": "터미널에서 쓰는 에이전트가 이 폴더의 도구를 쓸 수 있게 먼저 연결해요. MCP 연결에서 쓰는 에이전트를 골라 안내대로 연결한 뒤 여기로 돌아오세요."
-    },
-    "analyze": {
-      "title": "코드를 읽고 지도 만들기",
-      "bodyAgent": "에이전트가 프로젝트의 코드와 문서를 읽고 지도를 끝까지 그려요. 중간에 묻지 않고 이어서 하고, 쓰는 것은 이 폴더의 마크다운이지 코드가 아니라서 나중에 되돌릴 수 있어요.",
-      "bodyCopy": "연결한 에이전트를 새로 시작하고 프롬프트를 붙여넣으면 코드와 문서를 읽고 지도를 그려요. 쓰는 것은 이 폴더의 마크다운이지 코드가 아니에요.",
-      "ctaAgent": "에이전트에게 요청",
-      "ctaCopy": "프롬프트 복사",
-      "ctaCopied": "복사했어요. 에이전트에 붙여넣으세요",
-      "ctaFailed": "복사하지 못했어요. 다시 눌러 보세요"
-    },
-    "starter": {
-      "title": "시작 문서 만들기",
-      "body": "에이전트 없이 시작할 때 써요. 이 폴더에 기본 문서 5개와 에이전트 설정 파일을 만들어요. 나중에 고치거나 지워도 돼요.",
-      "cta": "시작 문서 만들기",
-      "ctaBusy": "만드는 중…",
-      "failedTitle": "시작 문서를 모두 만들지 못했어요",
-      "failedBody": "저장된 파일은 그대로 있어요. 폴더의 쓰기 권한과 여유 공간을 확인한 뒤 다시 시도해 주세요. 다시 시도해도 기존 파일을 덮어쓰지 않아요.",
-      "ctaRetry": "다시 시도"
-    },
-    "manual": {
-      "title": "직접 시작하기",
-      "body": "에이전트 없이 직접 시작해도 돼요. 첫 프로젝트를 하나 만들면 거기서부터 지도가 그려져요.",
-      "cta": "첫 프로젝트 만들기"
-    },
-    "next": "다음",
-    "documents": {
-      "title": "이 폴더에 문서 {count}개가 있어요",
-      "body": "지금 바로 읽을 수 있어요. 지도에는 프로젝트나 기능처럼 종류가 적힌 문서만 나와서 아직 비어 있어요.",
-      "cta": "문서 열기"
-    },
-    "checking": "이 컴퓨터에 어떤 에이전트가 있는지 확인하고 있어요…",
-    "byHand": "직접 만들기"
   },
   "manualWrite": {
     "undo": "되돌리기",
@@ -526,7 +467,8 @@
         "restarted": "이 고침이 끝난 뒤 Atlas가 닫혔어요. 검사 결과는 Atlas가 열려 있는 동안만 남아요.",
         "noReport": "확인 대화가 결과를 알리지 않고 끝나서, 검사가 옛 코드에서 실패하고 새 코드에서 통과했는지 알 수 없어요.",
         "failedToRun": "검사가 돌지 못했어요. 확인 대화가 시작되지 않았거나, 옛 코드에서 검사를 실행할 수 없었어요.",
-        "notCommitted": "Atlas가 고침을 커밋하지 않았어요. 일반 파일과 링크가 아닌 것이 있거나, 10MB가 넘는 파일이 있거나, 모두 합쳐 50MB가 넘어요."
+        "notCommitted": "Atlas가 고침을 커밋하지 않았어요. 일반 파일과 링크가 아닌 것이 있거나, 10MB가 넘는 파일이 있거나, 모두 합쳐 50MB가 넘어요.",
+        "notCommittedFiltered": "Atlas가 고침을 커밋하지 않았어요. 고친 파일 가운데 암호화 같은 일을 하는 프로그램을 먼저 거치는 파일이 있는데, Atlas가 커밋하면 그 과정이 빠져요. 터미널에서 Git으로 커밋해 주세요."
       },
       "checkAgain": "다시 확인하기",
       "sendBack": "{agent}에게 이 이유로 다시 맡기기",

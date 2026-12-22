@@ -22,14 +22,15 @@ const SEED: Record<string, string> = Object.fromEntries([
 const mapSelection = (page: Page) =>
   page.evaluate(() => (window as unknown as { __atlasMap?: { selection: () => { nodeId: string | null } } }).__atlasMap?.selection().nodeId ?? null);
 
-/** The panel's open state as the address keeps it; `null` once nothing asks for it. */
+/** What the address asks of the panel: `create` until the panel opens for it, then `null`. */
 const workbench = (page: Page) => new URL(page.url()).searchParams.get('workbench');
 
 async function openAddConcept(page: Page) {
   await page.getByTestId('ontology-map-canvas').focus();
   await page.keyboard.press('n');
   await expect(page.getByTestId('create-node-form')).toBeVisible();
-  await expect.poll(() => workbench(page)).toBe('create');
+  // The ask leaves the address once it is answered, so no Back opens a card that was closed.
+  await expect.poll(() => workbench(page), 'the opened panel left its ask in the address').toBeNull();
 }
 
 test('Undo takes back each create and reports nothing missing; the add-concept panel closes with × and after a create, and stays closed', async ({ page }) => {
@@ -76,19 +77,24 @@ test('Undo takes back each create and reports nothing missing; the add-concept p
   });
   await test.step('the add-concept panel closes with × and after a create, and stays closed', async () => {
     // The router hands a written address back in a transition, after the panel's own close has
-    // rendered; that render must not read the old `workbench=create` as a request to open it again.
+    // rendered; that render must not read an old address as a request to open the panel again.
     const panel = page.getByTestId('create-node-form');
     await openAddConcept(page);
     await page.getByTestId('create-node-cancel').click();
-    await expect.poll(() => workbench(page), 'the close left the address asking for the panel').toBeNull();
     await expect(panel).toBeHidden();
+    expect(workbench(page), 'the close left the address asking for the panel').toBeNull();
 
     await openAddConcept(page);
     const name = page.getByTestId('create-node-title');
     await name.fill('Refunds');
     await name.press('Enter');
     await expect.poll(() => listDesktopFiles(page)).toContain('capabilities/refunds.md');
-    await expect.poll(() => workbench(page), 'the create left the address asking for the panel').toBeNull();
+    await expect.poll(() => mapSelection(page), 'the create selects the new concept').toBe('capability:refunds');
+    await expect(panel).toBeHidden();
+    expect(workbench(page), 'the create left the address asking for the panel').toBeNull();
+    // The create was a step, so Back takes the selection away; the panel is no step and stays closed.
+    await page.goBack();
+    await expect.poll(() => mapSelection(page)).toBeNull();
     await expect(panel).toBeHidden();
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
@@ -6,7 +7,7 @@ import { StateMark } from "@/shared/ui/marks/state-mark";
 import { Disclosure } from "@/shared/ui";
 import { ConceptGlyph } from "./ConceptGlyph";
 import { LineDelta } from "./LineDelta";
-import { gitDocumentDiff, type GitChangeEntry } from "@/shared/lib/git/tauri-git";
+import { gitDocumentDiff, type GitChangeEntry, type GitDocumentDiffResult } from "@/shared/lib/git/tauri-git";
 import { parseUnifiedDiff, type AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
@@ -138,9 +139,11 @@ export function DocumentChangeReader({
   bare?: boolean;
 }) {
   const { entry, label, kind } = document;
+  const codeReader = useTranslations("codeReader");
   // `undefined` = not read yet, `null` = unavailable (no folder, no bridge, a refused read).
   const [whole, setWhole] = useState<AtlasGitDiffFile | null | undefined>(undefined);
   const [tooLarge, setTooLarge] = useState(false);
+  const [withheld, setWithheld] = useState<GitDocumentDiffResult["withheld"]>(null);
   useEffect(() => {
     if (!vaultPath) return;
     let cancelled = false;
@@ -148,12 +151,14 @@ export function DocumentChangeReader({
       .then((result) => {
         if (cancelled) return;
         setTooLarge(result?.tooLarge ?? false);
+        setWithheld(result?.withheld ?? null);
         const parsed = result && !result.tooLarge ? parseUnifiedDiff(result.diff)[0] ?? null : null;
         setWhole(parsed);
       })
       .catch(() => {
         if (!cancelled) {
           setTooLarge(false);
+          setWithheld(null);
           setWhole(null);
         }
       });
@@ -222,7 +227,9 @@ export function DocumentChangeReader({
 
       {lines.length === 0 && (whole !== undefined || !vaultPath) ? (
         <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">
-          {t(fallbackTooLarge ? "diffTooLarge" : "diffEmpty")}
+          {withheld === "notAFile"
+            ? codeReader("state.notText", { path: entry.path })
+            : t(withheld ? "diffWithheld" : fallbackTooLarge ? "diffTooLarge" : "diffEmpty")}
         </p>
       ) : null}
 

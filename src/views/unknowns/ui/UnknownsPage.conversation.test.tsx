@@ -3,7 +3,7 @@
  * keeper and the session are real; the agent and the folder's documents are not.
  */
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { bridge, emit, permissionRequest, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -12,6 +12,20 @@ import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
 const disk = vi.hoisted(() => ({ rows: [] as unknown[] }));
+/** Makes the body of the panel on screen throw as it renders. */
+const body = vi.hoisted(() => ({ crash: () => {} }));
+vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanel', async (original) => {
+  const real = await original<typeof import('@/widgets/acp-chat-panel/ui/AcpChatPanel')>();
+  const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
+    const [broken, setBroken] = useState(false);
+    useEffect(() => {
+      body.crash = () => setBroken(true);
+    }, []);
+    if (broken) throw new Error('render crash');
+    return <real.AcpChatPanelBody {...props} />;
+  };
+  return { ...real, AcpChatPanelBody };
+});
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...(await original<typeof import('@tauri-apps/api/core')>()),
   invoke: async (command: string) =>
@@ -252,4 +266,64 @@ it("never sends another folder's request", async () => {
   await agentConnects('s-2');
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
   expect(prompts()).toHaveLength(0);
+});
+
+const TYPED = 'Pat, since May';
+const runPhases = () => [...workRuns.read().runs.values()].flatMap((entry) => (entry.kind === 'turn' ? [entry.run.phase] : []));
+const crash = () => act(async () => body.crash());
+const retryPanel = () => fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+
+it('gives the answer back when its panel throws while the agent connects, and never sends it', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await open('review');
+  await answerOnReview(TYPED);
+  await waitFor(() => expect(calls('initialize')).toHaveLength(1));
+  await crash();
+  await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
+  expect(screen.getByTestId('unknowns-answer')).toHaveValue(TYPED);
+  expect(screen.getByTestId('unknowns-outcome')).toHaveTextContent('recordedOpen');
+  expect(runPhases()).toEqual(['ended']);
+  expect(conversationRequests.read(ROOT)).toBeNull();
+
+  retryPanel();
+  await agentConnects('s-2');
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  expect(prompts()).toHaveLength(0);
+});
+
+it('sends the next answer after its panel threw, with no Retry pressed first', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await open('review');
+  await answerOnReview(TYPED);
+  await waitFor(() => expect(calls('initialize')).toHaveLength(1));
+  await crash();
+  await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
+  await answerOnReview('Sam, since June');
+  await agentConnects('s-2');
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  expect(prompts()[0]).toContain('Sam, since June');
+});
+
+it('ends the run as failed when its panel throws while the agent writes the answer', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await open('review');
+  await answerOnReview(TYPED);
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  await crash();
+  await waitFor(() => expect(runPhases()).toEqual(['ended']));
+  expect(await screen.findByTestId('unknowns-outcome')).toHaveTextContent('recordedOpen');
+  await pick(REVIEWED);
+  fireEvent.change(screen.getByTestId('unknowns-answer'), { target: { value: 'Sam' } });
+  await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
+});
+
+it('ends an answer the person cancels as stopped', async () => {
+  await open('review');
+  await answerOnReview(TYPED);
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  fireEvent.click(screen.getByTestId('acp-chat-stop'));
+  act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
+  await waitFor(() => expect(runPhases()).toEqual(['stopped']));
 });

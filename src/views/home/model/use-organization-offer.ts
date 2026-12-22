@@ -32,7 +32,7 @@ export function useOrganizationOffer(shape: FolderShape | null, folderPath: stri
   const { handle, manifest } = useLocalVaultState('handle', 'manifest');
   const { markSelfWrite, refresh, scaffoldOntology } = useLocalVaultActions();
   const locale = useLocale();
-  const t = useTranslations('topology.startSteps');
+  const t = useTranslations('mapStart');
   const tTurned = useTranslations('organization.turned');
   const toast = useToast();
   const failureSentence = useFailureSentence();

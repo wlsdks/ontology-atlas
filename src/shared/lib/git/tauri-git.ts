@@ -73,6 +73,12 @@ export interface GitStatusResult {
   /** Upstream ref (e.g. origin/main); `null` means push is unavailable. */
   upstream: string | null;
   changedCount: number;
+  /**
+   * Documents that may be changed or not, none of them in `changedCount`: only this repository's own
+   * settings name the filter that would tell, and Atlas does not start it. Absent from an older
+   * bridge.
+   */
+  uncompared?: string[];
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;
@@ -169,6 +175,22 @@ export interface GitCommitInfo {
   files: GitChangeEntry[];
   /** More than one parent: a row whose files name no concept reads "brought in". Absent on older bridges. */
   isMerge?: boolean;
+  /** The message below its subject, without its trailers. Absent on older bridges, as all below. */
+  body?: string;
+  /** The body was longer than one row sends. */
+  bodyCut?: boolean;
+  author?: string;
+  /** `Co-authored-by` names, without their addresses and without the author's. */
+  coAuthors?: string[];
+  /** `null` for a first commit, and for one whose parent a shallow clone left out. */
+  firstParent?: string | null;
+  /** Over the folder's documents; `null` when one of them could not be compared. */
+  words?: GitWordCounts | null;
+}
+
+interface GitWordCounts {
+  added: number;
+  removed: number;
 }
 
 /** Rust `GitFetchResult` — fetch only; the working tree is not touched. */
@@ -201,15 +223,26 @@ export interface GitDiffResult {
   summary: string;
   /** `files` by status, from the same reply. */
   counts: GitChangeCounts;
+  /** Files `diff` leaves out: a name says secret, or the file holds what such a file held. */
+  withheld?: string[];
 }
 
 /** Rust `GitPullResult`. */
-export interface GitPullResult {
-  ok: boolean;
-  upstream: string;
-  /** Files the pull changed in the whole repository; null when that could not be counted. */
-  changedFiles: number | null;
-}
+export type GitPullResult =
+  | {
+      ok: true;
+      upstream: string;
+      /** Files the pull changed in the whole repository; null when that could not be counted. */
+      changedFiles: number | null;
+    }
+  | {
+      /**
+       * Nothing was pulled: the merge would write over `inWay`, files that are ignored or untracked
+       * and so in no commit. All of them, from the repository's top; one ending in `/` is a folder.
+       */
+      ok: false;
+      inWay: string[];
+    };
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {
@@ -279,6 +312,8 @@ export interface GitDocumentDiffResult {
   untracked: boolean;
   /** `true` when the document is too long to send whole; the caller falls back to its hunks. */
   tooLarge: boolean;
+  /** Why the text is not sent: a secret name or what such a file held, or a link; `diff` is then empty. */
+  withheld?: 'secretName' | 'notAFile' | null;
 }
 
 /**
@@ -412,6 +447,8 @@ export async function gitDiff(
 export interface GitCommitDiffResult {
   diff: string;
   tooLarge: boolean;
+  /** As `GitDiffResult.withheld`. */
+  withheld?: string[];
 }
 
 /** The vault-scoped patch one commit wrote; `gitDiff` is the uncommitted working tree. */

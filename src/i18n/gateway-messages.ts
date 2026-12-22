@@ -4,7 +4,7 @@
  *
  * The client provider serialises its `messages` into every statically exported page, so handing it
  * the whole catalog put all of the workbench's copy into each public page's HTML. A path is a
- * namespace as `useTranslations` names it (`download`, `topology.startSteps.analyze`): the client
+ * namespace as `useTranslations` names it (`download`, `topology.empty.clearFilters`): the client
  * receives that subtree and nothing beside it.
  *
  * `gateway-messages.contract.test.ts` walks the import graph of those pages and fails when this list and the

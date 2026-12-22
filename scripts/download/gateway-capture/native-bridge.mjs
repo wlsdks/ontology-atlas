@@ -4,7 +4,7 @@
 import { existsSync, statSync } from "node:fs";
 
 import { citedPaths } from "../../design/look/cited-paths.mjs";
-import { askHeldFolder, HELD_FOLDER_QUESTIONS, readListedFolder, readPickedFolder, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
+import { askHeldFolder, HELD_FOLDER_QUESTIONS, readListedFolder, readPickedFolder, readProjectOutline, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
 import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { askServeProgram, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
@@ -171,6 +171,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return readListedFolder(folderFiles(vaultRootOf(input)));
       case "read_picked_folder":
         return readPickedFolder(folderFiles(vaultRootOf(input)));
+      case "read_project_outline":
+        return readProjectOutline(folderFiles(vaultRootOf(input)), input.of);
       case "git_diff":
         return {
           count: 0,

@@ -69,7 +69,8 @@
     "mapReview": "What looks most wrong on this map right now?",
     "emptyVault": "This folder is still empty. Help me work out what this product is first",
     "heading": "Where would you like to start? · a press puts it in the box",
-    "documentsOnly": "Read the {count, plural, one {# document} other {# documents}} in this folder and suggest which concepts belong on the map"
+    "documentsOnly": "Read the {count, plural, one {# document} other {# documents}} in this folder and suggest which concepts belong on the map",
+    "codeOnly": "Read the code of this project and suggest which concepts belong on the map"
   },
   "nextStep": {
     "title": "One next step"

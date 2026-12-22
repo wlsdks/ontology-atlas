@@ -1,6 +1,7 @@
 import type { VaultAgentPrefill } from "../../model/agent/agent-chat-door";
 import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
 import type { useHomeWorkbenchController } from "../../model/use-home-workbench-controller";
+import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyTurnCapture } from "../../model/agent/use-topology-turn-capture";
@@ -28,6 +29,8 @@ import { useShownFixConversation } from "@/features/workarounds-fix";
 const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
 interface TopologyAgentDockProps {
+  /** What the Map's start screen hears of the turn that makes the first map. */
+  firstMapReports: ReturnType<typeof useFirstMapRun>["reports"];
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: import("@/features/acp-session/model/chat-suggestions/chat-suggestions").ChatSuggestion[];
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
@@ -91,7 +94,7 @@ interface TopologyAgentDockProps {
 }
 
 export function TopologyAgentDock({
-  vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
+  firstMapReports, vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
@@ -309,6 +312,7 @@ export function TopologyAgentDock({
                   onPresentationVisibilityChange={setAcpPresentationVisible}
                   onHoverSlug={handleChatHoverSlug}
                   onTurnActivityChange={handleAcpTurnActivityChange}
+                  {...firstMapReports}
                   onMapIntent={handleAcpMapIntent}
                   onOntologyRelationPreviewChange={setAcpRelationPreview}
                   onWorkReceipt={handleAcpWorkReceipt}

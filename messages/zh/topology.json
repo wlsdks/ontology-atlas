@@ -235,18 +235,7 @@
     "noMatchesBody": "搜索、深度或枢纽筛选隐藏了所有概念和项目。",
     "sparseFilterTitle": "筛选隐藏了这些关系",
     "sparseFilterBody": "当前筛选留下的概念或项目太少，画不出连通的地图。",
-    "clearFilters": "清除筛选",
-    "kicker": "地图 · {count} 个概念",
-    "titleNoProjects": "此文件夹还是空的",
-    "titleAgentBuilding": "智能体正在绘制第一张地图",
-    "bodyNoProjectsPicker": "自己创建一个，或让编码智能体读取代码一次性填好。",
-    "bodyAgentBuilding": "智能体读代码并写下概念时，概念会立即出现在这张地图上。可在右侧对话中查看进度。",
-    "ctaCreateNode": "手动创建",
-    "ctaBuildFromCode": "读取代码并绘制地图",
-    "ctaOpenVaultPicker": "打开本体文件夹",
-    "titleDocuments": "此文件夹中有 {count} 篇文档",
-    "bodyDocuments": "现在就可以阅读。地图只显示写有类型（如项目、功能）的文档，所以还是空的。",
-    "ctaOpenDocuments": "打开文档"
+    "clearFilters": "清除筛选"
   },
   "errorBanner": {
     "retry": "重试"
@@ -368,9 +357,6 @@
     "packetUndocumented": "尚无文档（仅作为引用存在）。可用 add_concepts 创建。",
     "packetPathHint": "检查第一个和最后一个概念之间的路径："
   },
-  "startChecklist": {
-    "scaffoldToast": "已创建 {concepts} 篇概念文档和 {configs} 个智能体连接文件"
-  },
   "recentChangesNeedsVault": {
     "eyebrow": "近期改动",
     "title": "打开本体文件夹后即可使用",
@@ -391,51 +377,6 @@
     "body": "你正在查看示例地图，无法编辑。打开本体文件夹后，可以直接在这里创建概念，每个概念都会保存为该文件夹中的 Markdown 文件。",
     "action": "打开本体文件夹",
     "close": "关闭"
-  },
-  "startSteps": {
-    "title": "开始使用",
-    "progress": "{current} / {total}",
-    "skip": "跳过",
-    "back": "上一步",
-    "organizationAsk": "不是代码，而是客户组织的笔记和文档？",
-    "organizationUse": "用作组织文件夹",
-    "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。",
-    "agent": {
-      "title": "连接编码智能体",
-      "cta": "打开 MCP 连接",
-      "body": "先连接你在终端里使用的智能体，让它能使用此文件夹的工具。在“MCP 连接”中选择你的智能体，按说明连接后再回到这里。"
-    },
-    "analyze": {
-      "title": "让智能体根据代码绘制地图",
-      "bodyAgent": "智能体会读取项目的代码和文档，中途不停下来询问，一直把地图画完。写入的是此文件夹中的 Markdown，不会改动你的代码，之后可以撤销。",
-      "bodyCopy": "重新启动已连接的智能体并粘贴提示词，它会读取代码和文档并绘制地图。写入的是此文件夹中的 Markdown，不会改动你的代码。",
-      "ctaAgent": "交给智能体",
-      "ctaCopy": "复制提示词",
-      "ctaCopied": "已复制。请粘贴到智能体中",
-      "ctaFailed": "复制失败，请重试"
-    },
-    "starter": {
-      "title": "创建入门文档",
-      "body": "不使用智能体时从这里开始。Atlas 会在此文件夹中创建 5 篇基础文档和智能体设置文件，之后可以修改或删除。",
-      "cta": "创建入门文档",
-      "ctaBusy": "正在创建…",
-      "failedTitle": "未能完成初始文档的创建",
-      "failedBody": "已保存的文件会保留。请检查文件夹的写入权限和可用空间，然后重试。已有文件不会被覆盖。",
-      "ctaRetry": "重试"
-    },
-    "manual": {
-      "title": "手动开始",
-      "body": "没有智能体也可以开始。创建第一个项目，地图就会从这里展开。",
-      "cta": "创建第一个项目"
-    },
-    "next": "下一步",
-    "documents": {
-      "title": "此文件夹中有 {count} 篇文档",
-      "body": "现在就可以阅读。地图只显示写有类型（如项目、功能）的文档，所以还是空的。",
-      "cta": "打开文档"
-    },
-    "checking": "正在检查这台电脑上有哪些代理…",
-    "byHand": "手动创建"
   },
   "manualWrite": {
     "undo": "撤销",
@@ -526,7 +467,8 @@
         "restarted": "这次修复之后 Atlas 关闭过，检查结果只在 Atlas 打开期间保留。",
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。",
-        "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。"
+        "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。",
+        "notCommittedFiltered": "Atlas 没有提交这个修复：改动的文件中有需要先经过一个程序（例如用于加密）的文件，而 Atlas 提交时会跳过这一步。请在自己的终端中用 Git 提交。"
       },
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",

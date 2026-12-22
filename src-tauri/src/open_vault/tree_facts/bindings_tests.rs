@@ -6,6 +6,7 @@ use std::path::Path;
 
 use folder_answers::listed_folder::ListedFolder;
 use folder_answers::picked_folder::PickedFolder;
+use folder_answers::project_outline::{OutlineFolder, OutlineOf, ProjectOutline};
 use folder_answers::tree_facts::{
     CapabilityFacts, ConceptHolding, ConceptIndex, DocumentsGroup, DocumentsSort, DomainFacts,
     FolderOrder, MapCounts, MapKindCounts, ProjectFacts, ReaderLanguage, RealmCrossing, RealmFacts,
@@ -50,6 +51,9 @@ fn generated_bindings() -> String {
         declaration::<MapKindCounts>(&config),
         declaration::<ListedFolder>(&config),
         declaration::<PickedFolder>(&config),
+        declaration::<OutlineOf>(&config),
+        declaration::<ProjectOutline>(&config),
+        declaration::<OutlineFolder>(&config),
     ]
     .join("\n")
     .lines()

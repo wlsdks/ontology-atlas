@@ -1,0 +1,61 @@
+{
+  "pictureCode": "Folders of {name}",
+  "pictureNotes": "Document folders of {name}",
+  "titleCode": "Build the first map from your code",
+  "titleNotes": "{count, plural, one {Build the first map from # document} other {Build the first map from # documents}}",
+  "bodyCode": "{agent} reads your code and maps what it does and how its parts connect.",
+  "bodyCodeAnyone": "An agent reads your code and maps what it does and how its parts connect.",
+  "bodyNotes": "{agent} reads your documents and maps what they cover and how it connects.",
+  "bodyNotesAnyone": "An agent reads your documents and maps what they cover and how it connects.",
+  "goes": "What it reads goes to the AI service {agent} uses. The map is saved in {place}.",
+  "goesHere": "What it reads goes to the AI service {agent} uses. The map is saved in this folder.",
+  "build": "Build the map",
+  "byHand": "Build it yourself",
+  "openDocuments": "Open documents",
+  "openConversation": "Open the conversation",
+  "organizationAsk": "From a customer organization?",
+  "organizationUse": "Use as an organization folder",
+  "checking": "Checking for agents…",
+  "connecting": "Connecting to {agent}…",
+  "queued": "Starts when the agent finishes what it is doing.",
+  "settingUp": "Finish setting up Claude on the right, then build the map here.",
+  "noAgent": {
+    "bodyCode": "Set up Claude and it maps what your code does and how its parts connect.",
+    "bodyNotes": "Set up Claude and it maps what your documents cover and how it connects.",
+    "account": "You need a paid Claude plan or a Console account.",
+    "action": "Set up Claude",
+    "copy": "Copy prompt for your agent",
+    "copied": "Copied. Paste it into the agent in your terminal. First time? Connect MCP first.",
+    "openMcp": "Open MCP",
+    "copyFailed": "Copy failed. Try again"
+  },
+  "drawing": {
+    "title": "Building the first map",
+    "reading": "Reading <code>{path}</code>",
+    "code": "Reading the code",
+    "notes": "Reading the documents",
+    "minutes": "{minutes} min",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "stopKeeps": "If you stop, files already written stay."
+  },
+  "asking": {
+    "title": "{agent} is waiting for your answer",
+    "body": "The map goes on once you answer in the conversation.",
+    "action": "Go and answer"
+  },
+  "ended": {
+    "stoppedTitle": "Stopped",
+    "stoppedBody": "Nothing is on the map yet.",
+    "title": "The agent ended without a map",
+    "body": "The conversation shows how far it got.",
+    "again": "Build again"
+  },
+  "nothing": {
+    "title": "Create the first project",
+    "body": "A project is the product or system the map describes. If you have code, choose its folder instead.",
+    "action": "Create project",
+    "chooseFolder": "Choose code folder"
+  },
+  "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to."
+}

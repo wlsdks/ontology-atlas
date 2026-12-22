@@ -1,0 +1,57 @@
+[
+  {
+    "answer": {
+      "count": 4,
+      "counts": {
+        "added": 1,
+        "deleted": 0,
+        "modified": 3,
+        "renamed": 0,
+        "total": 4
+      },
+      "diff": "",
+      "files": [
+        {
+          "kind": "capability",
+          "path": "map/capabilities/place-an-order.md",
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/place-an-order",
+          "status": "modified"
+        },
+        {
+          "kind": "capability",
+          "path": "map/capabilities/refund-an-order.md",
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/refund-an-order",
+          "status": "modified"
+        },
+        {
+          "kind": null,
+          "path": "map/credentials/keys.md",
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "credentials/keys",
+          "status": "modified"
+        },
+        {
+          "kind": null,
+          "path": "map/capabilities/track-an-order.md",
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/track-an-order",
+          "status": "added"
+        }
+      ],
+      "summary": "ontology snapshot: +1 concept, ~3 updated (capabilities/place-an-order, capabilities/refund-an-order, credentials/keys, +1)",
+      "tooLarge": false,
+      "withheld": [
+        "map/credentials/keys.md"
+      ]
+    },
+    "args": {
+      "includePatch": false
+    }
+  }
+]

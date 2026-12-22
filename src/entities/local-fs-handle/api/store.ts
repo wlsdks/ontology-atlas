@@ -25,7 +25,7 @@ function normalizeStoredRecord(record: LocalFsHandleRecord): LocalFsHandleRecord
   if (record.desktopRootPath) {
     return {
       ...record,
-      handle: createTauriVaultHandle(record.desktopRootPath),
+      handle: createTauriVaultHandle(record.desktopRootPath, record.name),
     };
   }
   return record;

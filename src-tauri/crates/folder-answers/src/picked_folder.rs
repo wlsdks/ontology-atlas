@@ -74,7 +74,7 @@ const FINDER_FILE: &str = ".DS_Store";
 /// A person waits on this answer, so each look is bounded. Notes are read nearest the top first,
 /// where a map's own project and README stand.
 const MAX_NOTES_READ: usize = 200;
-const MAX_NAMES: usize = 4000;
+pub(crate) const MAX_NAMES: usize = 4000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
@@ -183,7 +183,7 @@ fn holds_map_notes<'a>(root: &VaultRoot, folders: impl Iterator<Item = (&'a str,
                 if deep && !is_map_place_of_another(&path) {
                     pending.push_back((path, true));
                 }
-            } else if has_extension(&entry.name, &["md"]) {
+            } else if is_note_file(&entry.name) {
                 notes_left -= 1;
                 if is_map_note(root, &path) {
                     return true;
@@ -248,13 +248,11 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
             names_left -= 1;
             let name = entry.name.as_str();
             if !entry.is_folder {
-                let is_source = name == PACKAGE_LIST || has_extension(name, &SOURCE_EXTENSIONS);
-                sources += usize::from(is_source);
-                notes += usize::from(has_extension(name, &["md"]));
+                sources += usize::from(name == PACKAGE_LIST || is_source_file(name));
+                notes += usize::from(is_note_file(name));
                 continue;
             }
-            let is_documents = folder.is_empty() && DOCUMENT_FOLDERS.contains(&name);
-            if !is_documents && !BORROWED_FOLDERS.contains(&name) {
+            if holds_own_work(&folder, name) {
                 pending.push_back(below(&folder, name));
             }
         }
@@ -262,9 +260,28 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
     sources > notes
 }
 
+pub(crate) fn is_source_file(name: &str) -> bool {
+    has_extension(name, &SOURCE_EXTENSIONS)
+}
+
+/// Whether source files under `name`, standing in `folder`, are the project's own work.
+pub(crate) fn holds_own_work(folder: &str, name: &str) -> bool {
+    let is_documents = folder.is_empty() && DOCUMENT_FOLDERS.contains(&name);
+    !is_documents && !is_borrowed(name)
+}
+
+/// Whether a folder of this name holds other people's code.
+pub(crate) fn is_borrowed(name: &str) -> bool {
+    BORROWED_FOLDERS.contains(&name)
+}
+
+pub(crate) fn is_note_file(name: &str) -> bool {
+    has_extension(name, &["md"])
+}
+
 /// The names a map could be read from, in name order: nothing hidden, and no folder a package
 /// manager or a build writes.
-fn names_in(root: &VaultRoot, folder: &str) -> Vec<ListedName> {
+pub(crate) fn names_in(root: &VaultRoot, folder: &str) -> Vec<ListedName> {
     let mut names = root.list_names(folder, MAX_NAMES).unwrap_or_default();
     names.retain(|entry| {
         let is_skipped = entry.is_folder && vault_walk_skips_folder(&entry.name);
@@ -274,7 +291,7 @@ fn names_in(root: &VaultRoot, folder: &str) -> Vec<ListedName> {
     names
 }
 
-fn below(folder: &str, name: &str) -> String {
+pub(crate) fn below(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_string()
     } else {

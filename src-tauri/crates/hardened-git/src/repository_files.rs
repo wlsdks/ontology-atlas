@@ -186,6 +186,14 @@ impl RepositoryFiles {
             files.explained &= !files.is_split_for_unknown_reasons();
             return Ok(Some(files));
         }
+        if let Place::Named(..) = place {
+            let git_dir = rev_parse_path(place, environment, &["--absolute-git-dir"])?;
+            return Ok(git_dir.map(|git_dir| {
+                let mut files = Self::at(git_dir, Vec::new());
+                files.explained = !files.is_split_for_unknown_reasons();
+                files
+            }));
+        }
         let (named, consulted) = match place {
             Place::CheckedOut(folder) => {
                 let dot_git = folder.join(".git");
