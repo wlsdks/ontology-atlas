@@ -95,7 +95,18 @@ describe('answerOutcome', () => {
     expect(outcome(doc([ASKED, OTHER]), doc([OTHER], [joined]))).toEqual({ outcome: 'partly', passage: joined });
   });
 
-  it('counts one of two identical questions as answered when one is gone', () => {
-    expect(outcome(doc([ASKED, ASKED]), doc([ASKED], [RETRY])).outcome).toBe('written');
+  it('is never written while another copy of the question is still asked', () => {
+    expect(outcome(doc([ASKED, ASKED]), doc([ASKED], [RETRY]))).toEqual({ outcome: 'partly', passage: RETRY });
+    expect(outcome(doc([ASKED, ASKED]), doc([ASKED], [{ ...RETRY, under: ASKED }])).outcome).toBe('partly');
+    expect(outcome(doc([ASKED, ASKED]), doc([ASKED])).outcome).toBe('notWritten');
+  });
+
+  it.each(['', '  '])('takes a stamp with no words beside it (%j) for no answer', (text) => {
+    const bare = passage(text);
+    expect(outcome(doc([ASKED]), doc([], [bare]))).toEqual({ outcome: 'lost', passage: null });
+    expect(outcome(doc([ASKED]), doc([ASKED], [bare]))).toEqual({ outcome: 'notWritten', passage: null });
+    expect(outcome(doc([ASKED]), doc([ASKED], [{ ...bare, under: ASKED }])).outcome).toBe('notWritten');
+    expect(outcome(doc([ASKED]), doc([ASKED], [bare]), { ended: 'failed', wrote: false })).toEqual({ outcome: 'partly', passage: null });
+    expect(outcome(doc([ASKED], [bare]), doc([], [RETRY]))).toEqual({ outcome: 'written', passage: RETRY });
   });
 });
