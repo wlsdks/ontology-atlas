@@ -47,6 +47,10 @@ change and its risks. Escalate on evidence, keep required CI, and do not repeat
 passing checks. This overrides conflicting test instructions.
 `.claude/rules/testing.md` owns test shape. Report evidence and limits.
 
+Before you call a change done, use it as the person would: do the main action
+twice, leave and come back, and compare what it says with what it wrote. A
+surprise the task did not name is a finding to fix or report, not to pass over.
+
 Write a report for a reader who saw none of the tool calls or files: lead with
 what is now true, use full sentences and the same word for the same thing,
 define any name coined during the work, and say what was not done or checked.
@@ -126,7 +130,7 @@ Before unfamiliar work, read the `list_concepts` census, narrow it,
 then `get_concepts`; use `find_backlinks` before renames and `query_ontology`
 `path` for an existing relation. Avoid full-vault dumps.
 
-`vault-document/src/schema.rs` owns schema. UID is immutable and writer-minted; slug may
+`src-tauri/crates/vault-document/src/schema.rs` owns schema. UID is immutable and writer-minted; slug may
 change. Canonical names use `title`; localization uses `display_<locale>`.
 Project containment is implicit; do not add `project:`. Vault writes go through
 `/ontology-sync` and its MCP write contract. A code rename does not authorize a
@@ -155,18 +159,11 @@ never a train or a pull request per slice: unpushed slices run
 returns, and repo-wide lanes and CI run once. Never squash, rebase or
 cherry-pick a slice; delete a branch only once `origin/main` holds its head.
 
-Keep the always-loaded set (this file plus rules without `paths:`) within
-20,000 bytes (`rules-path-scope.contract.test.ts`); nested `AGENTS.md` files
-only point to the `.claude/rules/` relevant to their paths.
-Keep host-specific skill metadata and agent briefs separate. Shared procedures
-may have one owner; byte identity is not required. Codex briefs inherit the
-caller's model, effort and tools; `access` defines scope, not a grant. Run
-`pnpm agents:check` after editing agent files. Do not change Claude files while
-optimizing Codex instructions.
-
-## Harness loading and hooks
+## Harness files
 
 This is the only root instruction file; a root `CLAUDE.md` would replace it.
-Codex loads no rule by itself. Which rules load every turn, which wait for a
-path, and which hooks run for which host: `docs/engineering/agent-instructions.md`,
-"Loading and hooks". Read it before editing a rule, a hook or `.codex/hooks.json`.
+Codex loads no rule by itself, so it opens the authority named above before
+editing its subject. Before editing a rule, hook, skill or agent file, read
+`docs/engineering/agent-instructions.md`; afterwards run `pnpm agents:check`.
+This file and the rules without `paths:` load every turn and stay within 20,000
+bytes together.

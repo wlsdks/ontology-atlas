@@ -1,6 +1,8 @@
 ---
 paths:
-  - "src-tauri/**"
+  - "src-tauri/src/work_status/**"
+  - "src-tauri/src/system_calls/**"
+  - "src-tauri/src/child_process/**"
   - "src/views/work-status/**"
   - "src/shared/lib/work-status/**"
   - "src/shared/lib/preferences/work-status-preferences.ts"
