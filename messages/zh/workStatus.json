@@ -481,7 +481,7 @@
     "range": "{minutes} 分钟",
     "unitCores": "使用中的核 / {total}",
     "unitMemory": "使用中的内存 / {total} GB",
-    "tools": "工具使用 <unit> 每 20 秒</unit>",
+    "tools": "工具使用 <unit> 每 20 秒 </unit>",
     "failed": "失败",
     "commit": "提交",
     "wait": "等你决定",
