@@ -982,6 +982,34 @@ describe('Answering a question', () => {
     }
   });
 
+  it('clears one result for a double click or a second J, and the next once the press is a new one', () => {
+    let now = NOW;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const rows = ['capabilities/audit', asked.slug].map((slug): ForYouQuestionRow => ({ ...asked, slug, asSent: { ...asked, slug }, left: true }));
+    for (const press of [
+      () => fireEvent.click(within(stage()).getByTestId('for-you-done')),
+      () => fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' }),
+    ]) {
+      let held = rows;
+      const onDone = vi.fn((done: ForYouQuestionRow) => {
+        held = held.filter((row) => row.slug !== done.slug);
+      });
+      const answers = withTurn({ outcome: 'written', undo: 'ready' }, { onDone });
+      const { update } = renderView(reads(...held), { answers });
+      fireEvent.click(shownRows()[1]!);
+      press();
+      update(reads(...held), answers);
+      press();
+      expect(onDone.mock.calls.map(([done]) => done.slug)).toEqual([asked.slug]);
+      now += 401;
+      press();
+      expect(onDone).toHaveBeenCalledTimes(2);
+      cleanup();
+      now += 401;
+    }
+    clock.mockRestore();
+  });
+
   it('clears nothing on the last row for an arrow or a held key, or while a turn or its undo runs', () => {
     const last = { ...asked, asSent: asked, left: true };
     const j = (more = {}) => fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ', ...more });

@@ -464,6 +464,9 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   const lastTurn = selectedRow?.kind === 'question' && selectedIndex === keys.length - 1 ? answers.turnOf(selectedRow) : null;
   /** Done, by its button or J: the last row's result goes at once, and the row above it opens. */
   const finishLast = selectedRow?.kind === 'question' && lastTurn !== null && isResultHeld(selectedRow, lastTurn) && canLetGo(lastTurn) ? () => {
+    // The row above may hold a result too, with its Done under the same press.
+    if (!guard.ready()) return;
+    guard.settle();
     const above = selectedIndex - 1;
     onDone(selectedRow);
     if (keys[above] === undefined) {
@@ -547,9 +550,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       event.preventDefault();
       if (verb === 'next') {
         // J alone, pressed anew: an arrow or a held key runs to the last row and must clear nothing there.
-        if (finish && event.code === 'KeyJ' && !event.repeat) {
-          if (guard.ready()) finish();
-        } else goNext();
+        if (finish && event.code === 'KeyJ' && !event.repeat) finish();
+        else goNext();
         return;
       }
       const previous = Math.max(0, index - 1);
