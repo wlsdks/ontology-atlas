@@ -254,7 +254,11 @@ export function selectionFrameTarget(
   const lastAt = (s: number) => (fitsAt(last, s, width, height) || !zoom || !fitsThere(s) ? last : zoom.marksAt(s));
   const fitsLast = (s: number) => fitsAt(lastAt(s), s, width, height);
   // The zoom's marks rank right after the most wanted set: what the zoom keeps framed is never traded for less.
-  const framesAt = (s: number) => (zoom ? [usable[0]!, zoom.marksAt(s), ...usable.slice(1)] : usable).find((set) => fitsAt(set, s, width, height));
+  // The most wanted set reserves every side a name may take, but a crowded name stands off its mark, past them all.
+  const framesAt = (s: number) => {
+    const drawn = zoom?.marksAt(s);
+    return (drawn ? [[...usable[0]!, ...drawn], drawn, ...usable.slice(1)] : usable).find((set) => fitsAt(set, s, width, height));
+  };
   let marks = framesAt(now) ?? (fitsLast(now) ? lastAt(now) : undefined);
   let scale = now;
   if (!marks) {
