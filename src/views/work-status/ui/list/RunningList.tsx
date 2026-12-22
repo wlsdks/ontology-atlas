@@ -24,7 +24,7 @@ export interface ListHold {
  * drawn and each group set apart by a larger gap than any inside it. State is said by the word
  * beside each name, so a group has no visible heading, only its name for a screen reader.
  */
-export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading, noAgentHere }: {
+export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading, noAgentHere, noProcessSource }: {
   board: RunningBoard;
   nowMs: number;
   figure: RunFigure;
@@ -39,6 +39,8 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
   reading: boolean;
   /** No coding agent is on this computer, so the empty list leads to setting one up. */
   noAgentHere: boolean;
+  /** This system cannot list running programs, so an empty list is not "no agent is running". */
+  noProcessSource: boolean;
 }) {
   const t = useTranslations('workStatus');
   const names = new Map<string, string>(board.groups.flatMap(group => group.agents.map(agent => [agent.key, nameOf(agent)] as const)));
@@ -66,6 +68,8 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
                 <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('noAgentHere.title')}</p>
                 <Link {...AGENTS_CHAT_ADDRESS} className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('noAgentHere.action')}</Link>
               </div>
+            ) : noProcessSource ? (
+              <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('noProcessSource')}</p>
             ) : (
               <>
                 <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('start.none.title')}</p>

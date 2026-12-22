@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
+import { CARD_READING_MAX, forYouGroups, forYouHead, forYouRowKey, opensAsSheet, sharedSince, waitAge, type ForYouAskRow, type ForYouQuestionRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
-  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, request: null, since, door: { to: '/$locale/topology/' },
+  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, request: null, since, door: { to: '/$locale/topology/' },
 });
 const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => ({
-  kind: 'session', worktreeId, worktree: worktreeId, state: 'approval', firstSeenMs,
+  kind: 'session', worktreeId, worktree: worktreeId, branch: null, path: null, state: 'approval', firstSeenMs,
 });
 const proposal = { kind: 'longSession', triggerAtMs: 500 } as HarnessImproveProposal;
 
@@ -18,11 +18,11 @@ describe('For you rows', () => {
     const groups = forYouGroups({
       asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
-      kept: [{ kind: 'kept', slug: 'b/kept', note: null, questions: [], name: null, domain: null }],
+      kept: [{ kind: 'kept', slug: 'b/kept', note: null, questions: [], name: null, domain: null, document: null }],
       questions: [
-        { kind: 'question', slug: 'c/two', line: 9, statement: 'Later?', name: null, domain: null },
-        { kind: 'question', slug: 'a/one', line: 3, statement: 'First?', name: null, domain: null },
-        { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?', name: null, domain: null },
+        { kind: 'question', slug: 'c/two', line: 9, statement: 'Later?', name: null, domain: null, document: null },
+        { kind: 'question', slug: 'a/one', line: 3, statement: 'First?', name: null, domain: null, document: null },
+        { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?', name: null, domain: null, document: null },
       ],
       proposals: [proposal],
     });
@@ -40,21 +40,42 @@ describe('For you rows', () => {
     const rows = vaultRowsOf({
       kept: [{ slug: 'k', note: 'Two readings disagree.', questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }], name: 'Kept', domain: null }],
       questions: [{ slug: 'q', line: 2, statement: 'Is it cached?', name: null, domain: 'Shop' }],
+      documents: [],
     });
     const groups = forYouGroups({
       asks: [],
       sessions: [],
       kept: rows.flatMap((row) => (row.kind === 'kept' ? [row] : [])),
       // A reader that also listed a kept document's question still draws one row for that document.
-      questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null }],
+      questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null, document: null }],
       proposals: [],
     });
     expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
-    expect(groups.questions[0]).toMatchObject({ questions: ['Which owner?', 'Which date?'] });
+    expect(groups.questions[0]).toMatchObject({ questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }] });
+  });
+
+  it('gives each row its document, and none to a row whose document the read no longer holds', () => {
+    const document = { slug: 'q', definition: 'What it is.', excludes: [], includes: [], unverified: [], path: null, readingChars: 11 };
+    const rows = vaultRowsOf({
+      kept: [{ slug: 'k', note: null, questions: [], name: null, domain: null }],
+      questions: [{ slug: 'q', line: 2, statement: 'Is it cached?', name: null, domain: null }],
+      documents: [document],
+    });
+    expect(rows.map((row) => row.document)).toEqual([null, document]);
+  });
+
+  it('opens a question on the whole sheet only when its document reads past a card', () => {
+    const reading = (readingChars: number): ForYouQuestionRow => ({
+      kind: 'question', slug: 'q', line: 2, statement: 'Is it cached?', name: null, domain: null,
+      document: { slug: 'q', definition: 'What it is.', excludes: [], includes: [], unverified: [], path: null, readingChars },
+    });
+    expect(opensAsSheet(reading(CARD_READING_MAX))).toBe(false);
+    expect(opensAsSheet(reading(CARD_READING_MAX + 1))).toBe(true);
+    expect(opensAsSheet({ ...reading(0), document: null })).toBe(false);
   });
 
   it('heads the page with every row by kind, and the oldest decision with a start', () => {
-    const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null }], questions: [], proposals: [] });
+    const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null, document: null }], questions: [], proposals: [] });
     // A stopped agent says its own wait; a document has no start, so no decision is aged.
     expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, questions: 0, kept: 1, harness: 0, longestMs: null });
     expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
@@ -81,15 +102,17 @@ describe('For you rows', () => {
       ['elsewhere', { agent: 'Codex', folderName: 'g', since: 5, folderRoot: '/g', ask: { action: 'edit' as const, target: 'a.md' }, request: null, door }],
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
-    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', request: 'Tidy', since: 5, door }]);
+    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, request: 'Tidy', since: 5, door }]);
+    const command = { ...waits.get('here')!, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };
+    expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app' });
     expect(askRowsOf(waits, null)).toEqual([]);
   });
 
   it('keeps when a session was first seen waiting, and forgets it once it stops', () => {
     const seen = new Map<string, number>();
-    const worktrees = [{ id: 'w1', path: '/repo/.claude/worktrees/feat-a' }] as never;
+    const worktrees = [{ id: 'w1', path: '/repo/.claude/worktrees/feat-a', branch: 'feat/a' }] as never;
     const waiting = [{ worktreeId: 'w1', pid: 9, state: 'waitingApproval' as const }];
-    expect(sessionRowsOf(waiting, worktrees, 100, seen)).toEqual([{ kind: 'session', worktreeId: 'w1', worktree: 'feat-a', state: 'approval', firstSeenMs: 100 }]);
+    expect(sessionRowsOf(waiting, worktrees, 100, seen)).toEqual([{ kind: 'session', worktreeId: 'w1', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'approval', firstSeenMs: 100 }]);
     expect(sessionRowsOf(waiting, worktrees, 900, seen)[0]?.firstSeenMs).toBe(100);
     expect(sessionRowsOf([{ ...waiting[0]!, state: 'working' as const }], worktrees, 1_000, seen)).toEqual([]);
     expect(seen.size).toBe(0);

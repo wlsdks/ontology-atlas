@@ -198,6 +198,7 @@ export const ComputerPanel = memo(function ComputerPanel(props: ComputerPanelPro
           <span />
         </div>
         <div className="overflow-y-auto overscroll-contain" style={{ marginTop: FIRST_ROW - PAD - 20, maxHeight: ROWS_SHOWN * LINE }}>
+          {status === 'unsupported' ? <p data-testid="running-computer-no-source" className="text-[color:var(--color-text-tertiary)]">{t('tower.noLoadSource')}</p> : null}
           {rows.map((row, index) => <ProgramRow key={row.key} row={row} names={agentNames} repeated={index > 0 && sameHolder(rows[index - 1]!, row)} />)}
         </div>
         <div className={cn(COMPUTER_TABLE_CLASS, 'h-6 items-center')}>

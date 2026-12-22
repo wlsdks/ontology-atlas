@@ -12,7 +12,7 @@
     "ended": "Session ended",
     "started": "started {time}",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count, plural, one {# needs input} other {# need input}}",
+    "waiting": "{count, plural, one {# needs you} other {# need you}}",
     "cleanup": "{count} to clean up",
     "onStage": "{count} on stage",
     "below": "{count} below"
@@ -129,7 +129,7 @@
     },
     "other": "Other programs",
     "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds.",
-    "windows": "On Windows, Atlas does not read this computer's load yet, so it does not judge it. Worktrees and sessions still show.",
+    "noLoadSource": "Atlas reads this computer's load only on macOS, so it does not judge it here. Worktrees and sessions still show.",
     "subagents": {
       "title": "{count, plural, one {# subagent running} other {# subagents running}}",
       "row": "{type} · {model} · {where}",
@@ -231,6 +231,7 @@
     "sub": "sub {number}",
     "notCommitted": "{count} not committed"
   },
+  "noProcessSource": "Atlas does not read running programs on Windows.",
   "start": {
     "line": "{count, plural, one {# place to start} other {# places to start}}",
     "all": "Show all",

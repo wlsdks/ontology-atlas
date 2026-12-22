@@ -1,21 +1,28 @@
 //! The store under the app's data folder: `harness-improve/settings.json` (switch, retention and
 //! the per-install salt, mode 0600) and one folder per repository, named by the SHA-256 of its
 //! real path, mode 0700, holding `ledger.json`, `findings.json`, `dismissed.json`, `state.json`
-//! and the `versions/` a Keep saves an index into. Every file carries `schema: 1`; a file with
-//! another value, or one that does not parse, reads as absent and the next check rebuilds it.
+//! and the `versions/` a Keep saves an index into. Every file carries `schema: 1`. One of a larger
+//! `schema` was written by a newer Atlas: it reads as absent and no write replaces it. Any other
+//! value, or a file that does not parse, reads as absent and the next check rebuilds it; settings
+//! that do not parse are set aside first (`docs/architecture/detail/persistence.md` 2.1).
 
 use super::super::contract::{
-    CheckInterval, Dismissed, Findings, Kind, Ledger, LedgerKeep, MemoryFolder, Reason, Retention,
-    SCHEMA,
+    CheckInterval, Dismissed, Findings, Kind, Ledger, LedgerKeep, MemoryFolder, OffReason, Reason,
+    Retention, SCHEMA,
 };
 use super::check::FolderIndex;
 use super::env::{random_bytes, sha256_hex};
 use crate::lower_hex::lower_hex;
+use confined_files::FormatStanding;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::SystemTime;
 
 pub(crate) const FOLDER: &str = "harness-improve";
 const SETTINGS: &str = "settings.json";
@@ -26,29 +33,191 @@ pub(crate) const STATE: &str = "state.json";
 pub(crate) const VERSIONS: &str = "versions";
 pub(crate) const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
+/// Who decided whether checks run (R-CFG-3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Choice {
+    /// Off until a first-check notice renders, which is the consent.
+    NotAsked,
+    /// A notice rendered, or the person turned the switch.
+    Chosen,
+    /// Settings that did not parse were set aside: off until the person turns the switch, as
+    /// what they had chosen is not known.
+    SetAside,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(from = "SettingsFile", into = "SettingsFile")]
 pub(crate) struct Settings {
     pub(crate) schema: u32,
+    /// Whether checks run now.
     pub(crate) enabled: bool,
     pub(crate) retention: Retention,
-    /// How often a check may start; settings written before it existed read the default.
-    #[serde(default)]
     pub(crate) interval: CheckInterval,
     /// Keys every ledger row's id hash; drawn once per install, never shown.
     pub(crate) salt: String,
+    choice: Choice,
+    /// Keys this build does not know, written back as found (R-CFG-6).
+    kept: Map<String, Value>,
+}
+
+/// `settings.json` as written. `enabled` is always there, as builds before the choice was kept
+/// require it, and holds their default (on) until someone chose; `notAsked` says nobody did, and
+/// those builds pass over it.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsFile {
+    schema: u32,
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    not_asked: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    set_aside: bool,
+    retention: Retention,
+    /// Settings written before it existed read the default.
+    #[serde(default)]
+    interval: CheckInterval,
+    salt: String,
+    #[serde(flatten)]
+    kept: Map<String, Value>,
+}
+
+impl From<SettingsFile> for Settings {
+    fn from(file: SettingsFile) -> Self {
+        let choice = match file.enabled {
+            _ if file.set_aside => Choice::SetAside,
+            Some(_) if !file.not_asked => Choice::Chosen,
+            _ => Choice::NotAsked,
+        };
+        Self {
+            schema: file.schema,
+            enabled: choice == Choice::Chosen && file.enabled == Some(true),
+            retention: file.retention,
+            interval: file.interval,
+            salt: file.salt,
+            choice,
+            kept: file.kept,
+        }
+    }
+}
+
+impl From<Settings> for SettingsFile {
+    fn from(settings: Settings) -> Self {
+        let not_asked = settings.choice == Choice::NotAsked;
+        Self {
+            schema: settings.schema,
+            enabled: Some(not_asked || settings.enabled),
+            not_asked,
+            set_aside: settings.choice == Choice::SetAside,
+            retention: settings.retention,
+            interval: settings.interval,
+            salt: settings.salt,
+            kept: settings.kept,
+        }
+    }
 }
 
 impl Settings {
-    fn fresh() -> Self {
+    fn defaults() -> Self {
         Self {
             schema: SCHEMA,
-            enabled: true,
+            enabled: false,
             retention: Retention::default(),
             interval: CheckInterval::default(),
-            salt: lower_hex(&random_bytes::<32>()),
+            salt: String::new(),
+            choice: Choice::NotAsked,
+            kept: Map::new(),
         }
     }
+
+    fn set_aside() -> Self {
+        Self {
+            choice: Choice::SetAside,
+            ..Self::defaults()
+        }
+    }
+
+    /// The person's or the notice's choice, written with the next save.
+    pub(crate) fn choose(&mut self, enabled: bool) {
+        self.enabled = enabled;
+        self.choice = Choice::Chosen;
+    }
+}
+
+/// The settings as this build may use them.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum StoredSettings {
+    Readable(Settings),
+    /// A first-check notice rendered and its consent could not be written: off, and the next
+    /// notice tries again.
+    ConsentNotSaved(Settings),
+    /// `settings.json` was written by a newer Atlas: off, and never written over.
+    KeptForNewerAtlas,
+}
+
+impl StoredSettings {
+    /// Whether checks run now.
+    pub(crate) fn checks_run(&self) -> bool {
+        matches!(self, Self::Readable(settings) if settings.enabled)
+    }
+
+    /// What the switch and the status show: on while nobody was asked yet, as the first notice
+    /// turns it on.
+    pub(crate) fn shown_on(&self) -> bool {
+        matches!(self, Self::Readable(settings) if settings.enabled || settings.choice == Choice::NotAsked)
+    }
+
+    /// Why checks are off when the person did not turn them off.
+    pub(crate) fn off_reason(&self) -> Option<OffReason> {
+        match self {
+            Self::Readable(settings) if settings.choice == Choice::SetAside => {
+                Some(OffReason::DamagedSettings)
+            }
+            Self::Readable(_) => None,
+            Self::ConsentNotSaved(_) => Some(OffReason::ConsentNotSaved),
+            Self::KeptForNewerAtlas => Some(OffReason::NewerSettings),
+        }
+    }
+
+    pub(crate) fn retention(&self) -> Retention {
+        self.values().map_or_default(|settings| settings.retention)
+    }
+
+    pub(crate) fn interval(&self) -> CheckInterval {
+        self.values().map_or_default(|settings| settings.interval)
+    }
+
+    /// The stored values, when this build may read them.
+    pub(crate) fn values(&self) -> Option<&Settings> {
+        match self {
+            Self::Readable(settings) | Self::ConsentNotSaved(settings) => Some(settings),
+            Self::KeptForNewerAtlas => None,
+        }
+    }
+}
+
+/// A store file this build would replace was written by a newer Atlas.
+#[derive(Debug)]
+pub(crate) struct WrittenByNewerAtlas(PathBuf);
+
+impl std::fmt::Display for WrittenByNewerAtlas {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "{} was written by a newer Atlas and is kept as it is",
+            self.0.display()
+        )
+    }
+}
+
+impl std::error::Error for WrittenByNewerAtlas {}
+
+/// A store file as this build finds it.
+enum Stored<T> {
+    Absent,
+    Current(T),
+    Newer,
+    Damaged,
 }
 
 /// `state.json`: what the runtime remembers about one repository between checks.
@@ -70,6 +239,9 @@ pub(crate) struct RepoState {
     pub(crate) checked_at_ms: Option<u64>,
     /// The newest memory folder change the last check saw.
     pub(crate) memory_changed_at_ms: Option<u64>,
+    /// Keys this build does not know, written back as found.
+    #[serde(flatten)]
+    pub(crate) kept: Map<String, Value>,
     pub(crate) chosen_folder: Option<String>,
     pub(crate) memory_folders: Vec<MemoryFolder>,
     pub(crate) partial: Vec<Reason>,
@@ -127,6 +299,7 @@ impl RepoState {
             due_at_ms: None,
             checked_at_ms: None,
             memory_changed_at_ms: None,
+            kept: Map::new(),
             chosen_folder: None,
             memory_folders: Vec::new(),
             partial: Vec::new(),
@@ -168,12 +341,17 @@ pub(crate) fn repo_key(root: &Path) -> String {
 #[derive(Debug, Clone)]
 pub(crate) struct Store {
     root: PathBuf,
+    /// The last first-check notice's consent could not be written.
+    consent_not_saved: Arc<AtomicBool>,
 }
 
 impl Store {
     pub(crate) fn new(data: &Path) -> Self {
+        let root = data.join(FOLDER);
+        confined_files::prune_set_aside(&root, SystemTime::now());
         Self {
-            root: data.join(FOLDER),
+            root,
+            consent_not_saved: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -182,26 +360,83 @@ impl Store {
     }
 
     /// The settings as stored, or the defaults with no salt when none are; creates nothing.
-    pub(crate) fn settings(&self) -> Settings {
-        read_json(&self.root.join(SETTINGS)).unwrap_or_else(|| Settings {
-            salt: String::new(),
-            ..Settings::fresh()
-        })
+    pub(crate) fn settings(&self) -> StoredSettings {
+        let settings = match read_stored(&self.root.join(SETTINGS)) {
+            Stored::Current(settings) => settings,
+            Stored::Newer => return StoredSettings::KeptForNewerAtlas,
+            Stored::Damaged => Settings::set_aside(),
+            Stored::Absent => self.unstored(),
+        };
+        if settings.choice == Choice::NotAsked && self.consent_not_saved.load(Ordering::Relaxed) {
+            StoredSettings::ConsentNotSaved(settings)
+        } else {
+            StoredSettings::Readable(settings)
+        }
     }
 
-    /// The settings, created with a fresh salt when there are none.
-    pub(crate) fn settings_or_create(&self) -> io::Result<Settings> {
-        if let Some(settings) = read_json::<Settings>(&self.root.join(SETTINGS))
-            && !settings.salt.is_empty()
+    /// The settings when none are stored. A notice that already rendered for a repository is the
+    /// consent: builds before the choice was kept wrote no settings at the notice.
+    fn unstored(&self) -> Settings {
+        let mut settings = Settings::defaults();
+        if self
+            .repos()
+            .iter()
+            .any(|(_, state)| state.notice_shown_at_ms.is_some())
         {
-            return Ok(settings);
+            settings.choose(true);
         }
+        settings
+    }
+
+    /// The settings, created with a fresh salt when there are none. Settings that do not parse
+    /// are set aside first (R-CFG-8); a newer Atlas's are an error and stay as they are.
+    pub(crate) fn settings_or_create(&self) -> io::Result<Settings> {
+        let path = self.root.join(SETTINGS);
+        let base = match read_stored::<Settings>(&path) {
+            Stored::Current(settings) if !settings.salt.is_empty() => return Ok(settings),
+            Stored::Current(settings) => settings,
+            Stored::Newer => return Err(io::Error::other(WrittenByNewerAtlas(path))),
+            Stored::Damaged => {
+                confined_files::set_aside(&path)?;
+                Settings::set_aside()
+            }
+            Stored::Absent => self.unstored(),
+        };
         let settings = Settings {
             salt: lower_hex(&random_bytes::<32>()),
-            ..self.settings()
+            ..base
         };
         self.save_settings(&settings)?;
         Ok(settings)
+    }
+
+    /// A first-check notice rendered: the consent that turns checks on, unless someone already
+    /// chose. A newer Atlas's settings are left as they are and answer no error; a consent that
+    /// could not be written shows checks off until the next notice writes it.
+    pub(crate) fn consent_from_notice(&self) -> io::Result<()> {
+        let stored = self.settings();
+        if stored
+            .values()
+            .is_none_or(|settings| settings.choice != Choice::NotAsked)
+        {
+            return Ok(());
+        }
+        let saved = self.settings_or_create().and_then(|mut settings| {
+            settings.choose(true);
+            self.save_settings(&settings)
+        });
+        self.consent_not_saved
+            .store(saved.is_err(), Ordering::Relaxed);
+        saved
+    }
+
+    /// The person turned the switch.
+    pub(crate) fn choose(&self, enabled: bool) -> io::Result<()> {
+        let mut settings = self.settings_or_create()?;
+        settings.choose(enabled);
+        self.save_settings(&settings)?;
+        self.consent_not_saved.store(false, Ordering::Relaxed);
+        Ok(())
     }
 
     pub(crate) fn save_settings(&self, settings: &Settings) -> io::Result<()> {
@@ -367,16 +602,37 @@ fn folder_bytes(path: &Path) -> u64 {
 
 /// A JSON file whose `schema` is this build's; anything else reads as absent.
 pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    let bytes = fs::read(path).ok()?;
-    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    if value.get("schema").and_then(serde_json::Value::as_u64) != Some(u64::from(SCHEMA)) {
-        return None;
+    match read_stored(path) {
+        Stored::Current(value) => Some(value),
+        Stored::Absent | Stored::Newer | Stored::Damaged => None,
     }
-    serde_json::from_value(value).ok()
 }
 
-/// Writes `name` in `dir` whole or not at all: a 0600 temporary file, synced, then renamed.
+fn read_stored<T: DeserializeOwned>(path: &Path) -> Stored<T> {
+    let Ok(bytes) = fs::read(path) else {
+        return Stored::Absent;
+    };
+    let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+        return Stored::Damaged;
+    };
+    match confined_files::format_standing(&value, "schema", SCHEMA) {
+        FormatStanding::Newer => Stored::Newer,
+        FormatStanding::Own => {
+            serde_json::from_value(value).map_or(Stored::Damaged, Stored::Current)
+        }
+        FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
+            Stored::Damaged
+        }
+    }
+}
+
+/// Writes `name` in `dir` whole or not at all: a 0600 temporary file, synced, then renamed. A
+/// file there of a newer Atlas's `schema` is never replaced.
 pub(crate) fn write_json<T: Serialize>(dir: &Path, name: &str, value: &T) -> io::Result<()> {
+    let target = dir.join(name);
+    if matches!(read_stored::<Value>(&target), Stored::Newer) {
+        return Err(io::Error::other(WrittenByNewerAtlas(target)));
+    }
     let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
     let temporary = dir.join(format!(".{name}.{}.tmp", lower_hex(&random_bytes::<6>())));
     let mut options = fs::OpenOptions::new();
@@ -390,7 +646,7 @@ pub(crate) fn write_json<T: Serialize>(dir: &Path, name: &str, value: &T) -> io:
         file.write_all(&bytes)?;
         file.sync_all()
     });
-    let published = written.and_then(|()| fs::rename(&temporary, dir.join(name)));
+    let published = written.and_then(|()| fs::rename(&temporary, &target));
     if published.is_err() {
         let _ = fs::remove_file(&temporary);
     }

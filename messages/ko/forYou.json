@@ -1,5 +1,5 @@
 {
-  "title": "입력 필요",
+  "title": "내 차례",
   "lede": "멈춘 에이전트, 열린 질문, Claude Code 메모리 제안처럼 내가 정해야 하는 것을 하나씩 보여 줘요.",
   "head": {
     "stopped": "에이전트 {count}개가 멈춰 있어요",
@@ -15,7 +15,8 @@
       "three": "{a}, {b}와 {c}"
     },
     "oldest": "가장 오래된 것은 {age} 전",
-    "none": "기다리는 것 없음"
+    "none": "기다리는 것 없음",
+    "unread": "읽지 못한 것이 있어요"
   },
   "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
   "groupStopped": "멈춰서 기다리는 에이전트",
@@ -26,31 +27,32 @@
   "ago": "{age} 전",
   "stoppedFor": "멈춘 지 {age}",
   "stoppedForAtLeast": "멈춘 지 {age} 넘음",
+  "stoppedJustSeen": "멈춘 것을 방금 봤어요",
+  "ageAtLeast": "{age} 넘음",
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",
     "edit": "{agent}가 {target} 파일을 바꾸려고 해요",
     "delete": "{agent}가 {target} 파일을 지우려고 해요",
     "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
-    "other": "{agent}가 계속하기 전에 묻고 있어요"
+    "other": "{agent}가 계속하기 전에 묻고 있어요",
+    "where": "Atlas 대화"
   },
   "session": {
     "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
     "answer": "{worktree}에서 Claude Code가 답을 기다려요",
-    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요. 세션이 열린 터미널이나 앱에서 답해 주세요.",
-    "state": {
-      "approval": "승인을 기다려요",
-      "answer": "답을 기다려요"
+    "unread": "Atlas는 세션이 묻는 내용을 읽지 않아요.",
+    "waits": {
+      "approval": "{worktree}에서 승인을 기다려요",
+      "answer": "{worktree}에서 답을 기다려요"
     }
   },
   "kept": {
     "title": "{concept} 개념은 내가 정할 차례예요",
-    "note": "에이전트 메모: {note}",
-    "noNote": "함께 남긴 메모가 없어요."
+    "note": "에이전트 메모: {note}"
   },
   "questionLine": "{line}행",
   "decide": {
-    "harness": "{title}: 이 메모를 Claude Code 메모에 더할까요?",
-    "question": "{concept} 문서가 아직 정하지 못한 것이에요. 답해 주세요.",
+    "harness": "{title}: 이\u00a0메모를 Claude Code 메모리에 넣을까요?",
     "kept": "{concept} 문서에서 정할 것이 남아 있어요. 문서를 열어 정해 주세요.",
     "execute": "이 명령을 실행해도 될까요?",
     "edit": "이 파일을 바꿔도 될까요?",
@@ -59,78 +61,53 @@
     "other": "계속해도 될까요?"
   },
   "artifact": {
-    "harness": "Claude Code가 세션마다 읽게 돼요",
-    "question": "에이전트가 문서에 남긴 그대로예요",
-    "kept": "에이전트가 문서에 남긴 메모와 질문이에요",
-    "execute": "{agent}가 실행하려는 명령",
-    "edit": "{agent}가 바꾸려는 파일",
-    "delete": "{agent}가 지우려는 것",
-    "read": "{agent}가 읽으려는 곳",
-    "other": "{agent}가 묻는 것",
-    "newFile": "Claude Code 메모 폴더에 새 파일"
+    "question": "문서에 적힌 질문",
+    "kept": "문서에 적힌 메모와 질문",
+    "newFile": "Claude Code 메모리 폴더에 새 파일"
   },
   "consequence": {
-    "keep": {
-      "when": "적용하면",
-      "then": "다음 세션부터 Claude Code가 세션을 시작할 때 이 메모를 읽어요. 여기서나 개선에서 되돌릴 수 있어요."
-    },
-    "notNow": {
-      "when": "지금은 말고",
-      "then": "지금보다 1.5배 이상 커질 때만 다시 보여 줘요."
-    },
-    "answer": {
-      "when": "답하면",
-      "then": "에이전트가 문서에 답을 적고 이 질문을 지워요."
-    },
-    "leave": {
-      "when": "그대로 두면",
-      "then": "질문은 문서에 남고, 여기에서 계속 기다려요."
-    },
+    "keep": "다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽고, 필요하면 메모를 열어요. 되돌릴 수 있어요.",
+    "improve": "개선에서 적용하면 다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽어요.",
+    "notNow": "이 비중이 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
+    "answer": "리뷰에서 답을 쓰면 에이전트가 문서에 적고 이 질문을 지워요.",
     "allow": {
       "when": "허락하면",
       "then": "{agent}가 이 일을 한 번 하고 하던 일을 이어 가요."
     },
     "reject": {
       "when": "거절하면",
-      "then": "{agent}가 이 일 없이 다른 방법을 찾거나 다시 물어요."
+      "then": "{agent}가 이 일을 하지 않아요."
     },
-    "workshop": {
-      "when": "실행 중 화면에서 열면",
-      "then": "이 세션의 터미널에서 허락하거나 거절해요"
-    },
-    "wait": {
-      "when": "그대로 두면",
-      "then": "Claude Code는 계속 기다려요"
-    }
+    "workshop": "실행 중 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
+  },
+  "document": {
+    "includes": "다루는 것",
+    "excludes": "다루지 않는 것",
+    "unverified": "이 문서의 미검증 줄",
+    "code": "코드"
+  },
+  "fact": {
+    "task": "맡긴 일",
+    "branch": "브랜치",
+    "folder": "폴더",
+    "asks": "묻는 내용",
+    "also": "함께 바뀌는 것",
+    "bytes": "세션을 시작할 때마다 {bytes}를 더 읽어요"
+  },
+  "cost": {
+    "context": "전체 맥락 토큰의 {share}",
+    "turnTime": "전체 턴 시간의 {share}"
+  },
+  "evidence": {
+    "sessions": "세션 {total}개 중 {count}개",
+    "subagents": "하위 에이전트 {total}개 중 {count}개"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
-  "why": {
-    "evidence": "근거",
-    "concept": "문서",
-    "request": "맡긴 일",
-    "open": "펼치기",
-    "close": "접기",
-    "bytes": "이 메모로 세션을 시작할 때마다 {bytes}를 더 읽어요",
-    "line": {
-      "longSession": "세션 {total}개 중 {count}개가 길어졌어요 · {name}: {trigger}",
-      "waitTurns": "세션 {sessions}개에서 기다리거나 확인만 한 차례가 {turns}번이었어요",
-      "overlap": "30초 넘는 명령이 다른 세션과 {minutes} 겹쳤고, 가장 많을 때 {peak}개가 함께 돌았어요",
-      "bigOutput": "세션 {sessions}개에서 15,000자 넘는 결과 {count}개를 통째로 읽었어요",
-      "repeatCommand": "세션 {sessions}개에서 같은 명령을 세 번 이상 돌렸고, 두 번째 이후에 모두 {minutes} 걸렸어요",
-      "wideSubagent": "하위 에이전트 {count}개가 도구를 80번 넘게 불렀고, 가장 많은 것은 {calls}번이었어요",
-      "longCall": "명령 {count}개가 세션을 3분 넘게 붙잡았고, 모두 합쳐 {minutes} 걸렸어요"
-    }
-  },
-  "tally": {
-    "longSession": "길어진 세션",
-    "rest": "나머지",
-    "caption": "한 칸이 세션 하나 · {name}: {trigger}"
-  },
   "action": {
     "conversation": "대화 열기",
     "workshop": "실행 중 화면에서 보기",
     "document": "문서 열기",
-    "unknowns": "리뷰에서 답하기",
+    "unknowns": "답하러 가기",
     "keep": "적용",
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
@@ -145,9 +122,10 @@
   "calm": "지금 내 차례인 건 없어요",
   "calmBody": "에이전트가 혼자 정하지 않고 남긴 것이 생기면 여기에 바로 나타나요.",
   "calmFacts": {
+    "title": "지금 보고 있는 것",
     "working": "Claude Code <b>{running}개</b>가 일하는 중이고, 멈춘 것은 없어요",
     "questions": "이 폴더의 문서 {read}개에 열린 질문은 <b>{open}개</b>예요",
-    "checked": "Claude Code 세션은 <b>{when}</b>에 마지막으로 살폈어요",
+    "checked": "메모리 제안을 찾는 점검은 <b>{when}</b>에 마지막으로 했어요",
     "todayAt": "오늘 {time}"
   },
   "recent": "최근에 정한 메모",
@@ -184,7 +162,7 @@
     "wideSubagent": "도구를 80번 넘게 부른 하위 에이전트가 {count}개예요",
     "longCall": "세션을 3분 넘게 붙잡은 명령이 {count}개예요"
   },
-  "privacy": "이 화면은 아무것도 이 Mac 밖으로 보내지 않아요. 파일은 내가 버튼을 눌렀을 때만 바뀌어요.",
+  "privacy": "이 화면은 아무것도 이 Mac 밖으로 보내지 않아요.",
   "noFolder": "폴더를 열면 내 차례가 보여요",
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",

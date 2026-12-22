@@ -18,7 +18,7 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
     lastCommitAt: null,
     lastCommitAuthor: null,
     lock: null,
-    acpPid: null,
+    acpPids: [],
     agentProcesses: [],
     ...patch,
   };

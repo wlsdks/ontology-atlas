@@ -33,7 +33,7 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
     lastCommitAt: (NOW - 30 * MIN) / 1000,
     lastCommitAuthor: null,
     lock: null,
-    acpPid: null,
+    acpPids: [],
     agentProcesses: [],
     ...patch,
   };
@@ -268,11 +268,12 @@ describe('a session with 18 subagents', () => {
 
 describe('asks', () => {
   const push: CommandLineRead = { line: line('git push -u origin x'), push: { remote: 'origin', refspecs: ['x'] }, whole: true };
-  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpPid: 50 })];
+  const tree = [worktree('main', { path: '/repo', branch: 'main', mainCheckout: true, standing: 'base' }), worktree('x', { branch: 'x', acpPids: [50] })];
   const wait = (patch: Partial<RunningWait> = {}): RunningWait => ({
     key: 'session-1:request-1',
     agent: 'Claude Code',
     since: NOW - 40 * S,
+    agentPid: 50,
     folderRoot: '/repo',
     answer: { kind: 'command', command: 'git push -u origin x', cwd: '/repo/.claude/worktrees/x/src' },
     ...patch,
@@ -322,6 +323,20 @@ describe('asks', () => {
   it('opens a write there with no answer', () => {
     const agent = only({ worktrees: tree, waits: [wait({ answer: { kind: 'openThere' }, ask: { action: 'edit', target: 'notes.md' }, folderRoot: '/repo/.claude/worktrees/x' })] });
     expect(agent.ask).toMatchObject({ question: { kind: 'card', action: 'edit', target: 'notes.md' }, choices: [], openThere: true });
+  });
+
+  it('shows a request on the card of the Atlas conversation that asks, beside another in the same worktree', () => {
+    const two = [tree[0], worktree('x', { branch: 'x', acpPids: [50, 51] })];
+    const agents = boardAgents(boardOf({ worktrees: two, waits: [wait({ agentPid: 51 })], activity: files }).board);
+    expect(agents.map(agent => agent.key).sort()).toEqual(['acp:50', 'acp:51']);
+    expect(agents.find(agent => agent.key === 'acp:51')?.ask).toMatchObject({ waitKey: 'session-1:request-1' });
+    expect(agents.find(agent => agent.key === 'acp:50')?.ask).toBeNull();
+  });
+
+  it('keeps a request that names no Atlas program on a card of its own', () => {
+    const agents = boardAgents(boardOf({ worktrees: tree, waits: [wait({ agentPid: null })], activity: files }).board);
+    expect(agents.map(agent => agent.key).sort()).toEqual(['acp:50', 'chat:session-1']);
+    expect(agents.find(agent => agent.key === 'acp:50')?.ask).toBeNull();
   });
 
   it('shows one request a conversation at a time, the oldest', () => {

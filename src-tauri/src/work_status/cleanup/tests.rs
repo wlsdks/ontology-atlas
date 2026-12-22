@@ -364,6 +364,23 @@ fn plant_origin_ahead(repo: &Repo) {
     repo.git(&["fetch", "-q", "origin"]);
 }
 
+/// A branch whose origin copy is ahead stays kept only while the read of origin's refs answers:
+/// when that read does not finish, nothing is judged, and nothing is removed.
+#[cfg(unix)]
+#[test]
+fn a_read_of_origins_refs_that_never_ends_leaves_nothing_to_remove() {
+    let repo = Repo::new("origin-read-hangs");
+    plant_origin_ahead(&repo);
+    assert!(Census::read(&repo.main, None, FetchState::Fetched).is_ok());
+
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&stand_ins, "refs/remotes/origin");
+    let _installed = crate::git::stand_in::install(&stand_ins, std::time::Duration::from_secs(1));
+    let census = Census::read(&repo.main, None, FetchState::Fetched);
+    assert_eq!(census.err(), Some("unreadable"));
+}
+
 fn expected_rule_three() -> BTreeMap<String, Option<KeptReason>> {
     let files = |path: &str| KeptReason::Files {
         paths: vec![path.into()],

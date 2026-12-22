@@ -1,0 +1,15 @@
+{
+  "contractVersion": 2,
+  "bindings": [
+    {
+      "projectSlug": "atlas",
+      "source": {
+        "id": "sha256:id",
+        "rootPath": "/code/atlas",
+        "kind": "git"
+      },
+      "boundAt": "2026-12-01T00:00:00.000Z",
+      "receipt": null
+    }
+  ]
+}

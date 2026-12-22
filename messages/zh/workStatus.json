@@ -12,7 +12,7 @@
     "ended": "会话已结束",
     "started": "{time} 开始",
     "worktrees": "{count} 个工作树",
-    "waiting": "{count} 项需要输入",
+    "waiting": "{count} 项等你决定",
     "cleanup": "{count} 个待清理",
     "onStage": "台上 {count}",
     "below": "下方 {count}"
@@ -129,7 +129,7 @@
     },
     "other": "其他程序",
     "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。",
-    "windows": "在 Windows 上，Atlas 还不读取这台电脑的负载，因此不做判断。工作树和会话仍会显示。",
+    "noLoadSource": "Atlas 只在 macOS 上读取这台电脑的负载，因此在这里不做判断。工作树和会话仍会显示。",
     "subagents": {
       "title": "{count} 个子代理正在运行",
       "row": "{type} · {model} · {where}",
@@ -231,6 +231,7 @@
     "sub": "子 {number}",
     "notCommitted": "未提交 {count}"
   },
+  "noProcessSource": "在 Windows 上，Atlas 不读取正在运行的程序。",
   "start": {
     "line": "可开始的位置 {count}",
     "all": "全部显示",

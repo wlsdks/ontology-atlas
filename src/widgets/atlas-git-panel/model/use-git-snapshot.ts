@@ -37,7 +37,8 @@ export function useGitSnapshot({
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
   const snapshotPushFailure = useMemo(() => {
     const push = snapshotResult?.push;
-    if (!push || push.pushed) return null;
+    // A send can succeed and still carry a message: the branch's tracking could not be set.
+    if (!push || (push.pushed && !push.message)) return null;
     return push.message ? gitErrorMessage(push.message, failureLookup) : push.guidance;
   }, [snapshotResult, failureLookup]);
 
