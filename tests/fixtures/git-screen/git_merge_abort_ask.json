@@ -95,6 +95,18 @@
       "state": "asks"
     },
     "args": {},
+    "state": "the index cannot be put back"
+  },
+  {
+    "answer": {
+      "conflicted": [
+        "a.txt"
+      ],
+      "kept": [],
+      "question": "question",
+      "state": "asks"
+    },
+    "args": {},
     "state": "another Git holds the lock"
   },
   {

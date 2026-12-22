@@ -102,6 +102,42 @@ fn an_edit_is_held_and_put_back_with_the_file_open_again() {
     assert_eq!(stopped(&planted)["ready"], false);
 }
 
+/// A note behind a mark is somebody's text. What Git itself writes there never is, whichever of its
+/// commands wrote it.
+#[test]
+fn an_edit_on_the_line_of_a_mark_is_held() {
+    type Before = fn(&Planted);
+    let befores: [(&str, Before); 4] = [
+        ("as the merge left it", |_| {}),
+        ("staged with its marks", |planted| {
+            planted.git(&["add", "a.txt"]);
+        }),
+        ("its marks written again", |planted| {
+            planted.git(&["checkout", "--merge", "a.txt"]);
+        }),
+        ("written again once settled", |planted| {
+            choose(planted, "a.txt", Choice::Ours);
+            planted.git(&["checkout", "--merge", "a.txt"]);
+        }),
+    ];
+    for (what, before) in befores {
+        let planted = usual("settle-label");
+        before(&planted);
+        let answer = choose(&planted, "a.txt", Choice::Theirs);
+        assert_eq!(answer, done(), "{what}");
+
+        let planted = usual("settle-label");
+        before(&planted);
+        let text = text(&planted, "a.txt").unwrap();
+        let noted = text.replacen(">>>>>>> ", ">>>>>>> ask Mina about ", 1);
+        assert_ne!(noted, text);
+        planted.write("a.txt", &noted);
+        let answer = choose(&planted, "a.txt", Choice::Theirs);
+        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(bytes(&planted, "a.txt"), noted.as_bytes(), "{what}");
+    }
+}
+
 #[test]
 fn an_edit_that_cannot_be_held_is_asked_about_first() {
     let planted = three("settle-full");
@@ -175,6 +211,21 @@ fn a_folder_where_the_file_was_is_never_replaced() {
         text(&planted, "gone.txt/mine.txt").as_deref(),
         Some("mine\n")
     );
+}
+
+/// A file where the path needs a folder: Git would delete it to make one.
+#[test]
+fn a_file_where_the_folder_was_is_never_replaced() {
+    let planted = three("settle-file-for-folder");
+    planted.remove("folder/lost.txt");
+    let _ = fs::remove_dir(planted.work.join("folder"));
+    planted.write("folder", "mine\n");
+    let before = Whole::of(&planted);
+    assert_eq!(
+        choose(&planted, "folder/lost.txt", Choice::Keep),
+        json!({"state": "changed"})
+    );
+    assert_eq!(Whole::of(&planted), before);
 }
 
 #[test]
@@ -310,6 +361,36 @@ mod on_unix {
             assert!(answer.is_err(), "{refused}");
             assert_eq!(Whole::of(&planted), before, "{refused}");
         }
+        assert_eq!(held(&planted), 0);
+    }
+
+    /// Written by another program after the press read the file and before it took it away.
+    #[test]
+    fn a_write_during_the_press_stops_it_and_stands() {
+        let planted = three("settle-write-during");
+        planted.write("a.png", b"\0by hand");
+        let before = Whole::of(&planted);
+        let picture = planted.work.join("a.png");
+        let read = planted.work.with_file_name("read");
+        let writes = format!(
+            "case \" $* \" in *' hash-object '*) touch '{read}';; \
+             *' ls-files '*) [ -e '{read}' ] && printf 'agent' > '{picture}';; esac",
+            read = read.display(),
+            picture = picture.display()
+        );
+        let stamp = file(&planted, "a.png")["stamp"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let answer = {
+            let _writing = with_git(&planted, "2.54.0", &writes);
+            let path = "a.png".to_string();
+            git_conflict_settle(planted.vault(), path, stamp, Choice::Theirs, None)
+        };
+        assert_eq!(bytes(&planted, "a.png"), b"agent");
+        assert_eq!(json!(answer.unwrap()), json!({"state": "changed"}));
+        let after = Whole::of(&planted);
+        assert_eq!((after.index, after.marks), (before.index, before.marks));
         assert_eq!(held(&planted), 0);
     }
 

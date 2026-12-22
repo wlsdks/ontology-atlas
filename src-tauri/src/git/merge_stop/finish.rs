@@ -7,6 +7,7 @@ use hardened_git::OperationInProgress;
 
 use super::conflicts::{GitConflict, conflicts};
 use super::entries::Entry;
+use super::left_marks::marked_and_unlisted;
 use super::stopped::{Conflict, InIndex, Stopped};
 use super::{FileShown, GitFinishAnswer, NotReady};
 use crate::git::repository_commit::GitCommitAnswer;
@@ -24,6 +25,10 @@ pub(super) fn finish(repo_root: &Path, files: &[FileShown]) -> Result<GitFinishA
     let now = conflicts(repo_root, &stopped)?;
     let open = now.iter().filter(|file| file.settled.is_none());
     let paths: Vec<String> = open.map(|file| file.path.clone()).collect();
+    if !paths.is_empty() {
+        return Ok(GitFinishAnswer::NotReady(NotReady { paths }));
+    }
+    let paths = marked_and_unlisted(repo_root, &stopped)?;
     if !paths.is_empty() {
         return Ok(GitFinishAnswer::NotReady(NotReady { paths }));
     }

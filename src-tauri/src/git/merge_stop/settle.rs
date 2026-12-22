@@ -6,11 +6,13 @@ use std::path::Path;
 use hardened_git::OperationInProgress;
 use serde::Deserialize;
 
-use super::GitSettleAnswer;
 use super::conflicts::{GitConflict, Shape, conflicts};
 use super::entries::{Entry, put, when_free};
+use super::marks::Sign;
 use super::stopped::{Conflict, Stopped};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
+use super::{GitSettleAnswer, words};
+use crate::git::discard::left;
 use crate::git::document::withheld::is_reached_without_links;
 use crate::git::held_files::{bytes_of, readable};
 use crate::git::held_text::{Act, Left, Standing, Taking, is_free};
@@ -121,20 +123,33 @@ impl Press<'_> {
                 return Ok(GitSettleAnswer::Asks);
             }
         }
+        let known = &self.stopped.index;
+        let index = IndexBefore::read(repo_root, &self.stopped.git_dir, known)?;
+        let Some(mut index) = index else {
+            return Ok(GitSettleAnswer::Changed);
+        };
         let mut aside = SetAside::of(Act::Side);
         if stands && !aside.take(repo_root, path, &self.as_seen)? {
-            aside.give_back(repo_root)?;
-            return Ok(GitSettleAnswer::Changed);
+            return Ok(match aside.give_back(repo_root) {
+                paths if paths.is_empty() => GitSettleAnswer::Changed,
+                paths => GitSettleAnswer::NotBack {
+                    paths,
+                    reason: String::new(),
+                },
+            });
         }
-        let mut index = IndexBefore::read(repo_root, &self.stopped.git_dir)?;
         if let Err(error) = write(repo_root, path, entry, &mut index) {
-            aside.note(repo_root);
-            let index = index.put_back();
-            aside.give_back(repo_root)?;
-            index?;
-            return Err(error);
+            aside.note(repo_root, &[path]);
+            let mut paths = index.give_back(known);
+            paths.extend(aside.give_back(repo_root));
+            if paths.is_empty() {
+                return Err(error);
+            }
+            paths.dedup();
+            let reason = words(&error);
+            return Ok(GitSettleAnswer::NotBack { paths, reason });
         }
-        let put_back = taking.finish(|path| Left::read(repo_root, path));
+        let put_back = taking.finish(|path| written(repo_root, path, entry));
         aside.throw_away();
         if entry.is_none() {
             clear_folders(repo_root, path);
@@ -176,10 +191,42 @@ impl Press<'_> {
         let text = Standing::read(repo_root, path);
         Ok(match (written, text) {
             (Ok(written), Some(Standing::File { bytes, .. })) => {
-                !self.shown.marks.are_all_that_differs(&written, &bytes)
+                let marks = self.shown.marks;
+                !marks.are_all_that_differs(&written, &bytes, |sign, name| {
+                    self.is_what_git_calls(sign, name)
+                })
             }
             _ => true,
         })
+    }
+
+    /// As `git checkout --merge` calls the sides, and beside a merge made again as the merge itself did.
+    fn is_what_git_calls(&self, sign: Sign, name: &str) -> bool {
+        let again = match sign {
+            Sign::Ours => "ours",
+            Sign::Common => "base",
+            Sign::Theirs => "theirs",
+        };
+        if name == again {
+            return true;
+        }
+        if !self.conflict.is_left_made_again || sign != Sign::Theirs {
+            return false;
+        }
+        // The branch or the commit that the person named to Git.
+        if name.is_empty() || name.chars().any(char::is_control) {
+            return false;
+        }
+        let commit = format!("{name}^{{commit}}");
+        let ask = [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ];
+        let found = printed(self.repo_root, &ask, b"");
+        found.is_ok_and(|found| self.stopped.heads == [readable(&found).trim().to_string()])
     }
 }
 
@@ -224,6 +271,20 @@ fn can_run(_found: &std::fs::Metadata) -> bool {
     false
 }
 
+/// What stands at `path` when it is `entry`, or nothing where there is none. Any other text there is of
+/// somebody who wrote it since.
+fn written(repo_root: &Path, path: &str, entry: Option<&Entry>) -> Left {
+    if entry.is_some() {
+        return left(repo_root, ":0", path);
+    }
+    let left = Left::read(repo_root, path);
+    if left == Left::Nothing {
+        left
+    } else {
+        Left::Unknown
+    }
+}
+
 /// `entry` in the index and, where nothing stands, on disk.
 fn write(
     repo_root: &Path,
@@ -231,8 +292,7 @@ fn write(
     entry: Option<&Entry>,
     index: &mut IndexBefore<'_>,
 ) -> Result<(), String> {
-    put(repo_root, &[(path, entry)])?;
-    index.note()?;
+    index.change(&[(path, entry)])?;
     if entry.is_some() {
         write_staged(repo_root, &[path])?;
     }

@@ -99,6 +99,16 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
   nativeInvoke: () => (native.on ? vi.fn(async (command: string) => (command === 'acp_setup_plan' ? native.setupPlan : null)) : null),
 }));
 
+/** The maps whose code the app's server reads, each with the project the person opened. */
+const codeReach = vi.hoisted(() => ({ connected: new Map<string, string>(), otherwise: 'none', finalizedAt: null as string | null }));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/open-vault/tauri-open-vault-tree-facts')>()),
+  readCodeReach: async (vaultPath: string) => {
+    const projectRoot = codeReach.connected.get(vaultPath) ?? null;
+    return { projectRoot, code: projectRoot ? 'connected' : codeReach.otherwise, finalizedAt: codeReach.finalizedAt };
+  },
+}));
+
 /** Rust's plan for a Mac with neither Node.js nor Claude Code. */
 const FROM_NOTHING = {
   runtimeId: 'claude-acp',
@@ -120,7 +130,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
   tauriVaultFileExists: async () => logFile.exists,
 }));
 
+import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
@@ -144,6 +156,7 @@ beforeEach(() => {
   native.on = false;
   native.setupPlan = null;
   logFile.exists = true;
+  codeReach.finalizedAt = null;
 });
 
 function renderPanel(overrides: Partial<PanelProps> = {}) {
@@ -246,6 +259,7 @@ describe('VaultAgentPanel', () => {
     // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
     native.on = true;
     vi.mocked(runAgentTurn).mockClear();
+    codeReach.connected.set('/project/atlas', '/project');
     renderPanel({ vaultPath: '/project/atlas' });
     expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
     expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
@@ -253,6 +267,106 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(screen.getByTestId('agent-scope-accept'));
     fireEvent.click(await screen.findByTestId('construction-action'));
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
+  describe('a build that ended before the map was finished', () => {
+    /** What the server's finalize leaves on disk, for the look after it. */
+    const leavesItsTime = () => { codeReach.finalizedAt = '2999-01-01T00:00:00.000Z'; };
+    /** Each turn's last call, in order: a finalize that went through, one left on a card, or none. */
+    async function playing(...endings: ('finalized' | 'finalize held' | 'nothing')[]) {
+      native.on = true;
+      codeReach.connected.set('/project/atlas', '/project');
+      const call = { name: 'finalize_project_meaning', args: { projectSlug: 'projects/p' } };
+      vi.mocked(runAgentTurn).mockReset().mockImplementation(async (args) => {
+        const ending = endings.shift();
+        if (ending === 'finalized') {
+          leavesItsTime();
+          await args.onEvent({ seq: 1, kind: 'toolResult', callId: 'c1', ...call, target: 'projects/p', sentChars: 10, outcome: 'ok', summary: call.name, applied: true });
+        }
+        if (ending === 'finalize held') await args.onEvent({ seq: 1, kind: 'writeHeld', heldId: 'h1', callId: 'c1', ...call, shown: '{}', shownKind: 'arguments' });
+        await args.onEvent({ seq: 2, kind: 'done' });
+        return 'ended';
+      });
+      const view = renderPanel({ vaultPath: '/project/atlas' });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      fireEvent.click(await screen.findByTestId('construction-action'));
+      await waitFor(() => expect(screen.getByTestId('agent-turn')).toHaveAttribute('data-turn-status', 'done'));
+      return view;
+    }
+    const ask = (text: string) => {
+      const input = screen.getByTestId('vault-agent-input');
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    };
+    const unfinished = () => screen.queryByTestId('agent-build-unfinished');
+
+    it('offers the build again under the last turn, with what a press sends, and once more on return', async () => {
+      const view = await playing('nothing', 'finalized');
+      expect(await screen.findByTestId('agent-build-unfinished')).toHaveTextContent(messages.vaultAgentPanel.construction.unfinished);
+      expect(screen.getByTestId('construction-action')).toHaveTextContent('24');
+
+      view.unmount();
+      renderPanel({ vaultPath: '/project/atlas' });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(await screen.findByTestId('agent-empty-stage')).toBeInTheDocument();
+      expect(unfinished()).toBeInTheDocument();
+
+      fireEvent.click(await screen.findByTestId('construction-action'));
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(runAgentTurn).mock.calls[1]![0].turn).toMatchObject({ construction: true });
+      await waitFor(() => expect(unfinished()).toBeNull());
+      expect(screen.queryByTestId('construction-action')).toBeNull();
+    });
+
+    it('says nothing more once any later turn finished the map', async () => {
+      await playing('nothing', 'finalized');
+      ask('Finish it');
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(unfinished()).toBeNull());
+    });
+
+    it('goes by the finalize on disk: one from before says nothing, another agent\'s ends it, and an undo of that one brings it back', async () => {
+      codeReach.finalizedAt = '2020-01-01T00:00:00.000Z';
+      await playing('nothing');
+      const lookAgain = async (finalizedAt: string | null) => {
+        codeReach.finalizedAt = finalizedAt;
+        await act(async () => { lookAtGitAgain(); });
+      };
+      expect(await screen.findByTestId('agent-build-unfinished')).toBeInTheDocument();
+      await lookAgain('2999-01-01T00:00:00.000Z');
+      expect(unfinished()).toBeNull();
+      expect(screen.queryByTestId('construction-action')).toBeNull();
+      await lookAgain(null);
+      expect(unfinished()).toBeInTheDocument();
+    });
+
+    it('waits while its writes are on a card, and is over once the finalize there was applied', async () => {
+      vi.mocked(applyHeldWrite).mockImplementationOnce(async () => {
+        leavesItsTime();
+        return { isError: false, text: '{}' } as never;
+      });
+      await playing('finalize held');
+      expect(unfinished()).toBeNull();
+      fireEvent.click(await screen.findByTestId('agent-tool-approval-apply'));
+      await waitFor(() => expect(screen.getByTestId('agent-tool-approval')).toHaveAttribute('data-approval-status', 'applied'));
+      expect(unfinished()).toBeNull();
+    });
+  });
+
+  it.each([
+    ['none', 'construction-connect-source'],
+    ['out-of-reach', 'construction-out-of-reach'],
+    ['unknown', null],
+  ])('with code the server answers %s for, it offers no build and shows only %s', async (code, shown) => {
+    native.on = true;
+    codeReach.otherwise = code;
+    renderPanel({ vaultPath: '/notes', onConnectSource: vi.fn() });
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    await screen.findByTestId('agent-empty-stage');
+    if (shown) await screen.findByTestId(shown);
+    const others = ['construction-action', 'construction-connect-source', 'construction-out-of-reach'].filter((id) => id !== shown);
+    for (const other of others) expect(screen.queryByTestId(other)).not.toBeInTheDocument();
+    codeReach.otherwise = 'none';
   });
 
   it('reflow moves both columns together with a single width', () => {
@@ -497,6 +611,8 @@ describe('VaultAgentPanel', () => {
     it('asks again in another folder, so its code is never sent on the first folder\'s consent', async () => {
       native.on = true;
       vi.mocked(runAgentTurn).mockClear();
+      codeReach.connected.set('/project-a/atlas', '/project-a');
+      codeReach.connected.set('/project-b/atlas', '/project-b');
       const view = renderPanel({ vaultPath: '/project-a/atlas', provider: 'anthropic', localEndpoint: null });
       fireEvent.click(await screen.findByTestId('agent-scope-accept'));
       expect(await screen.findByTestId('construction-action')).toBeInTheDocument();

@@ -23,6 +23,21 @@ fn a_merge_nobody_touched_goes_with_its_conflicts_named_alone() {
     assert_as_committed(&planted);
 }
 
+/// Saved again with the same text, or copied with the folder: Git itself refuses to abort over that.
+#[test]
+fn a_file_only_touched_is_no_edit_and_stops_nothing() {
+    let planted = usual("abort-touched");
+    let brought = fs::File::options()
+        .write(true)
+        .open(planted.work.join("brought.txt"));
+    let long_ago = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    brought.unwrap().set_modified(long_ago).unwrap();
+    let question = asked(&planted);
+    assert_eq!(kept_and_conflicted(&question).0, json!([]));
+    assert_eq!(aborted(&planted, &question)["state"], "aborted");
+    assert_as_committed(&planted);
+}
+
 /// The three texts of a person who worked on while the merge stood.
 #[test]
 fn work_that_is_not_the_merges_stands_on_disk_after_it() {
@@ -50,6 +65,51 @@ fn work_that_is_not_the_merges_stands_on_disk_after_it() {
     assert_eq!(text(&planted, "added.txt"), None);
     assert_eq!(after.head, before.head);
     assert_eq!(after.merge_head, None);
+}
+
+/// On a disk that takes both names for one, the last commit's name comes back and an edit stays held.
+#[test]
+fn a_file_the_merge_renamed_in_letter_case_alone_has_its_name_back() {
+    for is_edited in [false, true] {
+        let planted = Planted::unborn("abort-letter-case");
+        planted.write("a.txt", COMMON);
+        planted.write("Name.txt", "the same\n");
+        planted.commit_all("common");
+        planted.git(&["switch", "-qc", "side"]);
+        planted.git(&["mv", "Name.txt", "name.txt"]);
+        planted.write("a.txt", THEIRS);
+        planted.commit_all("theirs");
+        planted.git(&["switch", "-q", "main"]);
+        planted.write("a.txt", OURS);
+        planted.commit_all("ours");
+        assert!(!planted.tries(&["merge", "side"]));
+        let names =
+            |planted: &Planted| -> Vec<String> { Whole::of(planted).files.into_keys().collect() };
+        assert_eq!(names(&planted), ["a.txt", "name.txt"]);
+        if is_edited {
+            planted.write("name.txt", "edited\n");
+        }
+        let question = asked(&planted);
+        let answer = aborted(&planted, &question);
+        assert_eq!(answer["state"], "aborted", "{question} {answer}");
+        assert_eq!(
+            names(&planted),
+            ["Name.txt", "a.txt"],
+            "{question} {answer}"
+        );
+        assert_eq!(text(&planted, "Name.txt").as_deref(), Some("the same\n"));
+        assert_as_committed(&planted);
+        assert_eq!(answer["putBack"].is_u64(), is_edited, "{question}");
+        if is_edited {
+            // Where both names are one file, the last commit's stands and the edit can be copied.
+            let is_one_file = planted.work.join("NAME.TXT").exists();
+            let back = put_back(&planted, &answer);
+            let state = if is_one_file { "changedSince" } else { "back" };
+            assert_eq!(back["state"], state);
+            assert!(!is_one_file || back["canCopy"] == true);
+            assert_eq!(text(&planted, "Name.txt").as_deref(), Some("the same\n"));
+        }
+    }
 }
 
 /// Staged as a name alone (`git add -N`), staged as gone, and staged as a move.

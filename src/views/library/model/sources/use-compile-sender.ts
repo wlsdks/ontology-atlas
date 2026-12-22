@@ -10,8 +10,9 @@ import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { compileWriterId } from "../turns/writer-id";
 
 /**
- * Builds the compile brief for a batch and starts it. Returns false after saying why, when the brief
- * could not be built or started, so the batch is not left marked as running.
+ * Builds the compile brief for a batch and starts it. Returns the number of the agent's request, or null
+ * for a local turn; false after saying why, when the brief could not be built or started, so the batch
+ * is not left marked as running.
  */
 export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t, toast }: {
   agent: ReturnType<typeof useLibraryAgent>;
@@ -21,9 +22,9 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t,
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
 }) {
-  return useCallback((batch: readonly LibrarySourceRow[]): boolean => {
+  return useCallback((batch: readonly LibrarySourceRow[]): number | null | false => {
     try {
-      agent.start(
+      return agent.start(
         buildCompileBrief({
           sources: batch,
           existingPages: model.wikiPages,
@@ -37,7 +38,6 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t,
         'compile',
         batch.map((row) => row.path),
       );
-      return true;
     } catch (error) {
       reportWebviewError("error", error);
       toast.show(t("wiki.compileFailed"), "error");

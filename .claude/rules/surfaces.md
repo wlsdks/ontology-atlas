@@ -3,7 +3,10 @@ paths:
   - "src/shared/lib/**/tauri-*.ts"
   - "src/entities/vault-session/**"
   - "src/features/docs-vault-local/**"
-  - "src-tauri/**"
+  - "src-tauri/src/**"
+  - "src-tauri/capabilities/**"
+  - "src-tauri/*.json"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-undo,build-depth,confined-files,hardened-git,mcp-server,open-folder,project-source,repository-survey,source-reads,source-scan,vault-index,vault-validation,worktree-conflicts}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -46,7 +49,7 @@ fork.
 | Capability | Bridge | In the app |
 |---|---|---|
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | the folder-handle shape over native commands; the remembered record carries the absolute path |
-| Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the vault's history and snapshots; on a press, starts Git in the untracked project above an Atlas-made folder (seventeenth exception below) |
+| Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the whole repository around the vault: reads its changes and history, and writes only what a press names (`surface-exceptions.md`, "Git"); on a press, starts Git in the untracked project above an Atlas-made folder (seventeenth exception below) |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | API keys live only in the OS keychain |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | local folder confirmation and secure bounded reads are macOS-only |
 | Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/src/project_source/access.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |

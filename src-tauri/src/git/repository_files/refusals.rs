@@ -36,7 +36,8 @@ pub(in super::super) enum NoTick {
     /// A new file outside a sparse checkout, which Git does not take.
     Sparse,
     /// Git finds nothing to commit in it alone: only its line ends differ, it is again as the last
-    /// commit has it, or its edit is one Git was told not to look at.
+    /// commit has it, its edit is one Git was told not to look at, or a folder stands where the file
+    /// was, and Git takes the name for all below it.
     LineEnds,
 }
 
@@ -125,7 +126,8 @@ pub(in super::super) fn judge(
         } else if is_in(&outside) {
             Some(NoTick::Sparse)
         } else {
-            holds_nothing_to_commit(file, &judged).then_some(NoTick::LineEnds)
+            let is_nothing = holds_nothing_to_commit(file, &judged);
+            (is_nothing || has_a_folder_in_its_place(repo_root, file)).then_some(NoTick::LineEnds)
         };
         judged
             .reasons
@@ -276,6 +278,21 @@ fn with_a_file_under_the_old_name(
 pub(in super::super) fn is_stored_by_git(place: &Path) -> bool {
     std::fs::symlink_metadata(place)
         .is_ok_and(|found| !found.is_dir() || std::fs::symlink_metadata(place.join(".git")).is_ok())
+}
+
+/// Whether a name that the commit would hold no more is a folder's now. The old file goes with a file
+/// of that folder: with the new name of a rename into it, or with one that is ticked there.
+fn has_a_folder_in_its_place(repo_root: &Path, file: &ChangedFile) -> bool {
+    let gone = match &file.old_path {
+        Some(old) => old,
+        None if file.how == How::Deleted => &file.path,
+        None => return false,
+    };
+    let below = file.path.strip_prefix(gone.as_str());
+    let place = repo_root.join(gone);
+    !below.is_some_and(|below| below.starts_with('/'))
+        && std::fs::symlink_metadata(&place).is_ok_and(|it| it.is_dir())
+        && !is_stored_by_git(&place)
 }
 
 fn holds_nothing_to_commit(file: &ChangedFile, judged: &Judged) -> bool {

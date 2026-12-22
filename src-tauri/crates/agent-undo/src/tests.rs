@@ -482,6 +482,20 @@ fn a_person_s_write_during_an_open_turn_is_never_undone() {
     assert_eq!(fixture.read("c.md").unwrap(), "c by the person\n");
 }
 
+#[test]
+fn a_refused_save_leaves_the_agent_s_edit_the_turn_s_to_undo() {
+    let fixture = Fixture::new(&[("a.md", "a before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("refused", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "a by the agent\n");
+    store
+        .person_write("a.md", || Err::<(), _>("changed on disk"))
+        .unwrap_err();
+    store.end_turn("refused", &turn, false).unwrap();
+    store.undo("refused", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
+}
+
 /// The API-key agent writes through the app's own commands, so in its turn those writes are its
 /// own and come back on undo.
 #[test]

@@ -4,7 +4,7 @@
 use std::process::Command;
 
 use super::*;
-use crate::git::held_text::{git_held_text, git_held_texts};
+use crate::git::held_text::git_held_texts;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN_A_MERGE";
 
@@ -18,7 +18,12 @@ fn ends_in_the_middle() {
     let [vault, act, step, when] = asked[..] else {
         panic!("{asked:?}");
     };
-    let first = if when == "after" { "git \"$@\";" } else { "" };
+    let first = match when {
+        "after" => "git \"$@\";",
+        // As far as Git comes with the first file.
+        "half way" => "cd \"$ATLAS_TEST_WORK\" || exit; git show HEAD:a.txt > a.txt;",
+        _ => "",
+    };
     let ends = format!("case \" $* \" in *' {step} '*) {first} kill -9 $PPID; exit 1;; esac");
     let work = std::path::PathBuf::from(vault);
     let _ending = git_first_in_the_path(&work, "2.54.0", &ends);
@@ -42,6 +47,7 @@ fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
     let test = "git::merge_stop::tests::unfinished::ends_in_the_middle";
     let mut run = Command::new(std::env::current_exe().unwrap());
     run.args([test, "--exact", "--nocapture"]);
+    run.env("ATLAS_TEST_WORK", &planted.work);
     run.env(PLANTED, format!("{}|{act}|{step}|{when}", planted.vault()));
     let output = run.output().unwrap();
     let said = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -53,9 +59,9 @@ fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
 
 /// The folders of files aside.
 fn asides(planted: &Planted) -> usize {
-    let entries = fs::read_dir(&planted.work).unwrap().flatten();
+    let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
     let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
-    names.filter(|name| name.starts_with(".atlas-")).count()
+    names.filter(|name| name.starts_with("atlas-")).count()
 }
 
 fn held(planted: &Planted) -> Value {
@@ -88,8 +94,9 @@ fn an_abort_that_ends_with_the_files_aside_is_undone_by_the_next_question() {
 }
 
 /// The staged texts stand in the places, and the index has or has not let go of the person's file.
+/// The merge stands, so everything goes back over them.
 #[test]
-fn an_abort_that_ends_before_git_did_it_holds_the_edits_as_its_own() {
+fn an_abort_that_ends_before_git_did_it_is_undone_by_the_next_list() {
     for (step, is_unstaged) in [("update-index", false), ("--abort", true)] {
         let planted = edited("ends-written");
         let before = Whole::of(&planted);
@@ -102,21 +109,29 @@ fn an_abort_that_ends_before_git_did_it_holds_the_edits_as_its_own() {
         let is_staged = after.index.contains("mine.txt");
         assert_eq!(is_staged, !is_unstaged, "{step}");
 
-        let listed = held(&planted);
+        assert_eq!(held(&planted), json!([]));
         assert_eq!(asides(&planted), 0);
-        let acts = listed.as_array().unwrap();
-        assert_eq!(acts.len(), 2);
-        for act in acts {
-            assert_eq!(act["act"], "abort");
-            let file = &act["files"][0];
-            let path = file["path"].as_str().unwrap();
-            let number = u32::try_from(file["putBack"].as_u64().unwrap()).unwrap();
-            let kept = git_held_text(planted.vault(), number).unwrap().unwrap();
-            assert_eq!(kept.as_bytes(), before.files[path].0, "{path}");
-            let back = git_put_back(planted.vault(), number).unwrap();
-            assert_eq!(json!(back), json!({"state": "back"}), "{path}");
-        }
         assert_eq!(Whole::of(&planted).texts(), before.texts());
+    }
+}
+
+/// An open conflict goes back too, and the merge is no more ready than it was.
+#[test]
+fn a_conflict_aside_goes_back_when_atlas_ended_in_an_abort() {
+    for when in ["before", "half way"] {
+        let planted = usual("ends-open");
+        planted.write("a.txt", "by hand\n<<<<<<< HEAD\n");
+        let before = Whole::of(&planted);
+        atlas_ends(&planted, "abort", when, "--abort");
+        assert_eq!(asides(&planted), 1);
+        let stands = text(&planted, "a.txt");
+        let is_ours = stands.is_some_and(|it| it.as_bytes() == OURS);
+        assert_eq!(is_ours, when == "half way");
+        assert_eq!(Whole::of(&planted).merge_head, before.merge_head);
+        asked(&planted);
+        assert_eq!(asides(&planted), 0);
+        assert_eq!(Whole::of(&planted).texts(), before.texts());
+        assert_eq!(stopped(&planted)["ready"], false);
     }
 }
 

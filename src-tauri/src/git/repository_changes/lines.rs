@@ -11,8 +11,8 @@ use super::rows::{FOLDED_OVER, Kind, binary_kind, is_withheld};
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
 use crate::git::document::{NamedCommit, validate_restore_source};
 use crate::git::repository_files::{
-    ChangedFile, Judged, Listing, Mode, NoTick, OnDisk, Seen, joined, judge, look_at, printed,
-    side_by_side,
+    AS_SPELLED, ChangedFile, Judged, Listing, Mode, NoTick, OnDisk, Seen, joined, judge, look_at,
+    printed, side_by_side,
 };
 use crate::git::runner::{hardened_repository, run_git_read_lines_bounded, run_git_with_input};
 
@@ -236,7 +236,7 @@ impl Asked<'_> {
     }
 
     fn patch(&self, file: &ChangedFile, seen: &Seen) -> Result<Patch, Why> {
-        let start = [&WITH_ITS_SPACE[..], &["diff"], &PATCH].concat();
+        let start = [&AS_SPELLED[..], &WITH_ITS_SPACE, &["diff"], &PATCH].concat();
         let is_gone = seen.on_disk == OnDisk::Nothing;
         match self.head.filter(|_| file.old_mode != Mode::Nothing) {
             Some(head) if is_gone => {
@@ -244,7 +244,7 @@ impl Asked<'_> {
                 bounded(self.repo_root, &[&start[..], &gone].concat())
             }
             Some(head) => {
-                let old = format!("{head}:{}", file.committed_path());
+                let old = file.committed_text(head);
                 bounded(
                     self.repo_root,
                     &[&start[..], &[&old, "--", &file.path]].concat(),
@@ -285,7 +285,7 @@ fn bounded(repo_root: &Path, args: &[&str]) -> Result<Patch, Why> {
 /// Whether `commit` holds something other than a folder at `path`.
 fn is_held_at(repo_root: &Path, commit: &str, path: &str) -> Result<bool, String> {
     let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
-    let listed = printed(repo_root, &list, b"")?;
+    let listed = printed(repo_root, &[&AS_SPELLED[..], &list].concat(), b"")?;
     Ok(!listed.is_empty() && !listed.starts_with(b"040000 "))
 }
 
@@ -322,7 +322,8 @@ pub(super) fn of_commit(
             Ok(true) => ONLY_HELD,
             Ok(false) => ONLY_GONE,
         };
-        let start = [&WITH_ITS_SPACE[..], &["-c", "log.showRoot=true", "log"]].concat();
+        let with_the_first = ["-c", "log.showRoot=true", "log"];
+        let start = [&AS_SPELLED[..], &WITH_ITS_SPACE, &with_the_first].concat();
         let of_one = [
             "--no-walk",
             "--diff-merges=first-parent",

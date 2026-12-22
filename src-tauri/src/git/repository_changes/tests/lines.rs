@@ -396,15 +396,15 @@ fn a_file_that_became_a_folder_shows_its_own_lines_alone() {
     planted.git(&["add", "--all"]);
     let asked = ["a", "a/inner.txt", "b", "b/inner.txt"];
     let expected = [["-1"], ["+3"], ["+4"], ["-2"]];
-    let read = |commit: Option<&str>| {
-        let answer = planted.lines(commit, &asked, &[]);
-        [0, 1, 2, 3].map(|at| signed(&answer[at]))
-    };
-    assert_eq!(read(None), expected);
+    let answer = planted.lines(None, &asked, &[]);
+    // Git takes the name for the folder, so the row says why it has no tick.
+    assert_eq!(answer[0]["content"]["why"], "noTick");
+    assert_eq!([1, 2, 3].map(|at| signed(&answer[at])), expected[1..]);
     let stamp = || planted.row("a")["stamp"].clone();
     assert_eq!(stamp(), stamp());
     let commit = planted.commit_all("the other way round");
-    assert_eq!(read(Some(&commit)), expected);
+    let answer = planted.lines(Some(&commit), &asked, &[]);
+    assert_eq!([0, 1, 2, 3].map(|at| signed(&answer[at])), expected);
 }
 
 #[test]
@@ -499,4 +499,54 @@ fn the_persons_own_diff_settings_do_not_change_the_answer() {
         planted.git(&["config", key, value]);
     }
     assert_eq!(planted.lines(None, &["a.txt"], &[]), before);
+}
+
+/// Git on a Mac composes the letters of a name it is given, and finds no such name then.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_name_committed_with_its_letters_apart_has_its_lines() {
+    let apart = "\u{110c}\u{1175}\u{1103}\u{1169}.txt";
+    let planted = Planted::unborn("lines-letters-apart");
+    planted.git(&["config", "core.precomposeUnicode", "false"]);
+    planted.write(apart, "one\ntwo\n");
+    planted.commit_all("first");
+    let first = planted.git(&["rev-parse", "HEAD"]);
+    planted.git(&["config", "core.precomposeUnicode", "true"]);
+    planted.write(apart, "one\n2\n");
+    let row = planted.row(apart);
+    assert_eq!(
+        of(&row, &["added", "removed", "noTick"]),
+        json!([1, 1, null])
+    );
+    let answer = planted.lines(None, &[apart], &[]);
+    assert_eq!(signed(&answer[0]), [" one", "-two", "+2"]);
+    let answer = planted.lines(Some(&first), &[apart], &[]);
+    assert_eq!(signed(&answer[0]), ["+one", "+two"]);
+}
+
+/// The other side renamed the file, so our side of it is under a name that no commit of ours has.
+#[test]
+fn a_conflict_under_a_new_name_is_listed_with_its_lines() {
+    let before = numbered(30);
+    let planted = Planted::new("lines-renamed-conflict", &[("old.txt", &before)]);
+    let line = |text: &str| before.replacen("2\n", text, 1);
+    planted.git(&["switch", "-qc", "side"]);
+    planted.git(&["mv", "old.txt", "new.txt"]);
+    planted.write("new.txt", line("theirs\n"));
+    planted.commit_all("theirs");
+    planted.git(&["switch", "-q", "main"]);
+    planted.write("old.txt", line("ours\n"));
+    planted.commit_all("ours");
+    assert!(!planted.tries(&["merge", "side"]), "the merge stops");
+    let row = planted.row("new.txt");
+    assert_eq!(
+        of(&row, &["noTick", "added", "removed"]),
+        json!(["conflict", 4, 0])
+    );
+    let answer = planted.lines(None, &["new.txt"], &[]);
+    let signed = signed(&answer[0]);
+    let added = signed.iter().filter(|line| line.starts_with('+'));
+    let added: Vec<&String> = added.collect();
+    assert_eq!(added.len(), 4, "{signed:?}");
+    assert!(added.iter().any(|line| line.ends_with("theirs")));
 }

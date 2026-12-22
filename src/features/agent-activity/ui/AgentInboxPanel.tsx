@@ -55,7 +55,10 @@ export function AgentInboxPanel({
    * count in the label, never the tab under the reader.
    */
   const logUnreadable = feed.activityLogUnreadable;
-  const [tab, setTab] = useState<BellTab>(() => openingTab(counts, readStoredTab()));
+  // With nothing listed anywhere, open where the sentence is: the to-do tab does not stand on the log.
+  const [tab, setTab] = useState<BellTab>(() =>
+    logUnreadable && BELL_TABS.every((key) => counts[key] === 0) ? 'results' : openingTab(counts, readStoredTab()),
+  );
 
   const selectTab = useCallback((next: string) => {
     const known = BELL_TABS.find((key) => key === next);

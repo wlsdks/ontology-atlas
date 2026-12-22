@@ -38,7 +38,7 @@ import {
   type VaultSidecar,
 } from './sidecar-paths';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 export interface AgentConfigStatus {
   mcpJson: boolean;
@@ -251,14 +251,18 @@ const ACTIVITY_LOG_SHOWN_ENTRIES = 50;
 export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
   const rootPath = getTauriVaultRootPath(handle);
   if (!rootPath) return ABSENT_AGENT_ACTIVITY_LOG;
+  const subject = `activity-log:${rootPath}`;
   let raw: string | null;
   try {
     raw = await readTauriVaultTextTail(rootPath, ACTIVITY_LOG_PATH, ACTIVITY_LOG_SHOWN_ENTRIES);
   } catch (error) {
-    if (failureCodeOf(error) === 'target-missing') return ABSENT_AGENT_ACTIVITY_LOG;
-    reportWebviewError('unhandledrejection', error);
-    return { kind: 'unreadable' };
+    if (failureCodeOf(error) !== 'target-missing') {
+      reportLastingFailure(subject, error);
+      return { kind: 'unreadable' };
+    }
+    raw = null;
   }
+  endLastingFailure(subject);
   if (raw === null) return ABSENT_AGENT_ACTIVITY_LOG;
   return { kind: 'read', entries: parseAgentActivityLog(raw, { limit: ACTIVITY_LOG_SHOWN_ENTRIES }) };
 }

@@ -18,6 +18,7 @@ use crate::git::held_files::{HeldFiles, bytes_of, readable};
 use crate::git::held_text::{Left, Standing, has_room};
 
 mod press;
+mod undo;
 
 pub(super) use press::{ABORT, Aborted, abort};
 
@@ -34,6 +35,8 @@ struct Kept {
 pub(super) struct Plan {
     /// The files in conflict whose text goes for good.
     pub(super) conflicted: Vec<String>,
+    /// Those of them that nobody settled in the index.
+    open: Vec<String>,
     /// Those of them that were settled and edited again, over which Git refuses to abort.
     edited_again: Vec<String>,
     kept: Vec<Kept>,
@@ -142,6 +145,7 @@ impl Reading<'_> {
     fn in_conflict(&mut self, path: &str, conflict: &Conflict, committed: Option<&Entry>) {
         let InIndex::Settled(staged) = &conflict.in_index else {
             self.plan.conflicted.push(path.to_string());
+            self.plan.open.push(path.to_string());
             return;
         };
         let is_edited = self.is_edited(path, staged.as_ref());

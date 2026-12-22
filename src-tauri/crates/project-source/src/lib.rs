@@ -33,7 +33,7 @@ pub use pinned_citation::pinned_citation_verifier;
 pub use probe_error::ProbeError;
 pub use project_graph_hash::project_graph_hash;
 pub use screen_source::{
-    DeclaredSource, GoneProjectSource, ProjectSourceActionId, ProjectSourceBinding,
+    DeclaredGraph, DeclaredSource, GoneProjectSource, ProjectSourceActionId, ProjectSourceBinding,
     ProjectSourceBindings, ProjectSourceCurrentness, ProjectSourceFailure, ProjectSourceGap,
     ProjectSourceGapId, ProjectSourceMeasurement, ProjectSourceNextAction, ProjectSourceReadStatus,
     ProjectSourceReading, ProjectSourceRepair, ProjectSourceScope, ProjectSourceStatus,

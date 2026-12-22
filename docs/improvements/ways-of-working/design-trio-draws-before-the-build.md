@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-20
-result: "not measured yet; one screen redesigned in four rounds with four relays the trio now sends itself"
+result: "replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app"
 ---
 
 # A designer, a planner and a content designer draw a screen before it is built
@@ -37,8 +37,32 @@ sentence. The rules live in `.claude/agents/product-designer.md` and `/ui-build`
 
 ## What it saved
 
-Not measured yet. The For you redesign took four rounds. The fourth, after goal-stated critique
-("it reads as a report, not a decision"), is the first the owner did not reject.
+Less than hoped. The two screens built this way so far were both refused once the owner used
+them: Running was merged on 2026-12-21 and refused on 12-22 (#4899), and the For you redesign,
+approved over several drawing rounds, was refused on 12-22 with its content in one corner of a
+wide window (#4895).
+
+An audit on 2026-12-22 sorted 53 of the owner's complaints since 2026-11-17, on 19 screens. One
+reader assigned the causes. Empty or badly proportioned windows came up 15 times and screens that
+were too full 15 times, while the designer's brief named only the second. So on 2026-12-22 the way
+of working changed:
+
+- An approved still approves a direction; the screen is judged in the app with real data at the
+  owner's window sizes.
+- A second designer that did not draw it tries to refuse the running screen.
+- Each of the three decides its own question; the designer no longer merges critiques into a
+  middle ground.
+- An empty half of a window is read as a missing fact.
+
+Whether these changes prevent a refusal is not measured yet.
+
+Later that day the trio was compared with one maker on eight sections of a web page, at the
+same money. Judges who did not know which was which, and who had first shown that they refuse a
+hollow copy, preferred the one maker 14 times to 8 when it was led through four more rounds, one
+message each. A list that carried every line of the drafts over did not help the trio (2 to 3).
+So the condition below was met, and one `product-designer`, led round by round, now makes the
+screen; the planner chooses the problem first when a screen is new, and the fresh designer that
+tries to refuse the result stays. App screens were not part of the comparison.
 
 ## What we compared it with
 

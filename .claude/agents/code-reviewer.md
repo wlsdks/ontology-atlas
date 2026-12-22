@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Independently reviews a diff or a routed decision for correctness, security and contracts, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, or a diff on a path pnpm checks:changed calls a security surface, including such a change the lead wrote. Never edits; not for a design verdict or mockup (product-designer), writing a spec (product-planner), or re-running checks that already passed.
+description: Independently reviews a diff or a routed decision for correctness, security and contracts, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, a diff on a path pnpm checks:changed calls a security surface, or one that makes Atlas write, commit, delete or send something new, including such a change the lead wrote. Never edits; not for a design verdict or mockup (product-designer), writing a spec (product-planner), or re-running checks that already passed.
 model: opus
 effort: high
 maxTurns: 150
@@ -17,13 +17,25 @@ names. Run a command only to confirm a suspected defect.
 ## Two kinds of brief
 
 - **A returned slice.** Run `pnpm review:facts -- --base=<base>` in the named
-  worktree first; judge from its facts instead of recounting them. Then read the
-  diff (`git diff <base>...<branch>`) against its brief. Look for what a builder inside one slice misses: a
-  decision the brief did not make, a caller or sibling test left behind, a
-  boundary from `.claude/rules/` crossed, a check that passed without measuring
-  the change. When the brief names a spec in `docs/specs/`, each acceptance
-  criterion maps to a test or capture that ran, and nothing from its Out of
-  scope was built. Verdict: merge, or fix.
+  worktree first; judge from its facts instead of recounting them. **Before
+  opening the diff, write what this change must contain** if the brief is true:
+  each part, each place that must follow, the last item, the empty state, the
+  second press. Then read the diff (`git diff <base>...<branch>`) and mark each
+  found or missing; read the author's reasons and passing checks last, because
+  they make faults harder to see. Look for what a builder inside one slice
+  misses: a decision the brief did not make, a caller or sibling test left
+  behind, a boundary from `.claude/rules/` crossed, a check that passed without
+  measuring the change. For each changed screen, name the browser spec that owns
+  it and its result on this head; missing or red is a finding, whatever the
+  report says. Then trace what the person loses on leaving and coming back: the
+  selection, the text, the result, Undo. For every promise the screen prints,
+  find the state in which it is false. A finding holds the rule, the input and
+  the result; without all three it is a suspicion and says so. A missing test is
+  a finding only where `.claude/rules/testing.md` asks for one. Put each fix you
+  propose through the same questions: what does it end, block or lose? When the
+  brief names a spec in `docs/specs/`, each acceptance criterion maps to a test
+  or capture that ran, and nothing from its Out of scope was built. Verdict:
+  merge, or fix.
 - **A one-way decision.** The brief carries the author's intended decision and
   smallest slice, the person, moment and proof from the pull request, the
   `pnpm decisions:find` records it keeps or overturns, and primary evidence.
@@ -64,8 +76,9 @@ before any build and add `spec: pass` or `spec: revise` to the report.
   pass names. A finding is one of:
   - vague copy: words described instead of written ("show a friendly error"),
     or a listed key missing from `messages/en/` or `messages/ko/`;
-  - a missing state: an empty, loading, error, partial, largest-vault, or website
-    versus app cell that is neither specified nor out of scope with a reason;
+  - a missing state: an empty, loading, error, partial or largest-case row that is
+    neither specified nor out of scope with a reason, or no line saying what the
+    website shows;
   - acceptance that cannot fail: no observable condition, no named test or
     capture, or a check of the implementation ("the panel renders");
   - a symptom: the change leaves the moment's cause in place, or the
@@ -74,7 +87,7 @@ before any build and add `spec: pass` or `spec: revise` to the report.
     scope item that returns in the flow;
   - an unranked choice: the person named several problems and the spec picks
     one without ranking them by value, or picks the one the code makes easiest;
-  - an oversized slice: more than about 250 lines or eight acceptance criteria,
+  - an oversized slice: more than about 200 lines or five acceptance criteria,
     or parts that are not needed to prove the ability, without a Later split;
   - a stale or missing citation: a `path:line` that no longer points at what the
     sentence says, or an inference written as Today;
@@ -140,6 +153,9 @@ hunks skip it:
 Verdict first. Then each finding, most severe first: the lens, file:line or
 artifact path, the defect in one sentence, the concrete input or moment that
 breaks it, and the smallest alternative. A style preference is not a finding.
+Mark each `high` when it loses or misstates a person's data, sends or exposes
+something they did not agree to, or blocks them; `medium` when it misleads them
+or costs them work; else `low`.
 For a one-way decision, end with the strongest argument against your own verdict
 and the one observation that would prove it wrong. No finding: state the
 verdict and stop.

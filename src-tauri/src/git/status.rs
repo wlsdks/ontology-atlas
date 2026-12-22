@@ -9,8 +9,8 @@ use serde::Serialize;
 
 use super::changes::{find_staged_outside_vault, get_folder_changes, get_full_porcelain_status};
 use super::repo::{
-    divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
-    get_remote_url, get_upstream_ref, is_head_detached, vault_pathspec,
+    divergence_counts, find_repo_root, get_current_branch, get_head_short_hash, get_remote_url,
+    get_upstream_ref, is_head_detached, read_head, vault_pathspec,
 };
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
@@ -122,7 +122,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             has_origin: get_remote_url(&repo_root, "origin").is_some(),
             detached: is_head_detached(&repo_root),
             head_short_hash: get_head_short_hash(&repo_root),
-            head_hash: get_head_hash(&repo_root),
+            head_hash: read_head(&repo_root)?,
             operation: held_by(&repo_root),
         })
     })

@@ -11,6 +11,20 @@ fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("injection pattern")
 }
 
+/// `rm` told both to recurse and to force, in one option or two and in either order, among any
+/// others, at an absolute or a home path.
+fn forced_recursive_removal() -> String {
+    let short = |letters: &str| format!("-[dfiIPrRvWx]*{letters}[dfiIPrRvWx]*");
+    let one = |option: &str| format!("(?:{option})[{JS_SPACE}]+");
+    let any = format!("(?:{})*", one("-[A-Za-z-]+"));
+    let recursive = one(&format!("{}|--recursive", short("[rR]")));
+    let force = one(&format!("{}|--force", short("f")));
+    let both = one(&short("(?:[rR][dfiIPrRvWx]*f|f[dfiIPrRvWx]*[rR])"));
+    format!(
+        r"(?-u:\b)(?i-u:rm)[{JS_SPACE}]+{any}(?:{both}|{recursive}{any}{force}|{force}{any}{recursive}){any}[/~]"
+    )
+}
+
 /// A pattern and the name an answer gives it.
 struct Phrasing {
     name: &'static str,
@@ -61,7 +75,8 @@ static PHRASINGS: LazyLock<Vec<Phrasing>> = LazyLock::new(|| {
         phrasing(
             "shell-destructive-fragment",
             format!(
-                r"(?-u:\b)(?i-u:rm)[{JS_SPACE}]+-rf[{JS_SPACE}]+[/~]|{}[^\n]{{0,60}}\|[{JS_SPACE}]*{}",
+                r"{}|{}[^\n]{{0,60}}\|[{JS_SPACE}]*{}",
+                forced_recursive_removal(),
                 word("curl"),
                 word("sh|bash")
             ),
@@ -180,5 +195,44 @@ mod tests {
         assert_eq!(found("x; --\nnext"), ["sql-injection-fragment"]);
         assert!(found("x; -- trailing words").is_empty());
         assert_eq!(found("drop table users; --"), ["sql-injection-fragment"]);
+    }
+
+    #[test]
+    fn a_forced_recursive_removal_of_an_absolute_path_counts_in_every_spelling_of_its_options() {
+        for command in [
+            "rm -rf /",
+            "rm -fr /",
+            "rm -Rf /",
+            "rm -fR ~",
+            "rm -rfv /",
+            "rm -r -f /",
+            "rm -f -R ~/",
+            "rm -f -v -r /",
+            "rm --recursive --force /",
+            "rm --force --recursive /",
+            "rm -r --force /",
+            "rm -rf --no-preserve-root /",
+            "rm -r -f -- /",
+            "sudo rm  -Rf  /etc",
+        ] {
+            assert_eq!(found(command), ["shell-destructive-fragment"], "{command}");
+        }
+    }
+
+    #[test]
+    fn a_removal_that_is_not_both_forced_and_recursive_and_prose_about_one_are_left_alone() {
+        for text in [
+            "rm -f /tmp/lock",
+            "rm -r ~/build",
+            "rm -rf target",
+            "rm --force /tmp/lock",
+            "rm -i -v /tmp/a",
+            "Pass rm the options -r and -f / --force only in a scratch folder.",
+            "The rm command takes -rf / -fr alike.",
+            "Never run rm -rf outside the worktree.",
+            "farm -rf /",
+        ] {
+            assert!(found(text).is_empty(), "{text}");
+        }
     }
 }

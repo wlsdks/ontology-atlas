@@ -33,6 +33,10 @@ impl Entry {
         self.mode.starts_with("100")
     }
 
+    fn line(&self, stage: &str, path: &str) -> String {
+        format!("{} {} {stage}\t{path}\0", self.mode, self.id)
+    }
+
     /// Whether it holds no text, as `git add -N` leaves a new name.
     pub(super) fn is_empty(&self) -> bool {
         const EMPTY: [&str; 2] = [
@@ -66,13 +70,19 @@ impl Sides {
     }
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Index {
     pub(super) entries: Entries,
     pub(super) unmerged: BTreeMap<String, Sides>,
 }
 
 impl Index {
+    /// Whether both have the same under this name.
+    pub(super) fn is_same_at(&self, path: &str, other: &Self) -> bool {
+        self.entries.get(path) == other.entries.get(path)
+            && self.unmerged.get(path) == other.unmerged.get(path)
+    }
+
     pub(super) fn read(repo_root: &Path) -> Result<Self, String> {
         let list = ["ls-files", "--stage", "-z", "--full-name"];
         let mut index = Self::default();
@@ -117,26 +127,45 @@ pub(super) fn rows(answer: &[u8]) -> Result<Vec<([String; 3], String)>, String> 
 /// Gives the index each of `entries` in place of all it has under that name, or takes the name out.
 /// Entries it does not name keep every mark.
 pub(super) fn put(repo_root: &Path, entries: &[(&str, Option<&Entry>)]) -> Result<(), String> {
-    if entries.is_empty() {
+    let lines = entries.iter().flat_map(|(path, entry)| {
+        let entry = entry.map(|entry| entry.line("0", path));
+        [Some(nothing_at(path)), entry]
+    });
+    feed(repo_root, &lines.flatten().collect::<String>())
+}
+
+/// Gives the index what `from` has under each of `paths`, both sides of a conflict too.
+pub(super) fn put_as_in(repo_root: &Path, paths: &[&str], from: &Index) -> Result<(), String> {
+    let mut lines = String::new();
+    for path in paths {
+        lines.push_str(&nothing_at(path));
+        let settled = from.entries.get(*path).map(|entry| entry.line("0", path));
+        lines.extend(settled);
+        if let Some(Sides {
+            before,
+            ours,
+            theirs,
+        }) = from.unmerged.get(*path)
+        {
+            let stages = [("1", before), ("2", ours), ("3", theirs)].into_iter();
+            let stages = stages.filter_map(|(stage, side)| Some(side.as_ref()?.line(stage, path)));
+            lines.extend(stages);
+        }
+    }
+    feed(repo_root, &lines)
+}
+
+/// The line that takes every entry of `path` out. Git reads no more of the id than that it is one.
+fn nothing_at(path: &str) -> String {
+    format!("0 {} 0\t{path}\0", "0".repeat(40))
+}
+
+fn feed(repo_root: &Path, lines: &str) -> Result<(), String> {
+    if lines.is_empty() {
         return Ok(());
     }
-    let nothing = printed(repo_root, &["rev-parse", "HEAD"], b"")?;
-    let nothing = "0".repeat(readable(&nothing).trim().len());
-    let lines: String = entries
-        .iter()
-        .map(|(path, entry)| match entry {
-            Some(Entry { mode, id }) => format!("{mode} {id} 0\t{path}\0"),
-            None => format!("0 {nothing} 0\t{path}\0"),
-        })
-        .collect();
-    when_free(|| {
-        printed(
-            repo_root,
-            &["update-index", "-z", "--index-info"],
-            lines.as_bytes(),
-        )
-    })
-    .map(|_| ())
+    let update = ["update-index", "-z", "--index-info"];
+    when_free(|| printed(repo_root, &update, lines.as_bytes())).map(|_| ())
 }
 
 /// `step`, again for [`LOCK_WAIT`] while another Git holds the index. Its lock is never deleted.

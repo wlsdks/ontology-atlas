@@ -286,7 +286,11 @@ mod on_unix {
                 aborted(&planted, &question)
             };
             if written == "a.txt" {
-                assert_eq!(answer, json!({"state": "changed"}));
+                let paths = json!(["a.txt"]);
+                assert_eq!(
+                    answer,
+                    json!({"state": "notBack", "paths": paths, "reason": ""})
+                );
                 let after = Whole::of(&planted);
                 assert_eq!(after.index, before.index);
                 assert_eq!(after.merge_head, before.merge_head);
@@ -296,11 +300,36 @@ mod on_unix {
                     Some(&b"agent\n"[..])
                 );
                 assert_eq!(texts, before.texts());
+                // The text that the agent wrote over is held.
+                assert_eq!(held(&planted), 1);
             } else {
                 assert_eq!(answer["state"], "aborted");
             }
             assert_eq!(text(&planted, written).as_deref(), Some("agent\n"));
         }
+    }
+
+    /// An agent stages a file of its own in the moment before Git aborts.
+    #[test]
+    fn a_file_staged_during_the_press_stops_it_and_stays_staged() {
+        let planted = everything("abort-staged-during");
+        let question = asked(&planted);
+        let before = Whole::of(&planted);
+        let work = planted.work.display();
+        let stages = format!(
+            "case \" $* \" in *' update-index '*) echo agent > '{work}/agent.txt'; \
+             git \"$@\" || exit; exec git -C '{work}' add agent.txt;; esac"
+        );
+        let answer = {
+            let _staging = with_git(&planted, "2.54.0", &stages);
+            aborted(&planted, &question)
+        };
+        assert_eq!(answer, json!({"state": "changed"}));
+        assert_eq!(text(&planted, "agent.txt").as_deref(), Some("agent\n"));
+        assert_ne!(planted.git(&["ls-files", "agent.txt"]), "");
+        planted.git(&["rm", "-q", "--cached", "agent.txt"]);
+        planted.remove("agent.txt");
+        assert_eq!(Whole::of(&planted), before);
     }
 
     #[test]

@@ -203,7 +203,12 @@ export type MapKindCounts = { project: number, domain: number, capability: numbe
 
 export type ListedFolder = { "outcome": "read", contents: FolderContents, mapSummary: VaultMapSummary, } | { "outcome": "over-cap" };
 
-export type PickedFolder = {
+export type OpenedFolder = {
+/**
+ * The project the map stands in, when the person opened that project too; `null` when only
+ * the map was opened, whatever its folder is called.
+ */
+projectRoot: string | null,
 /**
  * Where the map stands below the folder: empty for the folder itself, `null` when no note
  * anywhere it is looked for says it is one.
@@ -217,6 +222,18 @@ isCode: boolean,
  * Something else stands where the map would be made, or what stands there cannot be read.
  */
 atlasTaken: boolean, };
+
+export type ConnectedCode = "connected" | "out-of-reach" | "none" | "unknown";
+
+export type CodeReach = {
+/**
+ * The project this map stands in, when the person opened that project too.
+ */
+projectRoot: string | null, code: ConnectedCode,
+/**
+ * When any agent last finalized the map; `null` when none did, or the record does not read.
+ */
+finalizedAt: string | null, };
 
 /**
  * Which files make a folder worth naming.

@@ -528,7 +528,7 @@ export const workRuns = {
     changeMeaning(key, closeMeaningCard);
     meaningDoor?.(kind);
   },
-  beginTurn(input: { folder: string; folderName: string; owner: string; runtimeId: string; agent: string; door: TurnRunDoor; request: string; startedAt: number }): number {
+  beginTurn(input: { folder: string; folderName: string; owner: string; runtimeId: string; agent: string; door: TurnRunDoor; request: string; startedAt: number; waitsForAgent?: boolean }): number {
     nextId += 1;
     const runs = withoutPast(snapshot.runs);
     const run = beginTurnRun({ id: nextId, ...input });

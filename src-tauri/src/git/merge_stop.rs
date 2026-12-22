@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::discard::take_up_unfinished;
+use super::discard::{take_up_unfinished, take_up_when_idle};
 use super::held_files::readable;
-use super::held_text::one_at_a_time;
+use super::held_text::OnlyAct;
 use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
 use super::repository_files::printed;
@@ -25,6 +25,7 @@ mod abort;
 mod conflicts;
 mod entries;
 mod finish;
+mod left_marks;
 mod lines;
 mod marks;
 mod other_side;
@@ -43,6 +44,8 @@ use stopped::{Made, Stopped};
 
 /// What a terminal does in place of Atlas where Atlas cannot say what would go.
 const ABORT_COMMAND: &str = "git merge --abort";
+/// Names sent of the files that came without a conflict.
+const CLEAN_NAMED: usize = 5_000;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,6 +57,8 @@ pub struct GitStopped {
     files: Vec<GitConflict>,
     /// The other files the act changed.
     clean: usize,
+    /// Their names, [`CLEAN_NAMED`] at most.
+    clean_paths: Vec<String>,
     /// Every conflict of a merge is settled, so it can be finished.
     ready: bool,
     /// To copy, for all but a merge.
@@ -116,10 +121,12 @@ fn describe(repo_root: &Path, stopped: &Stopped) -> Result<GitStopped, String> {
         OperationInProgress::CherryPick | OperationInProgress::Revert
     );
     let only_list = is_one_at_a_time && sides.is_none();
+    let brought = brought(repo_root, stopped)?;
     Ok(GitStopped {
         operation: stopped.operation.name(),
         from,
-        clean: brought(repo_root, stopped)?,
+        clean: brought.len(),
+        clean_paths: brought.into_iter().take(CLEAN_NAMED).collect(),
         ready: is_merge && files.iter().all(|file| file.settled.is_some()),
         files,
         commands: other_side::commands(stopped.operation, only_list),
@@ -130,9 +137,9 @@ fn describe(repo_root: &Path, stopped: &Stopped) -> Result<GitStopped, String> {
     })
 }
 
-/// How many files the act changed without a conflict: what the merge itself made, or, where that is
+/// The files the act changed without a conflict: what the merge itself made, or, where that is
 /// not known, what is staged.
-fn brought(repo_root: &Path, stopped: &Stopped) -> Result<usize, String> {
+fn brought(repo_root: &Path, stopped: &Stopped) -> Result<BTreeSet<String>, String> {
     let (command, how) = match stopped.merged() {
         Some(_) => ("diff-tree", "-r"),
         None => ("diff-index", "--cached"),
@@ -143,9 +150,8 @@ fn brought(repo_root: &Path, stopped: &Stopped) -> Result<usize, String> {
     let names = names
         .split(|byte| *byte == 0)
         .filter(|name| !name.is_empty());
-    let names: BTreeSet<String> = names.map(readable).collect();
-    let is_other = |name: &&String| !stopped.conflicts.contains_key(*name);
-    Ok(names.iter().filter(is_other).count())
+    let is_other = |name: &String| !stopped.conflicts.contains_key(name);
+    Ok(names.map(readable).filter(is_other).collect())
 }
 
 /// The two sides of a file in conflict, each apart. `None` when the file is in no conflict.
@@ -216,6 +222,8 @@ pub enum GitSettleAnswer {
     Asks,
     /// Another Git is writing here, and nothing was done. The file is its lock, in full.
     Locked { file: String },
+    /// As [`GitAbortAnswer::NotBack`].
+    NotBack { paths: Vec<String>, reason: String },
 }
 
 /// Settles one file of a merge and stages that. `None` outside a repository.
@@ -231,7 +239,7 @@ pub fn git_conflict_settle(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let only_act = one_at_a_time();
+        let only_act = OnlyAct::wait(&repo_root);
         take_up_unfinished(&repo_root, &only_act);
         let may_replace = replace.unwrap_or(false);
         let answer = settle::settle(&repo_root, &path, &stamp, choice, may_replace);
@@ -272,7 +280,7 @@ pub fn git_merge_abort_ask(vault_path: String) -> Result<Option<GitAbortQuestion
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        take_up_unfinished(&repo_root, &one_at_a_time());
+        take_up_when_idle(&repo_root);
         ask(&repo_root).map(Some)
     })
 }
@@ -322,6 +330,10 @@ pub enum GitAbortAnswer {
     /// Another Git is writing here, and everything is as before the press. The file is its lock, in
     /// full.
     Locked { file: String },
+    /// The press did not happen, and not everything could be put back: the text of these files, or
+    /// what Git has of them in its index, is not as it was. The reason is what stopped the press, in
+    /// Git's words or the system's; it is empty where another program's write did.
+    NotBack { paths: Vec<String>, reason: String },
 }
 
 /// Aborts the merge as `question` said. `None` outside a repository.
@@ -334,7 +346,7 @@ pub fn git_merge_abort(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let only_act = one_at_a_time();
+        let only_act = OnlyAct::wait(&repo_root);
         take_up_unfinished(&repo_root, &only_act);
         let answer = match press_abort(&repo_root, &question) {
             Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
@@ -353,17 +365,17 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
         return Ok(GitAbortAnswer::Changed);
     };
     let plan = Plan::read(repo_root, &stopped, merged)?;
-    if !plan.waits.is_empty() || plan.question(repo_root, &stopped, merged) != question {
-        return Ok(GitAbortAnswer::Changed);
-    }
-    Ok(match abort::abort(repo_root, &stopped, merged, &plan)? {
-        Aborted::Done { put_back } => GitAbortAnswer::Aborted {
-            put_back,
-            kept: plan.kept(),
+    Ok(
+        match abort::abort(repo_root, &stopped, merged, &plan, question)? {
+            Aborted::Done { put_back } => GitAbortAnswer::Aborted {
+                put_back,
+                kept: plan.kept(),
+            },
+            Aborted::Changed => GitAbortAnswer::Changed,
+            Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
+            Aborted::NotBack { paths, reason } => GitAbortAnswer::NotBack { paths, reason },
         },
-        Aborted::Changed => GitAbortAnswer::Changed,
-        Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
-    })
+    )
 }
 
 /// `answer`, or the lock of the index that kept Git from it. It is never deleted.
@@ -381,6 +393,12 @@ fn or_locked<T>(
         }
         answer => answer,
     }
+}
+
+/// What a coded error says after its code.
+fn words(error: &str) -> String {
+    let said = error.split_once(": ").map_or("", |(_, said)| said);
+    said.to_string()
 }
 
 fn is_about_a_lock(said: &str) -> bool {
@@ -420,7 +438,7 @@ pub fn git_merge_finish(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let _only_act = one_at_a_time();
+        let _only_act = OnlyAct::wait(&repo_root);
         finish::finish(&repo_root, &files).map(Some)
     })
 }

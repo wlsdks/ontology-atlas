@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 
 use super::*;
 use crate::git::repository_files::test_support::Planted;
@@ -279,12 +280,12 @@ fn a_file_taken_aside_and_left_there_goes_back_unless_another_took_its_place() {
     assert_eq!(text(&planted, "notes/b.txt"), "one\n");
     assert_eq!(entries(&planted.work.join("notes")), ["b.txt"]);
     let aside = Aside::take(&planted.work, "notes/b.txt", Act::Discard).unwrap();
-    let kept = aside.path().to_string();
+    let kept = aside.top().join("notes/b.txt");
     planted.write("notes/b.txt", "newer\n");
     let error = aside.give_back().unwrap_err();
     assert!(error.contains("git-file-aside"), "{error}");
     assert_eq!(text(&planted, "notes/b.txt"), "newer\n");
-    assert_eq!(text(&planted, &kept), "one\n");
+    assert_eq!(fs::read_to_string(kept).unwrap(), "one\n");
 }
 
 #[cfg(unix)]
@@ -307,4 +308,12 @@ fn a_link_comes_back_as_a_link() {
         .unwrap();
     assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
     assert_eq!(fs::read_link(&link).unwrap(), Path::new("a.txt"));
+}
+
+#[test]
+fn a_git_folder_on_another_disk_is_told_from_any_other_failure() {
+    let told = |kind: io::ErrorKind| on_another_disk(&kind.into());
+    let expected = Some("git-other-disk".to_string());
+    assert_eq!(told(io::ErrorKind::CrossesDevices), expected);
+    assert_eq!(told(io::ErrorKind::PermissionDenied), None);
 }

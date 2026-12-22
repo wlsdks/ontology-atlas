@@ -74,7 +74,7 @@ person need not open Atlas for every task. A configured MCP connection is an
 interface, not a guarantee that every host calls it or respects its guidance.
 
 **The human workbench.** Map, Architecture, Library, and Git
-History help people inspect the meaning and evidence behind a question or
+help people inspect the meaning and evidence behind a question or
 change. Task-bound Meaning Diff is a development direction for comparing
 observed code changes, proposed meaning, and accepted meaning. Existing write
 review and graph views are foundations; a complete automatic agent-change
@@ -366,7 +366,7 @@ This is the differentiator. **Generic ontology workbench (Protégé etc.) → "w
 | **Planner / PM / marketer** | Understand what the product's codebase implements, which capabilities and policies it carries, and how a proposed change reaches the product | installed desktop app (`/topology` and Docs; `/ontology` is a compatibility redirect; macOS, Windows x64 beta), static/shared vault exports |
 | **C-level / decision-maker** | Judge the product capabilities and implementation evidence behind a technical or strategic change | overview, topology, graph proof/impact summaries |
 | **Developer** | Maintain the graph as implementation changes; connect code artifacts to domains/capabilities | installed desktop app (`/topology`, `/docs`; `/ontology` is a compatibility redirect) |
-| **AI agent** (Claude Code, Codex, Cursor, …) | Read for context · write back findings · keep the graph current through verified MCP loops | MCP server (runtime-advertised read/write inventory), vault-scoped Git evidence/checkpoint, contextual topology handoff, agent heartbeat, explicit-project agent brief |
+| **AI agent** (Claude Code, Codex, Cursor, …) | Read for context · write back findings · keep the graph current through verified MCP loops | MCP server (runtime-advertised read/write inventory), contextual topology handoff, agent heartbeat, explicit-project agent brief |
 
 The single artifact serves every audience **when the decision is about a
 codebase or the product it implements**: a local, git-backed ontology linking
@@ -736,7 +736,7 @@ superseded; the current static website host is GitHub Pages.
 ### ✅ Phase 3 — AI agent partner — merged
 
 1. ✅ `mcp/` package — MCP server (`ontology-atlas-mcp`)
-2. ✅ Runtime-advertised MCP inventory: connection/root/toolset proof, vault-scoped Git status/history and local snapshots, list/get/find/query/compile/validate/analyze/index reads, batch concept/relation writes, narrow relation removal/replacement, concept patch/reclassification, dry-run-first rename/merge/delete/absorb writes, project-source connect/disconnect, and project-meaning finalization. `tools/list` is the exact current set; `mcp-verify` checks it.
+2. ✅ Runtime-advertised MCP inventory: connection/root/toolset proof, list/get/find/query/compile/validate/analyze/index reads, batch concept/relation writes, narrow relation removal/replacement, concept patch/reclassification, dry-run-first rename/merge/delete/absorb writes, project-source connect/disconnect, and project-meaning finalization. `tools/list` is the exact current set; `mcp-verify` checks it.
 3. ✅ Vault scaffold — the installed app `/docs` "Create starter seed" button creates the starter vault. (npm publishing retired 2026-07-27; there is no `npx` channel.)
 4. ⏸ Auto-generated AGENTS.md — DEFERRED (manual updates + dogfood vault cover this)
 5. ✅ `docs/ontology/` dogfood vault — describes our own mental model, including agent-practice notes as document nodes (census: `query_ontology` with `overview`)

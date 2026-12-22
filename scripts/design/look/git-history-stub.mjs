@@ -40,11 +40,13 @@ function readHistory(root, prefix, files) {
   const folders = wanted.filter((entry) => entry.isDir);
   const dated = new Map();
   const subjects = {};
-  const log = git(root, ["log", `--max-count=${WINDOW_COMMITS}`, `--format=${RECORD}%H${FIELD}%cI${FIELD}%s`, "--name-only", "--", ...wanted.map((entry) => entry.repoPath)]);
+  const commits = [];
+  const log = git(root, ["log", `--max-count=${WINDOW_COMMITS}`, `--format=${RECORD}%H${FIELD}%cI${FIELD}%s${FIELD}%B${FIELD}`, "--name-only", "--", ...wanted.map((entry) => entry.repoPath)]);
   for (const record of log.split(RECORD).slice(1)) {
-    const [header, ...names] = record.split("\n");
-    const [commit, committedAt, subject] = header.split(FIELD);
+    const [commit, committedAt, subject, message, listed] = record.split(FIELD);
+    const names = listed.split("\n");
     subjects[commit] = { subject, committedAt };
+    commits.push({ commit, names: new Set(names), change: { commit, committedAt, subject, breaking: /BREAKING[ -]CHANGE/.test(message), reverts: message.includes("This reverts commit") } });
     for (const name of names) {
       if (!name) continue;
       const entry = exact.get(name);
@@ -57,7 +59,16 @@ function readHistory(root, prefix, files) {
     const date = dated.get(entry);
     changes[entry.document ? "documents" : "cited"][entry.key] = { exists: entry.exists, isDir: entry.isDir, lastChangedAt: date?.committedAt ?? null, lastCommit: date?.commit ?? null };
   }
-  return { changes, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
+  /** By document, the changes above its own last commit that touched a file it names; not those its elements name. */
+  const since = Object.fromEntries(Object.entries(files).map(([relative, text]) => {
+    const at = commits.findIndex(({ commit }) => commit === changes.documents[relative].lastCommit);
+    const cites = citedPaths([text]);
+    return [relative, commits.slice(0, Math.max(0, at)).flatMap(({ names, change }) => {
+      const path = cites.find((file) => names.has(file));
+      return path ? [{ change, path }] : [];
+    })];
+  }));
+  return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
 }
 
 /** Wraps the faked runtime's bridge: the walk, the causes and the recheck's Git state answer from `history`. */
@@ -71,8 +82,14 @@ function answerFromHistory(history) {
         return fallback(command, { ...args, history: history.changes });
       case "git_recheck_causes":
         return (args.commits ?? []).filter((commit) => history.subjects[commit]).map((commit) => ({ commit, ...history.subjects[commit] }));
-      case "git_recheck_state":
-        return { repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null };
+      case "git_recheck_state": {
+        const changes = [];
+        const placed = (document) => (history.since[document] ?? []).map(({ change, path }) => ({ change: changes.push(change) - 1, path }));
+        return {
+          repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null,
+          ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: true, changes: placed(document) })) } } : {}),
+        };
+      }
       case "git_recheck_marks_hold":
         return [];
       default:

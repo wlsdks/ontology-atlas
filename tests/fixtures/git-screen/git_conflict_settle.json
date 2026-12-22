@@ -60,6 +60,21 @@
   },
   {
     "answer": {
+      "paths": [
+        "a.txt"
+      ],
+      "reason": "fatal: Unable to create '/work/shop/.git/index.lock': File exists.",
+      "state": "notBack"
+    },
+    "args": {
+      "choice": "theirs",
+      "path": "a.txt",
+      "stamp": "stamp of a.txt"
+    },
+    "state": "the index cannot be put back"
+  },
+  {
+    "answer": {
       "file": "/work/shop/.git/index.lock",
       "state": "locked"
     },
@@ -80,20 +95,5 @@
       "stamp": "stamp of a.txt"
     },
     "state": "no room to hold it"
-  },
-  {
-    "answer": {
-      "paths": [
-        "a.txt"
-      ],
-      "reason": "Permission denied (os error 13)",
-      "state": "notBack"
-    },
-    "args": {
-      "choice": "ours",
-      "path": "a.txt",
-      "stamp": "stamp of a.txt"
-    },
-    "state": "not all of it came back"
   }
 ]

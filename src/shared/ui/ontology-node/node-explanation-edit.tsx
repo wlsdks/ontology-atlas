@@ -44,6 +44,8 @@ export function NodeExplanationEdit({
   const [draft, setDraft] = useState(value);
   /** The file's text the draft was made from, or was last held against. */
   const [startedFrom, setStartedFrom] = useState(value);
+  /** Whether the draft holds words of the person's that a change of the file must not replace. */
+  const [typed, setTyped] = useState(false);
   /** The person's text, put aside while they read the file's. */
   const [heldMine, setHeldMine] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,11 +55,11 @@ export function NodeExplanationEdit({
   const dirty = draft !== value || heldMine !== null;
   useUnsavedText(editing && dirty);
   const changedElsewhere = editing && !saving && value !== startedFrom;
-  if (changedElsewhere && (draft === startedFrom || draft === value)) {
+  if (changedElsewhere && (!typed || draft === value)) {
     setStartedFrom(value);
     setDraft(value);
   }
-  const conflict = changedElsewhere && draft !== startedFrom && draft !== value;
+  const conflict = changedElsewhere && typed && draft !== value;
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
@@ -65,9 +67,14 @@ export function NodeExplanationEdit({
     }
   }, [editing]);
 
+  const type = (next: string) => {
+    setDraft(next);
+    setTyped(conflict || next !== startedFrom);
+  };
   const beginEdit = () => {
     setDraft(value);
     setStartedFrom(value);
+    setTyped(false);
     setHeldMine(null);
     setEditing(true);
   };
@@ -81,9 +88,11 @@ export function NodeExplanationEdit({
     setHeldMine(draft);
     setDraft(value);
     setStartedFrom(value);
+    setTyped(false);
   };
   const backToMine = () => {
     setDraft(heldMine ?? value);
+    setTyped(true);
     setHeldMine(null);
   };
   /*
@@ -150,7 +159,7 @@ export function NodeExplanationEdit({
         autoGrow
         maxRows={20}
         placeholder={labels.placeholder}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") e.stopPropagation();
           if (isImeComposing(e)) return;

@@ -13,7 +13,7 @@ use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
 use super::briefing::valid_hash;
-use super::repo::{find_repo_root, get_head_hash};
+use super::repo::{find_repo_root, read_head};
 use super::runner::{git_command, validate_vault_dir};
 use crate::coded_error::coded;
 
@@ -96,7 +96,7 @@ pub fn git_repository_history(
         let from = match from.filter(|from| !from.is_empty()) {
             Some(from) if valid_hash(&from) => Some(from),
             Some(_) => return Err(coded("git-command-failed", "not a commit")),
-            None => get_head_hash(&repo_root),
+            None => read_head(&repo_root)?,
         };
         let Some(from) = from else {
             return Ok(Some(GitRepositoryHistory {

@@ -270,6 +270,14 @@
     "copyQuit": "ここで終了するコマンドをコピー"
   },
   "remoteFetch": "フェッチ",
+  "agent": {
+    "working": "{agent}が作業中",
+    "waiting": "{agent}が返答待ち",
+    "open": "{agent}が開いています",
+    "several": "エージェントセッション{count, number}件",
+    "severalWaiting": "エージェントセッション{count, number}件、{waiting, number}件が返答待ち",
+    "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。"
+  },
   "files": {
     "title": "未コミットの変更",
     "commit": "{count, number}件をコミット",

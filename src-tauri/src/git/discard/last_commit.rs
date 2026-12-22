@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_text::{Act, Aside, Left};
-use crate::git::repository_files::printed;
+use crate::git::repository_files::{AS_SPELLED, printed};
 use crate::git::runner::run_git;
 
 /// Another Git's index lock that comes up in the middle of an act is waited for this long.
@@ -39,7 +39,7 @@ pub(super) fn write(
         args.push("--staged");
     }
     args.extend(["--", path]);
-    let run = run_git(repo_root, &args)?;
+    let run = run_git(repo_root, &[&AS_SPELLED, &args[..]].concat())?;
     if run.success {
         return Ok(());
     }
@@ -56,7 +56,7 @@ pub(super) fn unstage(repo_root: &Path, head: Option<&str>, paths: &[&str]) -> R
         Some(source) => vec!["restore", source.as_str(), "--staged"],
         None => before_the_first.to_vec(),
     };
-    let args = [&command[..], &["--"], paths].concat();
+    let args = [&AS_SPELLED, &command[..], &["--"], paths].concat();
     let started = Instant::now();
     loop {
         let run = run_git(repo_root, &args)?;
@@ -77,7 +77,7 @@ fn failed(said: &str) -> String {
 
 /// What stands at `path` when it is the version of `head`, or of the index for `:0`, and [`Left::Unknown`] when it is not or
 /// somebody writes it meanwhile.
-pub(super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
+pub(in super::super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
     let before = Left::read(repo_root, path);
     if before == Left::Nothing || !is_committed(repo_root, head, path) {
         return Left::Unknown;
@@ -93,7 +93,7 @@ pub(super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
 /// which knows the file by the time Git wrote it.
 fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
     let says_nothing = |args: &[&str]| {
-        let args = [args, &["--", path]].concat();
+        let args = [&AS_SPELLED, args, &["--", path]].concat();
         printed(repo_root, &args, b"").is_ok_and(|said| said.is_empty())
     };
     let committed = format!("{head}:{path}");
@@ -102,7 +102,7 @@ fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
 }
 
 /// Takes the version of `head` away from `path` again; anything else there stands.
-pub(super) fn clear(repo_root: &Path, head: &str, path: &str) {
+pub(in super::super) fn clear(repo_root: &Path, head: &str, path: &str) {
     let written = left(repo_root, head, path);
     if written == Left::Unknown {
         return;
@@ -110,7 +110,7 @@ pub(super) fn clear(repo_root: &Path, head: &str, path: &str) {
     let Ok(aside) = Aside::take(repo_root, path, Act::Discard) else {
         return;
     };
-    if written.is_still(&Left::read(repo_root, aside.path())) {
+    if written.is_still(&aside.standing()) {
         aside.throw_away();
     }
 }

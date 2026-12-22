@@ -17,7 +17,7 @@ use super::changes::{PorcelainRow, file_time, get_porcelain_status, path_based_s
 use super::commits::{LOG_WITH_FILES, log_records};
 use super::document::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 use super::document::{NamedCommit, is_inside, staged_text_differs, validate_restore_source};
-use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
+use super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
 
@@ -524,7 +524,7 @@ fn uncommitted_versions(
     }
     let unread = found - files.len();
 
-    let head = get_head_hash(repo_root);
+    let head = read_head(repo_root)?;
     let guard = if rows.is_empty() {
         GuardedChange::default()
     } else {

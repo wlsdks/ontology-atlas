@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import type { GitDiscardAnswer } from "@/shared/lib/git/repository/discard";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
@@ -128,7 +129,7 @@ test("each kind of file says what the press does and what came of it", async ({ 
 });
 
 test("a file in a Trash that does not say where is said to be there, with no press to show it", async ({ page }) => {
-  await openTab(page, { comesTo: { "src/new.ts": discardComesTo("new, and the Trash does not say where") } });
+  await openTab(page, { comesTo: { "src/new.ts": { ...discardComesTo("new"), trashed: null } as GitDiscardAnswer } });
   await press(page, "src/new.ts");
   await question(page).getByRole("button", { name: "Move to Trash" }).click();
   await expect(said(page)).toContainText("Moved new.ts to the Trash.");

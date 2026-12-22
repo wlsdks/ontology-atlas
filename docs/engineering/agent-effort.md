@@ -7,14 +7,14 @@ area: harness
 
 # Agent model and effort routing
 
-Every agent that judges or builds runs on Opus (owner, 2026-12-11); the
+Every agent that judges runs on Opus, and so does the `implementer`, except for
+a small screen repair ([below](#a-small-screen-repair-runs-on-sonnet)); the
 `opus` alias is Opus 5.6 from Claude Code 2.1.354. Two lookups run cheaper
 because they decide nothing: Explore, with `model: sonnet` on the call, since a
 built-in agent otherwise runs on the lead's model, and `citation-checker`
 ([why](../research/2026-12-19-how-to-build-a-research-agent.md)). A lookup that
-needs judgment goes to a judging agent. Fable runs only with the owner's yes for
-one task: ask first, naming the task and why Opus is not enough. Each agent's
-name says what it does, and each has one role (owner, 2026-11-27).
+needs judgment goes to a judging agent. No agent runs on Fable (owner,
+2026-12-22). Each agent's name says what it does, and each has one role (owner, 2026-11-27).
 
 An effort level is calibrated per model, so a level chosen on an older model is
 a guess on the next one. Anthropic's
@@ -46,7 +46,7 @@ and are not needed in Claude Code, so none is copied into a brief or a rule.
 | the engineering design of a change: data structure and complexity at real input size, types, errors, crates, boundaries; settles a contested design by building and measuring the alternatives; never writes a slice's branch | `principal-engineer` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · high | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
-| draws a screen from real data with the design trio, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
+| draws a screen whole from real data, led one question at a time, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
 | one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
 | whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
 | a read-only audit or inventory of the repository, ranked findings; the policy brief that binds a change before its spec; never edits | `repo-inspector` | Opus · high | 150 |
@@ -69,6 +69,27 @@ Sealed-probe grading and five-second tests stay on `general-purpose`.
 The Agent tool's `model` and `effort` arguments override an agent's own for
 one call.
 
+## A small screen repair runs on Sonnet
+
+The lead passes `model: sonnet, effort: high` on the Agent call when the slice
+owns only screen code, none of it a security surface, and the brief names the
+cause and what must be true after. `pnpm brief:new` reads the owned files and
+prints which of the two to use. Rust, what is written to disk, permissions,
+concurrency, how long a chat panel lives, a review and a design stay on Opus.
+
+- In 64 builds of four real repairs, Sonnet at `high` left about as many faults
+  as Opus at `medium` for about half the money
+  ([post](../experiments/2026-12-22-replay-of-four-real-fixes.md)). The faults
+  were counted by a reviewer that later missed most real defects, so this shows
+  the cost, not equal quality.
+- Read the whole diff. Of the first three real slices, one went back for a
+  serious mistake (it widened a signal another screen listens to), one for words
+  that could name work that was not open, and one was right at once.
+- `pnpm harness:tokens` prints both models' runs, their median price and how
+  often the lead wrote again. If Sonnet needs more than one message for each
+  slice, or its price with the repairs passes Opus's on work of the same size,
+  go back to Opus.
+
 ## Token budget
 
 Every turn re-reads the whole context, so cost is context size times turns.
@@ -83,8 +104,9 @@ transcripts.
   code-reviewer and product-planner runs measured on 2026-10-04, and below the
   runs that were missions outside the role. The web-researcher, qa-tester,
   product-manager, tech-writer and usability-inspector caps are first settings
-  with no runs behind them. At the cap the agent returns a partial result the
-  lead can resume.
+  with no runs behind them. At the cap the agent stops with
+  what it has: the lead starts a fresh agent from a handoff file, because a
+  resumed one re-reads its whole context.
 - A `tools:` allowlist on every agent. Without one an agent also loads the skill
   listing and every deferred tool, about 23K tokens per turn: implementers and
   bug-fixers started at about 50.5K tokens against a code-reviewer's 27.5K. A workflow

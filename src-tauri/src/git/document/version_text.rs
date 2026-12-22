@@ -20,7 +20,7 @@ use super::super::commits::{LOG_WITH_FILES, log_records};
 use super::super::passages::document_change::document_change;
 use super::super::passages::versions::{Text, Wanted, is_document, texts_at};
 use super::super::passages::{CommitChanges, SentChange, text_on_disk};
-use super::super::repo::{get_head_hash, require_repo_root, vault_pathspec};
+use super::super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::super::runner::{run_git, validate_vault_dir};
 use super::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 use super::{NamedCommit, is_file_at, read_identity, validate_restore_source, vault_document_path};
@@ -237,7 +237,7 @@ impl Folder {
             });
         }
         let old = Some(Text::Read(text.clone()));
-        let head = get_head_hash(&self.repo_root);
+        let head = read_head(&self.repo_root)?;
         let at_head = match head.as_deref() {
             Some(head) if head == source => old.clone(),
             Some(head) => {
@@ -277,6 +277,7 @@ impl Folder {
         let search = [
             "grep",
             "--untracked",
+            "--no-color",
             "--no-recurse-submodules",
             "--files-with-matches",
             "-z",

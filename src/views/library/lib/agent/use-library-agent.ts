@@ -7,13 +7,14 @@ import {
   readLocalEndpoint,
   subscribeLocalEndpointChange,
 } from "@/shared/lib/llm-connection/local-endpoint";
-import { useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
+import { nextRequestNonce, useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
 import { isLoopbackAuthority } from "@/shared/lib/llm-connection/loopback";
 import { resolveCompileBrain, useCompileBrainChoice } from "../compile/compile-brain";
 import type { LibraryAgentOpeningRequest } from "../../ui/agent/LibraryAgentDock";
+import { leftLibraryRequest } from "./left-library-request";
 
 /**
  * Whether the Library can start an in-app agent turn. `route` is `agent` only when a verified
@@ -50,6 +51,12 @@ export function useLibraryAgent(
   const vaultAgent = useVaultAgentRuntime(vaultRoot);
   const [open, setOpen] = useState(false);
   const [openingRequest, setOpeningRequest] = useState<LibraryAgentOpeningRequest | null>(null);
+  // A request belongs to the folder it was pressed in; one left there while its agent was starting is this screen's again.
+  const [requestRoot, setRequestRoot] = useState<string | null>(null);
+  if (requestRoot !== vaultRoot) {
+    setRequestRoot(vaultRoot);
+    setOpeningRequest(leftLibraryRequest(vaultRoot)?.request ?? null);
+  }
   /*
    * The address is entered on another surface (the settings sheet) and comes alive on
    * this one, so the same change event the map's dock listens to is what refreshes it —
@@ -138,7 +145,7 @@ export function useLibraryAgent(
   });
 
   const start = useCallback(
-    (text: string, kind: LibraryAgentOpeningRequest["kind"] = "compile", sources?: readonly string[]) => {
+    (text: string, kind: LibraryAgentOpeningRequest["kind"] = "compile", sources?: readonly string[]): number | null => {
       /*
        * One press, two engines. A verified coding agent still outranks the runner — it
        * opens formats Atlas cannot — so the dock keeps the press whenever one is ready,
@@ -148,15 +155,12 @@ export function useLibraryAgent(
        */
       if (route === "local" && kind === "compile") {
         void localCompile.run(text, sources);
-        return;
+        return null;
       }
-      setOpeningRequest((current) => ({
-        kind,
-        text,
-        nonce: (current?.nonce ?? 0) + 1,
-        ...(sources ? { sources } : {}),
-      }));
+      const nonce = nextRequestNonce();
+      setOpeningRequest({ kind, text, nonce, ...(sources ? { sources } : {}) });
       setOpen(true);
+      return nonce;
     },
     [localCompile, route],
   );

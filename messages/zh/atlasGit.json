@@ -270,6 +270,14 @@
     "copyQuit": "复制就此结束的命令"
   },
   "remoteFetch": "获取",
+  "agent": {
+    "working": "{agent} 正在工作",
+    "waiting": "{agent} 在等你回应",
+    "open": "{agent} 已打开",
+    "several": "{count, number} 个智能体会话",
+    "severalWaiting": "{count, number} 个智能体会话，{waiting, number} 个在等你回应",
+    "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。"
+  },
   "files": {
     "title": "未提交的更改",
     "commit": "提交 {count, number} 个文件",

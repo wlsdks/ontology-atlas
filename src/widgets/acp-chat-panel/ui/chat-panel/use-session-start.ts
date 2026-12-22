@@ -9,7 +9,8 @@ interface SessionStartOptions {
   resumeFirst: AcpChatPanelProps['resumeFirst'];
   /** The person stopped connecting: nothing starts until they ask for something again. */
   connectStoppedRef: RefObject<boolean>;
-  markConnectStopped: (stopped: boolean) => void;
+  /** Ends that stop for another conversation, where the request it held back is not sent. */
+  startOverRef: RefObject<() => void>;
   start: () => Promise<void>;
   restOn: (sessionId: string) => Promise<void> | null;
 }
@@ -18,7 +19,7 @@ interface SessionStartOptions {
  * Starts the panel's agent once its screen is ready for it. A panel that is already there when the
  * person asks for another conversation moves to that one first; its composer keeps what was typed.
  */
-export function useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef, markConnectStopped, start, restOn }: SessionStartOptions): void {
+export function useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef, startOverRef, start, restOn }: SessionStartOptions): void {
   // A new panel's own first start opens the conversation it was asked for.
   const answeredAsk = useRef(resumeFirst);
   const moving = useRef(false);
@@ -29,7 +30,7 @@ export function useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef
       const moved = restOn(resumeFirst.sessionId);
       if (moved) {
         moving.current = true;
-        markConnectStopped(false);
+        startOverRef.current();
         void moved.then(() => {
           moving.current = false;
           if (enabled.current) void start();
@@ -38,5 +39,5 @@ export function useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef
     }
     if (!sessionEnabled || moving.current || connectStoppedRef.current) return;
     void start();
-  }, [connectStoppedRef, enabled, markConnectStopped, restOn, resumeFirst, sessionEnabled, start]);
+  }, [connectStoppedRef, enabled, restOn, resumeFirst, sessionEnabled, start, startOverRef]);
 }

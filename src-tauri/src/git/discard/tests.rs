@@ -13,6 +13,7 @@ use crate::git::held_text::{self, Act, Aside, MOST_HELD, Standing, Taking, git_p
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 
+mod at_once;
 #[cfg(target_os = "macos")]
 mod recorded;
 mod refusals;
@@ -430,6 +431,31 @@ fn a_text_there_is_no_room_for_goes_to_the_trash_first() {
     assert_eq!(planted.git_status(), "");
 }
 
+/// Long enough to be known again under another name.
+const OLD: &str = "one\ntwo\nthree\nfour\n";
+
+/// The file is gone from its place, so nothing else would be true.
+#[test]
+fn a_trash_that_does_not_tell_the_place_is_done_without_it() {
+    let planted = repository(&[("a.txt", "one\n"), ("old.txt", OLD)]);
+    install(StandIn::Silent(planted.beside("trash")));
+    let done = Ok(GitDiscardAnswer::Done {
+        put_back: None,
+        trashed: None,
+        still_staged: Vec::new(),
+    });
+    planted.write("new.txt", "new\n");
+    planted.git(&["mv", "old.txt", "moved.txt"]);
+    let large = too_much(&planted, "a.txt");
+    for path in ["new.txt", "moved.txt", "a.txt"] {
+        assert_eq!(planted.press_discard(path), done, "{path}");
+    }
+    assert_eq!(planted.git_status(), "");
+    assert_eq!(planted.trashed("new.txt"), "new\n");
+    assert_eq!(planted.trashed("moved.txt"), OLD);
+    assert_eq!(planted.trashed("a.txt"), large);
+}
+
 #[test]
 fn a_store_that_filled_up_since_the_question_changes_nothing() {
     let planted = repository(&[("a.txt", "one\n"), ("b.txt", "one\n")]);
@@ -624,7 +650,7 @@ impl Trash for LocksTheIndex<'_> {
         true
     }
 
-    fn take(&self, file: &Path) -> Result<PathBuf, String> {
+    fn take(&self, file: &Path) -> Result<Option<PathBuf>, String> {
         self.planted.write(".git/index.lock", "");
         self.taken.set(self.taken.get() + 1);
         self.trash.take(file)
@@ -651,6 +677,35 @@ fn an_index_that_is_locked_once_the_file_is_gone_is_told() {
     assert!(planted.exists(".git/index.lock"));
 }
 
+/// Git cannot write the last commit's version any more, and only a Trash that told the place gives
+/// the file back.
+#[test]
+fn a_file_that_the_trash_keeps_is_said_to_be_there() {
+    for is_told in [true, false] {
+        let planted = repository(&[("a.txt", "one\n")]);
+        let mine = too_much(&planted, "a.txt");
+        let folder = planted.beside("trash");
+        let trash = LocksTheIndex {
+            planted: &planted,
+            trash: if is_told {
+                StandIn::Folder(folder)
+            } else {
+                StandIn::Silent(folder)
+            },
+            taken: Cell::new(0),
+        };
+        let open = planted.open("a.txt");
+        let error = act::discard(&planted.work, open, &trash).unwrap_err();
+        if is_told {
+            assert_ne!(error, "git-discard-in-trash: a.txt");
+            assert_eq!(planted.text("a.txt"), mine);
+        } else {
+            assert_eq!(error, "git-discard-in-trash: a.txt");
+            assert_eq!(planted.trashed("a.txt"), mine);
+        }
+    }
+}
+
 #[test]
 fn a_file_that_is_no_longer_in_the_trash_is_an_error() {
     let planted = repository(&[("a.txt", "one\n")]);
@@ -667,4 +722,26 @@ fn outside_a_repository_there_is_nothing_to_discard() {
     assert_eq!(question, Ok(None));
     let answer = git_discard(vault, "a.txt".into(), None, stamp, true, None);
     assert_eq!(answer, Ok(None));
+}
+
+/// Git on a Mac composes the letters of a name it is given, and finds no such name then.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_name_committed_with_its_letters_apart_goes_back_to_the_last_commit() {
+    let apart = "\u{110c}\u{1175}\u{1103}\u{1169}.txt";
+    let planted = Planted::unborn("discard-letters-apart");
+    install(StandIn::Folder(planted.beside("trash")));
+    planted.git(&["config", "core.precomposeUnicode", "false"]);
+    planted.write(apart, "one\n");
+    planted.commit_all("first");
+    planted.git(&["config", "core.precomposeUnicode", "true"]);
+    for is_staged in [false, true] {
+        planted.write(apart, "two\n");
+        if is_staged {
+            planted.git(&["-c", "core.precomposeUnicode=false", "add", "--", apart]);
+        }
+        planted.discarded(apart);
+        assert_eq!(planted.text(apart), "one\n");
+        assert_eq!(planted.git(&["diff", "--name-only", "HEAD"]), "");
+    }
 }

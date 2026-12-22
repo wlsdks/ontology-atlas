@@ -1,34 +1,36 @@
 import { useEffect, useState } from 'react';
 
-import { useLocalVaultState } from '@/entities/vault-session';
-import { projectRootForVault } from '@/features/acp-session';
-import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
+import { readCodeReach } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
+import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
+
+import { noteFinalizeOnDisk } from './build-unfinished';
 
 /**
- * Whether the open folder has code the bundled server can read for Build from code: the project
- * the folder sits in as `atlas/` (the root the app hands the server), or a bound code folder.
- * `checking` until the binding file has been read.
+ * Whether the bundled server can read the code of the open folder for Build from code, as Rust
+ * answers it; `unknown` until it has. Connecting code raises `look`, so the last answer stands only
+ * until the next, which also says anew which project the person opened and when the map was last
+ * finalized, by whichever agent.
  */
-export type ConnectedCode = 'connected' | 'none' | 'checking';
-
 export function useConnectedCode(vaultPath: string | null): ConnectedCode {
-  const { handle } = useLocalVaultState('handle');
-  const inProject = vaultPath !== null && projectRootForVault(vaultPath) !== null;
-  const [bound, setBound] = useState<{ handle: FileSystemDirectoryHandle; value: boolean } | null>(null);
+  const look = useGitLook();
+  const [read, setRead] = useState<{ vaultPath: string; code: ConnectedCode } | null>(null);
 
   useEffect(() => {
-    if (!handle || inProject) return;
+    if (!vaultPath) return;
     let cancelled = false;
-    void createVaultFileProjectSourceStore(handle).read().then(
-      (result) => { if (!cancelled) setBound({ handle, value: result.status === 'ok' && result.bindings.length > 0 }); },
-      () => { if (!cancelled) setBound({ handle, value: false }); },
+    void readCodeReach(vaultPath).then(
+      ({ projectRoot, code, finalizedAt }) => {
+        if (cancelled) return;
+        noteOpenedProject(vaultPath, projectRoot);
+        noteFinalizeOnDisk(vaultPath, finalizedAt);
+        setRead({ vaultPath, code });
+      },
+      () => { if (!cancelled) setRead({ vaultPath, code: 'unknown' }); },
     );
     return () => { cancelled = true; };
-  }, [handle, inProject]);
+  }, [look, vaultPath]);
 
-  if (!vaultPath) return 'none';
-  if (inProject) return 'connected';
-  if (!handle) return 'none';
-  if (bound?.handle !== handle) return 'checking';
-  return bound.value ? 'connected' : 'none';
+  return read !== null && read.vaultPath === vaultPath ? read.code : 'unknown';
 }

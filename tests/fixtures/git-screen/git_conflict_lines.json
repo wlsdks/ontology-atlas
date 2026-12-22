@@ -78,9 +78,9 @@
           "theirsLine": 9
         }
       ],
-      "shown": 2,
+      "shown": 5,
       "stamp": "stamp of map/orders.md",
-      "total": 2
+      "total": 5
     },
     "args": {
       "path": "map/orders.md"
@@ -126,9 +126,9 @@
           "theirsLine": 5
         }
       ],
-      "shown": 2,
+      "shown": 4,
       "stamp": "stamp of src/both.ts",
-      "total": 2
+      "total": 4
     },
     "args": {
       "path": "src/both.ts"
@@ -250,9 +250,9 @@
           "theirsLine": 9
         }
       ],
-      "shown": 2,
+      "shown": 5,
       "stamp": "stamp of map/orders.md",
-      "total": 2
+      "total": 5
     },
     "args": {
       "path": "map/orders.md"
@@ -469,9 +469,9 @@
           "theirsLine": 5
         }
       ],
-      "shown": 2,
+      "shown": 4,
       "stamp": "stamp of shared.txt",
-      "total": 2
+      "total": 4
     },
     "args": {
       "path": "shared.txt"
@@ -517,9 +517,9 @@
           "theirsLine": 5
         }
       ],
-      "shown": 2,
+      "shown": 4,
       "stamp": "stamp of shared.txt",
-      "total": 2
+      "total": 4
     },
     "args": {
       "path": "shared.txt"
@@ -583,9 +583,9 @@
           "theirsLine": 5
         }
       ],
-      "shown": 2,
+      "shown": 4,
       "stamp": "stamp of shared.txt",
-      "total": 2
+      "total": 4
     },
     "args": {
       "path": "shared.txt"

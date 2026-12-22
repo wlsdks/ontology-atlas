@@ -247,7 +247,7 @@ test.describe("Abort that does not go through leaves the merge as it was read ag
     ["the files changed", abortComesTo("a file changed since"), ["Not aborted."]],
     ["Git refuses", abortComesTo("Git refuses"), ["Everything is as it was.", "error: could not do it"]],
     ["another Git holds the lock", abortComesTo("another Git holds the lock"), ["Git"]],
-    ["not all of it came back", abortComesTo("not all of it came back"), ["These files are not as they were: a.txt", "Permission denied"]],
+    ["not all of it came back", abortComesTo("the index cannot be put back"), ["These files are not as they were: mine.txt", "index.lock': File exists."]],
   ];
   for (const [name, aborts, words] of cases) {
     test(name, async ({ page }) => {
@@ -295,7 +295,7 @@ test.describe("a side that was not taken says why under the file", () => {
   for (const [state, words] of [
     ["a file changed since", "Nothing was done. cover.png changed after it was shown."],
     ["another Git holds the lock", "Git"],
-    ["not all of it came back", "Couldn't finish. These files are not as they were: a.txt"],
+    ["the index cannot be put back", "Couldn't finish. These files are not as they were: a.txt"],
   ] as const) {
     test(state, async ({ page }) => {
       await openStopped(page, { stopped: onlyOf("every shape", PICTURE), settles: { "*": [settleComesTo(state)] } });

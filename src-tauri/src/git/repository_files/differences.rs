@@ -6,7 +6,7 @@ use std::path::Path;
 use super::attributes::Attributes;
 use super::kept_counts::Moment;
 use super::listing::{ChangedFile, How, Known, Mode};
-use super::{LONGEST_COMMAND_LINE, printed, side_by_side};
+use super::{AS_SPELLED, LONGEST_COMMAND_LINE, printed, side_by_side};
 use crate::git::held_files::readable;
 
 /// What stands between the last commit and the disk.
@@ -24,7 +24,9 @@ pub(in super::super) enum Difference {
 const FEW: usize = 100;
 
 /// A file only touched is no difference. What stands in another repository is not asked.
-const COUNT: [&str; 7] = [
+const COUNT: [&str; 9] = [
+    AS_SPELLED[0],
+    AS_SPELLED[1],
     "-c",
     "diff.autoRefreshIndex=true",
     "diff",
@@ -115,8 +117,7 @@ fn count(
         if file.disk_mode == Mode::Nothing {
             return one_difference(repo_root, head, &file.path);
         }
-        let old = format!("{head}:{}", file.committed_path());
-        one_difference(repo_root, &old, &file.path)
+        one_difference(repo_root, &file.committed_text(head), &file.path)
     })?;
     for (file, difference) in others.iter().zip(one_by_one) {
         by_name.extend(difference?.map(|it| (file.path.clone(), it)));

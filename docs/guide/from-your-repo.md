@@ -18,8 +18,9 @@ rules. Either way each change is a Markdown diff you keep, correct or revert.
 
 Atlas does not turn your code into meaning on its own. The agent reads the
 code and writes concepts and relations with evidence as Markdown in the
-ontology folder; you review that diff and keep what is right. Your code is
-only read, never changed.
+ontology folder; you review that diff and keep what is right. Building the map
+only reads your code. On the **Git** screen, Pull, Discard and Put back do change
+files, and each runs only when you press it.
 
 Repository scans give evidence, not answers. `analyze_repo_structure` and
 `infer_imports` write nothing. A folder name or an import

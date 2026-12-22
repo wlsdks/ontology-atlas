@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 pub(crate) trait Trash {
     /// Whether this system has one that Atlas can use.
     fn is_here(&self) -> bool;
-    /// Moves `file` there and answers its new place. Refused, it stands where it stood.
-    fn take(&self, file: &Path) -> Result<PathBuf, String>;
+    /// Moves `file` there and answers its new place, or `None` when the system does not tell it.
+    /// Refused, the file stands where it stood.
+    fn take(&self, file: &Path) -> Result<Option<PathBuf>, String>;
 }
 
 pub(crate) struct SystemTrash;
@@ -25,13 +26,13 @@ impl Trash for SystemTrash {
         true
     }
 
-    fn take(&self, file: &Path) -> Result<PathBuf, String> {
+    fn take(&self, file: &Path) -> Result<Option<PathBuf>, String> {
         move_to_trash(file)
     }
 }
 
 #[cfg(target_os = "macos")]
-fn move_to_trash(file: &Path) -> Result<PathBuf, String> {
+fn move_to_trash(file: &Path) -> Result<Option<PathBuf>, String> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
     let path = file.to_str().ok_or("its name is not text")?;
     // A thread of the blocking pool has no pool of its own for what the system hands out.
@@ -42,9 +43,7 @@ fn move_to_trash(file: &Path) -> Result<PathBuf, String> {
             .trashItemAtURL_resultingItemURL_error(&url, Some(&mut place))
             .map_err(|error| error.localizedDescription().to_string())?;
         let place = place.and_then(|place| place.path());
-        place
-            .map(|place| PathBuf::from(place.to_string()))
-            .ok_or_else(|| "it is in the Trash, and the system does not say where".to_string())
+        Ok(place.map(|place| PathBuf::from(place.to_string())))
     })
 }
 
@@ -54,7 +53,7 @@ impl Trash for SystemTrash {
         false
     }
 
-    fn take(&self, _file: &Path) -> Result<PathBuf, String> {
+    fn take(&self, _file: &Path) -> Result<Option<PathBuf>, String> {
         Err("this system's Trash is not used".into())
     }
 }
@@ -97,6 +96,8 @@ pub(crate) mod stand_in {
     pub(crate) enum StandIn {
         /// A folder that files are moved to.
         Folder(PathBuf),
+        /// One that does not tell where they are.
+        Silent(PathBuf),
         Refuses,
         /// As on a system without one.
         Missing,
@@ -118,15 +119,15 @@ pub(crate) mod stand_in {
             !matches!(self, Self::Missing)
         }
 
-        fn take(&self, file: &Path) -> Result<PathBuf, String> {
-            let Self::Folder(folder) = self else {
+        fn take(&self, file: &Path) -> Result<Option<PathBuf>, String> {
+            let (Self::Folder(folder) | Self::Silent(folder)) = self else {
                 return Err("the Trash refuses".into());
             };
             std::fs::create_dir_all(folder).unwrap();
             let place = folder.join(file.file_name().unwrap());
             assert!(!place.exists(), "one name at a time in this Trash");
             std::fs::rename(file, &place).map_err(|error| error.to_string())?;
-            Ok(place)
+            Ok(matches!(self, Self::Folder(_)).then_some(place))
         }
     }
 }

@@ -88,6 +88,7 @@
   "git-discard-in-trash": "Could not write the last commit's version. Your file is in the Trash; put it back from there.",
   "git-put-back-failed": "Could not put the text back. Atlas still holds it, so check that the file can be written to, then try again before you close Atlas.",
   "git-file-aside": "Another program wrote this file at the same moment, and what it wrote is there now. Atlas keeps your earlier text with the discarded ones until it closes.",
+  "git-other-disk": "This folder is on a different disk from its Git data, so Atlas can't do this safely. Use Git in a terminal.",
   "git-no-picture": "This picture cannot be shown any more. Read the changes again.",
   "git-command-failed": "That git command failed.",
   "git-repository-filter": "Atlas did not do this step, and your documents are as they were. This repository's own Git settings pass these documents through a program, to encrypt them for example, and Atlas starts no program a repository names. Do this step with Git in your own terminal.",
@@ -135,5 +136,6 @@
   "tools-unavailable": "Atlas could not start or reach its MCP server, so nothing was written. Ask the agent again; if this keeps happening, install the app again.",
   "tools-timed-out": "Atlas's MCP server did not answer in time, so the change is not confirmed: it may or may not be written. Check the document, and ask the agent again only if the change is missing.",
   "tools-ended": "Atlas's MCP server ended the call without confirming the change, so it may or may not be written. Check the document, and ask the agent again only if the change is missing.",
+  "tools-wrote-nothing": "Atlas's MCP server answered that it changed nothing, so nothing was written. Ask the agent to check the map and try again.",
   "reveal-failed": "Could not show it in its folder. Nothing was changed. It may have moved or been deleted; check that it is still there, then try again."
 }

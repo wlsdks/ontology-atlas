@@ -15,6 +15,10 @@ use crate::git::repository_files::test_support::Planted;
 mod abort;
 mod abort_refused;
 mod finish;
+#[cfg(unix)]
+mod half_way;
+#[cfg(target_os = "macos")]
+mod korean;
 mod lines;
 mod other_acts;
 mod reading;
@@ -50,6 +54,7 @@ impl Whole {
     }
 
     /// The texts alone, by name.
+    #[cfg(unix)]
     fn texts(&self) -> BTreeMap<&str, &[u8]> {
         let texts = self.files.iter();
         texts

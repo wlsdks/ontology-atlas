@@ -18,17 +18,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::discard::take_up_unfinished;
+use super::discard::take_up_when_idle;
 use super::repo::find_repo_root;
 use super::runner::validate_vault_dir;
 
 mod aside;
+mod only_act;
 mod put_back;
 mod standing;
 #[cfg(test)]
 mod tests;
 
-pub(super) use aside::{Aside, is_free, move_exclusively};
+pub(super) use aside::{Aside, is_free, move_exclusively, on_another_disk};
+pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
 
 /// All the texts held at one time, whatever the repository.
@@ -107,12 +109,6 @@ impl Store {
             .checked_add(bytes)
             .is_some_and(|all| all <= MOST_HELD)
     }
-}
-
-/// Held by an act from its check to its end, so that a second press finds the first one done.
-pub(super) fn one_at_a_time() -> MutexGuard<'static, ()> {
-    static ACTS: Mutex<()> = Mutex::new(());
-    ACTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Whether a text of this many bytes would be held now.
@@ -233,7 +229,7 @@ pub fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, Str
         let Some(root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        take_up_unfinished(&root, &one_at_a_time());
+        take_up_when_idle(&root);
         Ok(Some(listed(&root)))
     })
 }

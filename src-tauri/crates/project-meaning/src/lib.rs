@@ -32,7 +32,7 @@ pub use meaning_questions::{
 };
 pub use meaning_receipt::{
     AssessedProject, MeaningReceipt, ReceiptSubject, ReceiptWriteFailure, body_digest,
-    finalize_meaning_receipt, read_meaning_assessment,
+    finalize_meaning_receipt, last_finalized_at, read_meaning_assessment,
 };
 pub use stored_name_shapes::{SLUG_MAX_UNITS, safe_graph_hash, safe_vault_slug};
 pub use structure_readiness::{ValidationCounts, structure_readiness};

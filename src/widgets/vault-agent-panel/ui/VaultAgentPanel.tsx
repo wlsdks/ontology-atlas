@@ -31,6 +31,7 @@ import { conversationResourceKey } from '../model/conversation-resource';
 import { directConnection } from '../model/direct-connection';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
+import { useBuildUnfinished } from '../model/build-unfinished';
 import { useConnectedCode } from '../model/use-connected-code';
 import { useConnectionConsent } from '../model/use-connection-consent';
 import { useDraftSeating } from '../model/use-draft-seating';
@@ -170,6 +171,7 @@ export function VaultAgentPanel({
   });
 
   const connectedCode = useConnectedCode(readableVaultPath);
+  const buildUnfinished = useBuildUnfinished(readableVaultPath);
   // The bridge lives in the installed app; a browser has no Build from code to offer.
   const canBuildFromCode = Boolean(readableVaultPath && provider && nativeInvoke());
 
@@ -364,6 +366,7 @@ export function VaultAgentPanel({
                       code: connectedCode,
                       destination: destinationName,
                       busy: agent.running || applying,
+                      unfinished: buildUnfinished,
                       onBuild: () => void agent.buildFromCode(t('construction.request')),
                       onConnectSource,
                     }

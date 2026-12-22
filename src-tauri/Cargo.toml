@@ -246,6 +246,9 @@ worktree-conflicts = { path = "crates/worktree-conflicts" }
 workaround-count = { path = "crates/workaround-count" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
+# When a map was last finalized (`vault_agent_tools/code_reach.rs`), read by the rules the MCP
+# server writes the receipt with.
+project-meaning = { path = "crates/project-meaning" }
 # The moment a receipt is dated with, as every receipt writes it (`project_source/screen.rs`);
 # already linked through `project-source`, so no new crate.
 answer-format = { path = "crates/answer-format" }

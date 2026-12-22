@@ -16,7 +16,8 @@ use serde::Serialize;
 
 use super::super::briefing::valid_hash;
 use super::super::changes::{PorcelainRow, get_porcelain_status};
-use super::super::repo::get_head_hash;
+use super::super::repo::read_head;
+use super::super::repository_files::joined;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};
 use crate::code_reader::HIDDEN;
@@ -221,27 +222,42 @@ impl GuardedChange {
 
     /// What no commit holds yet. A file is withheld too when Git's index renamed it from a secret
     /// name, whatever was written since, and when it holds the bytes a secret file no longer does. An
-    /// open merge withholds what the finished one will.
+    /// open merge withholds what the finished one will. Each read waits for a Git of its own, so those
+    /// that need no other's answer run side by side.
     pub(in super::super) fn uncommitted(
         repo_root: &Path,
         vault_dir: &Path,
         vault_spec: &str,
     ) -> Result<Self, String> {
-        let Some(head) = get_head_hash(repo_root) else {
+        let Some(head) = read_head(repo_root)? else {
             return Self::read(repo_root, &["diff"], &[]);
         };
-        let mut change = Self::read(repo_root, &["diff"], &["HEAD"])?;
-        for branch in branches_being_merged(repo_root)? {
-            let brought_in = format!("{head}..{branch}");
-            let moved = moves_among(repo_root, vault_spec, &[&brought_in], true);
+        let (change, brought_in) = std::thread::scope(|scope| {
+            let brought_in = scope.spawn(|| {
+                let ranges = branches_being_merged(repo_root)?.into_iter();
+                let ranges: Vec<String> = ranges.map(|it| format!("{head}..{it}")).collect();
+                Ok::<_, String>(read_together(&ranges, |range| {
+                    moves_among(repo_root, vault_spec, &[range], true)
+                }))
+            });
+            let change = Self::read(repo_root, &["diff"], &["HEAD"]);
+            (change, joined(brought_in))
+        });
+        let mut change = change?;
+        for moved in brought_in?? {
             change.withhold(moved.ok().and_then(|moved| all_of(moved.into_values())));
         }
         let gone = change.secrets_gone();
         if gone.is_empty() {
             return Ok(change);
         }
-        let in_index = moved_in_index(repo_root, vault_spec, &gone);
-        let rows = get_porcelain_status(repo_root, vault_spec)?;
+        let (in_index, rows) = std::thread::scope(|scope| {
+            let in_index = scope.spawn(|| moved_in_index(repo_root, vault_spec, &gone));
+            let rows = get_porcelain_status(repo_root, vault_spec);
+            // One that could not be read withholds every file, as Git's own failure does.
+            (joined(in_index).ok().flatten(), rows)
+        });
+        let rows = rows?;
         let on_disk = moved_on_disk(repo_root, vault_dir, &rows, &head, &gone);
         // Untracked files are in no diff, so the rows name them when nothing can be told.
         let every = || -> BTreeSet<String> { rows.iter().map(|row| row.path.clone()).collect() };
@@ -396,7 +412,7 @@ fn branches_being_merged(repo_root: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// `read` of each item in its order, [`READERS`] at a time: each waits for its own Git.
+/// `read` of each item in its order, [`READERS`] at a time: each waits for its own Git or the disk.
 fn read_together<T: Sync, R: Send>(
     items: &[T],
     read: impl Fn(&T) -> Result<R, String> + Sync,
@@ -520,9 +536,12 @@ fn moved_in_index(
     gone: &BTreeSet<&str>,
 ) -> Option<BTreeSet<String>> {
     let paths = paths_with_folder(gone, vault_spec);
-    let read = [&["diff"][..], &["diff", "--cached"]]
-        .map(|options| moved_in_diff(repo_root, options, &["HEAD"], &paths));
-    all_of(read.into_iter())
+    let read = |options: &[&str]| moved_in_diff(repo_root, options, &["HEAD"], &paths);
+    std::thread::scope(|scope| {
+        let staged = scope.spawn(|| read(&["diff", "--cached"]));
+        let whole = read(&["diff"]);
+        all_of([whole, joined(staged).ok().flatten()].into_iter())
+    })
 }
 
 /// The changed files `rows` that hold exactly the last committed bytes of a file of `gone`, as a
@@ -565,18 +584,20 @@ fn moved_on_disk(
         .map(without_carriage_returns)
         .collect();
 
-    let mut moved = BTreeSet::new();
-    for row in rows {
-        // Every line may have gained a carriage return on its way to the disk.
-        let most = longest.min(MAX_SECRET_BYTES) * 2;
+    // Every line may have gained a carriage return on its way to the disk.
+    let most = longest.min(MAX_SECRET_BYTES) * 2;
+    let holds_secret = read_together(rows, |row| {
         let file = repo_root.join(&row.path);
-        let holds_secret = match read_without_links(vault_dir, &file, most) {
+        Ok(match read_without_links(vault_dir, &file, most) {
             FileOnDisk::Read(bytes) => secrets.contains(&without_carriage_returns(bytes)),
             // A secret file too long to compare could be this one.
             FileOnDisk::TooLarge => longest > MAX_SECRET_BYTES,
             FileOnDisk::Missing | FileOnDisk::NotAFile | FileOnDisk::Unreadable => false,
-        };
-        if holds_secret {
+        })
+    });
+    let mut moved = BTreeSet::new();
+    for (row, holds_secret) in rows.iter().zip(holds_secret) {
+        if holds_secret? {
             moved.insert(row.path.clone());
         }
     }
