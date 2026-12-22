@@ -63,13 +63,15 @@ export function chatAgentListOf(
     .sort((left, right) => left.rank - right.rank || left.order - right.order)
     .map(({ runtime }): ChatAgentEntry => {
       const client = clientOf.get(runtime.id) ?? null;
+      const chats = isGuardedRuntime(runtime.id, runtime.isolated);
       return {
         id: runtime.id,
         label: client?.name ?? runtime.label,
         runtime,
         client,
-        lane: chatLaneOf(runtime, loginChecked, client !== null),
-        chats: isGuardedRuntime(runtime.id, runtime.isolated),
+        // Installing or signing in brings no chat here, so neither is offered as its next step.
+        lane: chats ? chatLaneOf(runtime, loginChecked, client !== null) : { state: 'none', reason: client ? 'noInAppChat' : 'noInAppChatYet', action: null },
+        chats,
       };
     });
   return {

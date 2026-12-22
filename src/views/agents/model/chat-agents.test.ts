@@ -55,6 +55,8 @@ describe('chat agent list', () => {
     expect(ids(list.here)).toEqual(['claude-acp']);
     expect(ids(list.available)).toEqual([]);
     expect(ids(list.notHere)).toEqual(['gemini', 'zeta']);
+    // Installed or not, the row says the one thing true of it here, never "Install needed".
+    expect(new Set(list.notHere.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
   });
 
   it('keeps a selection that still exists, else falls back to the first on this computer, then the first of all', () => {

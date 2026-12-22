@@ -40,7 +40,7 @@ terminal (MCP).
 **Chat agents** is a list beside a detail. The list has a name search and three groups: the
 agents on this computer that can hold a conversation here (ready, signed out, login unknown, or missing Node.js or uv, counted only
 when detection found the program itself), then the ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
-GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, under No chat in Atlas, the agents whose runtime the app cannot
+GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, under Not available for chat here yet, the agents whose runtime the app cannot
 guard, installed or not (`chats` in `chat-agents.ts`): their detail shows no steps toward a chat,
 only what the agent is and its MCP path. An agent Atlas
 also writes MCP config for carries that tool's name, so Claude Agent (ACP) reads "Claude Code".
