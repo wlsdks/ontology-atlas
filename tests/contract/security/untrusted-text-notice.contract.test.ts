@@ -8,6 +8,7 @@ import { answerRefreshBrief } from '@/features/library/lib/questions/answer-revi
 import { buildCompileBrief } from '@/features/library/lib/wiki/compile/compile-brief';
 import { buildFixBrief } from '@/features/library/lib/wiki/fix-brief';
 import { buildProposeNodeBrief } from '@/features/library/lib/wiki/propose-node-brief';
+import { buildAnswerRequest } from '@/features/question-answer/lib/answer-request';
 import { buildConstellationAgentPrompt } from '@/features/saved-constellations/model/constellation-agent-prompt';
 import { buildLintBrief } from '@/features/library/lib/wiki/lint-brief';
 import { buildWikiShapeFixBrief } from '@/features/library/lib/wiki/wiki-fix-brief';
@@ -23,7 +24,6 @@ import { buildReadSourcesRequest } from '@/views/organization/lib/read-sources-r
 import { buildRepairRequest } from '@/views/organization/lib/repair-request';
 import { buildFindFlowRequest } from '@/views/organization-flow/lib/find-flow-request';
 import { buildFindMeasuresRequest } from '@/views/organization-measures/lib/find-measures-request';
-import { buildAnswerRequest } from '@/views/unknowns/lib/answer-request';
 import { buildSettleRequest } from '@/views/unknowns/lib/settle-request';
 import { missedRequest } from '@/widgets/harness-setup/ui/checks-path/missed-request';
 import { buildImportBrief } from '@/widgets/library-import/model/import-flow';
