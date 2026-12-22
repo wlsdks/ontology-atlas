@@ -6,10 +6,8 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 
+import './lib/test-git/own-git-config.mjs';
 import { prepareWorktree } from './prepare-worktree.mjs';
-
-// Under a Git hook GIT_DIR points at the real repository; the fixtures own theirs.
-for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
 
 const SOURCE = new URL('..', import.meta.url).pathname;
 const PREPARE = JSON.parse(readFileSync(join(SOURCE, 'package.json'), 'utf8')).scripts.prepare;

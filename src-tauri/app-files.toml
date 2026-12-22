@@ -1,0 +1,643 @@
+# Every file Atlas's own code writes in its own places, one `[[file]]` a file, in the order of the
+# five places of `docs/architecture/detail/persistence.md` 2. A new file starts here.
+#
+#   place         app-data, vault (its `.ontology-atlas/`), cache, log or scratch
+#   base          the folder `path` starts in, where it is not the place's own: `app_config_dir` or
+#                 `app_local_data_dir`, which are the app data folder on macOS
+#   path          under the place; `<…>` stands for a name made when it runs
+#   owner         the one module that writes it; a page file until that write is a Rust operation
+#   written_by    the owner's functions that write it. One that only writes the path its caller gives
+#                 is in PASSES_ON of the test instead, and its callers are named here
+#   also_written_by  the functions of another module that write it too, by their whole names, or the
+#                 page file that does until that write is a Rust operation
+#   kind          record, derived, log or scratch: what a build does with a newer one (2.1)
+#   consent       true where it holds what the person allowed; absent, it holds none
+#   format        the number, or the name, this build writes, or takes a file that names none to
+#                 be; absent, neither writer nor reader has one
+#   format_of     the program whose format the bytes are, where that is not Atlas, one of the test's
+#                 closed list: a newer build of Atlas changes nothing in them, so the line needs no
+#                 `newer_case`
+#   format_field  how the file spells it, where that is not `format`
+#   cap           what the owner's code bounds it by, as it writes or as it reads; absent, nothing
+#   newer_case    the test that a newer build's file is kept as it is
+#   told_apart_by  where one case holds for several lines, the one module that tells a newer build's
+#                 file from this build's for all of them
+#
+# A temporary beside its target, and the copy a damaged file is set aside as, belong to the target's
+# line. Held by `crates/act-door/tests/app_files_inventory.rs`, and for the page's files by
+# `tests/contract/architecture/page-written-records.contract.test.ts`.
+
+[[file]]
+place = "app-data"
+path = "granted-vault-roots.json"
+owner = "ontology_atlas::vault::grants"
+written_by = ["Registry::persist", "read_restorable"]
+kind = "record"
+consent = true
+cap = "1 MiB"
+
+[[file]]
+place = "app-data"
+path = "granted-source-roots.json"
+owner = "ontology_atlas::vault::grants"
+written_by = ["Registry::persist_sources", "read_restorable"]
+kind = "record"
+consent = true
+cap = "1 MiB"
+
+[[file]]
+place = "app-data"
+path = "last-places/1/last-places.json"
+owner = "ontology_atlas::vault::last_place"
+written_by = ["PlacesStore::mark_opened", "PlacesStore::save"]
+kind = "derived"
+format = 1
+format_field = "v"
+cap = "8,000 bytes a place, 8 places"
+newer_case = "a_newer_last_places_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/conversations/<conversation>.json"
+owner = "agent_undo::undo_store"
+written_by = ["UndoStore::write_record"]
+kind = "record"
+format = 1
+cap = "14 days"
+newer_case = "a_newer_undo_record_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/content/<number>.pack"
+owner = "agent_undo::content_store"
+written_by = ["ContentStore::appender", "ContentStore::sweep"]
+kind = "record"
+cap = "256 MiB a pack, 1 GiB of copies"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/content/index.txt"
+owner = "agent_undo::content_store"
+written_by = ["ContentStore::appender", "ContentStore::sweep"]
+kind = "record"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/vault-scan.json"
+owner = "agent_undo::undo_store"
+written_by = ["UndoStore::save_scan"]
+kind = "derived"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/vault-root"
+owner = "agent_undo::undo_store"
+written_by = ["UndoStore::begin_turn"]
+kind = "record"
+
+[[file]]
+place = "app-data"
+path = "agent-undo/<vault key>/open-turn.json"
+owner = "agent_undo::cut_short_turn"
+written_by = ["OpenTurnMark::write"]
+kind = "record"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/settings.json"
+owner = "ontology_atlas::harness_improve::runtime::store"
+written_by = ["Store::save_settings", "Store::settings_or_create"]
+kind = "record"
+consent = true
+format = 1
+format_field = "schema"
+newer_case = "a_newer_settings_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/<repository key>/ledger.json"
+owner = "ontology_atlas::harness_improve::runtime::store"
+written_by = ["Store::save_ledger"]
+kind = "record"
+format = 1
+format_field = "schema"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/<repository key>/dismissed.json"
+owner = "ontology_atlas::harness_improve::runtime::store"
+written_by = ["Store::save_dismissed"]
+kind = "record"
+format = 1
+format_field = "schema"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/<repository key>/findings.json"
+owner = "ontology_atlas::harness_improve::runtime::store"
+written_by = ["Store::save_findings"]
+kind = "derived"
+format = 1
+format_field = "schema"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/<repository key>/state.json"
+owner = "ontology_atlas::harness_improve::runtime::store"
+written_by = ["Store::save_state"]
+kind = "derived"
+format = 1
+format_field = "schema"
+
+[[file]]
+place = "app-data"
+path = "harness-improve/<repository key>/versions/<time>-<number>-<name>"
+owner = "ontology_atlas::harness_improve::memory::writes"
+written_by = ["retire", "save_version"]
+kind = "record"
+cap = "90 days"
+
+[[file]]
+place = "app-data"
+path = "recheck-pending/<vault key>.json"
+owner = "ontology_atlas::git::recheck"
+written_by = ["Vault::set_aside_pending", "Vault::write_pending"]
+kind = "record"
+format = 1
+newer_case = "a_newer_recheck_journal_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "workshop-cleanup.log"
+owner = "ontology_atlas::work_status::cleanup::act_log"
+written_by = ["ActLog::trim", "ActLog::write"]
+kind = "log"
+cap = "1,000 lines, cut once past 256 KiB"
+
+[[file]]
+place = "app-data"
+path = "server-stop.log"
+owner = "ontology_atlas::work_status::dev_server_stop::stop_log"
+written_by = ["StopLog::write"]
+kind = "log"
+cap = "1,000 lines"
+newer_case = "a_newer_server_stop_log_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
+path = "public-pr-copies/copies.json"
+owner = "ontology_atlas::git::briefing::prs::cache::confined"
+written_by = ["Store::write_cancellable"]
+kind = "derived"
+format = 1
+format_field = "version"
+cap = "16 MiB, 400 copies"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
+path = "public-pr-copies/lock"
+owner = "ontology_atlas::git::briefing::prs::cache::confined"
+written_by = ["Store::open"]
+kind = "derived"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
+path = "source-briefing/.ontology-atlas/llm-audit.jsonl"
+owner = "ontology_atlas::llm_audit"
+written_by = ["reserve"]
+kind = "log"
+format = 1
+format_field = "v"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
+path = "source-briefing/.ontology-atlas/.gitignore"
+owner = "confined_files::vault_sidecar"
+written_by = ["VaultSidecar::write_ignore_if_absent"]
+kind = "derived"
+format_of = "Git"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/model-f16.safetensors"
+owner = "ontology_atlas::llm::embed::builtin"
+written_by = ["ModelStore::convert_and_check"]
+kind = "derived"
+format_of = "safetensors"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/tokenizer.json"
+owner = "ontology_atlas::llm::embed::builtin"
+written_by = ["ModelStore::convert_and_check"]
+kind = "derived"
+format_of = "Hugging Face tokenizers"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/manifest.json"
+owner = "ontology_atlas::llm::embed::builtin"
+written_by = ["ModelStore::convert_and_check"]
+kind = "derived"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/model-f16.safetensors.converting"
+owner = "ontology_atlas::llm::embed::builtin"
+written_by = ["ModelStore::convert_download"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/download/<file>.part"
+owner = "ontology_atlas::llm::embed::builtin::download"
+written_by = ["Downloader::one"]
+kind = "derived"
+format_of = "Hugging Face"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/download/<file>"
+owner = "ontology_atlas::llm::embed::builtin::download"
+written_by = ["Downloader::one"]
+kind = "derived"
+format_of = "Hugging Face"
+
+[[file]]
+place = "app-data"
+path = "models/bge-m3/download/open-run.json"
+owner = "ontology_atlas::llm::embed::builtin::download"
+written_by = ["mark_open"]
+kind = "record"
+
+[[file]]
+place = "app-data"
+path = "runtimes/node/<archive>"
+owner = "ontology_atlas::acp::install::node"
+written_by = ["ensure_managed_node"]
+also_written_by = ["ontology_atlas::acp::install::setup::run::run_node"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
+path = "runtimes/node/<version>/<platform>/"
+owner = "ontology_atlas::acp::install::node"
+written_by = ["install_node_steps"]
+kind = "derived"
+format_of = "Node.js"
+
+[[file]]
+place = "app-data"
+path = "agent-config/claude-acp/settings.json"
+owner = "ontology_atlas::acp::isolation"
+written_by = ["prepare_isolated_config"]
+kind = "derived"
+format_of = "Claude Code"
+
+[[file]]
+place = "app-data"
+path = "agent-config/claude-acp/.credentials.json"
+owner = "ontology_atlas::acp::isolation"
+written_by = ["prepare_isolated_config"]
+kind = "derived"
+format_of = "Claude Code"
+
+[[file]]
+place = "app-data"
+path = "agent-config/claude-acp/.claude.json"
+owner = "ontology_atlas::acp::isolation::credential_mirror"
+written_by = ["mirror_terminal_login"]
+kind = "derived"
+format_of = "Claude Code"
+
+[[file]]
+place = "app-data"
+path = "agent-config/claude-acp/.atlas-signed-in-here"
+owner = "ontology_atlas::acp::isolation::sign_in"
+written_by = ["sign_in_isolated"]
+kind = "record"
+
+[[file]]
+place = "app-data"
+path = "agent-config/codex-acp/config.toml"
+owner = "ontology_atlas::acp::isolation"
+written_by = ["prepare_isolated_config"]
+kind = "derived"
+format_of = "Codex"
+
+[[file]]
+place = "app-data"
+path = "agent-config/codex-acp/auth.json"
+owner = "ontology_atlas::acp::isolation"
+written_by = ["prepare_isolated_config"]
+kind = "derived"
+format_of = "Codex"
+
+[[file]]
+place = "app-data"
+path = "bin/<program>"
+owner = "ontology_atlas::agent_setup::stable_copy"
+written_by = ["install_stable_copy"]
+kind = "derived"
+
+[[file]]
+place = "app-data"
+path = "bin/<program>.version"
+owner = "ontology_atlas::agent_setup::stable_copy"
+written_by = ["install_stable_copy"]
+kind = "derived"
+
+[[file]]
+place = "app-data"
+base = "app_config_dir"
+path = ".window-state.json"
+owner = "ontology_atlas"
+written_by = ["run"]
+kind = "derived"
+format_of = "tauri-plugin-window-state"
+
+[[file]]
+place = "vault"
+path = ".gitignore"
+owner = "confined_files::vault_sidecar"
+written_by = ["VaultSidecar::write_ignore_if_absent"]
+also_written_by = ["src/shared/lib/vault-folder/vault-sidecar.ts"]
+kind = "derived"
+format_of = "Git"
+
+[[file]]
+place = "vault"
+path = "activity.jsonl"
+owner = "mcp_server::audit::activity_log"
+written_by = ["append", "rotate_if_needed"]
+kind = "log"
+format = 1
+format_field = "v"
+cap = "4,000 lines"
+
+[[file]]
+place = "vault"
+path = "llm-audit.jsonl"
+owner = "ontology_atlas::llm_audit"
+written_by = ["reserve"]
+kind = "log"
+format = 1
+format_field = "v"
+
+[[file]]
+place = "vault"
+path = "map-analysis.jsonl"
+owner = "mcp_server::audit::map_analysis_record"
+written_by = ["MapAnalysisRecorder::record"]
+kind = "log"
+format = 1
+format_field = "v"
+
+[[file]]
+place = "vault"
+path = "project-meaning.json"
+owner = "project_meaning::meaning_receipt"
+written_by = ["finalize_meaning_receipt"]
+kind = "record"
+format = 1
+format_field = "version"
+cap = "64 MiB"
+newer_case = "a_newer_project_meaning_file_is_kept_as_it_is"
+
+[[file]]
+place = "vault"
+path = "project-sources.json"
+owner = "project_source::source_bindings"
+written_by = ["commit"]
+kind = "record"
+format = 1
+format_field = "contractVersion"
+cap = "64 MiB"
+newer_case = "a_newer_project_sources_file_is_kept_as_it_is"
+
+[[file]]
+place = "vault"
+path = "library-collections.json"
+owner = "ontology_atlas::vault::library_collections"
+written_by = ["write_library_collections_blocking"]
+kind = "record"
+format = "ontology-atlas/library-collections/v1"
+format_field = "schema"
+cap = "1 MiB"
+
+[[file]]
+place = "vault"
+path = "analyses/<record>.md"
+owner = "ontology_atlas::analysis_archive"
+written_by = ["append_after_open"]
+kind = "record"
+format = "atlas-analysis/v1"
+format_field = "analysis_schema"
+cap = "2,000,000 bytes"
+
+[[file]]
+place = "vault"
+path = "meaning-transitions/<record>.md"
+owner = "ontology_atlas::meaning_transition_archive::append"
+written_by = ["append_bundle_after_artifacts"]
+kind = "record"
+format = "atlas-meaning-transition/v2"
+format_field = "schema"
+cap = "1,000,000 bytes"
+
+[[file]]
+place = "vault"
+path = "meaning-transitions/artifacts/<sha256>.artifact"
+owner = "ontology_atlas::meaning_transition_archive::append"
+written_by = ["append_bundle_after_artifacts"]
+kind = "record"
+cap = "1,000,000 bytes"
+
+[[file]]
+place = "vault"
+path = "undone/<run>/<path>"
+owner = "ontology_atlas::git::recheck"
+written_by = ["put_back"]
+kind = "record"
+
+[[file]]
+place = "vault"
+path = "undone/<round>/<path>"
+owner = "src/views/library/lib/rounds/use-rounds-runner.ts"
+kind = "record"
+
+[[file]]
+place = "vault"
+path = "removed/<time>/<path>"
+owner = "src/features/ontology-reset/model/move-concept-documents.ts"
+kind = "record"
+
+[[file]]
+place = "vault"
+path = "connectors.json"
+owner = "src/shared/lib/connectors/connector-store.ts"
+kind = "record"
+format = 1
+format_field = "version"
+
+[[file]]
+place = "vault"
+path = "rounds.json"
+owner = "src/entities/library-round/model/round-store.ts"
+kind = "record"
+format = 1
+format_field = "v"
+
+[[file]]
+place = "vault"
+path = "map-check-schedule.json"
+owner = "src/entities/library-round/model/round-store.ts"
+kind = "record"
+format = 1
+format_field = "v"
+
+[[file]]
+place = "vault"
+path = "rounds-ledger.jsonl"
+owner = "src/entities/library-round/model/round-ledger.ts"
+kind = "log"
+format = 1
+format_field = "v"
+cap = "500 lines"
+
+[[file]]
+place = "vault"
+path = "map-check-result.json"
+owner = "src/entities/library-round/model/map-check-result.ts"
+kind = "record"
+format = 1
+format_field = "v"
+cap = "4,000,000 characters"
+
+[[file]]
+place = "vault"
+path = "agent-activity.json"
+owner = "src/views/home/lib/agent/acp-agent-heartbeat.ts"
+kind = "record"
+
+[[file]]
+place = "vault"
+path = "acp-work.jsonl"
+owner = "src/shared/lib/meaning-transition/acp-work-receipt.ts"
+kind = "log"
+format = 1
+format_field = "v"
+cap = "200 lines"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/<vault key>/search.sqlite"
+owner = "vault_index::lifecycle"
+written_by = [
+  "create",
+  "delete_locked",
+  "empty_in_place",
+  "open_existing",
+  "open_store_reader",
+  "retire_file",
+  "retire_for_open",
+  "set_aside",
+]
+kind = "derived"
+format = 1001
+format_field = "user_version"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/<vault key>/rows.sqlite"
+owner = "vault_index::lifecycle"
+written_by = [
+  "create",
+  "delete_locked",
+  "open_existing",
+  "open_store_reader",
+  "retire_file",
+  "retire_for_open",
+]
+also_written_by = ["vault_index::rows::put_checked"]
+kind = "derived"
+format = 1
+format_field = "user_version"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/<vault key>/vectors.sqlite"
+owner = "vault_index::vectors::writer"
+written_by = ["StoreWriter::locked"]
+also_written_by = [
+  "vault_index::lifecycle::create",
+  "vault_index::lifecycle::delete_locked",
+  "vault_index::lifecycle::open_existing",
+  "vault_index::lifecycle::open_store_reader",
+  "vault_index::lifecycle::retire_file",
+  "vault_index::lifecycle::retire_for_open",
+]
+kind = "derived"
+format = 2
+format_field = "user_version"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/<vault key>/index.lock"
+owner = "vault_index::lifecycle"
+written_by = ["lock_writer", "try_lock_writer", "try_lock_writer_making_lock"]
+kind = "derived"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/<vault key>/vault-index.marker"
+owner = "vault_index::lifecycle"
+written_by = ["create_index_dir"]
+kind = "derived"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "cache"
+path = "vault-index/<index format>/last-opened"
+owner = "vault_index::formats"
+written_by = ["adopt_earlier_index", "stamp_opened"]
+kind = "derived"
+newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
+
+[[file]]
+place = "log"
+path = "ontology-atlas.log"
+owner = "ontology_atlas"
+written_by = ["run"]
+kind = "log"
+format_of = "tauri-plugin-log"
+cap = "5 MiB, one file"
+
+[[file]]
+place = "log"
+path = "panic.log"
+owner = "ontology_atlas::app_shell::app_log"
+written_by = ["append_panic_report_file"]
+kind = "log"
+format_of = "Rust, whose panic message each line is"
+
+[[file]]
+place = "scratch"
+path = "atlas-source-namespace-<name>/.captured-input"
+owner = "ontology_atlas::gray_area::rpc"
+written_by = ["snapshot_descriptor"]
+kind = "scratch"

@@ -795,7 +795,7 @@ fn attach_instructions(
     sections: &[RawSection],
     refusals: &mut Vec<Refusal>,
 ) {
-    let mut owned: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut text_of_step: BTreeMap<&str, &str> = BTreeMap::new();
     for section in sections {
         let owner = entries.iter().find(|entry| {
             entry.id.as_str() == section.heading && entry.kind == Some(StepKind::AiStep)
@@ -804,7 +804,10 @@ fn attach_instructions(
             refusals.push(Refusal::SectionNoBlockOwns {
                 heading: section.heading.clone(),
             });
-        } else if owned.insert(&section.heading, &section.text).is_some() {
+        } else if text_of_step
+            .insert(&section.heading, &section.text)
+            .is_some()
+        {
             refusals.push(Refusal::RepeatedSection {
                 heading: section.heading.clone(),
             });
@@ -819,7 +822,10 @@ fn attach_instructions(
         .iter_mut()
         .filter(|entry| entry.kind == Some(StepKind::AiStep))
     {
-        match owned.get(entry.id.as_str()).filter(|text| !text.is_empty()) {
+        match text_of_step
+            .get(entry.id.as_str())
+            .filter(|text| !text.is_empty())
+        {
             Some(text) => {
                 if let Some(Step::AiStep(step)) = &mut entry.step {
                     step.instruction = (*text).to_string();

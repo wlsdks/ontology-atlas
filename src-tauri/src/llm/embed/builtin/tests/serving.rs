@@ -170,13 +170,15 @@ fn it_refuses_batches_over_the_caps_a_runner_has() {
 
 #[test]
 fn a_request_over_the_cap_or_unreadable_ends_the_worker() {
-    let oversized = ((MAX_REQUEST_BYTES + 1) as u32).to_le_bytes().to_vec();
+    let oversized = u32::try_from(MAX_REQUEST_BYTES + 1)
+        .unwrap()
+        .to_le_bytes()
+        .to_vec();
     let mut not_json = 5u32.to_le_bytes().to_vec();
     not_json.extend(b"{oops");
     let mut unknown = Vec::new();
     let body = br#"{"op":"format-disk","id":1}"#;
-    unknown.extend((body.len() as u32).to_le_bytes());
-    unknown.extend(body);
+    write_frame(&mut unknown, body).unwrap();
     for (tag, bytes) in [
         ("oversized", oversized),
         ("not-json", not_json),

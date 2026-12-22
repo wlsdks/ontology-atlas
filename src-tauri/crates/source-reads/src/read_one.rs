@@ -182,7 +182,7 @@ pub fn read_one(
         ReadTarget::Symbol { symbol, .. } if declaration.is_some() => Some(symbol.clone()),
         _ => None,
     };
-    let (callees, parts, omitted, callers, deciding) = match context {
+    let (direct_callees, parts, omitted, callers, deciding) = match context {
         Some(found) => (
             Some(found.callees),
             found.parts,
@@ -214,7 +214,7 @@ pub fn read_one(
             selector.path,
             file.sha256_hex()
         ),
-        callees,
+        callees: direct_callees,
         context: parts,
         context_omitted: omitted,
         callers,

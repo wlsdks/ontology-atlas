@@ -20,13 +20,10 @@ function sink() {
 
 const node = (script) => `'${process.execPath}' -e '${script}'`;
 
+/** Whether the process still works: a killed one is listed as a zombie (`Z`) until the system collects it. */
 function processRuns(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+  const state = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+  return state !== '' && !state.startsWith('Z');
 }
 
 describe('silence limit', () => {

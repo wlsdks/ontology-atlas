@@ -85,7 +85,9 @@ describe('a browser run', () => {
 describe('a Rust run', () => {
   it('lints only the crates a change can reach, and builds nothing when none is left', () => checkout((ctx) => {
     const command = `${MCP} && ${CLIPPY}`;
-    assert.match(play(ctx, command).ran[1], / -p alone -p base -p climber -p user --all-targets /);
+    const first = play(ctx, command);
+    assert.match(first.ran[1], / -p alone -p base -p climber -p user --all-targets /);
+    assert.match(first.said, /^climber counts every file as its input until declared-climbs\.mjs says what this reads: src-tauri\/crates\/climber\/src\/lib\.rs: /m);
     assert.deepEqual(play(ctx, command).ran, []);
     ctx.write('src-tauri/crates/base/src/lib.rs', 'pub fn base() {}\n');
     assert.match(play(ctx, command).ran[1], / -p base -p climber -p user --all-targets /);

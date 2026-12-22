@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { repositoryFiles } from "../../helpers/repository-files";
 /**
  * A child process that reads its input to the end can wait forever beside a caller blocked in
  * `spawnSync`, so every such call goes through `scripts/lib/spawn-with-input.mjs`, which says why.
@@ -129,16 +129,10 @@ describe("a blocking child process with input", () => {
   });
 
   it("exists nowhere in the repository but the helper", () => {
-    const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
-      .split("\0")
-      .filter((file) => SCRIPT.test(file) || HOOK.test(file));
+    const files = repositoryFiles().filter((file) => SCRIPT.test(file) || HOOK.test(file));
     const read = files.flatMap((file) => {
-      try {
-        const text = readFileSync(file, "utf8");
-        return NAMES_A_BLOCKING_CALL.test(text) ? [{ file, text }] : [];
-      } catch {
-        return []; // Deleted in the working tree and still in the index.
-      }
+      const text = readFileSync(file, "utf8");
+      return NAMES_A_BLOCKING_CALL.test(text) ? [{ file, text }] : [];
     });
     expect(read.length, "no file that starts a child process was read").toBeGreaterThan(100);
     const self = "tests/contract/ci-gates/child-process-input.contract.test.ts";

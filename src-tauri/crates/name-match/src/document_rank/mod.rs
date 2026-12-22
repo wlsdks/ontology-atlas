@@ -10,6 +10,7 @@ mod phrase;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use answer_format::number::of_count;
 use answer_format::{utf16, whitespace};
 
 use crate::Stopped;
@@ -212,11 +213,11 @@ fn index_of(text: &str, needle: &str) -> Option<usize> {
 }
 
 fn body_word_score(index: usize) -> f64 {
-    1.0 + (0.9 - index as f64 / BODY_SCALE).max(0.0)
+    1.0 + (0.9 - of_count(index) / BODY_SCALE).max(0.0)
 }
 
 fn body_phrase_score(index: usize) -> f64 {
-    10.0 + (6.0 - index as f64 / BODY_SCALE).max(0.0)
+    10.0 + (6.0 - of_count(index) / BODY_SCALE).max(0.0)
 }
 
 /// What one query asks of every document, prepared once.
@@ -287,15 +288,15 @@ fn ranked(
     let in_body = body.and_then(|body| body_match(query, body).map(|found| (body, found)));
     let mut score = 0.0;
     if let Some(index) = title {
-        score += 100.0 - index.min(80) as f64;
+        score += 100.0 - of_count(index.min(80));
     }
     if let Some(index) = lead {
-        score += 20.0 - index.min(18) as f64;
+        score += 20.0 - of_count(index.min(18));
     }
     if fields.slug.contains(first) {
         score += 25.0;
     }
-    score += 15.0 * fields.tags().filter(|tag| tag.contains(first)).count() as f64;
+    score += 15.0 * of_count(fields.tags().filter(|tag| tag.contains(first)).count());
     if let Some((_, (start, _, is_phrase))) = in_body {
         score += if is_phrase {
             body_phrase_score(start)

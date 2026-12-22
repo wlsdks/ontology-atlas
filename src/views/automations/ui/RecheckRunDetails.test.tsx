@@ -65,6 +65,21 @@ describe('a recheck run', () => {
     expect(await within(dialog).findByTestId('recheck-undo-answer')).toHaveTextContent(enMessages.automations.recheck.undo.unrecorded);
   });
 
+  it('says a refused undo is not confirmed, and folds Git\'s words whole under Details', async () => {
+    const raw = "fatal: Unable to create '/a/.git/index.lock': File exists.";
+    const onUndo = vi.fn(async () => ({ outcome: 'refused' as const, undone: [], skipped: ['capabilities/ship.md'], detail: raw }));
+    render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));
+    fireEvent.click(screen.getByTestId('recheck-view-results'));
+    const dialog = await screen.findByTestId('recheck-results-dialog');
+    fireEvent.click(within(dialog).getByTestId('recheck-undo-run'));
+    const answer = await within(dialog).findByTestId('recheck-undo-answer');
+    expect(answer).toHaveTextContent('The undo is not confirmed');
+    expect(answer).toHaveTextContent('capabilities/ship.md');
+    expect(dialog).not.toHaveTextContent('index.lock');
+    fireEvent.click(within(dialog).getByRole('button', { name: enMessages.acpChat.trouble.details }));
+    expect(await within(dialog).findByText(raw)).toBeVisible();
+  });
+
   it('shows each concept with the reason it was left, and undoes one concept from the keyboard', async () => {
     const onUndo = vi.fn(async () => ({ outcome: 'undone' as const, commit: 'c'.repeat(40), undone: ['capabilities/pay.md'], skipped: [], detail: null }));
     render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));

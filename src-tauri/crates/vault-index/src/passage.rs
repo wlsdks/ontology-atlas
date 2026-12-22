@@ -729,10 +729,10 @@ mod tests {
 
     #[test]
     fn nfd_and_nfc_text_hash_alike() {
-        let nfc_text = "# 지도\n한글 문서";
-        let nfd_text: String = "# \u{110C}\u{1175}\u{1103}\u{1169}\n\u{1112}\u{1161}\u{11AB}\u{1100}\u{1173}\u{11AF} \u{1106}\u{116E}\u{11AB}\u{1109}\u{1165}".to_string();
-        assert_ne!(nfc_text, nfd_text);
-        let (a, b) = (split(nfc_text).0, split(&nfd_text).0);
+        let composed = "# 지도\n한글 문서";
+        let decomposed: String = "# \u{110C}\u{1175}\u{1103}\u{1169}\n\u{1112}\u{1161}\u{11AB}\u{1100}\u{1173}\u{11AF} \u{1106}\u{116E}\u{11AB}\u{1109}\u{1165}".to_string();
+        assert_ne!(composed, decomposed);
+        let (a, b) = (split(composed).0, split(&decomposed).0);
         assert_eq!(a[0].sha, b[0].sha);
         assert_eq!(b[0].heading.as_deref(), Some("지도"));
     }

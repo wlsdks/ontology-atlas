@@ -113,17 +113,17 @@ impl HeldFolder {
     }
 
     /// Writes the whole of `name` in this folder as [`crate::write_file_durably_with`] writes a
-    /// path: `fill` writes the contents into a private temporary, which is flushed; then
+    /// path: `write_contents` writes the contents into a private temporary, which is flushed; then
     /// `before_rename` runs, and the temporary takes the name. An error from either removes the
     /// temporary and leaves `name` as it was. Windows offers no folder flush, and its rename is
     /// already durable.
     pub fn write_file_with(
         &self,
         name: &OsStr,
-        fill: impl FnOnce(&mut File) -> io::Result<()>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
         before_rename: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
-        self.publish(name, fill, before_rename, Replace::Yes)
+        self.publish(name, write_contents, before_rename, Replace::Yes)
     }
 
     /// A new, empty file `name` in this folder, made only while nothing holds the name: a file or
@@ -149,9 +149,9 @@ impl HeldFolder {
     pub fn create_file_with(
         &self,
         name: &OsStr,
-        fill: impl FnOnce(&mut File) -> io::Result<()>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> io::Result<Created> {
-        match self.publish(name, fill, || Ok(()), Replace::Never) {
+        match self.publish(name, write_contents, || Ok(()), Replace::Never) {
             Ok(()) => Ok(Created::New),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Created::Taken),
             Err(error) => Err(error),
@@ -161,14 +161,14 @@ impl HeldFolder {
     fn publish(
         &self,
         name: &OsStr,
-        fill: impl FnOnce(&mut File) -> io::Result<()>,
+        write_contents: impl FnOnce(&mut File) -> io::Result<()>,
         before_rename: impl FnOnce() -> io::Result<()>,
         replace: Replace,
     ) -> io::Result<()> {
         let target = self.path.join(name);
         let (temporary, mut file) = self.create_temporary(&name.to_string_lossy())?;
         let written = (|| {
-            fill(&mut file)?;
+            write_contents(&mut file)?;
             flush(&temporary, || file.sync_all())?;
             before_rename()?;
             perform(Operation::Rename, &target, || {

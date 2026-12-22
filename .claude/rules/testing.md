@@ -73,6 +73,10 @@ sleeping.
   shrink its fixture, share its setup, fake its clock or count its work.
   `unit-test-load-safety.contract.test.ts` refuses elapsed wall time, real
   sleeps and new per-case limits outside the perf project.
+- A test asks Git for the repository's files (`repositoryFiles` in
+  `tests/helpers/repository-files.ts`). It never walks the root, `mcp` or
+  `src-tauri`, which also hold installed packages and build output; the same
+  contract refuses that.
 - Wait for the state the screen shows (for example `data-dock-state`), not past
   a constant. Prove an order by observing it, not by sleeping first.
 - `*.perf.test.*` runs only in the Vitest `perf` project, in CI or when a command
@@ -81,7 +85,9 @@ sleeping.
 - In e2e, settle conditions live in `tests/e2e/settle.ts`: canvas stillness from
   the `?e2e=1` probe, DOM reveals from `Element.getAnimations()`. A remaining
   sleep states in place why it is a measurement window; `pnpm e2e:sleeps:check`
-  refuses a new one without `// measurement window:`.
+  refuses a new one without `// measurement window:`. Prove that something does
+  not happen on the page's clock: `page.clock.install()` before the first `goto`,
+  then `page.clock.runFor(ms)`; model: `docs-rename-address.spec.ts`.
 - Compare canvas pixels inside the page and return one number: a 5-million
   value `getImageData` array through `page.evaluate` costs 12 s per call.
 

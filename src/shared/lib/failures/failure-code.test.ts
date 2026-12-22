@@ -99,6 +99,26 @@ describe('failureCopy — one reading for every failure', () => {
     expect(read.detail).toBe(error instanceof Error ? error.message : (error ?? null));
   });
 
+  /** Git, npm and a model runner word their own failures, and those words are not about the file Atlas touched. */
+  it.each([
+    ["fatal: Unable to create '/a/.git/index.lock': File exists", 'already-exists'],
+    ['npm error EACCES: permission denied, mkdir /a', 'permission-denied'],
+    ["fatal: pathspec 'x' No such file or directory", 'target-missing'],
+  ])('shows the screen\'s own sentence for another program\'s words: %s', (text, readAsAtlas) => {
+    expect(failureCopy(text, FALLBACK, lookup).code).toBe(readAsAtlas);
+    expect(failureCopy(text, FALLBACK, lookup, 'other-program')).toEqual({ sentence: FALLBACK, code: null, detail: text });
+  });
+
+  it('still reads a known code in another program\'s text', () => {
+    expect(failureCopy('git-timeout: x', FALLBACK, lookup, 'other-program')).toEqual({ sentence: catalogue['git-timeout'], code: 'git-timeout', detail: 'x' });
+  });
+
+  it('claims no change was avoided when a file read is refused', () => {
+    const read = failureCopy('Permission denied (os error 13)', FALLBACK, lookup);
+    expect(read.code).toBe('permission-denied');
+    expect(read.sentence).not.toMatch(/nothing changed|refused the write/i);
+  });
+
   it('reads a code minted in TypeScript through the same catalogue', () => {
     expect(failureCopy(codedFailure('app-required'), FALLBACK, lookup)).toEqual({
       sentence: catalogue['app-required'],

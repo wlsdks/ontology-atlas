@@ -92,7 +92,7 @@ fn an_edit_made_right_before_the_rename_is_kept_and_the_write_stops_with_a_confl
             ..AtomicWrite::default()
         },
     )
-    .expect_err("conflict");
+    .expect_err("[R-PERS-3] a write replaced a file that changed since it was read");
     let WriteError::Conflict(conflict) = &error else {
         panic!("{error}");
     };

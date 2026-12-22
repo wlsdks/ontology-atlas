@@ -23,12 +23,11 @@ use crate::lifecycle::{
 };
 use crate::passage::PASSAGE_VERSION;
 use crate::stamps::now_ns;
-use crate::{Error, Result, canonical_vault_root, index_dir, stamp_pass, unix_ms};
+use crate::{Error, Result, canonical_vault_root, index_dir, now_ms, stamp_pass};
 use rusqlite::Connection;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 
 const MAX_DIMENSIONS: usize = 8_192;
 const MODEL_NAME_MAX_CHARS: usize = 200;
@@ -110,10 +109,6 @@ fn deletion_count(dir: &Path) -> i64 {
     deletions(dir) + deletions(&dir.join(VECTORS_FILE))
 }
 
-fn now_ms() -> i64 {
-    i64::try_from(unix_ms(SystemTime::now())).unwrap_or(i64::MAX)
-}
-
 /// Unique per file made: the time, this process and a counter.
 fn new_store_id() -> String {
     static MADE: AtomicU64 = AtomicU64::new(0);
@@ -165,7 +160,7 @@ fn forget_every_file(conn: &mut Connection) -> rusqlite::Result<()> {
         let tx = conn.transaction()?;
         let ids: Vec<i64> = tx
             .prepare_cached("SELECT id FROM files LIMIT ?1")?
-            .query_map([plan::FORGET_BATCH_FILES as i64], |row| row.get(0))?
+            .query_map([plan::FORGET_BATCH_FILES], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         for id in &ids {
             tx.prepare_cached("DELETE FROM passages WHERE file_id = ?1")?
@@ -173,7 +168,7 @@ fn forget_every_file(conn: &mut Connection) -> rusqlite::Result<()> {
             tx.prepare_cached("DELETE FROM files WHERE id = ?1")?
                 .execute([id])?;
         }
-        let done = ids.len() < plan::FORGET_BATCH_FILES;
+        let done = ids.len() < plan::FORGET_BATCH_FILES as usize;
         if done {
             write_meta(&tx, META_PASSAGE_VERSION, &PASSAGE_VERSION.to_string())?;
             write_meta(&tx, META_RULE_CHANGED, "1")?;

@@ -162,7 +162,7 @@ fn fake_mcp_server() {
                     "home": std::env::var_os("HOME").is_some(),
                     "client": client,
                     "padding": "x".repeat(
-                        request.pointer("/params/arguments/padding").and_then(Value::as_u64).unwrap_or(0) as usize
+                        request.pointer("/params/arguments/padding").and_then(Value::as_u64).map_or(0, |length| usize::try_from(length).unwrap())
                     ),
                 });
                 json!({"content":[{"type":"text","text": echoed.to_string()}]})

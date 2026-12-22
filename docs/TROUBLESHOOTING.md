@@ -79,7 +79,7 @@ The walk runs against `docs/ontology/` by default. If you renamed/moved that fol
 
 ### Agent doesn't see `ontology-atlas__list_concepts` etc.
 
-1. Confirm the MCP server is reachable. Installed app: run the bundled binary directly — `"/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"` should start a stdio server and wait (Ctrl+C to exit). Source checkout: `node <checkout>/mcp/src/index.js` should do the same once the program is built (`pnpm mcp:build-binary`; it needs Rust, installed with rustup, at the version `rust-toolchain.toml` pins). Before that build, or after a pull that changed the server's crates, the launcher prints what to run and exits 1.
+1. Confirm the MCP server is reachable. Installed app: run the bundled binary directly — `"/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp"` should start a stdio server and wait (Ctrl+C to exit). Source checkout: `node <checkout>/mcp/src/index.js` should do the same once the program is built (`pnpm mcp:build-local`; it needs Rust, installed with rustup, at the version `rust-toolchain.toml` pins). Before that build, or after a pull that changed the server's crates, the launcher prints what to run and exits 1.
 2. Check the agent's MCP config — the app writes `command: "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp", args: []`; a source checkout uses `command: "node", args: ["/absolute/path/to/mcp/src/index.js"]`. A config still holding `command: "npx"` predates the app-bundled server and cannot start; press the app's connect button again to rewrite it.
 3. Set `env.OATLAS_VAULT` to the **absolute path** of the vault folder for global agent configs. Project `.mcp.json` can use a path relative to the project root.
 4. Claude Code / Cursor: restart the agent so it picks up the project `.mcp.json`.
@@ -103,7 +103,7 @@ In a source checkout the launcher exits at once, and says why on stderr, in
 these cases:
 
 - The program is not built yet, or is older than the checkout (after a pull that
-  changed the server's crates): run `pnpm mcp:build-binary`, then restart the
+  changed the server's crates): run `pnpm mcp:build-local`, then restart the
   agent. The build needs Rust (rustup, at the version `rust-toolchain.toml`
   pins); `rustc --version` must work.
 - A build after a pull is still running: wait for it to finish, then restart

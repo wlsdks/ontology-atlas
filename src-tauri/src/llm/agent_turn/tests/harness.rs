@@ -384,7 +384,8 @@ impl Recorded {
                 let scope = ordered_json::to_text(send.get("scope").unwrap());
                 let mut scope: Value = serde_json::from_str(&scope).unwrap();
                 if let Some(chars) = scope["promptChars"].as_u64() {
-                    let chars = chars as usize + counted_chars(&body) - counted_chars(&recorded);
+                    let chars = usize::try_from(chars).unwrap() + counted_chars(&body)
+                        - counted_chars(&recorded);
                     scope["promptChars"] = Value::from(chars);
                 }
                 (body, scope)

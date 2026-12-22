@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { readSkillProcedure } from '../../helpers/read-skill-procedure';
+import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
  * Checks that the `/ui-build` recipe **points only at things that exist**.
@@ -79,7 +79,7 @@ describe.each(['.claude', '.agents'])('design-build references in %s', (tree) =>
   it('every backticked repo path the recipe cites exists', () => {
     // Only tokens under a tracked top-level entry count as repo paths, so a gitignored
     // folder or a word pair such as `light/dark` never reads as a citation.
-    const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+    const tracked = repositoryFiles([], { tracked: true });
     const trackedSet = new Set(tracked);
     const topLevel = new Set(tracked.map((file) => file.split('/')[0]));
     const paths = [

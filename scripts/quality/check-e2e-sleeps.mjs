@@ -66,7 +66,8 @@ function main(argv) {
   for (const { file, line, text } of findings) console.error(`  ${file}:${line}  ${text}`);
   console.error(
     '\nWait for the state the screen shows instead (tests/e2e/settle.ts: waitForAnimationsDone, waitForBoxStill, '
-      + 'waitForMapStill, waitFrames). A sleep that is a real measurement window says '
+      + 'waitForMapStill, waitFrames). To prove something does not happen, install the page clock before the '
+      + 'first goto and call page.clock.runFor(ms). A sleep that is a real measurement window says '
       + '`// measurement window: <why>` on its line or the line above.',
   );
   return 1;

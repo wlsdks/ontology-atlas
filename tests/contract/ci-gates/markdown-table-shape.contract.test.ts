@@ -1,15 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
 /**
  * A table row whose cell count disagrees with its header is always a bug a reader cannot see, because
  * Markdown pads the row. This checks structure only, never wording.
  */
 
-const TRACKED = execFileSync('git', ['ls-files', '*.md'], { encoding: 'utf8' })
-  .split('\n')
-  .filter(Boolean)
+const TRACKED = repositoryFiles('*.md', { tracked: true })
   .filter(
     (path) =>
       /* Generated mirrors are rebuilt from the sources above, and history is not ours to edit. */
@@ -19,8 +17,7 @@ const TRACKED = execFileSync('git', ['ls-files', '*.md'], { encoding: 'utf8' })
       !path.includes('/benchmark/') &&
       !path.endsWith('CHANGELOG.md'),
   )
-  /* The index still lists a file deleted in the worktree until the deletion is staged. */
-  .filter((path) => existsSync(path));
+  /* The index still lists a file deleted in the worktree until the deletion is staged. */;
 
 interface Row {
   readonly line: number;

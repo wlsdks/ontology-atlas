@@ -234,7 +234,7 @@ describe('every coded failure reaches a person in their language', () => {
 
   it('mints only kebab-case codes, which the page matches literally', () => {
     const malformed = [...minted].filter(([code]) => !KEBAB.test(code)).map(([code, files]) => `${files.join(', ')}: ${JSON.stringify(code)}`);
-    expect(malformed, 'a space, capital or colon in a code breaks its lookup').toEqual([]);
+    expect(malformed, '[R-NAME-7] a code is kebab-case: a space, capital or colon in it breaks its lookup').toEqual([]);
   });
 
   it('gives each minted code a sentence in every locale, or a reader in the list', () => {

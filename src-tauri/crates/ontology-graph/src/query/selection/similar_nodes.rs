@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 
+use answer_format::number;
 use serde::Serialize;
 
 use super::clusters::undirected_adjacency;
@@ -48,15 +49,7 @@ impl Subject {
 
 /// Shared members over all members: zero when either side is empty.
 fn jaccard(left: usize, right: usize, shared: usize) -> f64 {
-    if left == 0 || right == 0 {
-        return 0.0;
-    }
-    let union = left + right - shared;
-    if union == 0 {
-        0.0
-    } else {
-        shared as f64 / union as f64
-    }
+    number::share(shared, left + right - shared)
 }
 
 fn word_overlap(left: &HashSet<String>, right: &HashSet<String>) -> f64 {

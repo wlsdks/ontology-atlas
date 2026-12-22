@@ -287,7 +287,7 @@ mod tests {
     fn overlap(one: &str, other: &str) -> f64 {
         let (one, other) = (title_terms(one), title_terms(other));
         let shared = one.intersection(&other).count();
-        shared as f64 / one.union(&other).count().max(1) as f64
+        answer_format::number::share(shared, one.union(&other).count())
     }
 
     fn sorted_terms(text: &str) -> Vec<String> {

@@ -95,8 +95,7 @@ impl ProbeFolder {
         } else {
             EntryKind::Other
         };
-        let modified_ms =
-            ModifiedTime::of(&metadata).map_or(0, |time| time.milliseconds().trunc() as i64);
+        let modified_ms = ModifiedTime::of(&metadata).map_or(0, ModifiedTime::whole_milliseconds);
         Ok(Some(ProbeFacts {
             kind,
             size: metadata.len(),

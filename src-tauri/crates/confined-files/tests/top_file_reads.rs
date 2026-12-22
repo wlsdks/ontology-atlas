@@ -41,9 +41,10 @@ fn a_plain_file_is_read_and_a_missing_one_is_none() {
 fn a_file_over_the_cap_is_refused_and_one_at_the_cap_is_read() {
     let planted = planted();
     let path = planted.root.path().join(NAME);
-    fs::write(&path, "a".repeat(TOP_FILE_MAX_BYTES as usize)).expect("at the cap");
+    let cap = usize::try_from(TOP_FILE_MAX_BYTES).expect("a cap in memory");
+    fs::write(&path, "a".repeat(cap)).expect("at the cap");
     assert!(planted.root.read_top_file(NAME).expect("read").is_some());
-    fs::write(&path, "a".repeat(TOP_FILE_MAX_BYTES as usize + 1)).expect("over the cap");
+    fs::write(&path, "a".repeat(cap + 1)).expect("over the cap");
     let refused = planted.root.read_top_file(NAME).expect_err("too large");
     assert!(refused.to_string().contains("over"), "{refused}");
 }

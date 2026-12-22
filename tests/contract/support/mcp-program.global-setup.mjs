@@ -1,6 +1,6 @@
 /**
  * `contract-node` global setup. Several contracts start the MCP program through `mcp/src/index.js`,
- * which refuses while `src-tauri/binaries/` lacks a program as new as its sources; those children
+ * which refuses while no built program is as new as its sources; those children
  * write nothing the test keeps, so each case failed only with "MCP child exited before response".
  * Like the `pre-push` hook, this waits for a build after a pull, then builds a missing or stale
  * program with the same command and heavy-job lock, and stops the run once, naming the fix.
@@ -15,7 +15,7 @@ import { buildStaleServer } from '../../../scripts/mcp/server-build/build-stale-
 import { waitForServerBuild } from '../../../scripts/mcp/server-build/wait-for-server-build.mjs';
 
 const checkout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ADVICE = 'run `pnpm mcp:build-binary`, then the tests again';
+const ADVICE = 'run `pnpm mcp:build-local`, then the tests again';
 
 /** The shared scripts speak as the push hook; here they speak for the test run. */
 function sayFor(lines) {

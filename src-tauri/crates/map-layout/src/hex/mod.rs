@@ -147,8 +147,8 @@ pub fn lay_out_board<'a>(
     let widest = counts.iter().copied().max().unwrap_or(0);
 
     let kept = kept.filter(|record| record.is_a_boards());
-    let places = kept.map(|record| kept_places(graph, record, &containment.domains, &of_domain));
-    let placer = Placer {
+    let kept_at = kept.map(|record| kept_places(graph, record, &containment.domains, &of_domain));
+    let board = Placer {
         counts: &counts,
         aspect,
         stop: &stop,
@@ -156,7 +156,7 @@ pub fn lay_out_board<'a>(
     let mut reg = i32::try_from(kept.map_or_else(|| rings_for(widest), |record| record.reg))
         .ok()?
         .max(1);
-    let mut placed = placer.place(reg, places.as_ref())?;
+    let mut placed = board.place(reg, kept_at.as_ref())?;
     let mut reflowed = false;
     for _ in 0..REFLOWS {
         if !placed.homeless {
@@ -164,7 +164,7 @@ pub fn lay_out_board<'a>(
         }
         reflowed = true;
         reg += 1;
-        placed = placer.place(reg, None)?;
+        placed = board.place(reg, None)?;
     }
 
     let mut tiles: Vec<Tile> = Vec::new();

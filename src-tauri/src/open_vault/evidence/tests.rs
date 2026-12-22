@@ -123,9 +123,16 @@ fn the_answer_about_cited_code_does_not_date_the_notes_that_cite_none() {
         dated(&read(&kept, &vault).history.unwrap().facts),
         ["pay.md"]
     );
-    let dates = DatesRead::of(&kept, &vault, rows(&vault)).expect("history stood still");
-    assert_eq!(dated(dates.facts.as_ref().unwrap()), ["a.md", "pay.md"]);
-    let answer = doc_dates(&dates.rows, dates.facts.as_ref(), &DocDatesQuestion::Dates);
+    let read_dates = DatesRead::of(&kept, &vault, rows(&vault)).expect("history stood still");
+    assert_eq!(
+        dated(read_dates.facts.as_ref().unwrap()),
+        ["a.md", "pay.md"]
+    );
+    let answer = doc_dates(
+        &read_dates.rows,
+        read_dates.facts.as_ref(),
+        &DocDatesQuestion::Dates,
+    );
     let DocDatesReply::Dates { commits } = answer else {
         panic!("dates");
     };

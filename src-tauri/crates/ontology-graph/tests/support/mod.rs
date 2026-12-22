@@ -96,7 +96,7 @@ pub fn held_in_memory(files: &[(String, String)]) -> PlantedVault {
             .iter()
             .map(|(name, text)| MemoryFileIn {
                 relative: name.clone(),
-                modified_ms: CHANGED_MS as i64,
+                modified_ms: CHANGED_MS.cast_signed(),
                 bytes: Some(text.clone().into_bytes()),
             })
             .collect(),

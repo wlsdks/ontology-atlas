@@ -68,3 +68,44 @@ describe('local Compile that wrote nothing, on a Korean screen', () => {
     expect(row).not.toHaveTextContent('Every bullet');
   });
 });
+
+describe.each([['en', messages], ['ko', koMessages]] as const)('local Compile that stopped (%s)', (locale, words) => {
+  function Card({ session }: { session: LocalCompileSession }) {
+    return <LocalCompileCard session={session} model="local" t={useTranslations('library')} />;
+  }
+  const stop = (session: object) => {
+    render(<IntlProvider locale={locale} messages={words}><Card session={{ status: 'failed', writtenPaths: [], refreshFailure: null, ...session } as unknown as LocalCompileSession} /></IntlProvider>);
+    return screen.getByTestId('library-local-compile-failed');
+  };
+  const openDetails = () => fireEvent.click(screen.getByRole('button', { name: words.acpChat.trouble.details }));
+  const compile = words.library.localCompile;
+
+  it("folds the model runner's own words, whole, under Details", () => {
+    const said = '500 Internal Server Error: llama runner process has terminated';
+    const card = stop({ failure: { kind: 'turn', code: 'provider-error', detail: said } });
+    expect(card).toHaveTextContent(compile.failure['provider-error']);
+    expect(card).not.toHaveTextContent('llama runner');
+    openDetails();
+    expect(card).toHaveTextContent(compile.runnerSaid.replace('{detail}', said));
+  });
+
+  it('keeps the saved files on screen and folds both errors when the reload failed too', () => {
+    const card = stop({
+      failure: { kind: 'thrown', during: 'write', error: 'Permission denied (os error 13)' },
+      refreshFailure: { thrown: new Error('walk stopped at wiki/') },
+      writtenPaths: ['wiki/records.md'],
+    });
+    expect(card).toHaveTextContent('wiki/records.md');
+    expect(card).toHaveTextContent(compile.refreshFailed);
+    expect(card).not.toHaveTextContent('os error');
+    expect(card).not.toHaveTextContent('walk stopped');
+    openDetails();
+    expect(card).toHaveTextContent('Permission denied (os error 13)');
+    expect(card).toHaveTextContent('walk stopped at wiki/');
+  });
+
+  it('offers no Details when nothing was said', () => {
+    stop({ failure: { kind: 'turn', code: 'network-failed', detail: null } });
+    expect(screen.queryByTestId('failure-details')).toBeNull();
+  });
+});

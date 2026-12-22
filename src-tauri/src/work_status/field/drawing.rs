@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use answer_format::number::of_count;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
@@ -141,7 +142,7 @@ pub(super) fn drawn(plan: &Plan, width: u32, height: u32) -> Drawing {
             };
             positions.extend(place.into_iter().flat_map(u16::to_le_bytes));
         }
-        let count = dots.count as u32;
+        let count = u32::try_from(dots.count).unwrap_or(u32::MAX);
         leaves.push(FieldLeaf {
             first_dot,
             dots: count,
@@ -171,7 +172,7 @@ pub(super) fn drawn(plan: &Plan, width: u32, height: u32) -> Drawing {
                 y: to_step(plate.area.y),
                 w: to_step(plate.area.w),
                 h: to_step(plate.area.h),
-                files: files as u32,
+                files: u32::try_from(files).unwrap_or(u32::MAX),
                 first_dot,
                 dots: first_dot_of(plate.grids.end) - first_dot,
             }
@@ -264,7 +265,7 @@ fn width_of(name: &str) -> f64 {
 pub(super) fn squarified(weights: &[usize], area: Area) -> Vec<Area> {
     let mut placed = Vec::with_capacity(weights.len());
     let mut free = area;
-    let mut left = weights.iter().sum::<usize>() as f64;
+    let mut left = of_count(weights.iter().sum::<usize>());
     let mut rest = weights;
     while let Some(largest) = rest.first() {
         let stands = free.w >= free.h;
@@ -279,7 +280,7 @@ pub(super) fn squarified(weights: &[usize], area: Area) -> Vec<Area> {
             [*largest, smallest]
                 .into_iter()
                 .map(|weight| {
-                    let length = weight as f64 / sum * side;
+                    let length = of_count(weight) / sum * side;
                     (thick / length).max(length / thick)
                 })
                 .fold(0.0, f64::max)
@@ -288,19 +289,19 @@ pub(super) fn squarified(weights: &[usize], area: Area) -> Vec<Area> {
         let mut count = 0;
         let mut best = f64::INFINITY;
         for weight in rest {
-            let next = worst(*weight, sum + *weight as f64);
+            let next = worst(*weight, sum + of_count(*weight));
             if next > best {
                 break;
             }
             best = next;
-            sum += *weight as f64;
+            sum += of_count(*weight);
             count += 1;
         }
         let (row, after) = rest.split_at(count.max(1));
         let thick = sum / left * long;
         let mut offset = 0.0;
         for weight in row {
-            let length = *weight as f64 / sum * side;
+            let length = of_count(*weight) / sum * side;
             placed.push(if stands {
                 Area {
                     x: free.x,
@@ -341,15 +342,20 @@ struct DotGrid {
 
 impl DotGrid {
     fn of(count: usize, area: Area) -> Self {
-        let columns = (count as f64 * area.w / area.h).sqrt().round() as usize;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "rounded just before, and held to the dots just after"
+        )]
+        let columns = (of_count(count) * area.w / area.h).sqrt().round() as usize;
         let columns = columns.clamp(1, count.max(1));
         let rows = count.div_ceil(columns).max(1);
         Self {
             count,
             columns,
             area,
-            column_px: area.w / columns as f64,
-            row_px: area.h / rows as f64,
+            column_px: area.w / of_count(columns),
+            row_px: area.h / of_count(rows),
         }
     }
 
@@ -357,8 +363,13 @@ impl DotGrid {
         self.column_px.min(self.row_px)
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "rounded, and from 0 to `MAX_SIDE_PX`, whose steps 16 bits hold"
+    )]
     fn place(&self, dot: usize) -> [u16; 2] {
-        let center = |index: usize, px: f64| (index as f64 + 0.5) * px;
+        let center = |index: usize, px: f64| (of_count(index) + 0.5) * px;
         [
             self.area.x + center(dot % self.columns, self.column_px),
             self.area.y + center(dot / self.columns, self.row_px),

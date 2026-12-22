@@ -5,7 +5,7 @@ import { handRefusalOf, isFileChanged, rawFailure } from '@/shared/lib/organizat
  * `organization-hand-<code>` or `organization-hand-<code>: <detail>` (`docs/features/organization.md`,
  * "Making by hand"); `organization-file-changed` means the folder moved under the write and the call
  * may be made again. Every code maps to one sentence in the message files; a code this map does not
- * know, and the judge's own codes, read as the general sentence with the raw code beside it.
+ * know, and the judge's own codes, read as the general sentence with the raw refusal under Details.
  */
 
 /** Where in a form a refusal is shown: beside the field it is about, or under the whole form. */
@@ -73,7 +73,7 @@ export interface HandRefusal {
   /** The sentence's key under `organization.map.hand.refusal`. */
   sentence: RefusalSentence;
   field: RefusalField;
-  /** The raw refusal, shown in small text under a general sentence so a report carries it. */
+  /** The raw refusal, under Details below a general sentence so a report carries it. */
   code: string | null;
   /** For `title-taken`: the slug of the document already carrying the title. */
   taken: string | null;

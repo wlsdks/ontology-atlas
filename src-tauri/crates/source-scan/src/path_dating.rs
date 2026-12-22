@@ -136,8 +136,8 @@ pub fn date_crowded_folders(
             .filter_map(|place| wanted.get(*place).cloned())
             .collect();
         match date_folder(repository, Some(from), &folder, &paths, window) {
-            Ok(Some(dated)) => {
-                for (place, date) in places.into_iter().zip(dated) {
+            Ok(Some(found)) => {
+                for (place, date) in places.into_iter().zip(found) {
                     if let Some(slot) = dates.get_mut(place) {
                         *slot = date;
                     }

@@ -30,16 +30,7 @@ use crate::error::ToolError;
 
 const SOURCE_FOLDER_MAX_ITEMS: usize = 50;
 const IGNORE_MAX_ITEMS: usize = 200;
-const MAX_FILES_MAX: f64 = 50_000.0;
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "each number was checked to be a whole number between one and its maximum"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
+const MAX_FILES_MAX: usize = 50_000;
 
 /// What the call asked, once every argument is checked.
 struct Request {
@@ -62,8 +53,7 @@ fn read_request(arguments: &Arguments) -> Result<Request, ToolError> {
         root_path: optional_non_blank_text(arguments, "rootPath")?,
         source_folders: optional_text_list(arguments, "sourceFolders", SOURCE_FOLDER_MAX_ITEMS)?,
         ignore: optional_text_list(arguments, "ignore", IGNORE_MAX_ITEMS)?,
-        max_files: optional_positive_integer(arguments, "maxFiles", Some(MAX_FILES_MAX))?
-            .map(count),
+        max_files: optional_positive_integer(arguments, "maxFiles", Some(MAX_FILES_MAX))?,
         reconcile: optional_boolean(arguments, "reconcile")?,
         review_mode: optional_one_of(arguments, "reviewMode", &["full", "next", "focus"])?
             .and_then(ReviewMode::parse),
@@ -76,12 +66,7 @@ fn read_request(arguments: &Arguments) -> Result<Request, ToolError> {
             &["incoming", "outgoing", "both"],
         )?
         .and_then(FocusDirection::parse),
-        focus_limit: optional_positive_integer(
-            arguments,
-            "focusLimit",
-            Some(MAX_FOCUS_LIMIT as f64),
-        )?
-        .map(count),
+        focus_limit: optional_positive_integer(arguments, "focusLimit", Some(MAX_FOCUS_LIMIT))?,
         focus_after_edge_id: optional_non_blank_text(arguments, "focusAfterEdgeId")?,
     })
 }

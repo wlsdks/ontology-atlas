@@ -488,7 +488,7 @@ fn capture_directory(
             let mut text = None;
             if result.limits.capture_text && text_input(&path, &result.code_roots) {
                 if opened.len() > result.limits.file_bytes
-                    || result.text_bytes + opened.len() as usize > result.limits.text_bytes
+                    || result.text_bytes as u64 + opened.len() > result.limits.text_bytes as u64
                 {
                     result.limited = true;
                 } else {
@@ -498,7 +498,7 @@ fn capture_directory(
                         .read_to_end(&mut bytes)
                         .map_err(|_| "source_unavailable")?;
                     let after = file.metadata().map_err(|_| "source_unavailable")?;
-                    if bytes.len() != opened.len() as usize
+                    if bytes.len() as u64 != opened.len()
                         || after.len() != opened.len()
                         || after.mtime() != opened.mtime()
                         || after.mtime_nsec() != opened.mtime_nsec()

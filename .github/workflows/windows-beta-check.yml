@@ -401,6 +401,13 @@ jobs:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
+      # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
+      - name: Doc-tests, the additions that must not compile
+        if: env.PLANNED == 'true'
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests
+
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the portable crates' test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The background half of `rebuild-after-pull.mjs`: runs the MCP program build with its output in a
- * log, and while it runs leaves the launcher's marker (`BUILD_MARKER` beside the program) so an agent
+ * log, and while it runs leaves the launcher's marker (`BUILD_MARKER` in `src-tauri/binaries/`) so an agent
  * started meanwhile is told a build is under way rather than told to start one.
  *
  *   node scripts/mcp/server-build/run-server-build.mjs <checkout> <log file>

@@ -23,16 +23,30 @@ describe("audit-vault-paths script arguments", () => {
     assert.equal(result.stderr, "");
   });
 
+  // A vault of two paths, one of them gone: `pnpm vault:audit` judges the real one.
   it("accepts pnpm separator before explicit vault and repo arguments", () => {
-    const result = spawnSync(process.execPath, [SCRIPT, "--", "docs/ontology", "."], {
-      cwd: ROOT,
-      encoding: "utf8",
-    });
+    const directory = mkdtempSync(join(tmpdir(), "ontology-atlas-audit-vault-separator-"));
+    const audit = () => spawnSync(process.execPath, [SCRIPT, "--", join(directory, "vault"), directory], { cwd: ROOT, encoding: "utf8" });
+    const capability = (name, path) =>
+      writeFileSync(join(directory, "vault", `${name}.md`), `---\nkind: capability\ntitle: ${name}\npath: ${path}\n---\n`);
+    try {
+      mkdirSync(join(directory, "vault"));
+      writeFileSync(join(directory, "kept.ts"), "");
+      capability("kept", "kept.ts");
 
-    // The script's stderr names the fix when it cannot run (for example `pnpm mcp:build-binary`).
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /drift 0/);
-    assert.equal(result.stderr, "");
+      const result = audit();
+      // The script's stderr names the fix when it cannot run (for example `pnpm mcp:build-local`).
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /1 nodes · 1 paths checked · .*drift 0/);
+      assert.equal(result.stderr, "");
+
+      capability("moved", "gone.ts");
+      const drifted = audit();
+      assert.equal(drifted.status, 1, drifted.stdout);
+      assert.match(drifted.stdout, /gone\.ts/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("rejects unknown options and missing paths before scanning", () => {

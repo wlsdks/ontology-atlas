@@ -215,12 +215,7 @@ pub(super) fn last_fetch_at(root: &Path) -> Option<u64> {
         .ok()?
         .modified()
         .ok()?;
-    Some(
-        modified
-            .duration_since(std::time::UNIX_EPOCH)
-            .ok()?
-            .as_millis() as u64,
-    )
+    u64::try_from(::confined_files::epoch_milliseconds(modified)).ok()
 }
 
 impl Census {

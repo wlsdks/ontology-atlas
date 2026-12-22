@@ -24,6 +24,10 @@ impl ModifiedTime {
 
     /// From nanoseconds since the epoch (negative before it), the way libuv splits a time into
     /// seconds and a positive nanosecond part.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "each part becomes the nearest double, as libuv makes it"
+    )]
     pub fn from_nanoseconds(nanoseconds: i128) -> Self {
         let seconds = nanoseconds.div_euclid(1_000_000_000);
         let remainder = nanoseconds.rem_euclid(1_000_000_000);
@@ -31,22 +35,19 @@ impl ModifiedTime {
     }
 
     pub fn from_system_time(time: SystemTime) -> Self {
-        let (seconds, nanoseconds) = match time.duration_since(SystemTime::UNIX_EPOCH) {
-            Ok(after) => (after.as_secs() as f64, f64::from(after.subsec_nanos())),
-            Err(before) => {
-                // Before the epoch libuv keeps a negative seconds part and a positive nanosecond part.
-                let gap = before.duration();
-                if gap.subsec_nanos() == 0 {
-                    (-(gap.as_secs() as f64), 0.0)
-                } else {
-                    (
-                        -(gap.as_secs() as f64) - 1.0,
-                        f64::from(1_000_000_000 - gap.subsec_nanos()),
-                    )
-                }
-            }
-        };
-        Self(seconds * 1000.0 + nanoseconds / 1_000_000.0)
+        Self::from_nanoseconds(match time.duration_since(SystemTime::UNIX_EPOCH) {
+            Ok(after) => after.as_nanos().cast_signed(),
+            Err(before) => -before.duration().as_nanos().cast_signed(),
+        })
+    }
+
+    /// The reading without its fraction, as `Math.trunc(mtimeMs)` gives it.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "dropping the fraction is what the name says"
+    )]
+    pub fn whole_milliseconds(self) -> i64 {
+        self.0.trunc() as i64
     }
 
     /// Whether `current` is a different reading than `self` as the writers judge it: one
@@ -87,6 +88,11 @@ mod tests {
             ModifiedTime::from_system_time(before).milliseconds(),
             -1500.0
         );
+        let whole = SystemTime::UNIX_EPOCH - Duration::new(2, 0);
+        assert_eq!(
+            ModifiedTime::from_system_time(whole).milliseconds(),
+            -2000.0
+        );
     }
 
     #[test]
@@ -96,6 +102,16 @@ mod tests {
         assert!(base.differs_from(ModifiedTime::from_milliseconds(1001.0)));
         assert!(base.differs_from(ModifiedTime::from_milliseconds(999.0)));
         assert!(!base.differs_from(base));
+    }
+
+    #[test]
+    fn a_whole_reading_drops_the_fraction_toward_zero() {
+        for (milliseconds, whole) in [(1_700_000_000_123.9, 1_700_000_000_123), (-1.5, -1)] {
+            assert_eq!(
+                ModifiedTime::from_milliseconds(milliseconds).whole_milliseconds(),
+                whole
+            );
+        }
     }
 
     #[test]

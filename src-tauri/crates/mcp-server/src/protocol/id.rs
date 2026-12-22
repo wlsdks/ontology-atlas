@@ -1,9 +1,8 @@
 //! A request id: what the client calls a request, written back as it came.
 
 use answer_format::json::quote;
+use answer_format::number::safe_integer;
 use serde_json::value::RawValue;
-
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 /// A request id. A number must be a safe integer (`1.5`, `null` and `true` are not ids); a string is
 /// kept as the UTF-16 code units JavaScript holds, so a lone surrogate in it is written back as it
@@ -26,16 +25,8 @@ impl Id {
         if text.starts_with('"') {
             return unescape(text).map(|units| Self::Text(units.into()));
         }
-        let number: f64 = text.parse().ok()?;
-        if !number.is_finite() || number.fract() != 0.0 || number.abs() > MAX_SAFE_INTEGER {
-            return None;
-        }
-        // The number is a safe integer, which an `i64` holds exactly; `-0` is the number 0.
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "checked above to be a safe integer"
-        )]
-        Some(Self::Number(number as i64))
+        // `-0` is the number 0.
+        safe_integer(text.parse().ok()?).map(Self::Number)
     }
 
     /// The id as JSON, a lone surrogate written as the escape `JSON.stringify` gives it.

@@ -121,7 +121,7 @@ pub(crate) fn while_every_thread_is_busy<T>(pool: Pool, then: impl FnOnce() -> T
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let (release, wait) = mpsc::channel::<()>();
     let wait = Arc::new(Mutex::new(wait));
-    let (began, begun) = mpsc::channel::<()>();
+    let (began, starts) = mpsc::channel::<()>();
     let threads = pool.started().unwrap();
     for _ in 0..pool.threads() {
         let (wait, began) = (Arc::clone(&wait), began.clone());
@@ -131,7 +131,7 @@ pub(crate) fn while_every_thread_is_busy<T>(pool: Pool, then: impl FnOnce() -> T
         });
     }
     for _ in 0..pool.threads() {
-        begun.recv().unwrap();
+        starts.recv().unwrap();
     }
     let given = then();
     // Every job ends once the sender is gone.

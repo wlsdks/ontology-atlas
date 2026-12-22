@@ -80,8 +80,8 @@ impl Neighborhood {
         mut steps_of: impl FnMut(NodeId) -> Vec<Step>,
     ) -> Self {
         let depth = depth.min(DEPTH_MAX);
-        let mut seen = vec![false; node_count];
-        if let Some(slot) = seen.get_mut(seed.index()) {
+        let mut is_reached = vec![false; node_count];
+        if let Some(slot) = is_reached.get_mut(seed.index()) {
             *slot = true;
         }
         let mut reached = vec![Reached {
@@ -111,7 +111,7 @@ impl Neighborhood {
                     left: step.next,
                 };
                 hops.push(hop);
-                let Some(slot) = seen.get_mut(step.next.index()) else {
+                let Some(slot) = is_reached.get_mut(step.next.index()) else {
                     continue;
                 };
                 if *slot {
