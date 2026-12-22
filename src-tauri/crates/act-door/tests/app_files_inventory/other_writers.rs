@@ -200,11 +200,16 @@ pub const NO_APP_FILE: [(&str, &str); 31] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
         ".credentials.json",
         "reads the one in the person's home folder",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::mark_folder",
+        ".gitignore",
+        "writes one for Git into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",

@@ -47,7 +47,7 @@ pub(in super::super) struct Aside {
     /// Where it is, from the top of the repository.
     path: String,
     /// Locked for as long as this process is at it.
-    mark: fs::File,
+    mark: Option<fs::File>,
     is_over: bool,
 }
 
@@ -79,7 +79,7 @@ impl Aside {
             file: repo_root.join(&path),
             was_at,
             path,
-            mark,
+            mark: Some(mark),
             is_over: false,
         }
     }
@@ -117,9 +117,9 @@ impl Aside {
     }
 
     pub(in super::super) fn taken_at(&self) -> SystemTime {
-        let about = self.mark.metadata();
-        let written = about.and_then(|about| about.modified());
-        written.unwrap_or_else(|_| SystemTime::now())
+        let about = self.mark.as_ref().and_then(|mark| mark.metadata().ok());
+        let written = about.and_then(|about| about.modified().ok());
+        written.unwrap_or_else(SystemTime::now)
     }
 
     /// Back to its place. When something stands there by now the file stays aside, for
@@ -130,20 +130,26 @@ impl Aside {
             .map_err(|error| coded("git-file-aside", format!("{error}: {}", self.path)))
     }
 
-    fn move_back(&self) -> io::Result<()> {
+    fn move_back(&mut self) -> io::Result<()> {
         if let Some(parent) = self.place.parent() {
             fs::create_dir_all(parent)?;
         }
         move_exclusively(&self.file, &self.place)?;
-        remove_without_file(&self.folder);
+        self.remove_folder();
         Ok(())
+    }
+
+    /// The file is out of it. Windows removes no folder with an open file in it.
+    fn remove_folder(&mut self) {
+        self.mark = None;
+        remove_without_file(&self.folder);
     }
 
     /// The act is done and the file is needed no more.
     pub(in super::super) fn throw_away(mut self) {
         self.is_over = true;
         match fs::remove_file(&self.file) {
-            Ok(()) => remove_without_file(&self.folder),
+            Ok(()) => self.remove_folder(),
             Err(error) => log::warn!("git: a replaced file could not be removed: {error}"),
         }
     }
