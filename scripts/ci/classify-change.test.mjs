@@ -251,7 +251,11 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
   const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
-  assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
+  assert.deepEqual(
+    gatesLaneCommands(full).filter((command) => compilesRust([command])),
+    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory'],
+    'one small test crate, and never the release program, compiles among the gates',
+  );
 });
 
 test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {
@@ -415,7 +419,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
   assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
-  assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
+  assert.ok(job('format-rust').includes(`run: ${format}`), '[R-LINT-4] rustfmt runs in format-rust, with no configuration of its own');
   assert.match(job('format-rust'), /components: rustfmt/);
   assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
@@ -566,7 +570,7 @@ test('per-file lint carries the warning ratchet', () => {
   const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
   const lint = plan.lanes.gates.commands.find((command) => command.includes('exec eslint'));
   assert.ok(lint, 'changed source must plan a lint command');
-  assert.match(lint, /--max-warnings 0/);
+  assert.match(lint, /--max-warnings 0/, '[R-LINT-4] the lint lane allows no warning');
 });
 
 test('every non-test source file reaches the browser; its own tests do not', () => {

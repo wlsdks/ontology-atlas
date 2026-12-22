@@ -22,6 +22,13 @@ thiserror = "2"
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
+# Parses the shipped Rust `tests/app_files_inventory.rs` searches for write calls: modules, `cfg` and
+# the function around a call. Tauri's macros already bring this version; MIT OR Apache-2.0. The app
+# ships without it.
+syn = { version = "2.0.119", features = ["full", "visit"] }
+# Reads `app-files.toml` and the workspace's manifests in the same test. Tauri already brings this
+# version; MIT OR Apache-2.0. A test dependency only.
+toml = "1.2.3"
 
 [lints]
 workspace = true

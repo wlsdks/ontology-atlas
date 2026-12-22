@@ -238,16 +238,16 @@ tests that hold the catalogue (T1 to T16, and T21 for acts) are listed in
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
-| T17 | a transport calls only the dispatcher | a file under `transports/` names a domain crate or a legacy module | "a transport calls `dispatch`: put the logic in an operation" |
-| T18 | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
-| T19 | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
-| T20 | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
+| **T17** | a transport calls only the dispatcher | a file under `transports/` names a domain crate or a legacy module | "a transport calls `dispatch`: put the logic in an operation" |
+| **T18** | a composition has no window | a file under `compositions/` names `tauri` | "pass what you need in as a port" |
+| **T19** | a service crate is closed | a service crate has a public item its `lib.rs` does not export by name | "make it private, or export it from lib.rs" |
+| **T20** | a new domain is a crate | a new top-level module appears in the app crate outside the named places | "a new domain starts as a crate: `pnpm operation:new --domain=<new>`" |
 
 One more holds the files of [detail/persistence.md](detail/persistence.md), section 2.1:
 
 | # | Test | Fails when | Its message says |
 |---|---|---|---|
-| T22 | a file meets another build | for a line of `app-files.toml`, a committed file of format number +1 read by this build is rewritten or deleted (record), its folder is touched (derived), or its lines are dropped without a count (log) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" |
+| **T22** | a file meets another build | for a line of `app-files.toml`, a committed file of format number +1 read by this build is rewritten or deleted (record), its folder is touched (derived), or its lines are dropped without a count (log) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" |
 
 Each new gate is proven as `/gate-probe` requires: one planted case that must fail, one that must
 pass, and a check that the inventory it reads is not empty.

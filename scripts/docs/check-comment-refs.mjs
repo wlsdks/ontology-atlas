@@ -161,7 +161,7 @@ if (missing.length > 0) {
     console.error(`  ${m.file}:${m.lineNo}  →  ${m.cited}`);
   }
   console.error(
-    "\nFix the path, or — if the file was deliberately deleted and the comment is\n" +
+    "\n[R-DOC-3] fix the path, or — if the file was deliberately deleted and the comment is\n" +
       "recording that history — add it to HISTORICAL in scripts/docs/check-comment-refs.mjs.\n",
   );
   process.exit(1);
