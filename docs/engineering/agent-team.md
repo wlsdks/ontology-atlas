@@ -34,6 +34,21 @@ The design and its evidence: [the one-team spec](../specs/2026-12-19-agent-one-t
    orchestrates and writes no product code; a change a handful of tool calls
    finishes, the lead may still make (`AGENTS.md`).
 
+7. **Somebody who was not there questions the plan before it runs.** Before an
+   experiment, a spec or a decision that costs much or cannot be taken back, a
+   fresh context gets only the plan and says what it silently takes to be true
+   and which of that, if false, makes the result mean something else: at most
+   three, each with the cheapest change that removes it. The plan's writer
+   answers each in one line. It asked the question that voided five plans of
+   2026-12-22 in 15 of 15 readings, for a few cents each; whoever wrote them had
+   not seen it. It also found something in both sound plans, so it asks and does
+   not veto.
+8. **A judge is tested before it judges.** It must refuse a hollow copy that
+   keeps the form, call the same thing in another shape equal, and be asked what
+   people would choose, not what it likes: on 120 public headline tests that
+   wording agreed with readers 81 % of the time and its own taste 71 %. A key
+   that repeats the brief's own rules measures obedience.
+
 Verifiers differ by input: the code-reviewer sees the diff, the spec and the
 intent; the qa-tester sees the running build. Neither sees the implementer's
 reasoning or report, because agents of one model that share inputs share
