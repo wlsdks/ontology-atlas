@@ -3,9 +3,13 @@ import { MessageCircle } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { slugDisplaySegment } from "./map-datasheet";
+import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
+
+/** The end of a document's name tells two alike apart; the row leaves room for a name of ten or so. */
+const SLUG_END = 5;
+const SLUG_WHOLE = 10;
 
 const FILLED_SKIN =
   "font-[var(--font-weight-emphasis)] border-[color:var(--map-panel-primary-border)] bg-[color:var(--map-panel-primary-surface)] text-[color:var(--map-panel-primary-text)] hover:border-[color:var(--map-panel-primary-border-hover)] hover:bg-[color:var(--map-panel-primary-surface-hover)]";
@@ -53,13 +57,13 @@ export function PanelFooter({
       data-testid="map-detail-panel-footer"
       className="flex shrink-0 items-center gap-1.5 rounded-b-[var(--map-panel-radius)] border-t border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-2.5"
     >
-      <span
-        data-testid="map-detail-panel-slug"
-        title={slug}
-        className="min-w-0 flex-1 truncate font-mono text-label text-[color:var(--map-panel-text-quaternary)]"
-      >
-        {slugDisplaySegment(slug)}
-      </span>
+      <MiddleCutName
+        path={slug}
+        keepEnd={SLUG_END}
+        wholeUpTo={SLUG_WHOLE}
+        testId="map-detail-panel-slug"
+        className="flex-1 font-mono text-label text-[color:var(--map-panel-text-quaternary)]"
+      />
       {onAskAgent && labels.actionAskAgent ? (
         <button
           type="button"

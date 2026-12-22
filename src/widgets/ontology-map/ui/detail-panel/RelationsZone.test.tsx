@@ -87,3 +87,26 @@ describe("RelationsZone keyboard", () => {
     expect(rows.map((row) => row.tabIndex)).toEqual([-1, -1, 0]);
   });
 });
+
+describe("RelationsZone containment", () => {
+  const inOrders = buildConnectionGroups([conn("domain:Orders", "contains", "incoming")]);
+
+  it("says what holds the concept before saying it has no other relations", () => {
+    const { onSelectConnection } = renderZone({ groups: inOrders });
+    expect(screen.getByTestId("map-detail-panel-inside")).toHaveTextContent("Inside the Orders domain");
+    expect(screen.getByTestId("map-detail-panel-no-others")).toHaveTextContent("No relations to other concepts yet");
+    expect(screen.queryByText(labels.noConnections)).toBeNull();
+    fireEvent.click(screen.getByTestId("map-detail-panel-inside"));
+    expect(onSelectConnection).toHaveBeenCalledWith("domain:Orders");
+  });
+
+  it("names the closest holder, and leaves the other line out beside real relations", () => {
+    renderZone({
+      kind: "element",
+      reach: { needs: [reachRow("element:pay", "needs")], neededBy: [], other: [] },
+      groups: buildConnectionGroups([conn("domain:Orders", "contains", "incoming"), conn("capability:Refund", "contains", "incoming")]),
+    });
+    expect(screen.getByTestId("map-detail-panel-inside")).toHaveTextContent("Inside the Refund capability");
+    expect(screen.queryByTestId("map-detail-panel-no-others")).toBeNull();
+  });
+});
