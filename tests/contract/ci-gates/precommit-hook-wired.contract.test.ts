@@ -18,6 +18,7 @@ const FIXTURE_ENV = Object.fromEntries(
 const HOOK = join(ROOT, ".githooks", "pre-commit");
 // The one `src/` file the docs-vault generator imports.
 const CODEC = join("scripts", "lib", "frontmatter-codec.mjs");
+const RECORD_POLICY_FILES = ["records/legacy.json", "DECISIONS.md", "CHANGELOG.md", "PO-PILOT.md"];
 const REFRESH_HOOKS = ["post-checkout", "post-merge"] as const;
 
 describe("pre-commit hook wiring", () => {
@@ -73,7 +74,9 @@ describe("pre-commit hook wiring", () => {
   it("the real generator blocks staged policy JSON errors and does not read unstaged ones", () => {
     const repo = mkdtempSync(join(tmpdir(), "atlas-precommit-record-json-"));
     try {
-      cpSync(join(ROOT, "docs"), join(repo, "docs"), { recursive: true });
+      // The generator's real policy with the frozen files it names, not the whole folder: copying and
+      // committing every document took most of this case, and more with each one written.
+      for (const file of RECORD_POLICY_FILES) cpSync(join(ROOT, "docs", file), join(repo, "docs", file));
       cpSync(join(ROOT, "samples", "storefront"), join(repo, "samples", "storefront"), {
         recursive: true,
       });
