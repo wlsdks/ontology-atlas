@@ -87,9 +87,10 @@ Needs input), and the waiting count stays on its tile.
   Words Atlas could not find in the document stay as the question's draft.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the
   whole finding, up to five sessions and what the note adds to every session start.
-- A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
-  for, the task it was given and what allowing or rejecting does. Its age moves each minute, in
-  amber here and in the queue.
+- A stopped Atlas agent shows the whole command and the folder it runs in, or that the agent did not
+  say which folder (Claude Code never does, and Atlas does not guess), or the file it asked for, the
+  task it was given and what allowing or rejecting does. Its age moves each minute, in amber here
+  and in the queue.
 - Allow once or Deny a command, or a read outside the folder, on its card. Each button says what it
   does, and Allow says that a command that ran cannot be undone. One press sends that request's own
   `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast

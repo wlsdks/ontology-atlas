@@ -37,7 +37,8 @@
     "delete": "{agent} wants to delete {target}",
     "read": "{agent} wants to read outside this folder",
     "other": "{agent} asks before it goes on",
-    "where": "Atlas conversation"
+    "where": "Atlas conversation",
+    "folderUnsaid": "The agent did not say which folder this runs in."
   },
   "session": {
     "approval": "Claude Code waits for your approval in {worktree}",

@@ -18,8 +18,9 @@ export interface ForYouAskRow {
   action: ForYouAskAction;
   /** The file or concept the ask names; `null` when it names none. */
   target: string | null;
-  /** The whole command the request would run and the folder it runs in; `null` when it runs none or names none. */
+  /** The whole command the request would run; `null` when it runs none or cannot be read whole. */
   command: string | null;
+  /** The folder the agent says the command runs in; `null` when it does not say. */
   cwd: string | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;

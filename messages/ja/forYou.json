@@ -37,7 +37,8 @@
     "delete": "{agent}が{target}を削除しようとしています",
     "read": "{agent}がこのフォルダーの外を読もうとしています",
     "other": "{agent}が続ける前に確認しています",
-    "where": "Atlasの会話"
+    "where": "Atlasの会話",
+    "folderUnsaid": "このコマンドをどのフォルダーで実行するか、エージェントは示していません。"
   },
   "session": {
     "approval": "{worktree}でClaude Codeが承認を待っています",

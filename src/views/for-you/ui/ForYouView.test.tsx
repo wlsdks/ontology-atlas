@@ -646,6 +646,18 @@ describe('Allow and Deny on a request', () => {
     expect(sent).toEqual(['a:allow_once', 'b:allow_once']);
   });
 
+  it('says where a command runs, or that the agent did not say, beside Allow once', () => {
+    const { update } = renderView(asks(ask('a')));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
+    for (const answer of ['here', 'there'] as const) {
+      update(asks(ask('a', { cwd: null, answer })));
+      expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
+    }
+    // A path is its own place.
+    update(asks(ask('a', { action: 'read', command: null, cwd: null, path: '/etc/hosts' })));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(/^\/etc\/hosts$/);
+  });
+
   it('answers no second request for a double click, or before the pause ends and Enter comes up', () => {
     const rows = [ask('a'), ask('b')];
     const sent = opened(...rows);

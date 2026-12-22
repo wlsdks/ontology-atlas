@@ -37,7 +37,8 @@
     "delete": "{agent} 想删除 {target}",
     "read": "{agent} 想读取这个文件夹之外的内容",
     "other": "{agent} 在继续之前先问你",
-    "where": "Atlas 对话"
+    "where": "Atlas 对话",
+    "folderUnsaid": "智能体没有说明这条命令在哪个文件夹中运行。"
   },
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
