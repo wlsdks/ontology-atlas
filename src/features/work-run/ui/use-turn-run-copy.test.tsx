@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../messages/en.json';
 import { beginTurnRun, type TurnRun } from '../model/turn-run';
 import { useTurnRunCopy } from './use-turn-run-copy';
+import type { WorkRunMarks } from './use-work-run-copy';
 
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="en" messages={en}>{children}</IntlProvider>;
-const marks = { page: (name: string) => name, count: (count: number) => count };
+const marks: WorkRunMarks = { page: (name) => name, count: (count) => count };
 
 describe('the card of a turn that ended when the folder was switched', () => {
   const run: TurnRun = {
