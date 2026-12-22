@@ -221,4 +221,29 @@ describe('InlineEditable — the value changes from outside while the field is o
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByTestId('field')).toHaveTextContent('from outside');
   });
+
+  it('writes nothing back when what was typed was undone', () => {
+    const onSave = vi.fn();
+    const { rerender } = render(<InlineEditable value="old" editable onSave={onSave} dataTestId="field" />);
+    fireEvent.click(screen.getByTestId('field'));
+    fireEvent.change(screen.getByTestId('field'), { target: { value: 'oldx' } });
+    fireEvent.change(screen.getByTestId('field'), { target: { value: 'old' } });
+    rerender(<InlineEditable value="from outside" editable onSave={onSave} dataTestId="field" />);
+    expect(screen.getByTestId('field')).toHaveValue('from outside');
+    fireEvent.blur(screen.getByTestId('field'));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing back when the typing is undone after the change', () => {
+    const onSave = vi.fn();
+    const { rerender } = render(<InlineEditable value="old" editable onSave={onSave} dataTestId="field" />);
+    fireEvent.click(screen.getByTestId('field'));
+    fireEvent.change(screen.getByTestId('field'), { target: { value: 'oldx' } });
+    rerender(<InlineEditable value="from outside" editable onSave={onSave} dataTestId="field" />);
+    fireEvent.change(screen.getByTestId('field'), { target: { value: 'old' } });
+    expect(screen.getByTestId('field')).toHaveValue('old');
+    fireEvent.blur(screen.getByTestId('field'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByTestId('field')).toHaveTextContent('from outside');
+  });
 });

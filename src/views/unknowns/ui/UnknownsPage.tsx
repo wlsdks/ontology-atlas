@@ -100,6 +100,12 @@ function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
   return tools;
 }
 
+/**
+ * Docks whose panel threw during a turn: its session then closes as if cancelled, which nobody asked
+ * for. Kept outside the page, which may have been left and reopened while the turn ran.
+ */
+const brokenDocks = new Set<string>();
+
 /** A request from its press until its turn starts or the session does not start it. */
 interface StartingRequest {
   rootPath: string;
@@ -316,7 +322,42 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     agent.setOpen(false);
   };
 
+  const beginRun = useCallback((door: UnknownsRequestKind, runtimeId: string) => workRuns.beginTurn({
+    folder,
+    folderName: vault.handle?.name ?? '',
+    owner,
+    runtimeId,
+    agent: agent.runtime?.label ?? '',
+    door,
+    request: '',
+    startedAt: Date.now(),
+  }), [agent.runtime?.label, folder, owner, vault.handle?.name]);
+
+  // A panel that threw reports nothing more: a turn ends as failed, a request not yet started is given back.
+  const runtimeId = agent.runtime?.id;
+  const failBrokenRequest = useCallback(() => {
+    const pending = startingRef.current;
+    if (!pending || openingNonce === null || !runtimeId) return;
+    giveBackRequest(openingNonce);
+    const turnId = beginRun(pending.kind, runtimeId);
+    workRuns.finishTurn(turnId, { outcome: 'failed', events: [], vaultRoot: pending.rootPath }, Date.now());
+    const text = pending.answered
+      ? t('recordedOpen', { concept: labelOf(labels, pending.answered.slug).title })
+      : t('lastTurnParts', { gone: 0, asked: 0, run: 0, same: pending.sent.length });
+    setOutcome({ rootPath: pending.rootPath, text });
+  }, [beginRun, giveBackRequest, labels, openingNonce, runtimeId, t]);
+  const handlePanelEnded = useCallback(({ panelGone }: { panelGone?: true }) => {
+    if (!panelGone) return;
+    brokenDocks.add(owner);
+    failBrokenRequest();
+  }, [failBrokenRequest, owner]);
+  const handleRequestUnsent = useCallback((nonce: number, panelGone?: true) => {
+    if (panelGone && nonce === openingNonce) failBrokenRequest();
+    else giveBackRequest(nonce);
+  }, [failBrokenRequest, giveBackRequest, openingNonce]);
+
   const handleTurnStarted = useCallback((start: AcpTurnStart) => {
+    brokenDocks.delete(owner);
     const pending = startingRef.current?.text === start.text ? startingRef.current : null;
     if (pending) {
       startingRef.current = null;
@@ -328,21 +369,11 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setOutcome(null);
-    const turnId = pending && startedIn
-      ? workRuns.beginTurn({
-          folder,
-          folderName: vault.handle?.name ?? '',
-          owner,
-          runtimeId: start.runtimeId,
-          agent: agent.runtime?.label ?? '',
-          door: pending.kind,
-          request: '',
-          startedAt: Date.now(),
-        })
-      : null;
+    const turnId = pending && startedIn ? beginRun(pending.kind, start.runtimeId) : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {
-        workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
+        const outcome = brokenDocks.has(owner) ? 'failed' : completion.outcome;
+        workRuns.finishTurn(turnId, { outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
       setTurnRootPath((current) => (current === startedIn ? null : current));
       setInFlight((current) => (current?.rootPath === startedIn ? null : current));
@@ -362,7 +393,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
       setRowsAside(startedIn, sentRowsUnchanged(pending.sent, after.rows).map(statementKey));
       noteRowsSetAside();
     };
-  }, [agent.runtime?.label, folder, labels, owner, readNow, setAnswerDrafts, t, vault.handle?.name]);
+  }, [beginRun, labels, owner, readNow, setAnswerDrafts, t]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -577,7 +608,8 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
           knownSlugs={knownSlugs}
           onClose={closeDock}
           onTurnStarted={handleTurnStarted}
-          onOpeningRequestUnsent={giveBackRequest}
+          onTurnEnded={handlePanelEnded}
+          onOpeningRequestUnsent={handleRequestUnsent}
           onTurnWorkChange={observeWork}
           onTerminalToolObservation={observeTool}
           chatWidth={chatWidth}

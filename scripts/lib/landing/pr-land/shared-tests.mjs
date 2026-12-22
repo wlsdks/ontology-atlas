@@ -10,14 +10,14 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 
 import { createTestReach, importClosure } from '../../import-graph/test-reach.mjs';
 import { makeGit } from '../../../landing/bundle-branches.mjs';
 import { MATERIALIZERS } from '../../../prepare-worktree.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataInputsDigest, siteDataProgramPath, siteDataRefusal } from '../../../packaging/build-site-data.mjs';
+import { withTrialMerge } from './trial-merge.mjs';
 
 const NODE_TEST = /\.test\.mjs$/;
 const RUN_TIMEOUT_MS = 20 * 60_000;
@@ -160,29 +160,8 @@ const display = (commands) => commands.map(([program, args]) => [program, ...arg
  * `contractCommands` and `typecheckCommands` stand in for tests.
  */
 export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () => {}, onExit = () => () => {}, contractCommands = CONTRACTS, typecheckCommands = TYPECHECK }) {
-  const git = makeGit(repo);
-  const tree = git.try('merge-tree', '--write-tree', '--no-messages', main, head);
-  if (tree.status !== 0) return { state: 'error', count: 0, typecheck: null, command: null, detail: 'the trial merge did not produce a tree' };
-  const identity = { GIT_AUTHOR_NAME: 'pr-land', GIT_AUTHOR_EMAIL: 'pr-land@localhost', GIT_COMMITTER_NAME: 'pr-land', GIT_COMMITTER_EMAIL: 'pr-land@localhost' };
-  const commit = spawnSync('git', ['commit-tree', tree.stdout.split('\n')[0], '-p', main, '-p', head, '-m', 'pr:land trial merge'], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, ...identity },
-  });
-  if (commit.status !== 0) return { state: 'error', count: 0, typecheck: null, command: null, detail: 'the trial merge could not be committed' };
-  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-shared-tests-')));
-  const worktree = join(scratch, 'tree');
-  let removed = false;
-  const remove = () => {
-    if (removed) return;
-    removed = true;
-    git.try('worktree', 'remove', '--force', worktree);
-    rmSync(scratch, { recursive: true, force: true });
-    git.try('worktree', 'prune');
-  };
-  const unregister = onExit(remove);
-  try {
-    if (git.try('worktree', 'add', '--detach', '--quiet', worktree, commit.stdout.trim()).status !== 0) {
-      return { state: 'error', count: 0, typecheck: null, command: null, detail: 'the trial-merge worktree could not be added' };
-    }
+  const failed = (detail) => ({ state: 'error', count: 0, typecheck: null, command: null, detail });
+  return withTrialMerge({ repo, main, head, onExit, failed }, ({ worktree }) => {
     const reach = createTestReach(worktree);
     const listed = makeGit(worktree).try('ls-files', '-z', '*.test.mjs');
     const nodeTests = listed.stdout.split('\0').filter((path) => NODE_TEST.test(path)).map((file) => [file, importClosure([file], worktree)]);
@@ -218,8 +197,5 @@ export function runSharedTests({ repo, main, head, prFiles, mainFiles, log = () 
     }
     log('shared tests: every command exited 0');
     return { state: 'passed', count, typecheck, command, detail: 'every command exited 0' };
-  } finally {
-    unregister();
-    remove();
-  }
+  });
 }

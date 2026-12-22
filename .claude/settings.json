@@ -3,7 +3,7 @@
   "_comment": "Hook paths are absolute through $CLAUDE_PROJECT_DIR: a relative path fails to resolve outside the repository root, and an unresolved hook does not block, so the guard silently vanishes. The `:-.` fallback is for clients without the variable.",
   "_comment_permissions": "Deny rules apply before any hook and need no workspace trust. They keep secret and key files out of transcripts (local-first.md, forbidden.md). .env names are listed, not globbed, so the tracked .env.example stays readable; secret-read-guard.contract.test.ts derives them from .gitignore.",
   "_comment_effort": "Session effort is high; agent `effort:` frontmatter overrides it per type (docs/engineering/agent-effort.md). Do not export CLAUDE_CODE_EFFORT_LEVEL: it outranks that frontmatter.",
-  "_comment_compaction": "Compacts at 400K tokens instead of the native ~967K, because every turn re-reads the whole context; the project value also bounds subagents. `pnpm harness:tokens` reports the effect.",
+  "_comment_compaction": "Compacts at 400K tokens, because every turn re-reads the whole context. Claude Code's default is the same, but a resumed or scheduled session would run to 1M without it; subagents inherit it. `pnpm harness:tokens` reports the effect.",
   "autoCompactWindow": 400000,
   "effortLevel": "high",
   "permissions": {
