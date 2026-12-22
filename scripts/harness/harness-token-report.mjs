@@ -9,20 +9,39 @@ import { formatByPr, loadTrees, mergedPrs, mergedRange, reportByPr } from './har
 
 const DEFAULT_DAYS = 14;
 const COMPACTION_SLACK = 1.1;
+/** Dollars per million tokens, input then output, on 2026-12-22 (platform.claude.com pricing). */
+const PRICES = { opus: [4, 20], sonnet: [2, 10] };
+const CACHE_READ = 0.05;
+const CACHE_WRITE = { fiveMinutes: 1.25, oneHour: 2 };
+
+function dollars(family, usage) {
+  const [input, output] = PRICES[family] ?? [NaN, NaN];
+  const oneHour = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  const fiveMinutes = (usage.cache_creation_input_tokens ?? 0) - oneHour;
+  const read = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) * CACHE_READ
+    + fiveMinutes * CACHE_WRITE.fiveMinutes + oneHour * CACHE_WRITE.oneHour;
+  const written = usage.output_tokens ?? 0;
+  // Claude Code logs a message of its own, such as an interruption, as model <synthetic> with no tokens.
+  return read + written === 0 ? 0 : (read * input + written * output) / 1e6;
+}
 
 export async function summarizeTurns(lines) {
   const responses = new Map();
+  const summary = { turns: 0, context: 0, cacheRead: 0, cacheWrite: 0, output: 0, maxContext: 0, startContext: 0, model: null, cost: 0, leadMessages: 0 };
   for await (const line of lines) {
-    if (!line.includes('"usage"')) continue;
+    if (!line.includes('"usage"') && !line.includes('"coordinator"')) continue;
     let entry;
     try { entry = JSON.parse(line); } catch { continue; }
+    if (entry.type === 'user' && entry.origin?.kind === 'coordinator') summary.leadMessages += 1;
     if (entry.type !== 'assistant' || !entry.message?.usage) continue;
-    const { id, usage } = entry.message;
+    const { id, usage, model } = entry.message;
     const previous = responses.get(id);
-    if (!previous || (usage.output_tokens ?? 0) >= (previous.output_tokens ?? 0)) responses.set(id, usage);
+    if (!previous || (usage.output_tokens ?? 0) >= (previous.usage.output_tokens ?? 0)) responses.set(id, { usage, model });
   }
-  const summary = { turns: 0, context: 0, cacheRead: 0, cacheWrite: 0, output: 0, maxContext: 0, startContext: 0 };
-  for (const usage of responses.values()) {
+  for (const { usage, model } of responses.values()) {
+    const family = /opus|sonnet|haiku|fable/.exec(model ?? '')?.[0] ?? null;
+    summary.model ??= family;
+    summary.cost += dollars(family, usage);
     const context = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
     if (summary.turns === 0) summary.startContext = context;
     summary.turns += 1;
@@ -144,6 +163,12 @@ export function formatReport(runs, budget) {
     const sessions = new Set(teammates.map((run) => run.session));
     const context = teammates.reduce((sum, run) => sum + run.context, 0);
     lines.push(`agent teams: ${teammates.length} teammates under ${sessions.size} lead sessions, ${compact(context)} processed (${((100 * context) / total).toFixed(1)}%)`);
+  }
+  for (const [model, group] of Map.groupBy(runs.filter((run) => run.type === 'implementer' && run.model), (run) => run.model)) {
+    const messages = group.reduce((sum, run) => sum + run.leadMessages, 0) / group.length;
+    const cost = group.reduce((sum, run) => sum + run.cost, 0);
+    const price = Number.isNaN(cost) ? 'no price here' : `$${median(group.map((run) => run.cost)).toFixed(2)} at the median, $${cost.toFixed(0)} in all`;
+    lines.push(`implementer on ${model}: ${group.length} runs, ${price}, ${messages.toFixed(1)} messages from the lead a run after the brief`);
   }
   lines.push('costliest runs:');
   for (const run of [...runs].sort((a, b) => b.context - a.context).slice(0, 5)) {
