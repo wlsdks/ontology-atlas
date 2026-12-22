@@ -33,6 +33,30 @@ export function dropUnsavedText(): void {
   changed(() => held.clear());
 }
 
+let asked: (() => void) | null = null;
+
+/** The close waiting for the person's answer, for the one question above every screen. */
+export function askedClose(): (() => void) | null {
+  return asked;
+}
+
+/**
+ * Closes a surface that is no move of the router, such as a dialog over the map: at once with nothing
+ * unsaved, else once the person answers the same question a move asks.
+ */
+export function closeKeepingUnsavedText(close: () => void): void {
+  if (held.size === 0) close();
+  else changed(() => (asked = close));
+}
+
+export function answerAskedClose(leave: boolean): void {
+  const close = asked;
+  changed(() => (asked = null));
+  if (!leave || !close) return;
+  dropUnsavedText();
+  close();
+}
+
 export interface MoveEnd {
   pathname: string;
   search: object;

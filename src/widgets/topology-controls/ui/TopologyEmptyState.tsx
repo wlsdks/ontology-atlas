@@ -13,6 +13,7 @@ export function TopologyEmptyState({
   onCreateNode,
   agentBuilding = false,
   onBuildFromCode,
+  documentCount = 0,
 }: {
   conceptCount: number;
   reason?: 'no-projects' | 'no-relations';
@@ -26,6 +27,8 @@ export function TopologyEmptyState({
    * open, so the card keeps the door itself.
    */
   onBuildFromCode?: (() => void) | null;
+  /** The documents of a folder of plain notes; 0 for any other folder. */
+  documentCount?: number;
 }) {
   const t = useTranslations('topology.empty');
   /* The graph's node count; named for what it is so the copy does not leak the `project` kind. */
@@ -33,10 +36,11 @@ export function TopologyEmptyState({
   // A turn that writes into a map with no relations yet (filling in the rest of the code) is building
   // it too; the card says so instead of inviting the person to add a concept by hand meanwhile.
   const building = agentBuilding;
-  const title = building
+  const notes = isNoProjects && !building && documentCount > 0;
+  const title = notes ? t('titleDocuments', { count: documentCount }) : building
     ? isNoProjects ? t('titleAgentBuilding') : t('titleAgentFilling')
     : isNoProjects ? t('titleNoProjects') : t('titleNoDeps');
-  const body = building ? t('bodyAgentBuilding') : isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps');
+  const body = notes ? t('bodyDocuments') : building ? t('bodyAgentBuilding') : isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps');
   const buildDoor = isNoProjects && canCreateNode ? onBuildFromCode ?? null : null;
   const kicker = isNoProjects
     ? t('kicker', { count: conceptCount })
@@ -60,6 +64,13 @@ export function TopologyEmptyState({
     tone: 'secondary',
     className: `${ACTION} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-indigo-a46)] hover:text-[color:var(--color-text-primary)]`,
   });
+
+  const documentsLink = (
+    <Link to="/$locale/docs/" className={notes ? PRIMARY : SECONDARY}>
+      <FolderOpen size={ICON_SIZE.md} aria-hidden="true" />
+      {notes ? t('ctaOpenDocuments') : t('ctaOpenVaultPicker')}
+    </Link>
+  );
 
   return (
     <MapStartStage>
@@ -91,13 +102,14 @@ export function TopologyEmptyState({
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-1.5 border-t border-[color:var(--color-divider)] pt-4">
+            {notes ? documentsLink : null}
             {/* Building from code leads when an agent can; without an open folder, opening one is the door. */}
             {buildDoor ? (
               <button
                 type="button"
                 onClick={() => buildDoor()}
                 data-testid="empty-build-from-code"
-                className={PRIMARY}
+                className={notes ? SECONDARY : PRIMARY}
               >
                 <MessageSquare size={ICON_SIZE.md} aria-hidden="true" />
                 {t('ctaBuildFromCode')}
@@ -108,7 +120,7 @@ export function TopologyEmptyState({
                 type="button"
                 onClick={() => onCreateNode()}
                 data-testid="empty-create-node"
-                className={buildDoor ? SECONDARY : PRIMARY}
+                className={buildDoor || notes ? SECONDARY : PRIMARY}
               >
                 <Plus size={ICON_SIZE.md} aria-hidden="true" />
                 {t('ctaCreateNode')}
@@ -124,10 +136,7 @@ export function TopologyEmptyState({
                 {t('ctaTree')}
               </Link>
             )}
-            <Link to="/$locale/docs/" className={SECONDARY}>
-              <FolderOpen size={ICON_SIZE.md} aria-hidden="true" />
-              {t('ctaOpenVaultPicker')}
-            </Link>
+            {notes ? null : documentsLink}
           </div>
         )}
       </div>

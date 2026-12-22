@@ -31,7 +31,7 @@
   "pushDone": "{count}개 커밋하고 {upstream}에 푸시했어요",
   "pushFailed": "{remote}에 연결하지 못했어요. 커밋 {count}개는 이 컴퓨터에 그대로 있어요.",
   "stagedOutsideNotice": "이 폴더 밖에서 준비된 변경 {count}건은 건드리지 않아요.",
-  "historyEmpty": "아직 커밋이 없어요",
+  "historyEmpty": "이 폴더를 담은 커밋이 아직 없어요",
   "hashCopy": "커밋 해시 복사 ({hash})",
   "diffEmpty": "새로 만든 문서라 비교할 예전 내용이 없어요.",
   "diffTooLarge": "바뀐 내용이 너무 커서 줄마다 보여 주지 못해요.",

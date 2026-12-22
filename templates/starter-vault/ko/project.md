@@ -29,7 +29,7 @@ https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2
 
 - frontmatter 의 `domains: [...]` 를 채우면 도메인 노드가 프로젝트 트리에
   자동으로 매달립니다.
-- 각 도메인의 역량과 요소도 같은 방식으로 이어집니다.
+- 각 도메인의 기능과 컴포넌트도 같은 방식으로 이어집니다.
 - AI 에이전트가 새 노드를 제안하면 쓰기 전에 그 의미를 확인합니다. 작성된 뒤에는
   frontmatter가 단일 진실원이고 git에서 변경을 검토할 수 있습니다.
 

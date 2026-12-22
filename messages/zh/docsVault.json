@@ -391,7 +391,8 @@
     "views": "文档视图",
     "conceptDocuments": "概念文档",
     "conceptSets": "概念集",
-    "backToMap": "返回地图"
+    "backToMap": "返回地图",
+    "allDocuments": "全部文档"
   },
   "tree": {
     "kindFolder": "{kind} {folder}"

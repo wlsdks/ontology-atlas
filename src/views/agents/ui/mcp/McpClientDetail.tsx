@@ -26,6 +26,7 @@ export function McpClientDetail({
   client,
   feedback,
   configText,
+  startFolder,
   onConnect,
   onCopyFix,
   onCopyConfig,
@@ -35,6 +36,8 @@ export function McpClientDetail({
   feedback: ConnectFeedback;
   /** The entry this agent's file gets; null until the app's server is found. */
   configText: string | null;
+  /** The folder the agent is started in to reach this one. */
+  startFolder: string;
   onConnect: () => void;
   onCopyFix: () => void;
   onCopyConfig: () => void;
@@ -71,6 +74,33 @@ export function McpClientDetail({
         <ExternalLink href={client.docsUrl}>{t('mcp.docs')}</ExternalLink>
       </header>
 
+      {lane.reason === 'byCommand' && configText ? (
+        <section
+          aria-label={t('board.mcpAction.copyCommand')}
+          data-testid="agents-mcp-command"
+          className="grid min-w-0 gap-4 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-5 py-5"
+        >
+          <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+            {t('mcp.commandLede', { agent: row.label, project: startFolder })}
+          </p>
+          <EntryText>{configText}</EntryText>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <McpPress
+              lane={lane}
+              agentName={row.label}
+              feedback={feedback}
+              testId={`agents-lane-mcp-${row.id}`}
+              onConnect={onConnect}
+              onCopyFix={onCopyFix}
+              onCopyConfig={onCopyConfig}
+            />
+            <p className="min-w-0 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+              {client.id === 'codex' ? t('mcp.commandScopeCodex') : t('mcp.commandScopeClaude')}
+            </p>
+          </div>
+        </section>
+      ) : null}
+
       {lane.path ? (
         <section
           aria-labelledby="agents-mcp-file-path"
@@ -93,13 +123,7 @@ export function McpClientDetail({
                 <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
                 </figcaption>
-                {/* An absolute path outruns a narrow detail column: it wraps, as a sideways scroll would hide its end. */}
-                <pre
-                  data-testid="agents-mcp-entry"
-                  className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
-                >
-                  {configText}
-                </pre>
+                <EntryText>{configText}</EntryText>
               </figure>
             ) : null}
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -114,7 +138,7 @@ export function McpClientDetail({
               />
               {written ? (
                 <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-                  {present ? t('mcp.restartNote', { agent: row.label }) : t('mcp.absentNote', { agent: row.label })}
+                  {present ? t('mcp.restartNote', { agent: row.label, folder: startFolder }) : t('mcp.absentNote', { agent: row.label })}
                 </p>
               ) : null}
             </div>
@@ -127,5 +151,17 @@ export function McpClientDetail({
         </section>
       ) : null}
     </article>
+  );
+}
+
+/** The text a press writes or copies. An absolute path outruns a narrow detail column: it wraps, as a sideways scroll would hide its end. */
+function EntryText({ children }: { children: string }) {
+  return (
+    <pre
+      data-testid="agents-mcp-entry"
+      className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
+    >
+      {children}
+    </pre>
   );
 }

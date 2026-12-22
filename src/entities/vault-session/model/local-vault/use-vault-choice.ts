@@ -27,6 +27,7 @@ import { emptyAgentActivityStatus } from '../agent-activity-status';
 import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import {
   resolveVaultHandle,
+  savedNameOf,
   tauriVaultRecordResolves,
   verifyRead,
 } from './vault-handle';
@@ -156,7 +157,7 @@ export function useVaultChoice({
       await putLocalFsHandle({
         id: CURRENT_LOCAL_FS_HANDLE_ID,
         handle: openHandle,
-        name: openHandle.name,
+        name: savedNameOf(resolvedHandle, openHandle.name),
         createdAt: now,
         lastAccessedAt: now,
       });
@@ -234,7 +235,7 @@ export function useVaultChoice({
           ...record,
           id: CURRENT_LOCAL_FS_HANDLE_ID,
           handle: resolvedHandle.handle,
-          name: resolvedHandle.handle.name,
+          name: savedNameOf(resolvedHandle, record.name || resolvedHandle.handle.name),
           desktopRootPath: resolvedRootPath ?? record.desktopRootPath,
           lastAccessedAt: now,
         };
@@ -397,7 +398,7 @@ export function useVaultChoice({
             ...record,
             id: CURRENT_LOCAL_FS_HANDLE_ID,
             handle: resolvedHandle.handle,
-            name: resolvedHandle.handle.name,
+            name: savedNameOf(resolvedHandle, record.name || resolvedHandle.handle.name),
             desktopRootPath:
               getTauriVaultRootPath(resolvedHandle.handle) ?? record.desktopRootPath,
             lastAccessedAt: now,

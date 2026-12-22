@@ -31,7 +31,7 @@
   "pushDone": "{count}件をコミットし、{upstream}にプッシュしました",
   "pushFailed": "{remote}に接続できませんでした。{count}件のコミットはこのコンピュータに残っています。",
   "stagedOutsideNotice": "このフォルダの外でステージされた変更{count}件には手を加えません。",
-  "historyEmpty": "まだコミットがありません",
+  "historyEmpty": "このフォルダを含むコミットはまだありません",
   "hashCopy": "コミットハッシュをコピー（{hash}）",
   "diffEmpty": "新しい文書なので、比較できる以前の内容はありません。",
   "diffTooLarge": "この変更は大きすぎて、行ごとには表示できません。",

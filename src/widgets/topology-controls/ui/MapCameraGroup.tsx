@@ -31,7 +31,7 @@ export function MapCameraGroup({ scope, onFitView, onOpenShortcuts, className, i
     >
       {scope ? (
         // The scope renders nothing when it has no claim to make; its divider goes with it.
-        <span data-camera-scope="" className="hidden items-center pl-2 has-[[data-scope-line]]:flex">
+        <span data-camera-scope="" className="hidden items-center pl-2 has-[[data-scope-line]]:flex group-data-[scope-fits=false]/bottom-row:invisible group-data-[scope-fits=false]/bottom-row:absolute">
           {scope}
           <ChromeDivider className="ml-2.5" />
         </span>

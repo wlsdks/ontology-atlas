@@ -391,7 +391,8 @@
     "views": "문서 보기",
     "conceptDocuments": "개념 문서",
     "conceptSets": "개념 묶음",
-    "backToMap": "지도로 돌아가기"
+    "backToMap": "지도로 돌아가기",
+    "allDocuments": "모든 문서"
   },
   "tree": {
     "kindFolder": "{kind} {folder}"

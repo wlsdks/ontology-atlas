@@ -12,6 +12,7 @@ import {
   wireOf,
   type McpFacts,
   type RuntimeFacts,
+  projectConnectedByCommand,
 } from './agent-paths';
 
 function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
@@ -109,6 +110,15 @@ describe('chat lane', () => {
   });
 });
 
+describe('projectConnectedByCommand', () => {
+  it('is the project around its map folder, on a path a POSIX shell can take', () => {
+    expect(projectConnectedByCommand('/r/shop/atlas')).toBe('/r/shop');
+    expect(projectConnectedByCommand('/r/notes')).toBeNull();
+    expect(projectConnectedByCommand('C:\\r\\shop\\atlas')).toBeNull();
+    expect(projectConnectedByCommand(null)).toBeNull();
+  });
+});
+
 describe('mcp lane', () => {
   it('is filled only when the file on disk holds the entry and the agent is on this computer', () => {
     expect(mcpLaneOf(facts({ file: 'ready' }))).toMatchObject({ state: 'open', reason: 'connected', action: null });
@@ -129,6 +139,10 @@ describe('mcp lane', () => {
     const cursor = facts({ path: '.cursor/mcp.json', writable: false, file: null });
     expect(mcpLaneOf(cursor)).toEqual({ state: 'ready', reason: 'byHand', action: 'copyConfig', path: '.cursor/mcp.json' });
     expect(mcpLaneOf({ ...cursor, file: 'ready' }).state).toBe('ready');
+  });
+
+  it('hands over a command for a folder inside its project, even while a valid file sits in it', () => {
+    expect(mcpLaneOf(facts({ byCommand: true, file: 'ready' }))).toEqual({ state: 'ready', reason: 'byCommand', action: 'copyCommand', path: null });
   });
 
   it('offers a corrected copy instead of a write for a config that did not parse', () => {

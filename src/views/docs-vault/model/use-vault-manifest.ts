@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ontologyOfManifest, useOpenFolderManifest } from '@/entities/vault-session';
 import type { DocumentCollection } from '@/shared/lib/open-vault/validation-protocol';
+import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { useDocumentLists } from './use-document-lists';
 
 /**
@@ -29,17 +30,19 @@ export function useVaultManifest({
   );
   const selectedSlug = normalizedQuerySlug;
   const selectedDoc = selectedSlug ? (docsBySlug.get(selectedSlug) ?? null) : null;
+  // A folder of plain notes has no concept document to list, so it lists every one it has.
+  const listsEvery = documentScope === 'all' || plainDocumentCount(manifest) > 0;
   // A document saved since the lists were made is not judged yet, so it stays where it was opened.
   const legacyDocumentMode = Boolean(
-    selectedDoc && lists.judged.has(selectedDoc.slug) && !lists.concepts.has(selectedDoc.slug),
+    !listsEvery && selectedDoc && lists.judged.has(selectedDoc.slug) && !lists.concepts.has(selectedDoc.slug),
   );
   const scopedDocs = useMemo(
     () => legacyDocumentMode && selectedDoc
       ? [selectedDoc]
-      : documentScope === 'ontology'
-      ? manifest.docs.filter((doc) => lists.concepts.has(doc.slug))
-      : manifest.docs,
-    [documentScope, legacyDocumentMode, lists, manifest.docs, selectedDoc],
+      : listsEvery
+      ? manifest.docs
+      : manifest.docs.filter((doc) => lists.concepts.has(doc.slug)),
+    [legacyDocumentMode, lists, listsEvery, manifest.docs, selectedDoc],
   );
   const scopedDocSlugs = useMemo(
     () => new Set(scopedDocs.map((doc) => doc.slug)),

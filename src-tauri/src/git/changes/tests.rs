@@ -186,6 +186,18 @@ fn format_snapshot_summary_matches_the_fixed_lines() {
 }
 
 #[test]
+fn an_added_settings_file_is_counted_as_a_file_not_a_concept() {
+    let settings = ChangeEntry {
+        path: "docs/.mcp.json".into(),
+        ..entry("added", ".mcp.json")
+    };
+    assert_eq!(
+        format_snapshot_summary(&[entry("added", "capabilities/foo"), settings]),
+        "ontology snapshot: +1 concept, +1 file (capabilities/foo, .mcp.json)"
+    );
+}
+
+#[test]
 fn count_by_status_counts_each_status_and_the_total() {
     let changes = vec![
         entry("added", "a"),

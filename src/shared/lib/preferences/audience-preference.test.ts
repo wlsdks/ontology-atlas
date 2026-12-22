@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { bindAudienceFolder, readAudiencePlain, resetAudiencePlain, writeAudiencePlain } from "./audience-preference";
+import { bindAudienceFolder, bindAudienceMemory, readAudiencePlain, readKeptAudiencePlain, resetAudiencePlain, writeAudiencePlain } from "./audience-preference";
 
 describe("audience-preference", () => {
   beforeEach(() => {
@@ -90,5 +90,11 @@ describe("audience-preference", () => {
     window.localStorage.setItem("ontology-atlas:audience-plain-by-folder:v1", "{\"/Users/me/shop\":\"yes\"}");
     bindAudienceFolder("/Users/me/shop");
     expect(readAudiencePlain()).toBe(false);
+  });
+
+  it("the example's own view is not what a folder the person opens starts from", () => {
+    bindAudienceMemory(true);
+    expect(readAudiencePlain()).toBe(true);
+    expect(readKeptAudiencePlain()).toBe(false);
   });
 });

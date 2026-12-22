@@ -74,7 +74,9 @@
       "emptyFiltered": "Nothing is left with these filters. Without {value}, {count, plural, one {# concept shows} other {# concepts show}}.",
       "removeValue": "Remove {value}",
       "shortcutFilters": "Tab filters"
-    }
+    },
+    "emptyDocumentsOnly": "This folder has {count, plural, one {# document} other {# documents}}, but no concepts to search yet.",
+    "openDocuments": "Open documents"
   },
   "projectSearch": {
     "matchFieldName": "Name",

@@ -34,6 +34,7 @@ describe('agents tab state', () => {
     expect(landingTabOf({ open: true, agentConfig: { ...none, mcpJson: true, mcpJsonValid: true } })).toBe('agents');
     expect(landingTabOf({ open: true, agentConfig: { ...none, codexConfig: true, codexConfigValid: true } })).toBe('agents');
     expect(landingTabOf({ open: false, agentConfig: none })).toBe('agents');
+    expect(landingTabOf({ open: true, byCommand: true, agentConfig: none })).toBe('agents');
     expect(landingTabOf({ open: true, agentConfig: null })).toBe('agents');
   });
 

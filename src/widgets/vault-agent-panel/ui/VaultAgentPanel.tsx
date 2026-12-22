@@ -11,6 +11,8 @@ import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { useLocalVaultState } from '@/entities/vault-session';
+import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -116,6 +118,7 @@ export function VaultAgentPanel({
   const focusInputWhenSettledRef = useRef(false);
 
   const conceptGaps = useVaultConceptGaps(open);
+  const documentCount = plainDocumentCount(useLocalVaultState('manifest').manifest);
   const panelRef = usePanelDismissal({ open, onClose });
   const connection = directConnection(provider, localEndpoint);
   const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);
@@ -209,7 +212,7 @@ export function VaultAgentPanel({
   const firstWordsChips = useMemo(
     () =>
       buildFirstWords(
-        { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug },
+        { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug, documentCount },
         {
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
@@ -217,10 +220,11 @@ export function VaultAgentPanel({
           codeChanged: (title, path) => t('firstWords.codeChanged', { title, path }),
           codeGone: (title, path) => t('firstWords.codeGone', { title, path }),
           mapReview: t('firstWords.mapReview'),
+          documentsOnly: (count) => t('firstWords.documentsOnly', { count }),
           emptyVault: t('firstWords.emptyVault'),
         },
       ),
-    [insight, conceptGaps, screenContext.focusedSlug, t],
+    [insight, conceptGaps, documentCount, screenContext.focusedSlug, t],
   );
 
   const destinationName =

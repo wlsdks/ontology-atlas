@@ -15,7 +15,7 @@ import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../lib/agent/resolve-agent-focus-node";
-import { resolveNodeVaultRef, resolveTopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
+import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, newNodeRequestOf } from "./create-defaults";
 import { useManualWriteUndo } from "./use-manual-write-undo";
@@ -321,7 +321,10 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   // The AI connection sheet never opens by itself after a folder opens: a modal over the first map
   // makes the first interaction "close". Connection intent comes only from a click.
   const createNode = useCallback(
-    async (input: CreateNodeInput, { keepOpen = false }: { keepOpen?: boolean } = {}): Promise<boolean> => {
+    async (
+      input: CreateNodeInput,
+      { keepOpen = false, container = null }: { keepOpen?: boolean; container?: TopologyNodeEditTarget | null } = {},
+    ): Promise<boolean> => {
       const node = newNodeRequestOf(input);
       let built: { slug: string };
       try {
@@ -336,13 +339,27 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       }
       try {
         let written: string | null = null;
+        let linked = true;
         await runManualWrite({
           slug: built.slug,
           write: async () => {
-            written = (await vault.createNodeDoc(node)).text;
+            const made = await vault.createNodeDoc(node);
+            written = made.text;
+            if (!container) return;
+            // Only the container's own list says it holds the new concept. A container that refuses the
+            // line (no `uid:` yet, or changed since it was read) keeps the concept, and the notice says so.
+            try {
+              await vault.updateFrontmatter(container.vaultSlug, {}, {
+                expectedMtime: container.mtime,
+                relation: { to: { relation: "contains", target: made.slug, targetKind: input.kind } },
+              });
+            } catch {
+              linked = false;
+            }
           },
           written: () => written,
-          message: t("createNode.toastCreated", { name: input.title.trim() }),
+          alsoSlug: container?.vaultSlug,
+          message: () => t(linked ? "createNode.toastCreated" : "createNode.toastUnlinked", { name: input.title.trim() }),
         });
       } catch (caughtError) {
         const exists = caughtError instanceof Error && caughtError.message.includes("already exists");
@@ -362,6 +379,12 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     },
     [runManualWrite, setRouteState, t, toast, vault],
   );
+  // A domain made in the form beside a selected project goes into it, as one from the project's own row does.
+  const createNodeFromForm = useCallback(
+    (input: CreateNodeInput, options?: { keepOpen?: boolean }) =>
+      createNode(input, { ...options, container: input.kind === "domain" && selectedOntologyNode?.kind === "project" ? nodeEditTarget : null }),
+    [createNode, nodeEditTarget, selectedOntologyNode],
+  );
   const addConceptInGroup = useCallback<IndexAddConcept>(
     (group, kind, title) =>
       createNode(
@@ -371,9 +394,10 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
           domain: kind === "domain" ? undefined : resolveNodeVaultRef(group),
           localeLabels: { [activeLocale]: title },
         },
-        { keepOpen: true },
+        // A capability or element names its domain; only the project's own list says it holds a domain.
+        { keepOpen: true, container: kind === "domain" ? resolveTopologyNodeEditTarget(group, vault.manifest?.docs ?? []) : null },
       ),
-    [activeLocale, createNode],
+    [activeLocale, createNode, vault.manifest],
   );
   const createSelection = useMemo<CreateSelection | null>(() => {
     if (!selectedOntologyNode) return null;
@@ -544,7 +568,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
-    createNode, createNodeDomainOptions, createSelection,
+    createNode: createNodeFromForm, createNodeDomainOptions, createSelection,
     runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, deleteReferrers, deleteConcept,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,

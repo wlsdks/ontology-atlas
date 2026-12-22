@@ -94,10 +94,10 @@ describe('words the user reads — one thing, one name', () => {
   });
 
   it('names capability and element kinds in the Korean words developers use wherever a person reads a kind', () => {
-    const { banned, agentFacing, fileNames } = column('kindWord', 'ko');
+    const { banned, agentFacing } = column('kindWord', 'ko');
     for (const word of banned) {
       const offenders = korean()
-        .filter((entry) => entry.text.includes(word) && !agentFacing.test(entry.path) && !fileNames.test(entry.path))
+        .filter((entry) => entry.text.includes(word) && !agentFacing.test(entry.path))
         .map((entry) => entry.path);
       expect(offenders, `"${word}" is the kind's old display word`).toEqual([]);
     }

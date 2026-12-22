@@ -1278,6 +1278,24 @@ describe("resting capability names on the storefront's overview", () => {
     return { admitted, overlaps: overlapping(admitted.names, layout, fit) };
   }
 
+  it("prints no domain or project name over another in a window made smaller after the layout was fitted", () => {
+    const { layout, fit, inputAt } = overviewOf("1512x982");
+    const titlesAt = (scale: number) => {
+      const input = { ...inputAt(scale), zoomFloorScale: fit * 0.4 };
+      return admittedNames({ ...input, layout: { ...layout } }).names.filter((n) => n.role === "domain" || n.role === "project");
+    };
+    const whole = titlesAt(fit).length;
+    let left = whole;
+    for (const share of [0.8, 0.65, 0.5, 0.4]) {
+      const titles = titlesAt(fit * share);
+      expect(overlapping(titles, layout, fit * share), `at ${share} of the fit`).toEqual([]);
+      left = Math.min(left, titles.length);
+    }
+    // Names did collide at these zooms, or this proves nothing; most of them still stand.
+    expect(left).toBeLessThan(whole);
+    expect(left).toBeGreaterThan(whole / 2);
+  });
+
   it("names a capability whose row sides are all taken half a row up or down beside its disc, over no other name", () => {
     // Sign-up stands beside both: one's name would run over its disc or its name, the other's over a neighbour's disc or out of the map.
     const { admitted, overlaps } = restingNamesAt("1512x982");

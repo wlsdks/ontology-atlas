@@ -24,7 +24,8 @@ export interface UseFullDetailModelArgs {
   changedSlugs: ReadonlySet<string>;
   nodeBody: { slug: string; raw: string; body: string } | null;
   nodeEditTarget: { vaultSlug: string } | null;
-  vaultLoaded: boolean;
+  /** Off for a folder that is not loaded and for the read-only example. */
+  bodyWritable: boolean;
   onSaveExplanation: (next: string) => void | Promise<void>;
   datasheet: NodeDatasheetDerivation["datasheetModel"];
 }
@@ -37,7 +38,7 @@ export function useFullDetailModel({
   changedSlugs,
   nodeBody,
   nodeEditTarget,
-  vaultLoaded,
+  bodyWritable,
   onSaveExplanation,
   datasheet,
 }: UseFullDetailModelArgs) {
@@ -82,7 +83,7 @@ export function useFullDetailModel({
       : null;
     const explanationEdit =
       nodeEditTarget &&
-      vaultLoaded &&
+      bodyWritable &&
       nodeBody &&
       nodeBody.slug === nodeEditTarget.vaultSlug
         ? { onSave: onSaveExplanation }
@@ -135,7 +136,7 @@ export function useFullDetailModel({
     nodeBody,
     codeEntry,
     nodeEditTarget,
-    vaultLoaded,
+    bodyWritable,
     onSaveExplanation,
     datasheet,
   ]);

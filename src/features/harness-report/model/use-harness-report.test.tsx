@@ -101,6 +101,20 @@ describe('useHarnessReport request identity', () => {
     expect(result.current.status === 'ready' && result.current.sourceRoot).toBe('/new-repo');
   });
 
+  it('keeps the answer when a progress message lands after it', async () => {
+    mocks.list.mockResolvedValue(binding('/repo'));
+    let late: (progress: unknown) => void = () => {};
+    mocks.scan.mockImplementation(async (_vault: string, _slug: string, onProgress: (progress: unknown) => void) => {
+      late = onProgress;
+      return EMPTY_SCAN;
+    });
+    const vault = handle('/vault');
+    const { result } = renderHook(() => useHarnessReport(vault, ['project']));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => late({ stage: 'hooks', done: 1, total: 2 }));
+    expect(result.current.status).toBe('ready');
+  });
+
   it('carries a refused read to the screen as a failure with its code', async () => {
     mocks.list.mockResolvedValue(binding('/repo'));
     mocks.scan.mockRejectedValue(codedFailure('source-root-not-granted', '.: source-root-not-granted'));

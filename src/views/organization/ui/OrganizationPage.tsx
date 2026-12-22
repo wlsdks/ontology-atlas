@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, FilePlus2 } from 'lucide-react';
+import { Building2, FilePlus2, Plug } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -17,7 +17,7 @@ import {
 import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -37,7 +37,8 @@ import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault
 import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
-import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
+import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -333,7 +334,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   }, [rootPath, starting]);
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
-  const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
+  // Detecting the agent is a moment, not a refusal; only with none set up does the screen offer the setup.
+  const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';
+  const agentMissing = !running && !dockReady && !agentConnecting;
+  const blockedReason = running ? t('turnRunning') : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
   const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
 
   const { start: startAgent } = agent;
@@ -583,8 +587,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   );
   const readNote = (
     <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
-      {blockedReason ? (
-        <p id="organization-read-blocked">{blockedReason}</p>
+      {agentMissing ? (
+        <Link {...AGENTS_CHAT_ADDRESS} id="organization-read-blocked" data-testid="organization-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
+          <Plug size={ICON_SIZE.sm} aria-hidden />
+          {blockedReason}
+        </Link>
+      ) : blockedReason ? (
+        <p id="organization-read-blocked" role="status">{blockedReason}</p>
       ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
         <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, rest: (overview?.sourcesUnread.length ?? 0) - toSend.length })}</p>
       ) : null}
@@ -748,8 +757,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyAddBody'))}
                 action={readingLine ? undefined : state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
-                    {readButton('organization-read-sources', 'lg')}
-                    {readNote}
+                    {agentMissing ? (
+                      <Link {...AGENTS_CHAT_ADDRESS} data-testid="organization-agent-setup" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
+                        <Plug size={ICON_SIZE.md} aria-hidden />
+                        {tConnect('title')}
+                      </Link>
+                    ) : (
+                      <>
+                        {readButton('organization-read-sources', 'lg')}
+                        {readNote}
+                      </>
+                    )}
                   </div>
                 ) : addButton('organization-add-sources-stage', 'lg')}
                 note={rootPath ? (

@@ -63,6 +63,7 @@ describe('first-words generator — zero model calls', () => {
         codeChanged: (title: string, path: string) => `changed:${title}:${path}`,
         codeGone: (title: string, path: string) => `gone:${title}:${path}`,
         mapReview: 'map',
+        documentsOnly: (count: number) => `documents:${count}`,
         emptyVault: 'empty',
       };
       const conceptNode = {
@@ -80,9 +81,9 @@ describe('first-words generator — zero model calls', () => {
 
       // Empty folder, folder with a queue, node selected — all three cases the screen renders.
       const states: Array<Parameters<typeof buildFirstWords>[0]> = [
-        { nodes: [], conceptGaps: { documents: none, definition: none, domain: none }, focusedRef: null },
-        { nodes: [conceptNode], conceptGaps, focusedRef: null },
-        { nodes: [conceptNode], conceptGaps, focusedRef: 'capabilities/pay' },
+        { nodes: [], conceptGaps: { documents: none, definition: none, domain: none }, focusedRef: null, documentCount: 0 },
+        { nodes: [conceptNode], conceptGaps, focusedRef: null, documentCount: 0 },
+        { nodes: [conceptNode], conceptGaps, focusedRef: 'capabilities/pay', documentCount: 0 },
       ];
       for (const state of states) {
         expect(buildFirstWords(state, labels).length).toBeGreaterThan(0);

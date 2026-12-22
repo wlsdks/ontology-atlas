@@ -63,6 +63,8 @@ export function useHarnessReport(
   useEffect(() => {
     if (!supported || !handle) return;
     let cancelled = false;
+    /* Progress comes over its own channel, so its last message can land after the scan's answer. */
+    let answered = false;
     const commit = (state: HarnessReportState) => {
       if (!cancelled) setSnapshot({ handle, slugKey, reloadNonce, state });
     };
@@ -79,10 +81,12 @@ export function useHarnessReport(
         commit({ status: 'loading', sourceRoot, progress: null });
         const vaultRoot = getTauriVaultRootPath(handle) ?? '';
         const scan = await scanAgentFiles(vaultRoot, binding.projectSlug, (progress) => {
-          commit({ status: 'loading', sourceRoot, progress });
+          if (!answered) commit({ status: 'loading', sourceRoot, progress });
         });
+        answered = true;
         commit({ status: 'ready', sourceRoot, report: harnessReportOf(scan) });
       } catch (error) {
+        answered = true;
         commit({
           status: 'failed',
           sourceRoot,

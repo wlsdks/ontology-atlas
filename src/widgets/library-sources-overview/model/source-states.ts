@@ -31,8 +31,12 @@ export const SOURCE_COMPLETE_INK = "var(--color-source-complete)";
 export const SOURCE_PARTIAL_HATCH =
   "repeating-linear-gradient(135deg, var(--color-source-partial) 0 2px, var(--color-source-partial-a55) 2px 4px)";
 
+/** No page yet is a line through the bar, not a full segment: a bar at 0% would otherwise look done. */
+export const SOURCE_NONE_LINE = "linear-gradient(var(--color-source-none) 0 0) center / 100% 2px no-repeat";
+
 /** The CSS `background` a state's segment wears. */
 export function sourceStateFill(state: SourceState, complete = false): string {
   if (state === "compiled" && complete) return SOURCE_COMPLETE_INK;
+  if (state === "not-compiled") return SOURCE_NONE_LINE;
   return state === "partial" ? SOURCE_PARTIAL_HATCH : SOURCE_STATE_INK[state];
 }

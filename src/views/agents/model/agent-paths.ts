@@ -1,5 +1,5 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { isGuardedRuntime } from '@/features/acp-session';
+import { isGuardedRuntime, projectRootForVault } from '@/features/acp-session';
 import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
@@ -47,13 +47,14 @@ export type McpReason =
   | 'written'
   | 'missing'
   | 'byHand'
+  | 'byCommand'
   | 'invalid'
   | 'noFolder'
   | 'noServer'
   | 'checking'
   | 'notOffered';
 
-export type McpAction = 'connect' | 'copyFix' | 'copyConfig';
+export type McpAction = 'connect' | 'copyFix' | 'copyConfig' | 'copyCommand';
 
 export interface McpLane {
   state: PathState;
@@ -83,6 +84,12 @@ export interface McpFacts {
    * targets are handed over as a config to paste, since nothing on disk can prove they hold it.
    */
   writable: boolean;
+  /**
+   * The folder is the map of the code project around it, whose agents start at the project and read
+   * no file here: the agent is connected by a command it keeps in its own settings, which Atlas
+   * cannot read back.
+   */
+  byCommand?: boolean;
   /** The file as read back from disk; `null` until the folder's config status is read. */
   file: 'missing' | 'invalid' | 'ready' | null;
   /** The agent itself was detected: a file holding the entry reaches nobody while it is absent. */
@@ -149,6 +156,7 @@ export function mcpLaneOf(facts: McpFacts | null): McpLane {
   if (!facts.folderOpen) return { state: 'none', reason: 'noFolder', action: null, path };
   if (facts.server === 'pending') return { state: 'install', reason: 'checking', action: null, path };
   if (facts.server === 'missing') return { state: 'none', reason: 'noServer', action: null, path };
+  if (facts.byCommand) return { state: 'ready', reason: 'byCommand', action: 'copyCommand', path: null };
   if (!facts.writable) return { state: 'ready', reason: 'byHand', action: 'copyConfig', path };
   if (facts.file === null) return { state: 'install', reason: 'checking', action: null, path };
   if (facts.file === 'invalid') return { state: 'ready', reason: 'invalid', action: 'copyFix', path };
@@ -257,4 +265,13 @@ export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label'
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return `${runtime.label} ${runtime.description} ${runtime.id}`.toLowerCase().includes(needle);
+}
+
+/**
+ * The code project a map sits inside, whose agents start there and never read a config file in the
+ * map's own folder; null for any other folder. The command that connects them is written for a POSIX
+ * shell, so a Windows path keeps the files.
+ */
+export function projectConnectedByCommand(vaultPath: string | null | undefined): string | null {
+  return vaultPath?.startsWith('/') ? projectRootForVault(vaultPath) : null;
 }

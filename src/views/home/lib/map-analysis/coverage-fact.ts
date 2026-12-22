@@ -19,8 +19,10 @@ export interface BottomRowWidths {
   /** The row the legend and the camera group share. */
   rowPx: number;
   rowGapPx: number;
-  /** The camera group; zero while it is not drawn. */
+  /** The camera group without its scope line; zero while it is not drawn. */
   cameraPx: number;
+  /** The camera group's scope line with its divider; zero while it says nothing. */
+  scopePx: number;
   /** The legend surface's own padding and border. */
   legendChromePx: number;
   /** The keys laid out on one line. */
@@ -29,9 +31,13 @@ export interface BottomRowWidths {
   coveragePx: number;
 }
 
-/** Whether the coverage fact fits whole on the legend's line, O(1); otherwise it is not drawn at all. */
-export function coverageFitsBesideKeys(widths: BottomRowWidths): boolean {
-  const legend = widths.legendChromePx + widths.keysPx + widths.coveragePx;
+/**
+ * What the bottom row has room for, O(1). The keys and the camera controls always stand; the scope
+ * line comes next, then the coverage fact, each whole or not drawn at all, so the keys stay on one line.
+ */
+export function bottomRowRoom(widths: BottomRowWidths): { scope: boolean; coverage: boolean } {
   const camera = widths.cameraPx > 0 ? widths.cameraPx + widths.rowGapPx : 0;
-  return legend + camera <= widths.rowPx;
+  const base = widths.legendChromePx + widths.keysPx + camera;
+  const scope = base + widths.scopePx <= widths.rowPx;
+  return { scope, coverage: base + (scope ? widths.scopePx : 0) + widths.coveragePx <= widths.rowPx };
 }

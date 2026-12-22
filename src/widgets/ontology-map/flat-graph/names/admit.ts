@@ -161,7 +161,46 @@ export function admit(
   });
   // A caption ranks lowest and gives way to every disc anywhere in the step, at rest and in the overview.
   const captionOnDisc = (n: PlacedName) => discAirPx(layout.positions.get(n.id)!, [n], stepScales) < 0;
-  const project = projectName(input);
+  // Title rows by where their glyphs stand, so a small window's names never print over one another.
+  const rows = new Occupancy<Box & { id: string; at: Point; glyphs: Box }>(CELL_PX / lowest);
+  const holdRow = (n: PlacedName) => {
+    const at = layout.positions.get(n.id)!;
+    const glyphs = grown(n.box, -tokens.namePadPx);
+    rows.add({ id: n.id, at, glyphs, ...span(at, glyphs) });
+  };
+  const onRow = (n: PlacedName) => {
+    const at = layout.positions.get(n.id)!;
+    const glyphs = grown(n.box, -tokens.namePadPx);
+    return rows.some(span(at, glyphs), (row) => row.id !== n.id && stepScales.some((s) => {
+      const a = worldBox(at, glyphs, s);
+      const b = worldBox(row.at, row.glyphs, s);
+      return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+    }));
+  };
+  /**
+   * Which side of its disc each domain's name stands on: below, above with no caption when another
+   * title stands below, or neither. The focused domain chooses first, then the project, whose name
+   * has one place. The layout keeps titles apart in the window it was fitted to; a window made
+   * smaller since draws the same places closer together.
+   */
+  const titleSide = new Map<string, "above" | "none">();
+  const standDomain = (domainId: string) => {
+    const name = domainBlock(input, domainId)[0]!;
+    if (!onRow(name)) {
+      holdRow(name);
+      return;
+    }
+    const above = blockAbove([name])[0]!;
+    const free = !onRow(above) && offDiscsInStep(layout.positions.get(domainId)!, [above]);
+    titleSide.set(domainId, free ? "above" : "none");
+    if (free) holdRow(above);
+  };
+  const focusedDomain = layout.clusters.find((c) => c.domainId === input.focusId)?.domainId;
+  if (focusedDomain !== undefined) standDomain(focusedDomain);
+  const hubName = projectName(input);
+  const project = hubName && !onRow(hubName) ? hubName : null;
+  if (project) holdRow(project);
+  for (const { domainId } of layout.clusters) if (domainId !== focusedDomain) standDomain(domainId);
   if (project) place(project);
   const projectBox = project ? worldBox(layout.positions.get(project.id)!, project.box, scale) : null;
   const hubRow = hubCaptionBox(input);
@@ -192,9 +231,13 @@ export function admit(
       const onDisc = above.some((n) => grid.hits(worldBox(at, n.box, scale)));
       if (crossed(at, block) && !crossed(at, above) && !onDisc) block = above;
     }
+    const side = titleSide.get(c.domainId);
+    if (side === "none") continue;
+    if (side === "above") block = blockAbove(block.slice(0, 1));
     for (const n of block) {
       const box = worldBox(layout.positions.get(n.id)!, n.box, scale);
-      // The census row is the one line of a title block that may go: it gives way to the project's name.
+      // The census row is the one line of a title block that may go: it gives way to the project's name and to another title.
+      if (n.role === "units" && onRow(n)) continue;
       if (n.role === "units" && projectBox !== null && box.minX < projectBox.maxX && projectBox.minX < box.maxX && box.minY < projectBox.maxY && projectBox.minY < box.maxY) continue;
       titles.add(layout.positions.get(n.id)!, n.box);
       // A caption over a disc still holds its row, so the names around it stay as they would.

@@ -8,7 +8,7 @@ import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSe
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { appLocaleOf } from '@/i18n/locales';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
@@ -486,7 +486,7 @@ export function DeliverablesPage() {
                     {blockedReason}
                   </p>
                 ) : (
-                  <Link {...DESTINATION_ADDRESS.agents} data-testid="deliverables-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
+                  <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
                     <Plug size={ICON_SIZE.sm} aria-hidden />
                     {blockedReason}
                   </Link>

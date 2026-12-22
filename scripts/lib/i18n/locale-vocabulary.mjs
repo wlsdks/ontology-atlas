@@ -192,9 +192,6 @@ export const VOCABULARY = {
       banned: ['역량', '요소'],
       // An agent reads these, not a person; their words follow the MCP contract and its field trials.
       agentFacing: /(?:prompt|Prompt|Request)$/,
-      // The starter's concept names are the titles its template files write; they change with
-      // those files, never on screen alone (the first-run preview names what the folder holds).
-      fileNames: /^firstRun\.preview\.starterNames\./,
     },
   },
   // The Review destination's Korean name is the developers' loanword (decision "Display words

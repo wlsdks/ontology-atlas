@@ -183,6 +183,12 @@ export function McpPress({
           {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyFix')}
         </Button>
       );
+    case 'copyCommand':
+      return (
+        <Button size="md" data-primary-action data-testid={`${testId}-copy-command`} onClick={onCopyConfig}>
+          {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyCommand')}
+        </Button>
+      );
     case 'copyConfig':
       return (
         <Button

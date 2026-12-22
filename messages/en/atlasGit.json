@@ -31,7 +31,7 @@
   "pushDone": "Committed {count} and pushed to {upstream}",
   "pushFailed": "Couldn't reach {remote}. Your {count, plural, one {# commit is} other {# commits are}} still on this computer.",
   "stagedOutsideNotice": "{count, plural, one {# change staged outside this folder is} other {# changes staged outside this folder are}} left alone.",
-  "historyEmpty": "No commits yet",
+  "historyEmpty": "No commit holds this folder yet",
   "hashCopy": "Copy commit hash ({hash})",
   "diffEmpty": "This is a new document, so there's nothing earlier to compare.",
   "diffTooLarge": "This change is too large to show line by line.",

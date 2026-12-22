@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+
 import type { SetupPlan } from './agent-setup';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
@@ -141,5 +143,23 @@ describe('useAgentSetup', () => {
     await settle();
     expect(result.current.removeError).toBe('running');
     expect(result.current.phase.kind).toBe('signIn');
+  });
+
+  it('tells the lists of agents once the program is installed, before the sign-in, and again once it is removed', async () => {
+    const { deps } = fakeComputer(fromNothing);
+    const changed = vi.fn();
+    const stop = onAcpRuntimesChanged(changed);
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+    await settle();
+    act(() => result.current.install());
+    await settle();
+    await settle();
+    expect(result.current.phase.kind).toBe('waiting');
+    expect(changed).toHaveBeenCalledTimes(1);
+    act(() => result.current.remove());
+    await settle();
+    await settle();
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
   });
 });

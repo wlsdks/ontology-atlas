@@ -30,7 +30,8 @@ import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-c
 import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
-import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
+import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { noteLastPlaceCamera } from "@/shared/lib/navigation/last-place-store";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
@@ -42,7 +43,6 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   /** The code-coverage fact the legend carries beside the marks. */
   mapAnalysis: MapAnalysisChipModel | null | undefined;
   onCoverageShownChange: (shown: boolean) => void;
-  acpRuntimeLabel: string | null;
   /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
   inAppTurnRunning: boolean;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
@@ -67,7 +67,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime">;
+  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimesPending">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     "createNodeOpen" | "agentConnect" | "canCreateNode"
@@ -101,7 +101,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
-    mapAnalysis, onCoverageShownChange, localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
+    mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
@@ -118,13 +118,13 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     clearTopologyFilters, topologyRenderState, mapMountTaskReady, drawerOpen, realmActive
   } = topologySceneControls;
   const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
-  const { acpRuntime } = acpRuntimeController;
+  const { acpRuntimesPending } = acpRuntimeController;
   const {
     vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
-  const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null);
+  const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null, vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null);
   const { t, neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
@@ -188,9 +188,9 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               <SilentSuspense>
                 <VaultStartSteps
                   agentConnected={agentConnect.status.kind === "connected"}
-                  acpRuntimeLabel={acpRuntimeLabel}
-                  acpRuntimeIcon={acpRuntime?.icon ?? null}
-                  acpRuntimeInk={acpRuntime?.brandInk ?? null}
+                  agentPending={acpRuntimesPending}
+                  documentCount={plainDocumentCount(vault.manifest)}
+                  onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
                   onCreateNode={openCreateNodeWithKind}
                   // The same starter as "start fresh in an empty folder"; not passed when documents
                   // exist.
@@ -211,10 +211,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   // width to centre.
                   indexExpanded={renderedIndexState === "expanded"}
                   onFinish={() => { dismissStarterRecovery(); dismissStartSteps(); }}
-                  // "Connect" lives at the agents destination, so it navigates there
-                  // (`docs/DECISIONS.md`, entry 90);
-                  // chat has its own doors.
-                  onOpenAgentConnect={() => void navigate(DESTINATION_ADDRESS.agents)}
+                  // An agent run in a terminal connects on the MCP screen; chat has its own doors.
+                  onOpenAgentConnect={() => void navigate(DESTINATION_ADDRESS.mcp)}
                   onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
                   organizationBusy={organizationOffer?.busy ?? false}
                 />
@@ -226,6 +224,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
+                  documentCount={plainDocumentCount(vault.manifest)}
                   agentBuilding={inAppTurnRunning || isAgentTurnRunning(vault.agentActivityStatus)}
                   onBuildFromCode={agentChatUsesRuntime ? sendAnalyzeToAgent : null}
                 />
