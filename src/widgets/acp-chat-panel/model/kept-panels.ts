@@ -238,6 +238,17 @@ export const keptPanels = {
     }
     return reporter;
   },
+  /**
+   * A panel's body threw: its process ends with it and nothing in it reports again, so its turn, or
+   * the request it was held for, ends here as failed. A screen that shows it keeps the failure.
+   */
+  crashed(key: string) {
+    const panel = panels.find((candidate) => candidate.key === key);
+    if (!panel) return;
+    if (panel.busy || panel.withdraw) panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
+    patch(key, { busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null });
+    prune();
+  },
   reset() {
     const connecting = panels.flatMap((panel) => panel.withdraw ?? []);
     for (const panel of panels) panel.node.remove();

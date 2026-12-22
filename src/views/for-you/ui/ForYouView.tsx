@@ -408,18 +408,24 @@ const QUEUE_LEAVE_MS = MOTION.base.duration * 1000;
 function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead }: PanesProps) {
   const t = useTranslations('forYou');
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
-  const drawn: QueueGroup[] = useMemo(
-    () => FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, shown[id]), rest: Math.max(0, groups[id].length - shown[id]) })),
-    [groups, shown],
-  );
+  const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
+  // Rows that arrive above the open one in its group never push it out of the queue.
+  const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findIndex((row) => forYouRowKey(row) === selected?.key) + 1);
+  const [stopped, questions, harness] = [reach('stopped'), reach('questions'), reach('harness')];
+  if (stopped > shown.stopped || questions > shown.questions || harness > shown.harness) setShown({ stopped, questions, harness });
+  const drawn: QueueGroup[] = useMemo(() => {
+    const reached = { stopped, questions, harness };
+    return FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, reached[id]), rest: Math.max(0, groups[id].length - reached[id]) }));
+  }, [groups, stopped, questions, harness]);
   const order = useMemo(() => drawn.flatMap((group) => group.rows), [drawn]);
   const calm = order.length === 0;
   const keys = useMemo(() => order.map(forYouRowKey), [order]);
-  const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // A selection whose row went moves to the row now at its place, so the next row is selected.
   const selectedIndex = selected === null ? 0 : keys.indexOf(selected.key) >= 0 ? keys.indexOf(selected.key) : Math.min(selected.index, keys.length - 1);
   const selectedKey = keys[selectedIndex] ?? null;
   const selectedRow = order[selectedIndex] ?? null;
+  // The open row is the person's from the moment it is shown: only they, or its own leaving, move off it.
+  if (selectedKey !== null && (selected?.key !== selectedKey || selected.index !== selectedIndex)) setSelected({ key: selectedKey, index: selectedIndex });
   useEffect(() => {
     if (selectedKey !== null) onSelect?.({ key: selectedKey, index: selectedIndex });
   }, [onSelect, selectedKey, selectedIndex]);
@@ -434,12 +440,18 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     focusRow(selectedKey);
   }, [selectedKey]);
 
-  // A row that left by itself puts another under the person's hand: a press meant for it answers nothing.
+  // An item the person did not go to is under their hand all the same: a press meant for what was there answers nothing.
   const shownKey = useRef(selectedKey);
+  const wentTo = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (shownKey.current !== null && shownKey.current !== selectedKey && !keys.includes(shownKey.current)) guard.settle();
+    if (shownKey.current !== selectedKey && wentTo.current !== selectedKey) guard.settle();
     shownKey.current = selectedKey;
-  }, [guard, keys, selectedKey]);
+    wentTo.current = null;
+  }, [guard, selectedKey]);
+  const select = useCallback((key: string, index: number) => {
+    wentTo.current = key;
+    setSelected({ key, index });
+  }, []);
 
   const focusInStage = (selector: string) => rootRef.current?.querySelector<HTMLElement>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${selector}`)?.focus();
   // Enter pressed while Rust still reads the command does what it would have done once the read lands.
@@ -513,11 +525,11 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       event.preventDefault();
       const next = Math.max(0, Math.min(rowKeys.length - 1, index + (verb === 'next' ? 1 : -1)));
       focusOnSelect.current = true;
-      setSelected({ key: rowKeys[next]!, index: next });
+      select(rowKeys[next]!, next);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [guard]);
+  }, [guard, select]);
 
   // Esc leaves Allow and Deny for the row.
   useScreenEscape(true, (event) => {
@@ -526,11 +538,10 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     return true;
   });
 
-  const select = (key: string) => setSelected({ key, index: keys.indexOf(key) });
   const go = (key: string | undefined) => {
     if (key === undefined) return;
     focusOnSelect.current = true;
-    select(key);
+    select(key, keys.indexOf(key));
   };
   const paneRef = useRef<HTMLDivElement>(null);
   const wide = useWidePane(paneRef);
@@ -590,7 +601,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
                     markOf={(row) => rowMarkOf(answers.turnOf(row), answers.draftOf(row))}
                     answered={groups[group.id].filter(isAnsweredRow).length}
                     toCheck={groups[group.id].some((row) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) === 'check')}
-                    onSelect={select}
+                    onSelect={(key) => select(key, keys.indexOf(key))}
                     onMore={() => setShown((was) => ({ ...was, [group.id]: was[group.id] + GROUP_PAGE }))}
                   />
                 ))}

@@ -1,7 +1,7 @@
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
-import { isUndoReady, subscribeToUndoChanges, type UndoHeldBack } from '@/shared/lib/agent-undo';
+import { isUndoReady, subscribeToUndoChanges, type UndoChangedGroup } from '@/shared/lib/agent-undo';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -12,7 +12,7 @@ import { conversationRequests } from './conversation-request';
 import { folderAgents } from './folder-agents';
 import type { QuestionAnswer } from './question-answer';
 import { createStepLog, type AnswerStep } from './turn-steps';
-import { allUndone, groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups } from './turn-undo';
+import { allUndone, groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
 
 export type AnswerTurnPhase = 'connecting' | 'writing' | 'asking' | 'stopping' | 'reading' | 'settled' | 'undone';
 
@@ -39,7 +39,10 @@ export interface AnswerTurn {
   passage: AnswerPassage | null;
   /** The agent's closing words. */
   said: string | null;
-  undo: 'none' | 'ready' | 'running' | { refused: UndoHeldBack } | { failed: string };
+  /** After a stop short, another press goes on with what is left. */
+  undo: 'none' | 'ready' | 'running' | TurnUndoStop;
+  /** The files, vault-relative, that this turn's undo groups hold; empty when there are none. */
+  undoFiles: readonly string[];
 }
 
 /**
@@ -99,6 +102,8 @@ interface Running {
   /** The agent's session once the turn began; null while the agent connects. */
   sessionId: string | null;
   failures: number;
+  /** Its panel broke: the session then closes as if cancelled, which nobody asked for. */
+  panelGone: boolean;
 }
 
 const live = (phase: AnswerTurnPhase) => phase !== 'settled' && phase !== 'undone';
@@ -213,7 +218,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     return readOnce(rootPath, slug);
   };
 
-  const settle = async (turn: Running, ended: AcpTurnCompletion['outcome'], wrote: boolean, groups: readonly string[]) => {
+  const settle = async (turn: Running, ended: AcpTurnCompletion['outcome'], wrote: boolean, groups: readonly UndoChangedGroup[]) => {
     const current = turns.get(turn.key);
     if (!current) return;
     const after = await readAfter(turn.rootPath, current.slug);
@@ -224,11 +229,12 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     if (running.get(turn.keepKey) !== turn) return;
     running.delete(turn.keepKey);
     if (groups.length > 0 && turn.sessionId !== null) {
-      written.set(turn.key, { conversationId: turn.sessionId, groups });
+      written.set(turn.key, { conversationId: turn.sessionId, groups: groups.map((group) => group.id) });
       unsubscribeUndo ??= subscribeToUndoChanges((moved) => void noteUndoneElsewhere(moved));
     }
     change(turn.key, {
       phase: 'settled', outcome: result?.outcome ?? null, passage: result?.passage ?? null, undo: written.has(turn.key) ? 'ready' : 'none',
+      undoFiles: [...new Set(groups.flatMap((group) => group.files.map((file) => file.path)))],
     });
   };
 
@@ -269,7 +275,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     change(turn.key, { phase: 'writing' });
     // Asked before the agent hears the request, so every group it leaves is absent from this answer.
     const before = readTurnChanges(turn.rootPath, start.sessionId);
-    return async (completion) => {
+    return async (ended) => {
+      const completion: AcpTurnCompletion = turn.panelGone ? { ...ended, outcome: 'failed' } : ended;
       // First: the store announces its closed record a moment after this call.
       const closed = undoRecordClosed(start.sessionId, completion.events);
       forgetStop(keepKey);
@@ -329,13 +336,15 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         turn.steps.toolEnded(event, Date.now());
         change(turn.key, { steps: turn.steps.read(), ...undoableNow(turn, true) });
       },
-      onTurnEnded: ({ ended }) => {
+      onTurnEnded: ({ ended, panelGone = false }) => {
         if (ended !== 'failed') return;
         brokenPanels.add(keepKey);
         const turn = running.get(keepKey);
-        if (!turn || !connecting(turn)) return;
+        if (!turn) return;
+        turn.panelGone = panelGone;
+        if (!connecting(turn)) return;
         turn.failures += 1;
-        if (turn.failures >= CONNECT_ATTEMPTS) failToConnect(turn);
+        if (panelGone || turn.failures >= CONNECT_ATTEMPTS) failToConnect(turn);
       },
     };
     reports.set(keepKey, made);
@@ -353,6 +362,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     },
     read: () => turns,
     reportsOf,
+    /** An answer holds this folder, from its press until its document was read: what is written there now joins its undo. */
+    underWay: answering,
 
     /**
      * Sends one answer, or says why it sends nothing. The folder is looked at again after the
@@ -390,11 +401,12 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         key, keepKey, rootPath, text, nonce: request.nonce, runId, before, steps: createStepLog(), sessionId: null,
         // A panel kept from a failed turn spends its own second attempt on this request at once.
         failures: panelOf(keepKey) && brokenPanels.has(keepKey) ? 1 : 0,
+        panelGone: false,
       };
       running.set(keepKey, turn);
       put({
         key, rootPath, slug, statement, typed, agent: props.runtimeLabel, from, phase: 'connecting', startedAt, endedAt: null, waitKey: null,
-        undoable: null, steps: [], outcome: null, passage: null, said: null, undo: 'none',
+        undoable: null, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [],
       });
       workRuns.setTurnStop(runId, () => {
         if (connecting(turn)) {
@@ -424,10 +436,10 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       const own = written.get(key);
       if (!turn || !own || turn.phase !== 'settled' || turn.undo === 'running') return;
       change(key, { undo: 'running' });
-      const result = await undoTurnGroups(turn.rootPath, own.conversationId, own.groups);
+      const stopped = await undoTurnGroups(turn.rootPath, own.conversationId, own.groups, typeof turn.undo === 'object' && turn.undo.some);
       if (written.get(key) !== own) return;
-      if (!('undone' in result)) {
-        change(key, { undo: result });
+      if (stopped) {
+        change(key, { undo: stopped });
         return;
       }
       written.delete(key);

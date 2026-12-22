@@ -678,6 +678,71 @@ describe('Allow and Deny on a request', () => {
   });
 });
 
+/** The open item stays the person's: only they move off it while it waits. */
+describe('A row that arrives while an item is open', () => {
+  let now = NOW;
+  beforeEach(() => {
+    now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => chatWaits.reset());
+  });
+  const asked: ForYouQuestionRow = { ...question, document: cacheDocument };
+  const request: ForYouAskRow = { ...waiting.asks[0]!, key: 'w:1', answer: 'here' };
+  const typing = () => answersOf({ folder: 'working', draftOf: () => 'half' });
+  const reads = (next: Partial<ForYouSourceReads> = {}): ForYouSourceReads => ({ ...calm, vault: { status: 'ready', rows: [asked] }, ...next });
+  const opened = () => {
+    const sent: string[] = [];
+    act(() => {
+      chatWaits.open('w:1', { agent: 'Codex', folderName: null, since: NOW });
+      chatWaits.answerBy('w:1', (choice) => void sent.push(choice));
+    });
+    return sent;
+  };
+
+  it.each([
+    ['a request', { asks: [request] }],
+    ['a waiting session', { sessions: waiting.sessions }],
+  ] as const)('leaves the first question open under the cursor when %s arrives above it', (_what, arrived) => {
+    const onOpen = vi.fn();
+    const { update } = renderView(reads(), { answers: typing(), onOpen });
+    const sent = opened();
+    const field = screen.getByTestId('answer-field');
+    act(() => field.focus());
+    update(reads(arrived), typing());
+    expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
+    expect(within(stage()).getByTestId('answer-field')).toBe(field);
+    expect(field).toHaveFocus();
+    expect(field.closest('[inert]')).toBeNull();
+    for (const key of ['Enter', ' ', 'j']) fireEvent.keyDown(document.activeElement!, { key, code: key === 'j' ? 'KeyJ' : key });
+    expect(field).toHaveFocus();
+    expect(shownRows()[1]).toHaveAttribute('aria-current', 'true');
+    expect(sent).toEqual([]);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('keeps the open question in the queue when new ones push it past the first few', () => {
+    const more = Array.from({ length: QUESTIONS_FIRST }, (_, at): ForYouQuestionRow => ({ ...asked, slug: `capabilities/a-${at}`, statement: `Is ${at} new?` }));
+    const { update } = renderView(reads(), { answers: typing() });
+    update(reads({ vault: { status: 'ready', rows: [...more, asked] } }), typing());
+    expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
+    expect(shownRows().at(-1)).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('answers nothing for a press already on its way when a request comes up on the calm page', () => {
+    const { update } = renderView(calm);
+    const sent = opened();
+    update({ ...calm, asks: [request] });
+    fireEvent.click(within(stage()).getByTestId('for-you-allow'), { detail: 1 });
+    expect(sent).toEqual([]);
+    now += 401;
+    fireEvent.click(within(stage()).getByTestId('for-you-allow'), { detail: 1 });
+    expect(sent).toEqual(['allow_once']);
+  });
+});
+
 describe('Answering a question', () => {
   const typed = 'Yes, one cache for all.';
   const asked = { ...question, document: cacheDocument };
@@ -685,7 +750,7 @@ describe('Answering a question', () => {
   const reads = (...rows: ForYouQuestionRow[]): ForYouSourceReads => ({ ...calm, vault: { status: 'ready', rows } });
   const turnOn = (next: Partial<AnswerTurn>): AnswerTurn => ({
     key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
-    endedAt: null, waitKey: null, undoable: true, steps: [], outcome: null, passage: null, said: null, undo: 'none', ...next,
+    endedAt: null, waitKey: null, undoable: true, steps: [], outcome: null, passage: null, said: null, undo: 'none', undoFiles: [], ...next,
   });
   const withTurn = (next: Partial<AnswerTurn>, more: Partial<ForYouAnswers> = {}) => {
     const turn = turnOn(next);
@@ -882,14 +947,17 @@ describe('Answering a question', () => {
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
   });
 
-  it('says an answer did not go when its document could not be read, and lets it go again', () => {
-    const onSend = vi.fn();
-    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, unreadOf: () => true, onSend }) });
-    const send = within(stage()).getByTestId('for-you-record');
-    expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked.unread);
-    expect(field()).toHaveValue(typed);
-    fireEvent.click(send);
-    expect(onSend).toHaveBeenCalledTimes(1);
+  it('says why an answer did not go, whatever the reason, and lets it go again', () => {
+    for (const refused of ['unread', 'working', 'stopped', 'noAgent'] as const) {
+      const onSend = vi.fn();
+      renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, refusedOf: () => refused, onSend }) });
+      const send = within(stage()).getByTestId('for-you-record');
+      expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked[refused]);
+      expect(field()).toHaveValue(typed);
+      fireEvent.click(send);
+      expect(onSend).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 
   it('offers no agent to connect while it still looks for one', () => {
@@ -898,14 +966,39 @@ describe('Answering a question', () => {
     expect(within(stage()).getByTestId('for-you-record')).toBeDisabled();
   });
 
-  it('says why an undo was refused, and offers the document instead of a second Undo', () => {
-    renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo: { refused: 'edited' } }) });
-    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent('Not undone: capabilities/cache.md.');
-    expect(within(stage()).queryByTestId('for-you-undo')).toBeNull();
-    expect(within(stage()).getByTestId('for-you-open-document')).toBeInTheDocument();
+  it('names the other files an undo puts back before it is pressed, two and then a count', () => {
+    const files = (...paths: string[]) => withTurn({ outcome: 'written', undo: 'ready', undoFiles: ['capabilities/cache.md', ...paths] });
+    renderView(reads(asked), { answers: files() });
+    expect(within(stage()).queryByTestId('for-you-undo-also')).toBeNull();
     cleanup();
-    renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo: { failed: 'write-failed' } }) });
-    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(enMessages.forYou.turn.undoFailed);
-    expect(within(stage()).getByTestId('for-you-undo')).toBeEnabled();
+    for (const [paths, says] of [
+      [['a.md'], 'Undo also puts back a.md.'],
+      [['a.md', 'b.md'], 'Undo also puts back a.md and b.md.'],
+      [['a.md', 'b.md', 'c.md', 'd.md'], 'Undo also puts back a.md, b.md and 2 more.'],
+    ] as const) {
+      renderView(reads(asked), { answers: files(...paths) });
+      expect(within(stage()).getByTestId('for-you-undo-also')).toHaveTextContent(says);
+      expect(within(stage()).getByTestId('for-you-undo')).toHaveAccessibleDescription(says);
+      cleanup();
+    }
+  });
+
+  it('names the file that held an undo back, says when part went back, and keeps Undo to press again', () => {
+    const { turn } = enMessages.forYou;
+    for (const [undo, says] of [
+      [{ refused: 'edited', file: 'capabilities/queue.md', some: false }, 'Not undone: capabilities/queue.md.'],
+      [{ refused: 'edited', file: 'capabilities/queue.md', some: true }, `${turn.undoPartly} Not undone: capabilities/queue.md.`],
+      [{ refused: 'edited', file: null, some: false }, turn.undoFailed],
+      [{ failed: 'write-failed', some: true }, `${turn.undoPartly} ${turn.undoFailed}`],
+    ] as const) {
+      const onUndo = vi.fn();
+      renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo }, { onUndo }) });
+      expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(new RegExp(`^${says.replaceAll('.', '\\.')}`));
+      // Beside the button, not in the part that scrolls away.
+      expect(within(stage()).getByTestId('for-you-undo-refused').closest('[data-pane-scroll]')).toBeNull();
+      fireEvent.click(within(stage()).getByTestId('for-you-undo'));
+      expect(onUndo).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 });

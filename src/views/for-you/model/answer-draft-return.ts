@@ -2,13 +2,14 @@ import { answerTurns, type AnswerTurn } from '@/widgets/acp-chat-panel';
 import type { AnswerDrafts } from '@/features/question-answer';
 
 /**
- * The half-written answer after a turn moved on, or `null` to leave it. An answer its document took
+ * The half-written answer after a turn moved on, or `null` to leave it. An answer its document holds
  * empties the field, unless the person has already typed another; an undone one comes back as
- * typed, unless they have. In every other end the words never left the field.
+ * typed, unless they have. In every other end the words never left the field: of a `lost` answer
+ * the draft is the only copy.
  */
 export function draftAfter(was: AnswerTurn, now: AnswerTurn, draft: string): string | null {
   if (was.phase !== 'settled' && now.phase === 'settled') {
-    const taken = now.outcome === 'written' || now.outcome === 'keptOpen' || now.outcome === 'lost';
+    const taken = now.outcome === 'written' || now.outcome === 'keptOpen';
     return taken && draft === now.typed ? '' : null;
   }
   if (was.phase !== 'undone' && now.phase === 'undone') return draft.trim() === '' ? now.typed : null;

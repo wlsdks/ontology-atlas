@@ -78,6 +78,8 @@
     "unread": "{agent} finished, but Atlas could not read the document. Check the document.",
     "noUndo": "This one cannot be undone. Each change to the document asks you first.",
     "undoDoes": "Undo opens the question again.",
+    "undoAlso": "Undo also puts back {count, plural, =1 {{first}} =2 {{first} and {second}} other {{first}, {second} and {more, number} more}}.",
+    "undoPartly": "Only part was put back.",
     "undoFailed": "Undo did not finish. Check the document.",
     "undone": "Undone. The question is open again.",
     "next": "Next item",

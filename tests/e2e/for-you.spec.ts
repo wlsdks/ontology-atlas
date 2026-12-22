@@ -39,6 +39,11 @@ async function answerVaultRows(page: Page, answer: ForYouVaultRows = VAULT_ROWS)
   }, answer);
 }
 
+/** An item that came up by itself takes no answer for 400 ms (`use-press-guard.ts`); call it once the item is shown. */
+async function afterItsPause(page: Page) {
+  await page.waitForFunction((from) => Date.now() - from > 400, await page.evaluate(() => Date.now()));
+}
+
 test('admits a question and a kept concept, its questions in its detail, and writes nothing', async ({ page }) => {
   await installDesktopRailRuntime(page);
   await answerVaultRows(page);
@@ -264,6 +269,7 @@ test.describe('a Claude Code memory proposal', () => {
   test("Enter presses Improve's Keep with the kind and locale alone; the toast names the file and Undo brings it back", async ({ page }) => {
     const rows = page.getByTestId('for-you-row');
     await expect(page.getByTestId('for-you-detail').getByTestId('for-you-action')).toHaveText(/^Keep/);
+    await afterItsPause(page);
     await rows.first().focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('New task, new session: kept in atlas-longSession.md.')).toBeVisible();
@@ -284,6 +290,8 @@ test.describe('a Keep Rust refuses', () => {
     await mountHarnessVault(page);
     await page.goto('/en/for-you/');
     const stage = page.getByTestId('for-you-detail');
+    await expect(stage.getByTestId('for-you-action')).toHaveText(/^Keep/);
+    await afterItsPause(page);
     await stage.getByTestId('for-you-action').click();
     await expect(stage.getByTestId('for-you-refused')).toContainText('atlas-longSession.md changed after the check');
     await expect(page.getByTestId('for-you-row')).toHaveCount(2);

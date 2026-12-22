@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The app's undo store as its commands answer: every conversation's write groups, oldest first. */
 const native = vi.hoisted(() => {
-  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: [] }
+  interface Group { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'edited'; heldBack: null }[] }
   const store = {
     groups: new Map<string, Group[]>(),
     /** What the agent wrote since the last scan; the turn's end records it. */
@@ -11,6 +11,8 @@ const native = vi.hoisted(() => {
     turn: new Map<string, number>(),
     unrecorded: new Set<string>(),
     refuse: new Set<string>(),
+    /** Groups whose undo the store cannot carry out. */
+    broken: new Set<string>(),
     undoCalls: [] as Array<string | null>,
     /** The store scans the folder before it closes a turn's record; a case can hold that scan. */
     scanned: Promise.resolve(),
@@ -27,7 +29,7 @@ const native = vi.hoisted(() => {
     }
     if (command === 'agent_undo_end_turn') {
       await store.scanned;
-      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [] as [] }));
+      const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [`${group}.md`, 'shared.md'].map((path) => ({ path, change: 'edited' as const, heldBack: null })) }));
       store.unscanned.delete(id);
       store.groups.set(id, [...groups, ...wrote]);
       return undefined;
@@ -36,6 +38,7 @@ const native = vi.hoisted(() => {
     if (command === 'agent_undo_undo') {
       const groupId = args.groupId ?? null;
       store.undoCalls.push(groupId);
+      if (groupId !== null && store.broken.has(groupId)) throw new Error('undo-write-failed');
       const refused = groupId !== null && store.refuse.has(groupId);
       store.groups.set(id, groups.map((group) => (!refused && (groupId === null || group.id === groupId) ? { ...group, undone: true } : group)));
       return { restored: [], refused: refused ? [{ id: groupId, files: [{ path: 'a.md', reason: 'laterWrite' }] }] : [], changes: changes(id) };
@@ -131,6 +134,7 @@ beforeEach(() => {
   for (const map of [native.store.groups, native.store.unscanned, native.store.turn]) map.clear();
   native.store.unrecorded.clear();
   native.store.refuse.clear();
+  native.store.broken.clear();
   native.store.undoCalls.length = 0;
   native.store.scanned = Promise.resolve();
   workRuns.enterFolderRoot(ROOT);
@@ -167,6 +171,20 @@ describe('sending an answer', () => {
     expect(await turns.send(answer())).toBe(result);
     expect([...held.keys()]).toEqual([]);
     expect(conversationRequests.read(ROOT)).toBeNull();
+  });
+
+  it('holds its own folder until its result is told, and no longer', async () => {
+    const seen: string[] = [];
+    const watch = turns.subscribe(() => seen.push(`${turnNow()?.phase ?? 'none'} ${turns.underWay(ROOT)}`));
+    expect(turns.underWay(ROOT)).toBe(false);
+    await turns.send(answer());
+    const ends = await agentStarts();
+    expect(turns.underWay('/other')).toBe(false);
+    await ends();
+    await turns.send(answer());
+    turns.cancel(KEY);
+    watch();
+    expect([...new Set(seen)]).toEqual(['connecting true', 'writing true', 'reading true', 'settled false', 'none false']);
   });
 
   it('looks at the folder again once the document was read', async () => {
@@ -344,6 +362,7 @@ describe('undo', () => {
     await written('How long?', 'first');
     await written('Who approves?', 'second-a', 'second-b');
     expect(turnNow()).toMatchObject({ undo: 'ready', undoable: true });
+    expect(turnNow()!.undoFiles).toEqual(['second-a.md', 'shared.md', 'second-b.md']);
     await turns.undo(KEY);
     expect(native.store.undoCalls).toEqual(['second-b', 'second-a']);
     expect(turnNow()).toMatchObject({ phase: 'undone', undo: 'none', typed: 'The lead.' });
@@ -356,10 +375,27 @@ describe('undo', () => {
     native.store.refuse.add('two');
     await turns.undo(KEY);
     expect(native.store.undoCalls).toEqual(['two']);
-    expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'laterWrite' } });
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'laterWrite', file: 'a.md', some: false } });
     native.store.refuse.clear();
     await turns.undo(KEY);
     expect(turnNow()!.phase).toBe('undone');
+  });
+
+  it.each([
+    ['held back', () => native.store.refuse.add('one'), { refused: 'laterWrite', file: 'a.md', some: true }],
+    ['failed', () => native.store.broken.add('one'), { failed: expect.any(String), some: true }],
+  ])('says the rest was put back when an earlier write is %s, and goes on with what is left', async (_how, stop, undo) => {
+    await written('Who approves?', 'one', 'two');
+    stop();
+    await turns.undo(KEY);
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo });
+    await turns.undo(KEY);
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo });
+    native.store.refuse.clear();
+    native.store.broken.clear();
+    await turns.undo(KEY);
+    expect(turnNow()!.phase).toBe('undone');
+    expect(native.store.undoCalls).toEqual(['two', 'one', 'one', 'one']);
   });
 
   it("leaves out an earlier turn's record that closed only as this one began", async () => {
@@ -377,7 +413,7 @@ describe('undo', () => {
   it('offers none when nothing was written', async () => {
     await turns.send(answer());
     await (await agentStarts())();
-    expect(turnNow()).toMatchObject({ phase: 'settled', undo: 'none' });
+    expect(turnNow()).toMatchObject({ phase: 'settled', undo: 'none', undoFiles: [] });
   });
 
   it("shows a turn undone from the conversation's own list", async () => {
