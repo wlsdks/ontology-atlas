@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
+import { GIT_STORE_LEFT_OUT, makeGitStore } from './git-store.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge } from './native-bridge.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
@@ -206,3 +208,50 @@ for (const locale of ['en', 'ko']) {
     });
   });
 }
+
+describe('the Git picture', () => {
+  /** The first recorded answer of the app that has one, picked by `where`. */
+  const recorded = (command, where = () => true) =>
+    JSON.parse(readFileSync(path.join(REPO, 'tests/fixtures/git-screen', `${command}.json`), 'utf8')).map(({ answer }) => answer).find((answer) => answer && where(answer));
+  const keys = (value) => Object.keys(value).sort();
+
+  for (const locale of ['en', 'ko']) {
+    it(`answers in the shapes the app recorded (${locale})`, async () => {
+      const shown = makeGitStore(locale);
+      try {
+        const ask = makeBridge(new Map(), new Set(), { repository: shown.repository });
+        const changes = await ask('git_repository_changes');
+        const sample = recorded('git_repository_changes', ({ rows }) => rows.length > 0);
+        assert.deepEqual(keys(changes), keys(sample));
+        for (const row of changes.rows) assert.deepEqual(keys(row), keys(sample.rows[0]));
+        assert.deepEqual(changes.rows.map(({ path: file }) => file).at(-1), GIT_STORE_LEFT_OUT);
+        assert.equal(await ask('git_changed_file_count'), changes.total);
+
+        const lines = await ask('git_file_lines', { commit: null, files: changes.rows, open: [] });
+        const drawn = recorded('git_file_lines', (files) => files.some(({ content }) => content.lines?.length)).find(({ content }) => content.lines?.length);
+        for (const [index, file] of lines.entries()) {
+          assert.deepEqual(keys(file), keys(drawn));
+          assert.deepEqual(keys(file.content.lines[0]), keys(drawn.content.lines[0]));
+          assert.equal(file.changed, changes.rows[index].added + changes.rows[index].removed);
+          assert.equal(file.stamp, changes.rows[index].stamp);
+        }
+
+        const history = await ask('git_repository_history', { from: null, skip: 0, query: null });
+        const past = recorded('git_repository_history', ({ commits }) => commits.length > 0);
+        assert.deepEqual([keys(history), keys(history.commits[0])], [keys(past), keys(past.commits[0])]);
+        const opened = await ask('git_repository_commit', { commit: history.commits[0].hash });
+        const openedSample = recorded('git_repository_commit', ({ paths }) => paths.length > 0);
+        assert.deepEqual([keys(opened), keys(opened.paths[0])], [keys(openedSample), keys(openedSample.paths[0])]);
+        assert.deepEqual(keys(await ask('git_identity')), keys(recorded('git_identity')));
+        assert.deepEqual(keys(await ask('git_incoming')), keys(recorded('git_incoming')));
+        for (const key of keys(recorded('git_status'))) assert.ok(key in (await ask('git_status')), key);
+      } finally {
+        shown.remove();
+      }
+    });
+  }
+
+  it("never lists this repository's own uncommitted files", async () => {
+    assert.equal(await makeBridge(new Map(), new Set())('git_changed_file_count'), 0);
+  });
+});
