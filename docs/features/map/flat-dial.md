@@ -158,7 +158,9 @@ realms still draw domain branches.
 ## Scope readout
 
 Above the map's bottom edge a key row draws a small sample beside each mark
-on screen: the capability disc, the resting domain lines, and under a
+on screen: every kind of concept (the project and a domain share the largest
+ring, then the capability's ring and the component's dot, since Flat draws all
+round and tells them apart by size), the resting domain lines, and under a
 selection only the line kinds that selection draws.
 
 The bottom corner has one passive scope line, without a generic legend or click invitation.

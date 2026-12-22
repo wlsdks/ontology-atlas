@@ -1,4 +1,5 @@
 {
+  "keyProjectDomain": "プロジェクト・ドメイン",
   "keyCapability": "ケイパビリティ",
   "keyElement": "コンポーネント",
   "keyStale": "レビューするもの",

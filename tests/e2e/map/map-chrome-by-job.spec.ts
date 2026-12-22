@@ -297,14 +297,14 @@ test("arrives on the map's own ground with its legend whole, then seats every le
 
   // The legend first shows with the coverage fact and its keys at once; the walk's answer, held
   // until the map has arrived as the app's own walk answers, fades the stale key in at the same width.
-  await expect(legend.locator("[data-legend-key]")).toHaveCount(3, { timeout: 60_000 });
+  await expect(legend.locator("[data-legend-key]")).toHaveCount(4, { timeout: 60_000 });
   await waitForAnimationsDone(legend);
   await page.evaluate(() => (window as LegendWindow).__releaseEvidence!());
   // Every resting Flat key, the stale one included once the evidence is measured.
-  await expect(legend.locator("[data-legend-key]")).toHaveCount(4, { timeout: 60_000 });
+  await expect(legend.locator("[data-legend-key]")).toHaveCount(5, { timeout: 60_000 });
   await waitForAnimationsDone(legend);
   const samples = await page.evaluate(() => (window as LegendWindow).__legendSamples!);
-  expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(3);
+  expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(4);
   const widths = samples.map((s) => s.width);
   expect(Math.max(...widths) - Math.min(...widths), "the legend's width from its first frame to the stale key's arrival").toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => (window as LegendWindow).__staleKeyEntrances), "the stale key fades in").toHaveLength(1);

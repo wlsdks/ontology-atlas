@@ -46,6 +46,12 @@ describe("what the map calls to review", () => {
     expect(screen.getByTestId("topology-flat-key")).toHaveTextContent("리뷰할 것");
   });
 
+  it("names every kind of concept Flat draws, the largest rings included", () => {
+    draw();
+    const keys = [...screen.getByTestId("topology-flat-key").querySelectorAll("[data-legend-key]")].map((key) => key.textContent);
+    expect(keys.slice(0, 3)).toEqual([`${messages.kinds.project} · ${messages.kinds.domain}`, messages.kinds.capability, messages.kinds.element]);
+  });
+
   it("says the whole where the map marks only a part of it", () => {
     rows.rows = [{ slug: "capabilities/list", reason: "raised" }];
     draw();
