@@ -9,7 +9,7 @@ area: design-system
 
 The product-designer and the product-planner both judge every draft and every build with these
 questions before the owner sees it. Each came from a screen the owner rejected and the round
-that fixed it. The first case is For you (renamed Your turn) on 2026-12-20: the owner called it unusable
+that fixed it. The first case is For you (now Needs you) on 2026-12-20: the owner called it unusable
 ("nothing there, no sensory feel, odd wording"), and it took four rounds to fix. Add a line here
 when a new rejection teaches something the list does not already say.
 

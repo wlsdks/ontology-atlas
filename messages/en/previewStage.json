@@ -51,7 +51,7 @@
   },
   "workshop": {
     "working": "Working · {minutes} min",
-    "waiting": "Waiting for input · {minutes} min",
+    "waiting": "Waiting for an answer · {minutes} min",
     "done": "Done · {hours} h ago"
   }
 }

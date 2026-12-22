@@ -12,7 +12,7 @@
     "ended": "セッション終了",
     "started": "{time}開始",
     "worktrees": "ワークツリー{count}個",
-    "waiting": "入力待ち{count}件",
+    "waiting": "確認待ち{count}件",
     "cleanup": "要整理{count}",
     "onStage": "ステージ{count}",
     "below": "下に{count}"
