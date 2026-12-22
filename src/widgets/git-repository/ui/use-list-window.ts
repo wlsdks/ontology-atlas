@@ -40,10 +40,14 @@ export function useListWindow(items: readonly ListItem[], scrollRef: RefObject<H
   });
   const { scrollToIndex } = virtual;
   const showItem = useCallback((index: number) => scrollToIndex(index, { align: "auto" }), [scrollToIndex]);
+  const drawn = virtual.getVirtualItems().map((each) => ({ item: items[each.index]!, key: each.key, top: each.start - above }));
+  const rows = drawn.flatMap(({ item }) => (item.kind === "row" ? [item.index] : []));
   return {
     listRef,
     height: virtual.getTotalSize(),
-    drawn: virtual.getVirtualItems().map((each) => ({ item: items[each.index]!, key: each.key, top: each.start - above })),
+    drawn,
+    /** The rows drawn now, for the list's one tab stop; not while a row away from them has the focus. */
+    rendered: kept === null && rows.length > 0 ? { start: rows[0]!, end: rows.at(-1)! + 1 } : undefined,
     showItem,
   };
 }

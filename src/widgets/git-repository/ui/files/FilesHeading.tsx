@@ -20,13 +20,13 @@ export function FilesHeading({ ticked, leftOut, isLeftOutOnly, onToggleAll, onLe
         indeterminate={ticked > 0 && leftOut > 0}
         onChange={onToggleAll}
       />
-      <h2 className="text-body font-[var(--font-weight-emphasis)] whitespace-nowrap text-[color:var(--color-text-primary)]">{t("files.title")}</h2>
+      <h2 className="shrink-0 text-body font-[var(--font-weight-emphasis)] whitespace-nowrap text-[color:var(--color-text-primary)]">{t("files.title")}</h2>
       {leftOut > 0 || isLeftOutOnly ? (
         <button
           type="button"
           data-testid="git-left-out-only"
           onClick={() => onLeftOutOnly(!isLeftOutOnly)}
-          className={controlClass({ shape: "link", size: "lg", tone: "secondary", underline: "rest", hoverInk: "strong", className: "ml-auto whitespace-nowrap" })}
+          className={controlClass({ shape: "link", size: "lg", tone: "secondary", underline: "rest", hoverInk: "strong", className: "ml-auto block min-w-0 truncate" })}
         >
           {isLeftOutOnly ? t("files.showAll") : t("files.showLeftOut", { count: leftOut })}
         </button>

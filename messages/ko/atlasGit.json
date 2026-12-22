@@ -292,9 +292,9 @@
     "binary": "바이너리 파일, {size}",
     "image": "이미지, {size}",
     "lfs": "Git LFS 파일, {size}",
-    "submodule": "서브모듈: {from} → {to}",
+    "submodule": "서브모듈: <code>{from} → {to}</code>",
     "permissions": "권한만 바뀜",
-    "link": "링크: {target}",
+    "link": "링크: <code>{target}</code>",
     "tooMany": "바뀐 파일 {total, number}개 중 앞 {shown, number}개만 보여요. 이 파일들을 커밋하면 나머지가 나와요.",
     "tick": "커밋에 넣기: {name}",
     "tickAll": "모두 고르기",
@@ -311,7 +311,11 @@
     "conflictNoAct": "편집기에서 충돌을 고치고 표시를 지우면 커밋에 넣을 수 있어요.",
     "conflictNoActTerminal": "터미널에서 해결하세요. 파일을 남기려면 git add, 지우려면 git rm을 실행하세요.",
     "lockLeft": "{time}부터 Git이 잠겨 있어요. 이 폴더에서 아직 실행 중인 Git 명령이나 훅이 없으면 이 파일을 지우세요: {file}",
-    "again": "다시 읽기"
+    "again": "다시 읽기",
+    "partlyStagedShort": "일부 스테이징",
+    "stagedShort": "스테이징",
+    "secretShort": "비밀 값 의심",
+    "tooLargeShort": "{size} 넘음"
   },
   "history": {
     "title": "커밋 기록",
@@ -319,7 +323,8 @@
     "noMatch": "‘{query}’에 맞는 커밋이 없어요. 파일 이름은 찾지 않아요.",
     "found": "{count, number}개",
     "foundMore": "{count, number}개 이상",
-    "noCommits": "이 저장소의 커밋이 아직 없어요. 커밋할 변경이 {count, number}개 있어요."
+    "noCommits": "이 저장소의 커밋이 아직 없어요. 커밋할 변경이 {count, number}개 있어요.",
+    "backToFiles": "커밋 안 한 변경으로 돌아가기"
   },
   "stale": {
     "commits": "이 폴더의 커밋을 다시 읽지 못했어요",

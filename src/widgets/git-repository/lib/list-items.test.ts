@@ -14,10 +14,10 @@ describe("list items", () => {
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
   });
 
-  it("names each day once, and again when it returns after another", () => {
+  it("names each day once, and again when it returns after another; one text stands once", () => {
     const at = (hash: string, isoTime: string) => ({ hash, isoTime });
     const commits = [at("a", "2026-12-22"), at("b", "2026-12-22"), at("c", "2026-12-21"), at("d", "2026-12-22")];
     expect(shape(commitItems(commits, (time) => time))).toEqual(["2026-12-22", 0, 1, "2026-12-21", 2, "2026-12-22", 3]);
-    expect(shape(commitItems(commits, null))).toEqual([0, 1, 2, 3]);
+    expect(shape(commitItems(commits, () => "2 commits"))).toEqual(["2 commits", 0, 1, 2, 3]);
   });
 });

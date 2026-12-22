@@ -88,11 +88,10 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
     observer.observe(column);
     return () => observer.disconnect();
   }, []);
-  const bringCommitsUp = () => {
-    const column = scrollRef.current;
-    const commits = commitsRef.current;
-    if (column && commits) column.scrollTo({ top: commits.offsetTop - FLOOR });
-  };
+  const [areCommitsUp, setCommitsUp] = useState(false);
+  /** One more than the heading's height, or its rule and the files' own would touch. */
+  const commitsTop = () => (commitsRef.current?.offsetTop ?? 0) - FLOOR + 1;
+  const bringCommitsUp = () => scrollRef.current?.scrollTo({ top: commitsTop() });
   const onSearch = (text: string) => {
     if (search === "" && text !== "" && rows.length > 0) bringCommitsUp();
     setSearch(text);
@@ -112,7 +111,11 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
   const hasMarks = (row: GitChangedRow) => row.kind === "text" && row.added !== null;
 
   const heading = (
-    <PastCommitsHeading search={search} onSearch={onSearch} shown={past.shown} onBringUp={isClean ? null : bringCommitsUp} />
+    <PastCommitsHeading
+      search={search}
+      onSearch={onSearch}
+      press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
+    />
   );
   const again = () => void refresh();
   return (
@@ -142,6 +145,7 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
         <div
           ref={keptScroll}
           data-testid="git-column"
+          onScroll={(event) => setCommitsUp(event.currentTarget.scrollTop >= commitsTop() - 1)}
           className="relative -ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-7 pl-3 [scrollbar-width:none] @max-[1036px]/git:pr-5"
         >
           {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}

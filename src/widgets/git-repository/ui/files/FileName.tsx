@@ -14,13 +14,15 @@ type FolderShown = "whole" | "last" | "none";
  * first: to its last part, then altogether unless another file here has the same name; only then is the
  * name cut, in its middle. `room` is the column's width, whose change starts the fitting again.
  */
-export function FileName({ path, folder, isNameUnique, goesIn, room, reason, warns = false }: {
+export function FileName({ path, folder, isNameUnique, isStrong, room, reason, shortReason, warns = false }: {
   path: string;
   folder: string;
   isNameUnique: boolean;
-  goesIn: boolean;
+  /** It goes into the commit, or waits for the person: a quiet name is one that stays out. */
+  isStrong: boolean;
   room: number;
   reason: string | null;
+  shortReason: string | null;
   warns?: boolean;
 }) {
   const boxRef = useRef<HTMLSpanElement | null>(null);
@@ -53,12 +55,17 @@ export function FileName({ path, folder, isNameUnique, goesIn, room, reason, war
           // The cut half ends on a whole character, or a blank stands between its ellipsis and the kept end.
           "[&>span:first-child:not(:last-child)]:max-w-[calc(round(down,100%-14ch,1ch)+0.5px)]",
           hasFolder && !isCut && "shrink-0",
-          goesIn ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]",
+          isStrong ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]",
         )}
       />
       {reason !== null ? (
         <span className={cn("shrink-0 truncate text-label", warns ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
-          {reason}
+          <span className={cn(shortReason !== null && "@max-[1036px]/git:sr-only")}>{reason}</span>
+          {shortReason !== null ? (
+            <span aria-hidden className="hidden @max-[1036px]/git:inline">
+              {shortReason}
+            </span>
+          ) : null}
         </span>
       ) : hasFolder ? (
         <span className="shrink-0 font-mono text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">

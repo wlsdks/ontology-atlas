@@ -23,7 +23,7 @@ export type CheckboxProps = CheckboxName &
 const BOX = {
   full: "border-[color:var(--color-text-quaternary)] bg-[color:var(--color-canvas)] checked:border-[color:var(--color-indigo-brand)] checked:bg-[color:var(--color-indigo-brand)] indeterminate:border-[color:var(--color-indigo-brand)] indeterminate:bg-[color:var(--color-indigo-brand)]",
   quiet:
-    "border-[color:var(--color-text-tertiary)] bg-transparent checked:border-transparent checked:bg-[color:var(--color-overlay-3)] indeterminate:border-transparent indeterminate:bg-[color:var(--color-overlay-3)]",
+    "border-[color:var(--color-text-tertiary)] bg-transparent checked:border-[color:var(--color-overlay-3)] checked:bg-[color:var(--color-overlay-3)] indeterminate:border-[color:var(--color-overlay-3)] indeterminate:bg-[color:var(--color-overlay-3)]",
 } as const;
 
 const MARK = {
@@ -59,6 +59,8 @@ export function Checkbox({ ref, label, tone = "full", indeterminate = false, cla
         ) : (
           <DrawnCheck
             size={12}
+            // 2 px at this size, or the mark reads weaker than the box it stands in.
+            strokeWidth={4}
             drawn={false}
             className={cn("motion-checkbox-mark pointer-events-none col-start-1 row-start-1", MARK[tone])}
           />

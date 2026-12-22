@@ -292,9 +292,9 @@
     "binary": "Binary file, {size}",
     "image": "Image, {size}",
     "lfs": "Git LFS file, {size}",
-    "submodule": "Submodule: {from} → {to}",
+    "submodule": "Submodule: <code>{from} → {to}</code>",
     "permissions": "Only permissions changed",
-    "link": "Link to {target}",
+    "link": "Link to <code>{target}</code>",
     "tooMany": "Showing the first {shown, number} of {total, number} changed files. Commit these to see the rest.",
     "tick": "Include {name} in the commit",
     "tickAll": "Select all",
@@ -311,15 +311,20 @@
     "conflictNoAct": "Fix the conflict in your editor and remove its marks. Then you can include the file.",
     "conflictNoActTerminal": "Settle this in a terminal: git add keeps the file, git rm deletes it.",
     "lockLeft": "Git has been locked here since {time}. If no Git command or hook is still running in this folder, delete {file}.",
-    "again": "Read again"
+    "again": "Read again",
+    "partlyStagedShort": "partly staged",
+    "stagedShort": "staged",
+    "secretShort": "may hold secrets",
+    "tooLargeShort": "over {size}"
   },
   "history": {
     "title": "Commit history",
-    "search": "Find by message, author or hash",
+    "search": "Message, author or hash",
     "noMatch": "No commit matches “{query}”. File names are not searched.",
     "found": "{count, plural, one {# commit} other {# commits}}",
     "foundMore": "{count, number} commits or more",
-    "noCommits": "No commits in this repository yet. {count, plural, one {# change} other {# changes}} to commit."
+    "noCommits": "No commits in this repository yet. {count, plural, one {# change} other {# changes}} to commit.",
+    "backToFiles": "Back to uncommitted changes"
   },
   "stale": {
     "commits": "Could not read this folder's commits again",

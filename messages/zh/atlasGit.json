@@ -292,9 +292,9 @@
     "binary": "二进制文件，{size}",
     "image": "图片，{size}",
     "lfs": "Git LFS 文件，{size}",
-    "submodule": "子模块：{from} → {to}",
+    "submodule": "子模块：<code>{from} → {to}</code>",
     "permissions": "仅权限有更改",
-    "link": "链接到：{target}",
+    "link": "链接到：<code>{target}</code>",
     "tooMany": "共 {total, number} 个文件有更改，仅显示前 {shown, number} 个。提交这些后会显示其余文件。",
     "tick": "包含在提交中：{name}",
     "tickAll": "全选",
@@ -311,7 +311,11 @@
     "conflictNoAct": "在编辑器中解决冲突并删除标记后，即可将此文件加入提交。",
     "conflictNoActTerminal": "请在终端中解决：git add 保留文件，git rm 删除文件。",
     "lockLeft": "Git 自 {time} 起在此处被锁定。如果此文件夹中没有仍在运行的 Git 命令或钩子，请删除此文件：{file}",
-    "again": "重新读取"
+    "again": "重新读取",
+    "partlyStagedShort": "部分已暂存",
+    "stagedShort": "已暂存",
+    "secretShort": "可能含机密",
+    "tooLargeShort": "超过 {size}"
   },
   "history": {
     "title": "提交历史",
@@ -319,7 +323,8 @@
     "noMatch": "没有与“{query}”匹配的提交。不搜索文件名。",
     "found": "{count, number} 个",
     "foundMore": "{count, number} 个以上",
-    "noCommits": "此仓库还没有提交。有 {count, number} 处更改待提交。"
+    "noCommits": "此仓库还没有提交。有 {count, number} 处更改待提交。",
+    "backToFiles": "返回未提交的更改"
   },
   "stale": {
     "commits": "无法重新读取此文件夹的提交",

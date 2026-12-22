@@ -304,6 +304,8 @@ const field = cva(`${fieldBase} ${DISABLED}`, {
     /** Not a separate shape: only the dimension grammar differs. */
     multiline: { false: '', true: 'resize-none' },
     size: { xs: '', sm: '', md: '', lg: '' },
+    /** The one field a page cannot go on without: its edge is seen before it holds anything. */
+    leads: { true: 'border-[color:var(--color-border-strong)]' },
   },
   compoundVariants: [
     /* `xs` is not a height step: it only drops the radius one level, as `chip`'s `xs` does. */

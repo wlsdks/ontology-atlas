@@ -24,18 +24,20 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  const { commits, query } = past;
+  const { commits, query, more } = past;
   const { items, itemOfRow } = useMemo(() => {
     const thisYear = new Date().getFullYear();
     const dayOf = (isoTime: string) => {
       const day = new Date(isoTime);
       return format.dateTime(day, { month: "long", day: "numeric", ...(day.getFullYear() === thisYear ? {} : { year: "numeric" }) });
     };
-    const lines = commitItems(commits, query === null ? dayOf : null);
+    // A search's count takes the first day's place, so nothing under the field moves while somebody types.
+    const count = more ? t("history.foundMore", { count: commits.length }) : t("history.found", { count: commits.length });
+    const lines = commitItems(commits, query === null ? dayOf : () => count);
     const places: number[] = [];
     for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
     return { items: lines, itemOfRow: places };
-  }, [commits, query, format]);
+  }, [commits, query, more, format, t]);
   const whenOf = (isoTime: string) => {
     const at = new Date(isoTime);
     if (query === null) return format.dateTime(at, { hour: "numeric", minute: "2-digit" });
@@ -43,9 +45,9 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
   };
 
   const [focused, setFocused] = useState<number | null>(null);
-  const { listRef, height, drawn, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null));
+  const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null));
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
-  const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: commits.length, listRef, scrollToRow: showRow });
+  const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: commits.length, listRef, scrollToRow: showRow, rendered });
   const onFocus = useCallback(
     (index: number) => {
       setFocused(index);
@@ -71,7 +73,7 @@ export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd
       style={{ height }}
     >
       {drawn.map(({ item, key, top }) => {
-        if (item.kind === "heading") return <ListHeading key={key} top={top} height={item.height} text={item.text} />;
+        if (item.kind === "heading") return <ListHeading key={key} top={top} height={item.height} text={item.text} live={query !== null} />;
         if (item.kind === "gap") return null;
         const commit = commits[item.index]!;
         return (

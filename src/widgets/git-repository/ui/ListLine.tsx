@@ -18,10 +18,16 @@ export function ListLine({ top, height, className, children, ...rest }: {
 }
 
 /** A folder or a day over the rows it holds: 24 high, at the foot of its line's 34. */
-export function ListHeading({ top, height, text, className }: { top: number; height: number; text: string; className?: string }) {
+export function ListHeading({ top, height, text, live = false, className }: {
+  top: number;
+  height: number;
+  text: string;
+  live?: boolean;
+  className?: string;
+}) {
   return (
     <ListLine top={top} height={height} className="items-end">
-      <span title={text} className={cn("min-w-0 truncate pb-1 text-label leading-label text-[color:var(--color-text-tertiary)]", className)}>
+      <span role={live ? "status" : undefined} title={text} className={cn("min-w-0 truncate pb-1 text-label leading-label text-[color:var(--color-text-tertiary)]", className)}>
         {text}
       </span>
     </ListLine>

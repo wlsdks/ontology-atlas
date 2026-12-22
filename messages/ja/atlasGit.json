@@ -292,15 +292,15 @@
     "binary": "バイナリファイル、{size}",
     "image": "画像、{size}",
     "lfs": "Git LFSのファイル、{size}",
-    "submodule": "サブモジュール：{from} → {to}",
+    "submodule": "サブモジュール：<code>{from} → {to}</code>",
     "permissions": "権限のみ変更",
-    "link": "リンク先：{target}",
+    "link": "リンク先：<code>{target}</code>",
     "tooMany": "変更されたファイル{total, number}件のうち、最初の{shown, number}件を表示しています。これらをコミットすると残りが表示されます。",
     "tick": "コミットに含める：{name}",
     "tickAll": "すべて選択",
     "partlyStagedTicked": "ファイル全体をコミットします",
     "showAll": "すべて表示",
-    "showLeftOut": "コミットに含まれないファイル{count, number}件を表示",
+    "showLeftOut": "含まれない{count, plural, other {#件}}を表示",
     "secretLeftOut": "対象外 · 機密の可能性",
     "ownRepository": "独立したリポジトリ",
     "removedKeptShort": "Gitからのみ除外",
@@ -311,15 +311,20 @@
     "conflictNoAct": "エディターでコンフリクトを直して記号を消すと、コミットに含められます。",
     "conflictNoActTerminal": "ターミナルで解決してください。ファイルを残すにはgit add、削除するにはgit rmを実行します。",
     "lockLeft": "{time}からGitがロックされています。このフォルダで実行中のGitコマンドやフックがなければ、このファイルを削除してください：{file}",
-    "again": "読み直す"
+    "again": "読み直す",
+    "partlyStagedShort": "一部ステージ済み",
+    "stagedShort": "ステージ済み",
+    "secretShort": "機密の可能性",
+    "tooLargeShort": "{size}超"
   },
   "history": {
     "title": "コミット履歴",
-    "search": "メッセージ・作成者・ハッシュで検索",
+    "search": "メッセージ・作成者・ハッシュ",
     "noMatch": "「{query}」に一致するコミットはありません。ファイル名は検索しません。",
     "found": "{count, number}件",
     "foundMore": "{count, number}件以上",
-    "noCommits": "このリポジトリのコミットはまだありません。コミットする変更が{count, number}件あります。"
+    "noCommits": "このリポジトリのコミットはまだありません。コミットする変更が{count, number}件あります。",
+    "backToFiles": "未コミットの変更に戻る"
   },
   "stale": {
     "commits": "このフォルダのコミットを読み直せませんでした",

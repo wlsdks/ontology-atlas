@@ -2,21 +2,23 @@ import { memo } from "react";
 
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { cn } from "@/shared/lib/cn";
+import { splitHighlightSegments } from "@/shared/lib/search-match/highlight-match";
 import { RowButton } from "@/shared/ui";
 
 import { ListLine } from "../ListLine";
 
-/** `text` with every place `found` stands in it on a ground of its own; letter case does not count. */
+/** `text` with the words a search found on a ground of their own. */
 function Found({ text, found }: { text: string; found: string | null }) {
-  const at = found ? text.toLowerCase().indexOf(found.toLowerCase()) : -1;
-  if (!found || at === -1) return text;
-  const end = at + found.length;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="rounded-micro bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]">{text.slice(at, end)}</mark>
-      <Found text={text.slice(end)} found={found} />
-    </>
+  const segments = found ? splitHighlightSegments(text, found) : null;
+  if (!segments) return text;
+  return segments.map((segment, index) =>
+    segment.match ? (
+      <mark key={index} className="rounded-micro bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]">
+        {segment.text}
+      </mark>
+    ) : (
+      segment.text
+    ),
   );
 }
 

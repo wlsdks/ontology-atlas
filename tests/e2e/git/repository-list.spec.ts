@@ -128,12 +128,20 @@ test("past commits come a page at a time, name only other people, and answer a s
     .toContain("change 1");
   expect(await row.count()).toBeLessThanOrEqual(200);
 
-  await page.getByTestId("git-commit-search").fill("Someone");
+  // The field and the first row stay where they are while somebody types.
+  await column.evaluate((el) => el.scrollTo(0, 0));
+  const search = page.getByTestId("git-commit-search");
+  const field = (await search.boundingBox())!;
+  const firstRow = (await row.first().boundingBox())!;
+  await search.fill("Someone");
   await expect(page.locator("mark").first()).toHaveText("Someone");
-  await expect(page.getByRole("status").filter({ hasText: "9" })).toBeVisible();
-  await page.getByTestId("git-commit-search").fill("no such words");
+  await expect(page.getByRole("status").filter({ hasText: "9 commits" })).toBeVisible();
+  expect((await search.boundingBox())!).toEqual(field);
+  expect((await row.first().boundingBox())!.y).toBe(firstRow.y);
+  await search.fill("no such words");
   await expect(row).toHaveCount(0);
   await expect(page.getByText("no such words")).toBeVisible();
+  expect((await search.boundingBox())!).toEqual(field);
 });
 
 test("with files listed, a search brings the past commits into view", async ({ page }) => {
@@ -141,4 +149,16 @@ test("with files listed, a search brings the past commits into view", async ({ p
   await page.getByTestId("git-commit-search").fill("change 12");
   await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
   await expect(page.getByTestId("git-commit-search")).toBeFocused();
+});
+
+test("the past commits come up on a press and the files come back on the next", async ({ page }) => {
+  await openRepository(page, { changes: [changesWith(manyRows(400))], commits: commits(300), ownName: "Me" });
+  const press = page.getByTestId("git-commits-up");
+  await press.click();
+  await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
+  await expect(press).toHaveAccessibleName("Back to uncommitted changes");
+  await press.click();
+  await expect(fileRow(page, "src/part-0000/file-00000.ts")).toBeInViewport();
+  await expect(press).toBeFocused();
+  await expect(press).toHaveAccessibleName("Commit history");
 });

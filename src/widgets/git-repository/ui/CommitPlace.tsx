@@ -10,6 +10,7 @@ export function CommitPlace({ title, onTitle, ticked }: { title: string; onTitle
     <div data-testid="git-commit-place" className="flex shrink-0 flex-col gap-3 pb-3">
       <Input
         size="lg"
+        leads
         aria-label={t("messageLabel")}
         placeholder={t("messageLabel")}
         value={title}

@@ -25,18 +25,18 @@ export function fileItems(groups: readonly RowGroup[], keyOf: (index: number) =>
   return items;
 }
 
-/** The commit rows under one heading a day; `dayOf` answers the heading's words, or `null` for no headings. */
+/** The commit rows, a heading over the first and wherever `headingOf` answers other words than before. */
 export function commitItems(
   commits: readonly { hash: string; isoTime: string }[],
-  dayOf: ((isoTime: string) => string) | null,
+  headingOf: (isoTime: string) => string,
 ): ListItem[] {
   const items: ListItem[] = [];
-  let shownDay: string | null = null;
+  let shown: string | null = null;
   for (const [index, commit] of commits.entries()) {
-    const day = dayOf ? dayOf(commit.isoTime) : null;
-    if (day !== null && day !== shownDay) {
-      items.push({ kind: "heading", key: `day ${commit.hash}`, height: HEADING_HEIGHT, text: day });
-      shownDay = day;
+    const heading = headingOf(commit.isoTime);
+    if (heading !== shown) {
+      items.push({ kind: "heading", key: `above ${commit.hash}`, height: HEADING_HEIGHT, text: heading });
+      shown = heading;
     }
     items.push({ kind: "row", key: commit.hash, height: ROW_HEIGHT, index });
   }

@@ -1,9 +1,11 @@
+import { TriangleAlert } from "lucide-react";
 import { memo } from "react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import { Checkbox, RowButton } from "@/shared/ui";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { ListLine } from "../ListLine";
 import { FileName } from "./FileName";
@@ -53,7 +55,13 @@ export const FileRow = memo(function FileRow({
       )}
     >
       {row.noTick ? (
-        <span aria-hidden className="w-10 shrink-0 @max-[1036px]/git:w-9.5" />
+        <span aria-hidden className="flex w-10 shrink-0 pl-3 @max-[1036px]/git:w-9.5">
+          {row.change === "conflict" ? (
+            <span className="flex w-4 justify-center text-[color:var(--color-status-warning)]">
+              <TriangleAlert size={ICON_SIZE.sm} />
+            </span>
+          ) : null}
+        </span>
       ) : (
         <Checkbox
           tone="quiet"
@@ -79,11 +87,13 @@ export const FileRow = memo(function FileRow({
         }}
         className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
       >
-        <FileName path={row.path} folder={folder} isNameUnique={isNameUnique} goesIn={ticked} room={room} reason={words.reason} warns={stale} />
-        <span className="flex shrink-0 items-baseline gap-4">
+        <FileName path={row.path} folder={folder} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
+        <span className="flex max-w-1/2 shrink-0 items-baseline gap-4">
           {words.happened ? <span className="text-label text-[color:var(--color-text-tertiary)]">{words.happened}</span> : null}
           {words.instead !== null ? (
-            <span className="font-mono text-label text-[color:var(--color-text-tertiary)]">{words.instead}</span>
+            <span title={words.instead.whole} className="flex min-w-0 items-baseline text-label whitespace-pre text-[color:var(--color-text-tertiary)] tabular-nums">
+              {words.instead.words}
+            </span>
           ) : row.noTick ? null : (
             <LineCounts added={row.added} removed={row.removed} quiet={!ticked} className="text-label" />
           )}
