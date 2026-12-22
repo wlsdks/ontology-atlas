@@ -25,6 +25,7 @@ pub(crate) mod status;
 pub(crate) mod summary_freshness;
 #[cfg(test)]
 mod test_support;
+mod unseen_edits;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
 #[cfg(test)]

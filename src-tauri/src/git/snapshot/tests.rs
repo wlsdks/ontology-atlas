@@ -5,6 +5,7 @@ use crate::git::test_support::Scratch;
 use std::fs;
 
 mod kept_on_disk;
+mod unseen_edits;
 
 #[test]
 fn push_only_does_not_record_an_unseen_change() {

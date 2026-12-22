@@ -20,6 +20,7 @@ use super::runner::{
     GitRun, file_names, named_in_refusal, refuse_filtered, run_git, run_git_with_deadline,
     run_network_git, validate_vault_dir,
 };
+use super::unseen_edits::unseen_edits;
 use crate::coded_error::coded;
 
 /// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
@@ -260,12 +261,24 @@ fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), Strin
     Err(coded("commit-removed-kept", named_in_refusal(&kept)))
 }
 
+/// Refuses when a file below `pathspec` has an edit Git was told not to show. The commit reads every
+/// file again, so it would record text the person was not shown.
+fn refuse_unseen_edits(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+    let edited = unseen_edits(repo_root, pathspec)?;
+    if edited.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<_> = edited.iter().map(|name| readable(name)).collect();
+    Err(coded("commit-unseen-edits", named_in_refusal(&names)))
+}
+
 /// Adds and commits only the vault scope. No changes is `reason:"no-changes"` and
 /// a requested push still goes. `set_upstream` is the explicit "send this branch"
 /// press and is never implied by `push`. Refused whole when one of the changed documents passes
 /// through a filter only the repository's own config names: Atlas does not start it, and what it
 /// encrypts would be stored, and then sent, as plain text. Refused whole as well over a file taken
-/// out of Git and kept on this computer ([`refuse_removed_but_kept`]).
+/// out of Git and kept on this computer ([`refuse_removed_but_kept`]) and over an edit Git was told
+/// not to show ([`refuse_unseen_edits`]).
 #[tauri::command(async)]
 pub fn git_snapshot(
     vault_path: String,
@@ -305,6 +318,7 @@ pub fn git_snapshot(
             });
         }
 
+        refuse_unseen_edits(&repo_root, &pathspec)?;
         let changes = build_change_summary(&rows, &repo_root, &vault_dir);
         let auto_summary = format_snapshot_summary(&changes);
         let custom = message.as_deref().map(str::trim).filter(|m| !m.is_empty());
