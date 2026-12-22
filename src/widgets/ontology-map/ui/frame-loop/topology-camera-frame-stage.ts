@@ -154,10 +154,6 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     zoomRatio: 1,
   };
   const focusRampDt = createFocusRampClock();
-  let drawnWidth = 0;
-  let drawnHeight = 0;
-  /** The canvas changed size, and no frame has held the 3D camera to it yet. */
-  let resizePending = false;
 
   return function runCameraFrameStage(
     now: number,
@@ -256,9 +252,6 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     const dome = domeRuntimeRef.current;
     const drawnDome = dome !== null && dome.rampClock > 0 ? dome : null;
     const focusPlace = focusedNodeId === null ? null : domeNodePlace(drawnDome, world.nodeById.get(focusedNodeId));
-    resizePending ||= width !== drawnWidth || height !== drawnHeight;
-    drawnWidth = width;
-    drawnHeight = height;
     const domeFocusBounds = focusPlace === null ? null : domeFocusPanBounds(focusPlace, width, height, {
       left: panelInsetsRef.current?.left ?? 0,
       right: panelInsetsRef.current?.right ?? 0,
@@ -267,6 +260,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     }, cameraRef.current.scale.value, tokens.cameraFocusPanMargin);
     const isDragging = pointerMachineRef.current.phase === "dragging";
     const holdsDome = drawnDome !== null && !isDragging && !freezeCamera;
+    const resized = holdsDome && (drawnDome.restingCanvas?.width !== width || drawnDome.restingCanvas.height !== height);
     const { camera, farT, zoomRatio, panBounds, target } = stepTopologyPhysics({
       world,
       camera: cameraRef.current,
@@ -293,7 +287,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
       focusBoundsOverride: domeFocusBounds,
       scaleMinOverride: drawnDome?.fitScale ?? null,
       restingTarget: drawnDome?.restingTarget,
-      resizedCanvas: resizePending && holdsDome ? { width, height, places: world.nodes.flatMap((node) => domeNodePlace(drawnDome, node) ?? []) } : null,
+      resizedCanvas: resized ? { width, height, places: world.nodes.flatMap((node) => domeNodePlace(drawnDome, node) ?? []) } : null,
       focusLeashPx: focusLeashPxRef.current,
       reducedMotion: reducedMotionRef.current,
       userDrivenCamera: userDrivenCameraRef.current,
@@ -317,7 +311,7 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     if (holdsDome) {
       cameraTargetRef.current = target;
       drawnDome.restingTarget = target;
-      resizePending = false;
+      if (resized) drawnDome.restingCanvas = { width, height };
     }
     cameraRef.current = camera;
 

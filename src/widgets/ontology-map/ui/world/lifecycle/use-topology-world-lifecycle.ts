@@ -10,7 +10,7 @@ import {
   useState,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import {
   type SpringOffset,
@@ -122,15 +122,6 @@ interface Dependencies {
   cameraGestureRevisionRef: RefObject<number>;
   focusLeashPxRef: RefObject<{ x: number; y: number } | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
-}
-
-/** A camera standing still on `target`. */
-function axesAt(target: CameraTarget): CameraAxes {
-  return {
-    x: { value: target.tx, velocity: 0 },
-    y: { value: target.ty, velocity: 0 },
-    scale: { value: target.tscale, velocity: 0 },
-  };
 }
 
 /** The settle after the tier assembly before the drag simulation is built. */
@@ -340,7 +331,7 @@ export function useTopologyWorldLifecycle({
       hasInitializedRef.current = true;
       return;
     }
-    // A reopened map opens on the camera the person left, and so does one they come back to.
+    // A map the person comes back to opens on the camera they left, and one reopened on its stored camera.
     const left = heldCamera.left();
     const back = left !== null && leftViewStands(left, { width, height, concepts: world.nodes.length }) ? left : null;
     if (back === null) heldCamera.forgetLeft();
@@ -356,7 +347,7 @@ export function useTopologyWorldLifecycle({
       measuredTokens,
       world.nodes.length,
       dialFit);
-    const target = heldThatShows(world, width, height) ?? back?.camera ?? overview;
+    const target = back?.camera ?? heldThatShows(world, width, height) ?? overview;
     cameraRef.current = axesAt(target);
     cameraTargetRef.current = target;
     userDrivenCameraRef.current = back?.userDriven ?? false;

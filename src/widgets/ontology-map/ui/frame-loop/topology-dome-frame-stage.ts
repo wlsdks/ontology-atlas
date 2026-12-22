@@ -1,5 +1,5 @@
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { followOrbitTarget, startOrbitCadence, type OrbitCadence } from "../../model/camera/orbit-cadence";
 import {
@@ -46,6 +46,7 @@ import {
   settleDomeRuntimeOffscreen,
   type DomeRuntime,
 } from "../../model/dome-view/runtime";
+import { standLeftDome } from "../../model/dome-view/left-dome";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -201,6 +202,22 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
     return pending;
   };
 
+  /** The cloud and camera as the person left them; null on a first arrival, and where that camera would see none of the cloud. */
+  const comeBack = (coords: DomeModel["coords"], width: number, height: number): DomeRuntime | null => {
+    const left = heldCamera.left();
+    if (left === null || left.dome === null) return null;
+    const dome = standLeftDome(left.dome, coords, left.camera, left.fitted);
+    const cloud = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
+    if (cloud !== null && !seesBounds(left.camera, cloud, width, height)) {
+      heldCamera.forgetLeft();
+      return null;
+    }
+    cameraTargetRef.current = left.camera;
+    cameraRef.current = axesAt(left.camera);
+    userDrivenCameraRef.current = left.userDriven;
+    return dome;
+  };
+
   return function runDomeFrameStage(
     now: number,
     dt: number,
@@ -240,9 +257,10 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           }
           if (pending.answer === "asked") {
             lastActiveMsRef.current = now;
-            // The first cloud is awaited over the flat map; a later one behind the picture it replaces,
-            // held because the new world's concepts have no place in the cloud that is drawn.
-            if (dome === null) return true;
+            // The first cloud is awaited over the flat map, or over bare ground by a person coming back to
+            // it; a later one behind the picture it replaces, held because the new world's concepts have no
+            // place in the cloud that is drawn.
+            if (dome === null) return !heldCamera.left()?.dome;
             dome.settling = true;
             return false;
           }
@@ -256,15 +274,17 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             const { coords, graph } = pending.answer;
             domeWorldSourceRef.current = world;
             holdNeuralGraph(world.edges, graph);
-            if (dome === null) {
+            const stood = dome === null ? comeBack(coords, width, height) : null;
+            if (stood !== null) {
+              dome = stood;
+              domeRuntimeRef.current = dome;
+            } else if (dome === null) {
               dome = createDomeRuntime({ ...flatAnchorOf(world.nodes), coords });
               domeRuntimeRef.current = dome;
               // A reopened map stands at the turn and tilt the person left, with no entry sweep to
               // swing it there: the first frame is the stored picture.
-              const left = heldCamera.left()?.dome ?? null;
-              const held = heldCamera.neural() ?? left;
+              const held = heldCamera.neural();
               if (held !== null) {
-                dome.nudgeReturn = left?.nudgeReturn ?? null;
                 dome.yaw = dome.yawTarget = held.yaw;
                 dome.pitch = dome.pitchTarget = clampDomePitch(held.pitch);
                 dome.entryArmed = false;
@@ -308,7 +328,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           const fit = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
           if (fit !== null) {
             // A reopened camera stands in for the fit, unless it would see none of the cloud.
-            let held = heldCamera.target() ?? heldCamera.left()?.camera ?? null;
+            let held = heldCamera.target();
             const cloud = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
             if (held !== null && cloud !== null && !seesBounds(held, cloud, width, height)) {
               heldCamera.letGo();
@@ -320,16 +340,12 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             // Otherwise target ≠ value persists and the wheel anchor computes
             // against a zoom that does not exist (see the `fitScale` JSDoc).
             restDomeAtFit(dome, fit, dome.yaw, dome.pitch);
-            userDrivenCameraRef.current = heldCamera.left()?.userDriven ?? false;
+            userDrivenCameraRef.current = false;
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
             if (held !== null) {
               // Already where the flat frames before the cloud stood; nothing to travel.
-              cameraRef.current = {
-                x: { value: held.tx, velocity: 0 },
-                y: { value: held.ty, velocity: 0 },
-                scale: { value: held.tscale, velocity: 0 },
-              };
+              cameraRef.current = axesAt(held);
             } else {
               /*
                * The fit rides the choreography clock: entry takes the assembly length, a refit the morph
