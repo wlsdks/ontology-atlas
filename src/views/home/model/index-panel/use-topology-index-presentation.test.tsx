@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
@@ -43,19 +43,5 @@ describe("a panel that takes the right rail", () => {
       return state;
     };
     expect([listAt(1440), listAt(1280), listAt(1040)]).toEqual(["expanded", "expanded", "collapsed"]);
-  });
-});
-
-describe("the first-steps card", () => {
-  it("skipped in one folder shows in the next, and stays skipped on the way back", () => {
-    width = 1440;
-    const { result, rerender } = renderHook(({ folder }) => useTopologyIndexPresentation(optionsOf({ folder })), { initialProps: { folder: "/work/a" } });
-    expect(result.current.startStepsVisible).toBe(true);
-    act(() => result.current.dismissStartSteps());
-    expect(result.current.startStepsVisible).toBe(false);
-    rerender({ folder: "/work/b" });
-    expect(result.current.startStepsVisible).toBe(true);
-    rerender({ folder: "/work/a" });
-    expect(result.current.startStepsVisible).toBe(false);
   });
 });

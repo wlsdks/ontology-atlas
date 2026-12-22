@@ -23,6 +23,7 @@ export type FirstWordsIntent =
   | { kind: 'code-changed' | 'code-gone'; ref: string; title: string; path: string }
   | { kind: 'map-review' }
   | { kind: 'documents-only'; count: number }
+  | { kind: 'code-only' }
   | { kind: 'empty-vault' };
 
 /** Intent names that can travel through a URL (the map's `?ask=`) — only those naming a single node. */
@@ -43,6 +44,7 @@ export interface FirstWordsLabels {
   codeGone: (title: string, path: string) => string;
   mapReview: string;
   documentsOnly: (count: number) => string;
+  codeOnly: string;
   emptyVault: string;
 }
 
@@ -63,6 +65,8 @@ export function sentenceForIntent(
       return labels.codeGone(intent.title, intent.path);
     case 'documents-only':
       return labels.documentsOnly(intent.count);
+    case 'code-only':
+      return labels.codeOnly;
     case 'empty-vault':
       return labels.emptyVault;
     case 'map-review':
@@ -121,6 +125,8 @@ export interface BuildFirstWordsInput {
   focusedRef: string | null;
   /** The documents of a folder of plain notes (`plainDocumentCount`); 0 for any other folder. */
   documentCount: number;
+  /** The folder is a project's code, or the map of one (`mapsCode`). */
+  hasCode: boolean;
 }
 
 const FIRST_WORDS_MAX_CHIPS = 3;
@@ -131,6 +137,9 @@ export function buildFirstWords(
   labels: FirstWordsLabels,
 ): FirstWordsChip[] {
   const concepts = collectConcepts(input.nodes, input.conceptGaps);
+
+  // Beside code, a README or two is not what the map is made from.
+  if (concepts.length === 0 && input.hasCode) return [chipFor('standing', { kind: 'code-only' }, labels)];
 
   // Notes without a concept are something to read, so the line never calls that folder empty.
   if (concepts.length === 0 && input.documentCount > 0) {

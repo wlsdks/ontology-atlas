@@ -1,4 +1,3 @@
-import { useStarterRecovery } from "../authoring/starter-recovery-store";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyExplorationLenses } from "./use-topology-exploration-lenses";
@@ -9,7 +8,6 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { useProjects } from "@/features/project-data-source";
 import { completeMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
-import { useToast } from "@/shared/ui";
 import type { DialLabels } from "@/widgets/ontology-map";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -38,7 +36,6 @@ interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   setExpandAllActive: React.Dispatch<React.SetStateAction<boolean>>;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
-  toast: ReturnType<typeof useToast>;
   mapEntryTicket: number | null;
   localGraphRoot: string | null;
   conceptIndex: ConceptIndexView | null;
@@ -58,18 +55,18 @@ interface Options {
     | "resolvedRealmSlug"
     | "localGraphProjects"
   >;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "selectedOntologyNode" | "ontologyInsight" | "vault">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "selectedOntologyNode" | "ontologyInsight">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "drawerProject" | "routedConstellation" | "spotlightLitIds">;
 }
 export function useTopologySceneControls({
   pathSourceSlug, pathTargetSlug, analysisMode, expandAllActive, setRouteState, setExpandAllActive,
-  setFitViewToken, toast, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
+  setFitViewToken, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
   projectsQuery, activeCategory, topologyVisibleCount, setTopologyGraphStats, topologyExplorationLenses,
   topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
   topologyAuthoring, topologyCanvasFocus
 }: Options) {
   const { drawerProject, routedConstellation, spotlightLitIds } = topologyExplorationLenses;
-  const { selectedOntologyNode, ontologyInsight, vault } = topologyVaultReadModel;
+  const { selectedOntologyNode, ontologyInsight } = topologyVaultReadModel;
   const { projectBySlug, ontologyMapGraph, resolvedRealmSlug, localGraphProjects } = topologyGraphProjection;
   const { expandedParentSet } = topologyRouteControls;
   const { activeLocale, t, relationVocabulary } = topologyPreferences;
@@ -137,28 +134,6 @@ export function useTopologySceneControls({
       meaningEditParam: null,
     }));
   }, [expandAllActive, setExpandAllActive, setFitViewToken, setFullDetailSlug, setMeaningEditorState, setRouteState, setSelectedEdge, setSelectedRelationActive]);
-  // An explicit click, never automatic, keeps the promise not to write into a folder unasked.
-  const { store: starterRecovery, phase: starterPhase } = useStarterRecovery(vault.handle);
-  const starterRecoveryActive = starterPhase !== "idle";
-  const starterScaffolding = starterPhase === "creating";
-  const starterScaffoldFailed = starterPhase === "failed";
-  const dismissStarterRecovery = starterRecovery.clear;
-  const handleScaffoldStarter = useCallback(async () => {
-    if (!vault.handle || !starterRecovery.begin()) return false;
-    try {
-      const result = await vault.scaffoldOntology(activeLocale);
-      toast.show(t("startChecklist.scaffoldToast", {
-        concepts: result.markdownCreated,
-        configs: result.agentConfigCreated,
-      }), "success");
-      starterRecovery.clear();
-      return true;
-    } catch {
-      starterRecovery.fail();
-      return false;
-    }
-  }, [vault, toast, t, activeLocale, starterRecovery]);
-
   const { realmLedgerModel, realmActive, realmCaption } = useTopologyIndexReadModel({
     insight: ontologyInsight, index: conceptIndex, resolvedRealmSlug, relationVocabulary, t,
   });
@@ -277,7 +252,7 @@ export function useTopologySceneControls({
     drawerOpen, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket,
     handleClearPath, realmActive, realmLedgerModel,
     topologyOverlayState,
-    handleScaffoldStarter, starterScaffolding, starterRecoveryActive, starterScaffoldFailed, dismissStarterRecovery,
+    
     emptyTopologyNodeCount, clearTopologyFilters,
     topologyRenderState, mapMountTaskReady, handleExpandRequest, handleMapFrameDrawn,
     handleTopologyGraphStatsChange, mapLensIds, mapLensKind, pathLensEdgeIds, pathExpandedParents,

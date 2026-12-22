@@ -114,7 +114,7 @@ copy is written before its original is removed, and a failure stops the run with
 place. The vault README, `wiki/`, `sources/`, `planning/`, dot-folders, agent files and every
 file without a `kind:` are never touched. The success toast's Undo moves that reset's files
 back, skipping any path that holds a file again; the copies stay in the sidecar folder, so
-they can also be put back by hand. The empty map then shows the existing first-run starter.
+they can also be put back by hand. The empty map then shows its start screen.
 
 The starter card keeps its folder-opening action, and nothing on it unfolds in
 place; it offers no bundled sample. Under the folder action one row of quiet text buttons
@@ -151,21 +151,32 @@ Entering Map from another screen reveals the existing start actions for an empty
 folder or concepts without relationships. These states do not mount a canvas, so
 the committed start screen completes navigation instead of waiting for a draw.
 
-Starter creation keeps a persistent failure explanation and retry action, including
-when only some files were saved. Retrying preserves existing files and creates
-missing starter files. The person can also leave the recovery step and keep what
-was saved. The Concepts panel steps aside while creation or recovery owns the
-start card, and returns to its previous state afterwards. Successful creation produces its own notification without duplicate
-external-change notices.
+The Map before its first concept is one screen (`src/widgets/map-start`), not a list of steps. It draws
+the folder's own work in the Map's hand on the Map's ground: the project's name in the middle, a
+plain dot for each folder of source (or of documents), and what holds it. Rust lists at most twelve
+folders by name (`read_project_outline`, `crates/folder-answers/src/project_outline.rs`): one that
+holds more than half of the files is opened, and while fewer than six stand the fullest that divides
+is opened too. No file is opened and nothing is kept. A dot is a folder and is never called a concept.
 
-The start card's steps follow what the person has. With an agent in the app the first step asks it
-for the map, one press away. Without one, a folder of notes is named first with a way to read them,
-then connecting an agent comes before the analysis it would run. Creating a starter or the first
-project by hand is last, and every step before it also holds **Start by hand**, which opens the create
-card on Project and leaves the step as it was. The step reached is kept per folder on this computer, so
-another screen or a quit does not ask it again, and a card passed in one folder stays closed in that
-folder alone. The agent connection step opens the MCP tab of the Agents destination,
-where each agent's own connection is given, instead of maintaining a separate runtime support list.
+Under it stand one sentence and one press, by where the first map stands:
+
+- an agent is ready: **Build the map** sends the first-map request at once, and the line below says
+  what leaves the computer and where the map is saved;
+- none is ready: **Set up Claude** opens the conversation's setup, and the request can be copied for an
+  agent in a terminal;
+- it is building: the folder of the file being read is the bright one with the file's name, folders
+  already read stay brighter, and **Stop** ends it. A visit to another screen changes none of this;
+- it waits for an answer, was stopped, or ended without a map: the screen says which, with the way on.
+
+Only the turn that makes the first map reads as building; a question asked on an empty folder does
+not. **Build it yourself** opens the create card on Project in every state with nothing running. Code
+is never counted as documents, and Atlas's own README is not one either; documents that may be a
+customer organization's carry the offer to use the folder as one. An empty folder starts with a
+project, or with choosing a code folder. While nothing runs, one light travels from a folder to the
+project now and then, and sleeps after half a minute without a hand on the screen; reduced motion
+draws neither it nor the arrival.
+
+A folder that cannot be written is not named here; the refusal shows when the first file is written.
 
 An empty Map keeps the Concepts panel out of the way until concepts exist. The
 touch gesture hint appears only once the map canvas can actually be manipulated.

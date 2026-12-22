@@ -15,7 +15,7 @@ const CONTROLS = {
   bare: buttonVariants({ variant: 'ghost' }),
   danger: buttonVariants({ variant: 'danger' }),
   accent: controlClass({ shape: 'chip', size: 'lg', tone: 'onAccent' }),
-  // The first card's filled press (`VaultStartSteps.tsx`): its fill and border come from `className`.
+  // A chip whose fill and border come from `className`.
   given: controlClass({
     shape: 'chip',
     size: 'lg',

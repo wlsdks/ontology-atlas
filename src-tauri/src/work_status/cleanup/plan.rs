@@ -50,14 +50,31 @@ pub(crate) struct FetchOutcome {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum KeptReason {
     NotInBase,
-    InOther { branch: String },
+    InOther {
+        branch: String,
+    },
     Uncommitted,
     Agent,
     Terminal,
     Program,
     LiveLock,
-    Files { paths: Vec<String>, more: usize },
-    Secret { paths: Vec<String>, more: usize },
+    Files {
+        paths: Vec<String>,
+        more: usize,
+    },
+    Secret {
+        paths: Vec<String>,
+        more: usize,
+    },
+    /// Only the repository's own config names the filter that writes these, so Put back could not
+    /// make the worktree again.
+    Filtered {
+        paths: Vec<String>,
+        more: usize,
+    },
+    /// Some settings of the repository's own hold only under a condition, so putting the
+    /// worktree back is no run whose programs were all looked at.
+    Settings,
     OriginAhead,
     Outside,
     Changed,
@@ -72,6 +89,7 @@ pub(super) enum Guard {
     Outside,
     Lock,
     Holders,
+    Filtered,
     Uncommitted,
     Secret,
     Files,
@@ -439,6 +457,12 @@ impl Census {
             {
                 return Verdict::Keep(reason);
             }
+            // Before the changes, which Git cannot tell from an unedited file of these.
+            if self.on(Guard::Filtered)
+                && let Some(reason) = self.filtered(&item.sha)
+            {
+                return Verdict::Keep(reason);
+            }
             if let Some(reason) = self.files(&path) {
                 return Verdict::Keep(reason);
             }
@@ -524,6 +548,23 @@ impl Census {
         .into_iter()
         .find(|(kind, _)| inside.contains(kind))
         .map(|(_, reason)| reason)
+    }
+
+    /// Files of the commit that `git worktree add` could not write here.
+    fn filtered(&self, sha: &str) -> Option<KeptReason> {
+        let checked_out = hardened_git::Filtered::CheckedOut(sha);
+        match crate::git::filtered_files(&self.main, &[], checked_out) {
+            Ok(paths) if paths.is_empty() => None,
+            Ok(paths) => Some(listed(
+                KeptReason::Filtered {
+                    paths: vec![],
+                    more: 0,
+                },
+                paths,
+            )),
+            Err(error) if error == crate::git::CONDITIONAL_SETTINGS => Some(KeptReason::Settings),
+            Err(_) => Some(KeptReason::GitStopped),
+        }
     }
 
     /// Uncommitted or untracked changes; then ignored entries that name a secret or hold a `.git`;
@@ -644,6 +685,7 @@ fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
     paths.truncate(PATHS_SHOWN);
     match kind {
         KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
+        KeptReason::Filtered { .. } => KeptReason::Filtered { paths, more },
         _ => KeptReason::Files { paths, more },
     }
 }

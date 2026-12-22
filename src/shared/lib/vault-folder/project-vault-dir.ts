@@ -19,3 +19,13 @@ export function noteCodeFolder(path: string): void {
 export function isNotedCodeFolder(path: string): boolean {
   return codeFolders.has(path.replace(/[/\\]+$/, ''));
 }
+
+/** The folder a first map is made from: the project the map stands in, else the opened folder itself. */
+export function firstMapSource(mapPath: string): string {
+  return (isNotedCodeFolder(mapPath) ? null : projectAroundMap(mapPath)) ?? mapPath;
+}
+
+/** Whether a first map is made from code; its README and other notes are then never what is offered to read. */
+export function mapsCode(mapPath: string): boolean {
+  return isNotedCodeFolder(mapPath) || projectAroundMap(mapPath) !== null;
+}

@@ -257,7 +257,7 @@ test('Map entry reveals the start actions for an empty folder', async ({ page })
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
   await page.goto('/en/?guides=off');
   await page.getByTestId('first-run-open').click();
-  const start = page.getByTestId('vault-start-steps');
+  const start = page.getByTestId('map-start');
   await expect(start).toBeVisible();
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page).toHaveURL(/\/work-status\//);

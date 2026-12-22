@@ -520,6 +520,46 @@ fn a_connected_code_folder_answers_for_its_own_files() {
     assert_eq!(causes[0]["commit"], *moved);
 }
 
+/// The guard asks the repository the code is in, not the one around the vault.
+#[test]
+fn a_connected_code_folder_sends_no_secret_and_names_a_hidden_edit() {
+    const SECRET: &str = "TOKEN=never-sent-abcdef\n";
+    let (_scratch, vault) = vault_in_repository("recheck-connected-secret");
+    let code = Scratch::new("recheck-connected-secret-code");
+    code.commit(".env", SECRET);
+    code.commit("pay.ts", "pay(1);\n");
+    let from = code.git(&["rev-parse", "HEAD"]);
+    code.git(&["mv", ".env", "settings.txt"]);
+    code.commit("pay.ts", &format!("pay(2);\n// {SECRET}"));
+    code.commit("ship.ts", "ship(1);\n");
+    let root = crate::verbatim::canonicalize(&code.work).unwrap();
+    crate::git::test_support::connect(Path::new(&vault), &[("shop", &root)]);
+    let source = Some(root.to_string_lossy().into_owned());
+    let request = |path: &str| RecheckDiffRequest {
+        commit: from.clone(),
+        path: path.into(),
+        source: source.clone(),
+    };
+    let asked = ["settings.txt", "pay.ts", "ship.ts"].map(request);
+    let diffs = git_recheck_diffs(vault.clone(), asked.into(), 10).unwrap();
+    let answers: Vec<_> = diffs
+        .iter()
+        .map(|diff| (diff.refused, &diff.diff))
+        .collect();
+    assert_eq!(answers[..2], [(true, &None), (true, &None)]);
+    assert!(
+        diffs[2]
+            .diff
+            .as_deref()
+            .is_some_and(|diff| diff.contains("+ship(1);"))
+    );
+
+    code.git(&["update-index", "--assume-unchanged", "ship.ts"]);
+    fs::write(code.work.join("ship.ts"), "ship(2);\n").unwrap();
+    let named = git_uncommitted_paths(vault, Vec::new(), vec!["ship.ts".into()], source).unwrap();
+    assert_eq!(named.changed, ["ship.ts"]);
+}
+
 #[test]
 fn uncommitted_documents_and_cited_files_are_named_as_asked() {
     let (scratch, vault) = vault_in_repository("recheck-uncommitted");
@@ -998,4 +1038,199 @@ fn a_commit_before_recovery_keeps_a_damaged_journal_and_an_unfinished_run() {
         .map(|entry| fs::read(entry.path()).unwrap())
         .collect();
     assert_eq!(held, vec![b"{ cut short".to_vec()]);
+}
+
+/// As a tool that encrypts files in Git leaves it, with letters shifted instead.
+#[test]
+fn a_document_only_the_repository_filters_holds_the_run_and_its_undo_before_any_is_written() {
+    let (scratch, vault) = vault_in_repository("recheck-filter");
+    let journal = journaled(&scratch, &vault);
+    let run = committed_run(&scratch, &vault);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    let refund = read(&scratch, "docs/capabilities/refund.md");
+    let ship = read(&scratch, "docs/capabilities/ship.md");
+    scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::write(
+        scratch.work.join(".git/info/attributes"),
+        "docs/capabilities/refund.md filter=shift\n",
+    )
+    .unwrap();
+
+    let undone = undo_run(
+        &journal,
+        &run,
+        vec!["capabilities/refund.md".into()],
+        "docs: undo",
+        || {},
+    )
+    .unwrap();
+    assert_eq!(undone.outcome, "refused", "{undone:?}");
+    assert_eq!(undone.detail.as_deref(), Some(FILTER_HOLD));
+
+    let marked = |path: &str, text: &str| RecheckDocument {
+        path: path.into(),
+        before: text.into(),
+        after: format!("{text}More.\n"),
+    };
+    let result = commit(
+        &journal,
+        "pass-2",
+        &before,
+        vec![
+            marked("capabilities/ship.md", &ship),
+            marked("capabilities/refund.md", &refund),
+        ],
+    );
+    assert_eq!(result.outcome, "held", "{result:?}");
+    assert_eq!(
+        result.hold.map(|hold| hold.detail).as_deref(),
+        Some(FILTER_HOLD)
+    );
+    assert!(journal_is_empty(&journal));
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(read(&scratch, "docs/capabilities/ship.md"), ship);
+    assert_eq!(read(&scratch, "docs/capabilities/refund.md"), refund);
+}
+
+/// Told of the document `path`, Git no longer shows an edit of it.
+fn assume_unchanged(scratch: &Scratch, path: &str) {
+    scratch.git(&["update-index", "--assume-unchanged", path]);
+}
+
+#[test]
+fn a_run_leaves_a_document_whose_edit_status_does_not_show() {
+    let (scratch, vault) = vault_in_repository("recheck-unseen-edit");
+    let own = "A person added this.\n";
+    let mut edited = document("capabilities/pay.md", "pay");
+    edited.before.push_str(own);
+    edited.after.push_str(own);
+    assume_unchanged(&scratch, "docs/capabilities/pay.md");
+    assume_unchanged(&scratch, "docs/capabilities/refund.md");
+    fs::write(
+        scratch.work.join("docs/capabilities/pay.md"),
+        &edited.before,
+    )
+    .unwrap();
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    let named = git_uncommitted_paths(
+        vault.clone(),
+        vec![
+            "capabilities/pay.md".into(),
+            "capabilities/refund.md".into(),
+        ],
+        Vec::new(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(named.changed, vec!["capabilities/pay.md".to_string()]);
+
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let own_text = edited.before.clone();
+    let result = commit(
+        &journaled(&scratch, &vault),
+        "pass-1",
+        &head,
+        vec![edited, document("capabilities/refund.md", "refund")],
+    );
+    assert_eq!(result.outcome, "committed");
+    assert_eq!(
+        result.changed_meanwhile,
+        vec!["capabilities/pay.md".to_string()]
+    );
+    assert_eq!(
+        scratch.git(&["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]),
+        "docs/capabilities/refund.md"
+    );
+    assert_eq!(read(&scratch, "docs/capabilities/pay.md"), own_text);
+}
+
+#[test]
+fn an_undo_leaves_a_document_whose_edit_status_does_not_show() {
+    let (scratch, vault) = vault_in_repository("recheck-unseen-undo");
+    let run = committed_run(&scratch, &vault);
+    assume_unchanged(&scratch, "docs/capabilities/refund.md");
+    fs::write(
+        scratch.work.join("docs/capabilities/refund.md"),
+        "edited after the run\n",
+    )
+    .unwrap();
+    let undo = git_recheck_undo(
+        vault,
+        run,
+        vec![
+            "capabilities/pay.md".into(),
+            "capabilities/refund.md".into(),
+        ],
+        "docs: undo a recheck".into(),
+    )
+    .unwrap();
+    assert_eq!(undo.undone, vec!["capabilities/pay.md".to_string()]);
+    assert_eq!(undo.skipped, vec!["capabilities/refund.md".to_string()]);
+    assert_eq!(
+        read(&scratch, "docs/capabilities/refund.md"),
+        "edited after the run\n"
+    );
+}
+
+/// The text Atlas wrote is itself an edit status does not show.
+#[test]
+fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
+    let (scratch, vault) = vault_in_repository("recheck-unseen-recover");
+    let opened = journaled(&scratch, &vault);
+    let pay = document("capabilities/pay.md", "pay");
+    assume_unchanged(&scratch, "docs/capabilities/pay.md");
+    fs::write(scratch.work.join("docs/capabilities/pay.md"), &pay.after).unwrap();
+    opened
+        .write_pending(&PendingRun {
+            round_id: "round-1".into(),
+            pass_id: "pass-4".into(),
+            documents: vec![pay.clone()],
+        })
+        .unwrap();
+    let recovered = recover_run(&opened).unwrap();
+    assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
+    assert_eq!(read(&scratch, "docs/capabilities/pay.md"), pay.before);
+}
+
+/// A document outside the folder that the repository filters was only touched, and one of the folder
+/// is assumed unchanged and is so.
+#[test]
+fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() {
+    let (scratch, vault) = vault_in_repository("recheck-unseen-filter");
+    scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::write(
+        scratch.work.join(".git/info/attributes"),
+        "plan.key filter=shift\n",
+    )
+    .unwrap();
+    scratch.commit("plan.key", "the plan\n");
+    assert_eq!(
+        scratch.git(&["cat-file", "blob", "HEAD:plan.key"]),
+        "uif qmbo"
+    );
+    fs::File::options()
+        .append(true)
+        .open(scratch.work.join("plan.key"))
+        .and_then(|file| file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60)))
+        .unwrap();
+    assume_unchanged(&scratch, "docs/capabilities/pay.md");
+
+    let named = git_uncommitted_paths(
+        vault.clone(),
+        vec!["capabilities/pay.md".into()],
+        Vec::new(),
+        None,
+    )
+    .unwrap();
+    assert!(named.changed.is_empty());
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let result = commit(
+        &journaled(&scratch, &vault),
+        "pass-1",
+        &head,
+        vec![document("capabilities/pay.md", "pay")],
+    );
+    assert_eq!(result.outcome, "committed", "{result:?}");
 }

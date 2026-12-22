@@ -43,6 +43,7 @@ function useReasonText(base: string) {
         return t('kept.inOther', { branch: reason.branch, base });
       case 'files':
       case 'secret':
+      case 'filtered':
         return t(`kept.${reason.kind}`, { paths: paths(reason.paths, reason.more) });
       default:
         return t(`kept.${reason.kind}`);

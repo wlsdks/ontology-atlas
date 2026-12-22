@@ -217,3 +217,25 @@ isCode: boolean,
  * Something else stands where the map would be made, or what stands there cannot be read.
  */
 atlasTaken: boolean, };
+
+/**
+ * Which files make a folder worth naming.
+ */
+export type OutlineOf = "source" | "notes";
+
+export type ProjectOutline = {
+/**
+ * Fullest first.
+ */
+folders: Array<OutlineFolder>, };
+
+export type OutlineFolder = {
+/**
+ * Below the project's root.
+ */
+path: string,
+/**
+ * Files in it and below it, less those of a folder listed on its own. A walk that stops at
+ * `MAX_NAMES` makes it only a size beside the others, so no screen writes it as a number.
+ */
+files: number, };

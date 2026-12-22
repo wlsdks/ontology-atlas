@@ -60,7 +60,8 @@ pub enum ConflictFileKind {
     /// The sides disagree on the file's name or place, so only one of them has it here: a renamed
     /// file, a moved folder, or a folder of the same name.
     OtherName,
-    /// The repository names a program of its own for merging this file.
+    /// A Git config, the repository's or the person's own, names a program for merging this file. It
+    /// was not started.
     OwnProgram,
     /// A text is past the size one read takes in.
     TooLarge,

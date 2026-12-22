@@ -1,0 +1,79 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { describe, expect, it, vi } from 'vitest';
+
+import messages from '../../../../messages/en.json';
+import { MapStartScreen, type MapStartScreenProps, type MapStartStage } from './MapStartScreen';
+
+function show(change: Partial<MapStartScreenProps> = {}) {
+  const act = {
+    onBuild: vi.fn(), onSetUpAgent: vi.fn(), onOpenConversation: vi.fn(), onStop: vi.fn(), onCreateByHand: vi.fn(),
+    onChooseFolder: vi.fn(), onOpenDocuments: vi.fn(), onOpenMcp: vi.fn(), onUseAsOrganization: vi.fn(),
+  };
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MapStartScreen
+        project="shop" folders={[{ path: 'src', files: 3 }]} pictureReady holds={{ kind: 'code' }}
+        stage={{ kind: 'ready', agent: 'Codex' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
+        organizationBusy={false} {...act} {...change}
+      />
+    </IntlProvider>,
+  );
+  return act;
+}
+const presses = () => screen.getAllByRole('button').map((button) => button.textContent);
+
+describe('the Map before its first concept', () => {
+  it('names the agent, what leaves the computer and where the map goes, and builds with one press', () => {
+    const act = show();
+    expect(screen.getByTestId('map-start-body')).toHaveTextContent('Codex');
+    expect(screen.getByRole('status')).toHaveTextContent('atlas/');
+    fireEvent.click(screen.getByTestId('map-start-build'));
+    expect(act.onBuild).toHaveBeenCalledOnce();
+  });
+
+  const STAGES: [MapStartStage, string[]][] = [
+    [{ kind: 'no-agent' }, ['Set up Claude', 'Copy prompt for your agent', 'Build it yourself']],
+    [{ kind: 'setting-up' }, ['Build it yourself']],
+    [{ kind: 'ready', agent: 'Codex' }, ['Build the map', 'Build it yourself']],
+    [{ kind: 'connecting', agent: 'Codex' }, ['Connecting to Codex…', 'Build it yourself']],
+    [{ kind: 'drawing', startedAt: 0, reading: null, stopping: false }, ['Stop']],
+    [{ kind: 'asking', agent: 'Codex' }, ['Go and answer']],
+    [{ kind: 'ended', stopped: true }, ['Build again', 'Open the conversation']],
+  ];
+  it.each(STAGES)('%o offers %j', (stage, offered) => {
+    show({ stage });
+    expect(presses()).toEqual(offered);
+  });
+
+  it('a second press cannot be made while the agent connects or a stop is on its way', () => {
+    show({ stage: { kind: 'connecting', agent: 'Codex' } });
+    expect(screen.getByTestId('map-start-build')).toBeDisabled();
+    show({ stage: { kind: 'drawing', startedAt: 0, reading: null, stopping: true } });
+    expect(screen.getByTestId('map-start-stop')).toBeDisabled();
+  });
+
+  it('counts documents, offers them, and asks about an organization only there', () => {
+    show({ holds: { kind: 'notes', count: 5 } });
+    expect(screen.getByRole('heading')).toHaveTextContent('5');
+    expect(screen.getByTestId('map-start-documents')).toBeVisible();
+    expect(screen.getByTestId('map-start-use-organization')).toBeVisible();
+  });
+
+  it('offers an organization folder for documents with no agent here, since it needs none', () => {
+    const act = show({ holds: { kind: 'notes', count: 2 }, stage: { kind: 'no-agent' } });
+    fireEvent.click(screen.getByTestId('map-start-use-organization'));
+    expect(act.onUseAsOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing about an organization of code', () => {
+    show();
+    expect(screen.queryByTestId('map-start-organization')).toBeNull();
+  });
+
+  it('starts an empty folder with a project, whether or not an agent is there', () => {
+    show({ holds: { kind: 'nothing' }, stage: { kind: 'no-agent' }, folders: [] });
+    expect(screen.getByTestId('map-start-first-project')).toBeVisible();
+    expect(screen.queryByTestId('map-start-set-up')).toBeNull();
+  });
+});

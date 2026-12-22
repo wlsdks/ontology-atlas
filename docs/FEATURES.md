@@ -112,10 +112,9 @@ context; no request is sent by restoring a draft.
 
 Map entry also completes for empty folders and concepts without relationships,
 revealing their start actions without waiting for a canvas that is not mounted.
-Starter creation keeps its failure explanation and retry action visible even
-when some starter files have already been saved. Retrying preserves existing
-files and writes missing starter files. App-owned starter writes do not produce
-additional external-change notifications.
+Before its first concept the Map draws the folder's own folders round the project's
+name and offers one press that has an agent build the map; while it reads, the folder
+it is in is the bright one.
 
 Step-by-step popup tours and replay entries are retired. Folder opening guidance,
 contextual explanations, keyboard help and the Guide documentation remain.

@@ -63,6 +63,7 @@ const MAP_NAMESPACES = [
   'mapAnalysis',
   'mapDial',
   'mapRelief',
+  'mapStart',
   'meaningEditor',
   'metadata',
   'projectFreshness',
@@ -83,7 +84,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta'],
-  '/$locale/_app/git': ['atlasGit', 'metadata'],
+  '/$locale/_app/git': ['atlasGit', 'codeReader', 'metadata'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
   '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'notFound', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],

@@ -94,11 +94,12 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     try {
       if (!state.reusesExisting) await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
       const now = Date.now();
+      const name = projectFolderName(location.projectRoot);
       await openRecord({
         id: CURRENT_LOCAL_FS_HANDLE_ID,
-        handle: createTauriVaultHandle(location.vaultRoot),
+        handle: createTauriVaultHandle(location.vaultRoot, name),
         desktopRootPath: location.vaultRoot,
-        name: projectFolderName(location.projectRoot),
+        name,
         createdAt: now,
         lastAccessedAt: now,
       });

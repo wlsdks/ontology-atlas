@@ -15,6 +15,7 @@ mod argv;
 mod config_overrides;
 mod direct_read;
 mod environment;
+mod filter_values;
 mod git_folder;
 mod history_state;
 mod late_config;
@@ -22,15 +23,17 @@ mod named_programs;
 mod nested_repositories;
 mod pre_read;
 mod program_keys;
+mod replaced_filters;
 mod repo_path;
 mod repository;
 mod repository_files;
 mod runner;
+mod stopped_by_filter;
 mod text_files;
 mod touch_history;
 mod working_tree;
 
-pub use argv::{hardened_git_argv, subcommand_of, with_diff_family_guard};
+pub use argv::{subcommand_of, with_diff_family_guard};
 pub use config_overrides::repository_network_program;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
@@ -39,6 +42,8 @@ pub use config_overrides::{
 };
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
+pub use named_programs::only_answers_yes;
+pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
@@ -46,6 +51,7 @@ pub use repository::{
 pub use runner::{
     GitInvocation, GitOutput, GitRunError, ResumeSuspended, hardened_command, run_git,
 };
+pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 
@@ -60,8 +66,9 @@ pub enum HardeningError {
     /// say which programs to turn off and no `git` runs.
     #[error("git config could not be read")]
     ConfigUnreadable,
-    /// The repository's config names a program by a name `git -c` cannot spell (it holds `=`, or
-    /// bytes that are no text), so it cannot be turned off and no `git` runs.
+    /// The config names a program by a name `git -c` cannot spell (it holds `=`, or bytes that are
+    /// no text), so it cannot be turned off and no `git` runs. In the repository's config such a
+    /// name stops every run, in the person's own only a look at a merge.
     #[error("git config names a program that cannot be turned off")]
     ProgramNameUnspeakable,
     /// The repositories inside this one could not all be read: too many, too slow, or one `git`
@@ -73,4 +80,20 @@ pub enum HardeningError {
     /// repository's own folder.
     #[error("git would read {0} whole, and it is not an ordinary file or is too large")]
     UnboundedFile(&'static str),
+    /// The run would store or write these files (from the top of the repository), and only the
+    /// repository's own config names the program they pass through. It does not run here, so what an
+    /// encrypting one keeps secret would be stored as plain text, or a document replaced by its
+    /// stored form. No `git` runs, or it stopped there ([`checked_output`]).
+    #[error("only this repository's own config names the filter of {}", .0.join(", "))]
+    FilterReplaced(Vec<String>),
+    /// The run would have a `git` read a repository setting under a condition the check did not
+    /// meet, so a program it names would be one nobody looked at. No `git` runs.
+    #[error(
+        "this repository's own settings can differ in the other worktree, and were not checked for it"
+    )]
+    ConditionalSettings,
+    /// `git` could not say which files such a filter covers, so a run that might store or write one
+    /// does not start.
+    #[error("the files this repository's own filters cover could not be listed")]
+    FilteredFilesUnread,
 }

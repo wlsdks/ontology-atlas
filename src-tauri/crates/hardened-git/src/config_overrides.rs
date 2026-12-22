@@ -6,14 +6,18 @@
 //! reads last. The keys are those of gitattributes(5), git-hook(1),
 //! git-config(1) and git-lfs-config(5) (`crate::program_keys`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::HardeningError;
-use crate::argv::subcommand_of;
+use crate::argv::{subcommand_at, subcommand_of};
+use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
-use crate::named_programs::{CONFIG_OUTPUT_LIMIT, NamedPrograms, PersonsPrograms, ReadRepository};
+use crate::named_programs::{
+    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, ReadRepository,
+};
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{Environment, Place};
+use crate::replaced_filters::ReplacedFilters;
 
 /// The `-c` pairs that turn a repository's programs off.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -22,16 +26,89 @@ pub(crate) struct ConfigOverrides {
     pub(crate) every_verb: Vec<String>,
     /// Carried by every run but the snapshot commit, which runs the person's hooks.
     pub(crate) hooks_off: Vec<String>,
+    /// The filters that run in the person's own terminal and not here.
+    pub(crate) replaced: ReplacedFilters,
+    /// What stands in for one of them asks which `git` started it, so the run has to say
+    /// (`crate::environment::show_nesting`).
+    pub(crate) asks_who_looks: bool,
 }
 
-/// The overrides for a run of `subcommand` in `cwd`. `environment` is the one the run starts from.
-pub(crate) fn config_overrides_for(
+/// The overrides for the run `args` in `cwd`. `environment` is the one the run starts from.
+pub(crate) fn config_overrides_for<S: AsRef<str>>(
     cwd: &Path,
-    subcommand: Option<&str>,
+    args: &[S],
     environment: &Environment,
 ) -> Result<ConfigOverrides, HardeningError> {
-    let programs = programs_in_reach(cwd, environment, reach_of(subcommand), NESTED_LIMIT)?;
-    overrides_for(cwd, &programs, environment, CONFIG_OUTPUT_LIMIT)
+    let mut place = Place::of(cwd, args);
+    let reach = reach_of(subcommand_of(args));
+    let mut programs = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
+    match OtherCheckout::of(args) {
+        OtherCheckout::None => {}
+        OtherCheckout::New if programs.included != Included::FilesOfThisCheckout => {}
+        // Without a repository there `git` looks for no change.
+        OtherCheckout::At(folder) if std::fs::symlink_metadata(folder.join(".git")).is_err() => {}
+        OtherCheckout::At(folder) => {
+            // What a name comes to is asked there as well: the run itself passes no file through a
+            // filter, only the `git status` it starts does.
+            place = Place::CheckedOut(folder);
+            let reach = Reach::CheckedOut;
+            let there = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
+            programs.merge(&there, "");
+        }
+        OtherCheckout::New | OtherCheckout::Unknown => {
+            return Err(HardeningError::ConditionalSettings);
+        }
+    }
+    let content = ContentUse::of(cwd, args);
+    let mut overrides = overrides_for(
+        &place,
+        &programs,
+        environment,
+        CONFIG_OUTPUT_LIMIT,
+        &content,
+    )?;
+    if subcommand_of(args) == Some("merge-tree") {
+        let claimed = ClaimedNames::read(&place, environment, CONFIG_OUTPUT_LIMIT)?;
+        for key in claimed.persons_merge_drivers()? {
+            push_pair(&mut overrides.every_verb, format!("{key}={UNTRIED_MERGE}"));
+        }
+    }
+    Ok(overrides)
+}
+
+/// The checkout, other than the one the run starts in, where it has a `git` read the settings.
+enum OtherCheckout {
+    None,
+    /// The one `git worktree add` makes.
+    New,
+    /// The one `git worktree remove` looks for changes in, unless it is forced.
+    At(PathBuf),
+    /// The same, where the words do not say which one it is.
+    Unknown,
+}
+
+impl OtherCheckout {
+    fn of<S: AsRef<str>>(args: &[S]) -> Self {
+        let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
+        let words: Vec<&str> = words.map(AsRef::as_ref).collect();
+        match words.as_slice() {
+            ["worktree", "list" | "lock" | "unlock" | "prune", ..]
+            | ["worktree", "remove", "--force", _] => Self::None,
+            // `git` takes any other name for each worktree whose path ends in it.
+            ["worktree", "remove", path] if Path::new(path).is_absolute() => Self::At(path.into()),
+            ["worktree", "remove", ..] => Self::Unknown,
+            ["worktree", ..] => Self::New,
+            _ => Self::None,
+        }
+    }
+}
+
+/// Refuses where a new checkout could be read under settings that nobody read for it.
+pub(crate) fn refuse_unread_settings(
+    cwd: &Path,
+    environment: &Environment,
+) -> Result<(), HardeningError> {
+    config_overrides_for(cwd, &["worktree", "add"], environment).map(|_| ())
 }
 
 /// The setting of the repository in `cwd`, or of one inside it, that would start a program in the
@@ -46,11 +123,12 @@ pub fn repository_network_program<S: AsRef<str>>(
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
 ) -> Result<Option<String>, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let programs = programs_in_reach(cwd, &environment, Reach::Kept, NESTED_LIMIT)?;
+    let place = Place::of(cwd, args);
+    let programs = programs_in_reach(place.clone(), &environment, Reach::Kept, NESTED_LIMIT)?;
     if programs.network.is_some() || subcommand_of(args) != Some("pull") {
         return Ok(programs.network);
     }
-    let outer = ReadRepository::at(&Place::Around(cwd.to_path_buf()), &environment)?;
+    let outer = ReadRepository::at(&place, &environment)?;
     match &outer.files {
         Some(files) => setting_read_late(cwd, files, &outer.programs, &environment),
         None => Ok(None),
@@ -68,8 +146,15 @@ pub fn discover_config_overrides_with_limit(
     let environment: Vec<_> = std::env::vars_os().collect();
     let place = Place::Around(cwd.to_path_buf());
     let programs = NamedPrograms::read(&place, &environment, limit)?;
-    overrides_for(cwd, &programs, &environment, CONFIG_OUTPUT_LIMIT)
-        .map(|overrides| overrides.every_verb)
+    let content = ContentUse::Compares;
+    overrides_for(
+        &place,
+        &programs,
+        &environment,
+        CONFIG_OUTPUT_LIMIT,
+        &content,
+    )
+    .map(|overrides| overrides.every_verb)
 }
 
 /// Whether the repositories inside the one in `cwd` can be read when at most `limit` are allowed.
@@ -77,7 +162,8 @@ pub fn discover_config_overrides_with_limit(
 #[doc(hidden)]
 pub fn read_nested_repositories_with_limit(cwd: &Path, limit: usize) -> Result<(), HardeningError> {
     let environment: Vec<_> = std::env::vars_os().collect();
-    programs_in_reach(cwd, &environment, Reach::Kept, limit).map(|_| ())
+    let place = Place::Around(cwd.to_path_buf());
+    programs_in_reach(place, &environment, Reach::Kept, limit).map(|_| ())
 }
 
 /// A merge driver that merges as `git` does without one. No config value unnames a driver, and an
@@ -94,58 +180,135 @@ const TEXT_MERGE: &str = "m() { git merge-file --marker-size %L \"$@\" %A %O %B;
      if [ $s -eq 129 ]; then m -L ours -L base -L theirs; s=$?; fi; \
      if [ $s -ge 128 ]; then s=1; fi; exit $s";
 
+/// Stands in for the person's own merge driver where `git` only looks at a merge (`merge-tree`). A
+/// driver may write the file in the folder itself (`%P`), as one for lock files does, and a look
+/// would leave that edit behind. What the driver would make of the text is then not known, so the
+/// file counts as written and in conflict. This side's text and a line is neither side's own, and
+/// stays close enough to both that `git` still finds the file where one of them moved it.
+const UNTRIED_MERGE: &str = "echo atlas >> %A; exit 1";
+
 fn push_pair(pairs: &mut Vec<String>, pair: impl Into<String>) {
     pairs.push("-c".to_string());
     pairs.push(pair.into());
 }
 
+/// The pairs for one filter a repository names. Where the person's own config gives it a program,
+/// that program is the value: their LFS still stores what it stored. An end without one passes the
+/// content on as it is where the run only compares; where the run would store or write files, what
+/// stands in for it stores nothing new and stops `git` (`crate::filter_values`).
+fn push_filter(
+    pairs: &mut Vec<String>,
+    replaced: &mut ReplacedFilters,
+    (name, has_process): (&String, bool),
+    claimed: &ClaimedNames,
+    content: &ContentUse,
+) {
+    let process = format!("filter.{name}.process");
+    // No value takes a `process` back, and beside an empty one `git` starts no other program.
+    let mut process_value = claimed
+        .persons(&process)
+        .or_else(|| has_process.then_some(""));
+    let process_emptied = process_value.is_some_and(str::is_empty);
+    let is_replaced =
+        [End::Clean, End::Smudge].map(|end| claimed.is_replaced(name, end, process_emptied));
+    let guard = content.guard(name).filter(|_| is_replaced != [false; 2]);
+    for (end, is_replaced) in [End::Clean, End::Smudge].into_iter().zip(is_replaced) {
+        let key = end.key(name);
+        let mut value = claimed.persons(&key).unwrap_or("cat");
+        if is_replaced {
+            replaced.at(end).insert(name.clone());
+            if let Some(guard) = &guard {
+                value = guard.at(end);
+            }
+        }
+        push_pair(pairs, format!("{key}={value}"));
+    }
+    if let (Some(guard), true) = (&guard, process_emptied) {
+        process_value = Some(&guard.process);
+    }
+    if let Some(value) = process_value {
+        push_pair(pairs, format!("{process}={value}"));
+    }
+    // `git` stops at a required filter that started nothing or failed, and passes the content on at
+    // any other.
+    if guard.is_some() || process_emptied {
+        push_pair(pairs, format!("filter.{name}.required={}", guard.is_some()));
+    }
+}
+
+/// The pairs that keep the person's own `git-lfs` from being asked at all: it stops at an extension
+/// it cannot start, also for a file `git` only looks at.
+fn push_guard(pairs: &mut Vec<String>, name: &str, guard: &Guard) {
+    for end in [End::Clean, End::Smudge] {
+        push_pair(pairs, format!("{}={}", end.key(name), guard.at(end)));
+    }
+    push_pair(pairs, format!("filter.{name}.process={}", guard.process));
+    push_pair(pairs, format!("filter.{name}.required=true"));
+}
+
 /// One value serves every repository a run enters, so a name a submodule claims is overridden in
-/// the outer one too. Where the person's own config gives the name a program, that program is the
-/// value: their LFS still stores what it stored.
+/// the outer one too.
 fn overrides_for(
-    cwd: &Path,
+    place: &Place,
     programs: &NamedPrograms,
     environment: &Environment,
     limit: u64,
+    content: &ContentUse,
 ) -> Result<ConfigOverrides, HardeningError> {
     let mut overrides = ConfigOverrides::default();
     let every_verb = &mut overrides.every_verb;
-    let replaced: Vec<&String> = programs
+    let drivers: Vec<&String> = programs
         .merge_drivers
         .iter()
         .filter_map(|(name, only_answers)| (!only_answers).then_some(name))
         .collect();
     let claims_none =
-        programs.filters.is_empty() && programs.lfs_extensions.is_empty() && replaced.is_empty();
-    let own = if claims_none {
-        PersonsPrograms::default()
+        programs.filters.is_empty() && programs.lfs_extensions.is_empty() && drivers.is_empty();
+    let claimed = if claims_none {
+        ClaimedNames::default()
     } else {
-        PersonsPrograms::read(&Place::Around(cwd.to_path_buf()), environment, limit)?
+        ClaimedNames::read(place, environment, limit)?
     };
     for (name, has_process) in &programs.filters {
-        // Identity clean and smudge satisfy even a required filter (git-crypt).
-        for part in ["clean", "smudge"] {
-            let key = format!("filter.{name}.{part}");
-            let value = own.get(&key).unwrap_or("cat");
-            push_pair(every_verb, format!("{key}={value}"));
-        }
-        // Empty the process filter only when one is defined, so `git` falls back to the clean and
-        // smudge above; an empty `process=` on a clean-only filter breaks a required one.
-        let key = format!("filter.{name}.process");
-        if let Some(value) = own.get(&key).or_else(|| has_process.then_some("")) {
-            push_pair(every_verb, format!("{key}={value}"));
-        }
-    }
-    for key in &programs.lfs_extensions {
-        // `git-lfs` writes no extension down for a command that changes nothing.
-        push_pair(
+        push_filter(
             every_verb,
-            format!("{key}={}", own.get(key).unwrap_or("cat")),
+            &mut overrides.replaced,
+            (name, *has_process),
+            &claimed,
+            content,
         );
     }
-    for name in replaced {
+    for key in &programs.lfs_extensions {
+        let end = if key.ends_with(".smudge") {
+            End::Smudge
+        } else {
+            End::Clean
+        };
+        // `git-lfs` writes no extension down for a command that changes nothing, and stops at one
+        // that fails.
+        let mut value = claimed.persons(key).unwrap_or("cat");
+        if claimed.is_extension_replaced(key) {
+            overrides.replaced.at(end).insert(LFS.to_string());
+            if *content != ContentUse::Compares {
+                value = "false";
+            }
+        }
+        push_pair(every_verb, format!("{key}={value}"));
+    }
+    if !overrides.replaced.at(End::Clean).is_empty() {
+        for setting in content.merge_settings() {
+            push_pair(every_verb, *setting);
+        }
+        overrides.asks_who_looks = content.asks_who_looks();
+    }
+    if overrides.replaced.is_at_both_ends(LFS)
+        && let Some(guard) = content.guard(LFS)
+    {
+        push_guard(every_verb, LFS, &guard);
+    }
+    for name in drivers {
         let key = format!("merge.{name}.driver");
-        let value = own.get(&key).unwrap_or(TEXT_MERGE);
+        let value = claimed.persons(&key).unwrap_or(TEXT_MERGE);
         push_pair(every_verb, format!("{key}={value}"));
         // Two common ancestors are merged first, without a person to ask: the built-in merge then
         // keeps the older binary file, which a driver cannot know to do.

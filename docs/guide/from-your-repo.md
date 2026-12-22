@@ -38,14 +38,14 @@ code and writes a first map in one run. Its writes go ahead without asking, and
 you can undo them; with **Ask before every write** on in Settings, each one asks
 first.
 
-**Getting started.** When you open a folder that has no map yet, a card on the
-map walks you through a few steps. The first step is **Let an agent map your
-code**: the agent reads the project's code and documents and writes the whole
-map in one run, without stopping to ask. When a coding agent is ready in the app,
-**Ask agent** puts the request into the agent chat beside the map, and you
-press **Send** yourself. Otherwise, **Copy prompt** copies the same request for
-the agent you run in your terminal. Later steps connect an agent and then
-either create starter documents or let you start by hand.
+**Getting started.** A folder that has no map yet shows its own folders around
+the project's name. When a coding agent is ready in the app, press **Build the
+map**: the agent reads the project's code and documents and writes the whole map
+in one run, without stopping to ask. The folder it is reading lights up, and
+**Stop** ends the run; files already written stay. With no agent ready,
+**Set up Claude** prepares one, and **Copy prompt for your agent** copies the same request for the agent
+you run in your terminal. **Build it yourself** starts with a project you
+write by hand.
 
 **Build from code with an API key or a local model.** In the macOS app, the
 agent panel beside the map has **Build from code**. It needs a model set up under

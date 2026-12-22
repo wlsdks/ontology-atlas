@@ -43,7 +43,7 @@ request.
 
 ## 2. Add each slice as it returns
 
-Review it first (`/merge` §1-2: one `code-reviewer` when due, one fix round). Then, in
+Review it first (`/merge` §1-2: the review when one is due, one fix round). Then, in
 the integration worktree:
 
     pnpm integration:add <slice branch>

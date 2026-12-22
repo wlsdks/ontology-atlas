@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -14,9 +14,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 
 import { useLiftClearOfWorkCard } from "@/features/work-run";
 import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
-import { isAgentTurnRunning } from "@/entities/vault-session";
 import { readDependencyCensus } from "@/widgets/ontology-map";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { Surface, controlClass } from "@/shared/ui";
 import { FrameMeter } from "@/shared/ui/status/frame-meter";
@@ -29,12 +27,9 @@ import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-c
 import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
-import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
-import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { noteLastPlaceCamera } from "@/shared/lib/navigation/last-place-store";
-import { useOrganizationOffer } from "../../model/use-organization-offer";
-const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
-const TopologyEmptyState = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyEmptyState })));
+const MapStartGround = lazy(() => import("@/widgets/map-start").then((m) => ({ default: m.MapStartGround })));
+const MapStartSurface = lazy(() => import("./MapStartSurface").then((m) => ({ default: m.MapStartSurface })));
 const MapCameraGroup = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.MapCameraGroup })));
 const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.HubRail })));
 
@@ -42,8 +37,9 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   /** The code-coverage fact the legend carries beside the marks. */
   mapAnalysis: MapAnalysisChipModel | null | undefined;
   onCoverageShownChange: (shown: boolean) => void;
-  /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
+  /** A turn of the Map's own conversation is running. */
   inAppTurnRunning: boolean;
+  firstMapRun: ReturnType<typeof useFirstMapRun>["run"];
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   renderProjects: import("@/entities/project/model/project").Project[];
@@ -63,25 +59,19 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "audiencePlain" | "neural" | "hexBoard">;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimesPending">;
+  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
-    "createNodeOpen" | "agentConnect" | "canCreateNode"
+    "createNodeOpen" | "canCreateNode"
   >;
   topologySceneControls: Pick<
     ReturnType<typeof useTopologySceneControls>,
     | "topologyOverlayState"
-    | "handleScaffoldStarter"
-    | "starterScaffolding"
-    | "starterRecoveryActive"
-    | "starterScaffoldFailed"
-    | "dismissStarterRecovery"
-    | "emptyTopologyNodeCount"
     | "clearTopologyFilters"
     | "topologyRenderState"
     | "mapMountTaskReady"
@@ -89,20 +79,18 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     | "realmActive"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "handleCanvasPointerDownCapture" | "nodePopoverDismissed">;
-  topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "startStepsVisible" | "renderedIndexState" | "dismissStartSteps" | "readoutStackRef">;
+  topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "readoutStackRef">;
   topologyCreateIntent: Pick<
     ReturnType<typeof useTopologyCreateIntent>,
     | "topologyCreateNodeBlockingActive"
     | "openCreateNodeWithKind"
-    | "openCreateNode"
     | "topologyBlockingOverlayActive"
   >;
 };
 
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
-  const navigate = useNavigate({ from: "/$locale" });
   const {
-    mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
+    mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, firstMapRun, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside, rightPanelOpen,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
@@ -110,22 +98,20 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     topologyCreateIntent, topologyIndexPresentation,
   } = props;
   const {
-    topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, topologyBlockingOverlayActive
+    topologyCreateNodeBlockingActive, openCreateNodeWithKind, topologyBlockingOverlayActive
   } = topologyCreateIntent;
-  const { startStepsVisible, renderedIndexState, dismissStartSteps, readoutStackRef } = topologyIndexPresentation;
+  const { readoutStackRef } = topologyIndexPresentation;
   const { handleCanvasPointerDownCapture, nodePopoverDismissed } = topologyCanvasFocus;
   const {
-    topologyOverlayState, handleScaffoldStarter, starterScaffolding, starterRecoveryActive, starterScaffoldFailed, dismissStarterRecovery, emptyTopologyNodeCount,
-    clearTopologyFilters, topologyRenderState, mapMountTaskReady, drawerOpen, realmActive
+    topologyOverlayState, clearTopologyFilters, topologyRenderState, mapMountTaskReady, drawerOpen, realmActive
   } = topologySceneControls;
-  const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
-  const { acpRuntimesPending } = acpRuntimeController;
+  const { createNodeOpen, canCreateNode } = topologyAuthoring;
+  const { acpRuntime, acpRuntimesPending, agentOpeningRequest } = acpRuntimeController;
   const {
     vault, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
-  const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
+  const { openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
-  const organizationOffer = useOrganizationOffer(vault.manifest ? contentsOfFolder(vault.manifest).shape : null, vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null);
   const { neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, ontologyMapGraph, mapModel, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
@@ -180,58 +166,25 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           className="absolute inset-0 animate-[topologyFade_var(--motion-base)_var(--motion-ease)]"
         >
           {/* An empty vault never mounts the engine at all. */}
-          {(topologyOverlayState.kind === "structural-empty" || starterRecoveryActive) && !createNodeOpen ? (
+          {topologyOverlayState.kind === "structural-empty" ? <SilentSuspense><MapStartGround /></SilentSuspense> : null}
+          {topologyOverlayState.kind === "structural-empty" && canCreateNode && !createNodeOpen ? (
             <StartStackClearOfWorkCard>
-            {/* A writable vault gets the progressive start checklist, its first step the agent's
-               analysis. Hidden while a conversation is open; closing the panel brings it back. */}
-            {startStepsVisible ? (
               <SilentSuspense>
-                <VaultStartSteps
-                  // A folder opened next starts at its own first step.
+                <MapStartSurface
+                  // A folder opened next starts at its own state.
                   key={placeRoot}
-                  folder={placeRoot}
-                  agentConnected={agentConnect.status.kind === "connected"}
-                  agentPending={acpRuntimesPending}
-                  documentCount={plainDocumentCount(vault.manifest)}
-                  onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
-                  onCreateNode={openCreateNodeWithKind}
-                  // The same starter as "start fresh in an empty folder"; not passed when documents
-                  // exist.
-                  onScaffoldStarter={
-                    (starterRecoveryActive || (vault.manifest?.docs.length ?? 0) === 0)
-                      ? handleScaffoldStarter
-                      : null
-                  }
-                  scaffolding={starterScaffolding}
-                  scaffoldFailed={starterScaffoldFailed}
-                  analyzePrompt={analyzePrompt}
-                  // Seats the instruction in the chat composer instead of making the user copy; a
-                  // person still sends it.
-                  onSendAnalyzeToAgent={
-                    agentChatUsesRuntime ? sendAnalyzeToAgent : null
-                  }
-                  // INDEX floats over the map column instead of narrowing it, so the card needs its
-                  // width to centre.
-                  indexExpanded={renderedIndexState === "expanded"}
-                  onFinish={() => { dismissStarterRecovery(); dismissStartSteps(); }}
-                  // An agent run in a terminal connects on the MCP screen; chat has its own doors.
-                  onOpenAgentConnect={() => void navigate(DESTINATION_ADDRESS.mcp)}
-                  onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
-                  organizationBusy={organizationOffer?.busy ?? false}
+                  vault={vault}
+                  placeRoot={placeRoot}
+                  firstMapRun={firstMapRun}
+                  agentOpeningRequest={agentOpeningRequest}
+                  acpRuntime={acpRuntime}
+                  acpRuntimesPending={acpRuntimesPending}
+                  orchestration={topologyAgentOrchestration}
+                  inAppTurnRunning={inAppTurnRunning}
+                  onCreateByHand={() => openCreateNodeWithKind("project")}
+                  onChooseFolder={requestVaultOpen}
                 />
               </SilentSuspense>
-            ) : topologyOverlayState.kind === "structural-empty" ? (
-              <SilentSuspense>
-                <TopologyEmptyState
-                  conceptCount={emptyTopologyNodeCount}
-                  canCreateNode={canCreateNode}
-                  onCreateNode={openCreateNode}
-                  documentCount={plainDocumentCount(vault.manifest)}
-                  agentBuilding={inAppTurnRunning || isAgentTurnRunning(vault.agentActivityStatus)}
-                  onBuildFromCode={agentChatUsesRuntime ? sendAnalyzeToAgent : null}
-                />
-              </SilentSuspense>
-            ) : null}
             </StartStackClearOfWorkCard>
           ) : topologyOverlayState.kind === "filter-sparse" ? (
             <TopologyNoMatchesState
