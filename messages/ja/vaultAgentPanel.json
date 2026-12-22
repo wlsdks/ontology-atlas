@@ -101,6 +101,7 @@
     "action": "コードから作成",
     "boundary": "接続したコードの構造と読んだファイルを、最大{cap}回のリクエストで{destination}に送ります。変更はひとつずつ表示され、元に戻せます。",
     "request": "接続されたコードから地図を作ってください。analyze_repo_structureで調べ、見つかった概念と関係をadd_conceptsとadd_relationsで追加し、validate_vault、connect_project_source、finalize_project_meaningを実行してください。",
+    "outOfReach": "このエージェントは、地図のあるプロジェクトの外に置かれたコードを読めません。そのため、接続したコードから地図を作成できません。",
     "unfinished": "地図が完成する前に終わりました。続きを依頼すると再開します。"
   },
   "connection": {

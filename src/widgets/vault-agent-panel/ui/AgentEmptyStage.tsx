@@ -3,14 +3,15 @@ import { FolderGit2, Map as MapGlyph, MessageSquareText } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { CONSTRUCTION_ROUND_CAP, type FirstWordsChip } from '@/features/vault-agent';
+import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { ConnectedCode } from '../model/use-connected-code';
 
 /**
  * An accepted, empty conversation: what the agent answers from, the starting sentences (a press
- * fills the box), and Build from code, or the way to connect the code when there is none.
+ * fills the box), and Build from code, the way to connect the code when there is none, or why
+ * connected code cannot be built from here.
  */
 export function AgentEmptyStage({
   chips,
@@ -89,6 +90,10 @@ export function AgentEmptyStage({
             wraps
           />
         </button>
+      ) : build?.code === 'out-of-reach' ? (
+        <p data-testid="construction-out-of-reach" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+          {t('construction.outOfReach')}
+        </p>
       ) : null}
     </div>
   );

@@ -99,6 +99,16 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
   nativeInvoke: () => (native.on ? vi.fn(async (command: string) => (command === 'acp_setup_plan' ? native.setupPlan : null)) : null),
 }));
 
+/** The maps whose code the app's server reads, each with the project the person opened. */
+const codeReach = vi.hoisted(() => ({ connected: new Map<string, string>(), otherwise: 'none' }));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/open-vault/tauri-open-vault-tree-facts')>()),
+  readCodeReach: async (vaultPath: string) => {
+    const projectRoot = codeReach.connected.get(vaultPath) ?? null;
+    return { projectRoot, code: projectRoot ? 'connected' : codeReach.otherwise };
+  },
+}));
+
 /** Rust's plan for a Mac with neither Node.js nor Claude Code. */
 const FROM_NOTHING = {
   runtimeId: 'claude-acp',
@@ -122,7 +132,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
-import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 type PanelProps = Parameters<typeof VaultAgentPanel>[0];
@@ -247,7 +256,7 @@ describe('VaultAgentPanel', () => {
     // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
     native.on = true;
     vi.mocked(runAgentTurn).mockClear();
-    noteOpenedProject('/project/atlas', '/project');
+    codeReach.connected.set('/project/atlas', '/project');
     renderPanel({ vaultPath: '/project/atlas' });
     expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
     expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
@@ -255,6 +264,22 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(screen.getByTestId('agent-scope-accept'));
     fireEvent.click(await screen.findByTestId('construction-action'));
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['none', 'construction-connect-source'],
+    ['out-of-reach', 'construction-out-of-reach'],
+    ['unknown', null],
+  ])('with code the server answers %s for, it offers no build and shows only %s', async (code, shown) => {
+    native.on = true;
+    codeReach.otherwise = code;
+    renderPanel({ vaultPath: '/notes', onConnectSource: vi.fn() });
+    fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+    await screen.findByTestId('agent-empty-stage');
+    if (shown) await screen.findByTestId(shown);
+    const others = ['construction-action', 'construction-connect-source', 'construction-out-of-reach'].filter((id) => id !== shown);
+    for (const other of others) expect(screen.queryByTestId(other)).not.toBeInTheDocument();
+    codeReach.otherwise = 'none';
   });
 
   it('reflow moves both columns together with a single width', () => {
@@ -499,8 +524,8 @@ describe('VaultAgentPanel', () => {
     it('asks again in another folder, so its code is never sent on the first folder\'s consent', async () => {
       native.on = true;
       vi.mocked(runAgentTurn).mockClear();
-      noteOpenedProject('/project-a/atlas', '/project-a');
-      noteOpenedProject('/project-b/atlas', '/project-b');
+      codeReach.connected.set('/project-a/atlas', '/project-a');
+      codeReach.connected.set('/project-b/atlas', '/project-b');
       const view = renderPanel({ vaultPath: '/project-a/atlas', provider: 'anthropic', localEndpoint: null });
       fireEvent.click(await screen.findByTestId('agent-scope-accept'));
       expect(await screen.findByTestId('construction-action')).toBeInTheDocument();

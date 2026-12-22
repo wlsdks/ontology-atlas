@@ -101,6 +101,7 @@
     "action": "코드에서 만들기",
     "boundary": "연결된 코드의 구조와 읽은 파일을 최대 {cap}번의 요청으로 {destination}에 보내요. 바뀐 것은 하나씩 보이고 되돌릴 수 있어요.",
     "request": "연결된 코드로 지도를 만들어 줘. analyze_repo_structure로 살펴보고, 보이는 개념과 관계를 add_concepts와 add_relations로 추가한 뒤, validate_vault, connect_project_source, finalize_project_meaning을 실행해 줘.",
+    "outOfReach": "이 에이전트는 지도가 있는 프로젝트 밖의 코드는 읽지 못해요. 그래서 연결된 코드로 지도를 만들 수 없어요.",
     "unfinished": "지도가 완성되기 전에 끝났어요. 이어서 해 달라고 요청하면 계속해요."
   },
   "connection": {

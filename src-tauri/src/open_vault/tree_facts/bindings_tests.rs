@@ -15,6 +15,7 @@ use folder_answers::tree_facts::{
 use ts_rs::{Config, TS};
 
 use crate::open_vault::picked_folder::OpenedFolder;
+use crate::vault_agent_tools::code_reach::{CodeReach, ConnectedCode};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/tree-facts-protocol.ts";
 const WRITE_ENV: &str = "TREE_FACTS_WRITE_BINDINGS";
@@ -54,6 +55,8 @@ fn generated_bindings() -> String {
         declaration::<ListedFolder>(&config),
         declaration::<PickedFolder>(&config),
         declaration::<OpenedFolder>(&config),
+        declaration::<ConnectedCode>(&config),
+        declaration::<CodeReach>(&config),
         declaration::<OutlineOf>(&config),
         declaration::<ProjectOutline>(&config),
         declaration::<OutlineFolder>(&config),

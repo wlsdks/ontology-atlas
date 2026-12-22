@@ -238,6 +238,14 @@ isCode: boolean,
  */
 atlasTaken: boolean, };
 
+export type ConnectedCode = "connected" | "out-of-reach" | "none" | "unknown";
+
+export type CodeReach = {
+/**
+ * The project this map stands in, when the person opened that project too.
+ */
+projectRoot: string | null, code: ConnectedCode, };
+
 /**
  * Which files make a folder worth naming.
  */

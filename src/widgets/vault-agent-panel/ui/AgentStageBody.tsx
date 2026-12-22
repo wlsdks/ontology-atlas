@@ -5,12 +5,12 @@ import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { Button } from '@/shared/ui';
 
 import { approvalOutcome } from '../model/approval-outcome';
 import type { ConceptName } from '../model/concept-names';
 import type { AgentPanelStage } from '../model/panel-stage';
-import type { ConnectedCode } from '../model/use-connected-code';
 import type { useVaultAgent } from '../model/use-vault-agent';
 import { AgentChooseConnection } from './AgentChooseConnection';
 import { AgentEmptyStage } from './AgentEmptyStage';

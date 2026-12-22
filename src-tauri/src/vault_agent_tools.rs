@@ -33,6 +33,7 @@ use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 
 mod bound_folders;
+pub(crate) mod code_reach;
 mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -176,9 +177,9 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 
 /// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
 /// source and not a position the picker refuses (home, a system folder), nor the container the app
-/// grants to itself. `read_picked_folder`
-/// tells the page the same answer, which its permission rules go by. Without it the server finds
-/// the repository by itself, which for `<project>/atlas` may be the vault alone.
+/// grants to itself. `read_picked_folder` and `read_code_reach` tell the page the same answer, which
+/// its permission rules go by. Without it the server finds the repository by itself, which for
+/// `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {
         return None;

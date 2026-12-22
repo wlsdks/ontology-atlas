@@ -1026,6 +1026,61 @@ fn a_map_inside_its_connected_repository_is_built_from_that_repository() {
 }
 
 #[test]
+fn a_build_is_offered_only_for_code_the_server_will_read() {
+    use code_reach::{ConnectedCode, code_reach};
+    let base = temp_dir("code-reach");
+    let shop = base.join("shop");
+    std::fs::create_dir_all(&shop).unwrap();
+    git_repository(&shop);
+    let map_in = |place: &str| {
+        let map = base.join(place);
+        std::fs::create_dir_all(&map).unwrap();
+        map
+    };
+    let inside = map_in("shop/docs/map");
+    let nested = map_in("shop/docs/own-history");
+    git_repository(&nested);
+    let beside = map_in("notes");
+    let _scope = EnforcedScope::granting(&[base.to_path_buf()]);
+    let reach = |map: &Path| code_reach(&map.to_string_lossy()).unwrap().code;
+    for map in [&inside, &nested, &beside] {
+        assert_eq!(reach(map), ConnectedCode::None, "{map:?}");
+        bind_projects(map, &[&shop.to_string_lossy()]);
+    }
+    assert_eq!(reach(&inside), ConnectedCode::Connected);
+    assert_eq!(
+        reach(&nested),
+        ConnectedCode::OutOfReach,
+        "a map with a history of its own is all the server would survey"
+    );
+    assert_eq!(reach(&beside), ConnectedCode::OutOfReach);
+    std::fs::write(beside.join(".ontology-atlas/project-sources.json"), "{").unwrap();
+    assert_eq!(reach(&beside), ConnectedCode::Unknown);
+
+    #[cfg(unix)]
+    {
+        let linked = base.join("linked");
+        std::os::unix::fs::symlink(&shop, &linked).unwrap();
+        assert_eq!(reach(&linked.join("docs/map")), ConnectedCode::Connected);
+    }
+}
+
+/// The map alone was opened, and the project around it, with no Git, is connected afterwards.
+#[test]
+fn a_project_connected_after_its_map_was_opened_is_readable_at_once() {
+    use code_reach::{ConnectedCode, code_reach};
+    let project = temp_dir("connected-later");
+    let map = project.join("atlas");
+    std::fs::create_dir_all(&map).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&map));
+    let code = || code_reach(&map.to_string_lossy()).unwrap().code;
+    assert_eq!(code(), ConnectedCode::None);
+    crate::vault::grants::grant_source_root(&project);
+    bind_projects(&map, &[&project.to_string_lossy()]);
+    assert_eq!(code(), ConnectedCode::Connected);
+}
+
+#[test]
 fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
     let vault = temp_dir("unresolvable");
     let missing = vault.join("gone");
