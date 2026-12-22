@@ -59,6 +59,7 @@ export const HARNESS_EDITS = [
   ),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
+  edit("src-tauri/src/app_shell/open_in_editor.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/library/reveal.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/vault/vectors/commands.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),

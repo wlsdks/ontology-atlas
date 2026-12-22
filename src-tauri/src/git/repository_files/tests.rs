@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::time::{Duration, SystemTime};
 
+#[cfg(unix)]
 use super::differences::one_difference;
 use super::test_support::Planted;
 use super::*;
