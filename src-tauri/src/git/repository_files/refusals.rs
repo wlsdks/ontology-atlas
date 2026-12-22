@@ -30,7 +30,9 @@ pub(in super::super) enum NoTick {
     OwnRepository,
     /// Only this repository's own config names its filter, which Atlas does not start.
     Filter,
-    /// The names differ only in letter case, which this disk does not tell apart.
+    /// The name it had before still finds a file: itself, when the names differ only in letter case
+    /// and this disk does not tell them apart, or another that stands there again. A commit of both
+    /// names reads each from the disk.
     LetterCase,
     /// A new file outside a sparse checkout, which Git does not take.
     Sparse,
@@ -107,7 +109,7 @@ pub(in super::super) fn judge(
         attributes,
     };
     let (kept, unregistered, outside) = (kept??, unregistered??, outside?);
-    let folded = same_name_to_the_disk(repo_root, files)?;
+    let folded = with_a_file_under_the_old_name(repo_root, files)?;
     for file in files {
         let is_in = |names: &BTreeSet<String>| names.contains(&file.path);
         let reason = if file.how == How::Conflict {
@@ -213,9 +215,9 @@ fn outside_the_checkout(
         .collect())
 }
 
-/// The files whose old and new name find one file on this disk: a rename in the index, or a removal
-/// and a new file where Git was told that the disk tells the names apart.
-fn same_name_to_the_disk(
+/// The renamed files whose old name finds a file on this disk, and those of a removal and a new file
+/// where Git was told that the disk tells the two names apart.
+fn with_a_file_under_the_old_name(
     repo_root: &Path,
     files: &[ChangedFile],
 ) -> Result<BTreeSet<String>, String> {
@@ -224,8 +226,7 @@ fn same_name_to_the_disk(
     let mut is_removed_in_name_alone = false;
     for file in files.iter().filter(|file| file.known == Known::Tracked) {
         if let Some(old) = &file.old_path {
-            // Its old name alone says nothing: `add -N` of the new one leaves the old in the index.
-            if held.on_disk(old.as_bytes()) == held.on_disk(file.path.as_bytes()) {
+            if is_stored_by_git(&repo_root.join(old)) {
                 same.insert(file.path.clone());
             }
         } else if file.how == How::Deleted
@@ -244,6 +245,13 @@ fn same_name_to_the_disk(
         }
     }
     Ok(same)
+}
+
+/// Whether a commit of this name would store what stands there: anything but a folder, or a folder
+/// that is a repository.
+pub(in super::super) fn is_stored_by_git(place: &Path) -> bool {
+    std::fs::symlink_metadata(place)
+        .is_ok_and(|found| !found.is_dir() || std::fs::symlink_metadata(place.join(".git")).is_ok())
 }
 
 fn holds_nothing_to_commit(file: &ChangedFile, judged: &Judged) -> bool {

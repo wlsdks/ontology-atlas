@@ -116,6 +116,7 @@
   "commit-rejected": "提交被拒绝，可能是提交钩子拦下了它。",
   "commit-removed-kept": "未提交。这些文件已从 Git 中移除，但仍在这台电脑上，提交此文件夹会把它们重新加入。若要保持移除，请在终端中提交。若要保留在 Git 中，请先对它们运行 git add。",
   "commit-unseen-edits": "未提交。Git 被设置为将这些文件视为未更改，因此这里不显示它们的改动，但提交此文件夹会记录这些改动。要提交它们，请在终端中用 git update-index 取消这些文件的 assume-unchanged 标记。若不想包含它们，请在终端中提交其他文件。",
+  "commit-made-not-compared": "提交已创建，但 Atlas 无法核对其中的内容。推送之前，请先在提交列表中查看它。",
   "remote-url-empty": "请填写要推送到的仓库地址。",
   "remote-url-leading-dash": "地址不能以短横线开头。请只粘贴仓库地址。",
   "remote-url-has-whitespace": "地址里有空格。请只粘贴仓库地址。",

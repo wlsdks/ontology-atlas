@@ -116,6 +116,7 @@
   "commit-rejected": "커밋이 거부됐어요. 커밋 훅이 막았을 수 있어요.",
   "commit-removed-kept": "커밋하지 않았어요. 이 파일들은 Git에서 뺐지만 이 컴퓨터에는 남아 있어서, 이 폴더를 커밋하면 다시 들어가요. 빼 두려면 터미널에서 커밋하세요. Git에 남기려면 먼저 이 파일들에 git add를 실행하세요.",
   "commit-unseen-edits": "커밋하지 않았어요. 이 파일들은 바뀌지 않은 것으로 보라고 Git에 정해 두어서 바뀐 내용이 여기에 보이지 않는데, 이 폴더를 커밋하면 함께 기록돼요. 함께 커밋하려면 터미널에서 이 파일들에 git update-index --no-assume-unchanged를 실행하세요. 빼려면 다른 파일들을 터미널에서 커밋하세요.",
+  "commit-made-not-compared": "커밋은 만들어졌지만 그 안에 무엇이 들어갔는지 Atlas가 확인하지 못했어요. 푸시하기 전에 커밋 목록에서 살펴봐 주세요.",
   "remote-url-empty": "보낼 저장소 주소를 적어 주세요.",
   "remote-url-leading-dash": "주소는 붙임표로 시작할 수 없어요. 저장소 주소만 붙여 넣어 주세요.",
   "remote-url-has-whitespace": "주소에 공백이 들어 있어요. 저장소 주소만 붙여 넣어 주세요.",
