@@ -71,7 +71,7 @@
     "desktop:signing-setup": "node scripts/desktop-release/apple-signing-setup.mjs",
     "desktop:notarize": "node scripts/desktop-release/notarize-macos-dmg.mjs",
     "tauri": "tauri",
-    "desktop:dev": "pnpm tauri dev",
+    "desktop:dev": "pnpm mcp:build-local && pnpm tauri dev --config src-tauri/tauri.dev.conf.json",
     "notice:build": "node scripts/licenses/build-notice.mjs",
     "notice:check": "node scripts/licenses/build-notice.mjs --check",
     "licenses:check": "node scripts/licenses/check-licenses.mjs",

@@ -21,8 +21,8 @@ the file is missing. No test and no lint starts that file.
 
 ## What we did
 
-- A test or lint build of the app puts an empty file where the MCP server is missing, as CI already
-  did. A release build of the app refuses an empty one, and nothing takes it for a program.
+- A build of the app puts an empty file where the MCP server is missing, as CI already did. Packaging
+  the app looks at the file when it copies it and refuses an empty one.
 - `site-data` and `pnpm mcp:build-local` build in a Cargo profile of their own, `local`: optimised, but
   without link-time optimisation, with sixteen units and incremental compilation. The Git hooks use
   the local command.

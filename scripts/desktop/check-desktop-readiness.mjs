@@ -1151,10 +1151,10 @@ if (pkg.scripts?.tauri === "tauri") {
   fail("package.json must expose tauri as the Tauri CLI alias");
 }
 
-if (pkg.scripts?.["desktop:dev"] === "pnpm tauri dev") {
+if (pkg.scripts?.["desktop:dev"] === "pnpm mcp:build-local && pnpm tauri dev --config src-tauri/tauri.dev.conf.json") {
   pass("desktop dev script launches the Tauri shell");
 } else {
-  fail("package.json must expose desktop:dev as pnpm tauri dev");
+  fail("package.json must expose desktop:dev as pnpm mcp:build-local && pnpm tauri dev --config src-tauri/tauri.dev.conf.json");
 }
 
 // The bundled MCP server is app payload — it must be compiled **before** Tauri

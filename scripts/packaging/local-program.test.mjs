@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { programPath } from '../../mcp/src/index.js';
 import { SITE_DATA_CARGO_BUILD, siteDataProgramPath } from './build-site-data.mjs';
+import { shippedProgramProblem } from './check-shipped-program.mjs';
 import { cargoProgramPath, hostProgramTriple, sidecarPath } from './rust-mcp-program.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -44,6 +45,24 @@ test('the MCP bundle takes no empty stand-in for a program', (t) => {
   const bundle = run('scripts/packaging/build-mcp-bundle.mjs', '--check', `--program=${TRIPLE}=${empty}`);
   assert.notEqual(bundle.status, 0);
   assert.match(bundle.stderr, /program is missing/);
+});
+
+test('packaging the app looks at the program it copies, and refuses a missing or empty one', (t) => {
+  const conf = JSON.parse(read('src-tauri/tauri.conf.json'));
+  assert.equal(conf.build.beforeBundleCommand, 'node scripts/packaging/check-shipped-program.mjs');
+  const root = mkdtempSync(path.join(tmpdir(), 'atlas-shipped-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.match(shippedProgramProblem(root, TRIPLE), /missing or an empty stand-in/);
+  mkdirSync(path.dirname(sidecarPath(root, TRIPLE)), { recursive: true });
+  writeFileSync(sidecarPath(root, TRIPLE), '');
+  assert.match(shippedProgramProblem(root, TRIPLE), /missing or an empty stand-in/);
+  writeFileSync(sidecarPath(root, TRIPLE), 'program');
+  assert.equal(shippedProgramProblem(root, TRIPLE), null);
+});
+
+test('the development app carries the program the Git hooks keep current', () => {
+  const { externalBin } = JSON.parse(read('src-tauri/tauri.dev.conf.json')).bundle;
+  assert.deepEqual(externalBin.map((name) => path.join(ROOT, 'src-tauri', `${name}-${TRIPLE}`)), [programPath(ROOT).replace(/\.exe$/, '')]);
 });
 
 test('--local refuses another target and a debug build', () => {

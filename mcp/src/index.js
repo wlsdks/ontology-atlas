@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 const PROGRAM = 'ontology-atlas-mcp';
 const SERVER_CRATE = 'mcp-server';
 
-/** Beside the program: `{ "pid": <build process>, "log": "<file>" }` while a build after a pull runs. */
+/** In `src-tauri/binaries/`: `{ "pid": <build process>, "log": "<file>" }` while a build after a pull runs. */
 export const BUILD_MARKER = `.${PROGRAM}-build.json`;
 
 const TRIPLES = {
