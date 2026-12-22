@@ -15,6 +15,7 @@
   "noDomain": "도메인 밖",
   "nextRead": "다음 대조",
   "sectionConcepts": "개념 {count}개",
+  "settle": "코드와 대조하기",
   "check": "{count}줄 대조하기",
   "settleNext": "코드와 {count}줄 대조하기",
   "settleNone": "남은 줄은 사람이 맡아 둔 문서에 있어요",

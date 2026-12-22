@@ -51,12 +51,15 @@ export function UnknownsList({
   topKey,
   onSelect,
   domainOf,
+  heightsKey,
 }: {
   groups: readonly ListBlock[];
   index: UnknownsListIndex;
   labels: ReadonlyMap<string, ConceptLabel>;
   /** The title of the domain holding a concept, or `null`. */
   domainOf: (slug: string) => string | null;
+  /** Names the list's measured rows for the app's run, beside its scroller's kept place. */
+  heightsKey: string | null;
   label: string;
   selectedKey: string | null;
   /** A row picked as the start of its domain: it is shown at the list's top, with what follows under it. */
@@ -67,6 +70,7 @@ export function UnknownsList({
   const [range, listRef, scrollToGroup] = useWindowedRows<HTMLDivElement>({
     count: groups.length,
     estimate: groupEstimate(groups.length, index.keys.length),
+    heightsKey,
   });
   const revealingRef = useRef<string | null>(null);
 

@@ -15,6 +15,7 @@
   "noDomain": "No domain",
   "nextRead": "Next check",
   "sectionConcepts": "{count, plural, one {# concept} other {# concepts}}",
+  "settle": "Check lines against the code",
   "check": "Check {count, plural, one {# line} other {# lines}}",
   "settleNext": "Check {count, plural, one {# line} other {# lines}} against the code",
   "settleNone": "The lines left are in reserved documents.",

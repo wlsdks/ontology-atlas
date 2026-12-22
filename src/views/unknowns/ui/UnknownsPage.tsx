@@ -528,6 +528,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                     label={t('title')}
                     selectedKey={currentKey}
                     topKey={topKey}
+                    heightsKey={rootPath && `${rootPath}:unknowns:list`}
                     onSelect={selectKey}
                   />
                 </div>

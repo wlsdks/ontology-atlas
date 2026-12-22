@@ -15,6 +15,7 @@
   "noDomain": "无领域",
   "nextRead": "下一次核对",
   "sectionConcepts": "{count} 个概念",
+  "settle": "对照代码核对",
   "check": "核对 {count} 行",
   "settleNext": "对照代码核对 {count} 行",
   "settleNone": "剩下的行都在由人保留的文档中",
