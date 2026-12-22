@@ -302,11 +302,18 @@ pub(super) fn vault_document_path(relative_path: &str, vault_spec: &str) -> Resu
         parts.push(segment);
     }
     let normalized = parts.join("/");
-    let inside = vault_spec == "." || normalized.starts_with(&format!("{vault_spec}/"));
-    if !inside {
+    if !is_inside(&normalized, vault_spec) {
         return Err(coded("restore-path-invalid", ""));
     }
     Ok(normalized)
+}
+
+/// Whether a repository-relative name lies in the folder `vault_spec` names.
+pub(super) fn is_inside(path: &str, vault_spec: &str) -> bool {
+    vault_spec == "."
+        || path
+            .strip_prefix(vault_spec)
+            .is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Refs, ranges and options never reach git.

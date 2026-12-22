@@ -72,6 +72,29 @@ fn a_file_renamed_from_a_secret_name_is_withheld_under_both() {
     assert_eq!(document(Some(hash), None)["withheld"], "secretName");
 }
 
+/// The folder's own diff shows such a file as new, and names nothing it came from.
+#[test]
+fn a_secret_file_moved_in_from_outside_the_folder_is_withheld() {
+    let (scratch, _) = with_secret("withheld-moved-in");
+    let vault = scratch.work.join("docs");
+    fs::create_dir_all(&vault).unwrap();
+    let vault = vault.to_string_lossy().into_owned();
+    let path = "docs/notes.md";
+    let document = |source: Option<String>| {
+        sent(git_document_diff(vault.clone(), path.into(), source, None).unwrap())
+    };
+    scratch.git(&["mv", ".env", path]);
+    let tree = sent(git_diff(vault.clone(), None).unwrap());
+    assert_eq!(tree["withheld"], json!([path]));
+    assert_eq!(document(None)["withheld"], "secretName");
+
+    scratch.git(&["commit", "-qm", "move"]);
+    let hash = scratch.git(&["rev-parse", "HEAD"]);
+    let commit = sent(git_commit_diff(vault.clone(), hash.clone()).unwrap());
+    assert_eq!(commit["withheld"], json!([path]));
+    assert_eq!(document(Some(hash))["withheld"], "secretName");
+}
+
 #[cfg(unix)]
 #[test]
 fn an_untracked_link_is_named_and_not_followed() {

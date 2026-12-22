@@ -9,6 +9,7 @@ use confined_files::VaultRoot;
 use serde::Serialize;
 
 use super::super::runner::run_git;
+use super::is_inside;
 use crate::code_reader::HIDDEN;
 use crate::code_reader::refusal::path_refusal;
 use crate::coded_error::coded;
@@ -32,28 +33,33 @@ pub(in super::super) fn is_secret_name(path: &str) -> bool {
     path_refusal(path).is_some_and(|refusal| refusal != HIDDEN)
 }
 
-/// Every name in `args`' diff whose text is withheld. A file renamed from or to a secret name is
-/// withheld under both, or its new name would show the old one's text.
+/// The names in the folder `vault_spec` whose text `args`' diff withholds. A file renamed from or
+/// to a secret name is withheld under both, or its new name would show the old one's text.
 pub(in super::super) fn withheld_names(
     repo_root: &Path,
     args: &[&str],
-    pathspec: &str,
+    vault_spec: &str,
 ) -> Result<BTreeSet<String>, String> {
-    Ok(diffed_files(repo_root, args, pathspec)?
-        .into_iter()
-        .filter(DiffedFile::is_withheld)
-        .flat_map(|file| file.names)
-        .collect())
+    Ok(withheld_in(&diffed_files(repo_root, args)?, vault_spec))
+}
+
+pub(in super::super) fn withheld_in(files: &[DiffedFile], vault_spec: &str) -> BTreeSet<String> {
+    files
+        .iter()
+        .filter(|file| file.is_withheld())
+        .flat_map(|file| file.names_in(vault_spec))
+        .map(str::to_string)
+        .collect()
 }
 
 /// `args`' patch without the withheld files, and their names. A diff Git refuses is empty.
 pub(in super::super) fn patch_without_secrets(
     repo_root: &Path,
     args: &[&str],
-    pathspec: &str,
+    vault_spec: &str,
 ) -> Result<(String, BTreeSet<String>), String> {
-    let files = diffed_files(repo_root, args, pathspec)?;
-    let (withheld, shown): (Vec<_>, Vec<_>) = files.into_iter().partition(DiffedFile::is_withheld);
+    let files = diffed_files(repo_root, args)?;
+    let withheld = withheld_in(&files, vault_spec);
     let patch = |paths: &[&str]| -> Result<String, String> {
         let mut run = args.to_vec();
         run.extend(["--patch", "-M", "--"]);
@@ -66,22 +72,24 @@ pub(in super::super) fn patch_without_secrets(
         })
     };
     if withheld.is_empty() {
-        return Ok((patch(&[pathspec])?, BTreeSet::new()));
+        return Ok((patch(&[vault_spec])?, withheld));
     }
     let mut whole = String::new();
+    let shown: Vec<&DiffedFile> = files.iter().filter(|file| !file.is_withheld()).collect();
     for files in shown.chunks(FILES_PER_RUN) {
         let paths: Vec<&str> = files
             .iter()
-            .flat_map(|file| file.names.iter().map(String::as_str))
+            .flat_map(|file| file.names_in(vault_spec))
             .collect();
-        whole.push_str(&patch(&paths)?);
+        if !paths.is_empty() {
+            whole.push_str(&patch(&paths)?);
+        }
     }
-    let names = withheld.into_iter().flat_map(|file| file.names).collect();
-    Ok((whole, names))
+    Ok((whole, withheld))
 }
 
 /// One file of a diff: its name, or its old and new name when Git reads a rename.
-struct DiffedFile {
+pub(in super::super) struct DiffedFile {
     names: Vec<String>,
 }
 
@@ -89,15 +97,23 @@ impl DiffedFile {
     fn is_withheld(&self) -> bool {
         self.names.iter().any(|name| is_secret_name(name))
     }
+
+    fn names_in(&self, vault_spec: &str) -> impl Iterator<Item = &str> {
+        self.names
+            .iter()
+            .map(String::as_str)
+            .filter(move |name| is_inside(name, vault_spec))
+    }
 }
 
-fn diffed_files(
+/// Every file of `args`' diff in the whole repository: a diff of the folder alone reads a file moved
+/// in from outside as new, and would not see the name it came from.
+pub(in super::super) fn diffed_files(
     repo_root: &Path,
     args: &[&str],
-    pathspec: &str,
 ) -> Result<Vec<DiffedFile>, String> {
     let mut run = args.to_vec();
-    run.extend(["--name-status", "-z", "-M", "--", pathspec]);
+    run.extend(["--name-status", "-z", "-M", "--"]);
     let out = run_git(repo_root, &run)?;
     if !out.success {
         return Err(coded("git-command-failed", out.stderr));
