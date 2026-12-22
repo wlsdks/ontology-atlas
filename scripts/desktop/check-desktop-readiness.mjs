@@ -388,21 +388,16 @@ if (
   );
 }
 
-/*
- * The sidecar build is part of this script: `tauri.conf.json` names
- * `src-tauri/binaries/ontology-atlas-mcp-<triple>`, which `.gitignore` excludes, so a fresh
- * checkout's Rust test build dies in the build script on a missing resource. It takes 2.6 s when current.
- */
 if (
   pkg.scripts?.["test:desktop:bridge"] ===
-  "pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts && pnpm mcp:build-binary && node scripts/ci/rust-test.mjs --workspace"
+  "pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts && node scripts/ci/rust-test.mjs --workspace"
 ) {
   pass(
-    "desktop native vault bridge tests build the sidecar, then cover WebView handle shim, agent config validation, Rust path guard, and a manifest from cached rows equal to one from files",
+    "desktop native vault bridge tests cover WebView handle shim, agent config validation, Rust path guard, and a manifest from cached rows equal to one from files",
   );
 } else {
   fail(
-    "package.json must expose test:desktop:bridge for the Tauri vault bridge contract, building the MCP sidecar before the Rust tests so a fresh worktree does not fail on the missing resource",
+    "package.json must expose test:desktop:bridge for the Tauri vault bridge contract",
   );
 }
 

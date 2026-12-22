@@ -1,4 +1,4 @@
-use std::{env, path::Path};
+use std::{env, fs::File, io::ErrorKind, path::Path, time::SystemTime};
 
 fn main() {
     let mut attributes = tauri_build::Attributes::new();
@@ -7,7 +7,32 @@ fn main() {
             .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
         embed_app_manifest_in_every_target();
     }
+    if env::var("PROFILE").is_ok_and(|profile| profile == "debug") {
+        place_mcp_stand_in();
+    }
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
+}
+
+/// tauri-build refuses to compile the app while the file `externalBin` names is missing, and no test
+/// or lint starts that file, so a debug build puts an empty one where there is none. It is dated
+/// 1970: the launcher and the push hook then take it for a stale program and build a real one. A
+/// release build still stops without the program it ships.
+fn place_mcp_stand_in() {
+    let target = env::var("TARGET").expect("Cargo names the target");
+    let suffix = if target.contains("windows") {
+        ".exe"
+    } else {
+        ""
+    };
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    std::fs::create_dir_all(&folder).expect("the folder of the MCP program");
+    match File::create_new(folder.join(format!("ontology-atlas-mcp-{target}{suffix}"))) {
+        Ok(stand_in) => stand_in
+            .set_modified(SystemTime::UNIX_EPOCH)
+            .expect("the date of the MCP program's stand-in"),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+        Err(error) => panic!("cannot place a stand-in for the MCP program: {error}"),
+    }
 }
 
 fn targets_windows_msvc() -> bool {

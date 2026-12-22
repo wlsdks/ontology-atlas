@@ -395,7 +395,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   );
 
   const workflow = readFileSync(new URL('../../.github/workflows/windows-beta-check.yml', import.meta.url), 'utf8');
-  const [clippy, format] = RUST_LINT_COMMAND.split(' && ').slice(1);
+  const [clippy, format] = RUST_LINT_COMMAND.split(' && ');
   const job = (name) => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
     assert.ok(start > -1, `windows-beta-check.yml has no ${name} job`);
