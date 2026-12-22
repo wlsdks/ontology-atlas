@@ -12,7 +12,8 @@ use super::Follower;
 use super::homes::folder_name;
 use super::records::read_record;
 use super::steps::{STEP_COUNT_CAP, STEP_MS, ToolUseSteps};
-use super::tail::{Cursor, READ_CAP_BYTES, opened, read_appended, read_within};
+use super::tail::{Cursor, READ_CAP_BYTES, opened, read_appended, read_back, read_within};
+use super::trail::STEPS_KEPT;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 const SESSION_ID: &str = "5e551d0f-0b7a-4c1e-9e6d-sessionid";
@@ -485,7 +486,8 @@ fn a_cursor_outlives_leaving_the_targets_for_an_hour() {
 }
 
 /// Background subagents end by a notification in the session's file. One quiet since before the
-/// first read's tail may have ended in the bytes that were not read, so it is unknown.
+/// first read's tail may have ended in the bytes that were not read, so it is unknown. With the
+/// steps read off nothing goes back for them.
 #[test]
 fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
     let plants = plant("tail");
@@ -499,7 +501,9 @@ fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
     assert!(padded.len() as u64 > READ_CAP_BYTES);
     plants.scratch.write(&plants.session_file, &padded);
 
-    let rows = read_rows(&plants, &mut Follower::default());
+    let mut follower = Follower::default();
+    follower.set_steps(false);
+    let rows = read_rows(&plants, &mut follower);
     let row = &payload(&rows)[0];
     let mut running = running_types(row);
     running.sort();
@@ -507,12 +511,13 @@ fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
     assert_eq!(row["subagents"]["unknown"], 2, "C, quiet 40 minutes, and F");
 }
 
-/// A later read that skips part of the session's file moves the first time it read forward; a
+/// Without steps, a later read that skips part of the session's file moves the first time it read forward; a
 /// followed subagent that keeps writing is still running, never stuck as unknown.
 #[test]
 fn a_followed_subagent_survives_an_onward_skipped_read() {
     let plants = plant("onward-skip");
     let mut follower = Follower::default();
+    follower.set_steps(false);
     read_rows(&plants, &mut follower);
 
     let later = plants.now_ms + 10 * MINUTE_MS;
@@ -554,16 +559,16 @@ fn a_spent_budget_leaves_the_rest_for_the_next_read() {
 
     let mut budget = 10 * 1024;
     let part = read_within(&file, &mut cursor, &mut budget).expect("a read");
-    assert!(!part.skipped);
+    assert!(part.skipped.is_none());
     let taken = part.lines.len() / record.len();
     assert!(taken > 0 && budget < record.len() as u64);
 
     let rest = read_within(&file, &mut cursor, &mut (1024 * 1024)).expect("a read");
-    assert!(!rest.skipped);
+    assert!(rest.skipped.is_none());
     assert_eq!(rest.lines.len() / record.len(), 100 - taken);
 }
 
-/// One session's read takes at most about 1 MiB of transcripts, its subagents' most recently
+/// Without steps, one session's read takes at most about 1 MiB of transcripts, its subagents' most recently
 /// active first, and leaves the rest for the next read.
 #[test]
 fn one_session_read_takes_at_most_one_mebibyte_newest_subagents_first() {
@@ -580,7 +585,9 @@ fn one_session_read_takes_at_most_one_mebibyte_newest_subagents_first() {
         set_modified(&file, plants.now_ms - 500 * index);
     }
     opened::take();
-    read_rows(&plants, &mut Follower::default());
+    let mut follower = Follower::default();
+    follower.set_steps(false);
+    read_rows(&plants, &mut follower);
     let (paths, bytes) = opened::take();
     assert!(bytes as u64 <= super::SESSION_READ_CAP_BYTES);
     assert!(bytes as u64 > super::SESSION_READ_CAP_BYTES - READ_CAP_BYTES);
@@ -602,19 +609,19 @@ fn one_read_takes_at_most_256_kib_and_drops_the_line_it_begins_inside() {
 
     let first = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert!(opened::take().1 as u64 <= READ_CAP_BYTES);
-    assert!(first.skipped && !first.from_start);
+    assert!(first.first && first.skipped.is_some());
     assert!(first.lines.starts_with(b"{"));
     assert!(first.lines.ends_with(b"\n"));
 
     scratch.append(&file, &record.repeat(300));
     let second = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert!(opened::take().1 as u64 <= READ_CAP_BYTES);
-    assert!(second.skipped);
+    assert!(!second.first && second.skipped.is_some());
 
     scratch.append(&file, &record.repeat(2));
     let third = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert_eq!(opened::take().1, record.len() * 2);
-    assert!(!third.skipped);
+    assert!(third.skipped.is_none());
     assert_eq!(third.lines, record.repeat(2).as_bytes());
 }
 
@@ -1128,11 +1135,9 @@ fn a_secret_in_a_subagents_task_is_masked() {
 }
 
 mod steps_lease {
-    use std::time::{Duration, Instant};
-
     use serde_json::Value;
 
-    use super::super::super::{Reader, STEPS_LEASE, SessionRow};
+    use super::super::super::{Reader, SessionRow};
     use super::{Plants, SESSION_ID};
     use super::{SESSIONS, joined, listed, payload, plant, read_at, rows};
 
@@ -1162,15 +1167,13 @@ mod steps_lease {
     fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {
         let plants = plant("lease-alternate");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        assert_eq!(reader.steps_for_ask(true, start), (true, false));
+        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
         assert!(read_at(&plants, &mut reader.follower, plants.now_ms));
         let counts = answer(&plants, &reader, true)["toolUses"].clone();
         for ask in 1..60u64 {
             let steps_ask = ask % 2 == 0;
-            let now = start + Duration::from_secs(2 * ask);
             assert_eq!(
-                reader.steps_for_ask(steps_ask, now),
+                reader.steps_for_ask(steps_ask.then_some(plants.repo.as_path())),
                 (true, false),
                 "ask {ask}"
             );
@@ -1188,34 +1191,31 @@ mod steps_lease {
         }
     }
 
-    /// Ten seconds with no steps ask, stepless asks or none, drop every step held.
+    /// What the lease does 10 s after the last steps ask, whether another ask came or none.
     #[test]
-    fn ten_seconds_with_no_steps_ask_drop_the_steps() {
+    fn the_lease_ending_drops_the_steps_with_no_ask_at_all() {
         let plants = plant("lease-ends");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        reader.steps_for_ask(true, start);
+        reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         let serial = reader.serial;
-        for second in [2, 4, 6, 8] {
-            let now = start + Duration::from_secs(second);
-            assert_eq!(reader.steps_for_ask(false, now), (true, false));
-        }
-        assert_eq!(
-            reader.steps_for_ask(false, start + STEPS_LEASE),
-            (false, true),
-            "the lease ran out"
-        );
+        assert_eq!(reader.steps_for_ask(None), (true, false));
+        reader.end_steps();
         assert_eq!(reader.serial, serial + 1);
         assert!(!has_steps(&answer(&plants, &reader, true)), "nothing held");
+        assert_eq!(
+            reader.steps_for_ask(None),
+            (false, true),
+            "the counts are read again at once"
+        );
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(
             !has_steps(&answer(&plants, &reader, true)),
             "read without steps"
         );
         assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(12)),
+            reader.steps_for_ask(Some(&plants.repo)),
             (true, true),
             "a steps ask renews it"
         );
@@ -1226,8 +1226,7 @@ mod steps_lease {
     fn the_switch_going_off_drops_the_steps_at_once() {
         let plants = plant("lease-switch");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        reader.steps_for_ask(true, start);
+        reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         reader.switch_steps(false);
@@ -1236,14 +1235,501 @@ mod steps_lease {
             "dropped at once"
         );
         assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(1)),
-            (false, false),
+            reader.steps_for_ask(Some(&plants.repo)),
+            (false, true),
             "a steps ask cannot turn it back on"
         );
         reader.switch_steps(true);
-        assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(2)),
-            (true, true)
-        );
+        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, true));
     }
+
+    /// Your turn asks without steps on its own clock and may be the one that reads the files each
+    /// time; the steps ask after it, with no file due, still answers what was read.
+    #[test]
+    fn a_steps_ask_answers_the_trail_when_another_ask_read_the_files() {
+        use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+        use crate::work_status::agent_sessions::{READER, ReadStatus, sessions_read};
+        use crate::work_status::step_trail;
+        let plants = plant("trail-starved");
+        plants
+            .scratch
+            .write(&plants.repo.join(".git/HEAD"), "ref: refs/heads/main\n");
+        for folder in ["objects", "refs"] {
+            std::fs::create_dir_all(plants.repo.join(".git").join(folder)).expect("folder");
+        }
+        let process = AgentProcess {
+            pid: super::PID,
+            tool: AgentTool::ClaudeCode,
+            started_at: SESSIONS[0].1,
+            folder: plants.repo.clone(),
+            terminal: None,
+        };
+        let mut guard = READER.lock().expect("the reader");
+        let reader = guard.insert(Reader::default());
+        let now = std::time::Instant::now();
+        reader.take(ReadStatus::Read, listed(&plants.repo, SESSION_ID));
+        assert!(reader.pace.take_turn(now, &SESSIONS));
+        reader.pace.read_ended(now);
+        reader.steps_for_ask(Some(&plants.repo));
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        reader.records_pace.read_at(now);
+        drop(guard);
+        let ask = |steps| {
+            sessions_read(
+                &plants.repo,
+                std::slice::from_ref(&process),
+                &plants.repo,
+                None,
+                steps,
+            )
+        };
+        assert!(ask(false).is_some());
+        assert!(step_trail::read(&plants.repo, None).is_none());
+        assert!(ask(true).is_some());
+        let read = step_trail::read(&plants.repo, None).expect("a trail");
+        assert_eq!(read.hands.len(), 5);
+    }
+
+    /// Review: the lease never ends while another repository's Monitor keeps asking.
+    #[test]
+    fn a_steps_ask_for_another_repository_drops_what_was_held_of_the_first() {
+        let plants = plant("other-root");
+        let other = plants.repo.with_file_name("other");
+        let mut reader = Reader::default();
+        reader.steps_for_ask(Some(&plants.repo));
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        assert!(
+            !reader
+                .follower
+                .known_hands(&super::key(), super::PID)
+                .is_empty()
+        );
+        assert!(reader.reads_steps_elsewhere(&other));
+        assert!(!reader.reads_steps_elsewhere(&plants.repo));
+        assert_eq!(reader.steps_for_ask(Some(&other)), (true, true));
+        assert!(
+            reader
+                .follower
+                .known_hands(&super::key(), super::PID)
+                .is_empty()
+        );
+        assert!(!has_steps(&answer(&plants, &reader, true)));
+    }
+
+    /// With a page that asks nothing more, the lease's own end empties the reader and the trail.
+    #[test]
+    fn the_lease_ending_with_no_ask_empties_the_trail() {
+        use crate::work_status::agent_sessions::{READER, end_steps, known_hands};
+        use crate::work_status::step_trail;
+        let plants = plant("lease-trail");
+        let listed = listed(&plants.repo, SESSION_ID);
+        let worktrees = [(plants.repo.clone(), "main".to_string())];
+        let hold = || {
+            let mut guard = READER.lock().expect("the reader");
+            let reader = guard.insert(Reader::default());
+            assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
+            read_at(&plants, &mut reader.follower, plants.now_ms);
+            let joined = joined(&listed, &SESSIONS, &worktrees);
+            step_trail::publish(
+                &plants.repo,
+                known_hands(&joined, &reader.follower),
+                plants.now_ms,
+            );
+            drop(guard);
+            let read = step_trail::read(&plants.repo, None).expect("a trail");
+            assert!(!read.hands.is_empty());
+        };
+        let holds_none = || {
+            let guard = READER.lock().expect("the reader");
+            let reader = guard.as_ref().expect("a reader");
+            let hands = reader.follower.known_hands(&super::key(), super::PID);
+            hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
+        };
+        hold();
+        let reading = READER.lock().expect("the reader");
+        assert!(!end_steps(), "it waits on no read");
+        drop(reading);
+        assert!(end_steps());
+        assert!(holds_none());
+        hold();
+        crate::work_status::agent_sessions::set_steps_read(false);
+        assert!(holds_none(), "the switch going off does the same");
+    }
+}
+
+/// The session's own file as the follower holds it.
+fn lead(follower: &Follower) -> &super::SessionFile {
+    follower
+        .sessions
+        .values()
+        .flat_map(|followed| &followed.files)
+        .find(|file| file.verdict == super::Verdict::Accepted)
+        .expect("the session's file")
+}
+
+fn read_until_covered(plants: &Plants, follower: &mut Follower) -> Vec<usize> {
+    let mut reads = vec![];
+    opened::take();
+    loop {
+        read_at(plants, follower, plants.now_ms);
+        let bytes = opened::take().1;
+        if bytes == 0 {
+            return reads;
+        }
+        reads.push(bytes);
+        assert!(reads.len() < 20, "it ends: {reads:?}");
+    }
+}
+
+/// Acceptance criterion 4: a first read goes back, 2 MiB at a time and 8 MiB in all, and what is
+/// known starts at the oldest step it reached.
+#[test]
+fn the_first_reads_of_a_60_mb_file_take_8_mib_at_most_and_2_mib_each() {
+    let plants = plant("sixty");
+    let steps = 100;
+    let filler = line(json!({"type": "user", "message": {"content": PLANTED.repeat(6_000)}}));
+    let mut tail = String::from("\n");
+    for index in 0..steps {
+        let at_ms = plants.now_ms - (steps - index) * 5000;
+        tail += &tool_use(
+            &plants.repo,
+            at_ms,
+            "Read",
+            json!({"file_path": format!("f{index}")}),
+        );
+        tail += &filler;
+    }
+    let file = fs::File::create(&plants.session_file).expect("file");
+    file.set_len(60_000_000 - tail.len() as u64)
+        .expect("a long start");
+    plants.scratch.append(&plants.session_file, &tail);
+
+    let mut follower = Follower::default();
+    let reads = read_until_covered(&plants, &mut follower);
+    let mib = 1024 * 1024;
+    assert!(reads.iter().all(|bytes| *bytes <= 2 * mib), "{reads:?}");
+    let all: usize = reads.iter().sum();
+    assert!(all <= 8 * mib && all > 7 * mib, "{reads:?}");
+
+    let lead = lead(&follower);
+    let starts = lead.file.trail.starts();
+    assert_eq!(lead.file.known_from_ms(), starts.first().copied());
+    assert_eq!(starts.last(), Some(&((plants.now_ms - 5000) / 1000 * 1000)));
+    assert!(starts.len() > 60 && starts.len() < steps as usize);
+    assert!(
+        starts.is_sorted(),
+        "steps found later stand before the ones read first"
+    );
+}
+
+/// Once all of a session's last 15 minutes are covered, a later stretch gets its own 8 MiB.
+#[test]
+fn a_session_covered_again_has_the_whole_allowance_again() {
+    let plants = plant("allowance");
+    let mut follower = Follower::default();
+    let taken = |follower: &Follower| {
+        let followed = follower.sessions.values().next().expect("the session");
+        followed.first_reads_bytes
+    };
+    let filler = line(json!({"type": "user", "message": {"content": "p".repeat(10_000)}}));
+    let stretch = |at_ms: i64, lines: usize| {
+        let step = tool_use(&plants.repo, at_ms, "Read", json!({"file_path": "x"}));
+        step.clone() + &filler.repeat(lines) + &step
+    };
+    read_at(&plants, &mut follower, plants.now_ms);
+    for round in 1..=6 {
+        let at_ms = plants.now_ms + round * 1000;
+        plants
+            .scratch
+            .append(&plants.session_file, &stretch(at_ms, 180));
+        read_at(&plants, &mut follower, at_ms);
+        assert_eq!(lead(&follower).file.known_from_ms(), None, "round {round}");
+        assert_eq!(taken(&follower), 0);
+    }
+
+    let at_ms = plants.now_ms + 10_000;
+    plants
+        .scratch
+        .append(&plants.session_file, &stretch(at_ms, 1000));
+    for _ in 0..8 {
+        read_at(&plants, &mut follower, at_ms);
+    }
+    assert!(
+        taken(&follower) > 7 * 1024 * 1024,
+        "given up: none is added"
+    );
+    read_at(&plants, &mut follower, at_ms + 16 * MINUTE_MS);
+    assert_eq!(taken(&follower), 0, "what is missing is too old to matter");
+}
+
+/// What the deeper stretch holds is reduced like the rest: an end found there ends its subagent,
+/// a result found first ends the step found after it, and no planted text comes along.
+#[test]
+fn a_deeper_stretch_gives_steps_and_ends_and_no_planted_text() {
+    let plants = plant("deeper");
+    let filler = line(
+        json!({"type": "user", "cwd": plants.repo, "message": {"content": PLANTED.repeat(1000)}}),
+    );
+    let command =
+        json!({"command": format!("API_TOKEN={PLANTED} cat src/a.rs"), "description": "Show it"});
+    let started_ms = plants.now_ms - 10 * MINUTE_MS;
+    let records = tool_use(
+        &plants.repo,
+        started_ms - MINUTE_MS,
+        "Write",
+        json!({"file_path": "b.rs", "content": PLANTED}),
+    ) + &user_text(&plants.repo, started_ms, &notification("a01", "completed"))
+        + &tool_use(&plants.repo, started_ms, "Bash", command.clone())
+        + &filler.repeat(40)
+        + &tool_result(
+            &plants.repo,
+            started_ms + 3000,
+            &tool_use_id("Bash", &command),
+            false,
+        )
+        + &filler.repeat(40);
+    plants.scratch.write(&plants.session_file, &records);
+    let mut follower = Follower::default();
+    read_until_covered(&plants, &mut follower);
+    let rows = read_rows(&plants, &mut follower);
+
+    let row = &payload(&rows)[0];
+    let recent = row["steps"]["recent"].as_array().expect("steps");
+    assert_eq!(step_words(&recent[1]), ["cat", "src/a.rs"]);
+    assert_eq!(
+        recent[1]["endedAtMs"].as_i64().map(|ms| ms / 1000),
+        Some((started_ms + 3000) / 1000)
+    );
+    assert!(!running_types(row).contains(&"type-a".to_string()), "{row}");
+    assert_eq!(
+        row["subagents"]["unknown"], 1,
+        "F alone: the file was read to its start"
+    );
+    let text = format!("{row} {rows:?}");
+    assert!(!text.contains(PLANTED), "{text}");
+    assert_eq!(
+        lead(&follower).file.trail.opened(),
+        [plants.repo.join("b.rs"), plants.repo.join("src/a.rs")]
+    );
+
+    opened::take();
+    read_at(&plants, &mut follower, plants.now_ms);
+    assert_eq!(opened::take().1, 0, "nothing is read twice");
+}
+
+/// More than one read's worth appended between two reads is read back too, between what was known
+/// and what is new.
+#[test]
+fn a_stretch_an_onward_read_passed_over_is_read_back_into_its_place() {
+    let plants = plant("passed-over");
+    let mut follower = Follower::default();
+    read_at(&plants, &mut follower, plants.now_ms);
+    let before = lead(&follower).file.trail.starts();
+    let filler = line(json!({"type": "user", "message": {"content": "p".repeat(10_000)}}));
+    let later = |offset: i64, name: &str| {
+        tool_use(
+            &plants.repo,
+            plants.now_ms + offset,
+            "Read",
+            json!({"file_path": name}),
+        )
+    };
+    let added = later(1000, "x") + &filler.repeat(40) + &later(2000, "y");
+    plants.scratch.append(&plants.session_file, &added);
+    read_at(&plants, &mut follower, plants.now_ms + 3000);
+    let lead = lead(&follower);
+    let after = lead.file.trail.starts();
+    assert_eq!(after.len(), before.len() + 2);
+    assert!(after.starts_with(&before) && after.is_sorted());
+    assert_eq!(
+        lead.file.known_from_ms(),
+        None,
+        "known from the file's start again"
+    );
+}
+
+/// Two hands of one session share its reads, and a line longer than a read is taken whole.
+#[test]
+fn a_subagent_reads_back_beside_its_session_and_past_a_long_line() {
+    let plants = plant("beside");
+    let long = line(json!({"type": "user", "message": {"content": "p".repeat(700_000)}}))
+        + &user_text(&plants.repo, plants.now_ms - MINUTE_MS, "p");
+    let first = |name: &str| {
+        tool_use(
+            &plants.repo,
+            plants.now_ms - 5 * MINUTE_MS,
+            "Read",
+            json!({"file_path": name}),
+        )
+    };
+    let subagent = plants
+        .session_file
+        .with_extension("")
+        .join("subagents/agent-a01.jsonl");
+    plants
+        .scratch
+        .write(&plants.session_file, &(first("lead.rs") + &long));
+    plants.scratch.write(&subagent, &(first("sub.rs") + &long));
+    set_modified(&subagent, plants.now_ms);
+    let mut follower = Follower::default();
+    read_until_covered(&plants, &mut follower);
+    let row = &payload(&read_rows(&plants, &mut follower))[0];
+    assert_eq!(step_words(&row["steps"]["recent"][0]), ["lead.rs"]);
+    let steps = &subagent_run(row, "type-a")["steps"]["recent"];
+    assert_eq!(step_words(&steps[0]), ["sub.rs"]);
+}
+
+#[test]
+fn a_read_back_takes_each_whole_line_once_newest_first() {
+    let scratch = Scratch::new("back");
+    let file = scratch.0.join("long.jsonl");
+    let records: Vec<String> = (0..900)
+        .map(|index| line(json!({"n": index, "pad": "x".repeat(1000)})))
+        .collect();
+    scratch.write(&file, &records.concat());
+    let mut cursor = Cursor::default();
+    let first = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
+    let mut skipped = first.skipped.expect("a stretch passed over");
+    let mut read = first.lines;
+    while !skipped.is_empty() {
+        let back = read_back(&file, &cursor, &mut skipped, u64::MAX).expect("a read");
+        assert!(back.bytes_read <= READ_CAP_BYTES);
+        read = [back.lines, read].concat();
+    }
+    assert!(
+        read == records.concat().as_bytes(),
+        "each line once, in order"
+    );
+
+    let mut skipped = 0..records.concat().len() as u64;
+    let none = read_back(&file, &cursor, &mut skipped, 500).expect("a read");
+    assert!(none.lines.is_empty() && skipped.end == records.concat().len() as u64);
+    fs::remove_file(&file).expect("removed");
+    scratch.write(&file, &records.concat());
+    assert!(
+        read_back(&file, &cursor, &mut skipped, u64::MAX).is_none(),
+        "another file in its place"
+    );
+}
+
+/// 5,000 steps in all: the oldest leave wherever they are, and what is known moves with them.
+#[test]
+fn all_sessions_together_hold_at_most_5000_steps() {
+    let plants = plant("all-steps");
+    let subagents = plants.session_file.with_extension("").join("subagents");
+    for agent in 0..30 {
+        let id = format!("s{agent:02}");
+        plants.scratch.write(
+            &subagents.join(format!("agent-{id}.meta.json")),
+            &meta("type-s", json!({})),
+        );
+        let records: String = (0..STEPS_KEPT as i64)
+            .map(|step| {
+                let at_ms = plants.now_ms - (800 - step * 4) * 1000 + agent;
+                let input = json!({"file_path": format!("f{step}")});
+                line(
+                    json!({"type": "assistant", "cwd": plants.repo, "timestamp": stamp(at_ms),
+                    "message": {"content": [{"type": "tool_use", "id": format!("toolu_{step}"),
+                        "name": "Read", "input": input}]}}),
+                )
+            })
+            .collect();
+        plants
+            .scratch
+            .write(&subagents.join(format!("agent-{id}.jsonl")), &records);
+    }
+    let mut follower = Follower::default();
+    read_until_covered(&plants, &mut follower);
+    let trails: Vec<Vec<i64>> = follower
+        .sessions
+        .values()
+        .flat_map(super::Followed::file_reads_held)
+        .map(|file| file.trail.starts())
+        .collect();
+    let held: usize = trails.iter().map(Vec::len).sum();
+    assert!(
+        held <= super::ALL_STEPS_KEPT && held > super::ALL_STEPS_KEPT - 100,
+        "{held}"
+    );
+    let cut = follower
+        .sessions
+        .values()
+        .flat_map(super::Followed::file_reads_held)
+        .filter_map(|file| file.trail.cut_ms())
+        .max();
+    assert!(
+        cut.is_some_and(|cut| cut < plants.now_ms - 600_000),
+        "the oldest left"
+    );
+
+    follower.set_steps(false);
+    assert!(
+        follower.sessions.is_empty(),
+        "nothing held with the switch off"
+    );
+}
+
+/// Acceptance criterion 4, from the files to the page's answer: a session and its subagent, the
+/// tracked files their steps opened, and nothing planted, no whole command and no tool-use id.
+#[test]
+fn a_trail_answers_each_hand_and_carries_nothing_planted() {
+    use crate::work_status::step_trail::Held;
+    use crate::work_status::tracked_files::TrackedFiles;
+    let plants = plant("trail");
+    let input = json!({"command": "cat src/lib.rs notes.txt", "description": "Show it"});
+    plants.scratch.append(
+        &plants.session_file,
+        &(tool_use(&plants.repo, plants.now_ms - 400, "Bash", input.clone())
+            + &tool_result(
+                &plants.repo,
+                plants.now_ms,
+                &tool_use_id("Bash", &input),
+                false,
+            )),
+    );
+    let mut follower = Follower::default();
+    read_at(&plants, &mut follower, plants.now_ms);
+    let hands = follower.known_hands(&key(), PID);
+    assert_eq!(hands.len(), 5, "the lead and the four running");
+    let mut held = Held::new();
+    held.publish(&plants.repo, hands, plants.now_ms);
+    let tracked = TrackedFiles::from_names(vec![(
+        plants.repo.clone(),
+        "main".into(),
+        vec!["src/lib.rs".into(), "src/a.rs".into()],
+    )]);
+    let read = held.read(&plants.repo, &tracked, None).expect("a trail");
+    let text = format!(
+        "{} {read:?}",
+        serde_json::to_string(&read).expect("serializes")
+    );
+    for secret in [
+        PLANTED,
+        SESSION_ID,
+        "toolu_",
+        "notes.txt\",\"worktreeId",
+        "full",
+    ] {
+        assert!(!text.contains(secret), "{secret} reached {text}");
+    }
+    assert!(
+        !text.contains(&*plants.scratch.0.to_string_lossy()),
+        "{text}"
+    );
+    let lead = serde_json::to_value(&read.hands[0]).expect("serializes");
+    assert_eq!(lead["subagent"], Value::Null);
+    let last = lead["steps"]
+        .as_array()
+        .and_then(|steps| steps.last())
+        .expect("a step");
+    assert_eq!(
+        last["files"],
+        json!([{"worktreeId": "main", "path": "src/lib.rs", "act": "read"}]),
+        "the one Git tracks"
+    );
+    let printed = format!("{:?}", follower.known_hands(&key(), PID));
+    assert!(
+        !printed.contains("lib.rs") && !printed.contains("git"),
+        "{printed}"
+    );
 }
