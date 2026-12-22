@@ -158,6 +158,13 @@ unfolds. Commits are the second tab.
 lines are the two **blobs** of the listing, renames found, never a path: a path that became a folder would print what is in it. A withheld file has no lines.
 Uncommitted text is `HEAD`'s blob against the file, opened without following a link.
 
+*Try it where it stands.* A branch that is open in a worktree offers *Open that folder*, with one sentence: nothing has to be merged first. Uncommitted files
+there are counted beside it, since what runs there is more than the branch's commits. A branch in no folder offers landing 2's *Switch*; making a folder for
+it waits (Later 5). Atlas starts nothing in it: running an agent's code stays the person's own act. Evidence: in a study by one large editor's own team,
+people believed they had to merge an agent's folder before they could run it; its public note quotes one participant. That editor now sends people to test in
+the folder of its own sessions, so this catches up; here it holds for any branch open in a folder, whoever made it. *Dropped if* criterion 5's three
+developers open the folder without the sentence.
+
 Next step, by state:
 
 | State | One step |
@@ -183,10 +190,14 @@ link; Atlas refuses that one first. If the commit Git names differs from the che
 30 days**, after a quit or a crash too: a line under the list, "Removed branches", is read from the refs. Put back restores name, commit, followed branch and
 first reflog line; a name taken since is refused by name. A ref past 30 days goes when Git next shows that repository, never at quit or start.
 
-**Part 6, discard.** The question stays (`019004eb`), and Put back stands beside the result. Text removed by Discard, and uncommitted text a Restore overwrites,
-is kept in Rust memory, 8 MB in all, on no disk: a person who throws text away has not asked for a copy. Nothing held is dropped for a new one. A text that does
-not fit is not held, and its question says it cannot be recovered; otherwise it says "until you close Atlas". Put back writes only while the document still
-equals what Discard left; else it offers the text to copy.
+**Part 6, the copy before a removal.** Landing 2's *A copy before a folder or a branch goes*, in the governing spec, keeps uncommitted files in the same kind
+of private ref, for the same 30 days, under the same line, so the person finds one list of what was removed. It names what it does not hold: a file that may
+be secret is named before the folder goes.
+
+**Part 6, discard.** The question stays (`019004eb`), and Put back stands beside the result. Text removed by Discard, and uncommitted text a Restore
+overwrites, is kept in Rust memory, 8 MB in all, on no disk: a person who throws text away has not asked for a copy. Nothing held is dropped for a new one. A
+text that does not fit is not held: the governing spec's *Discard* sends the file to the Trash and says so, never one with a secret name; otherwise the
+question says "until you close Atlas". Put back writes only while the document still equals what Discard left; else it offers the text to copy.
 
 ## Facts on a row and on a branch
 
@@ -318,7 +329,7 @@ Rust tests run on planted repositories and prove what Git did; e2e specs in `tes
    the other side. Delete is not offered for a file added then removed on the branch; for text parked inside a kept file it is offered with the count of commits
    only here, and Put back returns it. A branch in a rebase, in a bisect, or symbolic is refused and every ref stands. After Delete, a killed app, `git reflog
    expire --expire=now --all` and `git gc --prune=now`, Put back gives the same commit, followed branch and base; two branches on one commit both come back; a
-   ref of 31 days is gone at the next visit. A text over the limit is asked about as not recoverable, and the first text held is still held. Checked:
+   ref of 31 days is gone at the next visit. A text over the limit is asked about with the Trash named, and the first text held is still held. Checked:
    `src-tauri/src/git/remove_branch/tests.rs`, `src-tauri/src/git/discarded/tests.rs`; a double press, `put-back.spec.ts`.
 7. **200 folders (Part 3).** Given 200 worktrees and Git, Monitor and Harness asking at once, the list takes at most 12 Git runs, the same as with 20; each
    worktree adds at most 2, 4 at a time; each branch at most 2 trial merges per pair of commits, 2 at a time; no run repeats another in flight; branch rows are
@@ -338,7 +349,7 @@ Rust tests run on planted repositories and prove what Git did; e2e specs in `tes
 
 ## Later
 
-1. **Create, switch, stash, and the graph**: moved to the governing spec.
+1. **Create, switch, stash, the graph, and taking files from a branch**: moved to the governing spec.
 2. **Run `pre-push` hooks, then push any branch**: together, with a decision; until then Push says a hook is skipped where one exists.
 3. **Ask the agent whether a concept's sentence still holds** after its code changed: Part 4 already shows the sentence.
 4. **Hand a clash to the session that wrote it; go back to before a pull.**
@@ -365,3 +376,5 @@ None.
 - 2026-12-22: narrowed. The owner divided Git into the ontology's own and plain source control, and wants people to be able to use Atlas for Git alone. The
   governing spec takes the frame, the order, creating, switching, stashing and the graph; Discard's put back comes forward to the first landing.
 - 2026-12-22: what is withheld of a renamed secret file is said once, in the governing spec; Part 4 and criterion 5 refer to it.
+- 2026-12-22, from two studies of other Git programs, decided by the lead: Part 4 says that a branch can be tried where it stands; Part 6 shares its private refs
+  with the copy before a folder goes; a discarded text that does not fit goes to the Trash. The governing spec holds the rest.

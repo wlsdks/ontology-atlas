@@ -88,16 +88,20 @@ email or key offers those the same way. The list is a preference on this compute
 The commit form's line of landing 1a stands always once one account is saved beside this computer's default, and then says which account commits and pushes
 here: label and email, since with the label alone beside a name none of three simulated readers could tell who pushes. It stands only while the next commit
 carries that account's name and email and the account signs in here. Otherwise landing 1a's line stands, with the name, the email and the setting that wins.
-*Change* opens the short list, this computer's default first. **One press chooses.** So what will be true stands **above the rows**, where a long list cannot
-push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try that account first, and terminals and agents here do the same; and
-unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*, since a key set for the host may sign in after it. Each row holds only
-its own facts: label, email, how it signs in, the default's too, and that the remote's address changes when it does. Where the sign-in stays as it is
-whichever row is pressed (an address with a password, a `pushurl`), the sentence says that instead, with the reason.
+**When the account chosen here no longer matches**, since a terminal or an agent changed the repository's name, email or sign-in after the choice, the line
+says which account is chosen here and which name and email the next commit would carry, and *Use {label} again* on that same line sets it again in one press;
+*Change* stays beside it. Nothing is put back unasked: the other value may be the wanted one. *Change* opens the short list, this computer's default first.
+**One press chooses.** So what will be true stands **above the rows**, where a long list cannot push it out of sight: the chosen email goes on commits here,
+Push, Pull and Fetch try that account first, and terminals and agents here do the same; and unpushed commits, counted, keep the email they have. *Try first*
+and not *sign in as*, since a key set for the host may sign in after it. Each row holds only its own facts: label, email, how it signs in, the default's too,
+and that the remote's address changes when it does. Where the sign-in stays as it is whichever row is pressed (an address with a password, a `pushurl`), the
+sentence says that instead, with the reason.
 
 The add form and the proposal speak of one account, so they carry its full sentence (`account.effect`, `effectKey` or `effectNameOnly`), **and the changed
 address and the unpushed commits whenever those are true**. In the form these lines stand with the press and never scroll away from it; the fields scroll.
 *Show what changes* holds the exact lines. Undo (*Use the earlier account here*) stands beside the result, restores every value and deletes no file. The
-result says before that press that the key stays.
+result says before that press that the key stays. For a remote at GitHub the result adds one line: GitHub's command line keeps an active account of its own,
+for every folder, so a pull request an agent opens with it may come from another account. Atlas neither reads nor changes that account.
 
 **A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
 for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
@@ -180,6 +184,7 @@ Website, every row: `Out of scope — the website opens no folder`.
 | State | Web | macOS app: what is seen · what can be done |
 |---|---|---|
 | No account saved; one; several | Out of scope — as above | this computer's default, and the line follows its rule; from the first saved account on, always the line · Add account; Change; one press to choose |
+| The chosen account no longer matches the repository's settings | Out of scope — as above | `account.mismatch` · Use it again; Change |
 | Account proposed for this owner | Out of scope — as above | `account.proposed` · Use it here; Not here |
 | Key made; copied, not yet at the host | Out of scope — as above | `account.addKeyThere`; `account.keyCopied` · Copy key and open the host; Check |
 | Checking; checked; refused; first contact | Out of scope — as above | what runs; the *Check* table, with its time · the one next thing |
@@ -203,6 +208,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | `account.undone` | after Undo | This repository is back on the earlier account. |
 | `account.done`; `account.doneKey`; `account.doneDefault`; `account.undo` | after choosing; with a key whose file is there; the default; its Undo | This repository now uses {label}. · This repository now uses {label}. If you go back to the earlier account, the key stays. · This repository now uses this computer's default. · Use the earlier account here |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
+| `account.mismatch`, `account.useAgain` | commit form, in place of `account.line`; its press, beside *Change* | {label} is chosen here, but the next commit would be by {name} · {email}. · Use {label} again |
+| `account.cliOwn` | in the result after choosing, for a remote at GitHub | The gh command has its own active account. A pull request an agent opens with it may come from another account. |
 | `account.addKeyThere`, `account.copyAndOpen`, `account.keyCopied` | after Save; its press; after that press | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Public key copied. Paste it at {host}, then check. |
 | `account.copyKey`, `account.keyCopiedNoHost` | Settings, and a host whose page is not known | Copy public key · Public key copied. Add it to your account at the site that hosts the repository. |
 | `account.openHost` | for a key the person picked | Open {host} |
@@ -229,6 +236,7 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 
 - **Logging in, tokens, passphrases, replacing or deleting a key**: a secret would pass through Atlas, or one other projects use would go.
 - **Adding the key through a host's API**: a new way out of the computer, and a sign-in.
+- **The active account of GitHub's command line**: another program's sign-in, shared by every folder; changing it for one would change it for all.
 - **Writing to the person's own Git settings**: every project depends on that file.
 
 ## Acceptance criteria
@@ -247,6 +255,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
    | a `core.sshCommand` with an added word, `;`, `$( )`, a newline, or a path with `%h`, picked in the file window too; the fixed form beside a second program; an accepted value later changed; an acceptance only the page claims | nothing starts; the planted marker never appears |
    | the host `127.0.0.1,github.com`; one starting with a hyphen; a server presenting another key for a shipped host | `known_hosts` is byte-identical |
    | `origin` as `https://kim:token@…` | the address is unchanged, and the token is in no payload, log or preference |
+   | an account chosen, then `git config user.email` in a terminal; the same with the sign-in line removed; then *Use* | the line names the chosen account and the email that would go out; it stands for the second too; the values of the choice are back, and another program's line stands |
+   | an account chosen for a GitHub remote; for another host | the line about GitHub's command line stands in the result; it does not |
    | *Check*, for each answer in its table | told as there; a refused key is never "could not reach"; the remote's refs are byte-identical |
    | making a key twice; a label `../x`; the form with *Make a new key* chosen | the first is unchanged, and nothing is written outside `~/.ssh`; no payload, log or Atlas file holds a private key's text; the warning stands before *Save*, and *Save* leaves the clipboard as it was |
    | *Change* with eight accounts, at 1040 by 720; an HTTPS remote, a key account and 2 unpushed commits, in *Change*, the add form and the proposal | what a press does is on screen without scrolling; all three name the changed address and the 2 commits before the press; the form too, with every way to sign in open |
@@ -278,3 +288,5 @@ None.
   copying the key and opening the host's page are one press, so *Save* leaves the clipboard alone; unpushed commits are told before the press. After all
   states were looked at: the line names the account that commits and pushes, what a press does stays beside it, and Settings offers *Copy public key*. The
   words are the content-designer's. An alias host is no longer a special case; a chosen key whose file is gone starts nothing.
+- 2026-12-22, from two studies of other Git programs, decided by the lead: the choice can be set again on the line that shows the mismatch, as people ask in the
+  tracker of a large client; and one line says that GitHub's command line keeps its own account (110 comments and more ask it to follow the folder).
