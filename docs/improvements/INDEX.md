@@ -13,6 +13,7 @@ What these files are and how to write one: [README.md](README.md).
 ## Checks and tests
 
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
+- [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
 - [Development builds keep line numbers and leave out what only a debugger reads](checks/a-debug-build-keeps-lines-not-types.md): one build leaves 2,545 MB in place of 3,187 (2026-12-19)
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
 - [The test of a fix is shown to fail on the code before the fix](checks/a-fix-brings-a-test-that-failed-before.md): 12 of 29 merged fixes had a new test that also passed on the old code (2026-12-19)
@@ -49,7 +50,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
-- [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): two Rust tests went from 6.0 and 5.06 s to 1.05 and 0.39 s (2026-12-11)
+- [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
 - [Tests that need no screen run without an imitation of a browser](checks/tests-without-a-screen-skip-the-browser-imitation.md): 1,017 test files went from 108.4 s to 33.9 s (2026-12-11)
 - [The app's Rust library is built only in the form the desktop uses](checks/the-app-library-is-built-in-one-form.md): each build after an edit writes 1.2 GB in place of 4.4 (2026-12-19)
 - [The stand-in for the app answers browser tests at once](checks/the-faked-app-answers-at-once.md): 576 browser tests went from 1,608 s to 1,315 s (2026-12-12)

@@ -43,7 +43,10 @@ fi
 staging_tree=$(mktemp -d)
 trap 'rm -rf "$staging_tree"' EXIT INT TERM
 
-git checkout-index -a --prefix="$staging_tree/"
+# Only what the generator reads: the documents, the samples and its own scripts. The whole index
+# was four times the files, and copying it was most of a documentation commit's wait. A module it
+# would import from elsewhere is missing here, so the generation fails rather than passing.
+git ls-files -z -- docs samples scripts | git checkout-index -z --stdin --prefix="$staging_tree/"
 
 # The regenerator reads document dates from `git log`. Since index copies lack `.git`,
 # leaving them as-is causes two lines of `fatal: not a git repository` per commit,
