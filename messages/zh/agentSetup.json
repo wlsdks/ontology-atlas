@@ -8,18 +8,18 @@
       "runtime": "Node.js（Claude Code 运行所需）",
       "signIn": "登录"
     },
-    "account": "需要 Claude Pro、Max、Ultra、Team、Enterprise 或 Console 账户。免费方案不包含 Claude Code。",
+    "account": "需要 Claude Pro、Max、Ultra、Team 或 Enterprise 账户。免费方案不包含 Claude Code。",
     "setUp": "准备 Claude",
     "other": "其他回答方式"
   },
   "sheet": {
     "title": "在 Atlas 中准备 Claude",
-    "lede": "Atlas 会安装到它自己的文件夹。你的系统和终端不会改变，删除 Atlas 时会一并删除。",
+    "lede": "Node.js 和 Claude Code 会装入 Atlas 自己的文件夹，连接工具会放入 npm 缓存。你的终端不会改变。删除应用后，这些内容、登录和对话仍会留在这台电脑上。要一并删除程序和登录，请先在智能体设置中点击“删除 Atlas 安装的内容”。",
     "stepNode": "从 nodejs.org 下载 Node.js {version}（{size}），并核对是否与发布的文件一致",
-    "stepCli": "从 npm 仓库安装 Claude Code {version}",
+    "stepCli": "从你使用的 npm 仓库安装 Claude Code {version}",
     "stepConnector": "下载让 Claude Code 在 Atlas 中回答的连接工具（{size}）",
     "stepSignIn": "然后在浏览器中登录 Claude",
-    "leaves": "只向 nodejs.org 和 npm 仓库发送下载请求。不发送文件夹中的任何内容。",
+    "leaves": "下载来自 nodejs.org 和你使用的 npm 仓库，登录会连接到 Anthropic。不发送文件夹中的任何内容。",
     "commands": "显示实际命令",
     "install": "安装",
     "cancel": "取消"
@@ -40,7 +40,8 @@
     "action": "登录 Claude",
     "again": "重新打开登录页面",
     "waiting": "请在浏览器中完成登录。完成后这里会自动继续。",
-    "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。"
+    "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。",
+    "copied": "这里的对话使用终端中 Claude 登录的副本。"
   },
   "error": {
     "hashMismatch": "下载的 Node.js 与发布的文件不一致，Atlas 已将其删除。没有安装任何内容。请重试。",
@@ -56,8 +57,9 @@
   },
   "remove": {
     "action": "删除 Atlas 安装的内容",
-    "body": "删除 Atlas 准备的 Node.js、Claude Code 和登录。你自己安装的 Claude Code 不会被改动。",
+    "body": "删除 Atlas 安装的 Claude Code 和 Node.js，以及 Atlas 保存的 Claude 登录。历史对话和 npm 缓存中的连接工具会保留。如果其他智能体需要，Node.js 也会保留。你自己安装的 Claude Code 及其登录不会被改动。",
     "removing": "正在删除…",
-    "failed": "未能全部删除。剩下的仍在应用的文件夹里，请再试一次。"
+    "busy": "Claude 仍在 {folder} 中工作，或在等待你的回答。请先完成或停止，再重新删除。",
+    "failed": "未能全部删除。剩下的仍在这台电脑上。请重试。"
   }
 }

@@ -8,18 +8,18 @@
       "runtime": "Node.js (Claude Code가 돌아가는 데 필요)",
       "signIn": "로그인"
     },
-    "account": "Claude Pro, Max, Ultra, Team, Enterprise 또는 Console 계정이 필요해요. 무료 플랜에는 Claude Code가 들어 있지 않아요.",
+    "account": "Claude Pro, Max, Ultra, Team 또는 Enterprise 계정이 필요해요. 무료 플랜에는 Claude Code가 들어 있지 않아요.",
     "setUp": "Claude 준비하기",
     "other": "다른 방법으로 답하기"
   },
   "sheet": {
     "title": "Atlas에 Claude 준비하기",
-    "lede": "Atlas 전용 폴더에 설치해요. 시스템과 터미널은 바뀌지 않고, Atlas를 지우면 함께 지워져요.",
+    "lede": "Node.js와 Claude Code는 Atlas 전용 폴더에, 연결 도구는 npm 캐시에 설치해요. 터미널은 바뀌지 않아요. 앱을 지워도 설치한 것과 로그인, 대화는 이 컴퓨터에 남아요. 프로그램과 로그인까지 지우려면 먼저 에이전트 설정에서 「Atlas가 설치한 것 지우기」를 누르세요.",
     "stepNode": "nodejs.org에서 Node.js {version} 받기 ({size}), 공개된 파일과 같은지 확인",
-    "stepCli": "npm 레지스트리에서 Claude Code {version} 설치",
+    "stepCli": "사용 중인 npm 레지스트리에서 Claude Code {version} 설치",
     "stepConnector": "Claude Code가 Atlas 안에서 답하게 하는 연결 도구 받기 ({size})",
     "stepSignIn": "그다음 브라우저에서 Claude에 로그인",
-    "leaves": "nodejs.org와 npm 레지스트리에 다운로드 요청만 보내요. 폴더의 내용은 보내지 않아요.",
+    "leaves": "다운로드는 nodejs.org와 사용 중인 npm 레지스트리에서 받고, 로그인은 Anthropic으로 연결돼요. 폴더의 내용은 보내지 않아요.",
     "commands": "실제 명령 보기",
     "install": "설치",
     "cancel": "취소"
@@ -40,7 +40,8 @@
     "action": "Claude에 로그인",
     "again": "로그인 페이지 다시 열기",
     "waiting": "브라우저에서 로그인을 마쳐 주세요. 끝나면 이 화면이 저절로 넘어가요.",
-    "notFinished": "로그인이 끝나지 않았어요. Claude는 설치돼 있으니 준비되면 로그인하세요."
+    "notFinished": "로그인이 끝나지 않았어요. Claude는 설치돼 있으니 준비되면 로그인하세요.",
+    "copied": "여기서 여는 대화는 터미널의 Claude 로그인을 복사해서 써요."
   },
   "error": {
     "hashMismatch": "받은 Node.js 파일이 공개된 파일과 달라서 지웠어요. 아무것도 설치하지 않았어요. 다시 시도하세요.",
@@ -56,8 +57,9 @@
   },
   "remove": {
     "action": "Atlas가 설치한 것 지우기",
-    "body": "Atlas가 준비한 Node.js, Claude Code, 로그인을 지워요. 직접 설치한 Claude Code는 건드리지 않아요.",
+    "body": "Atlas가 설치한 Claude Code와 Node.js, Atlas가 보관하는 Claude 로그인을 지워요. 지난 대화와 npm 캐시의 연결 도구는 남아요. 다른 에이전트에 필요하면 Node.js도 남아요. 직접 설치한 Claude Code와 그 로그인은 건드리지 않아요.",
     "removing": "지우는 중…",
-    "failed": "다 지우지 못했어요. 남은 것은 앱 폴더에 그대로 있어요. 다시 시도해 주세요."
+    "busy": "Claude가 {folder}에서 아직 일하고 있거나 답을 기다리고 있어요. 마치거나 멈춘 뒤 다시 지워 주세요.",
+    "failed": "다 지우지 못했어요. 남은 것은 아직 이 컴퓨터에 있어요. 다시 시도해 주세요."
   }
 }

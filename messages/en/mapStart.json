@@ -22,7 +22,7 @@
   "noAgent": {
     "bodyCode": "Set up Claude and it maps what your code does and how its parts connect.",
     "bodyNotes": "Set up Claude and it maps what your documents cover and how it connects.",
-    "account": "You need a paid Claude plan or a Console account.",
+    "account": "You need a paid Claude plan.",
     "action": "Set up Claude",
     "copy": "Copy prompt for your agent",
     "copied": "Copied. Paste it into the agent in your terminal. First time? Connect MCP first.",

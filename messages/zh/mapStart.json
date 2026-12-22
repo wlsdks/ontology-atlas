@@ -22,7 +22,7 @@
   "noAgent": {
     "bodyCode": "准备好 Claude 后，它会读取代码，把有哪些功能、彼此如何相连画成地图。",
     "bodyNotes": "准备好 Claude 后，它会读取文档，把讲了什么、彼此如何相连画成地图。",
-    "account": "需要 Claude 付费方案或 Console 账户。",
+    "account": "需要 Claude 付费方案。",
     "action": "准备 Claude",
     "copy": "复制给智能体的提示词",
     "copied": "已复制。请粘贴到终端里的智能体中。第一次使用时，请先连接 MCP。",

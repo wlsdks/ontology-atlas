@@ -9,7 +9,7 @@ import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { sizeLabel, type SetupError, type SetupPlan } from '../model/agent-setup';
+import { sizeLabel, type RemoveError, type SetupError, type SetupPlan } from '../model/agent-setup';
 import { useAgentSetup, type AgentSetupDeps, type SetupPhase, type SetupProgress } from '../model/use-agent-setup';
 import { AgentSetupSheet } from './AgentSetupSheet';
 
@@ -18,7 +18,7 @@ const MB = 1024 * 1024;
 /**
  * Claude, set up from nothing: what is on this computer, the account it needs, and the one press
  * that moves it forward, written from the plan Rust built. With nothing missing it draws nothing.
- * `removable` adds Remove for what Atlas installed, where the detail of the agent stands.
+ * `removable` adds whose sign-in the chats use and Remove, where the detail of the agent stands.
  */
 export function AgentSetupCard({
   runtimeId,
@@ -31,7 +31,7 @@ export function AgentSetupCard({
   runtimeId: string;
   onReady?: () => void;
   removable?: boolean;
-  /** Only Remove, and only once something Atlas installed is there: the detail of a ready agent. */
+  /** No setup, only whose sign-in the chats use and Remove: the detail of an agent that needs neither. */
   removeOnly?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
@@ -40,15 +40,25 @@ export function AgentSetupCard({
   const setup = useAgentSetup(runtimeId, { onReady, deps });
   const titleId = useId();
   const { plan, phase } = setup;
-  if (removeOnly) {
-    // A ready agent needs no card; what Atlas installed for it stays removable.
-    return plan?.facts.atlasInstalled && (phase.kind === 'ready' || phase.kind === 'removing') ? (
+  /* What Remove left behind may no longer count as installed, and its reason must stay readable. */
+  const removeBlock =
+    (removable || removeOnly) && (plan?.facts.atlasInstalled || setup.removeError || phase.kind === 'removing') && phase.kind !== 'installing' ? (
+      <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} error={setup.removeError} />
+    ) : null;
+  const copied =
+    (removable || removeOnly) && plan?.facts.signIn === 'terminal' ? (
+      <p data-testid="agent-setup-copied-sign-in" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+        {t('signIn.copied')}
+      </p>
+    ) : null;
+  if (removeOnly || phase.kind === 'ready') {
+    return removeBlock || copied ? (
       <section data-testid="agent-setup-remove-only" className={cn('grid min-w-0 gap-2 rounded-card border border-[color:var(--color-border-soft)] p-4', className)}>
-        <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} error={setup.removeError} />
+        {copied}
+        {removeBlock}
       </section>
     ) : null;
   }
-  if (phase.kind === 'ready') return null;
   return (
     <section
       aria-labelledby={titleId}
@@ -72,15 +82,12 @@ export function AgentSetupCard({
       ) : (
         <>
           {plan ? <Facts plan={plan} /> : null}
+          {copied}
           <p data-testid="agent-setup-account" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
             {t('card.account')}
           </p>
           <Next phase={phase} setup={setup} />
-          {removable && plan?.facts.atlasInstalled && phase.kind !== 'installing' ? (
-            <div className="grid gap-2 border-t border-[color:var(--color-border-soft)] pt-3">
-              <RemoveBlock onRemove={setup.remove} removing={phase.kind === 'removing'} error={setup.removeError} />
-            </div>
-          ) : null}
+          {removeBlock ? <div className="grid gap-2 border-t border-[color:var(--color-border-soft)] pt-3">{removeBlock}</div> : null}
         </>
       )}
       <AgentSetupSheet plan={plan} open={setup.sheetOpen} onInstall={setup.install} onCancel={setup.closeSheet} />
@@ -88,7 +95,7 @@ export function AgentSetupCard({
   );
 }
 
-function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; removing: boolean; error: string | null }) {
+function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; removing: boolean; error: RemoveError | null }) {
   const t = useTranslations('agentSetup.remove');
   const tFailure = useTranslations('acpChat.trouble');
   const failureSentence = useFailureSentence();
@@ -98,9 +105,9 @@ function RemoveBlock({ onRemove, removing, error }: { onRemove: () => void; remo
       {error ? (
         <div className="grid min-w-0 gap-1">
           <p role="alert" data-testid="agent-setup-remove-error" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
-            {failureSentence(error, t('failed'), 'other-program').sentence}
+            {error.code === 'busy' ? t('busy', { folder: error.folder }) : failureSentence(error.raw, t('failed'), 'other-program').sentence}
           </p>
-          <FailureDetails label={tFailure('details')} raw={error} />
+          <FailureDetails label={tFailure('details')} raw={error.code === 'failed' ? error.raw : null} />
         </div>
       ) : null}
       <div>
@@ -117,7 +124,7 @@ function Facts({ plan }: { plan: SetupPlan }) {
   const rows = [
     { key: 'program', found: plan.facts.program },
     { key: 'runtime', found: plan.facts.runtime },
-    { key: 'signIn', found: plan.facts.signedIn },
+    { key: 'signIn', found: plan.facts.signIn !== 'signed-out' },
   ] as const;
   return (
     <ul data-testid="agent-setup-facts" className="grid gap-1.5">

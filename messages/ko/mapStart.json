@@ -22,7 +22,7 @@
   "noAgent": {
     "bodyCode": "Claude를 준비하면 코드를 읽고, 어떤 기능이 있고 서로 어떻게 이어지는지 지도로 보여 줘요.",
     "bodyNotes": "Claude를 준비하면 문서를 읽고, 무엇을 다루고 서로 어떻게 이어지는지 지도로 보여 줘요.",
-    "account": "Claude 유료 플랜이나 Console 계정이 필요해요.",
+    "account": "Claude 유료 플랜이 필요해요.",
     "action": "Claude 준비하기",
     "copy": "에이전트용 프롬프트 복사",
     "copied": "복사했어요. 터미널의 에이전트에 붙여넣으세요. 처음이라면 MCP 연결이 먼저예요.",

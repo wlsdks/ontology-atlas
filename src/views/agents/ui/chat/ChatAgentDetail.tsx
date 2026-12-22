@@ -112,8 +112,8 @@ export function ChatAgentDetail({
           }
         />
       )}
-      {/* What Atlas installed stays removable once the agent is ready. */}
-      {lane.reason === 'ready' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard runtimeId={runtime.id} removeOnly /> : null}
+      {/* What Atlas installed stays removable wherever the setup card is not the one to offer it. */}
+      {lane.action !== 'setUp' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard runtimeId={runtime.id} removeOnly /> : null}
 
       {doctor.result ? (
         <Surface open className="min-w-0">

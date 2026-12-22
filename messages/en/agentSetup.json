@@ -8,18 +8,18 @@
       "runtime": "Node.js, which Claude Code runs on",
       "signIn": "Sign-in"
     },
-    "account": "You need a Claude Pro, Max, Ultra, Team, Enterprise or Console account. The free plan does not include Claude Code.",
+    "account": "You need a Claude Pro, Max, Ultra, Team or Enterprise account. The free plan does not include Claude Code.",
     "setUp": "Set up Claude",
     "other": "Other ways to answer"
   },
   "sheet": {
     "title": "Set up Claude in Atlas",
-    "lede": "Atlas installs these into its own folder. Your system and your terminal are not changed, and removing Atlas removes them.",
+    "lede": "Node.js and Claude Code go into Atlas's own folder, and the connector into npm's cache. Your terminal is not changed. Deleting the app leaves them, your sign-in and your chats on this computer. To delete the programs and sign-in, first press “Remove what Atlas installed” in Agent setup.",
     "stepNode": "Download Node.js {version} from nodejs.org ({size}) and check that it matches the published file",
-    "stepCli": "Install Claude Code {version} from the npm registry",
+    "stepCli": "Install Claude Code {version} from your npm registry",
     "stepConnector": "Download the connector that lets Claude Code answer in Atlas ({size})",
     "stepSignIn": "Then sign in to Claude in your browser",
-    "leaves": "Sends only download requests to nodejs.org and the npm registry. Nothing from your folders.",
+    "leaves": "Downloads come from nodejs.org and your npm registry, and signing in goes to Anthropic. Nothing from your folders is sent.",
     "commands": "Show the exact commands",
     "install": "Install",
     "cancel": "Cancel"
@@ -40,7 +40,8 @@
     "action": "Sign in to Claude",
     "again": "Open the sign-in page again",
     "waiting": "Finish signing in in your browser. This moves on by itself when you are done.",
-    "notFinished": "Sign-in did not finish. Claude is installed; sign in when you are ready."
+    "notFinished": "Sign-in did not finish. Claude is installed; sign in when you are ready.",
+    "copied": "Chats here use a copy of your terminal's Claude sign-in."
   },
   "error": {
     "hashMismatch": "The Node.js download did not match the published file, so Atlas deleted it. Nothing was installed. Try again.",
@@ -56,8 +57,9 @@
   },
   "remove": {
     "action": "Remove what Atlas installed",
-    "body": "Deletes the Node.js, Claude Code and sign-in Atlas set up. A Claude Code you installed yourself is not touched.",
+    "body": "Deletes the Claude Code and Node.js Atlas installed, and the sign-in Atlas keeps for Claude. Your past chats stay, and so does the connector in npm's cache. Node.js stays if another agent needs it. A Claude Code you installed yourself, and its sign-in, are not touched.",
     "removing": "Removing…",
-    "failed": "Could not remove everything. What is left stays in the app's folder; try again."
+    "busy": "Claude is still working in {folder}, or waiting there for your answer. Finish or stop it, then press Remove again.",
+    "failed": "Could not remove everything. What is left is still on this computer. Try again."
   }
 }

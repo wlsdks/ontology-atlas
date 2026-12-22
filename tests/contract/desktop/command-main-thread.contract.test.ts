@@ -24,6 +24,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'acp/runtime.rs', fn: 'acp_repair', because: 'runs the doctor context, then repairs' },
   { file: 'acp/runtime.rs', fn: 'acp_reset_connection', because: 'runs the doctor context twice around a keychain delete' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_plan', because: 'resolves programs on disk and runs the sign-in probe' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_signed_in', because: 'runs the sign-in probe on the app folder' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_run', because: 'downloads Node, runs npm and fetches the adapter, about 300 MB' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_remove', because: 'deletes the app\'s Node, Claude Code and sign-in folders' },
   { file: 'agent_files/mod.rs', fn: 'scan_agent_files', because: 'lists and reads a repository\'s agent files, each up to 4 MiB' },

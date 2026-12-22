@@ -8,18 +8,18 @@
       "runtime": "Node.js（Claude Codeの実行に必要）",
       "signIn": "サインイン"
     },
-    "account": "ClaudeのPro、Max、Ultra、Team、EnterpriseまたはConsoleアカウントが必要です。無料プランにはClaude Codeが含まれていません。",
+    "account": "ClaudeのPro、Max、Ultra、TeamまたはEnterpriseアカウントが必要です。無料プランにはClaude Codeが含まれていません。",
     "setUp": "Claudeを準備する",
     "other": "ほかの方法で答える"
   },
   "sheet": {
     "title": "AtlasでClaudeを準備する",
-    "lede": "Atlas専用のフォルダにインストールします。システムとターミナルは変わらず、Atlasを削除すると一緒に削除されます。",
+    "lede": "Node.jsとClaude CodeはAtlas専用のフォルダに、接続ツールはnpmのキャッシュに入ります。ターミナルは変わりません。アプリを削除しても、これらとサインイン、会話はこのコンピュータに残ります。プログラムとサインインも消すには、先にエージェント設定で「Atlasがインストールしたものを削除」を押してください。",
     "stepNode": "nodejs.orgからNode.js {version}をダウンロード（{size}）し、公開されたファイルと一致するか確認",
-    "stepCli": "npmレジストリからClaude Code {version}をインストール",
+    "stepCli": "お使いのnpmレジストリからClaude Code {version}をインストール",
     "stepConnector": "Claude CodeがAtlasの中で答えるための接続ツールをダウンロード（{size}）",
     "stepSignIn": "そのあとブラウザでClaudeにサインイン",
-    "leaves": "nodejs.orgとnpmレジストリにダウンロードのリクエストだけを送ります。フォルダの内容は送りません。",
+    "leaves": "ダウンロードはnodejs.orgとお使いのnpmレジストリから行い、サインインはAnthropicに接続します。フォルダの内容は送りません。",
     "commands": "実際のコマンドを表示",
     "install": "インストール",
     "cancel": "キャンセル"
@@ -40,7 +40,8 @@
     "action": "Claudeにサインイン",
     "again": "サインインページをもう一度開く",
     "waiting": "ブラウザでサインインを完了してください。終わると自動で次に進みます。",
-    "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。"
+    "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。",
+    "copied": "ここでの会話は、ターミナルのClaudeサインインのコピーを使います。"
   },
   "error": {
     "hashMismatch": "ダウンロードしたNode.jsが公開ファイルと一致しなかったため削除しました。何もインストールしていません。もう一度お試しください。",
@@ -56,8 +57,9 @@
   },
   "remove": {
     "action": "Atlasがインストールしたものを削除",
-    "body": "Atlasが準備したNode.js、Claude Code、サインインを削除します。ご自身でインストールしたClaude Codeには触れません。",
+    "body": "AtlasがインストールしたClaude CodeとNode.js、Atlasが保管するClaudeのサインインを削除します。過去の会話と、npmのキャッシュにある接続ツールは残ります。ほかのエージェントに必要な場合はNode.jsも残ります。ご自身でインストールしたClaude Codeとそのサインインには触れません。",
     "removing": "削除しています…",
-    "failed": "すべては削除できませんでした。残ったものはアプリのフォルダにあります。もう一度お試しください。"
+    "busy": "Claudeが{folder}でまだ作業中か、あなたの返答を待っています。終えるか停止してから、もう一度削除してください。",
+    "failed": "すべては削除できませんでした。残ったものはまだこのコンピュータにあります。もう一度お試しください。"
   }
 }

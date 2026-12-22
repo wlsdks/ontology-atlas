@@ -17,10 +17,13 @@ export interface SetupStep {
   commands: string[];
 }
 
+/** Rust's `CurrentLogin`: the sign-in a chat started now would use, and whose it is. */
+export type SetupSignIn = 'signed-out' | 'app' | 'terminal';
+
 /** 1:1 with Rust's `PlanView`. */
 export interface SetupPlan {
   runtimeId: string;
-  facts: { program: boolean; runtime: boolean; signedIn: boolean; atlasInstalled: boolean };
+  facts: { program: boolean; runtime: boolean; signIn: SetupSignIn; atlasInstalled: boolean };
   steps: SetupStep[];
   downloadBytes: number | null;
   diskBytes: number | null;
@@ -80,6 +83,11 @@ export async function signInForTheApp(runtimeId: string): Promise<void> {
   await invoke('acp_repair', { runtimeId, checkId: 'login' });
 }
 
+/** Whether Atlas's own folder is signed in; the terminal's sign-in never answers for it. */
+export async function appFolderSignedIn(runtimeId: string): Promise<boolean> {
+  return (await nativeInvoke()?.<boolean>('acp_setup_signed_in', { runtimeId })) ?? false;
+}
+
 export async function stopSignIn(): Promise<void> {
   await nativeInvoke()?.('acp_setup_stop_sign_in');
 }
@@ -88,6 +96,19 @@ export async function removeSetup(runtimeId: string): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
   await invoke<null>('acp_setup_remove', { runtimeId });
+}
+
+/** Why Remove did not finish: a chat it will not cut off, with nothing deleted, or something left. */
+export type RemoveError = { code: 'busy'; folder: string } | { code: 'failed'; raw: string };
+
+/** Reads Rust's `RemoveError`; whatever else arrives is a removal that did not finish. */
+export function removeErrorOf(error: unknown): RemoveError {
+  if (typeof error !== 'object' || error === null || error instanceof Error) {
+    return { code: 'failed', raw: error instanceof Error ? error.message : String(error) };
+  }
+  const { code, folder, detail } = error as Record<string, unknown>;
+  if (code === 'busy' && typeof folder === 'string') return { code: 'busy', folder };
+  return { code: 'failed', raw: typeof detail === 'string' ? detail : String(code) };
 }
 
 /** A failed run, in the screen's terms. */

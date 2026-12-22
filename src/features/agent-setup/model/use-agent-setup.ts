@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import {
+  appFolderSignedIn,
   listenSetupProgress,
+  removeErrorOf,
   removeSetup,
   runSetup,
   setupErrorOf,
@@ -19,6 +20,7 @@ import {
   type SetupPlan,
   type SetupProgressEvent,
 } from './agent-setup';
+import { forgetRefusal, setRemoveError, useRemoveError } from './remove-error';
 
 /** A plan read: the plan (null outside the app), or the failure the card words. */
 type PlanRead = { plan: SetupPlan | null; error: SetupError | null };
@@ -52,7 +54,7 @@ export interface AgentSetupDeps {
   signIn: (runtimeId: string) => Promise<void>;
   stopSignIn: () => Promise<void>;
   remove: (runtimeId: string) => Promise<void>;
-  /** Whether the app's folder is signed in now: detection, asked again, says the agent is ready. */
+  /** Whether the app's own folder is signed in now, whatever the terminal's sign-in says. */
   signedIn: (runtimeId: string) => Promise<boolean>;
   listen: (runtimeId: string, onProgress: (progress: SetupProgressEvent) => void) => Promise<() => void>;
 }
@@ -64,12 +66,12 @@ const NATIVE: AgentSetupDeps = {
   signIn: signInForTheApp,
   stopSignIn,
   remove: removeSetup,
-  signedIn: async (runtimeId) => {
-    const runtimes = await detectAcpRuntimes({ probeLogin: true, force: true });
-    return runtimes?.find((runtime) => runtime.id === runtimeId)?.state === 'ready';
-  },
+  signedIn: appFolderSignedIn,
   listen: listenSetupProgress,
 };
+
+/** The phases that only say what the last plan found. */
+const SETTLED: ReadonlySet<SetupPhase['kind']> = new Set(['ready', 'offer', 'signIn', 'notFinished']);
 
 function installs(plan: SetupPlan): boolean {
   return plan.steps.some((step) => step.kind !== 'sign-in');
@@ -119,12 +121,15 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
   const startSignIn = useCallback(() => {
     attempt.current += 1;
     const mine = attempt.current;
+    setRemoveError(runtimeId, null);
     setPhase({ kind: 'waiting' });
     depsRef.current.signIn(runtimeId).then(
       async () => {
         if (mine !== attempt.current || !live.current) return;
-        if (await depsRef.current.signedIn(runtimeId).catch(() => false)) becomeReady();
-        else if (mine === attempt.current && live.current) setPhase({ kind: 'notFinished' });
+        const yes = await depsRef.current.signedIn(runtimeId).catch(() => false);
+        if (mine !== attempt.current || !live.current) return;
+        if (yes) becomeReady();
+        else setPhase({ kind: 'notFinished' });
       },
       () => {
         if (mine === attempt.current && live.current) setPhase({ kind: 'notFinished' });
@@ -135,6 +140,7 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
   /** Follows an install to its end, whether this press started it or joined one in flight. */
   const follow = useCallback(
     async (shown: readonly string[]) => {
+      setRemoveError(runtimeId, null);
       setPhase({ kind: 'installing', progress: null });
       try {
         await depsRef.current.run(runtimeId, shown);
@@ -250,19 +256,45 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     void depsRef.current.stopSignIn().then(again, again);
   }, [startSignIn, depsRef]);
 
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  /* Another card's Remove or sign-in changes what this one may say. */
+  const settled = SETTLED.has(phase.kind);
+  useEffect(() => {
+    if (!settled) return undefined;
+    return onAcpRuntimesChanged(() => {
+      const mine = attempt.current;
+      void refresh().then((read) => {
+        if (mine === attempt.current && live.current) setPhase((current) => (SETTLED.has(current.kind) ? phaseOf(read) : current));
+      });
+    });
+  }, [settled, refresh]);
+
+  const removeError = useRemoveError(runtimeId);
+  useEffect(() => () => forgetRefusal(runtimeId), [runtimeId]);
   const remove = useCallback(async () => {
+    const before = phase;
+    /* Remove ends a sign-in that waits, and that ending is not one to report. */
+    const signInAttempt = attempt.current;
+    attempt.current += 1;
     setPhase({ kind: 'removing' });
-    setRemoveError(null);
+    setRemoveError(runtimeId, null);
     try {
       await depsRef.current.remove(runtimeId);
     } catch (raw) {
-      if (live.current) setRemoveError(typeof raw === 'string' ? raw : raw instanceof Error ? raw.message : String(raw));
+      const error = removeErrorOf(raw);
+      if (error.code === 'busy') {
+        // Nothing was touched, a waiting sign-in included.
+        if (!live.current) return;
+        setRemoveError(runtimeId, error);
+        attempt.current = signInAttempt;
+        setPhase(before);
+        return;
+      }
+      setRemoveError(runtimeId, error);
     }
     announceAcpRuntimesChanged();
     const read = await refresh();
     if (live.current) setPhase(phaseOf(read));
-  }, [runtimeId, refresh, depsRef]);
+  }, [runtimeId, phase, refresh, depsRef]);
 
   return {
     plan,
@@ -276,7 +308,6 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     signInAgain,
     tryAgain: () => void tryAgain(),
     remove: () => void remove(),
-    /** What Rust said when Remove failed; the files it could not delete are still there. */
     removeError,
   };
 }
