@@ -203,21 +203,6 @@ export type MapKindCounts = { project: number, domain: number, capability: numbe
 
 export type ListedFolder = { "outcome": "read", contents: FolderContents, mapSummary: VaultMapSummary, } | { "outcome": "over-cap" };
 
-export type PickedFolder = {
-/**
- * Where the map stands below the folder: empty for the folder itself, `null` when no note
- * anywhere it is looked for says it is one.
- */
-map: string | null,
-/**
- * Holds a build file, or more source files than notes.
- */
-isCode: boolean,
-/**
- * Something else stands where the map would be made, or what stands there cannot be read.
- */
-atlasTaken: boolean, };
-
 export type OpenedFolder = {
 /**
  * The project the map stands in, when the person opened that project too; `null` when only

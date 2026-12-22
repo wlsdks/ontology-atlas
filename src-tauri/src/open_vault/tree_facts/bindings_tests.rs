@@ -5,7 +5,6 @@
 use std::path::Path;
 
 use folder_answers::listed_folder::ListedFolder;
-use folder_answers::picked_folder::PickedFolder;
 use folder_answers::project_outline::{OutlineFolder, OutlineOf, ProjectOutline};
 use folder_answers::tree_facts::{
     CapabilityFacts, ConceptHolding, ConceptIndex, DocumentsGroup, DocumentsSort, DomainFacts,
@@ -53,7 +52,6 @@ fn generated_bindings() -> String {
         declaration::<VaultMapSummary>(&config),
         declaration::<MapKindCounts>(&config),
         declaration::<ListedFolder>(&config),
-        declaration::<PickedFolder>(&config),
         declaration::<OpenedFolder>(&config),
         declaration::<ConnectedCode>(&config),
         declaration::<CodeReach>(&config),
