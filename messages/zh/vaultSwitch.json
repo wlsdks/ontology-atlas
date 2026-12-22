@@ -50,7 +50,6 @@
     "kept": "Atlas 会记住你最近打开的 20 个文件夹。找不到的文件夹不计入其中，在你清理之前会一直保留。"
   },
   "locate": "重新定位",
-  "locateFolder": "通过文件夹选择器重新定位 {name}",
   "countedAgo": "{when} 统计",
   "missing": {
     "summary": "{count} 个文件夹找不到",

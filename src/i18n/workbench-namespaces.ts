@@ -78,14 +78,14 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'previewStage'],
-  '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
+  '/$locale/_app/automations': ['automations', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'branchReview', 'changeBriefing', 'changeDigest', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'copyFilePath', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'saveTextFile', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/for-you': ['forYou', 'harnessImprove', 'metadata', 'openVaultCta'],
   '/$locale/_app/git': ['atlasGit', 'metadata'],
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'gitBriefing'],
-  '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
+  '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'notFound', 'openVaultCta', 'saveTextFile', 'vaultWidgets'],
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],

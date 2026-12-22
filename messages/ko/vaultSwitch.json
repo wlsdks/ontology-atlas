@@ -50,7 +50,6 @@
     "kept": "Atlas는 마지막에 연 폴더 20개를 기억해요. 찾을 수 없는 폴더는 이 수에 넣지 않고, 정리하기 전까지 그대로 둬요."
   },
   "locate": "다시 찾기",
-  "locateFolder": "폴더 선택 창에서 {name} 다시 찾기",
   "countedAgo": "{when} 셈",
   "missing": {
     "summary": "찾을 수 없는 폴더 {count}개",

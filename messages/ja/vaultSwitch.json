@@ -50,7 +50,6 @@
     "kept": "Atlasは最後に開いた20個のフォルダを覚えています。見つからないフォルダは数に入れず、整理するまで残します。"
   },
   "locate": "探し直す",
-  "locateFolder": "「フォルダを選択…」で{name}を探し直す",
   "countedAgo": "集計：{when}",
   "missing": {
     "summary": "{count}件のフォルダが見つかりません",

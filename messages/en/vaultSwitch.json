@@ -50,7 +50,6 @@
     "kept": "Atlas remembers the 20 folders you opened last. A folder it cannot find takes no place among them and stays until you clean it up."
   },
   "locate": "Find it again",
-  "locateFolder": "Find {name} again through the folder picker",
   "countedAgo": "counted {when}",
   "missing": {
     "summary": "{count, plural, one {# folder} other {# folders}} not found",

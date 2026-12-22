@@ -3,7 +3,7 @@ import { automationsSearch } from '@/shared/lib/navigation/screen-searches';
 import { Suspense } from 'react';
 import { AutomationsWorkspace } from '@/app-providers/automations-workspace';
 import { RouteLoadingFallback } from '@/shared/ui';
-import { MenuScreen } from '../../-site/OrganizationOnly';
+import { MenuScreen } from '../../-site/MenuScreen';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
