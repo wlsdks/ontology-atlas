@@ -9,6 +9,7 @@ pub(crate) mod commits;
 pub(crate) mod document;
 pub(crate) mod enclosing;
 pub(crate) mod evidence;
+mod held_files;
 pub(crate) mod history;
 pub(crate) mod kept_dates;
 pub(crate) mod recheck;

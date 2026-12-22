@@ -99,6 +99,7 @@
   "remoteDoneFetch": "已获取：{summary}",
   "remoteDonePull": "{count, plural, =0 {已是最新，没有可拉取的更改。} other {已拉取。仓库中有 # 个文件发生了更改。}}",
   "remoteDonePullUncounted": "已拉取。",
+  "remotePullInWay": "未拉取。请先移走拉取会覆盖的文件：{names}",
   "remoteDonePush": "已推送。",
   "remoteDoneFirstSend": "已将 {branch} 推送到 origin。推送和拉取现在跟随 origin/{branch}。",
   "changedConcepts": "更改的概念",

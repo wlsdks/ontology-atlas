@@ -44,6 +44,7 @@ pub(crate) fn refusal_status<'a>(mut folders: impl Iterator<Item = &'a Path>) ->
     }
 }
 
+#[derive(Debug)]
 pub(super) struct GitRun {
     pub(super) success: bool,
     pub(super) stdout: String,
@@ -223,28 +224,48 @@ const NETWORK_GIT_DEADLINE: Duration = Duration::from_secs(120);
 /// or push answer, and any report a hook prints.
 const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
-/// Spawns so the wait has a deadline and the whole attempt is ended on expiry.
-///
-/// Every run that reaches a remote starts here. It is refused when the repository's own config, or
-/// a submodule's, would start a program in it: one to connect, sign in, sign or move large files
-/// with, or one that a pull itself could name on the way. A folder received with its `.git` would
-/// choose what runs. The person's own config keeps working.
-pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+/// Refuses when the repository's own config, or a submodule's, would start a program in the network
+/// run `args`: one to connect, sign in, sign or move large files with, or one that a pull itself
+/// could name on the way. A folder received with its `.git` would choose what runs. The person's own
+/// config keeps working.
+fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
     let named =
         hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
-    if let Some(setting) = named {
-        return Err(coded("network-local-command-config", setting));
+    match named {
+        Some(setting) => Err(coded("network-local-command-config", setting)),
+        None => Ok(()),
     }
+}
 
-    // Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not
-    // run a hostile `post-merge`/`post-checkout` hook just because the user clicked it); they keep
-    // transports and lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
+/// Spawns so the wait has a deadline and the whole attempt is ended on expiry. Every run that
+/// reaches a remote starts here, and none does past [`refuse_named_program`].
+pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+    run_network_git_bytes(cwd, args).map(GitRun::from)
+}
+
+/// [`run_network_git`] with what `git` printed as it is: a file's name is any bytes.
+pub(super) fn run_network_git_bytes(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
+    refuse_named_program(cwd, args)?;
+    run_with_network(cwd, args)
+}
+
+/// Runs `git merge` as the second half of a pull: past every refusal a pull itself meets, since it
+/// writes the same files, and with a network, which a clone without all its content fetches from.
+pub(super) fn run_merge_half_of_pull(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+    refuse_named_program(cwd, &["pull"])?;
+    run_with_network(cwd, args).map(GitRun::from)
+}
+
+/// Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not run a hostile
+/// `post-merge`/`post-checkout` hook just because the user clicked it); they keep transports and
+/// lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
+fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     let terms = RunTerms {
         network: true,
         deadline: Some(NETWORK_GIT_DEADLINE),
+        ..RunTerms::default()
     };
     run_in_own_group(cwd, args, terms)
-        .map(GitRun::from)
         .map_err(|failed| failed.into_code(args, "git-network-timeout"))
 }
 
@@ -256,8 +277,8 @@ pub(super) fn run_git_with_deadline(
     deadline: Duration,
 ) -> Result<GitRun, String> {
     let terms = RunTerms {
-        network: false,
         deadline: Some(deadline),
+        ..RunTerms::default()
     };
     match run_in_own_group(cwd, args, terms) {
         Ok(output) => Ok(output.into()),
@@ -265,11 +286,43 @@ pub(super) fn run_git_with_deadline(
     }
 }
 
+/// How a run the person may stop ended.
+#[derive(Debug)]
+pub(super) enum StoppableRun {
+    Finished(GitRun),
+    /// It was ended before `git` answered. What it had done by then stays done: a commit stopped in
+    /// its `post-commit` hook is made, so the caller asks the repository.
+    Stopped,
+}
+
+/// A local run that reads `stdin` and has no deadline, for hooks that may take as long as they
+/// need. Once `stop` answers true, asked every few milliseconds, its group is ended as an expired
+/// run's is. One that is stopped before it began starts nothing.
+pub(super) fn run_git_until_stopped(
+    cwd: &Path,
+    args: &[&str],
+    stdin: &[u8],
+    stop: &dyn Fn() -> bool,
+) -> Result<StoppableRun, String> {
+    let terms = RunTerms {
+        stdin: Some(stdin),
+        stop: Some(stop),
+        ..RunTerms::default()
+    };
+    match run_in_own_group(cwd, args, terms) {
+        Ok(output) => Ok(StoppableRun::Finished(output.into())),
+        Err(FailedRun(GitRunError::Stopped, _)) => Ok(StoppableRun::Stopped),
+        Err(failed) => Err(failed.into_code(args, "git-timeout")),
+    }
+}
+
 /// What a run gets beside its arguments, and what ends it early.
-#[derive(Clone, Copy)]
-struct RunTerms {
+#[derive(Clone, Copy, Default)]
+struct RunTerms<'a> {
     network: bool,
+    stdin: Option<&'a [u8]>,
     deadline: Option<Duration>,
+    stop: Option<&'a dyn Fn() -> bool>,
 }
 
 /// Why a run gave no output, and the deadline it had.
@@ -309,19 +362,25 @@ fn end_group(git: &mut std::process::Child) {
 }
 
 /// One run through `hardened_git::run_git` in a process group of its own, ended with the group
-/// at the deadline; a process it leaves running cannot hold the answer. On Windows the
+/// at the deadline or the stop; a process it leaves running cannot hold the answer. On Windows the
 /// group is a job `git` is placed in before its first instruction ([`TreeJob`]): a run that times
 /// out or is stopped ends the job and every program in it, and any other run leaves what it started
 /// running, as the Unix group is left. A job ends at once, so there a `git` that held a lock leaves
 /// it on disk.
 ///
 /// [`TreeJob`]: crate::child_process::job::TreeJob
-fn run_in_own_group(cwd: &Path, args: &[&str], terms: RunTerms) -> Result<GitOutput, FailedRun> {
+fn run_in_own_group(
+    cwd: &Path,
+    args: &[&str],
+    terms: RunTerms<'_>,
+) -> Result<GitOutput, FailedRun> {
     let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
     let mut invocation = hardened_git::GitInvocation::new(cwd, &owned);
     invocation.network = terms.network;
     invocation.max_output = DEADLINE_RUN_MAX_OUTPUT;
     invocation.timeout = terms.deadline;
+    invocation.stop = terms.stop;
+    invocation.stdin = terms.stdin;
     invocation.end_group = Some(&end_group);
     let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
     let (name, value) = untranslated(args);
@@ -354,6 +413,25 @@ fn run_in_own_group(cwd: &Path, args: &[&str], terms: RunTerms) -> Result<GitOut
     answer.map_err(|error| FailedRun(error, terms.deadline))
 }
 
+/// What a local read that names files printed. Their names are bytes, each ended by a NUL.
+pub(super) fn file_names(cwd: &Path, args: &[&str]) -> Result<Vec<Vec<u8>>, String> {
+    let output = git_command(cwd, args)?
+        .output()
+        .map_err(|err| coded("git-not-runnable", err))?;
+    if !output.status.success() {
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+        return Err(coded(
+            "git-command-failed",
+            said.lines().next().unwrap_or_default(),
+        ));
+    }
+    let names = output.stdout.split(|byte| *byte == 0);
+    Ok(names
+        .filter(|name| !name.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect())
+}
+
 /// How long one local Git read may run before its process group is ended.
 const LOCAL_GIT_READ_DEADLINE: Duration = Duration::from_secs(10);
 
@@ -382,8 +460,8 @@ pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalR
     #[cfg(not(test))]
     let deadline = LOCAL_GIT_READ_DEADLINE;
     let terms = RunTerms {
-        network: false,
         deadline: Some(deadline),
+        ..RunTerms::default()
     };
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),

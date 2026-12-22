@@ -99,6 +99,7 @@
   "remoteDoneFetch": "フェッチしました：{summary}",
   "remoteDonePull": "{count, plural, =0 {すでに最新です。取り込む変更はありません。} other {プルしました。リポジトリのファイルが#件変わりました。}}",
   "remoteDonePullUncounted": "プルしました。",
+  "remotePullInWay": "プルしていません。プルで上書きされるファイルを先に移動してください：{names}",
   "remoteDonePush": "プッシュしました。",
   "remoteDoneFirstSend": "{branch}をoriginにプッシュしました。プッシュとプルはorigin/{branch}に従います。",
   "changedConcepts": "変更された概念",

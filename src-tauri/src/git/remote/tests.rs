@@ -1,6 +1,8 @@
 use super::*;
 use crate::git::test_support::Scratch;
 
+mod in_way;
+
 /// Someone else's clone commits `body` as `file` and pushes it to the same `main`.
 fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
     let origin = scratch.git(&["remote", "get-url", "origin"]);
@@ -102,14 +104,12 @@ fn a_pull_says_how_many_files_it_changed() {
     push_from_another_computer(&scratch, "new.md", "new");
     scratch.commit("mine.md", "mine");
 
-    let brought = git_pull(scratch.vault()).expect("the pull merges");
-    assert_eq!(
-        brought.changed_files,
-        Some(1),
-        "the other side's file, not mine"
-    );
-    let again = git_pull(scratch.vault()).expect("a pull with nothing to bring");
-    assert_eq!(again.changed_files, Some(0));
+    let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
+        GitPullResult::Pulled { changed_files, .. } => changed_files,
+        GitPullResult::InWay { in_way, .. } => panic!("in the way: {in_way:?}"),
+    };
+    assert_eq!(changed(), Some(1), "the other side's file, not mine");
+    assert_eq!(changed(), Some(0), "nothing left to bring");
 }
 
 /// A folder received with its `.git` brings the config that names a merge driver and the attribute

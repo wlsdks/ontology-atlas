@@ -210,12 +210,21 @@ export interface GitDiffResult {
 }
 
 /** Rust `GitPullResult`. */
-export interface GitPullResult {
-  ok: boolean;
-  upstream: string;
-  /** Files the pull changed in the whole repository; null when that could not be counted. */
-  changedFiles: number | null;
-}
+export type GitPullResult =
+  | {
+      ok: true;
+      upstream: string;
+      /** Files the pull changed in the whole repository; null when that could not be counted. */
+      changedFiles: number | null;
+    }
+  | {
+      /**
+       * Nothing was pulled: the merge would write over `inWay`, files that are ignored or untracked
+       * and so in no commit. All of them, from the repository's top; one ending in `/` is a folder.
+       */
+      ok: false;
+      inWay: string[];
+    };
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {

@@ -99,6 +99,7 @@
   "remoteDoneFetch": "Fetched: {summary}",
   "remoteDonePull": "{count, plural, =0 {Already up to date. Nothing to pull.} one {Pulled. # file changed in the repository.} other {Pulled. # files changed in the repository.}}",
   "remoteDonePullUncounted": "Pulled.",
+  "remotePullInWay": "Not pulled. First move {count, plural, one {the file} other {the files}} Pull would replace: {names}",
   "remoteDonePush": "Pushed.",
   "remoteDoneFirstSend": "Pushed {branch} to origin. Push and Pull now follow origin/{branch}.",
   "changedConcepts": "Concepts changed",

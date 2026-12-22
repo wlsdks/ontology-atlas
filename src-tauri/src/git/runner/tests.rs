@@ -2,6 +2,8 @@ use super::*;
 use crate::git::repo::find_repo_root;
 use std::collections::HashMap;
 
+mod until_stopped;
+
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     let scratch = crate::git::test_support::Scratch::new("drains-large-output");

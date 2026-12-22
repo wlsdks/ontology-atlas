@@ -1070,6 +1070,15 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     expect(await screen.findByTestId("atlas-git-remote-notice")).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요");
   });
 
+  it("names every file a pull would replace and never reads as pulled", async () => {
+    installDesktopGit({ pull: { ok: false, inWay: [".env", "build/", "메모 1.md"] } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-pull"));
+    const error = await screen.findByTestId("atlas-git-remote-error");
+    for (const name of ["풀하지 않았어요", ".env", "build/", "메모 1.md"]) expect(error).toHaveTextContent(name);
+    expect(screen.queryByTestId("atlas-git-remote-notice")).toBeNull();
+  });
+
   it("keeps Push enabled without pending changes to send existing commits", async () => {
     installDesktopGit({
       status: { ...STATUS_WITH_CHANGES, changedCount: 0, ahead: 2, behind: 0 },
