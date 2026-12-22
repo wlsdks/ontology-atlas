@@ -528,7 +528,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
         else if (row.kind === 'ask' && row.answer === 'reading') enterWaits.current = forYouRowKey(row);
         // An answered question holds nothing to type in or open: its item already shows what became of it.
         else if (row.kind === 'question') {
-          if (row.document !== null || row.asSent || row.left) focusAnswer();
+          if (row.gone === 'words') focusInStage('[data-testid="answer-field"]');
+          else if (row.document !== null || row.asSent || row.left) focusAnswer();
           else openDocument(row);
         }
         else if (row.kind === 'harness' && keep) {
@@ -582,6 +583,15 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     onLeaveField: () => focusRow(selectedKey),
     onNext: selectedIndex < keys.length - 1 ? selectNext : null,
     onDone: finishLast,
+    onDiscard: () => {
+      if (selectedRow?.kind !== 'question') return;
+      const turn = answers.turnOf(selectedRow);
+      const stays = turn !== null && isResultHeld(selectedRow, turn);
+      answers.onDraft(selectedRow, '');
+      if (stays) return focusRow(selectedKey);
+      if (turn) onDone(selectedRow);
+      focusOnSelect.current = true;
+    },
     onSeeRequest: (turn: AnswerTurn) => {
       const request = turn.waitKey === null ? undefined : `ask:${turn.waitKey}`;
       return request !== undefined && keys.includes(request) ? () => go(request) : null;

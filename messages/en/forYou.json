@@ -61,7 +61,9 @@
     "yours": "Your answer",
     "again": "Write here to answer again",
     "discard": "Discard answer",
-    "questionGone": "This question is no longer open here, so your answer cannot be sent. It stays until you discard it."
+    "questionGone": "This question is no longer open here, so your answer cannot be sent. It stays until you discard it.",
+    "questionClosed": "This question is no longer open here.",
+    "goOn": "Continue your answer"
   },
   "turn": {
     "connecting": "Connecting to {agent}",

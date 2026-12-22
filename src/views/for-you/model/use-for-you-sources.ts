@@ -13,7 +13,7 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
-import { withAnsweredRows, withDraftedRows } from './answered-rows';
+import { withAnsweredRows, withGoneQuestions } from './answered-rows';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useWholeCommands, withCommandReads } from './use-whole-commands';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -85,7 +85,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           action: wait.ask.action,
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
-          cwd: wait.answer?.kind === 'command' ? wait.answer.cwd : null,
+          cwd: wait.ask.cwd ?? null,
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,
@@ -142,7 +142,7 @@ export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuest
  */
 export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { sent, answered, stamp }: FolderAnswers): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
   const locale = useLocale();
-  const [read, setRead] = useState<{ rootPath: string; rows: ForYouVaultRows | null; failed: boolean } | null>(null);
+  const [read, setRead] = useState<{ rootPath: string; stamp: string; rows: ForYouVaultRows | null; failed: boolean } | null>(null);
   const drafted = useDraftedQuestions(rootPath);
   const documents = useRef(answered);
   useEffect(() => {
@@ -153,10 +153,10 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     let current = true;
     readForYouRows(rootPath, locale, documents.current).then(
       (rows) => {
-        if (current) setRead({ rootPath, rows, failed: false });
+        if (current) setRead({ rootPath, stamp, rows, failed: false });
       },
       () => {
-        if (current) setRead({ rootPath, rows: null, failed: true });
+        if (current) setRead({ rootPath, stamp, rows: null, failed: true });
       },
     );
     return () => {
@@ -169,8 +169,8 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     const now = read.rows;
     if (!now) return { status: 'ready', rows: [] };
     const said = new Map(now.documents.map((document) => [document.slug, document]));
-    return { status: 'ready', rows: withDraftedRows(withAnsweredRows(vaultRowsOf(now), sent, said), drafted, said) };
-  }, [read, rootPath, sent, drafted]);
+    return { status: 'ready', rows: withGoneQuestions(withAnsweredRows(vaultRowsOf(now), sent, said), drafted, said, read.stamp === stamp) };
+  }, [read, rootPath, sent, drafted, stamp]);
 }
 
 /** The list said it could not be read; `off`, `unsupported` and `noSession` are no failure. */

@@ -20,7 +20,7 @@ export interface ForYouAskRow {
   target: string | null;
   /** The whole command the request would run; `null` when it runs none or cannot be read whole. */
   command: string | null;
-  /** The folder the agent says the command runs in; `null` when it does not say. */
+  /** The folder the agent says a command runs in, whether or not it reads whole; `null` when it does not say. */
   cwd: string | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;
@@ -73,6 +73,11 @@ export interface ForYouQuestionRow extends ConceptLabel {
   asSent?: ForYouQuestionRow;
   /** Its document no longer asks it: the row stays to show what became of the answer or, with no `asSent`, to hold the words typed for it. */
   left?: boolean;
+  /**
+   * Set on a `left` row once its document, read after the turn ended, asks the question nowhere: an
+   * answer cannot be sent. `words`: the person has some typed for it, which only they may discard.
+   */
+  gone?: 'words' | 'empty';
   /** 2 and up for a question the document asks again in the same words. */
   copy?: number;
 }
@@ -146,7 +151,7 @@ const bySince = (a: { since: number }, b: { since: number }) => a.since - b.sinc
 
 /**
  * The page's three groups. A question of a kept document is in that row's detail, never a row of
- * its own, so one document never asks twice.
+ * its own, so one document never asks twice; one gone from it with words typed for it asks nothing.
  */
 export function forYouGroups(sources: ForYouSources): ForYouGroups {
   const stopped = [
@@ -158,7 +163,7 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
   const keptSlugs = new Set(sources.kept.map((row) => row.slug));
   const kept = [...sources.kept].sort((a, b) => compareText(a.slug, b.slug));
   const questions = sources.questions
-    .filter((row) => !keptSlugs.has(row.slug) || (row.left && !row.asSent))
+    .filter((row) => !keptSlugs.has(row.slug) || row.gone === 'words')
     .map((row, order) => ({ row, order }))
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);

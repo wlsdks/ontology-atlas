@@ -9,6 +9,8 @@ export interface AskSummary {
   action: AskAction;
   /** The command, file or concept the card names; null when it names none. */
   target: string | null;
+  /** The folder the agent says a command runs in; null when it does not say, or the card asks for no command. */
+  cwd: string | null;
   /** The person's request that started the turn the card stopped. */
   request: string | null;
 }
@@ -20,15 +22,19 @@ export interface AskSummary {
  */
 export function askSummaryOf(pending: Pick<PendingPermission, 'request' | 'origin' | 'removals'>, vaultRoot: string | null): AskSummary {
   const request = pending.origin?.turn?.text.trim() || null;
-  if (pending.removals) return { action: 'delete', target: pending.removals.slugs.at(-1) ?? null, request };
+  if (pending.removals) return { action: 'delete', target: pending.removals.slugs.at(-1) ?? null, cwd: null, request };
   const turnRequest = turnRequestOf(pending.request, vaultRoot);
   switch (turnRequest.action) {
     case 'ontology':
-      return { action: 'edit', target: namedConcept(pending.request.rawInput) ?? turnRequest.target, request };
+      return { action: 'edit', target: namedConcept(pending.request.rawInput) ?? turnRequest.target, cwd: null, request };
     case 'unknown':
-      return { action: 'other', target: turnRequest.target, request };
+      return { action: 'other', target: turnRequest.target, cwd: null, request };
+    case 'execute': {
+      const { cwd } = pending.request.rawInput;
+      return { action: 'execute', target: turnRequest.target, cwd: typeof cwd === 'string' && cwd ? cwd : null, request };
+    }
     default:
-      return { action: turnRequest.action, target: turnRequest.target, request };
+      return { action: turnRequest.action, target: turnRequest.target, cwd: null, request };
   }
 }
 

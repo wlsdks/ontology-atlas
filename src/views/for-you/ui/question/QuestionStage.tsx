@@ -39,6 +39,8 @@ export interface ForYouAnswers {
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
   onOpenDocument: (row: ForYouQuestionRow) => void;
+  /** Goes on, in Unverified, with the words typed for a question a kept document asks. */
+  onGoOn: (slug: string, line: number) => void;
   /** Opens the conversation the row's answer went through; `null` when it cannot be opened. */
   conversationDoorOf: (row: ForYouQuestionRow) => (() => void) | null;
   onConnect: () => void;
@@ -55,6 +57,8 @@ export interface QuestionStageProps {
   onNext: (() => void) | null;
   /** Ends the last row's result, which has no next item; `null` on every other row. */
   onDone: (() => void) | null;
+  /** Discards the words typed for a question that is gone, and its item with them unless a result stands there. */
+  onDiscard: () => void;
   /** The item is fading out: it stays as it last stood, though its result is gone already. */
   leaving?: boolean;
   /** Selects the permission request a turn stands on; `null` when no row here holds it. */
@@ -93,7 +97,7 @@ const OVER_FLOOR = 'min-h-43';
  * while the document scrolls. In a narrow pane or a card the agent's half goes over the document
  * instead, until the answer is written and the two are one pair.
  */
-export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, leaving = false, onSeeRequest }: QuestionStageProps) {
+export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone, onDiscard, leaving = false, onSeeRequest }: QuestionStageProps) {
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const id = useId();
@@ -109,8 +113,8 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const paired = turn !== null && isPaired(stage);
   const bodyKey = stage === 'asking' ? 'writing' : stage;
   const swap = useSwapped(bodyKey);
-  /** Its question is gone, and what stands here is only what the person typed for it. */
-  const wordsOnly = row.left === true && turn === null;
+  /** Its question is gone with no answer on its way or in its place: nothing can be sent from here. */
+  const gone = row.gone !== undefined && !underWay && !paired;
 
   // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
   useEffect(() => {
@@ -134,7 +138,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   );
 
   // What cannot be read here cannot be answered here.
-  if (row.document === null && turn === null && !wordsOnly) {
+  if (row.document === null && turn === null && !gone) {
     return (
       <StageCard
         head={head}
@@ -150,7 +154,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
     );
   }
 
-  const canSend = !wordsOnly && !underWay && answers.agent !== null && answers.folder === 'free' && draft.trim() !== '';
+  const canSend = !gone && !underWay && answers.agent !== null && answers.folder === 'free' && draft.trim() !== '';
   const field = (
     <AnswerField
       ref={fieldRef}
@@ -159,11 +163,11 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
       onSend={() => answers.onSend(row)}
       onLeave={onLeaveField}
       canSend={canSend}
-      disabled={underWay}
+      disabled={underWay || gone}
       label={tAnswer('answerLabel')}
       placeholder={stage === 'keptOpen' ? t('answer.again') : tAnswer('answerPlaceholder')}
       size="page"
-      describedBy={wordsOnly ? `${id}-send` : `${id}-agent`}
+      describedBy={gone ? `${id}-send` : `${id}-agent`}
     />
   );
   const refused = answers.refusedOf?.(row) ?? null;
@@ -186,14 +190,16 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
         {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
       </>
     );
-  } else if (wordsOnly) {
+  } else if (gone) {
     personActs = (
       <>
-        {/* A double click's second press must not reach the words of the item that takes this one's place. */}
-        <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) answers.onDraft(row, ''); }}>
-          {t('answer.discard')}
-        </Button>
-        <Says id={`${id}-send`}>{t('answer.questionGone')}</Says>
+        {row.gone === 'words' ? (
+          // A double click's second press must not reach the words of the item that takes this one's place.
+          <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
+            {t('answer.discard')}
+          </Button>
+        ) : done}
+        <Says id={`${id}-send`}>{t(row.gone === 'words' ? 'answer.questionGone' : 'answer.questionClosed')}</Says>
       </>
     );
   } else if (underWay) {
@@ -247,7 +253,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
           )}
           <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
         </div>
-        {wordsOnly ? null : (
+        {gone && turn === null ? null : (
           <div data-testid="for-you-agent" className={HALF}>
             {agentCaption}
             <div className={cn(RULE, 'flex min-h-0 flex-col')}><PaneScroll focusable>{agentBody}</PaneScroll></div>
@@ -279,7 +285,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
 
   const added = turn?.passage && turn.phase === 'settled' ? { text: addedWords(turn.passage.text, row.asSent?.document ?? null, row.statement), stamp: turn.passage.stamp } : null;
   const says = documentSays(row.document) ? row.document : null;
-  const agentOver = !beside && !paired && !wordsOnly;
+  const agentOver = !beside && !paired && !(gone && turn === null);
   const pad = sheet ? 'px-[var(--for-you-pad)]' : 'px-6 @min-[1101px]/for-you:px-8';
   const body = (
     <>

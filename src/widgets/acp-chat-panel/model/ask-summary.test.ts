@@ -35,8 +35,10 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'execute', title: 'pnpm test' }), ROOT)).toEqual({
       action: 'execute',
       target: 'pnpm test',
+      cwd: null,
       request: 'Tidy the launch notes',
     });
+    expect(askSummaryOf(card({ toolKind: 'execute', rawInput: { command: 'pnpm test', cwd: '/repo', env: {} } }), ROOT)).toMatchObject({ cwd: '/repo' });
   });
 
   it('names a file edit and a read by their place in the folder, or the full path outside it', () => {
@@ -63,6 +65,7 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'switch_mode', title: 'Leave plan mode' }, { origin: undefined }), ROOT)).toEqual({
       action: 'other',
       target: 'Leave plan mode',
+      cwd: null,
       request: null,
     });
   });

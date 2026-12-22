@@ -520,7 +520,7 @@ export function AcpChatPanelBody({
     agent: runtimeLabel || null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
     folderRoot: vaultRoot,
-    ask: { action: askSummary.action, target: askSummary.target },
+    ask: { action: askSummary.action, target: askSummary.target, cwd: askSummary.cwd },
     request: askSummary.request,
     door: askDoor ?? null,
     answer: runningAnswer,

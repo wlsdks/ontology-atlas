@@ -14,7 +14,7 @@ import { followDraft } from './answer-draft-return';
 import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
-import { forYouRowAddress } from './for-you-row-address';
+import { forYouRowAddress, unverifiedLineAddress } from './for-you-row-address';
 import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 
 /**
@@ -99,6 +99,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
+    onGoOn: (slug, line) => open(unverifiedLineAddress(slug, line)),
     onDone: (row) => {
       const turn = answerTurns.read().get(keyOf(row));
       if (turn && canLetGo(turn)) forgetAnswer(turn.key);

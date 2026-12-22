@@ -54,8 +54,11 @@ Needs input), and the waiting count stays on its tile.
   Before that the item shows the change the agent will be asked to make: the words, the dated mark,
   the line that goes, that the answer is written in the document's language, and that the agent keeps
   the line when the answer contradicts the code. A half-written answer stays while the app
-  runs, and its row says Draft. When its question is reworded, removed or set aside meanwhile, a row
-  under the old words keeps the answer until the person presses Discard answer; it cannot be sent. A
+  runs, and its row says Draft. When its question is reworded or removed meanwhile, a row
+  under the old words keeps the answer, to read and copy, until the person presses Discard answer; it
+  cannot be sent. The same holds after an answer that was undone or not written. When the document is
+  set aside for a decision and still asks the question, its item leads to the words in Review ›
+  Unverified with Continue your answer. A
   question whose document could not be read has no field, only Open the document.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says

@@ -122,7 +122,9 @@ describe('For you rows', () => {
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
     expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, answer: 'there', request: 'Tidy', since: 5, door }]);
-    const command = { ...waits.get('here')!, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };
+    const run = { action: 'execute' as const, target: 'Build', cwd: '/f/app' };
+    expect(askRowsOf(new Map([['run', { ...waits.get('here')!, ask: run } as never]]), '/f')[0]).toMatchObject({ command: null, cwd: '/f/app', answer: 'there' });
+    const command = { ...waits.get('here')!, ask: run, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };
     expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app', answer: 'reading' });
     const outside = { ...waits.get('here')!, answer: { kind: 'outsideAccess' as const, path: '/etc/hosts' } };
     expect(askRowsOf(new Map([['read', outside as never]]), '/f')[0]).toMatchObject({ path: '/etc/hosts', answer: 'here' });

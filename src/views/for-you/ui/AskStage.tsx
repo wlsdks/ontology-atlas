@@ -32,7 +32,8 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const subject = row.command ?? row.path ?? row.target;
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
-  const runsIn = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : row.command !== null ? t('ask.folderUnsaid') : undefined;
+  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : t('ask.folderUnsaid');
+  const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
     ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
     ...(there

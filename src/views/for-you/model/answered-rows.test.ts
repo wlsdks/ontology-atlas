@@ -5,7 +5,7 @@ import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-f
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
-import { withAnsweredRows, withDraftedRows } from './answered-rows';
+import { withAnsweredRows, withGoneQuestions } from './answered-rows';
 import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouKeptRow, type ForYouQuestionRow } from './for-you-row';
 
 const document = (definition: string, readingChars = 20): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null, readingChars });
@@ -20,19 +20,35 @@ describe('questions with words typed for them', () => {
 
   it('keeps a reworded question under its old words, beside the new one, and no question that still stands', () => {
     const reworded = question('Is it shared?');
-    const rows = withDraftedRows([reworded], drafted, new Map([['q', document('Now.')]]));
-    expect(rows).toEqual([reworded, { ...question('Shared?'), line: null, document: document('Now.'), left: true }]);
+    const rows = withGoneQuestions([reworded], drafted, new Map([['q', document('Now.')]]));
+    expect(rows).toEqual([reworded, { ...question('Shared?'), line: null, document: document('Now.'), left: true, gone: 'words' }]);
     const asked = [question('Shared?', 9)];
-    expect(withDraftedRows(asked, drafted, new Map())).toBe(asked);
+    expect(withGoneQuestions(asked, drafted, new Map())).toEqual(asked);
     // One only Unverified answers holds its words there.
-    expect(withDraftedRows([], drafted, new Map([['q', { ...document(''), unverified: [{ line: 3, statement: 'Shared?' }] }]]))).toEqual([]);
+    expect(withGoneQuestions([], drafted, new Map([['q', { ...document(''), unverified: [{ line: 3, statement: 'Shared?' }] }]]))).toEqual([]);
   });
 
-  it('keeps it when its document is gone, or was set aside for a decision', () => {
-    expect(withDraftedRows([], drafted, new Map())).toMatchObject([{ slug: 'q', statement: 'Shared?', name: null, document: null, left: true }]);
-    const kept: ForYouKeptRow = { kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: [{ line: 4, statement: 'Shared?' }], document: null };
-    const [, held] = withDraftedRows([kept], drafted, new Map());
-    expect(forYouGroups({ asks: [], sessions: [], kept: [kept], questions: [held as ForYouQuestionRow], proposals: [] }).questions).toEqual([kept, held]);
+  const kept = (...statements: string[]): ForYouKeptRow => ({ kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: statements.map((statement, line) => ({ line, statement })), document: null });
+  const shownOf = (rows: ReturnType<typeof withGoneQuestions>) => forYouGroups({
+    asks: [], sessions: [], proposals: [], kept: rows.filter((row) => row.kind === 'kept'), questions: rows.filter((row) => row.kind === 'question'),
+  }).questions;
+
+  it('keeps it when its document is gone, or set aside for a decision without it, and not while the kept document asks it', () => {
+    expect(withGoneQuestions([], drafted, new Map())).toMatchObject([{ slug: 'q', statement: 'Shared?', name: null, document: null, left: true }]);
+    expect(shownOf(withGoneQuestions([kept('Other?')], drafted, new Map()))).toMatchObject([{ kind: 'kept' }, { statement: 'Shared?', gone: 'words' }]);
+    expect(shownOf(withGoneQuestions([kept('Shared?')], drafted, new Map()))).toEqual([kept('Shared?')]);
+  });
+
+  it('tells an answered question gone from its document from one a read before the end of its turn left out', () => {
+    const left = { ...question('Shared?'), asSent: question('Shared?'), left: true };
+    const goneOf = (...args: Parameters<typeof withGoneQuestions>) => withGoneQuestions(...args).flatMap((row) => (row.kind === 'question' ? [row.gone] : []));
+    expect(goneOf([left], drafted, new Map())).toEqual(['words']);
+    expect(goneOf([left], [], new Map())).toEqual(['empty']);
+    expect(goneOf([left], drafted, new Map(), false)).toEqual([undefined]);
+    // Its words stay in reach when the document was set aside meanwhile; a result alone does not.
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], drafted, new Map()))).toHaveLength(2);
+    expect(shownOf(withGoneQuestions([kept('Other?'), left], [], new Map()))).toHaveLength(1);
+    expect(goneOf([kept('Shared?'), left], drafted, new Map())).toEqual([undefined]);
   });
 });
 
@@ -78,6 +94,7 @@ describe('answered questions', () => {
     expect(of('written')).toBe('answered');
     expect(of('written', true)).toBe('answered');
     expect(questionStandingOf({ left: true }, turn({ phase: 'undone' }))).toBe('asked');
+    expect(questionStandingOf({ left: true, gone: 'words' }, turn({ phase: 'undone' }))).toBe('check');
   });
 
   it('marks a row with its draft until a turn has more to say', () => {

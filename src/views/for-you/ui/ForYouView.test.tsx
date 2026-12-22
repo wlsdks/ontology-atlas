@@ -89,7 +89,7 @@ const waiting: ForYouSourceReads = {
 /** No answer under way, and an agent free to write one. */
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onDone: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
-  onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
+  onUndo: vi.fn(), onOpenDocument: vi.fn(), onGoOn: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
 function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
@@ -653,6 +653,11 @@ describe('Allow and Deny on a request', () => {
       update(asks(ask('a', { cwd: null, answer })));
       expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
     }
+    // Nor does it hide where a command that cannot be read whole runs.
+    update(asks(ask('a', { command: null, target: 'Run the build', answer: 'there' })));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
+    update(asks(ask('a', { command: null, target: 'Run the build', cwd: null, answer: 'there' })));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
     // A path is its own place.
     update(asks(ask('a', { action: 'read', command: null, cwd: null, path: '/etc/hosts' })));
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(/^\/etc\/hosts$/);
@@ -1159,10 +1164,12 @@ describe('Answering a question', () => {
     act(() => field().focus());
     const reworded = { ...asked, statement: 'Is one cache shared by all?' };
     for (const document of [cacheDocument, null]) {
-      update(reads(reworded, { ...asked, line: null, document, left: true }), answers);
+      update(reads(reworded, { ...asked, line: null, document, left: true, gone: 'words' }), answers);
       expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
       expect(field()).toHaveValue(typed);
       expect(field()).toHaveFocus();
+      // Emptied by hand, it would take its item off the screen under the person's cursor.
+      expect(field()).toHaveAttribute('readonly');
       expect(field()).toHaveAccessibleDescription(enMessages.forYou.answer.questionGone);
       expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
       expect(within(stage()).queryByTestId('for-you-planned')).toBeNull();
@@ -1176,6 +1183,41 @@ describe('Answering a question', () => {
     expect(onDraft).not.toHaveBeenCalled();
     fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
     expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+    update(reads(reworded), answersOf());
+    expect(shownRows()[0]).toHaveFocus();
+  });
+
+  it('offers no send for a question gone after its answer was undone or came to nothing, and lets both go with the words', () => {
+    const left: ForYouQuestionRow = { ...asked, asSent: asked, left: true, gone: 'words' };
+    for (const [turn, letsGo] of [[{ phase: 'undone', undo: 'none' }, true], [{ outcome: 'notWritten', undo: 'none' }, false]] as const) {
+      const onDraft = vi.fn();
+      const onDone = vi.fn();
+      renderView(reads(left), { answers: withTurn(turn, { draftOf: () => typed, onDraft, onDone }) });
+      expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
+      expect(field()).toHaveValue(typed);
+      // What became of the answer stays beside the words.
+      expect(within(stage()).getByTestId('for-you-agent')).toBeVisible();
+      fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
+      expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+      expect(onDone).toHaveBeenCalledTimes(letsGo ? 1 : 0);
+      cleanup();
+    }
+  });
+
+  it('lets a question that is gone, its answer undone and no words left, go with Done', () => {
+    const onDone = vi.fn();
+    renderView(reads({ ...asked, asSent: asked, left: true, gone: 'empty' }), { answers: withTurn({ phase: 'undone', undo: 'none' }, { onDone }) });
+    expect(within(stage()).getByTestId('for-you-person')).toHaveTextContent(enMessages.forYou.answer.questionClosed);
+    fireEvent.click(within(stage()).getByTestId('for-you-done'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads from a document kept for a decision to the words typed for a question it asks', () => {
+    const onGoOn = vi.fn();
+    renderView(waiting, { answers: answersOf({ draftOf: (of) => (of.statement === 'Which currency?' ? typed : ''), onGoOn }) });
+    fireEvent.click(shownRows()[2]!);
+    fireEvent.click(within(stage()).getByTestId('for-you-go-on'));
+    expect(onGoOn).toHaveBeenCalledExactlyOnceWith('capabilities/billing', 7);
   });
 
   it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {
