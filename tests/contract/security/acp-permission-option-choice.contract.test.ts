@@ -405,11 +405,11 @@ describe('auto-approve — the same one option, and never one the array lacks', 
  * showClearContextOnPlanAccept; 0.109.0 through 0.117.0 keep those builders (0.117.0 adds only
  * AUTO_MODE_ASKS to modes.js). 0.117.1 removes the clear entries, their ids and their
  * fresh-context deny, and leaves the rest of dist/permissions/ unchanged; 0.118.1 runs the same
- * permissions code and adds the old text to a Write's preview; 0.119.0 keeps every file of
- * dist/permissions/ byte-identical to 0.118.1 (jsDelivr file hashes), last checked 2026-12-22.
+ * permissions code and adds the old text to a Write's preview; 0.119.0 and 0.119.1 keep every
+ * file of dist/permissions/ byte-identical to 0.118.1 (jsDelivr file hashes), last checked 2026-12-22.
  */
 // options.ts retains allow_once ordering and the defaultToNo decline-first variant.
-const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.119.0';
+const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.119.1';
 
 describe('transcribed adapter version', () => {
   it('reads the option builders from the version the app actually launches', () => {
