@@ -14,7 +14,9 @@ export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | '
 export type TurnRunPhase = 'running' | 'asking' | 'stopping' | 'written' | 'answered' | 'stopped' | 'ended' | 'switched';
 
 export type TurnRunLine =
+  /** The agent is still starting, so the request has not been sent. */
   | { kind: 'connecting' }
+  | { kind: 'thinking' }
   | { kind: 'reading'; page: string }
   | { kind: 'tool'; label: WorkRunToolLabel }
   | { kind: 'writingFile'; file: string }
@@ -190,12 +192,13 @@ function unfinishedWrites(events: readonly TurnToolEvent[], vaultRoot: string): 
   return { names: [...givenUp.keys()].sort((a, b) => Number(givenUp.get(a)) - Number(givenUp.get(b))), unnamed };
 }
 
-export function beginTurnRun(input: Omit<TurnRun, 'endedAt' | 'phase' | 'line' | 'ask' | 'written' | 'beyond' | 'partial' | 'switched' | 'unseen' | 'card'>): TurnRun {
+export function beginTurnRun(input: Omit<TurnRun, 'endedAt' | 'phase' | 'line' | 'ask' | 'written' | 'beyond' | 'partial' | 'switched' | 'unseen' | 'card'> & { waitsForAgent?: boolean }): TurnRun {
+  const { waitsForAgent = false, ...begun } = input;
   return {
-    ...input,
+    ...begun,
     endedAt: null,
     phase: 'running',
-    line: { kind: 'connecting' },
+    line: { kind: waitsForAgent ? 'connecting' : 'thinking' },
     ask: null,
     written: [],
     beyond: false,

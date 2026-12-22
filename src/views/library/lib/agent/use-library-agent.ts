@@ -145,7 +145,7 @@ export function useLibraryAgent(
   });
 
   const start = useCallback(
-    (text: string, kind: LibraryAgentOpeningRequest["kind"] = "compile", sources?: readonly string[]) => {
+    (text: string, kind: LibraryAgentOpeningRequest["kind"] = "compile", sources?: readonly string[]): number | null => {
       /*
        * One press, two engines. A verified coding agent still outranks the runner — it
        * opens formats Atlas cannot — so the dock keeps the press whenever one is ready,
@@ -155,10 +155,12 @@ export function useLibraryAgent(
        */
       if (route === "local" && kind === "compile") {
         void localCompile.run(text, sources);
-        return;
+        return null;
       }
-      setOpeningRequest({ kind, text, nonce: nextRequestNonce(), ...(sources ? { sources } : {}) });
+      const nonce = nextRequestNonce();
+      setOpeningRequest({ kind, text, nonce, ...(sources ? { sources } : {}) });
       setOpen(true);
+      return nonce;
     },
     [localCompile, route],
   );

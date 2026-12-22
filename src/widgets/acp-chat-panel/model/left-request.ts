@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
 import type { AcpChatPanelProps, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { keptPanels, type LeftRequest, type NotSentReason, type WaitingRequest } from './kept-panels';
@@ -98,6 +98,11 @@ export function useLeaving(vaultRoot: string | null, leave: () => void): void {
 export const settleRequest = (nonce: number): void => {
   keptPanels.settleRequest(nonce);
 };
+
+/** Whether a door's request is not sent and nothing sends it, for a screen that shows it as under way. */
+export function useIsUnsent(nonce: number | null): boolean {
+  return useSyncExternalStore(keptPanels.subscribe, () => nonce !== null && keptPanels.isUnsent(nonce), () => false);
+}
 
 /**
  * Gives a door's request back when another takes its place, or when its screen drops it, before the

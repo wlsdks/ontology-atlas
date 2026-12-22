@@ -124,6 +124,7 @@ describe('a Library left before its agent has connected', () => {
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
     expect(JSON.stringify(prompts(page))).toContain(named);
     await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    if (named !== 'wiki/plan') await waitFor(() => expect(screen.getByTestId('work-run-card')).toHaveTextContent(en.acpChat.work.thinking));
     page.bridge.agent.answer('No page changes were needed.');
     await waitFor(() => expect(screen.getByTestId('work-run-card')).not.toHaveTextContent(en.acpChat.status.starting));
     expect(running()).toEqual([]);
@@ -438,5 +439,66 @@ describe('typed words that were not sent', () => {
     await settle();
     expect(prompts(page)).toEqual([]);
     expect(await composer()).toHaveValue(LINES);
+  });
+});
+
+describe('the sources a press named', () => {
+  const beingWritten = () => screen.queryByText(en.library.sourcesHome.panel.leadRunning);
+  const waitAgain = async () => {
+    await waitFor(() => expect(beingWritten()).toBeNull());
+    expect(screen.getByTestId('library-progress-continue')).toBeEnabled();
+  };
+  const closeDock = async () => press(await screen.findByTestId('acp-dock-close'));
+
+  it.each([
+    ['the agent did not start', async (agent: ReturnType<typeof holdStarts>) => {
+      await agent.fail();
+      await notSent('Write wiki pages');
+    }],
+    ['the card stopped it', async () => press(screen.getByTestId('work-run-stop'))],
+  ] as const)('wait again in the Library that opens after %s', async (_how, end) => {
+    const { page, agent } = await leaveEarly();
+    await card();
+    await end(agent);
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
+    await page.goTo(SOURCES);
+    await screen.findByTestId('library-progress-continue');
+    await waitAgain();
+  });
+
+  it('wait again once a turn that began and ended with no Library has ended', async () => {
+    const { page, agent } = await leaveEarly();
+    await agent.connect();
+    await prompted(page.bridge);
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(running()).toEqual([]));
+    await page.goTo(SOURCES);
+    await screen.findByTestId('library-progress-continue');
+    await waitAgain();
+  });
+
+  it('wait again beside a stopped connection, and are being written once it is made again', async () => {
+    const page = await openLibrary({ files: FILES, address: SOURCES });
+    const agent = holdStarts(page);
+    await pressCompile();
+    press(await screen.findByTestId('acp-chat-stop-connecting'));
+    const again = await screen.findByText(en.acpChat.connectStopped.again);
+    await waitAgain();
+    press(again);
+    await agent.connect();
+    await prompted(page.bridge);
+    await waitFor(() => expect(beingWritten()).not.toBeNull());
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitAgain();
+  });
+
+  it('wait again when the agent does not start in front of the person', async () => {
+    const page = await openLibrary({ files: FILES, address: SOURCES });
+    const agent = holdStarts(page);
+    await pressCompile();
+    await agent.fail();
+    await waitAgain();
+    await closeDock();
+    await waitAgain();
   });
 });

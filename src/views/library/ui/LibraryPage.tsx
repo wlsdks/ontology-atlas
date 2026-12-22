@@ -138,7 +138,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const lintRunning = isRunActive(checkRun);
   const writingTurn = useActiveTurn(workVaultScope);
   const turnRunning = pageTurnRunning || lintRunning || writingTurn !== null;
-  const compileRunning = pageCompileRunning || writingTurn?.door === "compile";
+  const compileRunning = pageCompileRunning || (writingTurn?.door === "compile" && writingTurn.line.kind !== "connecting");
   const reportUnseen = checkRun?.unseen ?? false;
   const choose = useCallback((next: typeof selected) => {
     setSourceCitation(null);

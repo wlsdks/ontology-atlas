@@ -45,6 +45,7 @@ import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { useToast } from "@/shared/ui";
+import { compileTurnBegan, compileTurnEnded } from "../../lib/compile/use-compile-batch";
 import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/compile/compile-availability";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
@@ -408,7 +409,10 @@ export function useLibraryTurns({
       const sources = opening?.sources ? [...opening.sources] : [];
       const writer = agent.runtime ? `agent:${agent.runtime.id}` : "agent:unknown";
       setTurnRunning(true);
-      if (kind === "compile") setCompileRunning(true);
+      if (kind === "compile") {
+        setCompileRunning(true);
+        compileTurnBegan(workVaultScope, sources);
+      }
       // The check's run is the app session's, so its result lands after this page is gone.
       const checkRunId = kind === "lint"
         ? workRuns.begin({
@@ -437,6 +441,7 @@ export function useLibraryTurns({
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
         }
         endLibraryTurn(workVaultScope, generation);
+        if (kind === "compile") compileTurnEnded(workVaultScope);
         const page = libraryPageOf(workVaultScope, pageRef.current!);
         if (generation !== page.generation.current) return;
         page.readOnly.current = false;

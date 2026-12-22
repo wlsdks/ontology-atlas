@@ -65,7 +65,7 @@ export function beginLeftLibraryRequest(
       if (end !== "started") workRuns.finish(id, { kind: end === "unsent" ? "failed" : "stopped" }, Date.now());
     };
   }
-  const id = workRuns.beginTurn({ ...run, door, startedAt });
+  const id = workRuns.beginTurn({ ...run, door, startedAt, waitsForAgent: true });
   const card = `turn:${id}`;
   // A folder switch presses the same Stop, but nobody took the request back.
   workRuns.setTurnStop(id, () => {

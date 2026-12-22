@@ -55,6 +55,7 @@ function turnMoru(run: TurnRun): MoruState {
 export function lineKind(line: TurnRunLine): MoruState['line']['kind'] {
   switch (line.kind) {
     case 'connecting':
+    case 'thinking':
       return 'connecting';
     case 'reading':
       return 'reading';
@@ -73,6 +74,8 @@ export function useTurnLineText(marks: WorkRunMarks): (line: TurnRunLine) => Rea
     switch (line.kind) {
       case 'connecting':
         return tChat('status.starting');
+      case 'thinking':
+        return tChat('work.thinking');
       case 'reading':
         return marks.page(fileName(line.page));
       case 'writingFile':

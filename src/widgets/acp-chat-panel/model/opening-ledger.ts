@@ -4,6 +4,7 @@ import type { OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 
 /** Sent or taken back: a host may go on passing one, to this panel or to the next tool's. */
 const spent = new Set<number>();
+const sent = new Set<number>();
 /** What each screen calls the request it passed. */
 const names = new Map<number, string>();
 const failedIn = new Map<string, number>();
@@ -19,6 +20,11 @@ export const openingLedger = {
     names.delete(nonce);
     return true;
   },
+  send(nonce: number) {
+    openingLedger.spend(nonce);
+    sent.add(nonce);
+  },
+  isSent: (nonce: number) => sent.has(nonce),
   name(nonce: number, named: string | undefined) {
     if (!spent.has(nonce)) names.set(nonce, named ?? '');
   },

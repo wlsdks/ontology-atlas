@@ -7,8 +7,9 @@ import type { ContinueBatch } from "./continue-batch";
 
 /**
  * The one Compile press every door shares: `press` picks the next batch, `pressFor` takes the sources
- * a door names; both mark them in flight and hand exactly those to `send`. A `send` that returns
- * false drops the batch at once, so its rows do not stay running.
+ * a door names; both mark them in flight and hand exactly those to `send`, which returns the number of
+ * the agent's request, or null for a local turn. A `send` that returns false drops the batch at once, so
+ * its rows do not stay running.
  */
 export function useContinuePress({
   sources,
@@ -26,7 +27,7 @@ export function useContinuePress({
   /** Whether the band or the Compile popover draws the batch; while neither does, nothing is picked. */
   shown?: boolean;
   eligible?: (row: LibrarySourceRow) => boolean;
-  send: (batch: readonly LibrarySourceRow[]) => boolean;
+  send: (batch: readonly LibrarySourceRow[]) => number | null | false;
 }): {
   compileBatch: CompileBatchState;
   continueBatch: ContinueBatch;
@@ -34,13 +35,16 @@ export function useContinuePress({
   pressFor: (rows: readonly LibrarySourceRow[]) => void;
 } {
   const compileBatch = useCompileBatch({ sources, folderKey, size, running, shown, eligible });
-  const { begin, finish, targets, inFlight, rest, returned } = compileBatch;
+  const { begin, sentAs, finish, targets, inFlight, rest, returned } = compileBatch;
   const pressFor = useCallback(
     (rows?: readonly LibrarySourceRow[]) => {
       const batch = begin(rows);
-      if (batch.length > 0 && !send(batch)) finish();
+      if (batch.length === 0) return;
+      const request = send(batch);
+      if (request === false) finish();
+      else sentAs(request);
     },
-    [begin, finish, send],
+    [begin, finish, send, sentAs],
   );
   const press = useCallback(() => pressFor(), [pressFor]);
   const continueBatch = useMemo(

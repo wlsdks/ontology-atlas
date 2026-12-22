@@ -111,6 +111,10 @@ const atWork = (panel: KeptPanel | undefined) => panel !== undefined && (panel.b
 /** The door's request the panel carries for its screen, while nothing has sent it or taken it back. */
 const waitingCarried = ({ carried }: KeptPanel) => (carried && !openingLedger.isSpent(carried.nonce) ? carried : null);
 
+function announce() {
+  listeners.forEach((listener) => listener());
+}
+
 function publish(next: readonly KeptPanel[]) {
   const gone = panels.filter((panel) => !next.some((other) => other.key === panel.key));
   for (const panel of gone) {
@@ -121,7 +125,7 @@ function publish(next: readonly KeptPanel[]) {
   for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
-  listeners.forEach((listener) => listener());
+  announce();
   const beside = gone.some(atWork);
   for (const { text } of strayWords.tell()) sayNotSent?.(text, beside ? 'beside' : 'alone');
   for (const panel of gone) {
@@ -395,6 +399,9 @@ export const keptPanels = {
   settleRequest: takeBack,
   /** Whether a panel already shows the person that the request was not sent. */
   showsUnsent: (nonce: number) => panels.some((panel) => openingLedger.showsUnsent(panel.key, nonce)),
+  /** Whether nothing sends the request as things stand: taken back, or in a panel that shows it could not. */
+  isUnsent: (nonce: number) => !openingLedger.isSent(nonce) && (openingLedger.isSpent(nonce)
+    || panels.some((panel) => openingLedger.showsUnsent(panel.key, nonce) || panel.broke?.nonce === nonce)),
   /** What an unkept panel of a dock could not send, for the composer that dock shows next. */
   keepWords(key: string, held: HeldRequest) {
     if (key) strayWords.add(key, held.runtimeId, [{ held, told: true }]);
@@ -496,7 +503,7 @@ export const keptPanels = {
     let reporter = sentReporters.get(key);
     if (!reporter) {
       reporter = (nonce) => {
-        openingLedger.spend(nonce);
+        openingLedger.send(nonce);
         const panel = panels.find((candidate) => candidate.key === key);
         panel?.props.onOpeningRequestSent?.(nonce);
         if (!panel?.left || panel.withdraw) return;
@@ -558,6 +565,7 @@ export const keptPanels = {
         if (openingLedger.isSpent(nonce)) return;
         if (!over) {
           openingLedger.stop(key, nonce);
+          announce();
           return;
         }
         if (!openingLedger.stopped(key, nonce)) return;
@@ -576,9 +584,11 @@ export const keptPanels = {
       reporter = (nonce) => {
         if (nonce === null) {
           openingLedger.retry(key);
+          announce();
           return;
         }
         openingLedger.fail(key, nonce);
+        announce();
         const panel = panels.find((candidate) => candidate.key === key);
         if (panel?.left) {
           panel.left.unsent();
