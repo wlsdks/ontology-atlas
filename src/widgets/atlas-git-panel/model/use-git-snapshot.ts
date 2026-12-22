@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { gitErrorMessage, gitSnapshot, type GitSnapshotResult } from "@/shared/lib/git/tauri-git";
 import type { GitRemoteState } from "../lib/remote-state";
@@ -45,8 +45,7 @@ export function useGitSnapshot({
    * A commit subject the user wrote, so history can say why; an empty string means the
    * automatic subject, as `git_snapshot(message: Option<String>)` expects.
    */
-  const [snapshotMessage, setSnapshotMessage] = useState("");
-  useUnsavedText(snapshotMessage.trim() !== "");
+  const [snapshotMessage, setSnapshotMessage] = useArrivalMemory(vaultPath && `${vaultPath}:commit-message`, "");
 
   const confirmSnapshot = useCallback(async () => {
     if (!vaultPath) return;
@@ -75,6 +74,7 @@ export function useGitSnapshot({
     }
   }, [
     vaultPath,
+    setSnapshotMessage,
     pushOptIn,
     remoteState,
     snapshotMessage,

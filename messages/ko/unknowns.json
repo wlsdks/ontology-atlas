@@ -63,5 +63,6 @@
   "readFailedBody": "폴더는 바뀌지 않았으니 안심하고 다시 읽어도 돼요.",
   "readAgain": "다시 읽기",
   "exampleReadOnly": "예시는 읽기 전용이에요. 답은 내 폴더에서 적어요.",
-  "settleNeedsAgent": "에이전트를 연결하고 코드와 대조"
+  "settleNeedsAgent": "에이전트를 연결하고 코드와 대조",
+  "answerNeedsAgent": "답을 문서에 적으려면 코딩 에이전트가 필요해요. 쓴 답은 여기 남아 있어요."
 }

@@ -63,5 +63,6 @@
   "readFailedBody": "フォルダは何も変わっていないので、安心してもう一度読めます。",
   "readAgain": "もう一度読む",
   "exampleReadOnly": "例は読み取り専用です。答えは自分のフォルダで書きます。",
-  "settleNeedsAgent": "エージェントを接続してコードと照合"
+  "settleNeedsAgent": "エージェントを接続してコードと照合",
+  "answerNeedsAgent": "回答を文書に書くにはコーディングエージェントが必要です。書いた回答はここに残ります。"
 }

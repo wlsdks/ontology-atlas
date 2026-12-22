@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
@@ -73,14 +73,13 @@ it('holds each half-written answer while the person answers another question', a
   expect(answerField()).toHaveValue('P');
 });
 
-it('counts a half-written answer as unsaved also while another question is on show', async () => {
+it('keeps a half-written answer for a person who leaves the screen and comes back, so leaving asks nothing', async () => {
   await openUnknowns('/vault/two');
   select(QUESTIONS[0].statement);
-  expect(hasUnsavedText()).toBe(false);
   fireEvent.change(answerField(), { target: { value: 'Yes, as a credit note.' } });
-  select(QUESTIONS[1].statement);
-  expect(hasUnsavedText()).toBe(true);
-  select(QUESTIONS[0].statement);
-  fireEvent.change(answerField(), { target: { value: '' } });
   expect(hasUnsavedText()).toBe(false);
+  cleanup();
+  await openUnknowns('/vault/two');
+  select(QUESTIONS[0].statement);
+  expect(answerField()).toHaveValue('Yes, as a credit note.');
 });
