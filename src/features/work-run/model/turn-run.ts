@@ -1,3 +1,5 @@
+import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
+
 import type { WorkRunCardState, WorkRunToolLabel } from './work-run';
 
 /**
@@ -125,20 +127,26 @@ export function insideFolder(path: string, vaultRoot: string): string | null {
   return relative.normalize('NFC');
 }
 
+/**
+ * What one completed call changed. Atlas's own tools are known by name before the call's kind is
+ * read: Claude reports them as `other` with bare arguments, Codex as `execute` around an envelope.
+ */
 export function turnToolFact(event: TurnToolEvent, vaultRoot: string): TurnToolFact {
   const kind = event.toolKind.trim().toLowerCase();
   if (event.status !== 'completed') return null;
-  if (kind === 'execute') return { kind: 'beyond' };
-  const { input, mcpTool } = toolInput(event.rawInput);
+  const envelope = toolInput(event.rawInput);
+  const { input } = envelope;
+  const atlasTool = parseAtlasToolCall(event.title, event.rawInput)?.name ?? null;
+  if (atlasTool && CONCEPT_WRITE_TOOLS.has(atlasTool)) {
+    return { kind: 'write', name: typeof input?.slug === 'string' ? input.slug : `${atlasTool}:${event.id}` };
+  }
+  if (kind === 'execute' && !atlasTool) return { kind: 'beyond' };
+  const mcpTool = atlasTool ?? envelope.mcpTool;
   const path = PATH_KEYS.map((key) => input?.[key]).find((value): value is string => typeof value === 'string' && value.trim() !== '');
   if (path && (WRITE_KINDS.has(kind) || mcpTool !== null)) {
     if (!WRITE_KINDS.has(kind) && !mcpTool?.includes('write')) return null;
     const relative = insideFolder(path, vaultRoot);
     return relative ? { kind: 'write', name: relative } : { kind: 'beyond' };
-  }
-  if (mcpTool && CONCEPT_WRITE_TOOLS.has(mcpTool)) {
-    const slug = typeof input?.slug === 'string' ? input.slug : null;
-    return { kind: 'write', name: slug ?? `${mcpTool}:${event.id}` };
   }
   return WRITE_KINDS.has(kind) && !path ? { kind: 'beyond' } : null;
 }

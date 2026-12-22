@@ -1,5 +1,6 @@
 //! The faked runtime's answers about texts and folders no window holds: `vault/note_texts.rs`,
-//! `vault/recorded_unknowns.rs`, `vault/for_you.rs`, `library/round_texts.rs` and `open_vault/listed_folder.rs`, by the code those commands call.
+//! `vault/recorded_unknowns.rs`, `vault/for_you.rs`, `vault/document_answers.rs`,
+//! `library/round_texts.rs` and `open_vault/listed_folder.rs`, by the code those commands call.
 
 use std::convert::Infallible;
 
@@ -7,7 +8,10 @@ use folder_answers::listed_folder::{ListedFolder, read_listed_folder};
 use folder_answers::note_texts::{NoteText, note_text};
 use folder_answers::picked_folder::{PickedFolder, read_picked_folder};
 use open_folder::{SentFile, SentFolder};
-use vault_document::{ForYouRows, RecordedUnknowns, for_you_rows_in, recorded_unknowns_in};
+use vault_document::{
+    DocumentAnswers, ForYouRows, RecordedUnknowns, document_answers_in, for_you_rows_in,
+    recorded_unknowns_in,
+};
 use wiki_pages::{RoundText, round_text};
 
 #[expect(
@@ -33,8 +37,17 @@ pub(super) fn unknowns(notes: Vec<(String, String)>) -> Result<RecordedUnknowns,
 pub(super) fn for_you(
     notes: Vec<(String, String)>,
     locale: &str,
+    answered: &[String],
 ) -> Result<ForYouRows, Infallible> {
-    Ok(for_you_rows_in(notes, locale))
+    Ok(for_you_rows_in(notes, locale, answered))
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "its signature matches the functions it stands beside, which can fail"
+)]
+pub(super) fn document_answers(text: &str) -> Result<Option<DocumentAnswers>, Infallible> {
+    Ok(document_answers_in(text))
 }
 
 #[expect(

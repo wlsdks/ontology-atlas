@@ -121,6 +121,9 @@ go back, a time the clock shows twice runs both times, so an hourly schedule run
 01:00s. A missed run catches up once, never before the folder has been read. Resuming a
 schedule whose time passed while it was paused runs it at the next boundary, not as a
 catch-up. A round paused or removed while it waited behind another pass does not run.
+While an answer is on its way into one of the folder's documents, the clock starts no
+round, since what it wrote would join that answer's Undo. A round due meanwhile stays due,
+starts as the answer ends and is not named a missed run; Run now does not wait.
 
 Every running schedule, the map check included, stops when it is paused or removed, when its
 permission on this Mac is taken back, and when its folder is left. Its history line says stopped, in

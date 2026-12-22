@@ -7,6 +7,7 @@ import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-s
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import {
   turnScreen,
   useActiveTurn,
@@ -35,7 +36,6 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
-import { answerDraftKey, useAnswerDrafts } from '../model/answer-drafts';
 import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { conceptSiblings } from '../model/concept-summary';

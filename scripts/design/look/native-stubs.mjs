@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { loadDesktopHarness } from "../../lib/desktop-app/open-folder-in-app.mjs";
-import { askServeProgram } from "./source-text-program.mjs";
+import { askServeProgram, documentAnswersIn } from "./source-text-program.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const UNKNOWNS_FIXTURE = "tests/e2e/unknowns/unknowns-screen-harness.ts";
@@ -100,6 +100,47 @@ function answerForYouRows(byLocale) {
   };
 }
 
+/** How many answered documents the app's `for_you_rows` describes in one read. */
+const ANSWERED_AT_ONCE = 64;
+
+/**
+ * Each concept document of `files` by slug: what the app's `document_answers` reads of it, and what
+ * `for_you_rows` says of it when it is named as answered.
+ */
+async function documentsBySlug(files) {
+  const notes = Object.entries(files)
+    .filter(([path]) => path.endsWith(".md") && !/^(?:sources|wiki)\//.test(path))
+    .map(([path, text]) => [path.replace(/\.md$/, ""), text]);
+  const bySlug = {};
+  for (let from = 0; from < notes.length; from += ANSWERED_AT_ONCE) {
+    const part = notes.slice(from, from + ANSWERED_AT_ONCE);
+    const answered = await askServeProgram({ command: "for_you_rows_in_texts", notes: part, locale: "en", answered: part.map(([slug]) => slug) });
+    if ("error" in answered) throw new Error(answered.error);
+    for (const document of answered.ok.documents) bySlug[document.slug] = { document, answers: await documentAnswersIn(files, document.slug) };
+  }
+  return bySlug;
+}
+
+/**
+ * Answers `document_answers`, and adds the documents `for_you_rows` is asked to describe beside its
+ * rows, from documents read once; every other command goes on. Added after `answerForYouRows`.
+ */
+function answerAnsweredDocuments({ bySlug, atOnce }) {
+  const internals = window.__TAURI_INTERNALS__;
+  const inner = internals.invoke.bind(internals);
+  const held = (slug) => (Object.hasOwn(bySlug, slug) ? bySlug[slug] : null);
+  internals.invoke = async (command, args = {}) => {
+    if (command === "document_answers") return held(args.slug)?.answers ?? null;
+    if (command !== "for_you_rows" || !args.answered?.length) return inner(command, args);
+    const rows = await inner(command, args);
+    const documents = new Map(rows.documents.map((document) => [document.slug, document]));
+    for (const slug of args.answered.slice(0, atOnce)) {
+      if (held(slug)) documents.set(slug, held(slug).document);
+    }
+    return { ...rows, documents: [...documents.values()].sort((left, right) => (left.slug < right.slug ? -1 : 1)) };
+  };
+}
+
 /**
  * Worktrees of a repository where agents work on the sample's own topics: one session waits for
  * the person, two agents work, and two worktrees have no agent, one of them merged.
@@ -155,7 +196,7 @@ function routeWorkshopCommands() {
 }
 
 /**
- * The init scripts that answer Unknowns and For you from `files`, the change briefing with the Changes specs'
+ * The init scripts that answer Unknowns, For you and a document's answers from `files`, the change briefing with the Changes specs'
  * default history, and the Workshop with a few worktrees. Added after the faked runtime, they
  * apply from the next page load on.
  */
@@ -178,6 +219,7 @@ export async function nativeStubScripts(files) {
   return [
     ...unknownsScripts,
     forYouScript,
+    { script: answerAnsweredDocuments, arg: { bySlug: await documentsBySlug(files), atOnce: ANSWERED_AT_ONCE } },
     ...changesScripts,
     { script: keepRuntimeBridge },
     ...workshopScripts,
