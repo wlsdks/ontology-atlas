@@ -75,12 +75,22 @@ async function pressCheck() {
   press(await screen.findByTestId('library-check-report-lint'));
 }
 
-async function typeRequest() {
-  press(await screen.findByTestId('library-open-conversation'));
-  fireEvent.change(within(await screen.findByTestId('acp-chat-panel')).getByRole('textbox'), { target: { value: 'Tidy the launch notes' } });
+const TYPED = 'Tidy the launch notes';
+const composer = async () => within(await screen.findByTestId('acp-chat-panel')).getByRole('textbox');
+
+async function typeHere() {
+  fireEvent.change(await composer(), { target: { value: TYPED } });
   press(screen.getByTestId('acp-chat-send'));
   await screen.findByTestId('acp-starting-held');
 }
+
+async function typeRequest() {
+  press(await screen.findByTestId('library-open-conversation'));
+  await typeHere();
+}
+
+/** The message that gives `words` back. */
+const notSent = async (words: string) => (await screen.findByText(words, { selector: '[data-sonner-toast] [data-description]' })).closest('[data-sonner-toast]');
 
 async function pressReport() {
   fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
@@ -155,16 +165,49 @@ describe('a Library left before its agent has connected', () => {
     expect(prompts(page)).toEqual([]);
   });
 
-  it('says on its card that an agent which never started wrote nothing, and does not send it later', async () => {
-    const { page, agent } = await leaveEarly();
+  it.each([
+    ['a door that writes', pressCompile, en.library.stage.compile.title],
+    ['a typed request', typeRequest, TYPED],
+  ] as const)('says %s was not sent, with its words, when the agent does not start, and does not send it later', async (_door, door, words) => {
+    const { page, agent } = await leaveEarly(door);
     await card();
     await agent.fail();
-    await waitFor(() => expect(screen.getByTestId('work-run-card')).toHaveTextContent('Claude Agent ended early'));
+    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await agent.connect();
     await page.back();
     await openConversation();
     await settle();
     expect(prompts(page)).toEqual([]);
+  });
+
+  it.each([
+    ['a door that writes', pressCompile, en.library.stage.compile.title],
+    ['a typed request', typeRequest, TYPED],
+  ] as const)('says %s was not sent when another folder is opened meanwhile, with no card of a turn that never began', async (_door, door, words) => {
+    const { page, agent } = await leaveEarly(door);
+    await card();
+    act(() => workRuns.leaveFolder('another-folder', Date.now()));
+    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
+    await agent.connect();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('sends the door and says the typed request was not sent when both waited', async () => {
+    const { page, agent } = await leaveEarly(async () => {
+      await pressCompile();
+      await typeHere();
+    });
+    expect(await notSent(TYPED)).toHaveTextContent(en.acpChat.requestNotSent.beside);
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    expect(JSON.stringify(prompts(page))).toContain('sources/late.md');
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer('No page changes were needed.');
+    await settle();
+    expect(JSON.stringify(prompts(page))).not.toContain(TYPED);
   });
 
   it('marks the finding of a Fix that the Library opened meanwhile saw through', async () => {
@@ -199,5 +242,39 @@ describe('a Library left before its agent has connected', () => {
     await settle();
     expect(prompts(page)).toEqual([]);
     expect(screen.queryByTestId('work-run-card')).toBeNull();
+  });
+});
+
+describe('a Library that stays while its agent is starting', () => {
+  async function pressEarly(door: () => Promise<void>, runtimes = ['claude-acp']) {
+    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes });
+    const agent = holdStarts(page);
+    await door();
+    await waitFor(() => expect(page.bridge.named('acp_prepare_adapter')).toHaveLength(1));
+    return { page, agent };
+  }
+
+  it('puts a typed request in the composer of the agent the person switches to, and sends nothing', async () => {
+    const { page, agent } = await pressEarly(typeRequest, ['claude-acp', 'codex-acp']);
+    const picker = screen.getByTestId('acp-chat-runtime');
+    press(picker);
+    fireEvent.keyDown(picker, { key: 'ArrowDown' });
+    press(await screen.findByRole('option', { name: /Codex/ }));
+    await waitFor(async () => expect(await composer()).toHaveValue(TYPED));
+    await agent.connect();
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    expect(await composer()).toHaveValue(TYPED);
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('gives a door back when a second one takes its place, and sends the second once', async () => {
+    const { page, agent } = await pressEarly(pressCompile);
+    await page.goTo(WIKI);
+    await pressCheck();
+    expect(await notSent(en.library.stage.compile.title)).toHaveTextContent(en.acpChat.requestNotSent.replaced);
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    expect(JSON.stringify(prompts(page))).toContain('wiki/plan');
+    expect(JSON.stringify(prompts(page))).not.toContain('sources/late.md');
   });
 });

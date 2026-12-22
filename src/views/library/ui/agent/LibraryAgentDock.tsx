@@ -11,10 +11,10 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
-import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS, useLeaving } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
-import type { LeaveLibraryConversation } from "../../lib/agent/use-leave-library-request";
+import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { ComponentProps } from "react";
 import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-requests";
@@ -42,7 +42,7 @@ export function LibraryAgentDock({
   answerFold,
   knownSlugs,
   onClose,
-  onLeave,
+  requestHost,
   judgeWrite,
   autoDecide,
   onTurnStarted,
@@ -71,8 +71,8 @@ export function LibraryAgentDock({
   answerFold?: { request: string; line: string; doorLabel: string; onOpen: () => void } | null;
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
-  /** The Library, or its folder, goes from under the conversation. */
-  onLeave?: LeaveLibraryConversation;
+  /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
+  requestHost?: LibraryRequestHost;
   /** Judges a wiki page write before the permission card asks; see `judgePageWrite`. */
   judgeWrite?: (request: PageWriteRequest) => PageWriteVerdict | null;
   /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
@@ -310,7 +310,13 @@ export function LibraryAgentDock({
     noticeActions,
     systemPromptAppendix: LIBRARY_HANDOFF_APPENDIX,
   };
-  useLeaving(vaultRoot, () => onLeave?.({ keepKey, props: conversation, request: openingRequest }));
+  useLeaving(vaultRoot, () => requestHost?.leave({ keepKey, props: conversation, request: openingRequest }));
+  useReplacedRequest({
+    vaultRoot,
+    request: openingRequest,
+    nameOf: (request) => requestHost?.nameOf(request),
+    giveBack: (...replaced) => requestHost?.giveReplacedBack(...replaced),
+  });
 
   return (
     <div

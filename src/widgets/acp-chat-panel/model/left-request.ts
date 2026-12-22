@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useToast } from '@/shared/ui';
 
 import type { AcpChatPanelProps, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
-import { keptPanels, type WaitingRequest } from './kept-panels';
+import { keptPanels, type LeftRequest, type WaitingRequest } from './kept-panels';
 
 /** How a request that went on without its screen stopped being on its own. */
 export type LeftRequestEnd = 'started' | 'taken' | 'stopped' | 'unsent';
@@ -12,48 +12,84 @@ export type LeftRequestEnd = 'started' | 'taken' | 'stopped' | 'unsent';
 export interface StayingRequest {
   /** The conversation's props, for a dock that has not seated its panel yet. */
   props: AcpChatPanelProps;
-  /** Shows the request as the app session's work; `stop` takes it back, and the answer hears its end once. */
-  begin: (stop: () => void) => (end: LeftRequestEnd) => void;
+  /**
+   * Shows the request as the app session's work, and hears its end once. Its Stop calls `stop`, which
+   * takes the request back; what else ends it before it began calls `unsent`.
+   */
+  begin: (host: { stop: () => void; unsent: () => void }) => (end: LeftRequestEnd) => void;
+  /** What `begin` shows says itself that the request was not sent. */
+  saysUnsent?: boolean;
 }
 
+/** Whether anything else of the conversation goes on, which the words given back must not deny. */
+export type NotSentReason = 'alone' | 'beside' | 'replaced';
+
+type GiveBack = (waiting: WaitingRequest, reason: NotSentReason) => void;
+
 /**
- * A screen goes while the agent of its conversation is still starting: the request waiting there goes
- * on by itself where `stay` lets it, and is given back otherwise. Called in the layout cleanup of
- * what holds the dock, which runs before the dock's own seat leaves.
+ * A screen goes while its conversation has requests to send: the one it would send first goes on by
+ * itself behind a turn that goes on, or where `stay` lets it, and every other is given back. Called in
+ * the layout cleanup of what holds the dock, before the conversation's panel can be dropped.
  */
-export function leaveRequest({ keepKey, request, stay, giveBack }: {
+export function leaveRequests({ keepKey, request, stay, giveBack }: {
   keepKey: string;
   request: OpeningRequest | null;
   stay: (waiting: WaitingRequest) => StayingRequest | null;
-  giveBack: (waiting: WaitingRequest) => void;
+  giveBack: GiveBack;
 }): void {
-  const waiting = keptPanels.waitingRequest(keepKey, request);
-  if (!waiting) return;
-  const staying = stay(waiting);
+  const [first, ...rest] = keptPanels.waitingRequests(keepKey, request);
+  if (!first) return;
+  rest.forEach((waiting) => waiting.settle());
+  const goesOn = goOn(keepKey, first, stay, giveBack);
+  if (!goesOn) {
+    first.settle();
+    giveBack(first, 'alone');
+  }
+  rest.forEach((waiting) => giveBack(waiting, goesOn ? 'beside' : 'alone'));
+}
+
+function goOn(keepKey: string, waiting: WaitingRequest, stay: (waiting: WaitingRequest) => StayingRequest | null, giveBack: GiveBack): boolean {
   let tell: ((end: LeftRequestEnd) => void) | null = null;
+  let saysUnsent = false;
   const end = (how: LeftRequestEnd) => {
+    if (!tell) return;
     const told = tell;
     tell = null;
-    told?.(how);
-    if (told && (how === 'stopped' || how === 'unsent')) keptPanels.release(keepKey);
+    told(how);
+    if (how !== 'stopped' && how !== 'unsent') return;
+    waiting.settle();
+    keptPanels.release(keepKey);
+    if (how === 'unsent' && !saysUnsent) giveBack(waiting, 'alone');
   };
-  const kept = staying !== null && keptPanels.keepLeft(keepKey, staying.props, {
+  const left: LeftRequest = {
     withdraw: () => end('stopped'),
     started: () => end('started'),
     taken: () => end('taken'),
     unsent: () => end('unsent'),
-  });
-  if (kept) tell = staying.begin(() => end('stopped'));
-  else giveBack(waiting);
+  };
+  if (waiting.kind === 'door' && keptPanels.followLeft(keepKey, waiting.nonce, left)) {
+    tell = () => {};
+    return true;
+  }
+  const staying = waiting.kind === 'words' ? null : stay(waiting);
+  if (staying === null || !keptPanels.keepLeft(keepKey, staying.props, left)) return false;
+  saysUnsent = staying.saysUnsent ?? false;
+  tell = staying.begin({ stop: left.withdraw, unsent: left.unsent });
+  return true;
 }
 
-/** Says on the next screen that a request never reached the agent; `named` tells which one. */
-export function useSayNotSent(): (named: string | undefined) => void {
+/** Says on whatever screen is open that a request never reached the agent; `named` tells which one. */
+export function useSayNotSent(): (named: string | undefined, reason?: NotSentReason) => void {
   const t = useTranslations('acpChat');
   const toast = useToast();
-  return (named) => {
+  return (named, reason = 'alone') => {
     const description = named?.trim().split('\n')[0];
-    toast.show(t('connectStopped.body'), 'error', undefined, description ? { description } : undefined);
+    toast.show(
+      reason === 'alone' ? t('connectStopped.body') : t(`requestNotSent.${reason}`),
+      'error',
+      undefined,
+      description ? { description } : undefined,
+    );
   };
 }
 
@@ -69,16 +105,61 @@ export function useLeaving(vaultRoot: string | null, leave: () => void): void {
   });
 }
 
-/** For a screen whose requests end with it: one the agent never started is given back as the screen goes. */
-export function useRequestGivenBack(vaultRoot: string | null, keepKey: string | null, request: OpeningRequest | null): void {
+/** For a screen that says itself what became of a door's request: nothing sends it or gives it back after this. */
+export const settleRequest = (nonce: number): void => {
+  keptPanels.settleRequest(nonce);
+};
+
+/**
+ * Gives a door's request back when another takes its place, or when its screen drops it, before the
+ * agent took it. `nameOf` is read as the request arrives: what it names may be the next one's later.
+ */
+export function useReplacedRequest<Request extends OpeningRequest>({ vaultRoot, request, nameOf, giveBack }: {
+  vaultRoot: string | null;
+  request: Request | null;
+  nameOf: (request: Request) => string | undefined;
+  giveBack: (replaced: Request, by: Request | null, named: string | undefined) => void;
+}): void {
+  const last = useRef<{ vaultRoot: string | null; request: Request | null; named: string | undefined } | null>(null);
+  useLayoutEffect(() => {
+    const before = last.current;
+    if (before && before.vaultRoot === vaultRoot && before.request?.nonce === request?.nonce) return;
+    last.current = { vaultRoot, request, named: request ? nameOf(request) : undefined };
+    if (!before?.request?.text || before.vaultRoot !== vaultRoot || !keptPanels.settleRequest(before.request.nonce)) return;
+    // The same request pressed again is still sent once.
+    if (before.request.text !== request?.text) giveBack(before.request, request, before.named);
+  });
+}
+
+/** For a screen whose requests end with it: one the agent never started is given back in words. */
+export function useRequestGivenBack<Request extends OpeningRequest>({ vaultRoot, keepKey, request, nameOf, onGivenBack }: {
+  vaultRoot: string | null;
+  keepKey: string | null;
+  request: Request | null;
+  nameOf: (request: Request) => string | undefined;
+  /** The screen's own copy of a door's request must not send it either. */
+  onGivenBack?: (nonce: number) => void;
+}): void {
   const sayNotSent = useSayNotSent();
   useLeaving(vaultRoot, () => {
     if (keepKey === null) return;
-    leaveRequest({
+    leaveRequests({
       keepKey,
       request,
       stay: () => null,
-      giveBack: ({ nonce, text }) => sayNotSent(nonce === null ? text : request?.shown),
+      giveBack: (waiting, reason) => {
+        if (waiting.kind === 'door') onGivenBack?.(waiting.nonce);
+        sayNotSent(waiting.kind === 'door' && request ? nameOf(request) : waiting.text, reason);
+      },
     });
+  });
+  useReplacedRequest({
+    vaultRoot,
+    request,
+    nameOf,
+    giveBack: (replaced, by, named) => {
+      onGivenBack?.(replaced.nonce);
+      sayNotSent(named, by ? 'replaced' : 'alone');
+    },
   });
 }

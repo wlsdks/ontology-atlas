@@ -5,7 +5,8 @@ import { heldRequestStillMeant } from './outgoing-request';
 
 /**
  * A request pressed while the agent starts is kept and goes out once, when it is ready. If it stops
- * being meant (another agent or folder, a stopped connection) it returns to the composer instead.
+ * being meant it returns to a composer instead: this one's when the connection is stopped, and the
+ * next tool's when the person switches to another, whose panel is handed it (`handedRequests`).
  */
 export function useHeldRequest({
   runtimeId,
@@ -17,6 +18,9 @@ export function useHeldRequest({
   sendAsPerson,
   setNextStepsDismissed,
   onTypedRequestChange,
+  onTypedRequestSent,
+  handedRequests,
+  takeHandedRequests,
 }: {
   runtimeId: string;
   vaultRoot: string | null;
@@ -26,7 +30,10 @@ export function useHeldRequest({
   setSeatedDetail: Dispatch<SetStateAction<SeatedDetail | null>>;
   sendAsPerson: (text: string) => void;
   setNextStepsDismissed: (dismissed: boolean) => void;
-  onTypedRequestChange?: (text: string | null) => void;
+  onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
+  onTypedRequestSent?: () => void;
+  handedRequests?: readonly HeldRequest[];
+  takeHandedRequests?: () => readonly HeldRequest[];
 }) {
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
   const returnHeldToComposer = useCallback((held: HeldRequest) => {
@@ -37,15 +44,18 @@ export function useHeldRequest({
   if (heldRequest && !heldRequestStillMeant(heldRequest, { runtimeId, vaultRoot, connectStopped, status })) {
     returnHeldToComposer(heldRequest);
   }
-  const waitingText = heldRequest?.text ?? null;
   useEffect(() => {
-    onTypedRequestChange?.(waitingText);
-  }, [onTypedRequestChange, waitingText]);
+    onTypedRequestChange?.(heldRequest, () => setHeldRequest(null));
+  }, [onTypedRequestChange, heldRequest]);
+  useEffect(() => {
+    if (handedRequests?.length) takeHandedRequests?.().forEach(returnHeldToComposer);
+  }, [handedRequests, returnHeldToComposer, takeHandedRequests]);
   const sendHeldRequest = useCallback((held: HeldRequest) => {
+    onTypedRequestSent?.();
     setHeldRequest(null);
     setNextStepsDismissed(false);
     sendAsPerson(held.text);
-  }, [sendAsPerson, setNextStepsDismissed]);
+  }, [onTypedRequestSent, sendAsPerson, setNextStepsDismissed]);
   const returnHeld = useCallback(() => {
     if (heldRequest) returnHeldToComposer(heldRequest);
   }, [heldRequest, returnHeldToComposer]);

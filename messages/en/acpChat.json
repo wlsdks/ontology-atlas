@@ -48,6 +48,10 @@
     "body": "The agent was not started, and nothing was sent.",
     "again": "Connect again"
   },
+  "requestNotSent": {
+    "beside": "This request was not sent.",
+    "replaced": "This request was not sent. You pressed another one before the agent took it."
+  },
   "permission": {
     "title": "It wants to access something outside this folder",
     "body": "Nothing happens until you allow it. Check below what it wants to access.",

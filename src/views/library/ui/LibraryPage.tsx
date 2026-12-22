@@ -301,7 +301,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,
   });
-  const leaveConversation = useLeaveLibraryRequest({
+  const requestHost = useLeaveLibraryRequest({
     vaultRoot: nativeVaultRootPath, folder: workVaultScope, folderName: handle?.name ?? "", pendingFixRef: turns.pendingFixRef,
     questionOf: (kind) => kind === "refresh" ? answerRefresh.snapshot?.question : pendingAskRef.current?.question,
     giveRefreshBack: () => {
@@ -401,7 +401,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
           knownSlugs={knownSlugs}
           indexBeside={!libraryIsEmpty && !indexFolded}
           onClose={() => agent.setOpen(false)}
-          onLeave={leaveConversation}
+          requestHost={requestHost}
         />
       ) : null;
 

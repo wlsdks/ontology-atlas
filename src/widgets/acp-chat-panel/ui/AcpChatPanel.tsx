@@ -14,6 +14,7 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useTypedDraft } from '@/shared/lib/navigation/unsaved-text';
 import { MOTION } from '@/shared/motion';
 import { turnRunsAway } from '../model/kept-panels';
+import { useLeaving, useSayNotSent } from '../model/left-request';
 import { KeptPanelSeat, useFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -54,7 +55,7 @@ import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-pan
 import { MappingRunRequestsDialog, type RunRequestItem } from './chat-panel/mapping-run/MappingRunRequestsDialog';
 import { groupRunConversations, isRunRequestText, requestWithoutCount, useRequestOpenings, type HistoryRow } from '../model/mapping-run-history';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
-import type { AcpChatPanelProps, AcpTurnRequest } from './chat-panel/chat-panel-props';
+import type { AcpChatPanelProps, AcpTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from './chat-panel/composer/use-composer-sizing';
 import { planSubmit } from './chat-panel/composer/outgoing-request';
@@ -99,8 +100,12 @@ interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   mapsTheRest?: boolean;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
-  /** What the person typed while the agent starts, until it goes out or back to the composer. */
-  onTypedRequestChange?: (text: string | null) => void;
+  /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
+  onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
+  onTypedRequestSent?: () => void;
+  /** Typed requests another panel of this dock could not send, for this composer; taking them empties the list. */
+  handedRequests?: readonly HeldRequest[];
+  takeHandedRequests?: () => readonly HeldRequest[];
 }
 
 const NO_SUGGESTIONS: readonly ChatSuggestion[] = [];
@@ -138,6 +143,9 @@ export function AcpChatPanelBody({
   onOpeningRequestUnsent,
   onOpeningRequestStuck,
   onTypedRequestChange,
+  onTypedRequestSent,
+  handedRequests,
+  takeHandedRequests,
   judgeWrite,
   autoDecide,
   suggestions = [],
@@ -379,6 +387,9 @@ export function AcpChatPanelBody({
     sendAsPerson,
     setNextStepsDismissed,
     onTypedRequestChange,
+    onTypedRequestSent,
+    handedRequests,
+    takeHandedRequests,
   });
 
   const { restartedOpeningNonceRef, openingNonce, openingWaiting } = useOpeningRequest({
@@ -1095,11 +1106,18 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
 }
 
 function UnkeptPanel(props: AcpChatPanelProps) {
+  const typed = useRef<HeldRequest | null>(null);
+  const sayNotSent = useSayNotSent();
+  useLeaving(null, () => {
+    if (typed.current) sayNotSent(typed.current.text);
+  });
   const folderBusy = useFolderBusy('', props.vaultRoot);
   const [atWork, setAtWork] = useState(false);
   // A kept turn can start to wait while this one runs: this one ends on screen, with its Stop, first.
   const blocked = folderBusy && !atWork ? { sessionEnabled: false, folderBusy } : null;
-  return <AcpChatPanelBody {...props} {...blocked} onBusyChange={setAtWork} />;
+  return <AcpChatPanelBody {...props} {...blocked} onBusyChange={setAtWork} onTypedRequestChange={(held) => {
+    typed.current = held;
+  }} />;
 }
 
 export function AcpChatPanel({ keepKey, ...props }: AcpChatPanelProps & { keepKey?: string }) {

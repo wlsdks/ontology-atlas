@@ -97,6 +97,9 @@ export function AcpChatPanelKeeper() {
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
                   onOpeningRequestStuck={keptPanels.stuckReporter(panel.key)}
                   onTypedRequestChange={keptPanels.typedReporter(panel.key)}
+                  onTypedRequestSent={keptPanels.typedSentReporter(panel.key)}
+                  handedRequests={panel.handed}
+                  takeHandedRequests={keptPanels.handedTaker(panel.key)}
                 />
               )}
             </ErrorBoundary>
