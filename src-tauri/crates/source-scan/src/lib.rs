@@ -75,8 +75,8 @@ pub use evidence_texts::{
 };
 pub use folder_placement::{FolderPlacementError, PlacedFolder, place_folder};
 pub use path_dating::{
-    DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_folder,
-    date_paths,
+    CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath,
+    date_crowded_folders, date_folder, date_paths,
 };
 
 pub use architecture_conformance::{
