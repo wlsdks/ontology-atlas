@@ -40,7 +40,8 @@
       "checking": "確認中",
       "notOffered": "Atlasが書く設定ファイルなし",
       "written": "書き込み済み・エージェントを再起動",
-      "byHand": "手動で貼り付け"
+      "byHand": "手動で貼り付け",
+      "byCommand": "コマンドで接続"
     },
     "mcpAction": {
       "connect": "接続",
@@ -54,7 +55,8 @@
       "connectingName": "接続中…（{agent}）",
       "retryName": "再試行（{agent}）：{path}に書き込みます",
       "copyConfig": "設定をコピー",
-      "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます"
+      "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます",
+      "copyCommand": "コマンドをコピー"
     },
     "line": {
       "found": "このコンピュータで見つかりました"
@@ -309,11 +311,14 @@
     "fileWritable": "AtlasがこのファイルにこのフォルダーのMCPサーバーを書き込み、読み返して確認します。",
     "fileByHand": "Atlasはこのファイルに書き込みません。設定をコピーして貼り付けます。",
     "docs": "MCP設定ガイド",
-    "restartNote": "{agent}を再起動すると、このフォルダーのツールが表示されます。",
+    "restartNote": "「{folder}」フォルダーで{agent}を起動し直すと、このフォルダーのツールが表示されます。",
     "absentNote": "このコンピューターで{agent}が見つかりませんでした。インストールするとすぐこのフォルダーに届きます。",
     "notConnected": "まだ接続していません",
     "entryToWrite": "Atlasがこのファイルに書き込む項目",
     "entryToPaste": "コピーして貼り付ける項目・このフォルダーのフルパスが入っています",
-    "othersNote": "一覧にないエージェントでもMCPに対応していれば、Cursorの「設定をコピー」で得た項目をそのエージェントのMCP設定に入れると、このフォルダーに届きます。"
+    "othersNote": "一覧にないエージェントでもMCPに対応していれば、Cursorの「設定をコピー」で得た項目をそのエージェントのMCP設定に入れると、このフォルダーに届きます。",
+    "commandLede": "ターミナルでこのコマンドを実行してから、「{project}」フォルダーで{agent}を起動し直してください。Atlasが代わりに実行することはありません。",
+    "commandScopeClaude": "Claude Codeが自分の設定に、このプロジェクト専用として保存します。",
+    "commandScopeCodex": "Codexはこの接続をすべてのプロジェクトで使います。別のフォルダーのコマンドを実行すると、そのフォルダーに置き換わります。"
   }
 }

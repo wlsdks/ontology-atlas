@@ -40,7 +40,8 @@
       "checking": "正在检查",
       "notOffered": "没有 Atlas 写入的配置",
       "written": "已写入 · 请重启智能体",
-      "byHand": "手动粘贴"
+      "byHand": "手动粘贴",
+      "byCommand": "用命令连接"
     },
     "mcpAction": {
       "connect": "连接",
@@ -54,7 +55,8 @@
       "connectingName": "正在连接…（{agent}）",
       "retryName": "重试（{agent}）：写入 {path}",
       "copyConfig": "复制配置",
-      "copyConfigName": "复制配置（{agent}）：粘贴到 {path}"
+      "copyConfigName": "复制配置（{agent}）：粘贴到 {path}",
+      "copyCommand": "复制命令"
     },
     "line": {
       "found": "已在这台电脑上找到"
@@ -309,11 +311,14 @@
     "fileWritable": "Atlas 会把这个文件夹的 MCP 服务器写入此文件，并读回确认。",
     "fileByHand": "Atlas 不会写入此文件。请复制配置并粘贴进去。",
     "docs": "MCP 设置指南",
-    "restartNote": "重启 {agent} 后，就能看到这个文件夹的工具。",
+    "restartNote": "在“{folder}”文件夹中重新启动 {agent} 后，就能看到这个文件夹的工具。",
     "absentNote": "在这台电脑上没有找到 {agent}。安装后即可连接到这个文件夹。",
     "notConnected": "尚未连接",
     "entryToWrite": "Atlas 写入这个文件的条目",
     "entryToPaste": "要复制粘贴的条目 · 包含这个文件夹的完整路径",
-    "othersNote": "列表之外的智能体只要支持 MCP，把 Cursor 的“复制配置”得到的条目放进它的 MCP 设置，也能连到这个文件夹。"
+    "othersNote": "列表之外的智能体只要支持 MCP，把 Cursor 的“复制配置”得到的条目放进它的 MCP 设置，也能连到这个文件夹。",
+    "commandLede": "在终端中运行此命令，然后在“{project}”文件夹中重新启动 {agent}。Atlas 不会替你运行。",
+    "commandScopeClaude": "Claude Code 会把此连接保存在自己的设置中，仅用于这个项目。",
+    "commandScopeCodex": "Codex 会在所有项目中使用此连接。运行另一个文件夹的命令后，会替换为那个文件夹。"
   }
 }

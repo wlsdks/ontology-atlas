@@ -30,7 +30,8 @@ export function FolderServerBand({
   server,
 }: {
   handle: FileSystemDirectoryHandle | null;
-  connectedCount: number;
+  /** Null when no count can be read back, and only the time of the read is shown. */
+  connectedCount: number | null;
   lastReadAt: number | null;
   server: ServerFacts;
 }) {
@@ -75,7 +76,7 @@ export function FolderServerBand({
               <Fact label={t('server')}>{server.state === 'ready' ? t('serverReady') : t('serverMissing')}</Fact>
             )}
             {lastReadAt ? (
-              <Fact label={t('checked')}>{t('checkedValue', { when: format.relativeTime(lastReadAt, now), count: connectedCount })}</Fact>
+              <Fact label={t('checked')}>{connectedCount === null ? format.relativeTime(lastReadAt, now) : t('checkedValue', { when: format.relativeTime(lastReadAt, now), count: connectedCount })}</Fact>
             ) : null}
           </dl>
         ) : (

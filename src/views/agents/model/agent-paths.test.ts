@@ -131,6 +131,10 @@ describe('mcp lane', () => {
     expect(mcpLaneOf({ ...cursor, file: 'ready' }).state).toBe('ready');
   });
 
+  it('hands over a command for a folder inside its project, even while a valid file sits in it', () => {
+    expect(mcpLaneOf(facts({ byCommand: true, file: 'ready' }))).toEqual({ state: 'ready', reason: 'byCommand', action: 'copyCommand', path: null });
+  });
+
   it('offers a corrected copy instead of a write for a config that did not parse', () => {
     expect(mcpLaneOf(facts({ file: 'invalid' }))).toMatchObject({ state: 'ready', action: 'copyFix' });
   });

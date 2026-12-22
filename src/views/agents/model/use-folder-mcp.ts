@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react';
 
 import {
+  buildClaudeMcpAddCommand,
   buildCodexConfigTomlTemplate,
+  buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
   useAgentServer,
   useLocalVault,
   type AgentClientId,
 } from '@/entities/vault-session';
+import { projectRootForVault } from '@/features/acp-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
@@ -29,11 +32,15 @@ export function useFolderMcp() {
   const folderOpen = vault.status === 'loaded' && vault.handle !== null;
   const status = vault.agentConfigStatus;
   const { ensureAgentConfigs } = vault;
+  const vaultPath = (vault.handle && getTauriVaultRootPath(vault.handle)) || null;
+  /** The code project this folder maps from inside it. Its agents start there and never read a config file here. */
+  const projectRoot = vaultPath ? projectRootForVault(vaultPath) : null;
 
   const mcpFactsOf = useCallback(
     (client: AgentClient): Omit<McpFacts, 'agentPresent'> => ({
       path: client.files[0] ?? '',
       writable: WRITABLE_CLIENTS.has(client.id),
+      byCommand: projectRoot !== null && WRITABLE_CLIENTS.has(client.id),
       file: !status
         ? null
         : client.id === 'claude-code'
@@ -44,7 +51,7 @@ export function useFolderMcp() {
       folderOpen,
       server: server.pending ? 'pending' : server.launch ? 'ready' : 'missing',
     }),
-    [folderOpen, server.launch, server.pending, status],
+    [folderOpen, projectRoot, server.launch, server.pending, status],
   );
 
   const connect = useCallback(
@@ -67,19 +74,24 @@ export function useFolderMcp() {
   }, []);
 
   /*
-   * What Connect writes into the agent's file, and what each copy hands over: one entry launching
+   * What Connect writes into the agent's file, and what each copy hands over: for a map inside a code
+   * project the command that registers it with the agent, else one entry launching
    * the app's bundled server. Inside the folder it names the folder `.`; Cursor's and Antigravity's
    * files live elsewhere, so their entry carries the folder's absolute path where the app knows it.
    */
   const configTextOf = useCallback(
     (client: AgentClientId): string => {
-      const handle = vault.handle;
-      const name = handle?.name ?? 'vault';
+      const name = vault.handle?.name ?? 'vault';
+      if (vaultPath && projectRoot && WRITABLE_CLIENTS.has(client)) {
+        return client === 'codex'
+          ? buildCodexMcpAddCommandTemplate(name, vaultPath, server.launch, projectRoot)
+          : buildClaudeMcpAddCommand(vaultPath, projectRoot, server.launch);
+      }
       if (client === 'codex') return buildCodexConfigTomlTemplate(name, '.', server.launch);
       if (WRITABLE_CLIENTS.has(client)) return buildMcpConfigJson(name, '.', server.launch);
-      return buildMcpConfigJson(name, handle ? (getTauriVaultRootPath(handle) ?? null) : null, server.launch);
+      return buildMcpConfigJson(name, vaultPath, server.launch);
     },
-    [server.launch, vault.handle],
+    [projectRoot, server.launch, vault.handle, vaultPath],
   );
 
   /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
@@ -93,6 +105,8 @@ export function useFolderMcp() {
     copyFix,
     copyConfig,
     configTextOf,
+    /** Where the agent is started: the project this folder maps, or the folder itself. */
+    startFolder: (projectRoot ?? vaultPath)?.split(/[\\/]+/).filter(Boolean).at(-1) ?? vault.handle?.name ?? '',
     folderName: vault.handle?.name ?? null,
     handle: folderOpen ? vault.handle : null,
     lastReadAt: vault.lastLoadedAt,
