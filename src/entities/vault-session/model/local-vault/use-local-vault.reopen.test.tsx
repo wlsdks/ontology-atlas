@@ -20,9 +20,9 @@ const PLAIN = vi.hoisted((): PickedFolder => ({ map: null, isCode: false, atlasT
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
   readPickedFolder: vi.fn<(rootPath: string) => Promise<PickedFolder>>(async () => PLAIN),
-  createTauriVaultHandle: vi.fn((rootPath: string) => ({
+  createTauriVaultHandle: vi.fn((rootPath: string, name?: string) => ({
     kind: 'directory' as const,
-    name: rootPath.split('/').pop() ?? rootPath,
+    name: name ?? rootPath.split('/').pop() ?? rootPath,
     rootPath,
   })),
   getTauriVaultRootPath: vi.fn(
