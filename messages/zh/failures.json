@@ -78,6 +78,8 @@
   "restore-identity-mismatch": "该提交中文档的身份（uid、slug 或 merged_uids）与当前不同，所以没有恢复：原样恢复可能破坏其他文档的链接。若只想找回正文，请阅读那个版本并手动编辑。",
   "restore-identity-check-failed": "无法读取磁盘上的这篇文档，因此无法确认它是否仍是同一篇。没有恢复任何内容。请检查文件后重试。",
   "restore-changed-since": "此页面读取之后，另一个程序改写了这篇文档。请先查看现在的内容，再重新决定。",
+  "restore-during-operation": "合并或变基等 Git 操作尚未完成，所以没有恢复任何内容：现在恢复可能会丢失正在合并的内容。请先在终端中完成或中止该操作，然后重试。",
+  "restore-hidden-change": "Git 被设置为不检查这篇文档（例如通过 .gitignore），所以现在的内容可能不在任何提交中。没有恢复任何内容。请先把文件移到别处，然后重试。",
   "restore-path-invalid": "该路径不在文件夹内，所以没有动任何内容。",
   "restore-source-invalid": "提交引用无效，所以没有恢复任何内容。",
   "git-restore-failed": "无法恢复文档，它没有被改动。",

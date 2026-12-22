@@ -100,8 +100,8 @@
     "starterNames": {
       "project": "내 프로젝트",
       "domain": "예시 도메인",
-      "capability": "예시 역량",
-      "element": "예시 요소"
+      "capability": "예시 기능",
+      "element": "예시 컴포넌트"
     }
   }
 }

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "
 
 import { cn } from "@/shared/lib/cn";
 import { ChromeDivider } from "@/shared/ui/controls/chrome-group";
-import { coverageFitsBesideKeys } from "../../lib/map-analysis/coverage-fact";
+import { bottomRowRoom } from "../../lib/map-analysis/coverage-fact";
 
 interface MapLegendRowProps {
   /** Receives the element the flat map's key renders its marks into. */
@@ -42,8 +42,8 @@ function keysOnOneLinePx(slot: HTMLElement): number {
 /**
  * The map's bottom row, one surface per job: at the left inset how much of the code is on the map
  * and what the marks mean, at the right the camera group. One flex row, so the two never overlap;
- * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped. The
- * fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
+ * the scope line and the coverage fact each stand whole on the row or are not drawn at all, never
+ * clipped, so the keys keep to one line. The fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
 export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, folded = false, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -56,31 +56,41 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
   const coverageRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<HTMLDivElement | null>(null);
   const [coverageFits, setCoverageFits] = useState(true);
+  const [scopeFits, setScopeFits] = useState(true);
   const hasCoverage = coverage !== null && coverage !== undefined;
 
   useLayoutEffect(() => {
     const row = rowRef.current;
     const legend = legendRef.current;
     const slot = slotRef.current;
-    if (!row || !legend || !slot || !hasCoverage || typeof ResizeObserver === "undefined") return;
+    if (!row || !legend || !slot || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       // The legend takes the map chrome's wide-screen zoom; its own widths count at the drawn size.
       const zoom = legend.offsetWidth > 0 ? legend.getBoundingClientRect().width / legend.offsetWidth : 1;
-      const fits = coverageFitsBesideKeys({
+      const scope = cameraRef.current?.querySelector<HTMLElement>("[data-camera-scope]") ?? null;
+      const scopePx = scope?.getBoundingClientRect().width ?? 0;
+      const cameraWhole = cameraRef.current?.getBoundingClientRect().width ?? 0;
+      // Hidden, the scope line is out of flow and the group is already measured without it.
+      const scopeInFlow = scope !== null && getComputedStyle(scope).position !== "absolute";
+      const room = bottomRowRoom({
         rowPx: row.clientWidth,
         rowGapPx: Number.parseFloat(getComputedStyle(row).columnGap) || 0,
-        cameraPx: cameraRef.current?.getBoundingClientRect().width ?? 0,
+        cameraPx: cameraWhole - (scopeInFlow ? scopePx : 0),
+        scopePx,
         legendChromePx: horizontalChromePx(legend) * zoom,
         keysPx: keysOnOneLinePx(slot) * zoom,
         coveragePx: (coverageRef.current?.offsetWidth ?? 0) * zoom,
       });
-      setCoverageFits(fits);
+      setCoverageFits(room.coverage);
+      setScopeFits(room.scope);
     };
     const resize = new ResizeObserver(measure);
     for (const element of [row, slot, coverageRef.current, cameraRef.current]) if (element) resize.observe(element);
     // The keys change with the selection without changing the slot's own box when they wrap.
     const keys = new MutationObserver(measure);
     keys.observe(slot, { childList: true, subtree: true });
+    // The scope line's words change with the scope; out of flow, its width moves no box observed above.
+    if (cameraRef.current) keys.observe(cameraRef.current, { childList: true, subtree: true, characterData: true });
     measure();
     return () => {
       resize.disconnect();
@@ -98,8 +108,8 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
     <div
       ref={rowRef}
       data-testid="map-bottom-row"
-      // Folded, the camera group keeps the row's right end.
-      className={cn("pointer-events-none flex items-end gap-3", folded ? "justify-end" : "justify-between", className)}
+      data-scope-fits={scopeFits ? "true" : "false"}
+      className={cn("group/bottom-row pointer-events-none flex items-end gap-3", className)}
     >
       <div
         ref={legendRef}
@@ -135,7 +145,8 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         ) : null}
         <div ref={attachSlot} className="flex min-w-0" />
       </div>
-      <div ref={cameraRef} className="flex shrink-0 items-center">{camera}</div>
+      {/* The camera group keeps the row's right end with no legend beside it too. */}
+      <div ref={cameraRef} className="ml-auto flex shrink-0 items-center">{camera}</div>
     </div>
   );
 }

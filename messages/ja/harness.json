@@ -4,7 +4,7 @@
   "viewsAria": "ハーネスの表示",
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
-    "problemsAria": "{label}、直すもの{problems}件",
+    "problemsAria": "{label} {problems}、直すもの",
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
@@ -778,5 +778,7 @@
     "mcp-servers": "Atlasはこのファイルからサーバー名だけを読みます。ほかの内容は読まないので、ここには表示されません。",
     "toml-mcp-headers": "AtlasはこのファイルからMCPサーバー名が書かれた行だけを読みます。ほかの内容は読まないので、ここには表示されません。",
     "package-scripts": "Atlasはこのファイルからscripts項目だけを読みます。ほかの内容は読まないので、ここには表示されません。"
-  }
+  },
+  "noProjectBody": "コードフォルダはプロジェクトに接続しますが、このフォルダにはまだプロジェクトがありません。1つ作成してからここに戻り、コードフォルダを選んでください。",
+  "noProjectAction": "最初のプロジェクトを作成"
 }

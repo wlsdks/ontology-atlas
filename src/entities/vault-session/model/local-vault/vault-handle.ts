@@ -37,6 +37,14 @@ interface ResolvedVaultHandle {
   codeProjectRoot: string | null;
 }
 
+/**
+ * The name a folder is kept under. A map found inside a picked project takes the project's name:
+ * its own folder is called `atlas` in every project, so two projects could not be told apart.
+ */
+export function savedNameOf({ redirectedFrom }: ResolvedVaultHandle, name: string): string {
+  return redirectedFrom?.split(/[\\/]+/).filter(Boolean).at(-1) ?? name;
+}
+
 /** `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map. */
 export async function resolveVaultHandle(
   handle: FileSystemDirectoryHandle,

@@ -181,7 +181,7 @@ fn first_builds_in_another_process_survive_the_sweep() {
     let _alone = alone();
     let vault = TempVault::new("race-process");
     write_corpus(&vault.root, 1500, 55);
-    let indexes = vault_index::indexes_root().unwrap();
+    let indexes = std::env::var_os(vault_index::INDEX_DIR_OVERRIDE_ENV).unwrap();
     let stop = AtomicBool::new(false);
     let mut lost = Vec::new();
     let swept = std::thread::scope(|scope| {

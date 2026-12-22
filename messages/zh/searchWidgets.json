@@ -74,7 +74,9 @@
       "emptyFiltered": "这些筛选下没有剩余概念。去掉“{value}”后会显示 {count} 个。",
       "removeValue": "去掉“{value}”",
       "shortcutFilters": "Tab 筛选"
-    }
+    },
+    "emptyDocumentsOnly": "此文件夹中有 {count} 篇文档，但还没有可搜索的概念。",
+    "openDocuments": "打开文档"
   },
   "projectSearch": {
     "matchFieldName": "名称",

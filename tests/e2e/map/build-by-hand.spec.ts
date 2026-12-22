@@ -9,7 +9,7 @@ const concept = (path: string, kind: string, slug: string, title: string, extra:
 ];
 
 const SEED: Record<string, string> = Object.fromEntries([
-  concept('project.md', 'project', 'shop', 'Shop', ['domains: [domains/orders]']),
+  concept('project.md', 'project', 'shop', 'Shop', ['uid: 5d0f6a1e-3c1b-4b7a-9d55-0c8b8f1f7a11', 'domains: [domains/orders]']),
   concept('domains/orders.md', 'domain', 'domains/orders', 'Orders'),
   ['README.md', '---\nkind: vault-readme\ntitle: Read me\n---\n\n# Read me\n'],
 ]);
@@ -64,6 +64,7 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
   });
   // A note made by hand starts as an agent's new node does, with its kind's lists written empty.
   expect(keysOf(await frontmatterOf(page, 'domains/billing.md'))).toEqual(['capabilities', 'created_by', 'display_en', 'kind', 'slug', 'title', 'uid']);
+  await expect.poll(async () => JSON.stringify(await frontmatterOf(page, 'project.md')), { message: 'the project lists its new domain' }).toContain('domains/billing');
   await addField.press('Escape');
 
   // Two capabilities from the card, the place prefilled from the selected domain.
@@ -135,5 +136,6 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
   await expect(page.getByText('Deleted “Refunds”')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => readFile(page, 'capabilities/refunds.md'), { timeout: 15_000 }).toBe(beforeRename);
-  await expect(page.getByTestId('topology-index-tree')).toContainText('Refunds', { timeout: 15_000 });
+  // Its domain folded when the selected concept went, so the list is asked for it by name.
+  await selectInList(page, 'Refunds');
 });

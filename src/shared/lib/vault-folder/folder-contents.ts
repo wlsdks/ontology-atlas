@@ -33,3 +33,12 @@ export function contentsOfFolder(folder: CountedFolder | null | undefined): Fold
 export function isOrganizationFolder(folder: CountedFolder | null | undefined): boolean {
   return contentsOfFolder(folder).folderKind === 'fde';
 }
+
+/**
+ * How many documents a folder holds when it is only notes: no concept, and none of the shapes a
+ * screen reads. Such a folder is not empty, though the map has nothing to draw. 0 for any other.
+ */
+export function plainDocumentCount(folder: CountedFolder | null | undefined): number {
+  const { docCount, conceptCount, shape } = contentsOfFolder(folder);
+  return conceptCount === 0 && !shape.map && !shape.wiki && !shape.organization ? docCount : 0;
+}

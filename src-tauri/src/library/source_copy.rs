@@ -5,7 +5,7 @@
 //! (`disk-full`), a folder that refused the write (`permission-denied`), or else a vault file it
 //! could not write (`import-destination-unwritable`).
 
-#[cfg(not(unix))]
+#[cfg(windows)]
 use std::fs;
 use std::io::{ErrorKind, Read, Seek, Write};
 
@@ -39,39 +39,59 @@ pub(super) fn copy_source_into(
     Ok(published.map(|((hash, length), name)| (hash, length, name.to_string_lossy().into_owned())))
 }
 
-/// Windows lacks `openat`/`O_NOFOLLOW`, so `resolve_write_target_inside` checks the
-/// path instead, the same rule `write_vault_text_file` uses, or bytes could escape.
-/// `create_new` never replaces; a copy that fails removes only the file it created.
-#[cfg(not(unix))]
+/// Windows lacks `openat`/`O_NOFOLLOW`: the folder is resolved as `write_vault_text_file`
+/// resolves it, then held open and checked on its handle (`HeldFolder`), and every name is
+/// created through that handle, so a junction swapped in after the check carries nothing out of
+/// the vault. A name taken, even by a link, is passed over; a copy that fails removes only the file
+/// it created.
+#[cfg(windows)]
 pub(super) fn copy_source_into(
     root_path: &str,
     folder_relative: &str,
     names: impl Iterator<Item = String>,
     source: &mut impl Read,
 ) -> Result<Option<(String, u64, String)>, String> {
+    copy_source_into_after_check(root_path, folder_relative, names, source, || {})
+}
+
+#[cfg(windows)]
+fn copy_source_into_after_check(
+    root_path: &str,
+    folder_relative: &str,
+    names: impl Iterator<Item = String>,
+    source: &mut impl Read,
+    after_check: impl FnOnce(),
+) -> Result<Option<(String, u64, String)>, String> {
+    let probe = crate::resolve_write_target_inside(root_path, &format!("{folder_relative}/name"))?;
+    after_check();
+    let (folder, _) = crate::vault::scope::held_parent(&probe)?;
     let mut source = Watched::new(source);
     for name in names {
-        let target =
-            crate::resolve_write_target_inside(root_path, &format!("{folder_relative}/{name}"))?;
-        let mut file = match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&target)
-        {
-            Ok(file) => file,
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(write_failure(error.kind())),
-        };
-        let mut written = None;
-        return if let Ok((hash, length)) = source.copy_into(&mut file, &mut written) {
-            Ok(Some((hash, length, name)))
-        } else {
-            drop(file);
-            let _ = fs::remove_file(&target);
-            Err(source.failure(written))
-        };
+        if let Some((hash, length)) = create_copy(&folder, &name, &mut source)? {
+            return Ok(Some((hash, length, name)));
+        }
     }
     Ok(None)
+}
+
+/// The copy written into a new file `name` of `folder`, or `None` when the name is taken.
+#[cfg(windows)]
+fn create_copy(
+    folder: &::confined_files::HeldFolder,
+    name: &str,
+    source: &mut Watched<'_, impl Read>,
+) -> Result<Option<(String, u64)>, String> {
+    let mut file = match folder.create_new(std::ffi::OsStr::new(name)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
+        Err(error) => return Err(write_failure(error.kind())),
+    };
+    let mut written = None;
+    if let Ok(copied) = source.copy_into(&mut file, &mut written) {
+        return Ok(Some(copied));
+    }
+    let _ = ::confined_files::HeldFolder::discard_new(file);
+    Err(source.failure(written))
 }
 
 /// What a note-vault copy found at its path and did there.
@@ -161,10 +181,11 @@ pub(super) fn place_source_at(
     Err("import-destination-unwritable".into())
 }
 
-/// Windows lacks `openat`, so the folder is checked as a path (`resolve_directory_target_inside`,
-/// the rule `write_vault_text_file` uses) and the copy is written beside the name, then renamed
-/// on top of it. A reparse point at the name is refused, never followed.
-#[cfg(not(unix))]
+/// Windows lacks `openat`: the folder is resolved as `write_vault_text_file` resolves it, then
+/// held open and checked on its handle (`HeldFolder`). A new copy is created through that handle;
+/// a replacing one is written into a private temporary there and renamed over the name by handle.
+/// A reparse point at the name is refused, never followed.
+#[cfg(windows)]
 pub(super) fn place_source_at(
     root_path: &str,
     folder_relative: &str,
@@ -175,23 +196,20 @@ pub(super) fn place_source_at(
     use std::os::windows::fs::MetadataExt;
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
 
-    let folder = crate::resolve_directory_target_inside(root_path, folder_relative)?;
-    if !folder.is_dir() {
+    let folder_path = crate::resolve_directory_target_inside(root_path, folder_relative)?;
+    if !folder_path.is_dir() {
         return Err("import-destination-not-a-folder".into());
     }
-    let target = folder.join(name);
+    let folder = ::confined_files::HeldFolder::open(&folder_path)
+        .map_err(crate::vault::scope::held_refusal)?;
+    let target = folder_path.join(name);
     match fs::symlink_metadata(&target) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             rewind(source)?;
-            if let Some((hash, length, _)) = copy_source_into(
-                root_path,
-                folder_relative,
-                std::iter::once(name.into()),
-                source,
-            )? {
-                return Ok((Placed::Created, hash, length));
+            match create_copy(&folder, name, &mut Watched::new(source))? {
+                Some((hash, length)) => Ok((Placed::Created, hash, length)),
+                None => Err("import-destination-unwritable".into()),
             }
-            Err("import-destination-unwritable".into())
         }
         Err(_) => Err("import-destination-unwritable".into()),
         Ok(metadata)
@@ -210,29 +228,21 @@ pub(super) fn place_source_at(
             }
             rewind(source)?;
             let mut source = Watched::new(source);
-            let nonce = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or_default(|since| since.as_nanos());
-            let temporary = folder.join(format!(".atlas-copy-{}-{nonce}.tmp", std::process::id()));
             let mut copied = None;
-            let written = (|| -> std::io::Result<(String, u64)> {
-                let mut file = fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&temporary)?;
-                let written = source.copy_into(&mut file, &mut copied)?;
-                file.sync_all()?;
-                drop(file);
-                fs::rename(&temporary, &target)?;
-                Ok(written)
-            })();
-            match written {
-                Ok((hash, length)) => Ok((Placed::Replaced, hash, length)),
-                Err(error) => {
-                    let _ = fs::remove_file(&temporary);
-                    Err(source.failure(copied.or_else(|| Some(error.kind()))))
-                }
+            let mut placed = None;
+            let written = folder.write_file_with(
+                std::ffi::OsStr::new(name),
+                |file| {
+                    placed = Some(source.copy_into(file, &mut copied)?);
+                    Ok(())
+                },
+                || Ok(()),
+            );
+            if let Err(error) = written {
+                return Err(source.failure(copied.or_else(|| Some(error.kind()))));
             }
+            let (hash, length) = placed.ok_or_else(|| unwritable(()))?;
+            Ok((Placed::Replaced, hash, length))
         }
     }
 }

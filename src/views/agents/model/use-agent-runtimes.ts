@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 
 /**
@@ -46,6 +47,9 @@ export function useAgentRuntimes(enabled: boolean): {
       })
       .finally(() => setChecking(false));
   }, [setRuntimes]);
+
+  // An agent installed, signed in or removed on this page changes the list beside it.
+  useEffect(() => (enabled ? onAcpRuntimesChanged(findAgain) : undefined), [enabled, findAgain]);
 
   return { runtimes, loginChecked, checking, findAgain };
 }

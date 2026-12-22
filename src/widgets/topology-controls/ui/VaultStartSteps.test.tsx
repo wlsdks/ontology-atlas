@@ -50,3 +50,70 @@ describe('the last step names what it creates', () => {
   });
 });
 
+
+describe('the order of the steps', () => {
+  const seen = () => {
+    const steps = [card().dataset.step];
+    while (steps.length < 6) {
+      const before = card().dataset.step;
+      fireEvent.click(screen.getByTestId("start-step-skip"));
+      if (card().dataset.step === before) break;
+      steps.push(card().dataset.step);
+    }
+    return steps;
+  };
+
+  it('connects an agent before asking for an analysis only where no agent can answer', () => {
+    renderSteps({ onScaffoldStarter: vi.fn() });
+    expect(seen()).toEqual(['agent', 'analyze', 'starter']);
+  });
+
+  it('starts at the analysis with an agent in the app', () => {
+    renderSteps({ onSendAnalyzeToAgent: vi.fn(), onScaffoldStarter: vi.fn() });
+    expect(seen()).toEqual(['analyze', 'starter']);
+  });
+
+  it('keeps the analysis one press away beside an agent in the app, with the notes named under it', () => {
+    const onOpenDocuments = vi.fn();
+    renderSteps({ documentCount: 4, onOpenDocuments, onSendAnalyzeToAgent: vi.fn() });
+    expect(card().dataset.step).toBe('analyze');
+    expect(screen.getByTestId('start-step-documents')).toHaveTextContent('4');
+    fireEvent.click(screen.getByTestId('start-step-open-documents'));
+    expect(onOpenDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts by naming the notes a folder already holds where no agent can answer, and opens them', () => {
+    const onOpenDocuments = vi.fn();
+    renderSteps({ documentCount: 4, onOpenDocuments });
+    expect(card()).toHaveTextContent('4');
+    fireEvent.click(screen.getByTestId('start-step-cta-documents'));
+    expect(onOpenDocuments).toHaveBeenCalledTimes(1);
+    expect(seen()).toEqual(['documents', 'agent', 'analyze', 'manual']);
+  });
+
+  it('keeps the step being read when an agent is found while the card is open', () => {
+    const steps = (props: Partial<VaultStartStepsProps>) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <VaultStartSteps analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} {...props} />
+      </IntlProvider>
+    );
+    const { rerender } = render(steps({}));
+    fireEvent.click(screen.getByTestId("start-step-skip"));
+    expect(card().dataset.step).toBe('analyze');
+    rerender(steps({ onSendAnalyzeToAgent: vi.fn() }));
+    expect(card().dataset.step).toBe('analyze');
+  });
+
+  it('goes on, not back, when the open step is answered and leaves the list', () => {
+    const steps = (props: Partial<VaultStartStepsProps>) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <VaultStartSteps analyzePrompt="분석해줘" onCreateNode={vi.fn()} onScaffoldStarter={vi.fn()} documentCount={2} {...props} />
+      </IntlProvider>
+    );
+    const { rerender } = render(steps({}));
+    fireEvent.click(screen.getByTestId("start-step-skip"));
+    expect(card().dataset.step).toBe('agent');
+    rerender(steps({ agentConnected: true }));
+    expect(card().dataset.step).toBe('analyze');
+  });
+});

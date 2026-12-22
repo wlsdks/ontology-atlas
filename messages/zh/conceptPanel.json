@@ -10,7 +10,7 @@
     "cancel": "取消",
     "delete": "删除",
     "deleteTitle": "删除“{title}”？",
-    "deleteReferrers": "{count, plural, other {仍有 # 个文档指向这里，那些行将不再指向任何内容。}}",
+    "deleteReferrers": "{count, plural, other {仍有 # 个文档指向这里。那些行会保留；如果是关系行，地图上仍会显示这个没有文档的名称。}}",
     "deleteNoReferrers": "没有其他文档指向这里。",
     "deleteMore": "还有 {count} 个",
     "deleteConfirm": "删除"

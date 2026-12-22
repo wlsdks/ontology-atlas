@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
+import { projectRootForVault } from '@/features/acp-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FolderShape } from '@/shared/lib/open-vault/open-vault-protocol';
@@ -25,7 +26,7 @@ export function offersOrganization(shape: FolderShape): boolean {
  * writer, which only adds the shape file and `sources/` and never touches a file already there.
  * Then the folder's own screen opens.
  */
-export function useOrganizationOffer(shape: FolderShape | null) {
+export function useOrganizationOffer(shape: FolderShape | null, folderPath: string | null) {
   const { scaffoldOntology } = useLocalVaultActions();
   const locale = useLocale();
   const t = useTranslations('topology.startSteps');
@@ -44,6 +45,7 @@ export function useOrganizationOffer(shape: FolderShape | null) {
       setBusy(false);
     }
   }, [failureSentence, locale, navigate, scaffoldOntology, t, toast]);
-  if (!shape || !offersOrganization(shape)) return null;
+  // A map inside a code project was made from the code door, so what it holds is already answered.
+  if (!shape || !offersOrganization(shape) || (folderPath && projectRootForVault(folderPath))) return null;
   return { turnIntoOrganization, busy };
 }

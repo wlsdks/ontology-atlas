@@ -44,6 +44,41 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
     );
 }
 
+/// A junction swapped in for the sources folder after its path was checked: the copy is refused,
+/// and nothing reaches the folder the junction leads to.
+#[cfg(windows)]
+#[test]
+fn on_windows_a_junction_swapped_in_after_the_check_is_refused_outside() {
+    use crate::test_folder::{carried_out, swap_in_junction};
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-lib");
+    let sources = root.join(SOURCES_DIR);
+    let outside = root_temp.path().join("outside");
+    fs::create_dir_all(&sources).unwrap();
+    fs::create_dir_all(&outside).unwrap();
+    let root_path = crate::verbatim::canonicalize(&root)
+        .unwrap()
+        .to_string_lossy()
+        .to_string();
+
+    let copied = copy_source_into_after_check(
+        &root_path,
+        "sources",
+        std::iter::once("plan.pdf".to_string()),
+        &mut &b"%PDF-1.7\n"[..],
+        || swap_in_junction(&sources, &root.join("sources-parked"), &outside),
+    );
+
+    assert_eq!(
+        carried_out(&sources, &outside),
+        Vec::<std::ffi::OsString>::new()
+    );
+    assert_eq!(
+        copied,
+        Err("resolved path must stay inside the selected vault".to_string())
+    );
+}
+
 /// Publishing links under a free name; a name taken after the check is passed over, never replaced.
 #[cfg(unix)]
 #[test]

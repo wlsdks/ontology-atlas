@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
@@ -155,7 +156,11 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
       const read = await refresh();
       const next = read.plan;
       if (read.error || (next && installs(next))) setPhase(phaseOf(read));
-      else if (next && next.steps.length > 0) startSignIn();
+      else if (next && next.steps.length > 0) {
+        // Installed but not signed in: the lists on screen still say it has to be installed.
+        announceAcpRuntimesChanged();
+        startSignIn();
+      }
       else becomeReady();
     },
     [runtimeId, refresh, startSignIn, becomeReady, depsRef],
@@ -254,6 +259,7 @@ export function useAgentSetup(runtimeId: string, { onReady, deps = NATIVE }: { o
     } catch (raw) {
       if (live.current) setRemoveError(typeof raw === 'string' ? raw : raw instanceof Error ? raw.message : String(raw));
     }
+    announceAcpRuntimesChanged();
     const read = await refresh();
     if (live.current) setPhase(phaseOf(read));
   }, [runtimeId, refresh, depsRef]);

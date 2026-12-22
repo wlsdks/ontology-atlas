@@ -4,7 +4,7 @@
   "viewsAria": "Harness views",
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
-    "problemsAria": "{label}, {problems} to fix",
+    "problemsAria": "{label} {problems} to fix",
     "conflictsAria": "{label}, {count, plural, =0 {none} one {# pair collides} other {# pairs collide}}"
   },
   "views": {
@@ -778,5 +778,7 @@
     "mcp-servers": "Atlas reads only the server names in this file. It does not read the rest, so the rest is not shown here.",
     "toml-mcp-headers": "Atlas reads only the lines that name an MCP server in this file. It does not read the rest, so the rest is not shown here.",
     "package-scripts": "Atlas reads only the scripts entry in this file. It does not read the rest, so the rest is not shown here."
-  }
+  },
+  "noProjectBody": "A code folder is connected to a project, and this folder has no project yet. Create one, then come back here to choose the code folder.",
+  "noProjectAction": "Create the first project"
 }

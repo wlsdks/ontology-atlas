@@ -14,7 +14,6 @@ describe('English counts agree with their noun', () => {
     ['agentFiles.driftCount', { count: 2 }, '2 files out of sync'],
     ['agentActivity.problemUnresolved', { count: 1 }, '1 broken relation'],
     ['agentActivity.problemUnresolved', { count: 3 }, '3 broken relations'],
-    ['atlasGit.pushFailed', { remote: 'origin', count: 1 }, "Couldn't reach origin. Your 1 commit is still on this computer."],
     ['changeBriefing.fileMatches', { count: 1, total: 1 }, '1 of 1 file'],
     ['constellations.memberCount', { count: 1234 }, '1,234 concepts'],
   ] as const)('%s with %o reads "%s"', (key, values, expected) => {

@@ -9,6 +9,8 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
   const [acpRuntimes, setAcpRuntimes] = useState<
     Array<{ id: string; label: string; icon: string | null; brandInk: string | null }>
   >([]);
+  /** Until the first sign-in check answers, no agent here does not mean no agent. */
+  const [acpRuntimesPending, setAcpRuntimesPending] = useState(true);
   const [acpRuntimeId, setAcpRuntimeId] = useState<string | null>(null);
   const [acpPresentationVisible, setAcpPresentationVisibleState] = useState(false);
   // Opening the presentation reports it visible and emits its first scene in one call; the map
@@ -63,7 +65,9 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     };
     void detectAcpRuntimes().then((fast) => {
       apply(fast);
-      void detectAcpRuntimes({ probeLogin: true }).then(apply);
+      return detectAcpRuntimes({ probeLogin: true }).then(apply);
+    }).finally(() => {
+      if (!cancelled) setAcpRuntimesPending(false);
     });
     // A setup that ended ready asks again, so the dock waiting with no agent opens the chat.
     const stopListening = onAcpRuntimesChanged(() => {
@@ -86,6 +90,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
 
   return {
     acpRuntimes,
+    acpRuntimesPending,
     acpRuntimeId,
     setAcpRuntimeId,
     chooseAcpRuntime,

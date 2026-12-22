@@ -40,7 +40,8 @@
       "checking": "확인하는 중",
       "notOffered": "Atlas가 쓸 설정 파일 없음",
       "written": "적어 둠 · 에이전트를 다시 시작해요",
-      "byHand": "직접 붙여 넣기"
+      "byHand": "직접 붙여 넣기",
+      "byCommand": "명령으로 연결"
     },
     "mcpAction": {
       "connect": "연결",
@@ -54,7 +55,8 @@
       "connectingName": "{agent} 연결하는 중…",
       "retryName": "다시 시도: {agent} 연결, {path}에 적어요",
       "copyConfig": "설정 복사",
-      "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요"
+      "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요",
+      "copyCommand": "명령 복사"
     },
     "line": {
       "found": "이 컴퓨터에서 찾았어요"
@@ -309,11 +311,14 @@
     "fileWritable": "Atlas가 이 파일에 이 폴더의 MCP 서버를 적고, 다시 읽어 확인해요.",
     "fileByHand": "Atlas는 이 파일을 쓰지 않아요. 설정을 복사해 붙여 넣어요.",
     "docs": "MCP 설정 안내",
-    "restartNote": "{agent}를 다시 시작하면 이 폴더의 도구가 보여요.",
+    "restartNote": "「{folder}」 폴더에서 {agent}를 다시 시작하면 이 폴더의 도구가 보여요.",
     "absentNote": "이 컴퓨터에서 {agent}를 찾지 못했어요. 설치하면 바로 이 폴더에 닿아요.",
     "notConnected": "아직 연결 안 됨",
     "entryToWrite": "Atlas가 이 파일에 적는 항목",
     "entryToPaste": "복사해서 붙여 넣을 항목 · 이 폴더의 전체 경로가 들어 있어요",
-    "othersNote": "목록에 없는 에이전트도 MCP를 쓴다면, Cursor의 설정 복사로 받은 항목을 그 에이전트의 MCP 설정에 넣으면 이 폴더에 닿아요."
+    "othersNote": "목록에 없는 에이전트도 MCP를 쓴다면, Cursor의 설정 복사로 받은 항목을 그 에이전트의 MCP 설정에 넣으면 이 폴더에 닿아요.",
+    "commandLede": "터미널에서 이 명령을 실행한 뒤 「{project}」 폴더에서 {agent}를 다시 시작하세요. Atlas가 대신 실행하지는 않아요.",
+    "commandScopeClaude": "Claude Code가 자기 설정에 이 저장소용으로 저장하고, 전에 연결한 지도가 있으면 이 지도로 바꿔요.",
+    "commandScopeCodex": "Codex는 이 연결을 모든 프로젝트에서 써요. 다른 폴더의 명령을 실행하면 그 폴더로 바뀌어요."
   }
 }

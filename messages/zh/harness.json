@@ -4,7 +4,7 @@
   "viewsAria": "Harness 视图",
   "tabs": {
     "improveAria": "{label}，{count, plural, =0 {没有待查看的提案} other {待查看的提案 # 个}}",
-    "problemsAria": "{label}，{problems} 项待修复",
+    "problemsAria": "{label} {problems} 项待修复",
     "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
   },
   "views": {
@@ -778,5 +778,7 @@
     "mcp-servers": "Atlas 只读取这个文件中的服务器名称。其余内容不会读取，所以这里不显示。",
     "toml-mcp-headers": "Atlas 只读取这个文件中写有 MCP 服务器名称的行。其余内容不会读取，所以这里不显示。",
     "package-scripts": "Atlas 只读取这个文件中的 scripts 条目。其余内容不会读取，所以这里不显示。"
-  }
+  },
+  "noProjectBody": "代码文件夹需要连接到项目，而此文件夹中还没有项目。请先创建一个，再回到这里选择代码文件夹。",
+  "noProjectAction": "创建第一个项目"
 }

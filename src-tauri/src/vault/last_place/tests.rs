@@ -21,8 +21,9 @@ fn sample() -> LastPlace {
 }
 
 fn store_in(folder: &Path) -> (PlacesStore, PathBuf) {
-    let path = folder.join("data").join("last-places.json");
-    (PlacesStore::at(path.clone()), path)
+    let store = PlacesStore::at(folder.join("data").join("last-places.json"));
+    let path = store.path().to_path_buf();
+    (store, path)
 }
 
 #[test]
@@ -240,11 +241,87 @@ fn a_folder_taken_off_the_list_loses_its_record_even_once_it_is_gone_from_disk()
     std::fs::remove_dir(&gone).unwrap();
     // The launch's store, which `vault_index_forget` deletes through. A path no record was ever
     // written for (only a granted folder gets one) deletes nothing.
-    super::initialize(path.clone());
+    super::initialize(folder.path().join("data").join("last-places.json"));
     let before = std::fs::read(&path).unwrap();
     super::forget(Path::new("/never/listed"));
     assert_eq!(std::fs::read(&path).unwrap(), before);
     super::forget(&root);
     assert!(store.read(&root).is_none());
     assert!(store.read(Path::new("/elsewhere")).is_some());
+}
+
+const NEWER_PLACES: &[u8] =
+    include_bytes!("../../../tests/fixtures/format-plus-one/last-places/last-places.json");
+
+#[test]
+fn a_newer_last_places_file_is_kept_as_it_is() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    let shared = data.join("last-places.json");
+    let newer = data.join("last-places").join("2").join("last-places.json");
+    std::fs::create_dir_all(newer.parent().unwrap()).unwrap();
+    std::fs::write(&shared, NEWER_PLACES).unwrap();
+    std::fs::write(&newer, NEWER_PLACES).unwrap();
+    let store = PlacesStore::at(shared.clone());
+    let root = Path::new("/vault");
+    assert!(store.read(root).is_none());
+    store.write(root, sample(), 5).unwrap();
+    assert_eq!(store.read(root).map(|kept| kept.saved_at), Some(5));
+    store.forget(root).unwrap();
+    assert_eq!(std::fs::read(&shared).unwrap(), NEWER_PLACES);
+    assert_eq!(std::fs::read(&newer).unwrap(), NEWER_PLACES);
+}
+
+#[test]
+fn the_places_an_earlier_build_kept_at_the_shared_path_read_until_this_build_writes() {
+    let folder = tempfile::tempdir().unwrap();
+    let shared = folder.path().join("data").join("last-places.json");
+    let earlier = PlacesStore::earlier_build(shared.clone());
+    let root = Path::new("/vault");
+    earlier.write(root, sample(), 3).unwrap();
+    let before = std::fs::read(&shared).unwrap();
+    let store = PlacesStore::at(shared.clone());
+    assert_eq!(store.read(root).map(|kept| kept.saved_at), Some(3));
+    store.write(Path::new("/other"), sample(), 4).unwrap();
+    assert_eq!(store.read(root).map(|kept| kept.saved_at), Some(3));
+    assert_eq!(
+        std::fs::read(&shared).unwrap(),
+        before,
+        "never written by this build"
+    );
+}
+
+#[test]
+fn another_builds_places_go_once_no_build_opened_them_for_thirty_days() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+    let shared = data.join("last-places.json");
+    let store = PlacesStore::at(shared.clone());
+    store.write(Path::new("/vault"), sample(), 1).unwrap();
+    let opened = |path: &Path, days_ago: u64| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, NEWER_PLACES).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(
+                std::time::SystemTime::now()
+                    - std::time::Duration::from_secs(days_ago * 24 * 60 * 60),
+            )
+            .unwrap();
+    };
+    let recent = data.join("last-places").join("2").join("last-places.json");
+    let stale = data.join("last-places").join("3").join("last-places.json");
+    let foreign = data.join("last-places").join("4").join("notes.txt");
+    opened(&recent, 29);
+    opened(&stale, 31);
+    opened(&foreign, 31);
+    opened(&shared, 31);
+    store.prune_other_formats(std::time::SystemTime::now());
+    assert!(recent.exists());
+    assert!(!stale.parent().unwrap().exists());
+    assert!(foreign.exists(), "a file no build writes is left");
+    assert!(!shared.exists());
+    assert!(store.read(Path::new("/vault")).is_some());
 }

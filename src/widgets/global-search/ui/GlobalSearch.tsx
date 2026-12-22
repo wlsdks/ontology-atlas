@@ -102,6 +102,9 @@ export interface GlobalSearchProps {
   gitRead?: boolean;
   /** Opens Review, where what the filters list is confirmed. */
   onOpenReview?: () => void;
+  /** The documents of a folder of plain notes, which hold nothing to search here; 0 for any other. */
+  plainDocuments?: number;
+  onOpenDocuments?: () => void;
 }
 
 /** A concept row's box, which a filter value and the offered row share so the list keeps one row shape. */
@@ -154,6 +157,8 @@ export function GlobalSearch({
   gitLook = 0,
   gitRead = false,
   onOpenReview,
+  plainDocuments = 0,
+  onOpenDocuments,
 }: GlobalSearchProps) {
   const tf = useTranslations("searchWidgets.globalSearch.filters");
   const t = useTranslations("searchWidgets.globalSearch");
@@ -1001,7 +1006,14 @@ export function GlobalSearch({
             failureNote("global-search-failed", failure.code, t("searchFailed"))
           ) : projectsFailure !== null || (filtersActive && ontologyPage.total === 0 && answer !== null) ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
-              {totalCorpus === 0 ? (
+              {totalCorpus === 0 && plainDocuments > 0 ? (
+                <span className="flex flex-col items-center gap-3">
+                  {t("emptyDocumentsOnly", { count: plainDocuments })}
+                  <Button variant="outline" size="sm" data-testid="global-search-open-documents" onClick={() => { closeAndClear(); onOpenDocuments?.(); }}>
+                    {t("openDocuments")}
+                  </Button>
+                </span>
+              ) : totalCorpus === 0 ? (
                 t(placed("emptyNoCorpus"))
               ) : waitShown ? (
                 <span data-testid="global-search-pending">{t("searching")}</span>

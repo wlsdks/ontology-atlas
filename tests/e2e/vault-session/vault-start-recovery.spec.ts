@@ -61,7 +61,7 @@ test('a refused starter write stays recoverable after leaving the map and retryi
 
 test('waits for concepts before offering map exploration controls', async ({ page }) => {
   await openEmptyFolder(page, 'ko');
-  await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'analyze');
+  await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'agent');
   await expect(page.getByTestId('topology-index-tab')).toHaveCount(0);
   await expect(page.getByTestId('topology-index-panel')).toHaveCount(0);
   await page.getByTestId('start-step-skip').click();

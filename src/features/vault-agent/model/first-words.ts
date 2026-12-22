@@ -22,6 +22,7 @@ export type FirstWordsIntent =
   | { kind: 'missing-relations'; ref: string; title: string }
   | { kind: 'code-changed' | 'code-gone'; ref: string; title: string; path: string }
   | { kind: 'map-review' }
+  | { kind: 'documents-only'; count: number }
   | { kind: 'empty-vault' };
 
 /** Intent names that can travel through a URL (the map's `?ask=`) — only those naming a single node. */
@@ -41,6 +42,7 @@ export interface FirstWordsLabels {
   codeChanged: (title: string, path: string) => string;
   codeGone: (title: string, path: string) => string;
   mapReview: string;
+  documentsOnly: (count: number) => string;
   emptyVault: string;
 }
 
@@ -59,6 +61,8 @@ export function sentenceForIntent(
       return labels.codeChanged(intent.title, intent.path);
     case 'code-gone':
       return labels.codeGone(intent.title, intent.path);
+    case 'documents-only':
+      return labels.documentsOnly(intent.count);
     case 'empty-vault':
       return labels.emptyVault;
     case 'map-review':
@@ -115,6 +119,8 @@ export interface BuildFirstWordsInput {
   conceptGaps: ConceptGaps;
   /** The handoff name from `resolveNodeAgentTarget`, the same one screen-context injection uses. */
   focusedRef: string | null;
+  /** The documents of a folder of plain notes (`plainDocumentCount`); 0 for any other folder. */
+  documentCount: number;
 }
 
 const FIRST_WORDS_MAX_CHIPS = 3;
@@ -125,6 +131,11 @@ export function buildFirstWords(
   labels: FirstWordsLabels,
 ): FirstWordsChip[] {
   const concepts = collectConcepts(input.nodes, input.conceptGaps);
+
+  // Notes without a concept are something to read, so the line never calls that folder empty.
+  if (concepts.length === 0 && input.documentCount > 0) {
+    return [chipFor('standing', { kind: 'documents-only', count: input.documentCount }, labels)];
+  }
 
   // An empty folder gets one chip that names no concept.
   if (concepts.length === 0) {

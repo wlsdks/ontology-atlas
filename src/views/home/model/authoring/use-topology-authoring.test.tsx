@@ -52,7 +52,7 @@ function node(overrides: Partial<KnowledgeGraphNode>): KnowledgeGraphNode {
 type Write = (...args: unknown[]) => Promise<unknown>;
 
 function renderAuthoring(
-  writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write } = {},
+  writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write; deleteDoc?: Write } = {},
   ask: { meaningEditorIntent: boolean; meaningEditParam: string | null; seen?: unknown[] } = { meaningEditorIntent: false, meaningEditParam: null },
 ) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
@@ -100,6 +100,7 @@ function renderAuthoring(
         saveDoc: writes.saveDoc ?? vi.fn(async () => {}),
         saveDocBody: writes.saveDocBody ?? vi.fn(async () => {}),
         updateFrontmatter: writes.updateFrontmatter ?? vi.fn(async () => true),
+        deleteDoc: writes.deleteDoc ?? vi.fn(async () => {}),
         createNodeDoc: writes.createNodeDoc ?? vi.fn(async () => ({ slug: "capabilities/billing", text: "" })),
         status: "loaded",
         agentActivityStatus: null,
@@ -189,6 +190,32 @@ describe("useTopologyAuthoring — the domain a new concept is filed under (D10)
     expect(createNodeDoc.mock.calls).toEqual([
       [{ kind: "capability", title: "Billing", displayNames: [], createdBy: "human", description: "Charges customers." }],
     ]);
+  });
+});
+
+describe("useTopologyAuthoring — a domain made inside a project", () => {
+  const project = node({ id: "project:shop", kind: "project", title: "Shop", evidenceIds: ["capabilities/doctor"] });
+
+  it("is written into the project's own list, checked against the text that was read", async () => {
+    const updateFrontmatter = vi.fn(async () => true);
+    const createNodeDoc = vi.fn(async () => ({ slug: "domains/billing", text: "made" }));
+    const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
+    await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
+    expect(updateFrontmatter.mock.calls).toEqual([
+      ["capabilities/doctor", {}, { expectedMtime: 1000, relation: { to: { relation: "contains", target: "domains/billing", targetKind: "domain" } } }],
+    ]);
+  });
+
+  it("is kept, and said to be unconnected, when the project will not take the line", async () => {
+    const deleteDoc = vi.fn(async () => {});
+    const { result, toast } = renderAuthoring({
+      createNodeDoc: async () => ({ slug: "domains/billing", text: "made" }),
+      updateFrontmatter: async () => { throw new VaultConflictError("capabilities/doctor", 1000, 2000); },
+      deleteDoc,
+    });
+    await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
+    expect(deleteDoc).not.toHaveBeenCalled();
+    expect(toast.show).toHaveBeenLastCalledWith("createNode.toastUnlinked", "success", expect.anything());
   });
 });
 

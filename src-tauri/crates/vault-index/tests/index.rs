@@ -548,3 +548,53 @@ mod windows {
         assert_consistent(&vault, &files);
     }
 }
+
+const NEWER_INDEX: &[u8] =
+    include_bytes!("../../../tests/fixtures/format-plus-one/vault-index/search.sqlite");
+
+/// The folder every build before format folders kept a vault's index in.
+fn shared_folder(vault: &TempVault) -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var_os(vault_index::INDEX_DIR_OVERRIDE_ENV).unwrap())
+        .join(vault_index::vault_key(&vault.root))
+}
+
+#[test]
+fn a_second_build_keeps_the_first_builds_index() {
+    let vault = TempVault::new("second-build");
+    let files = write_corpus(&vault.root, 40, 9);
+    let first = shared_folder(&vault);
+    std::fs::create_dir_all(&first).unwrap();
+    std::fs::write(
+        first.join("vault-index.marker"),
+        "vault-index: rebuildable search index; safe to delete\n",
+    )
+    .unwrap();
+    std::fs::write(first.join("search.sqlite"), NEWER_INDEX).unwrap();
+    let report = sync_all(&vault, Check::IfInterrupted);
+    assert!(!report.repair.discarded_version);
+    assert_eq!(report.indexed, files.len());
+    assert_consistent(&vault, &files);
+    assert_eq!(
+        std::fs::read(first.join("search.sqlite")).unwrap(),
+        NEWER_INDEX
+    );
+    std::fs::remove_dir_all(&first).unwrap();
+}
+
+#[test]
+fn an_index_an_earlier_build_kept_moves_into_this_builds_folder() {
+    let vault = TempVault::new("earlier-build");
+    let files = write_corpus(&vault.root, 40, 11);
+    sync_all(&vault, Check::IfInterrupted);
+    let own = index_dir(&vault.root).unwrap();
+    let shared = shared_folder(&vault);
+    std::fs::rename(&own, &shared).unwrap();
+    let report = sync_all(&vault, Check::IfInterrupted);
+    assert!(
+        !report.repair.created,
+        "the earlier build's index is used, not rebuilt"
+    );
+    assert_eq!(report.indexed, 0);
+    assert!(!shared.exists());
+    assert_consistent(&vault, &files);
+}

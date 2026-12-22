@@ -10,6 +10,7 @@ import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
 import { useAdaptiveRecentChanges, useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
 import { GlobalSearch } from "./GlobalSearch";
@@ -54,7 +55,7 @@ export function MountedGlobalSearch({
   const revisionState = useOpenVaultRevisionState(insight);
   const folderScope = useVaultSessionIdentityScope();
   const { projects } = useProjects();
-  const { handle } = useLocalVaultState("handle");
+  const { handle, manifest } = useLocalVaultState("handle", "manifest");
   const textSearchRoot = handle ? getTauriVaultRootPath(handle) ?? null : null;
 
   useGlobalSearchHotkey(open, setOpen, { disabled: isControlled && !bindHotkey });
@@ -70,6 +71,8 @@ export function MountedGlobalSearch({
       selectedConceptId={onMap && typeof selected === "string" && selected !== "" ? selected : null}
       gitLook={gitLook}
       gitRead={onMap && !recent.reading}
+      plainDocuments={plainDocumentCount(manifest)}
+      onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       onOpenReview={() => void navigate({ to: "/$locale/changes/" })}
       open={open}
       onOpenChange={setOpen}

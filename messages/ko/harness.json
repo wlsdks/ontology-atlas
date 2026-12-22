@@ -4,7 +4,7 @@
   "viewsAria": "하네스 보기",
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {리뷰할 제안 없음} other {리뷰할 제안 #개}}",
-    "problemsAria": "{label}, 고칠 것 {problems}개",
+    "problemsAria": "{label} {problems}, 고칠 것",
     "conflictsAria": "{label}, {count, plural, =0 {충돌하는 브랜치 없음} other {충돌하는 브랜치 #쌍}}"
   },
   "views": {
@@ -778,5 +778,7 @@
     "mcp-servers": "Atlas는 이 파일에서 서버 이름만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "toml-mcp-headers": "Atlas는 이 파일에서 MCP 서버 이름이 적힌 줄만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
     "package-scripts": "Atlas는 이 파일에서 scripts 항목만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요."
-  }
+  },
+  "noProjectBody": "코드 폴더는 프로젝트에 연결하는데, 이 폴더에는 아직 프로젝트가 없어요. 하나 만든 뒤 여기로 돌아와 코드 폴더를 고르세요.",
+  "noProjectAction": "첫 프로젝트 만들기"
 }

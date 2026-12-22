@@ -101,6 +101,8 @@ pub enum ProjectSourceReadStatus {
     Missing,
     Malformed,
     Unavailable,
+    /// Written by a newer Atlas: kept as it is, and no press here replaces it.
+    Newer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -327,6 +329,10 @@ fn trusted_bindings(text: &str) -> Option<Vec<ProjectSourceBinding>> {
         .collect()
 }
 
+fn written_by_newer_atlas(text: &str) -> bool {
+    confined_files::written_by_newer_atlas(text, "contractVersion", SOURCE_RECEIPT_VERSION.into())
+}
+
 /// Every project's binding. One that cannot be trusted makes the file `malformed` with none listed,
 /// so no screen works from half of it. O(the file).
 pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
@@ -334,6 +340,9 @@ pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
         SourceStateText::Missing => (ProjectSourceReadStatus::Missing, Vec::new()),
         SourceStateText::Unreadable => (ProjectSourceReadStatus::Unavailable, Vec::new()),
         SourceStateText::Text(text) if text.is_empty() => (ProjectSourceReadStatus::Ok, Vec::new()),
+        SourceStateText::Text(text) if written_by_newer_atlas(&text) => {
+            (ProjectSourceReadStatus::Newer, Vec::new())
+        }
         SourceStateText::Text(text) => match trusted_bindings(&text) {
             Some(bindings) => (ProjectSourceReadStatus::Ok, bindings),
             None => (ProjectSourceReadStatus::Malformed, Vec::new()),
@@ -600,7 +609,9 @@ fn reading(
 ) -> ProjectSourceReading {
     if matches!(
         read.status,
-        ProjectSourceReadStatus::Malformed | ProjectSourceReadStatus::Unavailable
+        ProjectSourceReadStatus::Malformed
+            | ProjectSourceReadStatus::Unavailable
+            | ProjectSourceReadStatus::Newer
     ) {
         return unread(read.status, project_slug);
     }
@@ -734,6 +745,7 @@ pub fn propose_project_source(
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceFailure {
     SidecarMalformed,
+    SidecarNewer,
     SidecarUnavailable,
     MeasurementFailed,
     PersistenceFailed,
@@ -785,6 +797,9 @@ pub fn measure_project_source(
         ProjectSourceReadStatus::Unavailable => {
             return failed(ProjectSourceFailure::SidecarUnavailable);
         }
+        ProjectSourceReadStatus::Newer => {
+            return failed(ProjectSourceFailure::SidecarNewer);
+        }
         ProjectSourceReadStatus::Ok | ProjectSourceReadStatus::Missing => {}
     }
     let binding = NewBinding {
@@ -809,6 +824,7 @@ pub fn measure_project_source(
     if let Err(failure) = write_source_binding(root.path(), &binding, holds_nothing) {
         return failed(match failure {
             BindingWriteFailure::Malformed => ProjectSourceFailure::SidecarMalformed,
+            BindingWriteFailure::Newer => ProjectSourceFailure::SidecarNewer,
             BindingWriteFailure::UnsafePath => ProjectSourceFailure::SidecarUnavailable,
             BindingWriteFailure::Persistence => ProjectSourceFailure::PersistenceFailed,
         });

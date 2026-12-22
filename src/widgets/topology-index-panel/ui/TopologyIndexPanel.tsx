@@ -561,7 +561,8 @@ export function TopologyIndexPanel({
           if (next && !event.currentTarget.contains(next)) treeHeldFocusRef.current = false;
         }}
         // min-h 24 keeps the tree from collapsing to 0 in a short window beside the first-run card.
-        className="min-h-24 shrink overflow-y-auto"
+        // The bottom padding is the fade's own height, so the last row is never drawn faded.
+        className="min-h-24 shrink overflow-y-auto pb-3"
         style={{
           maskImage: "linear-gradient(to bottom, black calc(100% - 12px), transparent)",
           WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 12px), transparent)",

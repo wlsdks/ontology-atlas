@@ -391,7 +391,8 @@
     "views": "Documents view",
     "conceptDocuments": "Concept documents",
     "conceptSets": "Concept sets",
-    "backToMap": "Back to the map"
+    "backToMap": "Back to the map",
+    "allDocuments": "All documents"
   },
   "tree": {
     "kindFolder": "{kind, select, other {{folder}}}"

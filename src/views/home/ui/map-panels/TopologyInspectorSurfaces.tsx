@@ -28,6 +28,7 @@ import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
@@ -155,6 +156,8 @@ export function TopologyInspectorSurfaces({
     renameConcept, saveConceptDescription, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
+  // A description being written there asks before the sheet closes over it.
+  const closeFullDetail = () => closeKeepingUnsavedText(() => setFullDetailSlug(null));
   const { handleSelectImpactMode } = topologyKeyboard;
   const { handleClose, handleSelect, handleDatasheetClose } = topologyNavigationActions;
   const {
@@ -669,7 +672,7 @@ export function TopologyInspectorSurfaces({
     {heldFullDetailModel && FullDetailCard ? (
       <Dialog
         open={fullDetailOpen && fullDetailModel !== null}
-        onClose={() => setFullDetailSlug(null)}
+        onClose={closeFullDetail}
         size="lg"
         labelledBy={FULL_DETAIL_TITLE_ID}
         initialFocus="none"
@@ -695,8 +698,8 @@ export function TopologyInspectorSurfaces({
           onProjectSourceAction={projectSourceNextActionAvailable
             ? () => handleProjectSourceAction(handleSelect)
             : undefined}
-          onSelectNode={(id) => handleSelect(id)}
-          onClose={() => setFullDetailSlug(null)}
+          onSelectNode={(id) => closeKeepingUnsavedText(() => handleSelect(id))}
+          onClose={closeFullDetail}
         />
       </Dialog>
     ) : null}

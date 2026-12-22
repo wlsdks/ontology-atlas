@@ -150,7 +150,7 @@ export function useTopologyInspectorState({
     changedSlugs,
     nodeBody,
     nodeEditTarget,
-    vaultLoaded: vault.manifest !== null,
+    bodyWritable: vault.manifest !== null && !vault.example,
     onSaveExplanation: saveNodeExplanation,
     datasheet: datasheetModel,
   });

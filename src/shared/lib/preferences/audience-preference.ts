@@ -88,6 +88,11 @@ export function readAudiencePlain(): boolean {
   return readUnboundPlain();
 }
 
+/** The value kept on this computer: the example's own, which starts plain and is never stored, is the default. */
+export function readKeptAudiencePlain(): boolean {
+  return memoryPlain === null ? readAudiencePlain() : DEFAULT_AUDIENCE_PLAIN;
+}
+
 export function writeAudiencePlain(next: boolean): void {
   if (typeof window === "undefined") return;
   if (memoryPlain !== null) {

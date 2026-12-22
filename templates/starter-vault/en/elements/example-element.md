@@ -2,7 +2,7 @@
 slug: elements/example-element
 kind: element
 title: Example element
-display_ko: 예시 요소
+display_ko: 예시 컴포넌트
 display_en: Example element
 domain: domains/example-domain
 ---

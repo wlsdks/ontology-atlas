@@ -137,8 +137,11 @@ was saved. The Concepts panel steps aside while creation or recovery owns the
 start card, and returns to its previous state afterwards. Successful creation produces its own notification without duplicate
 external-change notices.
 
-The agent connection step opens the top-level Agents destination. It directs people
-to the current tool checks instead of maintaining a separate runtime support list.
+The start card's steps follow what the person has. With an agent in the app the first step asks it
+for the map, one press away. Without one, a folder of notes is named first with a way to read them,
+then connecting an agent comes before the analysis it would run. Creating a starter or the first
+project by hand is last. The agent connection step opens the MCP tab of the Agents destination,
+where each agent's own connection is given, instead of maintaining a separate runtime support list.
 
 An empty Map keeps the Concepts panel out of the way until concepts exist. The
 touch gesture hint appears only once the map canvas can actually be manipulated.
