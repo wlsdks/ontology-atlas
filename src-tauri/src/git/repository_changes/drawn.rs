@@ -189,10 +189,39 @@ impl Drawing {
                 text: segment.text.clone(),
                 marked: !is_kept(segment),
             });
-            pieces.collect()
+            joined(pieces)
         };
         (side(SegmentKind::Added), side(SegmentKind::Removed))
     }
+}
+
+/// The most characters that part two marks and are still drawn as one with them.
+const JOINS_MARKS: usize = 2;
+
+/// `pieces` with alike neighbours as one, and two marks as one where only a space or a sign or two
+/// parts them: a mark broken at every bracket reads as many changes.
+fn joined(pieces: impl Iterator<Item = Piece>) -> Vec<Piece> {
+    let is_slight =
+        |gap: &str| gap.chars().count() <= JOINS_MARKS && !gap.chars().any(char::is_alphanumeric);
+    let mut held: Vec<Piece> = Vec::new();
+    for piece in pieces {
+        if piece.marked
+            && held.len() > 1
+            && held
+                .last()
+                .is_some_and(|gap| !gap.marked && is_slight(&gap.text))
+        {
+            let gap = held.pop().map(|gap| gap.text).unwrap_or_default();
+            if let Some(mark) = held.last_mut() {
+                mark.text.push_str(&gap);
+            }
+        }
+        match held.last_mut() {
+            Some(last) if last.marked == piece.marked => last.text.push_str(&piece.text),
+            _ => held.push(piece),
+        }
+    }
+    held
 }
 
 fn whole(text: &str) -> Vec<Piece> {
