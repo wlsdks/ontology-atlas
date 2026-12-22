@@ -1,5 +1,5 @@
 //! The list items under one heading of a body, each whole: `uncertainty_items` reads what a node
-//! does not know through it.
+//! does not know through it, `row_document` what it covers and leaves out.
 //!
 //! A top-level item is a `-`, `*` or `+` bullet or a `1.` or `1)` ordered item at the section's
 //! base indent; nested items and continuation lines fold into it, a thematic break ends it and is
@@ -22,6 +22,11 @@ pub(crate) struct SectionItem<'a> {
 }
 
 impl SectionItem<'_> {
+    /// The whole item on one line.
+    pub(crate) fn text(&self) -> String {
+        self.text_from(self.opening)
+    }
+
     /// The whole item on one line, `opening` standing for its first: what is left of it once a
     /// task box is taken off.
     pub(crate) fn text_from(&self, opening: &str) -> String {
@@ -204,7 +209,7 @@ mod tests {
     fn texts(body: &str) -> Vec<(usize, String)> {
         section_items(body, 1, |heading| heading == "Includes")
             .iter()
-            .map(|item| (item.line, item.text_from(item.opening)))
+            .map(|item| (item.line, item.text()))
             .collect()
     }
 

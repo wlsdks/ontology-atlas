@@ -40,6 +40,7 @@ mod recorded_unknowns;
 mod reference_index;
 mod relations;
 mod review;
+mod row_document;
 pub mod schema;
 mod search_needle;
 mod search_text;
@@ -88,6 +89,7 @@ pub use relations::{
     NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };
 pub use review::{Review, describe_review};
+pub use row_document::{RowDocument, UnverifiedLine};
 pub use search_text::title_terms;
 pub use slug_list::SlugList;
 pub use slug_resolution::{
