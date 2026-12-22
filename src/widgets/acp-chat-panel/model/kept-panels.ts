@@ -14,6 +14,11 @@ export interface KeptPanel {
   /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
   waited: boolean;
   held: boolean;
+  /**
+   * Takes back a request held for an agent that is still connecting; null once its turn runs. Until
+   * then the panel is not busy, yet it holds the folder and stays with no screen.
+   */
+  withdraw: (() => void) | null;
 }
 
 export type BusyReporter = (
@@ -57,7 +62,7 @@ function mayRunAway(panel: KeptPanel): boolean {
 }
 
 function holdsFolder(panel: KeptPanel): boolean {
-  return panel.busy && (panel.outlives || panel.waited) && !panel.readOnly;
+  return panel.withdraw !== null || (panel.busy && (panel.outlives || panel.waited) && !panel.readOnly);
 }
 
 /**
@@ -65,7 +70,7 @@ function holdsFolder(panel: KeptPanel): boolean {
  * person answers it, so it waits whatever `parksTurns` says.
  */
 function keptAway(panel: KeptPanel): boolean {
-  return panel.held || mayRunAway(panel) || (panel.busy && panel.waiting);
+  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy && panel.waiting);
 }
 
 function prune() {
@@ -87,6 +92,20 @@ function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPane
     if (rival) panel.node.remove();
     return !rival;
   });
+}
+
+/** A request held for a connecting agent goes on under a dock whose own session is not on yet. */
+function propsFor(panel: KeptPanel, props: AcpChatPanelProps): AcpChatPanelProps {
+  return panel.withdraw === null ? props : { ...props, sessionEnabled: true };
+}
+
+function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptPanel {
+  const node = document.createElement('div');
+  node.className = 'contents';
+  node.dataset.keptAgentPanel = key;
+  return {
+    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null,
+  };
 }
 
 export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
@@ -128,18 +147,45 @@ export const keptPanels = {
     const rest = withoutRivals(key, props);
     const found = rest.find((panel) => panel.key === key);
     if (found) {
-      publish(rest.map((panel) => (panel === found ? { ...found, props, seated: true, held: false } : panel)));
+      publish(rest.map((panel) => (panel === found ? { ...found, props: propsFor(found, props), seated: true, held: false } : panel)));
       return found.node;
     }
-    const node = document.createElement('div');
-    node.className = 'contents';
-    node.dataset.keptAgentPanel = key;
-    publish([...rest, { key, props, node, seated: true, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false }]);
-    return node;
+    const panel = newPanel(key, props, true);
+    publish([...rest, panel]);
+    return panel.node;
+  },
+  /**
+   * Starts a conversation no screen shows, for the request in `props`. From here until its turn runs
+   * it holds the folder, and its Stop is `withdraw`; a dock that seats the same key takes it over as
+   * it stands. A conversation a screen shows keeps that screen's props, which carry the request.
+   */
+  hold(key: string, props: AcpChatPanelProps, withdraw: () => void) {
+    const rest = withoutRivals(key, props);
+    const found = rest.find((panel) => panel.key === key);
+    if (found) {
+      // A parked session may have stopped for rest, and starts only as its session turns on: off here, on in `dropLeft`.
+      const next = found.seated ? propsFor({ ...found, withdraw }, found.props) : { ...props, sessionEnabled: false };
+      publish(rest.map((panel) => (panel === found ? { ...found, props: next, withdraw, stop: withdraw, held: !found.seated } : panel)));
+      return;
+    }
+    const panel = { ...newPanel(key, props, false), withdraw, stop: withdraw, held: true };
+    parking?.appendChild(panel.node);
+    publish([...rest, panel]);
+  },
+  /** Lets go of a request taken back before its turn ran; a conversation no screen shows ends with it. */
+  release(key: string) {
+    const panel = panels.find((candidate) => candidate.key === key);
+    if (!panel?.withdraw) return;
+    if (panel.seated) {
+      patch(key, { withdraw: null, stop: null });
+      return;
+    }
+    panel.node.remove();
+    publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, props: AcpChatPanelProps) {
     const rest = withoutRivals(key, props);
-    publish(rest.map((panel) => (panel.key === key ? { ...panel, props } : panel)));
+    publish(rest.map((panel) => (panel.key === key ? { ...panel, props: propsFor(panel, props) } : panel)));
   },
   leave(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
@@ -154,6 +200,9 @@ export const keptPanels = {
    */
   dropLeft() {
     prune();
+    for (const panel of panels) {
+      if (panel.withdraw && !panel.seated && panel.props.sessionEnabled === false) patch(panel.key, { props: propsFor(panel, panel.props) });
+    }
   },
   busyReporter(key: string) {
     let reporter = busyReporters.get(key);
@@ -164,10 +213,13 @@ export const keptPanels = {
           busy,
           readOnly: busy && readOnly,
           outlives: busy && outlives,
-          stop: busy ? stop : null,
+          stop: busy ? stop : before?.withdraw ?? null,
+          withdraw: busy ? null : before?.withdraw ?? null,
           waiting: busy && waiting,
           waited: busy && (waiting || before?.waited === true),
         });
+        // The held request went out: a panel rebuilt after an error must not send it again.
+        if (busy && before?.withdraw && !before.seated) patch(key, { props: { ...before.props, openingRequest: null } });
         const after = panels.find((panel) => panel.key === key);
         // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
         if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {
@@ -180,8 +232,10 @@ export const keptPanels = {
     return reporter;
   },
   reset() {
+    const connecting = panels.flatMap((panel) => panel.withdraw ?? []);
     for (const panel of panels) panel.node.remove();
     busyReporters.clear();
     publish(NONE);
+    connecting.forEach((withdraw) => withdraw());
   },
 };

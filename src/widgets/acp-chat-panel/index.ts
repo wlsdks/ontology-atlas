@@ -5,6 +5,17 @@ export {
 } from './ui/AcpChatPanel';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
+export { answerTurns, useAnswerTurn } from './model/answer-turn/answer-turn-store';
+export {
+  answerTurnKey,
+  type AnswerSend,
+  type AnswerSendResult,
+  type AnswerTurn,
+  type AnswerTurnPhase,
+} from './model/answer-turn/answer-turns';
+export type { AnswerStep } from './model/answer-turn/turn-steps';
+export { useFolderAgents, type FolderAgents } from './model/answer-turn/folder-agents';
+export { useUnverifiedConversation } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
