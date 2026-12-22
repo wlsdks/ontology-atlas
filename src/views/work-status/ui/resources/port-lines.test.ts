@@ -1,24 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PortRow } from '@/shared/lib/work-status/tauri-work-status';
+import type { PortHolder, PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { sessionOf } from '../../model/monitor.fixture';
-import { portLinesOf, withKeptLines } from './port-lines';
+import { portLinesOf, portsText, withKeptLines } from './port-lines';
 
-const held = (port: number, pid: number, id: number | null = 1): PortRow => ({ port, holder: { kind: 'session', pid }, tool: 'node', name: null, memoryBytes: null, stop: id === null ? null : { id } });
-const outside = (port: number, name: string | null): PortRow => ({ port, holder: { kind: 'outside' }, tool: 'other', name, memoryBytes: null, stop: { id: 9 } });
+const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
+const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stop: { id: 1 }, ...patch });
+const outside = (port: number, name: string | null) => row(port, { kind: 'outside' }, { tool: 'other', name, stop: { id: 9 } });
 const sessions = [sessionOf(1), sessionOf(2)];
 
 describe('port lines', () => {
-  it('stand with the sessions first, each by port', () => {
-    const lines = portLinesOf([outside(80, 'Sample'), held(5173, 302), held(3000, 301)], sessions);
-    expect(lines.map(line => line.port)).toEqual([3000, 5173, 80]);
+  it('stand by whose they are, then by lowest port', () => {
+    const lines = portLinesOf([
+      row(80, { kind: 'macos' }, { name: 'Sample Service' }),
+      outside(90, 'Sample App'),
+      row(9000, { kind: 'outside' }, { folder: ['base'] }),
+      row(8080, { kind: 'agent' }),
+      row(3500, { kind: 'outsideAgent' }),
+      held(3000, 302),
+      held(5173, 301),
+      held(4000, 301),
+    ], sessions);
+    expect(lines.map(line => line.ports[0])).toEqual([4000, 5173, 3000, 3500, 8080, 9000, 90, 80]);
   });
 
-  it('are two for two programs on one port', () => {
-    const lines = portLinesOf([outside(5000, 'Sample B'), outside(5000, 'Sample A'), held(5000, 301), held(5000, 302)], sessions);
-    expect(new Set(lines.map(line => line.key)).size).toBe(4);
-    expect(lines.map(line => line.session?.number ?? line.name)).toEqual([1, 2, 'Sample A', 'Sample B']);
+  it('are two for two programs on one port, and for two alike', () => {
+    const lines = portLinesOf([outside(5000, 'Sample B'), outside(5000, 'Sample A'), outside(5000, 'Sample A'), held(5000, 301), held(5000, 302)], sessions);
+    expect(new Set(lines.map(line => line.key)).size).toBe(5);
+    expect(lines.map(line => line.session?.number ?? line.name)).toEqual([1, 2, 'Sample A', 'Sample A', 'Sample B']);
+  });
+
+  it('keep their key while a server listens on one more port', () => {
+    const [before] = portLinesOf([held(5173, 301)], sessions);
+    const [after] = portLinesOf([held(5173, 301, { ports: [5173, 24678] })], sessions);
+    expect(after!.key).toBe(before!.key);
+    expect(portsText(after!)).toBe('5173, :24678');
   });
 
   it('offer no stop outside sessions, whatever the read says', () => {
@@ -32,6 +49,6 @@ describe('port lines', () => {
   it('keep a line that has left in its own place, and one still there once', () => {
     const all = portLinesOf([held(3000, 301), held(4000, 301), held(5000, 302)], sessions);
     const [first, middle, last] = all as [(typeof all)[0], (typeof all)[0], (typeof all)[0]];
-    expect(withKeptLines([first, last], [middle, last]).map(line => line.port)).toEqual([3000, 4000, 5000]);
+    expect(withKeptLines([first, last], [middle, last]).map(line => line.ports[0])).toEqual([3000, 4000, 5000]);
   });
 });

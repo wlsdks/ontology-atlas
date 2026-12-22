@@ -31,27 +31,55 @@
   },
   "ports": [
     {
+      "folder": [
+        "feat-export-csv",
+        "web"
+      ],
       "holder": {
         "kind": "session",
         "pid": 301
       },
       "memoryBytes": 536870912,
       "name": null,
-      "port": 3000,
+      "ports": [
+        3000
+      ],
+      "startedAt": 1766397540,
       "stop": {
         "id": 4
       },
       "tool": "node"
     },
     {
+      "folder": [],
       "holder": {
         "kind": "outside"
       },
       "memoryBytes": null,
       "name": "Sample Database",
-      "port": 5432,
+      "ports": [
+        5432,
+        5433
+      ],
+      "startedAt": null,
       "stop": null,
       "tool": "other"
+    },
+    {
+      "folder": [
+        "sample-shop"
+      ],
+      "holder": {
+        "kind": "outsideAgent"
+      },
+      "memoryBytes": 134217728,
+      "name": null,
+      "ports": [
+        8080
+      ],
+      "startedAt": 1766395920,
+      "stop": null,
+      "tool": "node"
     }
   ],
   "sessions": {

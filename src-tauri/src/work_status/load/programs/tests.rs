@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::{MAX_PROGRAMS, OutsidePrograms, program_name, shown_name};
+use super::{MAX_PROGRAMS, OutsidePrograms, is_macos_own, program_name, shown_name};
 use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{EPOCH_SECONDS, FakeMac, MIB};
 use crate::work_status::load::offers::Offers;
@@ -47,6 +47,23 @@ fn a_program_is_named_by_its_outermost_application_or_its_file() {
         assert_eq!(program_name(Path::new(path)).as_deref(), Some(name));
     }
     assert_eq!(program_name(Path::new("/")), None);
+}
+
+#[test]
+fn macos_own_is_what_lies_in_its_own_folders() {
+    for (path, own) in [
+        (
+            "/System/Library/CoreServices/Sample.app/Contents/MacOS/Sample",
+            true,
+        ),
+        ("/usr/libexec/sampled", true),
+        ("/System/Volumes/Data/Users/me/bin/server", false),
+        ("/usr/libexecutable/server", false),
+        ("/usr/local/bin/node", false),
+        ("/Applications/Sample.app/Contents/MacOS/Sample", false),
+    ] {
+        assert_eq!(is_macos_own(Path::new(path)), own, "{path}");
+    }
 }
 
 #[test]

@@ -71,7 +71,7 @@
     "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。"
   },
   "load": {
-    "status": "工作状态页面打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。它读取程序的名称，从不读取其命令行或文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
+    "status": "工作状态页面打开期间，Atlas 每 5 秒读取一次每个智能体、它启动的命令，以及这台 Mac 上你的其他程序使用了多少内存和 CPU、监听了哪些端口，还有这台 Mac 的内存、CPU 和 GPU 有多忙。对于监听端口的程序，它还会读取其运行所在的文件夹，并显示文件夹名称。它读取程序的名称，从不读取其命令行或文件。读取的内容既不保存，也不发送。停止服务器时，Atlas 会在这台 Mac 的日志中添加一行：时间、端口、服务器类型和结果。",
     "off": "Atlas 不读取内存、CPU、GPU 和端口。",
     "tool": {
       "agent": "代理程序",
@@ -177,12 +177,13 @@
       "result": ":{port} 已停止 · 收回 {memory}",
       "stopped": ":{port} 已停止",
       "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
-      "stillRunning": ":{port} 仍在运行。请在会话 {number} 的终端里停止它。",
+      "stillRunning": ":{port} 上的服务器仍在运行。请在会话 {number} 的终端里停止它。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",
       "again": ":{port} 会话 {number} 又启动了它。",
-      "body": "会话 {number} 在 localhost:{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。"
+      "body": "会话 {number} 在 :{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。",
+      "bodyShort": "会话 {number} 会继续工作。"
     },
     "cancel": "取消",
     "changed": "没有停止任何服务器。服务器可能已经变化，请查看列表后重试。"
@@ -379,7 +380,13 @@
     "rest": "其余 {count} 个",
     "small": "{count} 个占用很小的程序",
     "outsidePrograms": "会话之外的程序",
-    "under": "不到 {value}"
+    "under": "不到 {value}",
+    "outsideAgent": "此仓库之外的智能体",
+    "outsideAgentShort": "此仓库之外",
+    "macos": "macOS",
+    "openFor": "已运行 {age}",
+    "openDays": "超过 {days} 天",
+    "morePorts": "另外 {count} 个"
   },
   "trees": {
     "unfinished": "未完成",

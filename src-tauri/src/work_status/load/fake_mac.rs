@@ -11,6 +11,7 @@ pub(crate) const MIB: u64 = 1024 * 1024;
 pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
 pub(crate) const PERSON_UID: u32 = 501;
 pub(crate) const ATLAS_PID: u32 = 5;
+pub(crate) const HOME: &str = "/Users/me";
 
 pub(crate) type BeforeListing = Box<dyn FnMut(&mut FakeMac, usize)>;
 
@@ -66,6 +67,9 @@ impl LoadSource for FakeMac {
     fn executable(&mut self, pid: u32) -> Option<PathBuf> {
         self.executable_reads += 1;
         self.executables.get(&pid).cloned()
+    }
+    fn home_folder(&self) -> Option<PathBuf> {
+        Some(PathBuf::from(HOME))
     }
     fn atlas_pid(&self) -> u32 {
         ATLAS_PID

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 
-import { CALM, LOADED, openResources, outsidePort, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
+import { CALM, everyKind, LOADED, longestNames, openResources, outsidePort, sessionServers, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
 import { TWELVE } from "./monitor-sessions-fixture";
 import { bridgeCalls, failOnConsoleNoise, setHidden, setLoad, setStop } from "./work-status-bridge";
 
@@ -153,6 +153,59 @@ test("a program outside sessions has no Stop, and two programs on one port have 
   await expect(port(page, 5000)).toHaveCount(2);
   await expect(port(page, 5000).filter({ hasText: "Sample Relay" })).toHaveCount(1);
   await expect(page.getByTestId("monitor-stop-server")).toHaveCount(1);
+});
+
+for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const) {
+  test(`every kind of server says what, where, whose and how long at ${width}, and the list ends on the page`, async ({ page }) => {
+    await openResources(page, withLoad(CALM, { ports: everyKind() }), { width, height });
+    for (const [number, ...words] of [
+      [5173, "Node.js", "main-5", "running 41 min"],
+      [3000, "Node.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", "running 1 h 8 min"],
+      [3110, "Node.js", "needs-context", "Outside sessions", "running 2 h 17 min"],
+      [3111, "Node.js", "needs-context", "Outside sessions", "running 2 h 17 min"],
+      [11434, "Ollama", "Outside sessions", "over 1 day"],
+      [5000, ":7000", "AirPlay Receiver", "macOS", "over 2 days"],
+    ] as const) for (const word of words) await expect(port(page, number)).toContainText(word);
+    await expect(page.getByTestId("monitor-stop-server")).toHaveCount(1);
+    await expect(port(page, 5173).getByTestId("monitor-stop-server")).toHaveCount(1);
+    await expect.poll(() => tab(page).evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  });
+
+  for (const locale of ["en", "ko", "ja", "zh"] as const) {
+    test(`the longest names stay in their row and apart at ${width} in ${locale}`, async ({ page }) => {
+      await openResources(page, withLoad(CALM, { ports: longestNames() }), { width, height, locale });
+      const escaped = await page.getByTestId("monitor-port").evaluateAll((rows) => rows.flatMap((row) => {
+        const room = row.getBoundingClientRect();
+        return [...row.querySelectorAll("span:not(.sr-only), p, button")]
+          .filter((part) => {
+            const box = part.getBoundingClientRect();
+            return box.width > 0 && (box.right > room.right + 0.5 || box.bottom > room.bottom + 0.5 || box.top < room.top - 0.5);
+          })
+          .map((part) => part.textContent);
+      }));
+      expect(escaped).toEqual([]);
+      // Two worktrees whose names differ in their last character, which stays when they are cut.
+      for (const [number, end] of [[5173, "e-v2"], [5174, "e-v3"]] as const) {
+        const kept = port(page, number).getByText(end, { exact: true });
+        await expect(kept).toBeVisible();
+        expect(await kept.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+}
+
+test("a server on two ports is one row, and its question names both and stops one process", async ({ page }) => {
+  await openResources(page, withLoad(CALM, { ports: sessionServers() }), { width: 1040, height: 720 });
+  const vite = port(page, 4400);
+  await expect(vite).toContainText(":4400:24678");
+  await stopButton(vite).click();
+  await expect(question(page)).toContainText("Stop the server on :4400, :24678?");
+  await expect(question(page)).toContainText("Session 2 keeps working.");
+  await setStop(page, { status: "changed" });
+  await guardOver(page);
+  await page.getByTestId("monitor-stop-confirm").click();
+  await expect(outcome(vite)).toContainText("Nothing was stopped.");
+  expect(await stops(page)).toEqual([14]);
 });
 
 test("the bars hold every session's part and end at the figure of this computer", async ({ page }) => {

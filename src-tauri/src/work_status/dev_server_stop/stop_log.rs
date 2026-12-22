@@ -1,5 +1,5 @@
 //! `server-stop.log` in the app's data folder: one line a stop, written before the signal and
-//! completed with its result. A line holds the time, the port and the kind of program; never a
+//! completed with its result. A line holds the time, the ports and the kind of program; never a
 //! path, a name or a pid. The last 1,000 lines stay.
 
 use std::fs::OpenOptions;
@@ -14,11 +14,11 @@ use crate::work_status::load::attribute::ToolGroup;
 const FILE_NAME: &str = "server-stop.log";
 pub(super) const KEPT_LINES: usize = 1_000;
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Serialize)]
 pub(super) struct Line {
     /// Seconds since the epoch.
     at: u64,
-    port: u16,
+    ports: Vec<u16>,
     kind: ToolGroup,
     #[serde(skip_serializing_if = "Option::is_none")]
     result: Option<&'static str>,
@@ -35,12 +35,12 @@ impl StopLog {
         }
     }
 
-    pub(super) fn begin(&self, port: u16, kind: ToolGroup) -> std::io::Result<Line> {
+    pub(super) fn begin(&self, ports: &[u16], kind: ToolGroup) -> std::io::Result<Line> {
         let line = Line {
             at: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |since| since.as_secs()),
-            port,
+            ports: ports.to_vec(),
             kind,
             result: None,
         };

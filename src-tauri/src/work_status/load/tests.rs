@@ -8,6 +8,7 @@ use super::source::{CpuTicks, Pressure};
 use super::{
     Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
+use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -508,6 +509,75 @@ fn only_switching_off_drops_the_offers() {
     assert!(sampler.offers.find(asked.root, id, now).is_some());
     sampler.switch(false);
     assert!(sampler.offers.find(asked.root, id, now).is_none());
+}
+
+/// A server outside, one under a session and one under an agent the page did not send, with its
+/// agent: four folders, and none of a program that does not listen.
+#[test]
+fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample() {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 300);
+    mac.add(22, 20, "node", None, "/repo", 200);
+    mac.ports.insert(22, vec![5173]);
+    mac.add(30, 1, "codex", Some(AgentTool::Codex), "/elsewhere", 300);
+    mac.add(31, 30, "ruby", None, "/elsewhere", 90);
+    mac.ports.insert(31, vec![8080]);
+    mac.add(40, 1, "node", None, "/base", 90);
+    mac.ports.insert(40, vec![3000]);
+    mac.add(41, 1, "Safari", None, "/", 90);
+    let mut sampler = Sampler::default();
+    let start = Instant::now();
+    let ask = |sampler: &mut Sampler, mac: &mut FakeMac, sample: u32| {
+        let at = start + Duration::from_secs(5) * sample;
+        sampler.answer(mac, &worktrees(), Asked::new(&[], &[20]), at, EPOCH_SECONDS);
+        mac.folder_reads
+    };
+    // The last two are the check of whether the session's server may be stopped, made each time.
+    let each_time = 2;
+    for sample in 0..20 {
+        let expected = 4 + each_time * (sample as usize + 1);
+        assert_eq!(ask(&mut sampler, &mut mac, sample), expected);
+    }
+    let after_twenty = mac.folder_reads;
+    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    assert_eq!(
+        ask(&mut sampler, &mut mac, 20),
+        after_twenty + each_time + 1
+    );
+    sampler.switch(false);
+    assert!(sampler.previous.is_none() && sampler.last.is_none());
+    let before = mac.folder_reads;
+    assert_eq!(ask(&mut sampler, &mut mac, 21), before);
+}
+
+/// macOS hands over a process's arguments and environment in one block. Nothing here may ask for it.
+#[test]
+fn nothing_names_the_read_of_a_programs_arguments() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut unread = vec![
+        source.join("work_status"),
+        source.join("system_calls/macos"),
+        source.join("child_process"),
+    ];
+    let names_of_the_read = [["proc", "args"].concat(), ["KERN_PROC", "_ARGS"].concat()];
+    let mut files = 0;
+    while let Some(path) = unread.pop() {
+        if path.is_dir() {
+            let entries = std::fs::read_dir(&path).expect("a source folder");
+            unread.extend(entries.map(|entry| entry.expect("an entry").path()));
+            continue;
+        }
+        files += 1;
+        let text = std::fs::read_to_string(&path).expect("a source file");
+        for name in &names_of_the_read {
+            assert!(
+                !text.to_lowercase().contains(&name.to_lowercase()),
+                "{name} in {}",
+                path.display()
+            );
+        }
+    }
+    assert!(files > 50, "only {files} files were read");
 }
 
 /// The real kernel reads on this Mac.

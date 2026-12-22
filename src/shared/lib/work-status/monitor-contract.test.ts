@@ -146,8 +146,9 @@ const LOAD: LoadRead = {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
   },
   ports: [
-    { port: 3000, holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, memoryBytes: 512 * MIB, stop: { id: 4 } },
-    { port: 5432, holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', memoryBytes: null, stop: null },
+    { ports: [3000], holder: { kind: 'session', pid: 301 }, tool: 'node', name: null, folder: ['feat-export-csv', 'web'], startedAt: NOW_MS / 1000 - 2_460, memoryBytes: 512 * MIB, stop: { id: 4 } },
+    { ports: [5432, 5433], holder: { kind: 'outside' }, tool: 'other', name: 'Sample Database', folder: [], startedAt: null, memoryBytes: null, stop: null },
+    { ports: [8080], holder: { kind: 'outsideAgent' }, tool: 'node', name: null, folder: ['sample-shop'], startedAt: NOW_MS / 1000 - 4_080, memoryBytes: 128 * MIB, stop: null },
   ],
   outsidePrograms: {
     programs: [

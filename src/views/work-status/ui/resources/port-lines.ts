@@ -1,31 +1,61 @@
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import type { LoadTool, PortRow, ServerStopOffer } from '@/shared/lib/work-status/tauri-work-status';
+import type { LoadTool, PortHolder, PortRow, ServerStopOffer } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 
 export interface PortLine {
-  /** The port and who holds it: two programs may listen on one port. */
+  /** Its lowest port and who holds it: two programs may listen on one port. */
   key: string;
-  port: number;
-  /** `null`: a program outside sessions. */
+  /** Ascending; never empty. */
+  ports: readonly number[];
+  /** `null`: no session of this page holds it. */
   session: MonitorSession | null;
+  holder: PortHolder['kind'];
   tool: LoadTool;
   name: string | null;
+  /** Such as `main-5/web`; `null` when the folder has no name to show. */
+  folder: string | null;
+  startedAtMs: number | null;
   memoryBytes: number | null;
   offer: ServerStopOffer | null;
 }
 
-const inOrder = (a: PortLine, b: PortLine) =>
-  Number(a.session === null) - Number(b.session === null) || a.port - b.port || (a.session?.number ?? 0) - (b.session?.number ?? 0) || compareText(a.key, b.key);
+/** Its ports as words that already start with a colon take them: "4400, :24678". */
+export const portsText = ({ ports }: Pick<PortLine, 'ports'>): string => ports.join(', :');
 
-/** Sessions' ports first, then the others, each by port; a session that has just left the page has no line. */
+const GROUP: Record<PortHolder['kind'], number> = { session: 0, outsideAgent: 1, agent: 1, outside: 2, macos: 4 };
+const NO_FOLDER = 3;
+const groupOf = ({ holder, folder }: PortLine) => (holder === 'outside' && folder === null ? NO_FOLDER : GROUP[holder]);
+
+const inOrder = (a: PortLine, b: PortLine) =>
+  groupOf(a) - groupOf(b) || (a.session?.number ?? 0) - (b.session?.number ?? 0) || a.ports[0]! - b.ports[0]! || compareText(a.key, b.key);
+
+/**
+ * Sessions' servers by number, then those of agents outside, of a folder, of an app and of macOS, each by lowest port;
+ * a session that has just left the page has no line.
+ */
 export function portLinesOf(rows: readonly PortRow[], sessions: readonly MonitorSession[]): PortLine[] {
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
+  const seen = new Map<string, number>();
   return rows
-    .flatMap(({ port, holder, tool, name, memoryBytes, stop }): PortLine[] => {
-      if (holder.kind === 'outside') return [{ key: `${port}:outside:${name ?? ''}`, port, session: null, tool, name, memoryBytes, offer: null }];
-      const session = byPid.get(holder.pid);
-      return session ? [{ key: `${port}:${session.key}`, port, session, tool, name, memoryBytes, offer: stop }] : [];
+    .flatMap(({ ports, holder, tool, name, folder, startedAt, memoryBytes, stop }): PortLine[] => {
+      const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
+      if (holder.kind === 'session' && session === null) return [];
+      const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${name ?? tool}`}`;
+      const alike = seen.get(place) ?? 0;
+      seen.set(place, alike + 1);
+      return [{
+        key: alike === 0 ? place : `${place}:${alike + 1}`,
+        ports,
+        session,
+        holder: holder.kind,
+        tool,
+        name,
+        folder: folder.length > 0 ? folder.join('/') : null,
+        startedAtMs: startedAt === null ? null : startedAt * 1000,
+        memoryBytes,
+        offer: session ? stop : null,
+      }];
     })
     .sort(inOrder);
 }

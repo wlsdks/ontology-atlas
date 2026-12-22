@@ -1,10 +1,11 @@
 //! Load: how much memory and CPU each session's command tree uses, summed by tool, and how busy this
 //! Mac's memory, CPU and GPU are and how much work waits for its cores. One sample is one process
 //! listing, for each process one read of its usage and one of the TCP ports it listens on, a program
-//! path for those outside, and four reads for the Mac; the working folder is asked only for a server
-//! that may be stopped and its session. The last two samples and the offers of a stop are kept, in
-//! memory, until ten seconds after the last ask; arguments, environment and open files are never
-//! read, and no path reaches the page; a session's figure goes only to a pid the page sent.
+//! path for those outside or listening, and four reads for the Mac; the working folder is asked once
+//! for a program that listens and for the agent it runs for, and again for a server that may be
+//! stopped and its session. The last two samples with those folders and the offers of a stop are
+//! kept, in memory, until ten seconds after the last ask; arguments, environment and open files are
+//! never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 //! For a session whose step start the page sends, the cores of the programs that step started
 //! are summed apart, the agent programs left out (`236a2b21`): a hung agent's spinner and a dev
 //! server from before the step never look like work.
@@ -20,6 +21,7 @@
 pub(super) mod attribute;
 #[cfg(test)]
 pub(super) mod fake_mac;
+mod folders;
 pub(super) mod holder;
 pub(super) mod offers;
 pub(super) mod ports;
@@ -35,11 +37,12 @@ use std::time::{Duration, Instant};
 
 use serde::{Serialize, Serializer};
 
-use attribute::{Measured, SessionLoad, by_session};
+use attribute::{Measured, SessionLoad, ToolGroup, by_session, group_for};
+use folders::{FolderNames, Folders};
 use holder::{Holder, holder_of};
 use offers::Offers;
-use ports::{PortRow, port_rows};
-use programs::{OutsidePrograms, outside_programs, program_name};
+use ports::{PortRow, port_rows, servers};
+use programs::{OutsidePrograms, is_macos_own, outside_programs, program_name};
 use source::{CpuTicks, LoadSource, Pressure, Usage};
 
 use super::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
@@ -140,7 +143,7 @@ pub(crate) struct LoadRead {
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
-    /// By port; `None`: not read in this sample.
+    /// One row a server; `None`: not read in this sample.
     pub(crate) ports: Option<Vec<PortRow>>,
     /// `None`: not read in this sample.
     pub(crate) outside_programs: Option<OutsidePrograms>,
@@ -161,13 +164,14 @@ impl LoadRead {
 /// A process across samples: its pid and start, so a reused pid is another process.
 type ProcessKey = (u32, Option<i64>);
 
-/// What the next sample needs from this one: CPU totals, to make rates.
+/// What the next sample needs from this one: CPU totals, to make rates, and the folders read.
 pub(crate) struct Sample {
     at: Instant,
     /// Seconds since the epoch, to tell a process that started since this sample.
     at_epoch_seconds: i64,
     cpu_ns: HashMap<ProcessKey, u64>,
     mac_cpu: CpuTicks,
+    folders: Folders,
 }
 
 /// Two decimals: the page shows cores and load to one.
@@ -208,8 +212,10 @@ struct Observed<'a> {
     cpu_cores: Option<f64>,
     /// `None` when the kernel did not tell them.
     ports: Option<Vec<u16>>,
-    /// Only for a process outside.
-    outside_name: Option<String>,
+    /// For a process outside, and for any other that listens and is not told by its kind alone.
+    name: Option<String>,
+    /// Told with `name`.
+    is_macos_own: bool,
 }
 
 /// The cores `fact` used since `previous`, `cpu_ns` being its total now.
@@ -236,9 +242,9 @@ fn cores_since(
     }))
 }
 
-/// Each listed process with one read of its usage, one of its ports and, outside every session, one
-/// of its program's path; a path macOS refuses leaves the kernel's short name. O(processes ×
-/// ancestor chain).
+/// Each listed process with one read of its usage, one of its ports and, when it is named, one of
+/// its program's path; a path macOS refuses leaves the kernel's short name. O(processes × ancestor
+/// chain).
 fn observe<'a>(
     source: &mut impl LoadSource,
     listing: &'a Listing,
@@ -254,21 +260,32 @@ fn observe<'a>(
         .map(|fact| {
             let holder = holder_of(fact, by_pid, asked.acp_pids, &sent);
             let usage = source.usage(fact.pid);
+            let ports = source.listening_ports(fact.pid);
+            let is_named = holder == Holder::Outside
+                || (ports.as_ref().is_some_and(|ports| !ports.is_empty())
+                    && !is_told_by_its_kind(group_for(&fact.name, fact.tool)));
+            let executable = is_named.then(|| source.executable(fact.pid)).flatten();
             Observed {
                 fact,
                 holder,
                 usage,
                 cpu_cores: usage.and_then(|usage| cores_since(previous, now, fact, usage.cpu_ns)),
-                ports: source.listening_ports(fact.pid),
-                outside_name: (holder == Holder::Outside).then(|| {
-                    source
-                        .executable(fact.pid)
+                ports,
+                is_macos_own: executable.as_deref().is_some_and(is_macos_own),
+                name: is_named.then(|| {
+                    executable
                         .and_then(|path| program_name(&path))
                         .unwrap_or_else(|| fact.name.clone())
                 }),
             }
         })
         .collect()
+}
+
+/// The kind says it to a person: `node` is the runtime's file, not a program's name. An agent's own
+/// port has no row, so it needs no name either.
+fn is_told_by_its_kind(kind: ToolGroup) -> bool {
+    matches!(kind, ToolGroup::Node | ToolGroup::Python | ToolGroup::Agent)
 }
 
 /// The processes credited to a session the page sent, each under an agent program. An Atlas session
@@ -320,6 +337,7 @@ pub(crate) fn sample(
 ) -> Result<(LoadRead, Sample), ()> {
     let listing = source.processes().ok_or(())?;
     let by_pid = listing.by_pid();
+    let folders_read = previous.map(|earlier| &earlier.folders);
     let previous =
         previous.filter(|earlier| now.saturating_duration_since(earlier.at) <= RATE_LAPSE);
     let observed = observe(source, &listing, &by_pid, asked, previous, now);
@@ -335,11 +353,27 @@ pub(crate) fn sample(
         worktrees,
         acp_pids: asked.acp_pids,
     };
-    let ports = port_rows(&observed, &by_pid, |question| {
-        let target = surroundings
-            .stop_target(source, question.pid, question.port)
-            .filter(|target| target.session_pid == question.session_pid)?;
-        Some(offers.offer(asked.root, target, now))
+    let servers = servers(&observed, &by_pid, asked.acp_pids);
+    let folders = Folders::of(
+        servers.iter().flatten().flat_map(ports::Server::folders_of),
+        &listing.births,
+        folders_read,
+        |pid| source.working_folder(pid),
+    );
+    let home = source.home_folder();
+    let names = FolderNames {
+        worktrees,
+        home: home.as_deref(),
+    };
+    let ports = servers.map(|servers| {
+        port_rows(&servers, &folders, &names, |question| {
+            let target = surroundings
+                .stop_target(source, question.pid)
+                .filter(|target| {
+                    target.session_pid == question.session_pid && target.ports == question.ports
+                })?;
+            Some(offers.offer(asked.root, target, now))
+        })
     });
     let read = LoadRead {
         status: LoadStatus::Read,
@@ -372,6 +406,7 @@ pub(crate) fn sample(
             at_epoch_seconds: now_epoch_seconds,
             cpu_ns,
             mac_cpu,
+            folders,
         },
     ))
 }

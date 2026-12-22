@@ -462,25 +462,38 @@ export interface MacLoad {
   loadAverage1?: number | null;
 }
 
-export type PortHolder = { kind: 'session'; pid: number } | { kind: 'outside' };
+export type PortHolder =
+  | { kind: 'session'; pid: number }
+  /** An agent the page did not send, whose own folder lies outside every listed worktree. */
+  | { kind: 'outsideAgent' }
+  /** Any other agent the page did not send. */
+  | { kind: 'agent' }
+  /** Part of macOS itself. */
+  | { kind: 'macos' }
+  | { kind: 'outside' };
 
 /**
- * Names one offer Rust holds, never reused in an app run: the same process and port keep their id from
+ * Names one offer Rust holds, never reused in an app run: the same process and ports keep their id from
  * sample to sample. The page sends the id its question was drawn from.
  */
 export interface ServerStopOffer {
   id: number;
 }
 
-/** One row a port and holder. A port under an agent the page did not send is left out, never shown as outside. */
+/** One process that listens on a TCP port. An agent program's own ports have no row. */
 export interface PortRow {
-  port: number;
+  /** Ascending, each once; never empty. */
+  ports: number[];
   holder: PortHolder;
   /** The closed list; a dev server under Node reads `node`. */
   tool: LoadTool;
-  /** The program's name for an outside holder; `null` for a session's. */
+  /** The program's name; `null` for one its kind tells, Node.js or Python. */
   name: string | null;
-  /** The listening process's own memory; `null` when not read. */
+  /** The name of its working folder, after the name of one above it when that tells more; empty when there is none to show. */
+  folder: string[];
+  /** Seconds since the epoch. */
+  startedAt: number | null;
+  /** The process's own memory; `null` when not read. */
   memoryBytes: number | null;
   /** `null`: no Stop for this one. */
   stop: ServerStopOffer | null;
@@ -510,7 +523,7 @@ export interface LoadRead {
   /** By session pid: only pids the page sent, each with a process credited to it. */
   sessions: Record<string, SessionLoad>;
   mac: MacLoad | null;
-  /** By port, one row a port and holder. `null` or absent: not read in this sample; `[]`: none listens. */
+  /** One row a server. `null` or absent: not read in this sample; `[]`: none listens. */
   ports?: PortRow[] | null;
   /** `null` or absent: not read in this sample. */
   outsidePrograms?: OutsidePrograms | null;
@@ -555,7 +568,7 @@ export type ServerStop =
   /** `memoryBytes`: what the process held just before the signal. */
   | { status: 'stopped'; memoryBytes: number | null }
   | { status: 'stillRunning' }
-  /** Another process under the same session listens on the port. */
+  /** Another process under the same session listens on a port the server held. */
   | { status: 'again' }
   /** The offer is gone or its process is not the same any more, so nothing was sent. */
   | { status: 'changed' };

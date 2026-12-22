@@ -63,8 +63,10 @@ pub(crate) trait LoadSource {
     fn working_folder(&mut self, pid: u32) -> Option<PathBuf>;
     /// `None` when the kernel does not list the process's descriptors.
     fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>>;
-    /// The program file's path, only to name the program.
+    /// The program file's path, only to name the program and to tell macOS's own.
     fn executable(&mut self, pid: u32) -> Option<PathBuf>;
+    /// The person's home folder, only so it is never named.
+    fn home_folder(&self) -> Option<PathBuf>;
     /// Atlas's own pid.
     fn atlas_pid(&self) -> u32;
     fn memory(&mut self) -> Option<MacMemory>;
@@ -146,6 +148,10 @@ mod mac {
 
         fn executable(&mut self, pid: u32) -> Option<PathBuf> {
             mac_executable(libc::pid_t::try_from(pid).ok()?)
+        }
+
+        fn home_folder(&self) -> Option<PathBuf> {
+            crate::home::home_folder()
         }
 
         fn atlas_pid(&self) -> u32 {

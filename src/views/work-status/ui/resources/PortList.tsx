@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 
 import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
+import { useAgeWords } from '../sessions/use-age';
 import { useFrozen } from '../sessions/use-frozen';
-import { withKeptLines, type PortLine } from './port-lines';
+import { FolderName } from './FolderName';
+import { portsText, withKeptLines, type PortLine } from './port-lines';
+import { extraHeight, isLowRow, PORT_LINE, portRowHeight, SHOWN_PORTS } from './port-row-height';
 import { PortSocket } from './PortSocket';
 import { gigabytes, RESOURCE_FORM, type ResourceSize } from './resource-form';
 import { runningCommandOf } from './running-command';
@@ -20,7 +24,7 @@ import { StopQuestion } from './StopQuestion';
 function useOutcomeWords() {
   const t = useTranslations('workStatus.act');
   return ({ question }: StopAnswer, outcome: ServerStop): string => {
-    const values = { port: String(question.line.port), number: question.sessionNumber };
+    const values = { port: portsText(question.line), number: question.sessionNumber };
     if (outcome.status === 'changed') return t('changed');
     if (outcome.status !== 'stopped') return t(`devServer.${outcome.status}`, values);
     return outcome.memoryBytes === null ? t('devServer.stopped', values) : t('devServer.result', { ...values, memory: `${gigabytes(outcome.memoryBytes).toFixed(1)} GB` });
@@ -32,30 +36,103 @@ interface Outcome {
   words: string;
 }
 
-const PORT_CLASS = 'w-18 flex-none font-mono text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums';
-
-function LineWords({ line, outcome, stopping, short }: { line: PortLine; outcome: Outcome | null; stopping: boolean; short: boolean }) {
-  const t = useTranslations('workStatus');
-  const port = <span className={cn(PORT_CLASS, line.session ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>:{line.port}</span>;
-  if (stopping) return <>{port}<span className="min-w-0 flex-1 truncate">{t('act.devServer.stopping')}</span></>;
-  if (outcome) {
-    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.status} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
-    if (outcome.outcome.status !== 'changed') return words;
-    // Its sentence names no port; a narrow row has no room for the port's column beside it.
-    return short ? <p className="min-w-0 flex-1 text-label leading-label"><span className="mr-1.5 font-mono">:{line.port}</span>{words}</p> : <>{port}{words}</>;
-  }
-  if (line.session === null) return <>{port}<span className="min-w-0 flex-1 truncate" title={line.name ?? undefined}>{line.name ?? t(`load.tool.${line.tool}`)}</span></>;
+/** Its port numbers, one under another. */
+function PortNumbers({ ports, low }: { ports: readonly number[]; low: boolean }) {
+  const t = useTranslations('workStatus.resources');
+  const shown = ports.slice(0, SHOWN_PORTS);
+  const more = ports.slice(SHOWN_PORTS).map(port => `:${port}`).join(' ');
   return (
-    <>
-      {port}
-      <span className="flex-none">{t(`load.tool.${line.tool}`)}</span>
-      <SessionTile number={line.session.number} hue={line.session.hue} />
-      <span className={cn('min-w-0 flex-1 truncate', short ? 'sr-only' : '-ml-1')} title={line.session.name}>{line.session.name}</span>
-    </>
+    <span className={cn('flex w-16 flex-none flex-col font-mono font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]', low && ports.length > 1 ? 'text-body-lg' : 'text-title')}>
+      {shown.map(port => <span key={port} style={{ lineHeight: `${PORT_LINE}px` }}>:{port}</span>)}
+      {more ? (
+        <span title={more} data-testid="monitor-more-ports" className="pl-0.5 font-sans text-label font-normal text-[color:var(--color-text-secondary)]" style={{ lineHeight: `${PORT_LINE}px` }}>
+          <span aria-hidden>{t('morePorts', { count: ports.length - SHOWN_PORTS })}</span>
+          <span className="sr-only">{more}</span>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
-/** Who listens on which port, a session's first; the one place of Monitor that ends something. */
+const DAY_MS = 24 * 3_600_000;
+
+/** How long the program has run; from a day on in whole days, since "day 2" would also mean the second one. */
+function useOpenFor() {
+  const t = useTranslations('workStatus.resources');
+  const ageWords = useAgeWords();
+  return (sinceMs: number, nowMs: number) => {
+    const days = Math.floor((nowMs - sinceMs) / DAY_MS);
+    return days >= 1 ? t('openDays', { days }) : t('openFor', { age: ageWords(stepAgeOf(sinceMs, nowMs, 'active').text) });
+  };
+}
+
+/** What the program is, then in which folder it runs, for whom and for how long. */
+function ServerWords({ line, size, nowMs }: { line: PortLine; size: ResourceSize; nowMs: number }) {
+  const t = useTranslations('workStatus');
+  const openFor = useOpenFor();
+  const short = size === 's';
+  const { session, holder, folder, startedAtMs } = line;
+  const what = line.name ?? t(`load.tool.${line.tool}`);
+  const whose = {
+    session: null,
+    outsideAgent: t(short ? 'resources.outsideAgentShort' : 'resources.outsideAgent'),
+    agent: t('tool.unknown'),
+    macos: t('resources.macos'),
+    outside: t('resources.outside'),
+  }[holder];
+  return (
+    <div className="min-w-0 flex-1">
+      <p title={what} className="truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{what}</p>
+      <p className={cn('flex h-4.5 items-center text-label leading-label text-[color:var(--color-text-tertiary)]', short ? 'gap-2' : 'gap-2.5')}>
+        {folder ? <FolderName folder={folder} className="font-mono text-[color:var(--color-text-secondary)]" /> : null}
+        {session ? (
+          <span className="flex flex-none items-center gap-1.5 text-[color:var(--color-text-secondary)]">
+            <SessionTile number={session.number} hue={session.hue} size={16} />
+            <span title={session.name} className={short ? 'sr-only' : cn('truncate', size === 'w' ? 'max-w-60' : 'max-w-27')}>{session.name}</span>
+          </span>
+        ) : <span className="flex-none">{whose}</span>}
+        {startedAtMs === null ? null : <span className="ml-auto flex-none tabular-nums">{openFor(startedAtMs, nowMs)}</span>}
+      </p>
+    </div>
+  );
+}
+
+function LineWords({ line, outcome, stopping, size, low, nowMs }: { line: PortLine; outcome: Outcome | null; stopping: boolean; size: ResourceSize; low: boolean; nowMs: number }) {
+  const t = useTranslations('workStatus');
+  const ports = <PortNumbers ports={line.ports} low={low} />;
+  if (stopping) return <>{ports}<span className="min-w-0 flex-1 truncate">{t('act.devServer.stopping')}</span></>;
+  if (outcome) {
+    const words = <span data-testid="monitor-stop-outcome" data-status={outcome.outcome.status} className="min-w-0 flex-1 text-[color:var(--color-text-primary)]">{outcome.words}</span>;
+    if (outcome.outcome.status !== 'changed') return words;
+    // Its sentence names no port; a narrow row has no room for the ports' column beside it.
+    return size === 's' ? <p className="min-w-0 flex-1 text-label leading-label"><span className="mr-1.5 font-mono">:{portsText(line)}</span>{words}</p> : <>{ports}{words}</>;
+  }
+  return <>{ports}<ServerWords line={line} size={size} nowMs={nowMs} /></>;
+}
+
+/** Px of the panel around its rows: the heading above, the air below, and what is left under it. */
+const AROUND_ROWS = 68;
+
+/** The height left for the rows between the panel's top and the end of the page around it. */
+function useRoomForRows(list: RefObject<HTMLElement | null>): number {
+  const [room, setRoom] = useState(Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    const page = list.current?.closest('[data-testid="monitor-resources"]');
+    if (!page || typeof ResizeObserver === 'undefined') return;
+    const resized = new ResizeObserver(() => {
+      if (!list.current) return;
+      const top = list.current.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+      setRoom(Math.floor(page.clientHeight - top - AROUND_ROWS));
+    });
+    resized.observe(page);
+    // What stands above the panel moves its top.
+    for (const part of page.children) resized.observe(part);
+    return () => resized.disconnect();
+  }, [list]);
+  return room;
+}
+
+/** Which programs listen on ports, a session's first; the one place of Monitor that ends something. */
 export function PortList({ root, lines, notRead, size, selected, focusPort, offersStand, dim, nowMs }: {
   root: string;
   /** `null`: no list in this sample, which `notRead` says. */
@@ -97,6 +174,9 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
   const said = run.answers.findLast(answer => standing.has(answer.question.line.key));
 
   const list = useRef<HTMLElement>(null);
+  const rowHeight = portRowHeight(useRoomForRows(list), form.portRow, shown?.map(line => line.ports.length) ?? []);
+  const low = isLowRow(rowHeight);
+  const portCount = new Set(shown?.flatMap(line => line.ports)).size;
   const rowOf = (key: string) => list.current?.querySelector<HTMLElement>(`[data-port-line="${CSS.escape(key)}"]`) ?? null;
   // A question that closes without a yes gives the keyboard back to the button that opened it, once
   // that button can be pressed: a page that was hidden waits for its next sample.
@@ -116,7 +196,7 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
   });
 
   const arrivedAt = useRef<Monitor['focusPort']>(null);
-  const arrives = shown?.find(line => line.port === focusPort?.port)?.key ?? null;
+  const arrives = shown?.find(line => focusPort !== null && line.ports.includes(focusPort.port))?.key ?? null;
   useLayoutEffect(() => {
     if (arrives === null || arrivedAt.current === focusPort) return;
     arrivedAt.current = focusPort;
@@ -151,7 +231,7 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
     <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="-ml-2 self-start flex-none rounded-panel bg-[color:var(--color-elevated)] px-4 pb-2 pt-3.5 text-body leading-body" style={{ width: form.ports }}>
       <h2 tabIndex={-1} className="mb-3 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
         {t('resources.ports')}
-        {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{shown.length}</span> : null}
+        {shown ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span> : null}
       </h2>
       {shown === null || shown.length === 0 ? <p className="pb-3 text-[color:var(--color-text-tertiary)]">{shown === null ? notRead : t('resources.noPorts')}</p> : null}
       <ul>
@@ -162,18 +242,21 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
           const ended = outcome?.outcome.status === 'stopped';
           const now = present.get(line.key);
           const offer = ended ? null : (now?.offer ?? null);
+          const asked = run.asked?.line.key === line.key ? run.asked : null;
+          const tall = asked || outcome ? 0 : extraHeight(line.ports.length);
+          const air = (rowHeight - 2 * PORT_LINE) / 2;
           return (
-            <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.port} data-marked={(session !== null && session.key === selected?.key) || undefined}
-              className={cn('-mx-3 flex items-center gap-3 rounded-card px-3 py-2.5 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
-              style={{ minHeight: form.portRow }}>
+            <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.ports[0]} data-marked={(session !== null && session.key === selected?.key) || undefined}
+              className={cn('-mx-3 flex gap-3 rounded-card px-3 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', tall > 0 ? 'items-start' : 'items-center', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
+              style={{ minHeight: rowHeight + extraHeight(line.ports.length), paddingBlock: tall > 0 ? air : Math.min(10, air) }}>
               <PortSocket colour={session && !ended ? sessionColour(session.hue) : 'var(--work-unheld)'} />
-              {run.asked?.line.key === line.key ? (
-                <StopQuestion question={run.asked} short={size === 's'} takesFocus={takesFocus} />
+              {asked ? (
+                <StopQuestion question={asked} narrow={size === 's'} low={low} takesFocus={takesFocus} />
               ) : (
                 <>
-                  <LineWords line={line} outcome={outcome} stopping={stopping} short={size === 's'} />
+                  <LineWords line={line} outcome={outcome} stopping={stopping} size={size} low={low} nowMs={nowMs} />
                   {session && (offer || stopping) ? (
-                    <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${t('act.devServer.button')} :${line.port}`} disabled={run.stopping !== null || !offersStand} className={cn('ml-auto flex-none', SMALL_BUTTON_CLASS)}
+                    <Button size="sm" variant="ghost" data-testid="monitor-stop-server" aria-label={`${t('act.devServer.button')} :${portsText(line)}`} disabled={run.stopping !== null || !offersStand} className={cn('ml-auto flex-none', SMALL_BUTTON_CLASS)}
                       onClick={() => {
                         if (offer && now) askToStop(root, { line: now, offer, sessionNumber: session.number, step: runningCommandOf(session), notStopped: false });
                       }}>

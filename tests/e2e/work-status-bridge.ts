@@ -152,7 +152,7 @@ export interface OpenOptions {
   width?: number;
   height?: number;
   /** The page's locale; English by default. */
-  locale?: "en" | "ko";
+  locale?: "en" | "ko" | "ja" | "zh";
 }
 
 interface InitArgs {

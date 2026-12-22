@@ -6,7 +6,7 @@ import { sessionOf } from '../../model/monitor.fixture';
 import type { PortLine } from './port-lines';
 import { ANSWER_STANDS_MS, standingOutcome } from './stop-run';
 
-const line = (id: number | null): PortLine => ({ key: '3000:k1', port: 3000, session: sessionOf(1), tool: 'node', name: null, memoryBytes: null, offer: id === null ? null : { id } });
+const line = (id: number | null): PortLine => ({ key: '3000:k1', ports: [3000], session: sessionOf(1), holder: 'session', tool: 'node', name: null, folder: null, startedAtMs: null, memoryBytes: null, offer: id === null ? null : { id } });
 const answer = (outcome: ServerStop) => ({ question: { line: line(1), offer: { id: 1 }, sessionNumber: 1, step: null, notStopped: false }, outcome, atMs: 0 });
 const stopped = answer({ status: 'stopped', memoryBytes: null });
 
