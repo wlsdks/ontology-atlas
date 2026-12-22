@@ -37,10 +37,12 @@ dock, a chat that failed to launch, Review's Unverified check) name `?tab=agents
 its two paths: a conversation inside the app (Chat agents), or MCP from the agent's own
 terminal (MCP).
 
-**Chat agents** is a list beside a detail. The list has a name search and two groups: the
-agents on this computer (ready, signed out, login unknown, or missing Node.js or uv, counted only
+**Chat agents** is a list beside a detail. The list has a name search and three groups: the
+agents on this computer that can hold a conversation here (ready, signed out, login unknown, or missing Node.js or uv, counted only
 when detection found the program itself), then the ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
-GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order. An agent Atlas
+GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, under No chat in Atlas, the agents whose runtime the app cannot
+guard, installed or not (`chats` in `chat-agents.ts`): their detail shows no steps toward a chat,
+only what the agent is and its MCP path. An agent Atlas
 also writes MCP config for carries that tool's name, so Claude Agent (ACP) reads "Claude Code".
 A row selects; it shows a path mark (filled: open now, ring: one press away, dashed ring:
 install first, short bar: no in-app chat) and the reason in a word; a row to install shows the
@@ -79,15 +81,15 @@ and sign-in folder and leaves a Claude Code installed in the terminal alone. Cod
 guide, because its sign-in still needs the terminal.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
-server, when the folder was last read and how many agents are connected, with Check connections
-again (the restart step, the connection status those files add up to and the first-contact
+server, when the folder was last read ("just now" under a minute) and how many agents are
+connected, with Check again, which reads the files again and says so, How to check (the restart step, the connection status those files add up to and the first-contact
 proof packet, in one dialog) and Copy a question that tests the connection. Below it, the four config targets (Claude
 Code, Codex, Cursor, Antigravity) list beside the chosen one's detail, drawn as its file: the
 path, what Atlas does with it, the exact entry (launching the app's bundled server) and one press: Connect (which writes the folder's MCP entry into Claude Code's
 `.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file is
 invalid, or Copy config. A target reads connected only when the file read back from disk holds
 the entry **and** the agent is detected on this computer; a file written for an agent that is
-absent reads "written" with a restart note. Atlas neither writes nor reads back Cursor's
+absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
 `.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
 config (the folder's entry with its absolute path, to paste into that file) and never turn
 connected. A map inside the project it maps (`<project>/atlas`) is different: its agents start in the
