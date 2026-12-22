@@ -66,8 +66,7 @@ pub fn optional_non_negative_number(
         .transpose()
 }
 
-/// The count a JSON number states: a whole number from zero up, written as `5` or `5.0`. The one
-/// place a sent number becomes a count.
+/// The count a JSON number states: a whole number from zero up, written as `5` or `5.0`.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

@@ -391,23 +391,26 @@ fn live_pairs_come_first_by_files_then_by_newest_commit_and_quiet_ones_last() {
     assert!(repository.pairs().iter().all(|pair| pair.quiet.is_empty()));
 }
 
-/// Git takes a date past what 64-bit milliseconds hold: the last moment they do hold stands for it.
+/// Git takes a date whose milliseconds, or whose seconds, are past 64 bits: the last moment they do
+/// hold stands for it, and the other worktrees are still read.
 #[test]
 fn a_commit_dated_past_every_clock_is_the_newest_and_never_quiet() {
-    let mut repository = repository();
-    rewrites(&repository, "a", 5);
-    repository.open("ahead", "main");
-    repository.commit_at(
-        "ahead",
-        &[(FILE, &numbered(10, &[(5, "ahead")]))],
-        "why",
-        9_223_372_036_854_776,
-    );
-    repository.now_ms = COMMITTED_S * 1000 + 7 * DAY_MS;
-    let pairs = repository.pairs();
-    assert_eq!(ids(&pairs), ["a...ahead"]);
-    assert_eq!(pairs[0].b.committed_at_ms, i64::MAX);
-    assert_eq!(pairs[0].quiet, ["a"]);
+    for at_s in ["9223372036854776", "9223372036854775808"] {
+        let mut repository = repository();
+        rewrites(&repository, "a", 5);
+        repository.open("ahead", "main");
+        repository.commit_at(
+            "ahead",
+            &[(FILE, &numbered(10, &[(5, "ahead")]))],
+            "why",
+            at_s,
+        );
+        repository.now_ms = COMMITTED_S * 1000 + 7 * DAY_MS;
+        let pairs = repository.pairs();
+        assert_eq!(ids(&pairs), ["a...ahead"]);
+        assert_eq!(pairs[0].b.committed_at_ms, i64::MAX);
+        assert_eq!(pairs[0].quiet, ["a"]);
+    }
 }
 
 #[test]

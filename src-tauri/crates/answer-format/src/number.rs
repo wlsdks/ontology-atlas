@@ -1,5 +1,5 @@
 //! Numbers as JavaScript holds and writes them: every one is a double, exact for whole numbers up
-//! to 2^53. The only place a count becomes a double, or a double a whole number, by `as`.
+//! to 2^53. A count becomes a double, or a double a whole number, through these where one fits.
 
 /// `Number.MAX_SAFE_INTEGER`.
 pub const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
