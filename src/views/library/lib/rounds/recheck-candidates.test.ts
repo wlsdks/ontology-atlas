@@ -37,7 +37,7 @@ describe('the notes a recheck may take', () => {
     const candidates = await readStaleCandidates(openFolder, noRevision);
     expect(candidates?.map(({ slug }) => slug).sort()).toEqual(['capabilities/pay', 'domains/money']);
     expect(candidates?.find(({ slug }) => slug === 'capabilities/pay')).toMatchObject({
-      path: 'capabilities/pay.md', docCommit: WRITTEN.lastCommit, docChangedAt: WRITTEN.lastChangedAt, moved: ['src/pay.ts'],
+      path: 'capabilities/pay.md', source: null, comparedFrom: WRITTEN.lastCommit, docChangedAt: WRITTEN.lastChangedAt, moved: ['src/pay.ts'],
     });
   });
 

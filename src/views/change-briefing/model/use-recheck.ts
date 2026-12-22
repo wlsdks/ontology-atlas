@@ -4,6 +4,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapCheckRecheck, type MapCheckRecheck, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidenceAvailability, type ReviewMarks } from '@/features/vault-ontology';
+import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import { buildRecheck, type Recheck } from './recheck';
 
@@ -17,6 +18,10 @@ export interface RecheckMapCheck {
 export interface RecheckReading {
   recheck: Recheck;
   availability: MapEvidenceAvailability;
+  /** Each repository a file that is gone was looked for in. */
+  searched: readonly CodeSource[];
+  /** Connected code folders that cannot be read now. */
+  unreached: readonly CodeSource[];
   /** Concepts whose cited files were all found and unmoved. */
   intact: number;
   /** True until the first review read of this folder, and of its last map check, answers. */
@@ -70,5 +75,10 @@ export function useRecheck(runner: SchedulesRunnerValue | null, marks: ReviewMar
     [insight, review.rows, evidence.stalePaths, docs, marks, mapCheck, locale],
   );
   const intact = useMemo(() => [...evidence.states.values()].filter((state) => state === 'current').length, [evidence.states]);
-  return { recheck, availability: evidence.availability, intact, reading: review.reading || mapCheck?.found.state === 'reading', mapCheck };
+  const searched = useMemo(() => {
+    const byRoot = new Map<string, CodeSource>();
+    for (const { gone, source } of evidence.stalePaths.values()) if (gone) byRoot.set(source.root, source);
+    return [...byRoot.values()];
+  }, [evidence.stalePaths]);
+  return { recheck, availability: evidence.availability, searched, unreached: evidence.unreached, intact, reading: review.reading || mapCheck?.found.state === 'reading', mapCheck };
 }

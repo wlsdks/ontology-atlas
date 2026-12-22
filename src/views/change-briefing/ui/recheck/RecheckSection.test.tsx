@@ -36,11 +36,12 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
   return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
+const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
 const onOpenFolder = vi.fn();
-const view = (reading: Omit<RecheckReading, 'intact'> & { intact?: number }, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
     <LocalVaultProvider>
-      <RecheckSection reading={{ intact: 0, ...reading }} board={board} searched="/work/atlas-code" onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
+      <RecheckSection reading={{ intact: 0, searched: [AROUND], unreached: [], ...reading }} board={board} onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
     </LocalVaultProvider>
   </IntlProvider>
 );
@@ -97,6 +98,31 @@ describe('Recheck', () => {
     expect(onOpenFolder).toHaveBeenCalled();
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null, intact: 40 }));
     expect(screen.queryByTestId('recheck-right-folder')).not.toBeInTheDocument();
+  });
+
+  it('names the connected code folder it looked in, and does not doubt the open folder then', () => {
+    const payments = { ...AROUND, root: '/work/payments', connected: true };
+    const missing = { recheck: goneList(), availability: 'measured', reading: false, mapCheck: null } as const;
+    const { rerender } = render(view({ ...missing, searched: [payments] }));
+    const section = screen.getByTestId('recheck-section');
+    expect(section).toHaveTextContent('Atlas looked in payments, the code folder connected to this project.');
+    expect(screen.queryByTestId('recheck-right-folder')).not.toBeInTheDocument();
+    rerender(view({ ...missing, searched: [AROUND, payments] }));
+    expect(section).toHaveTextContent('Atlas looked in atlas-code and payments.');
+  });
+
+  it('says a connected code folder could not be read, not that nothing is due or that Git is missing', () => {
+    const payments = { root: '/work/payments', connected: true, reached: false, cited: true };
+    const nothing = { recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), reading: false, mapCheck: null, unreached: [payments] };
+    const onSeeMerged = vi.fn();
+    const { rerender } = render(view({ ...nothing, availability: 'unreadable' }, 'en', undefined, onSeeMerged));
+    const line = screen.getByTestId('recheck-code-unreached');
+    expect(line).toHaveTextContent('Atlas could not read the connected code folder payments');
+    expect(screen.queryByTestId('recheck-unmeasured')).not.toBeInTheDocument();
+    fireEvent.click(within(line).getByRole('button', { name: 'Connect code folder' }));
+    expect(onSeeMerged).toHaveBeenCalled();
+    rerender(view({ ...nothing, availability: 'measured' }));
+    expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 
   it('claims code changed only where every row says so', () => {

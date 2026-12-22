@@ -149,6 +149,92 @@ pub(super) fn changed_files(
     changed
 }
 
+/// The map is in one repository and its code in another, connected for the project: what the check
+/// calls gone or changed is what that repository says, and nothing when it cannot be read.
+#[test]
+fn a_map_beside_its_connected_code_is_checked_against_that_code() {
+    let map = Project::plant("connected-map");
+    let code = Project::plant("connected-code");
+    code.write("src/a.ts", "export const a = 1;\n");
+    code.write("src/old.ts", "export const old = 1;\n");
+    code.write("src/gone.ts", "export const gone = 1;\n");
+    git(&code.folder, &["init", "-q", "-b", "main"]);
+    git(&code.folder, &["add", "-A"]);
+    code.commit("2026-01-01T09:00:00+00:00");
+    let concept = |title: &str, path: &str, text: &str| {
+        format!("---\nkind: capability\ntitle: {title}\npath: {path}\n---\n{text}\n")
+    };
+    map.write("map/shop.md", "---\nkind: project\ntitle: Shop\n---\n");
+    map.write(
+        "map/capabilities/pay.md",
+        &concept("Pay", "src/a.ts", "Began in `src/old.ts`."),
+    );
+    map.write(
+        "map/capabilities/ship.md",
+        &concept("Ship", "src/gone.ts", ""),
+    );
+    map.write(
+        "map/capabilities/stay.md",
+        &concept("Stay", "src/stay.ts", ""),
+    );
+    code.write("src/stay.ts", "export const stay = 1;\n");
+    git(&code.folder, &["add", "-A"]);
+    code.commit("2026-01-02T09:00:00+00:00");
+    git(&map.folder, &["init", "-q", "-b", "main"]);
+    git(&map.folder, &["add", "-A"]);
+    map.commit("2026-01-03T09:00:00+00:00");
+    code.write("src/a.ts", "export const a = 2;\n");
+    code.write("src/stay.ts", "// Stays.\nexport const stay = 1;\n");
+    git(&code.folder, &["rm", "-q", "src/old.ts", "src/gone.ts"]);
+    git(&code.folder, &["add", "-A"]);
+    code.commit("2026-02-01T09:00:00+00:00");
+    let _scope = EnforcedScope::granting(&[map.vault(), code.folder.to_path_buf()]);
+
+    crate::git::test_support::connect(&map.vault(), &[("shop", &code.folder)]);
+    let checked = map.run().unwrap();
+    let found: Vec<(MapCheckRule, &str, &str, Option<&str>)> = checked
+        .findings
+        .iter()
+        .map(|finding| {
+            let date = finding.date.as_deref().map(|date| &date[..10]);
+            (finding.rule, &*finding.concept_id, &*finding.path, date)
+        })
+        .collect();
+    let day = Some("2026-02-01");
+    assert_eq!(
+        found,
+        [
+            (
+                MapCheckRule::NamesGoneFile,
+                "capabilities/pay",
+                "src/old.ts",
+                day
+            ),
+            (
+                MapCheckRule::CitedFileGone,
+                "capabilities/ship",
+                "src/gone.ts",
+                day
+            ),
+            (
+                MapCheckRule::CodeChanged,
+                "capabilities/pay",
+                "src/a.ts",
+                day
+            ),
+        ]
+    );
+    assert_eq!((checked.concepts, checked.compared), (4, 4));
+
+    crate::git::test_support::connect(&map.vault(), &[("shop", Path::new("/no/such/folder"))]);
+    let checked = map.run().unwrap();
+    assert!(checked.findings.is_empty());
+    assert_eq!(
+        checked.left_out,
+        ["capabilities/pay", "capabilities/ship", "capabilities/stay"]
+    );
+}
+
 #[test]
 fn a_check_writes_no_file_and_its_answer_holds_no_text_of_a_document() {
     let project = Project::with_findings("writes-nothing");

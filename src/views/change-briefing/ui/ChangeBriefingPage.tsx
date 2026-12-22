@@ -202,9 +202,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const releases = useReleaseReading(root, readProject, byRelease, memory);
   const source = historySource({ picked, vault: vaultPath, project: boundSlug, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
   const resolving = source.kind === 'resolving';
-  /* Which repository was searched is named only where a file was not found. */
-  const namesSearched = showsRecheck && listRead && staleParts(board.triage).gone > 0;
-  useEffect(() => { if (resolving || namesSearched) askEnclosing(); }, [resolving, namesSearched, askEnclosing]);
+  useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
   const data = byRelease ? releases.span : dated.data;
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
@@ -512,7 +510,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} searched={enclosing ?? null} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};

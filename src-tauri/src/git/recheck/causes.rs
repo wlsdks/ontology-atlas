@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::path::Path;
 
-use super::{is_commit_name, open_vault};
+use super::{CodeRoots, is_commit_name};
 use crate::git::runner::run_git;
 
 /// Commits one call names at most: a screen asks once for the causes of every stale concept.
@@ -26,16 +26,26 @@ pub struct RecheckCause {
     committed_at: String,
 }
 
-/// Subject and commit time of each named commit of the vault's repository, in the order asked.
-/// A name that is not a full commit name, or a commit this repository does not have, is left out.
+/// Subject and commit time of each named commit, from the repository around the vault or the
+/// connected code folder that has it. A name that is not a full commit name, or that none of them
+/// has, is left out.
 #[tauri::command(async)]
 pub fn git_recheck_causes(
     vault_path: String,
     commits: Vec<String>,
 ) -> Result<Vec<RecheckCause>, String> {
     crate::blocking::in_place(|| {
-        let vault = open_vault(&vault_path)?;
-        commit_causes(&vault.repo_root, &commits)
+        let code = CodeRoots::of(&vault_path)?;
+        let mut causes = commit_causes(&code.around, &commits)?;
+        for folder in code.sources.reached_folders() {
+            let missing: Vec<String> = commits
+                .iter()
+                .filter(|commit| !causes.iter().any(|cause| cause.commit == **commit))
+                .cloned()
+                .collect();
+            causes.extend(commit_causes(folder, &missing)?);
+        }
+        Ok(causes)
     })
 }
 

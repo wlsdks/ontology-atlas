@@ -11,15 +11,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ScanRoots, VaultRoot};
-use hardened_git::{GitReadError, GitRunError, RepoPath, Repository};
+use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ScanRoots, SourceRoot, VaultRoot};
+use folder_answers::evidence::EvidenceRows;
+use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository};
+use open_folder::{Cancellation, FolderMessage, OpenFolder};
 use serde::Serialize;
 use source_scan::place_folder;
 use vault_document::{DocumentCache, LoadedVault};
-use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, MapCheckFinding, check_map};
+use vault_validation::{
+    ConnectedCode, EvidenceHistory, KeptHistory, MapCheck, MapCheckFinding, MapCode, check_map,
+};
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
+use crate::git::code_sources::CodeSources;
 use crate::git::{hardened_repository, trusted_root, validate_vault_dir};
 use crate::harness_improve::contract::CheckInterval;
 use crate::harness_improve::runtime::env::Gauge;
@@ -29,6 +34,9 @@ use crate::harness_improve::runtime::{installed, schedule};
 mod largest_vault;
 #[cfg(test)]
 mod tests;
+
+/// The top of a repository.
+static TOP: LazyLock<RepoPath> = LazyLock::new(RepoPath::root);
 
 const FOLDER_UNREADABLE: &str = "map-check-folder-unreadable";
 const GIT_FAILED: &str = "map-check-git-failed";
@@ -307,7 +315,7 @@ fn check_repository(
     let Some(repo_root) = repository_root(vault_dir, ended.clone())? else {
         return Ok(None);
     };
-    let repository = hardened_repository(&repo_root).stopping_when(ended);
+    let repository = hardened_repository(&repo_root).stopping_when(ended.clone());
     *branch = repository.checked_out_branch()?;
     let placed = place_folder(&repo_root, vault_dir)
         .map_err(|_| Unfinished::Refused("the folder's name cannot be put to Git"))?;
@@ -329,16 +337,84 @@ fn check_repository(
         kept: &KeptHistory::default(),
     };
     let head = head_of(&repository, &placed.path)?;
-    let check = check_map(loaded.documents(), &unreadable, &history, head.as_ref())?;
+    let code = CodeSources::of(vault_dir, &repo_root);
+    let folders: Vec<Option<CodeFolder>> = code
+        .sources
+        .iter()
+        .skip(1)
+        .map(|source| {
+            let folder = source
+                .reached
+                .then(|| CodeFolder::open(Path::new(&source.root), ended.clone()));
+            folder.transpose().map(Option::flatten)
+        })
+        .collect::<Result<_, GitReadError>>()?;
+    let kept = KeptHistory::default();
+    let placed = MapCode {
+        place_of: if folders.is_empty() {
+            HashMap::new()
+        } else {
+            let mut held = OpenFolder::new(vault, 1);
+            held.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+            EvidenceRows::of(&held).sources_by_path(&code.choice)
+        },
+        connected: folders
+            .iter()
+            .map(|folder| folder.as_ref().map(|folder| folder.code(&kept)))
+            .collect(),
+    };
+    let documents = loaded.documents();
+    let check = check_map(documents, &unreadable, &history, head.as_ref(), &placed)?;
     Ok(Some((check, loaded.walk_notice().missed_a_folder())))
+}
+
+/// A connected code folder as the check reads it.
+struct CodeFolder {
+    repository: Repository,
+    files: DiskSource,
+    root: SourceRoot,
+    head: CommitId,
+}
+
+impl CodeFolder {
+    /// `None` for a folder that cannot be read or has no commit.
+    fn open(
+        root: &Path,
+        ended: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Result<Option<Self>, GitReadError> {
+        let repository = hardened_repository(root).stopping_when(ended);
+        let Some(head) = repository.head()? else {
+            return Ok(None);
+        };
+        let allowed = ScanRoots::new(root.to_path_buf(), root.to_path_buf()).ok();
+        let allowed = allowed.and_then(|roots| roots.allow(root, "code folder").ok());
+        Ok(allowed.map(|root| Self {
+            repository,
+            files: DiskSource::new(&root, MAX_EVIDENCE_TEXT_BYTES),
+            root,
+            head,
+        }))
+    }
+
+    fn code<'a>(&'a self, kept: &'a KeptHistory) -> ConnectedCode<'a> {
+        ConnectedCode {
+            history: EvidenceHistory {
+                repository: &self.repository,
+                // No document is read here.
+                vault_scope: &TOP,
+                repo_scope: &TOP,
+                repo_files: &self.files,
+                repo_root: &self.root,
+                kept,
+            },
+            from: self.head.clone(),
+        }
+    }
 }
 
 /// The commit the whole check reads from, `None` before the first one. `rev-parse` refuses alike
 /// for no commit yet and for a `HEAD` it cannot read; `status` tells them apart.
-fn head_of(
-    repository: &Repository,
-    scope: &RepoPath,
-) -> Result<Option<hardened_git::CommitId>, GitReadError> {
+fn head_of(repository: &Repository, scope: &RepoPath) -> Result<Option<CommitId>, GitReadError> {
     if let Some(head) = repository.head()? {
         return Ok(Some(head));
     }

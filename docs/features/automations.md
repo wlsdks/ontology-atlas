@@ -142,7 +142,8 @@ these it was and what to do (`failures.git-*`), never Git's own words. With no r
 recorded, it commits on the checked-out branch. It then takes the concepts whose cited code
 changed after their document (the rule `validate_vault` uses, every kind), longest-waiting
 document first, up to its "Concepts per run" (1 to 25, default 10) and 200 kB of documents
-and diffs; the rest wait for the next run. It skips a concept whose document or moved file
+and diffs; the rest wait for the next run. Cited files are looked for where Review looks for them: in
+the repository of the code folder connected for the concept's project, else around this folder. It skips a concept whose document or moved file
 has uncommitted changes, one raised with `review_state: human_decides`, and one it left "Not
 decided" before whose document and files have not changed since. A concept citing a path the
 code reader refuses is listed "Not decided" and nothing of it is sent. One read-only agent
@@ -204,6 +205,8 @@ rules over the concepts, their files and Git, with no agent, no AI and no docume
 block on a new automation sets every day at 03:00 unless the cadence was already changed, and
 `?start=map-check`, the address To recheck's **Schedule the nightly check** opens, shows the builder
 on this chain. It saves outside a Git repository too; its row then says nothing could be compared.
+Cited files are looked for in the repository of the project's connected code folder, else around this
+folder; a connected folder that cannot be read counts as not compared, never as files that are gone.
 
 Its row reads the outcome in one word with the time, and a full-width strip always open under the row
 says the whole result, so a state changes the words and never the row's height or place: not run yet,

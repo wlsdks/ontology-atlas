@@ -7,6 +7,7 @@
 //! `validate_vault` gives too.
 
 mod cited_by;
+mod code_sources;
 mod concept_states;
 mod note_dates;
 #[cfg(test)]
@@ -20,10 +21,11 @@ use open_folder::{ConceptRow, DocumentRow, OpenFolder};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
-use vault_validation::{CitedPaths, PathChange};
+use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 
 pub use cited_by::cited_by;
-pub use concept_states::CitingNotes;
+pub use code_sources::{AROUND, SourceChoice};
+pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use note_dates::doc_dates;
 
 /// What a screen asks about evidence.
@@ -62,6 +64,8 @@ pub enum EvidenceReply {
     Measured {
         current: Vec<u32>,
         changed: Vec<ChangedConcept>,
+        /// Where the cited code was looked for. The first is the repository around the folder.
+        sources: Vec<CodeSource>,
     },
     /// No concept cites a path, so there is nothing to ask Git.
     NoPaths,
@@ -78,6 +82,24 @@ pub enum EvidenceReply {
     },
 }
 
+/// A repository the code a concept cites is looked for in: the folder connected for its project, or
+/// the repository around the map when none is. Whether a file is gone, when it was deleted, what
+/// moved and from which commit all come from this one place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CodeSource {
+    /// The top folder on this computer; empty when the record that names it cannot be read.
+    pub root: String,
+    /// Whether it is a connected code folder.
+    pub connected: bool,
+    /// `false` for a connected folder that cannot be read now: nothing is said of its files, and no
+    /// other place is searched instead.
+    pub reached: bool,
+    /// Whether any concept cites code in it.
+    pub cited: bool,
+}
+
 /// A concept whose cited code moved after its note, or is gone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
@@ -87,6 +109,8 @@ pub struct ChangedConcept {
     /// The cited file that moved last; when none moved, the first one gone.
     pub path: String,
     pub gone: bool,
+    /// Its place in `sources`.
+    pub source: u32,
     /// The first cited file that moved, in the order the note cites them; `null` when it is `path`.
     pub first_path: Option<String>,
     /// When `path` moved or was deleted; `null` for one Git never held.
@@ -104,9 +128,14 @@ pub struct ChangedConcept {
 pub struct StaleNote {
     pub slug: String,
     pub path: String,
-    /// The commit that dates the note, where its cited files are compared from.
+    /// The commit that dates the note.
     pub commit: String,
     pub changed_at: String,
+    /// The connected code folder its files are in; `null` for the repository around the map.
+    pub source: Option<String>,
+    /// The commit of that repository its files are compared from: `commit` itself around the map,
+    /// else the one the code stood at when the note was written. `null` when there is none so old.
+    pub compared_from: Option<String>,
     pub moved: Vec<MovedCode>,
 }
 
@@ -191,10 +220,31 @@ pub struct RecentConcept {
 pub struct GitFacts {
     /// By path under the folder.
     pub documents: HashMap<String, PathChange>,
-    /// By path under the repository.
-    pub cited: HashMap<String, PathChange>,
+    /// By source, in the order [`SourceChoice`] counts them.
+    pub code: Vec<CodeFacts>,
     /// The documents that differ from their last commit; `None` when Git could not say.
     pub uncommitted: Option<HashSet<String>>,
+}
+
+/// What one repository says of the paths cited in it.
+#[derive(Debug, Clone)]
+pub struct CodeFacts {
+    pub source: CodeSource,
+    /// By path under the repository; empty for one that cannot be read.
+    pub cited: HashMap<String, PathChange>,
+    /// By the commit that dates a note, the commit of this repository its files are compared from;
+    /// `None` where both are one repository and the commit is the same.
+    pub baselines: Option<CodeBaselines>,
+}
+
+impl CodeFacts {
+    /// The commit of this repository that a note dated by `document_commit` is compared from.
+    pub fn compared_from<'a>(&'a self, document_commit: &'a str) -> Option<&'a str> {
+        match &self.baselines {
+            None => Some(document_commit),
+            Some(baselines) => baselines.of(document_commit),
+        }
+    }
 }
 
 /// The rows evidence is read from, taken out of the folder so that it is let go before Git runs.
@@ -213,7 +263,7 @@ impl EvidenceRows {
         }
     }
 
-    /// The path of every note, which Git is asked to date.
+    /// The path of every note, for a screen that dates them all.
     pub fn documents(&self) -> impl Iterator<Item = &str> {
         self.notes.iter().map(|note| &*note.path)
     }

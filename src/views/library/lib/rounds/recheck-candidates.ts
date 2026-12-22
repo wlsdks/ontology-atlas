@@ -13,7 +13,7 @@ const NEXT_REVISION_WAIT_MS = 1000;
 
 /**
  * The notes whose cited code changed after them, by the rule `validate_vault` and the map use, each
- * with the commit that dates it. `openFolder` names the folder as the page holds it now; a refusal at
+ * with the repository its code is in. `openFolder` names the folder as the page holds it now; a refusal at
  * an older revision is asked again once `revisionPast` says the page holds the next. `null` when Git
  * could not be read.
  */
@@ -40,7 +40,8 @@ function candidateOf(note: StaleNote): RecheckCandidate {
   return {
     slug: note.slug,
     path: note.path,
-    docCommit: note.commit,
+    source: note.source,
+    comparedFrom: note.comparedFrom,
     docChangedAt: note.changedAt,
     moved: note.moved.map((file) => file.path),
     basis: recheckBasis(note.commit, note.moved),

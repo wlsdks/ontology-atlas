@@ -15,7 +15,7 @@ use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
     CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
-    GitFacts, cited_by, doc_dates,
+    GitFacts, SourceChoice, cited_by, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
@@ -25,20 +25,36 @@ use self::shared_reads::{Look, SharedReads};
 use super::protocol::OpenVaultIdentity;
 use super::session::HeldFolders;
 use crate::blocking::run_blocking;
-use crate::git::evidence::folder_history::{FolderHistory, folder_history};
+use crate::git::code_sources::CodeSources;
+use crate::git::evidence::folder_history::{FolderHistory, folder_history, repository_around};
 use crate::git::kept_dates::KeptDates;
 
 static READS: LazyLock<SharedReads<GitRead>> = LazyLock::new(SharedReads::default);
+static DATES: LazyLock<SharedReads<DatesRead>> = LazyLock::new(SharedReads::default);
 
-/// One folder at one revision, and what Git said of it.
+/// One folder at one revision, and what Git said of its notes that cite code and of that code.
 struct GitRead {
-    rows: EvidenceRows,
     citing: CitingNotes,
+    rechecked: CitingNotes,
     /// `None` for a folder in no repository, and on a computer without Git.
     history: Option<FolderHistory>,
     /// Per concept, whether the recheck walk finds its cited code changed after its note: worked
     /// out once per read, the first time the palette asks.
     code_changed: OnceCell<Result<Arc<Vec<bool>>, GitUnknown>>,
+}
+
+/// The questions of [`EvidenceQuestion`] that Git answers.
+enum GitEvidence {
+    States,
+    StaleNotes,
+}
+
+/// One folder at one revision, and when each of its notes last changed. Apart from [`GitRead`], so
+/// that how a concept stands on its code never waits for the date of a note that cites none.
+struct DatesRead {
+    rows: EvidenceRows,
+    /// `None` as in [`GitRead::history`].
+    facts: Option<GitFacts>,
 }
 
 /// Answers how the notes of the folder held at `at` stand on the code they cite. `look` is the
@@ -51,10 +67,14 @@ pub(crate) async fn open_vault_evidence_states(
     look: u32,
     question: EvidenceQuestion,
 ) -> Result<EvidenceReply, String> {
-    if let EvidenceQuestion::CitedBy { paths, project } = question {
-        let (_, rows) = taken(&folders, webview.label(), at).await?;
-        return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
-    }
+    let question = match question {
+        EvidenceQuestion::CitedBy { paths, project } => {
+            let (_, rows) = taken(&folders, webview.label(), at).await?;
+            return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
+        }
+        EvidenceQuestion::States => GitEvidence::States,
+        EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
+    };
     let Some(read) = read_git(&webview, &folders, at, look).await? else {
         return Ok(EvidenceReply::HistoryMoving);
     };
@@ -71,10 +91,10 @@ pub(crate) async fn open_vault_doc_dates(
     look: u32,
     question: DocDatesQuestion,
 ) -> Result<DocDatesReply, String> {
-    let Some(read) = read_git(&webview, &folders, at, look).await? else {
+    let Some(read) = read_dates(&webview, &folders, at, look).await? else {
         return Ok(DocDatesReply::HistoryMoving);
     };
-    run_blocking(move || Ok(doc_dates(&read.rows, read.facts(), &question))).await
+    run_blocking(move || Ok(doc_dates(&read.rows, read.facts.as_ref(), &question))).await
 }
 
 /// The read every screen of this window shares at `at` and `look`; `None` when history moved under
@@ -88,7 +108,7 @@ async fn read_git(
     let app = webview.app_handle().clone();
     let reading = async {
         let (root, rows) = taken(folders, webview.label(), at).await?;
-        run_blocking(move || Ok(GitRead::of(&app.state::<KeptDates>(), &root, rows))).await
+        run_blocking(move || Ok(GitRead::of(&app.state::<KeptDates>(), &root, &rows))).await
     };
     let look = Look {
         open_id: at.open_id,
@@ -96,6 +116,28 @@ async fn read_git(
         look,
     };
     READS.read(webview.label(), look, reading).await
+}
+
+/// As [`read_git`], when every note last changed. It waits for a read of the cited code that runs
+/// for the same look, whose notes are then dated already.
+async fn read_dates(
+    webview: &tauri::Webview,
+    folders: &HeldFolders,
+    at: OpenVaultIdentity,
+    look: u32,
+) -> Result<Option<Arc<DatesRead>>, String> {
+    let app = webview.app_handle().clone();
+    let look = Look {
+        open_id: at.open_id,
+        revision: at.revision,
+        look,
+    };
+    let reading = async {
+        READS.wait_for_running(webview.label(), look).await;
+        let (root, rows) = taken(folders, webview.label(), at).await?;
+        run_blocking(move || Ok(DatesRead::of(&app.state::<KeptDates>(), &root, rows))).await
+    };
+    DATES.read(webview.label(), look, reading).await
 }
 
 /// What is read from the held folder in its turn: pointers to its rows, so the turn is short.
@@ -112,26 +154,60 @@ async fn taken(
 
 impl GitRead {
     /// `None` when history moved under every attempt.
-    fn of(kept: &KeptDates, root: &Path, rows: EvidenceRows) -> Option<Self> {
-        let citing = CitingNotes::of_concepts(&rows);
-        let documents: Vec<String> = rows.documents().map(ToString::to_string).collect();
-        let history = match folder_history(kept, root, &documents, &citing.cited_paths()) {
-            Ok(history) => Some(history?),
-            Err(cause) => {
-                log::info!("notes are dated by their files: {cause}");
-                None
+    fn of(kept: &KeptDates, root: &Path, rows: &EvidenceRows) -> Option<Self> {
+        let around = repository_around(root);
+        let (sources, choice) = match &around {
+            Ok(around) => {
+                let code = CodeSources::of(root, around);
+                (code.sources, code.choice)
             }
+            Err(_) => (Vec::new(), SourceChoice::default()),
         };
+        let citing = CitingNotes::of_concepts(rows, &choice);
+        let rechecked = CitingNotes::of_rechecked(rows, &choice);
+        let documents: HashSet<&str> = citing.documents().chain(rechecked.documents()).collect();
+        let documents: Vec<String> = documents.into_iter().map(ToString::to_string).collect();
+        let cited = sources.into_iter().enumerate();
+        let cited = cited.map(|(at, source)| (source, citing.cited_paths(at)));
+        let history = around.and_then(|_| folder_history(kept, root, &documents, cited.collect()));
         Some(Self {
-            rows,
             citing,
-            history,
+            rechecked,
+            history: or_dated_by_files(history)?,
             code_changed: OnceCell::new(),
         })
     }
+}
 
-    fn facts(&self) -> Option<&GitFacts> {
-        self.history.as_ref().map(|history| &history.facts)
+impl DatesRead {
+    /// `None` when history moved under every attempt.
+    fn of(kept: &KeptDates, root: &Path, rows: EvidenceRows) -> Option<Self> {
+        let documents: Vec<String> = rows.documents().map(ToString::to_string).collect();
+        let history = repository_around(root).and_then(|around| {
+            let no_code = (CodeSources::around(&around), Vec::new());
+            folder_history(kept, root, &documents, vec![no_code])
+        });
+        Some(Self {
+            rows,
+            facts: or_dated_by_files(history)?.map(|history| history.facts),
+        })
+    }
+}
+
+/// `None` when history moved under every attempt; `Some(None)` without a repository or Git.
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is asked again, the inner None is an answer"
+)]
+fn or_dated_by_files(
+    history: Result<Option<FolderHistory>, String>,
+) -> Option<Option<FolderHistory>> {
+    match history {
+        Ok(history) => Some(Some(history?)),
+        Err(cause) => {
+            log::info!("notes are dated by their files: {cause}");
+            Some(None)
+        }
     }
 }
 
@@ -147,19 +223,36 @@ pub(crate) async fn search_marks(
     wait: bool,
 ) -> Result<GitMarks, String> {
     let folders = webview.state::<HeldFolders>();
-    let read = if wait {
-        read_git(webview, &folders, at, look.look).await?
+    let (read, dates) = if wait {
+        let read = read_git(webview, &folders, at, look.look).await?;
+        (read, read_dates(webview, &folders, at, look.look).await?)
     } else {
         let shared = Look {
             open_id: at.open_id,
             revision: at.revision,
             look: look.look,
         };
-        READS.finished(webview.label(), shared)
+        let read = READS.finished(webview.label(), shared);
+        (read, DATES.finished(webview.label(), shared))
     };
-    let Some(read) = read else {
-        return Ok(GitMarks::reading());
-    };
+    Ok(GitMarks {
+        changed: dates.map_or(Err(GitUnknown::Reading), |dates| {
+            changed_marks(&dates, look.now_ms)
+        }),
+        code_changed: match read {
+            None => Err(GitUnknown::Reading),
+            Some(read) => code_changed_marks(webview, at, &folders, read).await,
+        },
+    })
+}
+
+/// Per concept, the recheck walk's answer, worked out once for `read`.
+async fn code_changed_marks(
+    webview: &tauri::Webview,
+    at: OpenVaultIdentity,
+    folders: &HeldFolders,
+    read: Arc<GitRead>,
+) -> Result<Vec<bool>, GitUnknown> {
     let code_changed = read
         .code_changed
         .get_or_init(|| async {
@@ -183,35 +276,38 @@ pub(crate) async fn search_marks(
         })
         .await
         .clone();
-    let changed = match read.facts() {
-        None => Err(GitUnknown::NoHistory),
-        Some(facts) => Ok(ChangedWindow::ALL.map(|window| {
-            let question = DocDatesQuestion::Recent {
-                now_ms: look.now_ms,
-                days: Some(window.days()),
-            };
-            // A concept past the end changed in no window.
-            let mut flags: Vec<bool> = Vec::new();
-            if let DocDatesReply::Recent { concepts, .. } =
-                doc_dates(&read.rows, Some(facts), &question)
-            {
-                for recent in concepts {
-                    let at = recent.concept as usize;
-                    if flags.len() <= at {
-                        flags.resize(at + 1, false);
-                    }
-                    if let Some(flag) = flags.get_mut(at) {
-                        *flag = true;
-                    }
+    code_changed.map(|flags| flags.to_vec())
+}
+
+/// Per window, whether each concept changed in it; one past the end changed in none.
+fn changed_marks(
+    dates: &DatesRead,
+    now_ms: i64,
+) -> Result<[Vec<bool>; ChangedWindow::ALL.len()], GitUnknown> {
+    let Some(facts) = &dates.facts else {
+        return Err(GitUnknown::NoHistory);
+    };
+    Ok(ChangedWindow::ALL.map(|window| {
+        let question = DocDatesQuestion::Recent {
+            now_ms,
+            days: Some(window.days()),
+        };
+        let mut flags: Vec<bool> = Vec::new();
+        if let DocDatesReply::Recent { concepts, .. } =
+            doc_dates(&dates.rows, Some(facts), &question)
+        {
+            for recent in concepts {
+                let at = recent.concept as usize;
+                if flags.len() <= at {
+                    flags.resize(at + 1, false);
+                }
+                if let Some(flag) = flags.get_mut(at) {
+                    *flag = true;
                 }
             }
-            flags
-        })),
-    };
-    Ok(GitMarks {
-        changed,
-        code_changed: code_changed.map(|flags| flags.to_vec()),
-    })
+        }
+        flags
+    }))
 }
 
 /// Per concept, whether the recheck walk finds the code its own note cites changed after the
@@ -221,11 +317,10 @@ fn code_changed(
     read: &GitRead,
     sources: &[Option<Arc<str>>],
 ) -> Result<Arc<Vec<bool>>, GitUnknown> {
-    if read.citing.cited_paths().is_empty() || read.history.is_none() {
+    if !read.citing.cite_code() || read.history.is_none() {
         return Err(GitUnknown::NotCompared);
     }
-    let EvidenceReply::StaleNotes { notes } = evidence(kept, read, &EvidenceQuestion::StaleNotes)
-    else {
+    let EvidenceReply::StaleNotes { notes } = evidence(kept, read, &GitEvidence::StaleNotes) else {
         return Err(GitUnknown::NotCompared);
     };
     let stale: HashSet<&str> = notes.iter().map(|note| note.slug.as_str()).collect();
@@ -237,27 +332,19 @@ fn code_changed(
     ))
 }
 
-fn evidence(kept: &KeptDates, read: &GitRead, question: &EvidenceQuestion) -> EvidenceReply {
-    let rechecked;
+/// How the notes of `read` stand on the code they cite.
+fn evidence(kept: &KeptDates, read: &GitRead, question: &GitEvidence) -> EvidenceReply {
     let citing = match question {
-        EvidenceQuestion::States if read.citing.cited_paths().is_empty() => {
-            return EvidenceReply::NoPaths;
-        }
-        EvidenceQuestion::States => &read.citing,
-        EvidenceQuestion::StaleNotes => {
-            rechecked = CitingNotes::of_rechecked(&read.rows);
-            &rechecked
-        }
-        EvidenceQuestion::CitedBy { paths, project } => {
-            return cited_by(&read.rows, paths, project.as_deref());
-        }
+        GitEvidence::States if !read.citing.cite_code() => return EvidenceReply::NoPaths,
+        GitEvidence::States => &read.citing,
+        GitEvidence::StaleNotes => &read.rechecked,
     };
     let Some(history) = &read.history else {
         return EvidenceReply::Unreadable;
     };
-    let unchanged: HashSet<_> = history.unchanged(kept, citing.moved_pairs(&history.facts));
+    let unchanged = history.unchanged(kept, citing.moved_pairs(&history.facts));
     match question {
-        EvidenceQuestion::StaleNotes => citing.stale_notes(&history.facts, &unchanged),
-        _ => citing.states(&history.facts, &unchanged),
+        GitEvidence::StaleNotes => citing.stale_notes(&history.facts, &unchanged),
+        GitEvidence::States => citing.states(&history.facts, &unchanged),
     }
 }

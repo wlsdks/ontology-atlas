@@ -728,8 +728,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           ports: {
             gitState: () => gitRecheckState(rootPath),
             staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null, revisionPast),
-            uncommitted: async (vaultPaths, repoPaths) => {
-              const answer = await gitUncommittedPaths(rootPath, vaultPaths, repoPaths);
+            uncommitted: async (vaultPaths, codePaths, source) => {
+              const answer = await gitUncommittedPaths(rootPath, vaultPaths, codePaths, source);
               // A path Git was not asked about counts as changed, so its concept is skipped.
               return answer ? [...answer.changed, ...answer.unchecked] : null;
             },

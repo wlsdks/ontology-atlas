@@ -28,31 +28,32 @@ const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REA
  * Recheck's first tab: how many parts of the map may be out of date and how many are settled, the
  * two tiers grouped by the change behind them, and the selected part in a side pane.
  */
-export function RecheckSection({ reading, board, searched, onOpenFolder, onSeeMerged }: {
+export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   reading: RecheckReading;
   board: RecheckBoard;
-  /** The repository the cited files were looked for in; null until it is known. */
-  searched: string | null;
   /** Null for the example, which has no folder to change. */
   onOpenFolder: (() => void) | null;
   onSeeMerged: () => void;
 }) {
   const t = useTranslations('changeBriefing.recheck');
+  const codeFolder = useTranslations('codeFolder');
+  const locale = useLocale();
   const headingId = useId();
-  const { recheck, availability, mapCheck } = reading;
+  const { recheck, availability, mapCheck, searched, unreached } = reading;
   const { triage, settled } = board;
   const busy = reading.reading || board.readingCauses;
-  const unmeasured = UNMEASURED[availability];
+  const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
-  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && availability !== 'reading' && mapCheck?.found.state !== 'failed';
+  const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && unreached.length === 0 && availability !== 'reading' && mapCheck?.found.state !== 'failed';
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const selection = useSelection(board, chosen);
   const { gone, moved } = staleParts(triage);
   const onlyGone = remaining > 0 && gone === remaining;
+  const isConnected = searched.some((source) => source.connected);
   /* More files missing than found says the map stands beside the wrong code before it says each file is gone. */
-  const doubtsFolder = !busy && onOpenFolder !== null && gone > moved + reading.intact;
-  const why = onlyGone ? (searched ? t('lookedIn', { folder: folderName(searched) }) : t('lookedInUnnamed'))
+  const doubtsFolder = !busy && !isConnected && onOpenFolder !== null && gone > moved + reading.intact;
+  const why = onlyGone ? t(searched.length > 1 ? 'lookedInSeveral' : isConnected ? 'lookedInConnected' : 'lookedIn', { folder: new Intl.ListFormat(locale).format(searched.map((source) => folderName(source.root))) })
     : gone > 0 ? t('ledeWhyMixed', { gone })
       : moved === remaining ? t('ledeWhy') : null;
   const checkGroups = recheck.groups.filter(isCheckGroup);
@@ -73,6 +74,12 @@ export function RecheckSection({ reading, board, searched, onOpenFolder, onSeeMe
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
     {board.causesUnread && remaining > 0 ? <p role="status" data-testid="recheck-causes-unread" className="text-body text-[color:var(--color-danger-text)]">{t('causesUnread')}</p> : null}
+    {unreached.length > 0 ? <div data-testid="recheck-code-unreached" className="flex items-center gap-6">
+      <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+        {unreached[0]!.root === '' ? t('codeUnreadRecord') : t('codeUnreached', { folder: new Intl.ListFormat(locale).format(unreached.map((source) => folderName(source.root))) })}
+      </p>
+      <Button variant="outline" size="md" className="flex-none" onClick={onSeeMerged}>{codeFolder('connect')}</Button>
+    </div> : null}
     {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">
       <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t(unmeasured)}</p>
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>

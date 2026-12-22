@@ -166,7 +166,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'recheck',
-    build: () => buildRecheckBrief({ vaultRoot: ROOT, locale: 'en', concepts: [{ slug: 'capabilities/a', text: PLANTED, files: [] }] }),
+    build: () => buildRecheckBrief({ vaultRoot: ROOT, locale: 'en', concepts: [{ slug: 'capabilities/a', text: PLANTED, source: null, files: [] }] }),
     first: { en: 'Each concept below is a document' },
   },
   {
