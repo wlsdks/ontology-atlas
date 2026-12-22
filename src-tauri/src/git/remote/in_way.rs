@@ -360,7 +360,7 @@ fn not_held_in(
         for entry in entries {
             let entry = entry.map_err(|error| unread(&folder, &error))?;
             let kind = entry.file_type().map_err(|error| unread(&folder, &error))?;
-            let name = [folder.as_slice(), &bytes_of(entry.file_name())].join(&b'/');
+            let name = [folder.as_slice(), &bytes_of(&entry.file_name())].join(&b'/');
             if kind.is_dir() {
                 folders.push(name);
             } else if !held.holds(&name)? {

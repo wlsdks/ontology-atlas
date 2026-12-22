@@ -519,17 +519,17 @@ fn a_secret_moved_while_its_name_is_filled_again() {
         move_file(scratch, ".env", "settings.md");
         move_file(scratch, "aside", ".env");
     };
-    let mut cases: Vec<(&str, Option<&str>, Fill<'_>)> = vec![
-        ("sweep-filled", None, &new),
-        ("sweep-swapped", Some("An older note.\n"), &swapped),
-    ];
     #[cfg(unix)]
     let linked = |scratch: &Scratch| {
         std::os::unix::fs::symlink("settings.md", scratch.work.join(".env")).unwrap();
     };
-    #[cfg(unix)]
-    cases.push(("sweep-linked", None, &linked));
-    for (name, before, fill) in cases {
+    let cases: &[(&str, Option<&str>, Fill<'_>)] = &[
+        ("sweep-filled", None, &new),
+        ("sweep-swapped", Some("An older note.\n"), &swapped),
+        #[cfg(unix)]
+        ("sweep-linked", None, &linked),
+    ];
+    for &(name, before, fill) in cases {
         let scratch = Scratch::new(name);
         write(&scratch, ".env", DOTENV);
         if let Some(before) = before {

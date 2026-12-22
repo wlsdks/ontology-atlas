@@ -3,7 +3,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
-use std::ffi::OsString;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -98,7 +98,7 @@ impl<'a> HeldFiles<'a> {
         let mut listed = self.listed.borrow_mut();
         let names = listed.entry(folder.to_path_buf()).or_insert_with(|| {
             let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-            entries.map(|entry| bytes_of(entry.file_name())).collect()
+            entries.map(|entry| bytes_of(&entry.file_name())).collect()
         });
         names.clone()
     }
@@ -109,18 +109,18 @@ pub(super) fn path_of(name: &[u8]) -> PathBuf {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
-        PathBuf::from(std::ffi::OsStr::from_bytes(name))
+        PathBuf::from(OsStr::from_bytes(name))
     }
     #[cfg(not(unix))]
     PathBuf::from(String::from_utf8_lossy(name).into_owned())
 }
 
 /// The name of one entry of a folder, as Git would write it.
-pub(super) fn bytes_of(name: OsString) -> Vec<u8> {
+pub(super) fn bytes_of(name: &OsStr) -> Vec<u8> {
     #[cfg(unix)]
     {
-        use std::os::unix::ffi::OsStringExt;
-        name.into_vec()
+        use std::os::unix::ffi::OsStrExt;
+        name.as_bytes().to_vec()
     }
     #[cfg(not(unix))]
     name.to_string_lossy().into_owned().into_bytes()

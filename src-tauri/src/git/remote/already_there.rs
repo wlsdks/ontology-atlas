@@ -28,7 +28,7 @@ pub(super) fn already_there(
     let is_same_link = |it: &&Met<'_>| {
         let target = fs::read_link(held.path(it.name));
         let written = printed(repo_root, &["cat-file", "blob", it.id]);
-        target.is_ok_and(|target| Some(bytes_of(target.into_os_string())) == written)
+        target.is_ok_and(|target| Some(bytes_of(&target.into_os_string())) == written)
     };
     let links = met.iter().filter(|it| it.is_link && it.writes_a_link);
     let mut same: BTreeSet<&[u8]> = links.filter(is_same_link).map(|it| it.name).collect();
