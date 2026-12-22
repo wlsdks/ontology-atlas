@@ -99,12 +99,12 @@ export async function listTauriDirectoryNames(rootPath: string): Promise<string[
 }
 
 /** Every entry name in a folder, files and dot entries included; never their contents. */
-export async function listTauriEntryNames(rootPath: string): Promise<string[]> {
+export async function listTauriEntryNames(rootPath: string, relativePath = ''): Promise<string[]> {
   const invoke = getTauriInvoke();
   if (!invoke) return [];
   const entries = await invoke<TauriVaultEntry[]>('list_vault_directory', {
     rootPath,
-    relativePath: '',
+    relativePath,
   });
   return entries.map((entry) => entry.name);
 }

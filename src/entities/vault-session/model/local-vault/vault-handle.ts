@@ -52,9 +52,9 @@ export async function resolveVaultHandle(
   const pickedPath = getTauriVaultRootPath(handle);
   if (!pickedPath) return { handle, redirectedFrom: null, codeProjectRoot: null };
 
-  const resolved = await resolvePickedVaultFolder(pickedPath, async (candidate) => {
+  const resolved = await resolvePickedVaultFolder(pickedPath, async (relativePath) => {
     try {
-      return await listTauriEntryNames(candidate);
+      return await listTauriEntryNames(pickedPath, relativePath);
     } catch {
       return null;
     }

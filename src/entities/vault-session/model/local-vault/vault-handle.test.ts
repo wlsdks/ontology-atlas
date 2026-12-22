@@ -22,10 +22,11 @@ it('finds the map in a picked project from what the app lists, files and folders
   const project = '/work/todo-shop';
   installInvoke(tauriApiMock, ({ command, args }) => {
     if (command !== 'list_vault_directory') return null;
-    if ((args as { rootPath: string }).rootPath === `${project}/atlas`) {
-      return [{ name: 'project.md', kind: 'file' }, { name: 'domains', kind: 'directory' }];
-    }
-    if ((args as { rootPath: string }).rootPath === project) return [{ name: 'package.json', kind: 'file' }, { name: 'atlas', kind: 'directory' }];
+    const { rootPath, relativePath } = args as { rootPath: string; relativePath: string };
+    // Asked of the folder the person granted, never of one inside it.
+    if (rootPath !== project) throw new Error('vault-root-not-granted');
+    if (relativePath === 'atlas') return [{ name: 'project.md', kind: 'file' }, { name: 'domains', kind: 'directory' }];
+    if (relativePath === '') return [{ name: 'package.json', kind: 'file' }, { name: 'atlas', kind: 'directory' }];
     throw new Error('not found');
   });
   const resolved = await resolveVaultHandle(createTauriVaultHandle(project), { detectCodeProject: true });

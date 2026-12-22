@@ -29,9 +29,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  listTauriEntryNames: async (rootPath: string) => {
-    const names = mocks.entries[rootPath];
-    if (!names) throw new Error(`not a directory: ${rootPath}`);
+  listTauriEntryNames: async (rootPath: string, relativePath = '') => {
+    const names = mocks.entries[relativePath ? `${rootPath}/${relativePath}` : rootPath];
+    if (!names) throw new Error(`not a directory: ${rootPath}/${relativePath}`);
     return names;
   },
   tauriVaultPathExists: async () => true,

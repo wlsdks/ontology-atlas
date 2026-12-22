@@ -11,8 +11,11 @@ export interface PickedVaultResolution {
   redirected: boolean;
 }
 
-/** Every entry name of a folder, its files included, or `null` when it cannot be read. */
-export type ReadChildNames = (rootPath: string) => Promise<readonly string[] | null>;
+/**
+ * Every entry name of a folder inside the picked one (`''` for itself), its files included, or `null`
+ * when it cannot be read. Asked of the picked folder, the one the person granted.
+ */
+export type ReadChildNames = (relativePath: string) => Promise<readonly string[] | null>;
 
 /** A map has Markdown at its top level; a source folder named `atlas` normally does not. */
 const holdsMarkdown = (names: readonly string[]) => names.some((name) => name.toLowerCase().endsWith('.md'));
@@ -32,17 +35,24 @@ export async function resolvePickedVaultFolder(
   const root = pickedRootPath.replace(/[/\\]+$/, '');
   if (!root) return stay;
   const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  for (const { path, isMap } of PLACES) {
-    const candidate = [root, ...path].join(separator);
-    let names: readonly string[] | null;
+  const namesAt = async (path: readonly string[]) => {
     try {
-      names = await readChildNames(candidate);
+      return await readChildNames(path.join('/'));
     } catch {
       // Unreadable or absent: not a redirect, and not an error either. The person picked a folder
       // that can be opened on its own terms, and that is what happens.
-      continue;
+      return null;
     }
-    if (names !== null && isMap(names)) return { rootPath: candidate, redirected: true };
+  };
+  for (const { path, isMap } of PLACES) {
+    // A project's own map, picked or reopened: a folder inside it with the same name is part of it.
+    if (!root.endsWith(separator + path.join(separator))) continue;
+    const own = await namesAt([]);
+    if (own !== null && isMap(own)) return stay;
+  }
+  for (const { path, isMap } of PLACES) {
+    const names = await namesAt(path);
+    if (names !== null && isMap(names)) return { rootPath: [root, ...path].join(separator), redirected: true };
   }
   return stay;
 }
