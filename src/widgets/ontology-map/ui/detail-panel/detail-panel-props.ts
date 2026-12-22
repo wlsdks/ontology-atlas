@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
+import type { ProjectSourceView, ProposalConfidence } from "@/shared/lib/project-source/project-source-protocol";
 import type { ConceptReach } from "../../model/concept-reach";
 import type { ConnectionGroupsView } from "./map-datasheet";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -61,6 +61,9 @@ export interface ConceptReview {
   /** `reviewed_at` as written, only while the confirmation still matches the file. */
   reviewedOn: string | null;
 }
+
+/** What the panel changes in place. */
+export type ConceptEditMode = "rename" | "describe" | "delete";
 
 export interface OntologyMapDetailPanelProps {
   /** Canonical `kind:slug` handle used by URL state and installed-app proof. */
@@ -134,6 +137,9 @@ export interface OntologyMapDetailPanelProps {
   /** Deletes after a confirmation naming what still points here. */
   deleteConcept?: { referrers: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
   onCreateLinked?: () => void;
+  /** An edit the map's menu asked for: it opens here at once, and `onAskedEditTaken` lets go of the ask. */
+  askedEdit?: ConceptEditMode | null;
+  onAskedEditTaken?: () => void;
   /**
    * "Verbally Instruct Agent": the first-word generator builds the sentence from this concept's blanks and this panel only reports who
    * clicked, so two entry points cannot diverge. Without a bridge (web) it is not injected and handoff copy becomes the primary action.
@@ -207,7 +213,7 @@ export interface OntologyMapDetailPanelProps {
     reason: string;
     confirmLabel: string;
     pickOtherLabel: string;
-    confidence: "high" | "medium";
+    confidence: ProposalConfidence;
   } | null;
   /** Confirm the guessed folder directly, **with no picker** (one click). */
   onProjectSourceConfirmProposal?: () => void | Promise<void>;

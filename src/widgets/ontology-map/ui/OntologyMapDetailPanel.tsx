@@ -20,6 +20,8 @@ import {
 import { useTranslations } from "use-intl";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useRowDisclosure } from "@/shared/lib/list-rows/use-row-disclosure";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Surface, SummaryFreshnessRow, Textarea } from "@/shared/ui";
@@ -40,7 +42,11 @@ import { PanelFooter, panelActionClass } from "./detail-panel/PanelFooter";
 import { ProjectSourceRemedy } from "./detail-panel/ProjectSourceRemedy";
 import { ProjectSourcePendingRows, ProjectSourceStatusIcon } from "./detail-panel/project-source-status";
 import { RelationsZone } from "./detail-panel/RelationsZone";
-import type { OntologyMapDetailPanelProps } from "./detail-panel/detail-panel-props";
+import type { ConceptEditMode, OntologyMapDetailPanelProps } from "./detail-panel/detail-panel-props";
+
+/** Another concept takes this panel, and the text in its field, away. */
+const REPLACED_BY = ["p"] as const;
+const EDIT_TRIGGER = '[data-testid="map-detail-panel-edit-menu-trigger"]';
 
 /**
  * The compact concept panel (`docs/features/map/node-detail-actions.md`). Its first screen answers
@@ -77,6 +83,8 @@ export function OntologyMapDetailPanel({
   onSaveDescription,
   undocumented = false,
   deleteConcept,
+  askedEdit = null,
+  onAskedEditTaken,
   onAskAgent,
   discoveryAction,
   codeRow,
@@ -100,7 +108,23 @@ export function OntologyMapDetailPanel({
   const tPanel = useTranslations("conceptPanel");
   const tReview = useTranslations("vaultWidgets.parts.sidebar.review");
   const tEdit = useTranslations("conceptPanel.edit");
-  const [editMode, setEditMode] = useState<ConceptEditMode | null>(null);
+  const [editMode, setEditMode] = useState<ConceptEditMode | null>(askedEdit);
+  // Asked from the map's own menu: taken while rendering, then handed back so the next opening is not asked.
+  const [takenEdit, setTakenEdit] = useState(askedEdit);
+  if (askedEdit !== takenEdit) {
+    setTakenEdit(askedEdit);
+    if (askedEdit) setEditMode(askedEdit);
+  }
+  useEffect(() => {
+    if (askedEdit) onAskedEditTaken?.();
+  }, [askedEdit, onAskedEditTaken]);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const focusIntent = useFocusIntent();
+  // The field or question that closes held the keyboard, so the menu that opened it takes it back.
+  const endEdit = () => {
+    setEditMode(null);
+    focusIntent.focus(() => panelRef.current?.querySelector<HTMLElement>(EDIT_TRIGGER));
+  };
   const isProject = kind === "project";
   const isDocument = kind === "document";
   const showProjectSource = isProject && projectSource !== null;
@@ -174,7 +198,7 @@ export function OntologyMapDetailPanel({
       : []),
     ...(review?.unverifiable ? [{ id: "unverifiable" as const, line: tReview("unverifiablePlain") }] : []),
     ...(reasonsMissing > 0 ? [{ id: "reasons-missing" as const, line: tPanel("reasonsMissing", { count: reasonsMissing }) }] : []),
-    ...(mtimeConflict ? [{ id: "edit-conflict" as const, line: <span role="status">{labels.editConflictMessage}</span> }] : []),
+    ...(mtimeConflict ? [{ id: "edit-conflict" as const, line: <span role="status">{labels.editConflictMessage}</span>, action: openDocument }] : []),
     ...(summaryLine ? [{ id: "summary" as const, line: summaryLine }] : []),
   ];
   const lead = judgmentItems[0];
@@ -276,6 +300,7 @@ export function OntologyMapDetailPanel({
       ].join(" ")}
     >
       <div
+        ref={panelRef}
         role="group"
         aria-label={title}
         data-testid="map-detail-panel"
@@ -320,7 +345,7 @@ export function OntologyMapDetailPanel({
                   initial={title}
                   testId="map-detail-panel-rename"
                   onSave={onRename}
-                  onDone={() => setEditMode(null)}
+                  onDone={endEdit}
                 />
               ) : undefined
             }
@@ -330,7 +355,7 @@ export function OntologyMapDetailPanel({
               title={title}
               referrers={deleteConcept.referrers}
               onDelete={deleteConcept.onDelete}
-              onDone={() => setEditMode(null)}
+              onDone={endEdit}
             />
           ) : null}
 
@@ -465,7 +490,7 @@ export function OntologyMapDetailPanel({
                   initial={definition ?? ""}
                   testId="map-detail-panel-describe"
                   onSave={onSaveDescription}
-                  onDone={() => setEditMode(null)}
+                  onDone={endEdit}
                 />
               ) : definitionUnread ? null : (
                 <MeaningZone
@@ -528,8 +553,6 @@ export function OntologyMapDetailPanel({
   );
 }
 
-type ConceptEditMode = "rename" | "describe" | "delete";
-
 /** One field that saves on Enter and leaves on Escape; the panel stays where it is. */
 function InPlaceEditor({
   multiline,
@@ -549,11 +572,13 @@ function InPlaceEditor({
   const t = useTranslations("conceptPanel.edit");
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const releaseUnsaved = useUnsavedText(value !== initial, REPLACED_BY);
   const save = async () => {
     if (saving || (!multiline && !value.trim())) return;
     setSaving(true);
     try {
       await onSave(value);
+      releaseUnsaved();
       onDone();
     } catch {
       setSaving(false);
@@ -563,7 +588,7 @@ function InPlaceEditor({
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      onDone();
+      closeKeepingUnsavedText(onDone);
       return;
     }
     if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event)) {
@@ -644,7 +669,7 @@ function DeleteConfirm({
     >
       <p className="text-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t("deleteTitle", { title })}</p>
       <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
-        {referrers.length > 0 ? t("deleteReferrers", { count: referrers.length }) : t("deleteNoReferrers")}
+        {referrers.length > 0 ? t("deleteReferrers", { title, count: referrers.length }) : t("deleteNoReferrers")}
       </p>
       {shown.length > 0 ? (
         <ul data-testid="map-detail-panel-delete-referrers" className="flex flex-col gap-0.5 text-label text-[color:var(--map-panel-text-secondary)]">

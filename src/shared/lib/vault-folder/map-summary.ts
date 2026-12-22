@@ -43,9 +43,10 @@ function isCount(value: unknown): value is number {
 
 /**
  * The picture a stored summary draws, or null for anything that is not one: an older record has
- * none, and a damaged one must read as none rather than fail the screen.
+ * none, and a damaged one must read as none rather than fail the screen. Its names are those of
+ * `locale` where the map has them, else the titles.
  */
-export function readVaultMapSummary(value: unknown): MapSummaryPicture | null {
+export function readVaultMapSummary(value: unknown, locale: string | null = null): MapSummaryPicture | null {
   if (!value || typeof value !== "object") return null;
   const summary = value as Partial<Omit<VaultMapSummary, "format">> & { format?: unknown };
   if (!READABLE_FORMATS.has(summary.format) || typeof summary.nodes !== "string" || typeof summary.edges !== "string") return null;
@@ -76,7 +77,8 @@ export function readVaultMapSummary(value: unknown): MapSummaryPicture | null {
     edges.push([from, to]);
   }
   const labels = new Map<number, string>();
-  for (const entry of Array.isArray(summary.labels) ? summary.labels : []) {
+  const localized: unknown = locale === null ? undefined : summary.localized?.[locale];
+  for (const entry of [summary.labels, localized].flatMap((names): unknown[] => (Array.isArray(names) ? names : []))) {
     if (Array.isArray(entry) && isCount(entry[0]) && entry[0] < nodes.length && typeof entry[1] === "string") labels.set(entry[0], entry[1]);
   }
   let held: Map<number, number> | null = null;

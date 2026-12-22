@@ -52,7 +52,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
 vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
 
-const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']> }));
+const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined) }));
 vi.mock('../model/use-folder-mcp', () => ({
   useFolderMcp: () => ({
     mcpFactsOf: (client: { id: string; files: readonly string[] }): Omit<McpFacts, 'agentPresent'> => ({
@@ -69,7 +69,8 @@ vi.mock('../model/use-folder-mcp', () => ({
     configTextOf: () => "{}",
     folderName: 'atlas-vault',
     handle: { name: 'atlas-vault' },
-    lastReadAt: null,
+    lastReadAt: folder.lastReadAt,
+    readAgain: folder.readAgain,
     server: { pending: false, launch: {}, reason: null },
   }),
 }));
@@ -103,9 +104,11 @@ beforeEach(() => {
     runtime('codex-acp', 'Codex', 'ready', { isolated: false }),
     runtime('cursor', 'Cursor', 'cli-missing'),
     runtime('gemini', 'Gemini CLI', 'cli-missing'),
-    runtime('goose', 'goose', 'cli-missing'),
+    runtime('goose', 'goose', 'cli-missing', { isolated: false }),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
+  folder.lastReadAt = null;
+  folder.readAgain.mockClear();
   landing.tab = 'agents';
   detection.calls = 0;
   doctor.scan.mockClear();
@@ -117,7 +120,7 @@ async function openMcpTab() {
 }
 
 describe('chat agents tab', () => {
-  it('lists the agents on this computer first, then the ones to install, with the MCP targets leading each group', async () => {
+  it('lists the agents on this computer first, then the ones to install, then the ones it cannot chat with, with the MCP targets leading each group', async () => {
     await renderPage();
     const here = await screen.findByTestId('agents-chat-here');
     expect(within(here).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual([
@@ -128,8 +131,8 @@ describe('chat agents tab', () => {
     expect(within(available).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual([
       'agents-chat-row-cursor',
       'agents-chat-row-gemini',
-      'agents-chat-row-goose',
     ]);
+    expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose']);
     // A product wears its own name: Claude Agent's adapter is listed as Claude Code.
     expect(within(here).getByText('Claude Code')).toBeInTheDocument();
   });
@@ -252,8 +255,28 @@ describe('MCP tab', () => {
       fireEvent.click(screen.getByTestId(`agents-row-${id}`));
       const lane = await screen.findByTestId(`agents-lane-mcp-${id}`);
       expect(lane).toHaveAttribute('data-path-state', 'ready');
-      expect(lane).toHaveTextContent(ko.agents.board.mcp.written);
+      expect(lane).toHaveTextContent(ko.agents.board.mcp.written.split('{agent}')[1]!.trim());
     }
+  });
+
+  it('says a written config waits for the agent to be installed, not for a restart', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing')];
+    folder.file = { 'claude-code': 'ready' };
+    await renderPage();
+    const mcp = await openMcpTab();
+    expect(within(mcp).getByTestId('agents-row-claude-code')).toHaveTextContent('적어 둠 · Claude Code 설치하면 연결돼요');
+  });
+
+  it('never dates a read ahead of its own clock, and reads again when asked', async () => {
+    folder.lastReadAt = Date.now() + 40_000;
+    await renderPage();
+    await openMcpTab();
+    expect(screen.getByTestId('agents-folder-server')).toHaveTextContent('방금');
+    expect(screen.getByTestId('agents-folder-server')).not.toHaveTextContent('후');
+    const calls = detection.calls;
+    fireEvent.click(screen.getByRole('button', { name: ko.agents.board.server.checkAgain }));
+    expect(folder.readAgain).toHaveBeenCalledTimes(1);
+    expect(detection.calls).toBe(calls + 1);
   });
 
   it('hands Cursor and Antigravity a config to copy and never a Connect press', async () => {

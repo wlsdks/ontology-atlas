@@ -1,15 +1,14 @@
 {
   "title": "Organization",
   "lede": "How this organization really runs, with who said it and when.",
-  "emptyTitle": "Nothing has been read yet.",
+  "emptyTitle": "Nothing has been read yet",
   "emptyBody": "Drop your notes, minutes and documents here, or press Add files.",
-  "sourcesWaitingBody": "{count, plural, one {# source is waiting.} other {# sources are waiting.}} Reading sorts out who decides what, where accounts differ, and what was promised by when.",
   "readingTitle": "Reading your sources",
   "readingWritten": "{count, plural, one {# document written so far} other {# documents written so far}}",
   "readingSources": "{count, plural, one {Reading # source} other {Reading # sources}}",
-  "codebaseTitle": "This is a codebase folder.",
+  "codebaseTitle": "This is a codebase folder",
   "codebaseBody": "An organization is kept in a folder of its own.",
-  "openSources": "Open sources",
+  "openSources": "{fileManager, select, finder {Show sources in Finder} explorer {Show sources in File Explorer} other {Show sources in file manager}}",
   "written": "On paper",
   "said": "Said",
   "seen": "Seen",
@@ -57,7 +56,7 @@
   "repair": "Have them corrected",
   "stance": "{says, select, opposed_by {Opposed by} other {Wanted by}} {subject} · said by {speaker}",
   "openQuestions": "Open questions",
-  "readFailed": "Could not read this folder's documents.",
+  "readFailed": "Could not read this folder's documents",
   "readAgain": "Read again",
   "reveal": "{fileManager, select, finder {Show in Finder} explorer {Show in File Explorer} other {Show in file manager}}",
   "view": {
@@ -115,7 +114,7 @@
     "seatLines": "{count, plural, one {# line for this seat} other {# lines for this seat}}",
     "findSeat": "Find a seat, a person or a unit",
     "noSeatFound": "No seat matches.",
-    "noSeatsTitle": "No seat is on file yet.",
+    "noSeatsTitle": "No seat is on file yet",
     "noSeatsBody": "Read the sources first; the seats come from them.",
     "noneTickedTitle": "Who will be in the room?",
     "noneTickedBody": "Tick the seats. Atlas lists what to ask each and what they could settle.",
@@ -171,7 +170,7 @@
       "measures": "{count, plural, one {# measure with no value yet} other {# measures with no value yet}}"
     },
     "copy": "Copy the report",
-    "nothingTitle": "Nothing to report yet.",
+    "nothingTitle": "Nothing to report yet",
     "nothingBody": "It fills as accounts differ, paper stops matching practice and promises pass their date.",
     "back": "Back to the report",
     "measure": {
@@ -353,8 +352,7 @@
     "valuesOf": "Values of {name}",
     "valueRow": "{amount}, {date}, {basis}",
     "chart": "Run chart of {name}",
-    "noGoalTitle": "A measure belongs to a goal.",
-    "noGoalBody": "Read your sources in Organization first.",
+    "noGoalTitle": "A measure belongs to a goal",
     "noMeasureTitle": "No measure yet",
     "find": "Find measures in the sources",
     "findMore": "Find more in the sources",
@@ -435,7 +433,6 @@
     "foundNothing": "The sources name no new step of {title}.",
     "emptyTitle": "No flow yet",
     "emptyBody": "The agent reads your sources and writes each piece of work's steps in order, each with its quote.",
-    "noWorkBody": "Add a piece of work in Organization first; its steps are then found in the sources.",
     "onlyWritten": "Only on paper",
     "stepName": "{position}, {title}, done by {doers}",
     "stepNameNoDoer": "{position}, {title}, who does it is not known yet",
@@ -512,7 +509,7 @@
       "sectionCount": "{kind}: {expected} sections expected, {count} found. ## Mine is not counted."
     },
     "problemShort": "Breaks the shape",
-    "nothingTitle": "Read your sources in Organization first.",
+    "nothingTitle": "Nothing to write from yet",
     "runWrite": "Write a deliverable",
     "runFix": "Fix a deliverable's lines",
     "listReading": "Reading the deliverables…",
@@ -520,7 +517,6 @@
     "fixShape": "Ask to fix the shape",
     "fixShapeLine": "Fix the shape"
   },
-  "emptyAddBody": "Drop your notes, minutes and documents here, or press Add sources.",
   "readingAllRead": "All read. Writing the documents",
   "addSources": "Add sources",
   "noteLabel": "Note",
@@ -533,8 +529,6 @@
     "label": "{count, plural, one {Map, # document} other {Map, # documents}}",
     "loading": "Drawing the map",
     "emptyTitle": "Nothing to draw yet",
-    "emptyBody": "Read your sources in Organization, or make the first node here",
-    "goToOrganization": "Go to Organization",
     "openInOrganization": "Open in Organization",
     "onPaper": "On paper",
     "differs": "Accounts differ",
@@ -631,6 +625,21 @@
         "wanted_by": "{from} is wanted by {to}",
         "opposed_by": "{from} is opposed by {to}",
         "pulls_against": "{from} pulls against {to}"
+      },
+      "kinds": {
+        "unit": "A team, a department or an outside company that acts as one.",
+        "role": "A seat someone holds, such as head of admissions.",
+        "system": "A program, database or data source the work depends on.",
+        "work": "Something done again and again, such as admitting a patient.",
+        "decision": "Something someone has the right to settle, such as approving a large refund.",
+        "commitment": "Something one side asked of or promised the other, and by when.",
+        "goal": "What a team or role wants to reach. Measures tell how close it is."
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "Say what this is in a sentence or two",
+        "saved": "Description saved",
+        "failed": "The description was not saved. The file may have changed since it was read."
       }
     },
     "find": {
@@ -662,6 +671,7 @@
     },
     "stage": {
       "purpose": "Who decides, does and promises what in this organization, drawn from your sources.",
+      "showList": "Show the list",
       "listLabel": "Map list",
       "unitsLabel": "Units",
       "showUnit": "Show {title} on the map, {count, plural, one {# document} other {# documents}}"
@@ -678,7 +688,6 @@
     "title": "Today",
     "purpose": "What to check first, what is owed, and what arrived in the last 7 days, in one place each morning.",
     "nothingReadTitle": "Nothing has been read yet",
-    "nothingReadBody": "Read your sources in Organization first. What they say then shows here each morning.",
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",
@@ -750,7 +759,8 @@
       "title": "Drafts waiting"
     },
     "unread": {
-      "title": "Sources not yet read"
+      "title": "Sources not yet read",
+      "headline": "{count, plural, one {# source is waiting to be read} other {# sources are waiting to be read}}"
     },
     "calm": {
       "sentence": "Nothing arrived in the last 7 days, and nothing is past due.",
@@ -791,5 +801,24 @@
       "fresh": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}",
       "stale": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}, older than {window} days"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {This is now an organization folder.} one {This is now an organization folder. # document was copied into sources; the original is untouched.} other {This is now an organization folder. # documents were copied into sources; the originals are untouched.}}",
+    "unread": "{count, plural, one {# document could not be read as text, so it was not copied.} other {# documents could not be read as text, so they were not copied.}}",
+    "undo": "Undo",
+    "undone": "The copies are gone, and this is a plain folder again.",
+    "undoneKept": "{count, plural, one {# file was changed since, so it stays. The other copies are gone.} other {# files were changed since, so they stay. The other copies are gone.}}",
+    "undoFailed": "The copies could not be taken back. Check that the folder can be written to."
+  },
+  "start": {
+    "body": "This fills in once a coding agent reads your sources. You can also write it yourself.",
+    "waitingBody": "{count, plural, one {# source is waiting. Read it and this fills in.} other {# sources are waiting. Read them and this fills in.}}",
+    "connect": "Connect an agent",
+    "byHand": "Add by hand",
+    "readThere": "Read them in Organization",
+    "openSource": "Open",
+    "showAll": "Show all ({count})",
+    "showFewer": "Show fewer",
+    "waitingList": "Sources not yet read"
   }
 }

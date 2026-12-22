@@ -48,22 +48,29 @@ export function UnknownsList({
   labels,
   label,
   selectedKey,
+  topKey,
   onSelect,
   domainOf,
+  heightsKey,
 }: {
   groups: readonly ListBlock[];
   index: UnknownsListIndex;
   labels: ReadonlyMap<string, ConceptLabel>;
   /** The title of the domain holding a concept, or `null`. */
   domainOf: (slug: string) => string | null;
+  /** Names the list's measured rows for the app's run, beside its scroller's kept place. */
+  heightsKey: string | null;
   label: string;
   selectedKey: string | null;
+  /** A row picked as the start of its domain: it is shown at the list's top, with what follows under it. */
+  topKey: string | null;
   onSelect: (key: string) => void;
 }) {
   const t = useTranslations('unknowns');
   const [range, listRef, scrollToGroup] = useWindowedRows<HTMLDivElement>({
     count: groups.length,
     estimate: groupEstimate(groups.length, index.keys.length),
+    heightsKey,
   });
   const revealingRef = useRef<string | null>(null);
 
@@ -73,21 +80,21 @@ export function UnknownsList({
     if (selectedKey === null) return;
     const option = renderedOption(listRef.current, selectedKey);
     if (option) {
-      option.scrollIntoView({ block: 'nearest' });
+      option.scrollIntoView({ block: selectedKey === topKey ? 'start' : 'nearest' });
       return;
     }
     const group = index.group.get(selectedKey);
     if (group === undefined) return;
     revealingRef.current = selectedKey;
     scrollToGroup(group);
-  }, [selectedKey, index, listRef, scrollToGroup]);
+  }, [selectedKey, topKey, index, listRef, scrollToGroup]);
   // The hook brings the group in; a group taller than the viewport still needs its option shown.
   useLayoutEffect(() => {
     const key = revealingRef.current;
     const option = key === null ? null : renderedOption(listRef.current, key);
     if (!option) return;
     revealingRef.current = null;
-    option.scrollIntoView({ block: 'nearest' });
+    option.scrollIntoView({ block: key === topKey ? 'start' : 'nearest' });
   });
 
   const selectedGroup = selectedKey === null ? undefined : index.group.get(selectedKey);

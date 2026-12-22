@@ -359,6 +359,18 @@ test.describe("Running list", () => {
     expect(sent.filter((command) => /^acp_(send|start)$|write|stdin|pty|terminal|kill|signal/i.test(command)), "commands that could reach a program").toEqual([]);
   });
 
+  test("says once that Atlas does not read running programs where the system has no source", async ({ page }) => {
+    await openWorkStatus(page, [mainRow()], {}, { agentProcessesRead: { kind: "unknown", why: "no-source" } });
+    await expect(list(page).getByText("Atlas does not read running programs on Windows.")).toHaveCount(1);
+    await expect(list(page).getByText("No agent is running")).toHaveCount(0);
+  });
+
+  test("says no agent is running where the system reads programs and none runs", async ({ page }) => {
+    await openWorkStatus(page, [mainRow()]);
+    await expect(list(page).getByText("No agent is running")).toHaveCount(1);
+    await expect(list(page).getByText("Atlas does not read running programs on Windows.")).toHaveCount(0);
+  });
+
   test("moves no row while the pointer is in the list, and shows a waiting and a quiet subagent among eighteen", async ({ page }) => {
     const nowMs = Date.now();
     const picture = await openPictureD(page, { nowMs, height: 1000 });

@@ -57,7 +57,7 @@ impl HeldRows {
             tree,
             named_by,
             projects: Arc::new(projects(&notes)),
-            contents: contents_of(&notes),
+            contents: contents_of(&notes, &sources),
             notes: Arc::new(notes),
             sources,
             images,
@@ -104,7 +104,7 @@ impl HeldRows {
         let (backlinks, tags) = named_by.changes_from(&sent_named_by);
         drop(sent_named_by);
         let projects = Arc::new(projects(&notes));
-        let contents = contents_of(&notes);
+        let contents = contents_of(&notes, &sources);
         let notes = Arc::new(notes);
         let changes = RowChanges {
             documents: splices_between(&sent_notes, &notes, note_key),
@@ -220,9 +220,9 @@ impl HeldRows {
             notes: std::mem::take(&mut self.notes),
             graph: std::mem::replace(&mut self.graph, graph),
             projects: self.projects.clone(),
+            contents: std::mem::replace(&mut self.contents, contents_of(&notes, &sources)),
             sources: std::mem::replace(&mut self.sources, sources),
             images: std::mem::replace(&mut self.images, images),
-            contents: std::mem::replace(&mut self.contents, contents_of(&notes)),
             notice: std::mem::replace(&mut self.notice, notice),
             ..Self::default()
         };

@@ -8,10 +8,10 @@
     "pickerTitle": "폴더 열기"
   },
   "vaultDiffToaster": {
-    "added": "추가: {name}",
-    "addedKind": "{kind} 추가: {name}",
-    "edited": "편집: {name}",
-    "editedKind": "{kind} 편집: {name}",
+    "added": "밖에서 추가됨: {name}",
+    "addedKind": "밖에서 추가된 {kind}: {name}",
+    "edited": "밖에서 바뀜: {name}",
+    "editedKind": "밖에서 바뀐 {kind}: {name}",
     "digestAdded": "{breakdown} 추가",
     "digestModified": "{breakdown} 편집",
     "digestRemoved": "{count}개 삭제",
@@ -19,34 +19,8 @@
     "digestKindOther": "그 외 {count}",
     "digestKindPlain": "{count}개",
     "digestKindJoin": " · ",
-    "digestJoin": ", "
-  },
-  "starterCta": {
-    "errorFallback": "시작 파일을 만들지 못했어요. 다시 시도해 주세요.",
-    "emptyAriaLabel": "시작 파일",
-    "emptyEyebrow": "아직 온톨로지 없음",
-    "emptyTitle": "시작 파일 만들기",
-    "emptyBodyLine1": "프로젝트·도메인·기능·컴포넌트·README 마크다운 5개와 <code>.mcp.json</code>, <code>.codex/config.toml</code>을 만들어요.",
-    "emptyBodyLine2": "각 파일의 frontmatter를 프로젝트에 맞게 고치면 Atlas가 트리·지도·편집 화면에 반영해요.",
-    "definitionLabel": "온톨로지가 기록하는 것",
-    "definitionBody": "이 폴더가 무엇을 만들고, 무엇에 의존하며, 변경이 어디에 영향을 주는지 마크다운에 적은 기록이에요. 프로젝트·도메인·기능·컴포넌트와 관계로 구성해요.",
-    "proofLocalLabel": "로컬 파일",
-    "proofLocalBody": "폴더의 마크다운이 데이터예요. 계정이나 서버 없이 이 폴더만 읽고 써요.",
-    "proofGraphLabel": "연결 검사",
-    "proofGraphBody": "Atlas가 개념과 관계가 일관된 그래프인지 확인해요.",
-    "proofAgentLabel": "먼저 읽기",
-    "proofAgentBody": "Claude Code, Cursor, Codex가 수정 전에 같은 폴더를 먼저 읽어요.",
-    "verifyAriaLabel": "시작 파일에 포함된 AI 검증 단계",
-    "verifyStepFiles": "Claude Code, Cursor, Codex용 설정 파일을 만들어요.",
-    "verifyStepMcp": "README가 수정 전 validate_vault, workspace_brief, agent_brief 실행을 요구해요.",
-    "copyPromptLabel": "검증 프롬프트 복사",
-    "copyPromptCopied": "프롬프트 복사됨",
-    "copyPromptFailed": "복사 실패",
-    "emptyBusy": "만드는 중…",
-    "emptyCta": "시작 파일 만들기",
-    "secondaryTitle": "온톨로지 시작 파일 5개와 AI 검증 안내를 추가해요 (이미 있는 파일은 안 건드려요)",
-    "secondaryCopyTitle": "시작 파일을 추가하지 않고, 읽기 우선 MCP 연결 검증 프롬프트만 복사해요",
-    "secondaryBusy": "추가 중…",
-    "secondaryLabel": "시작 파일 추가"
+    "digestJoin": ", ",
+    "outside": "밖에서 바뀜: {changes}",
+    "open": "문서 열기"
   }
 }

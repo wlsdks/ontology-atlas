@@ -94,19 +94,30 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("dates the project by Git, and says no date while Git is asked", () => {
+    mocks.docDates = { reading: true, index: new Map() };
+    const { unmount } = renderPage();
+    expect(screen.getByTestId("project-detail-updated")).toBeEmptyDOMElement();
+    unmount();
+
+    mocks.docDates = { reading: false, index: new Map([["project", "2025-03-04T12:00:00.000Z"]]) };
+    renderPage();
+    expect(screen.getByTestId("project-detail-updated")).toHaveTextContent("Mar 4, 2025");
+  });
+
   it("opens this project's own document from the menu, or the folder's documents when none is known", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
     mocks.vaultDocs = [projectDoc("project", SLUG)];
     const { unmount } = renderPage();
     openMoreMenu();
-    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?slug=project");
+    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?slug=project&via=project%3Aontology-atlas");
     unmount();
 
     mocks.vaultDocs = [];
     renderPage();
     openMoreMenu();
-    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/");
+    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?via=project%3Aontology-atlas");
   });
 
   it("leads with one filled map action, then the hand-off copy, and keeps the rest in one menu", () => {
@@ -269,9 +280,9 @@ describe("ProjectDetailPage", () => {
     const blocks = screen.getAllByTestId("project-detail-domain-block");
     expect(blocks.map((block) => block.getAttribute("data-domain-id"))).toEqual(["domain:views", "domain:storage"]);
     expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
-    expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, capability, 1 component"]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, 1 component, capability"]);
     // One tile per concept: the capability's element under it, then the domain's own element in a group with no capability.
-    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2${detail.tileNoPath}`, `CLI${detail.tileNoPath}`]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2 ${detail.tileNoPath}`, `CLI ${detail.tileNoPath}`]);
     expect(within(blocks[0]).getAllByTestId("project-detail-group").map((group) => group.getAttribute("data-cell-id"))).toEqual(["capability:mcp-server", "domain:views#loose"]);
     expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("Sync");
     expect(within(blocks[1]).getByTestId("project-detail-element-tile")).toHaveTextContent("Queue");
@@ -326,7 +337,7 @@ describe("ProjectDetailPage", () => {
     expect(cell).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("folds the concepts a domain has no room for into one +N whose list leads to each capability", async () => {
+  it("folds the concepts a domain has no room for into one chip that says how many, whose list leads to each capability", async () => {
     const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
     const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));
     mocks.insightNodes = [
@@ -343,6 +354,7 @@ describe("ProjectDetailPage", () => {
     renderPage();
 
     const fold = screen.getByTestId("project-detail-fold-cell");
+    expect(fold, "words, never a bare number").toHaveTextContent(/^\d+ more concepts\d+ more/);
     const drawn = screen.getAllByTestId("project-detail-capability-cell").length + screen.getAllByTestId("project-detail-element-tile").length;
     const hidden = Number(fold.getAttribute("aria-label")!.match(/\d+/)![0]);
     expect(drawn + hidden, "every concept is drawn or folded").toBe(241);
@@ -355,6 +367,51 @@ describe("ProjectDetailPage", () => {
     expect(await screen.findByTestId("project-detail-inspector")).toHaveTextContent(last.textContent!.replace(/\d+$/, ""));
     // The fold stands for the capability it holds while that one is shown.
     expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the chosen concept when the person comes back from its document, whose way back names this page", () => {
+    mocks.insightNodes = BASE_NODES.map((node) => (node.kind === "capability" ? { ...node, evidenceIds: ["capabilities/mcp-server"] } : node));
+    mocks.insightEdges = BASE_EDGES;
+    const first = renderPage();
+    fireEvent.click(screen.getByTestId("project-detail-capability-cell"));
+    expect(screen.getByTestId("project-detail-inspector-document").getAttribute("href")).toContain("via=project%3Aontology-atlas");
+    first.unmount();
+    renderPage();
+    expect(screen.getByTestId("project-detail-inspector")).toHaveTextContent("MCP Server");
+  });
+
+  it("marks and counts to review every kind of concept, and says the folder's whole beside this project's part", () => {
+    const [part] = BASE_NODES.filter((node) => node.kind === "element");
+    const elsewhere = ontologyNode("capability:elsewhere", "capability", ["other"], "Elsewhere");
+    mocks.insightNodes = [...BASE_NODES, elsewhere];
+    mocks.insightEdges = BASE_EDGES;
+    const gone = (path: string) => ({ path, gone: true, changedAt: null, documentChangedAt: null });
+    mocks.evidence = {
+      availability: "measured",
+      states: new Map([[part.id, "stale"], [elsewhere.id, "stale"]]),
+      movedPaths: new Map(),
+      stalePaths: new Map([[part.id, gone("src/part.ts")], [elsewhere.id, gone("src/elsewhere.ts")]]),
+    };
+    renderPage();
+
+    expect(screen.getByTestId("project-detail-to-check-link")).toHaveTextContent("1 to review of 2 in this folder");
+    expect(screen.getByTestId("project-detail-domain-to-review")).toHaveTextContent("1 concept to review");
+    expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review$/);
+    const marked = mapButtons().filter((button) => button.dataset.toReview === "true");
+    expect(marked.map((button) => button.dataset.cellId)).toEqual([part.id]);
+    expect(marked[0]).toHaveAccessibleName(/To review/);
+  });
+
+  it("writes a day once in the changed list, on its first row, and names it on every row for a reader", () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    const [first, second, third] = BASE_NODES;
+    const days = [[first, 0], [second, 0], [third, 2]] as const;
+    mocks.recent = { reading: false, windowDays: 7, rows: days.map(([node, agoDays]) => ({ id: node.id, agoDays })), recentNodeIds: new Set() };
+    renderPage();
+
+    expect(screen.getAllByTestId("project-detail-changed-age").map((age) => age.textContent)).toEqual(["today", "2d ago"]);
+    expect(screen.getAllByTestId("project-detail-changed-row").map((row) => row.getAttribute("aria-label")!.split(", ").at(-1))).toEqual(["today", "today", "2d ago"]);
   });
 
   it("clears a selection whose capability left the vault, and keeps one tab stop", async () => {
@@ -469,7 +526,7 @@ describe("ProjectDetailPage", () => {
     const { unmount } = renderPage();
     const empty = screen.getByTestId("project-detail-composition-empty");
     expect(empty).toHaveTextContent(detail.domainEmptyTitle);
-    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?workbench=create");
+    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?p=project%3Aontology-atlas&workbench=create");
     expect(within(empty).getByTestId("project-detail-empty-copy-prompt")).toHaveTextContent(detail.emptyCopyPrompt);
     expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-detail-drift")).not.toBeInTheDocument();

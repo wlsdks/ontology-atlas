@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type { ComponentProps } from "react";
@@ -40,11 +40,13 @@ const COPY = koMessages.topology.createNode;
 
 function renderCard(overrides: Partial<ComponentProps<typeof CreateNodeForm>> = {}) {
   const props: ComponentProps<typeof CreateNodeForm> = {
+    folder: "/work/shop",
     defaultKind: "capability",
     defaultParent: "",
-    parentOptions: [
-      { value: "domains/auth", label: "인증" },
-      { value: "domains/billing", label: "결제" },
+    places: [
+      { value: "domains/auth", label: "인증", kind: "domain" },
+      { value: "domains/billing", label: "결제", kind: "domain" },
+      { value: "capabilities/refund", label: "환불", kind: "capability", domain: "domains/billing" },
     ],
     primaryLocale: "ko",
     secondaryLocale: "en",
@@ -96,6 +98,51 @@ describe("CreateNodeForm", () => {
     expect(parent).toHaveValue("결제");
   });
 
+  it("opens the whole list as the field takes focus, whatever it already says", () => {
+    renderCard({ defaultParent: "domains/billing" });
+    const parent = screen.getByTestId("create-node-parent");
+    fireEvent.focus(parent);
+    expect(screen.getAllByTestId("create-node-parent-option").map((option) => option.textContent)).toEqual(["인증", "결제"]);
+    // What it said stays readable while the list is open, and Enter with nothing typed keeps it.
+    expect(parent).toHaveAttribute("placeholder", "결제");
+  });
+
+  it("says there is no domain only when there is none", () => {
+    renderCard();
+    expect(screen.getByTestId("create-node-parent")).toHaveAttribute("placeholder", COPY.domainChoose.replace("{count}", "2"));
+    cleanup();
+    renderCard({ places: [] });
+    expect(screen.queryByTestId("create-node-parent")).toBeNull();
+  });
+
+  it("offers a capability as the place of an element only, and falls back to that capability's domain", () => {
+    renderCard({ defaultKind: "element", defaultParent: "capabilities/refund" });
+    expect(screen.getByTestId("create-node-parent")).toHaveValue("환불");
+    fireEvent.click(screen.getByTestId("create-node-kind-capability"));
+    expect(screen.getByTestId("create-node-parent")).toHaveValue("결제");
+  });
+
+  it("counts the places the list leaves out", () => {
+    renderCard({ places: Array.from({ length: 13 }, (_, index) => ({ value: `domains/d${index}`, label: `D${index}`, kind: "domain" as const })) });
+    fireEvent.focus(screen.getByTestId("create-node-parent"));
+    const shown = screen.getAllByTestId("create-node-parent-option").length;
+    expect(screen.getByTestId("create-node-parent-more")).toHaveTextContent(COPY.placeMore.replace("{count}", String(13 - shown)));
+  });
+
+  it("closes its open list first, then the card, and hands the keyboard back to what opened it", () => {
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const props = renderCard();
+    act(() => screen.getByTestId("create-node-parent").focus());
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByTestId("create-node-parent-matches")).toBeNull();
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
   it("draws no hint and no error when the check fails, and still creates", async () => {
     const props = renderCard();
     fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
@@ -111,5 +158,40 @@ describe("CreateNodeForm", () => {
     fireEvent.change(screen.getByTestId("create-node-title-secondary"), { target: { value: "Invoicing" } });
     expect(screen.getByRole("alert")).toHaveTextContent(COPY.primaryLocaleRequired);
     expect(screen.getByTestId("create-node-submit")).toBeDisabled();
+  });
+
+  it("keeps what was typed until the card returns, and only its words when it opens somewhere else", () => {
+    renderCard({ defaultParent: "domains/billing" });
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "정산" } });
+    fireEvent.change(screen.getByTestId("create-node-description"), { target: { value: "하루치를 맞춘다." } });
+    fireEvent.click(screen.getByTestId("create-node-kind-element"));
+    fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Escape" });
+    cleanup();
+
+    renderCard({ defaultParent: "domains/billing" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("정산");
+    expect(screen.getByTestId("create-node-description")).toHaveValue("하루치를 맞춘다.");
+    expect(screen.getByTestId("create-node-form")).toHaveAttribute("data-create-kind", "element");
+    cleanup();
+
+    renderCard({ defaultParent: "domains/auth" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("정산");
+    expect(screen.getByTestId("create-node-form")).toHaveAttribute("data-create-kind", "capability");
+    expect(screen.getByTestId("create-node-parent")).toHaveValue("인증");
+    cleanup();
+
+    renderCard({ folder: "/work/other" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("");
+  });
+
+  it("opens empty after what was typed became a concept", async () => {
+    const props = renderCard();
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "정산" } });
+    fireEvent.click(screen.getByTestId("create-node-submit"));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    cleanup();
+    renderCard();
+    expect(screen.getByTestId("create-node-title")).toHaveValue("");
   });
 });

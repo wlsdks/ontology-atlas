@@ -13,6 +13,7 @@ const labels: NodeExplanationEditLabels = {
   placeholder: "이 노드가 무엇인지 설명…",
   empty: "설명 없음",
   saving: "저장 중",
+  keysHint: "⌘Enter로 저장해요",
 };
 
 describe("NodeExplanationEdit", () => {
@@ -52,7 +53,8 @@ describe("NodeExplanationEdit", () => {
     render(<NodeExplanationEdit value="auth flow" onSave={() => {}} labels={labels} />);
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     expect(screen.getByTestId("node-explanation-input")).toHaveValue("auth flow");
-    expect(screen.getByTestId("node-explanation-save")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "취소" })).toBeEnabled();
   });
 
   it("calls onSave with the new body and returns to read mode", async () => {
@@ -86,13 +88,16 @@ describe("NodeExplanationEdit", () => {
     expect(screen.getByTestId("node-explanation-read")).toHaveTextContent("old");
   });
 
-  it("saves on Cmd/Ctrl+Enter and keeps plain Enter as a newline", async () => {
+  it("saves on Cmd/Ctrl+Enter and keeps plain Enter as a newline; unchanged text has nothing to save", async () => {
     const onSave = vi.fn();
     render(<NodeExplanationEdit value="old" onSave={onSave} labels={labels} />);
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     const ta = screen.getByTestId("node-explanation-input");
     fireEvent.keyDown(ta, { key: "Enter" });
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(ta, { key: "Enter", metaKey: true });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(ta, { target: { value: "new" } });
     fireEvent.keyDown(ta, { key: "Enter", metaKey: true });
     await waitFor(() => expect(onSave).toHaveBeenCalled());
   });

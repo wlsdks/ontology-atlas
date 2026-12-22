@@ -1,7 +1,10 @@
 import { Fragment } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import type { RunningAgent, RunningBoard } from '@/shared/lib/work-status/signals/running-board';
+import { buttonVariants } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import { ClockAxis, ClockGrid, RUN_TEXT_LEFT } from '../clock/ClockAxis';
@@ -21,7 +24,7 @@ export interface ListHold {
  * drawn and each group set apart by a larger gap than any inside it. State is said by the word
  * beside each name, so a group has no visible heading, only its name for a screen reader.
  */
-export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading }: {
+export function RunningList({ board, nowMs, figure, panelRef, opened, actions, activity, map, hold, repo, reading, noAgentHere, noProcessSource }: {
   board: RunningBoard;
   nowMs: number;
   figure: RunFigure;
@@ -34,6 +37,10 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
   repo: string;
   /** The first reads have not answered: no row is invented. */
   reading: boolean;
+  /** No coding agent is on this computer, so the empty list leads to setting one up. */
+  noAgentHere: boolean;
+  /** This system cannot list running programs, so an empty list is not "no agent is running". */
+  noProcessSource: boolean;
 }) {
   const t = useTranslations('workStatus');
   const names = new Map<string, string>(board.groups.flatMap(group => group.agents.map(agent => [agent.key, nameOf(agent)] as const)));
@@ -56,7 +63,14 @@ export function RunningList({ board, nowMs, figure, panelRef, opened, actions, a
       <div className="relative min-h-0 flex-1 snap-y snap-proximity overflow-y-auto overscroll-contain pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]">
         {empty ? (
           <div className="grid gap-1 pt-4 pb-4 text-body leading-body" style={{ paddingLeft: RUN_TEXT_LEFT }}>
-            {reading ? null : (
+            {reading ? null : noAgentHere ? (
+              <div data-testid="running-no-agent" className="grid justify-items-start gap-3">
+                <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('noAgentHere.title')}</p>
+                <Link {...AGENTS_CHAT_ADDRESS} className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('noAgentHere.action')}</Link>
+              </div>
+            ) : noProcessSource ? (
+              <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('noProcessSource')}</p>
+            ) : (
               <>
                 <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('start.none.title')}</p>
                 <p className="text-[color:var(--color-text-tertiary)]">{t('empty.body', { repo })}</p>

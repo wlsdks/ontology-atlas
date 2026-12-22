@@ -49,6 +49,15 @@
   }
 
   /*
+   * The rail stays 64px at every text size, and its longest English words ("Organization",
+   * "Deliverables") have no place to break and fill it at the ramp's own size, so English labels
+   * keep that size.
+   */
+  html:lang(en) {
+    --app-nav-rail-label-size: calc(min(var(--text-caption), 10.5px) * var(--topology-ui-scale-factor));
+  }
+
+  /*
    * Topology chrome responsive scale — At 27"(2560px) wide resolutions, fixed px
    * chrome (header pill · analysis panel · legend · popover) looks too small. Zoom is
    * layout-inclusive scaling, so all internal px values scale proportionally. Graph

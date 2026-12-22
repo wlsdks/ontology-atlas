@@ -167,6 +167,11 @@ export function navigateWithCrossfade(
   return "crossfade";
 }
 
+/** A press that leaves by another way: the screen a fade out was leading to is not opened after it. */
+export function dropRouteCrossfade(): void {
+  if (current?.phase === "leaving") arrive(current);
+}
+
 /** The screen at `pathname` is committed and not painted yet: the shell calls this on every pathname change. */
 export function settleRouteCrossfade(pathname: string): void {
   committedPathname = pathname;

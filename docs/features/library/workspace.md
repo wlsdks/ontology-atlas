@@ -957,7 +957,8 @@ canvas takes from the picture arrives after the first measurement and used to ki
 arrival 0.85 of the way in.
 
 **What left `/docs` on 2026-09-06**: Sources, Wiki, the doors, and the agent dock.
-What stayed: the review queue, recently changed, the tree, and the editor.
+What stayed: the review queue, recently changed (documents of the open list, dated by their last commit, and by
+the file only where Git has none, as the day beside an open document is), the tree, and the editor.
 
 **The wiki index uses readable horizontal rows** (2026-09-09). Titles get up to two lines, with a short freshness caption below. The selected page has an indigo edge; changed or unmeasured source evidence and invalid page format keep distinct amber markers and accessible explanations. Search remains a ranked list. Compile marks the list busy without suggesting per-page progress.
 

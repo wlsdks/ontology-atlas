@@ -31,7 +31,7 @@ routes: [/topology]
   fact holds, in this order: the document is marked for a person to decide
   (with its note, two lines), a confirmation the file has since outgrown, a
   confirmation whose file could not be read, connections without a recorded
-  reason, then the edit conflict and summary lines. The first fact is one row
+  reason, then the edit conflict (**Open document**) and summary lines. The first fact is one row
   of the panel's row height: a warning icon, the sentence and its action
   (**Open document**; connections without a reason have none) as a quiet
   chip at the right edge, set off by a hairline, never a filled or bordered
@@ -44,15 +44,30 @@ routes: [/topology]
   Conversation with a first question seated, and sending stays manual. A menu
   holding one action is that action, named by it. In an open folder the
   **Edit** menu holds **Edit relations**, **Rename**, **Edit description** and
-  **Delete** (a domain also **Add a concept inside**); rename and description
+  **Delete** (a domain and a capability also **Create linked concept**); rename and description
   edit in place and save on `Enter`, delete first names what still points here,
   and each write's toast offers **Undo** (`meaning-editor.md`). **More** starts with
   **Copy prompt**, then explore overlooked areas, the
   document and the realm. A project whose code check is current shows
   that status alone; **Copy prompt** stays in **More**. A menu opens directly above its trigger with their right edges
   aligned, on the app's raised menu surface with the popover shadow and a
-  bright edge, never past the panel's left padding. A document selection's
-  footer is the slug, **More** and **Open document**, its one filled control.
+  bright edge, never past the panel's left padding. The slug gives way in its
+  middle, and takes a line of its own over the actions where there is no room
+  beside them.
+- A right-click on a concept opens a menu with the same acts under the same
+  names, and **Find a path**, which only the map starts. It stays whole inside
+  the window at every text size. Escape on the delete question, a rename or a
+  description returns the keyboard to the **Edit** menu.
+- A document selection's footer is the slug, **More** and **Open document**, its one filled control.
+- **Details** opens the concept in a centred sheet over the map. Its body stands
+  at the left; at the right are its code locations, then its relations by group
+  (part of, incoming, outgoing, contains, related), a group longer than six rows
+  showing five and **Show all (N)**, and **Edit relations on the map**. A narrow
+  sheet puts them in one column, code locations first. Below stand the reach,
+  which also counts the outgoing and incoming relations, the prompt for an agent
+  and a project's source. **Edit body** ends in **Cancel** and **Save** under the
+  text, in view while a long one is written; closing the sheet returns the
+  keyboard to **Details**.
 - The relation-line guide is pull-only in the existing `?` shortcut sheet. The
   map corner no longer carries a persistent legend, and INDEX no longer repeats
   agent/growth/handoff controls below the tree.

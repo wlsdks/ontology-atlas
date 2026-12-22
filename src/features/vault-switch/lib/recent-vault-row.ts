@@ -8,13 +8,31 @@ export function canOpenReachability(state: RecentVaultReachability): boolean {
   return state !== 'missing';
 }
 
+/** What the last read counted. `organization` stands on an organization folder only: its own documents and its sources. */
+export interface RecentVaultCounts {
+  docCount: number;
+  conceptCount: number;
+  countedAt: number;
+  organization?: { documents: number; sources: number };
+}
+
+/** What a folder's record counts, or null while something it would say is not counted. */
+export function countsOfFolder(record: LocalFsHandleRecord): RecentVaultCounts | null {
+  const { docCount, conceptCount, countedAt, folderKind, organizationDocumentCount: documents, sourceCount: sources } = record;
+  if (docCount === undefined || conceptCount === undefined || countedAt === undefined) return null;
+  const counted = { docCount, conceptCount, countedAt };
+  if (folderKind !== 'fde') return counted;
+  // A record from before an organization's own things were counted has no count to show.
+  return documents === undefined || sources === undefined ? null : { ...counted, organization: { documents, sources } };
+}
+
 /** Null `counts` renders "not counted yet", never `0 documents`. */
 export interface RecentVaultRow {
   record: LocalFsHandleRecord;
   key: string;
   name: string;
   path: string | null;
-  counts: { docCount: number; conceptCount: number; countedAt: number } | null;
+  counts: RecentVaultCounts | null;
   lastAccessedAt: number;
   reachability: RecentVaultReachability;
   isCurrent: boolean;
@@ -54,16 +72,7 @@ export function buildRecentVaultRows({
       key,
       name: record.name || record.handle?.name || key,
       path: record.desktopRootPath ?? null,
-      counts:
-        typeof record.docCount === 'number' &&
-        typeof record.conceptCount === 'number' &&
-        typeof record.countedAt === 'number'
-          ? {
-              docCount: record.docCount,
-              conceptCount: record.conceptCount,
-              countedAt: record.countedAt,
-            }
-          : null,
+      counts: countsOfFolder(record),
       lastAccessedAt: record.lastAccessedAt,
       reachability: reachability[key] ?? 'unknown',
       isCurrent: currentKey !== null && key === currentKey,
@@ -89,16 +98,16 @@ export function staleCountAge(row: Pick<RecentVaultRow, 'counts' | 'lastAccessed
   return counted.key === opened.key ? null : counted;
 }
 
-/** Where a folder sits, as its row shows it: the part shared with its namesakes, then the part that tells them apart. */
+/** Where a folder sits, as its row shows it: the folder holding it, and the part of that its namesakes do not share. */
 export interface RecentVaultPlace {
-  shared: string;
+  holder: string;
   differing: string;
 }
 
 /**
- * The folder holding `path`, home as `~`; when other rows share its name, the leading segments all
- * of their holders share are split off, so the segment that differs can be shown brighter. A path
- * that is the same as a namesake's differs nowhere. O(s · t) for s segments and t namesakes.
+ * The folder holding `path`, home as `~`; when other rows share its name, `differing` is what is left
+ * once the leading segments all of their holders share are taken off, so the row can lead with it. A
+ * path that is the same as a namesake's differs nowhere. O(s · t) for s segments and t namesakes.
  */
 export function recentVaultPlace(path: string | null, namesakePaths: readonly (string | null)[]): RecentVaultPlace | null {
   if (!path) return null;
@@ -111,14 +120,11 @@ export function recentVaultPlace(path: string | null, namesakePaths: readonly (s
   };
   const own = holderSegments(path);
   const others = namesakePaths.filter((other): other is string => Boolean(other) && other !== path).map(holderSegments);
-  if (others.length === 0) return { shared: own.join(separator), differing: '' };
   let common = own.length;
   for (const other of others) {
     let index = 0;
     while (index < common && index < other.length && own[index] === other[index]) index += 1;
     common = index;
   }
-  if (common === own.length) return { shared: own.join(separator), differing: '' };
-  const shared = own.slice(0, common);
-  return { shared: shared.length > 0 ? `${shared.join(separator)}${separator}` : '', differing: own.slice(common).join(separator) };
+  return { holder: own.join(separator), differing: own.slice(common).join(separator) };
 }

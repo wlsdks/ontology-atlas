@@ -46,5 +46,5 @@
   "codeExplainDraft": "Agent drafts concepts",
   "codeExplainReview": "You review them",
   "codeExplainTrust": "Files stay on this computer; the agent's provider sees what it reads.",
-  "codeExplainContinue": "Continue"
+  "codeExplainContinue": "Choose code folder"
 }

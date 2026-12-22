@@ -1,3 +1,4 @@
+use super::{AcpSessions, fix_scope};
 use std::path::{Path, PathBuf};
 
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
@@ -246,6 +247,107 @@ pub(crate) enum PermissionVerdict {
     /// `fix_scope::inside_fix_roots` judges it.
     AllowInsideFixWorktree,
     Ask,
+}
+
+/// Never reimplemented on the screen: the looser copy would win, and only Rust can
+/// resolve links. The root is the one bound to the session at `acp_start`.
+pub(super) fn permission_verdict_for_session(
+    sessions: &AcpSessions,
+    starts: &crate::workarounds::fix_worktree::FixStarts,
+    session_id: &str,
+    file_path: Option<&str>,
+) -> PermissionVerdict {
+    use {PermissionVerdict, inside_code_folder, permission_verdict};
+    // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
+    match sessions.fix_session(session_id) {
+        Ok(Some(fix)) => {
+            return match fix.roots(starts) {
+                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => {
+                    PermissionVerdict::AllowInsideFixWorktree
+                }
+                _ => PermissionVerdict::Ask,
+            };
+        }
+        Ok(None) => {}
+        Err(_) => return PermissionVerdict::Ask,
+    }
+    let Ok(vault_root) = sessions.vault_root(session_id) else {
+        return PermissionVerdict::Ask;
+    };
+    let verdict = permission_verdict(&vault_root, file_path);
+    if verdict != PermissionVerdict::Ask {
+        return verdict;
+    }
+    match connected_code_folder(&vault_root) {
+        Some(source_root) if inside_code_folder(&source_root, file_path) => {
+            PermissionVerdict::AllowInsideCodeFolder
+        }
+        _ => PermissionVerdict::Ask,
+    }
+}
+
+/// The code folder of the vault's one project binding, after every check a Harness read relies
+/// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
+/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
+pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
+    let projects = bound_projects(vault_root);
+    match projects.as_slice() {
+        [] => crate::vault_agent_tools::project_root(vault_root),
+        [project] => {
+            crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project)
+                .ok()
+        }
+        _ => None,
+    }
+}
+
+/// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
+/// or unreadable.
+fn bound_projects(vault_root: &Path) -> Vec<String> {
+    let Ok(text) = crate::gray_area::scope::read_text(
+        vault_root,
+        Path::new(".ontology-atlas/project-sources.json"),
+    ) else {
+        return Vec::new();
+    };
+    let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let mut projects: Vec<String> = data
+        .get("bindings")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|binding| Some(binding.get("projectSlug")?.as_str()?.to_string()))
+        .collect();
+    projects.sort_unstable();
+    projects.dedup();
+    projects
+}
+
+pub(super) fn command_reads_inside_project(
+    sessions: &AcpSessions,
+    session_id: &str,
+    command: &str,
+    cwd: Option<&str>,
+) -> bool {
+    let Ok(vault_root) = sessions.vault_root(session_id) else {
+        return false;
+    };
+    let code_root = connected_code_folder(&vault_root).unwrap_or_else(|| vault_root.clone());
+    let base = cwd.map_or_else(|| vault_root.clone(), PathBuf::from);
+    super::shell_lookup::is_read_only_lookup(&code_root, &vault_root, &base, command)
+}
+
+/// The exact strings `tauri-acp.ts` declares as `AcpPermissionVerdict`.
+pub(super) fn verdict_wire_name(verdict: PermissionVerdict) -> &'static str {
+    match verdict {
+        PermissionVerdict::AllowInsideVault => "allow-inside-vault",
+        PermissionVerdict::AllowInsideVaultHidden => "allow-inside-vault-hidden",
+        PermissionVerdict::AllowInsideCodeFolder => "allow-inside-code-folder",
+        PermissionVerdict::AllowInsideFixWorktree => "allow-inside-fix-worktree",
+        PermissionVerdict::Ask => "ask",
+    }
 }
 
 #[cfg(test)]

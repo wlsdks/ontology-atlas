@@ -125,8 +125,8 @@ describe('local-fs-handle store', () => {
     expect((await getLocalFsHandle('archive'))?.name).toBe('B');
   });
 
-  it('dedupes recent vaults by lastAccessedAt and keeps five', async () => {
-    for (let i = 0; i < 6; i += 1) {
+  it('dedupes recent vaults by lastAccessedAt and keeps twenty', async () => {
+    for (let i = 0; i < 21; i += 1) {
       await putLocalFsHandle({
         id: `vault-${i}`,
         handle: fakeHandle(`Vault ${i}`),
@@ -140,16 +140,32 @@ describe('local-fs-handle store', () => {
       handle: fakeHandle('Vault 2'),
       name: 'Vault 2',
       createdAt: 2,
-      lastAccessedAt: 20,
+      lastAccessedAt: 40,
     });
 
-    expect((await listRecentLocalFsHandles()).map((record) => record.name)).toEqual([
-      'Vault 2',
-      'Vault 5',
-      'Vault 4',
-      'Vault 3',
-      'Vault 1',
-    ]);
+    const names = (await listRecentLocalFsHandles()).map((record) => record.name);
+    expect(names).toHaveLength(20);
+    expect(names.slice(0, 3)).toEqual(['Vault 2', 'Vault 20', 'Vault 19']);
+    expect(names.at(-1)).toBe('Vault 1');
+  });
+
+  it('gives a missing folder no place among the twenty, and never drops it', async () => {
+    tauriApiMock.runtimeAvailable = true;
+    tauriApiMock.invoke.mockImplementation(async (_command: string, args: { rootPath: string }) => {
+      if (args.rootPath === '/gone/1') return false;
+      if (args.rootPath === '/gone/2') throw new Error('No such file or directory');
+      if (args.rootPath === '/work/3') throw new Error('vault-root-not-granted');
+      return true;
+    });
+    const paths = ['/gone/1', '/gone/2', ...Array.from({ length: 21 }, (_, at) => `/work/${at + 1}`)];
+    for (const [at, path] of paths.entries()) {
+      await putLocalFsHandle({ id: CURRENT_LOCAL_FS_HANDLE_ID, handle: fakeHandle(path), desktopRootPath: path, name: path, createdAt: at, lastAccessedAt: at });
+    }
+
+    const kept = (await listRecentLocalFsHandles()).map((record) => record.desktopRootPath);
+    expect(kept).toHaveLength(22);
+    expect(kept).toEqual(expect.arrayContaining(['/gone/1', '/gone/2', '/work/3']));
+    expect(kept).not.toContain('/work/1');
   });
 
   it('removes a recent vault by identity', async () => {
@@ -231,7 +247,7 @@ describe('recordLocalFsHandleContents', () => {
         lastAccessedAt: 1,
       });
 
-      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41, folderKind: null, mapSummary: SUMMARY });
+      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41, sourceCount: 0, organizationDocumentCount: 0, folderKind: null, mapSummary: SUMMARY });
 
       // The chooser reads the recent list while settings read the `current` record.
       const current = await getLocalFsHandle();
@@ -250,7 +266,7 @@ describe('recordLocalFsHandleContents', () => {
     tauriApiMock.runtimeAvailable = true;
     const folder = { id: CURRENT_LOCAL_FS_HANDLE_ID, handle: fakeHandle('gone'), desktopRootPath: '/Users/dana/gone', name: 'gone', createdAt: 1, lastAccessedAt: 1 };
     await putLocalFsHandle(folder);
-    await recordLocalFsHandleContents({ docCount: 3, conceptCount: 2, folderKind: 'code', mapSummary: SUMMARY });
+    await recordLocalFsHandleContents({ docCount: 3, conceptCount: 2, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
 
     await forgetRecentLocalFsHandle(folder);
 
@@ -262,7 +278,7 @@ describe('recordLocalFsHandleContents', () => {
 
   it('does nothing when there is no such record', async () => {
       // A count for an unstored folder would invent a chooser entry nobody opened.
-      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2, folderKind: null, mapSummary: SUMMARY });
+      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2, sourceCount: 0, organizationDocumentCount: 0, folderKind: null, mapSummary: SUMMARY });
 
     expect(await getLocalFsHandle()).toBeUndefined();
     expect(await listRecentLocalFsHandles()).toEqual([]);
@@ -293,7 +309,7 @@ describe('the recent list survives concurrent writers', () => {
     });
     const touch = touchLocalFsHandle();
     await started;
-    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3, folderKind: null, mapSummary: SUMMARY });
+    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3, sourceCount: 0, organizationDocumentCount: 0, folderKind: null, mapSummary: SUMMARY });
     release();
     await Promise.all([touch, count]);
     const stored = await getLocalFsHandle();
@@ -363,7 +379,7 @@ describe('a folder written again before its read keeps what its last read found'
 
   it('keeps the picture of a listed folder re-picked while another is current, when its read is cancelled', async () => {
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 1));
-    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, folderKind: 'code', mapSummary: SUMMARY });
+    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
     await putLocalFsHandle(desktopFolder('/Users/dana/other', 2));
 
     // The picker writes the folder bare before its read; the read is then cut short and writes nothing.
@@ -378,13 +394,13 @@ describe('a folder written again before its read keeps what its last read found'
 
   it('lets the new read replace the kept contents', async () => {
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 1));
-    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, folderKind: 'code', mapSummary: SUMMARY });
+    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 2));
     const fresh: VaultMapSummary = {
       format: 2, counts: { project: 1, domain: 1, capability: 0, element: 0 }, nodes: 'AAE=', edges: 'AAE=', tree: 1, labels: [[1, 'sales']], held: [[1, 0]],
     };
 
-    await recordLocalFsHandleContents({ docCount: 2, conceptCount: 2, folderKind: null, mapSummary: fresh });
+    await recordLocalFsHandleContents({ docCount: 2, conceptCount: 2, sourceCount: 0, organizationDocumentCount: 0, folderKind: null, mapSummary: fresh });
 
     const [atlas] = await listRecentLocalFsHandles();
     expect(atlas).toMatchObject({ docCount: 2, conceptCount: 2, mapSummary: fresh });
@@ -393,7 +409,7 @@ describe('a folder written again before its read keeps what its last read found'
 
   it('never gives one folder the contents of another', async () => {
     await putLocalFsHandle(desktopFolder('/Users/dana/atlas', 1));
-    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, folderKind: 'code', mapSummary: SUMMARY });
+    await recordLocalFsHandleContents({ docCount: 40, conceptCount: 12, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
 
     await putLocalFsHandle(desktopFolder('/Users/dana/fresh', 2));
 
@@ -413,7 +429,7 @@ describe('recordListedLocalFsHandleContents', () => {
     await putLocalFsHandle(desktopFolder('/Users/dana/older', 1));
     await putLocalFsHandle(desktopFolder('/Users/dana/newer', 2));
 
-    await recordListedLocalFsHandleContents(desktopFolder('/Users/dana/older', 1), { docCount: 9, conceptCount: 4, folderKind: 'fde', mapSummary: SUMMARY });
+    await recordListedLocalFsHandleContents(desktopFolder('/Users/dana/older', 1), { docCount: 9, conceptCount: 4, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'fde', mapSummary: SUMMARY });
 
     const recent = await listRecentLocalFsHandles();
     expect(recent.map((record) => record.desktopRootPath)).toEqual(['/Users/dana/newer', '/Users/dana/older']);
@@ -426,7 +442,7 @@ describe('recordListedLocalFsHandleContents', () => {
   it('writes the current record too when it is the same folder', async () => {
     await putLocalFsHandle(desktopFolder('/Users/dana/only', 1));
 
-    await recordListedLocalFsHandleContents(desktopFolder('/Users/dana/only', 1), { docCount: 3, conceptCount: 1, folderKind: 'code', mapSummary: SUMMARY });
+    await recordListedLocalFsHandleContents(desktopFolder('/Users/dana/only', 1), { docCount: 3, conceptCount: 1, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
 
     expect((await getLocalFsHandle())?.mapSummary).toEqual(SUMMARY);
   });
@@ -436,7 +452,7 @@ describe('recordListedLocalFsHandleContents', () => {
     await putLocalFsHandle(removed);
     await forgetRecentLocalFsHandle(removed);
 
-    await recordListedLocalFsHandleContents(removed, { docCount: 3, conceptCount: 1, folderKind: 'code', mapSummary: SUMMARY });
+    await recordListedLocalFsHandleContents(removed, { docCount: 3, conceptCount: 1, sourceCount: 0, organizationDocumentCount: 0, folderKind: 'code', mapSummary: SUMMARY });
 
     expect(await listRecentLocalFsHandles()).toEqual([]);
   });

@@ -12,7 +12,7 @@
     "ended": "Session ended",
     "started": "started {time}",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count, plural, one {# needs input} other {# need input}}",
+    "waiting": "{count, plural, one {# needs you} other {# need you}}",
     "cleanup": "{count} to clean up",
     "onStage": "{count} on stage",
     "below": "{count} below"
@@ -27,11 +27,11 @@
       "off": "Off"
     },
     "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Running is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
-    "off": "Atlas does not run {tool}, so no room can say whether its session waits for you or has finished replying.",
+    "off": "Atlas does not read the {tool} session list, so it cannot say which session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
-    "fallback": "Until it can, no room can say whether its session waits for you. Atlas tries again within 10 seconds.",
+    "absent": "{tool} is not on this computer.",
+    "fallback": "Until it can, Atlas cannot say which session waits for you. It tries again within 10 seconds.",
     "reason": {
-      "notFound": "{tool} was not found in the folders Atlas looks in.",
       "timedOut": "{tool} did not answer within 5 seconds.",
       "failed": "{tool} ended with an error.",
       "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it."
@@ -64,8 +64,8 @@
     }
   },
   "names": {
-    "status": "A room shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
-    "off": "Atlas does not read session names. Rooms call a session by its tool and number, such as {example}.",
+    "status": "Running shows the name {tool} gives each session, so you can match it to the terminal or window it runs in. A name can be a title {tool} wrote from your conversation. Atlas keeps the last names it read in memory until you switch names or the session list off, or quit the app; it never writes them to a file or a log, sends them anywhere, or gives them to an agent.",
+    "off": "Atlas does not read session names. It calls a session by its tool and number, such as {example}.",
     "needsList": "Session names come from the session list, which is off."
   },
   "bySession": {
@@ -98,9 +98,9 @@
   },
   "unreadable": "{repo} was not read",
   "unreadableBody": "Choose the repository folder again so Atlas may read it on this Mac.",
-  "choose": {
-    "title": "Choose the Git repository your agents work in",
-    "action": "Choose repository folder"
+  "noAgentHere": {
+    "title": "No coding agent on this computer yet",
+    "action": "Set up an agent"
   },
   "empty": {
     "title": "Only <code>{branch}</code> for now",
@@ -121,9 +121,6 @@
   "panel": {
     "commitsTitle": "Commits"
   },
-  "about": {
-    "body": "One room is one worktree: a separate folder of this repository where a branch is being worked on. Each screen shows the branch, its newest commits and the files changed but not committed yet. A room is lit while an agent session is working in it. Press a room to see the rest."
-  },
   "tower": {
     "pressure": {
       "normal": "normal",
@@ -132,7 +129,7 @@
     },
     "other": "Other programs",
     "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds.",
-    "windows": "On Windows, Atlas does not read this computer's load yet, so it does not judge it. Worktrees and sessions still show.",
+    "noLoadSource": "Atlas reads this computer's load only on macOS, so it does not judge it here. Worktrees and sessions still show.",
     "subagents": {
       "title": "{count, plural, one {# subagent running} other {# subagents running}}",
       "row": "{type} · {model} · {where}",
@@ -193,8 +190,7 @@
     },
     "keep": {
       "inUse": "In use by its agent",
-      "agent": "The agent's own program",
-      "notAgents": "Not started by an agent"
+      "agent": "The agent itself"
     },
     "worktrees": "Worktrees {count}",
     "worktreesSummary": "{free} without an agent, {merged} merged",
@@ -235,6 +231,7 @@
     "sub": "sub {number}",
     "notCommitted": "{count} not committed"
   },
+  "noProcessSource": "Atlas does not read running programs on Windows.",
   "start": {
     "line": "{count, plural, one {# place to start} other {# places to start}}",
     "all": "Show all",
@@ -281,10 +278,9 @@
   },
   "preview": {
     "title": "See where your agents work",
-    "chooseBody": "Choose the Git repository your agents work in to see which agent works in each worktree and what it changes.",
+    "chooseBody": "Connect your code folder to see which agent works in each worktree and what it changes.",
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
-    "chooseNamed": "Choose {name}",
-    "chooseOther": "Choose another repository"
+    "chooseNamed": "Choose {name}"
   },
   "cleanup": {
     "button": "Clean up merged",

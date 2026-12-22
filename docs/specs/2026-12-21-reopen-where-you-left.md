@@ -169,7 +169,7 @@ lens or mode are a different picture.
 - **Write rule.** The page sends the record to Rust 150 ms after the last input of a gesture
   (pointer up sends at once), with the camera's target, where it is heading, not where it is drawn;
   and 100 ms after the last change of a place key, so a held arrow key is one write. `pagehide` and `visibilitychange` to hidden send at
-  once too. Rust writes `last-places.json` in the app's data folder beside the grants, through the
+  once too. Rust writes `last-places/<format>/last-places.json` in the app's data folder beside the grants, through the
   blocking pool with a temporary file and rename, so `Exit`'s drain finishes a write in flight.
   Only a quit inside those 150 ms loses the last move.
 - **Store.** Keyed by a SHA-256 hash of the folder's canonical absolute path, the folder record's
@@ -325,3 +325,5 @@ Later 2 and reverses this choice by adding the destination to the same record.
 - 2026-12-21: review fixes. Records are keyed by a hash of the path, not the path; a change of place
   key is sent 100 ms after its last change, so a held arrow key is one write; only the listed place keys are stored or
   applied; a switch drops the last folder's concept keys before the next folder's place applies.
+- 2026-12-22: the places file moved to `last-places/<format>/` so a build of another format keeps
+  its own (`docs/architecture/detail/persistence.md` 2.1).

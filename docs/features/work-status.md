@@ -13,7 +13,7 @@ merged yet?" for one Git repository, in the installed app.
 Since 2026-12-21 the page is **Running** on a codebase folder's rail (`g w`); the
 route, the code and these documents keep the name Work status. It shows the
 agents at work in the repository's worktrees now, and this computer's load;
-the waits of every screen gather in [Needs input](./for-you.md), and agent setup
+the waits of every screen gather in [Needs you](./for-you.md), and agent setup
 is the [Agents](./agents.md) tile. Review and Git do not show a non-main
 worktree's work, so the worktree list stays reachable here, under the list.
 This page describes what ships today: the first slice of
@@ -25,19 +25,28 @@ come from [the first spec](../specs/2026-11-21-work-status-destination.md) and
 
 ## Which repository
 
-Work status reads the repository the open folder lives in. Without an open
-folder, or to read another repository, **Choose repository folder** grants a
-read of the chosen folder for this launch, the same grant Changes uses. Nothing
-in the repository is written. Before a folder is chosen, and when the recorded
-one is not granted, the page is the shared preview stage (`PreviewStage`,
-`specimen="workshop"`): a plate labelled Sample shows three worktrees, their
-state and the files each agent is changing, then the one action; for an
-ungranted folder it names that folder and choosing it reads again at once.
+Work status reads the code folder connected to the open folder's project, the one
+the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
+reads the repository the open folder lives in. **Choose another folder** in the
+header grants a read of another repository for this launch and records nothing.
+Nothing in the repository is written. With no code folder connected and no
+repository around the open folder, and when the recorded one is not granted, the
+page is the shared preview stage (`PreviewStage`, `specimen="workshop"`): a plate
+labelled Sample shows three worktrees, their state and the files each agent is
+changing, then the way forward. Without a connection that is the shared
+**Connect code folder** offer (`useCodeFolderOffer`), whose answer every screen
+reads; for an ungranted folder it names that folder, and choosing it reads again
+at once.
 
 ## What it reads
 
 Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
-(no hooks, no fsmonitor, no lazy fetch, no transport):
+(no hooks, no fsmonitor, no lazy fetch, no transport). A read that has not
+finished in 10 seconds is ended with the program it started. A fact it was
+reading shows as unknown; if it was one of the three reads that find the
+repository, the folder shows as not read. A cleanup plan that cannot read the
+repository's branches or origin's refs lists nothing to remove. A read that
+stalls or panics holds no place against the worktree reads that follow:
 
 - `git worktree list --porcelain -z` gives one row per worktree. A worktree
   outside the chosen folder appears only when its `.git` file and the
@@ -79,12 +88,15 @@ Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
   while the screen is visible, so a command shorter than that may be missed.
   Only an agent's own command tree has its working folder read. A command
   under an Atlas agent session counts for that session. A process of the same agent that
-  locked worktrees joins that lock's session. Windows reads no processes;
+  locked worktrees joins that lock's session. Windows reads no processes: the
+  snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
+  there, never an empty list taken for "no agent";
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Claude Agent in Atlas**; so does the main checkout while such a session
-  works there.
+  works there. Each session is its own agent, so two conversations in one
+  worktree show as two (`acpPids` on the worktree's row).
 
 ## Waiting for you
 
@@ -247,7 +259,10 @@ program, the memory, CPU time and working folder of a `java` process outside
 every agent's tree, and for the whole Mac memory in use, macOS's pressure level, CPU
 in use and the GPU's busy percentage. It never reads a command line, the
 environment or open files, spawns no program and needs no administrator
-rights. Why:
+rights. Where the system has no load source (Windows, Linux) the load answer is
+`{ "kind": "unknown", "why": "no-source" }`, which the page takes at once as
+unsupported (the This computer panel says `workStatus.tower.noLoadSource`) and does not ask again while the screen stays visible (hiding and showing it asks once more); `null` still means Rust holds load off or
+another sample runs, and the page asks again. Why:
 [the decision](../records/decisions/2026-11-25-work-status-load-read-43842310-f121-42ab-973d-4b72806a0f94.md).
 
 A process counts once: for the worktree its working folder lies in, else for
@@ -369,18 +384,20 @@ Work status draws no Moru.
 
 | State | What shows |
 |---|---|
-| No repository | Choose the Git repository your agents work in |
-| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
+| No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer |
+| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | Git missing | `atlasGit.install.*` |
-| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
+| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
+| No coding agent on this computer (Claude Code's record is absent and no chat agent is found) | `workStatus.noAgentHere.title` in the list's place, a quiet line, and Set up an agent, which opens Agents; never a failed read |
 | No agent at work | `workStatus.start.none.title` and `workStatus.empty.body`, the panel under it |
+| No agent listed, on a system that reads no running programs (Windows) | `workStatus.noProcessSource` in place of `workStatus.start.none.title`, once, with no body |
 | Reading | the page title; the list follows |
 | First load samples not in yet | `computer.recording` on the CPU baseline |
 | A load sample failed | `workStatus.tower.failed` in the This computer title row; no header warning |
 | No GPU figure | no GPU figure counts toward the cause |
 | Names, steps, file changes or load switched off | that part leaves every row; the reads panel says `workStatus.names.off`, `.live.off`, `.pulse.off` or `.load.off` |
-| Windows or Linux app | no names, file changes or load, and nothing says so |
+| Windows or Linux app | no names or file changes, and nothing says so; no load, which `workStatus.tower.noLoadSource` says in the This computer panel; on Windows, no outside agent either, which `workStatus.noProcessSource` says when the list is empty |
 
 ## Not yet
 

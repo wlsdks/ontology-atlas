@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readForYouRowCount, readForYouRows } from './tauri-for-you';
+import { readForYouRowCount, readForYouRows, type ForYouVaultRows } from './tauri-for-you';
 import type { TauriInvoke } from './tauri-vault-runtime';
 
 interface Call {
@@ -21,9 +21,20 @@ function recordingInvoke(answers: Record<string, unknown>): { invoke: TauriInvok
 
 describe('readForYouRows', () => {
   it('asks the folder reader by its root path and the reader\'s language, and returns its rows', async () => {
-    const answer = {
+    const answer: ForYouVaultRows = {
       kept: [{ slug: 'domains/billing', note: null, questions: [{ line: 9, statement: 'Who approves?' }], name: '결제', domain: null }],
       questions: [{ slug: 'capabilities/import', line: 7, statement: 'Stop on a bad row?', name: '가져오기', domain: '결제' }],
+      documents: [
+        {
+          slug: 'capabilities/import',
+          definition: '주문 파일을 읽는다.',
+          excludes: ['환불'],
+          includes: [],
+          unverified: [{ line: 8, statement: '한 번 실행한다.' }],
+          path: 'src/import.ts',
+          readingChars: 22,
+        },
+      ],
     };
     const { invoke, calls } = recordingInvoke({ for_you_rows: answer });
     await expect(readForYouRows('/vault', 'ko', invoke)).resolves.toEqual(answer);

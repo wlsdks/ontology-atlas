@@ -57,7 +57,9 @@ draws no tab row, only the stage below (decision `8e69bcb5`).
 
 **The arrival is Improve** when it is drawn and has read something (it holds a proposal or its
 last check read a session or a note), and Context when it read nothing or Improve is not drawn
-(decision `5172ef7d`).
+(decision `5172ef7d`). That is judged once per repository, on Improve's first answer: a check that
+ends while the person is on Improve shows its result there. Connecting a repository here opens
+Context, the first tab with something to read.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 
@@ -66,8 +68,10 @@ Without a reading, the page is one centred stage (`HarnessUnreadStage` over the 
 walk returns them, then sorts them into the three sections (Context, Guardrails, Checks), then
 the reason in one sentence and the one way forward. A folder with no connected
 repository gets the stage, which connects it in place (`HarnessConnectSource`): it
-names the Git repository that holds the opened folder and connects it in one press, with "Choose
-another folder" beside it; with no such repository the one button opens the folder picker. The
+shows the shared offer (`useCodeFolderOffer` in `src/features/project-source-binding`, also on Review's
+Merged and Running), which names the Git repository that holds the opened folder and connects it with
+"Use this folder", with "Choose another folder" beside it; with no such repository the one button,
+"Connect code folder", opens the folder picker. The
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
 records no project, or a binding this stage cannot make, links to Projects. A recorded code
@@ -120,6 +124,8 @@ no logos two letters stand in), and the size or the warning. Only Context names 
 (`harness.table.*`), and there a group whose rows all have the same readers draws their marks
 once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
 too.
+Context with no agent file says so and offers the next step: a draft that asks an agent to write the
+first one, or Set up an agent when none can take it.
 Context lists each group's largest file first. On arrival a section tab selects its first problem,
 else the top row of its first group (on Context, that group's largest file), without moving the
 page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code

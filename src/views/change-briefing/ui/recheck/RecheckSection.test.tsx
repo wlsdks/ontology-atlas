@@ -8,6 +8,7 @@ import ko from '../../../../../messages/ko.json';
 vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
+import { LocalVaultProvider } from '@/entities/vault-session';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
@@ -32,12 +33,15 @@ const sample = buildRecheck({
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
-const view = (reading: RecheckReading, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
+const onOpenFolder = vi.fn();
+const view = (reading: Omit<RecheckReading, 'intact'> & { intact?: number }, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
-    <RecheckSection reading={reading} board={board} onSeeMerged={onSeeMerged} />
+    <LocalVaultProvider>
+      <RecheckSection reading={{ intact: 0, ...reading }} board={board} searched="/work/atlas-code" onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
+    </LocalVaultProvider>
   </IntlProvider>
 );
 
@@ -57,14 +61,75 @@ describe('Recheck', () => {
     expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
   });
 
+  it('keeps the chosen row, in sight in its group, when the person comes back from its document', () => {
+    const many = Array.from({ length: 9 }, (_, at) => ({ id: `capability:c${at}`, title: `Concept ${at}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${at}`] })) as never[];
+    const recheck = buildRecheck({ locale: 'en', nodes: many, reviewRows: [], stalePaths: new Map(many.map((_, at) => [`capability:c${at}`, { path: `src/c${at}.ts`, gone: true }])) });
+    const page = view({ recheck, availability: 'measured', reading: false, mapCheck: null });
+    const { unmount } = render(page);
+    fireEvent.click(screen.getByRole('button', { name: /3 more/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Concept 8/ }));
+    expect(screen.getByRole('link', { name: 'Open the document of Concept 8' }).getAttribute('href')).toContain('via=review');
+    unmount();
+    render(page);
+    expect(screen.getByRole('button', { name: /^Concept 8/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('recheck-pane')).getByRole('heading')).toHaveTextContent('Concept 8');
+  });
+
   it('says the commits behind the changes could not be read', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { causesUnread: true })));
     expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
   });
 
+  const goneList = (reviewedOn?: ReadonlyMap<string, string>) => buildRecheck({
+    locale: 'en', nodes, reviewRows: [], reviewedOn,
+    stalePaths: new Map(['capability:refund', 'capability:closure'].map((id) => [id, { path: `src/${id}.ts`, gone: true }])),
+  });
+
+  it('says files are missing, where it looked, and asks about the folder before anything else', () => {
+    const recheck = goneList();
+    const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }));
+    const section = screen.getByTestId('recheck-section');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('2 concepts point to files that are not there');
+    expect(section).toHaveTextContent('Atlas looked in atlas-code, the Git repository that holds this map.');
+    const question = screen.getByTestId('recheck-right-folder');
+    expect(question.compareDocumentPosition(screen.getByTestId('recheck-tier-first')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(question).getByRole('button', { name: 'Open another folder' }));
+    expect(onOpenFolder).toHaveBeenCalled();
+    rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null, intact: 40 }));
+    expect(screen.queryByTestId('recheck-right-folder')).not.toBeInTheDocument();
+  });
+
+  it('claims code changed only where every row says so', () => {
+    const lede = () => screen.getByTestId('recheck-section').querySelector('header')!;
+    const { rerender } = render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }));
+    expect(lede()).not.toHaveTextContent('Their code changed');
+    const mixed = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/a.ts', gone: true }], ['capability:closure', { path: 'src/b.ts', gone: false }]]) });
+    rerender(view({ recheck: mixed, availability: 'measured', reading: false, mapCheck: null }));
+    expect(lede()).toHaveTextContent('2 parts of the map may be out of date1 of them points to a file that is not there.');
+  });
+
+  it('takes a check from the card, then counts it, says why the row stays, and offers Undo', () => {
+    const recheck = goneList();
+    const board = boardFor(recheck);
+    const { rerender } = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as checked' }));
+    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Checked. It stays listed until its file is found.');
+
+    const after = goneList(new Map([['capabilities/account-closure', '2026-12-17']]));
+    const undo = vi.fn();
+    rerender(view({ recheck: after, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(after, { checked: 1, uncheckOf: () => undo })));
+    expect(screen.getByTestId('recheck-progress')).toHaveTextContent('1 of 2 settled');
+    expect(screen.getAllByTestId('recheck-row').map((row) => row.textContent)).toEqual([expect.stringContaining('Refund'), expect.stringContaining('checked Dec 17')]);
+    fireEvent.click(within(screen.getAllByTestId('recheck-row')[1]).getByRole('button'));
+    const checked = screen.getByTestId('recheck-checked');
+    expect(checked).toHaveTextContent('Checked Dec 17. It stays listed until its file is found.');
+    fireEvent.click(within(checked).getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalled();
+  });
+
   it('says the code was not compared yet instead of claiming nothing changed', () => {
     render(view({ recheck: buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() }), availability: 'no-paths', reading: false, mapCheck: null }, 'ko'));
-    expect(screen.getByTestId('recheck-unmeasured')).toHaveTextContent('아직 코드와 대조하지 않았어요');
+    expect(screen.getByTestId('recheck-unmeasured')).toHaveTextContent('코드 파일이 적힌 개념이 아직 없어서 대조할 것이 없어요');
     expect(screen.queryByTestId('recheck-empty')).not.toBeInTheDocument();
   });
 

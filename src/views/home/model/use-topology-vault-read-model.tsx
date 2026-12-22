@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveDeeplinkMissDecision } from "../lib/selection/deeplink-miss-notice";
 import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-topology-selected-node";
 import { deriveDustySlugs } from "../lib/map-canvas/topology-dusty";
+import { useSelectedDocumentLoss } from "./use-selected-document-loss";
 import { clearVaultScopedRouteState, parseExpandedParentsParam, resolveRealmNodeId } from "./route-state/url-state";
 import { isRestoredPlaceValue, restoredPlace } from "@/shared/lib/navigation/last-place-store";
 import { buildSpotlightFitSignature, useSpotlightFitTransition } from "./map-canvas/use-spotlight-fit-transition";
@@ -109,14 +110,14 @@ export function useTopologyVaultReadModel({
     () => keepDusty(deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs)),
     [keepDusty, ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
   );
-  const selectedOntologyNode = useMemo(() => {
+  const foundOntologyNode = useMemo(() => {
     if (!selectedSlug || selectedProject) return null;
     if (!ontologyInsight) return null;
     return resolveTopologySelectedOntologyNode(selectedSlug, ontologyInsight.nodes);
   }, [selectedSlug, selectedProject, ontologyInsight]);
   // Only the selected concept's panel and its Ask button read these two.
-  const recentNotes = useRecentNotes('commit', selectedOntologyNode !== null);
-  const vaultConceptGaps = useVaultConceptGaps(selectedOntologyNode !== null);
+  const recentNotes = useRecentNotes(foundOntologyNode !== null);
+  const vaultConceptGaps = useVaultConceptGaps(foundOntologyNode !== null);
   // The one place `?p=` resolves, so the one place that reports a miss, once per distinct
   // slug. `resolveDeeplinkMissDecision` decides when: a bare slug waits for projects, but
   // only `DEEPLINK_MISS_GRACE_MS`.
@@ -138,6 +139,15 @@ export function useTopologyVaultReadModel({
   const deeplinkSourceReady =
     vault.restoreAttempted &&
     (vault.status === "idle" || vault.status === "loaded");
+  const { keptNode, documentLost, expectRemoval } = useSelectedDocumentLoss({
+    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, ready: deeplinkSourceReady && ontologyInsight !== null, toast, t,
+  });
+  const selectedOntologyNode = keptNode ?? foundOntologyNode;
+  /** The concept this screen wrote last, selected before the folder is read again. */
+  const justMadeRef = useRef<string | null>(null);
+  const expectMade = useCallback((slug: string) => {
+    justMadeRef.current = slug;
+  }, []);
   /**
    * The first render reads a `sample:` identity before restore; recording it would make the restore
    * look like a vault switch and erase the arrival deep link. Only values seen
@@ -165,6 +175,7 @@ export function useTopologyVaultReadModel({
       sourceReady: deeplinkSourceReady,
       // A selection the last place restored was the person's own, not a link to report: it leaves quietly.
       resolvedBefore: selectedSlug !== null && (resolvedSlugRef.current === selectedSlug || isRestoredPlaceValue(placeRoot, "p", selectedSlug)),
+      justMade: selectedSlug !== null && justMadeRef.current === selectedSlug,
     });
     if (decision.action === "none") return;
     if (decision.action === "deselect") {
@@ -245,7 +256,7 @@ export function useTopologyVaultReadModel({
   return {
     vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, placeRoot, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
+    gitVaultPath, placeRoot, documentLost, expectRemoval, expectMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;

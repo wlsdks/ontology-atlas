@@ -59,6 +59,7 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
   (await import('@/tests/helpers/fake-held-open')).fakedHeldOpenModule(importOriginal));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
+import { answerAskedClose, askedClose, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useLocalVaultInternal } from './use-local-vault';
 
 function desktopRecord(): LocalFsHandleRecord {
@@ -178,6 +179,29 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.status).toBe('permission-needed');
     expect(hook.result.current.errorMessage).toBeNull();
     expect(heldOpens.read).not.toHaveBeenCalled();
+  });
+
+  it('asks before another folder takes unsaved text away, and opens nothing when the person stays', async () => {
+    heldOpens.read.mockResolvedValue(successfulBuild());
+    const hook = await mountHook();
+    const form = renderHook(() => useUnsavedText(true));
+
+    let result: Promise<{ opened: boolean }>;
+    act(() => void (result = hook.result.current.openRecent(desktopRecord())));
+    expect(askedClose()).not.toBeNull();
+    await act(async () => {
+      answerAskedClose(false);
+      expect((await result).opened).toBe(false);
+    });
+    expect(heldOpens.read).not.toHaveBeenCalled();
+
+    await act(async () => {
+      const again = hook.result.current.openRecent(desktopRecord());
+      answerAskedClose(true);
+      expect((await again).opened).toBe(true);
+    });
+    expect(hook.result.current.status).toBe('loaded');
+    form.unmount();
   });
 
   it('classifies a vanished saved folder as path-missing and never attempts a manifest build', async () => {

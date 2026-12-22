@@ -85,6 +85,33 @@ test('the door holds still while its pane scrolls, and every action remains reac
   expect(measurements.some(row => row.paneScrollHeight > row.paneHeight + 1), 'the fixture must exercise the pane scrolling').toBe(true);
 });
 
+test('Show all scrolls inside the list, and nothing under it moves', async ({ browser }) => {
+  for (const total of [7, 20]) {
+    const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1040, height: 720 } });
+    const page = await context.newPage();
+    await page.addInitScript(() => window.localStorage.setItem('atlas.appearance.text-size', 'larger'));
+    const paths = Array.from({ length: total }, (_, index) => `/Users/probe/work/2026/region-${index % 2 ? 'north' : 'south'}/clients-and-partners/customer-${index + 1}`);
+    await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: Object.fromEntries(paths.map((path) => [path, {}])) });
+    await seedKnownDesktopFolders(page, paths.map((path, index) => ({ path, hoursAgo: index, counts: { documents: 12, concepts: 7 } })));
+    await page.goto('/en/?guides=off');
+    const rows = page.getByTestId('recent-vault-row');
+    await expect(rows).toHaveCount(5);
+    const showAll = page.getByTestId('recent-vault-show-all');
+    await expect(showAll).toHaveText(`Show all (${total})`);
+    await page.evaluate(() => document.fonts.ready);
+    const under = () => page.evaluate(() => ['recent-vault-show-all', 'first-run-open', 'first-run-code-project', 'first-run-empty'].map((id) => {
+      const pane = document.querySelector('[data-testid="door-pane"]')!;
+      return Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top + pane.scrollTop);
+    }));
+    const folded = await under();
+    await showAll.click();
+    await expect(rows).toHaveCount(total);
+    await expect(page.getByTestId('recent-vault-open').nth(5)).toBeFocused();
+    expect(await under(), `${total} folders`).toEqual(folded);
+    await context.close();
+  }
+});
+
 test('the location step is accessible and can be left without opening a folder', async ({ page }) => {
   await seedChooser(page);
   await page.goto('/ko/?guides=off');

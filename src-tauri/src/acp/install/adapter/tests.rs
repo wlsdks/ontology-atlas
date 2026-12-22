@@ -485,7 +485,7 @@ fn the_app_s_exit_ends_a_running_fetch_and_its_children() {
                 move || {
                     run_fetch(
                         &plan,
-                        &|pid| recorder.record_pid("claude-acp", pid),
+                        &|key| recorder.record_process("claude-acp", key),
                         &|_| {},
                     )
                 },
@@ -498,7 +498,7 @@ fn the_app_s_exit_ends_a_running_fetch_and_its_children() {
             .lock()
             .unwrap()
             .get("claude-acp")
-            .and_then(|job| *job.pid.lock().unwrap())
+            .and_then(|job| *job.process.lock().unwrap())
     };
     wait_until(|| recorded_pid().is_some());
     wait_until(|| {
@@ -534,7 +534,8 @@ fn a_fetch_spawned_after_the_exit_collected_its_pids_is_still_ended() {
         late.process_group(0);
     }
     let mut child = late.spawn().unwrap();
-    fetches.record_pid("claude-acp", child.id());
+    let key = crate::child_process::process_key::ProcessKey::of_child(&child).unwrap();
+    fetches.record_process("claude-acp", key);
     assert!(
         child.wait().unwrap().code().is_none(),
         "the late fetch kept running"

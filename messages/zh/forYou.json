@@ -1,6 +1,6 @@
 {
-  "title": "需要输入",
-  "lede": "停下的代理、未解决的问题和 Claude Code 记忆建议等需要你决定的事，一次展示一件。",
+  "title": "等你决定",
+  "lede": "把停下的智能体、等你回答的问题和 Claude Code 记忆提议等等你决定的事放在一起。",
   "head": {
     "stopped": "{count} 个智能体停下了",
     "waiting": "{parts} 在等待",
@@ -15,7 +15,8 @@
       "three": "{a}、{b} 和 {c}"
     },
     "oldest": "最早的是 {age} 前",
-    "none": "没有在等待的"
+    "none": "没有在等待的",
+    "unread": "有内容无法读取"
   },
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
@@ -26,31 +27,32 @@
   "ago": "{age} 前",
   "stoppedFor": "已停 {age}",
   "stoppedForAtLeast": "已停超过 {age}",
+  "stoppedJustSeen": "刚看到它停下",
+  "ageAtLeast": "超过 {age}",
   "ask": {
     "execute": "{agent} 想运行一条命令",
     "edit": "{agent} 想修改 {target}",
     "delete": "{agent} 想删除 {target}",
     "read": "{agent} 想读取这个文件夹之外的内容",
-    "other": "{agent} 在继续之前先问你"
+    "other": "{agent} 在继续之前先问你",
+    "where": "Atlas 对话"
   },
   "session": {
     "approval": "Claude Code 正在 {worktree} 等你批准",
     "answer": "Claude Code 正在 {worktree} 等你回答",
-    "unread": "Atlas 不读取会话问的内容。请在运行它的终端或应用中回答。",
-    "state": {
-      "approval": "在等待批准",
-      "answer": "在等待回答"
+    "unread": "Atlas 不读取会话问的内容。",
+    "waits": {
+      "approval": "正在 {worktree} 等你批准",
+      "answer": "正在 {worktree} 等你回答"
     }
   },
   "kept": {
     "title": "{concept} 留给你来决定",
-    "note": "智能体的备注：{note}",
-    "noNote": "没有留下备注。"
+    "note": "智能体的备注：{note}"
   },
   "questionLine": "第 {line} 行",
   "decide": {
-    "harness": "{title}：把这条备注加入 Claude Code 的记忆吗？",
-    "question": "{concept} 文档还没有定下这件事。请回答。",
+    "harness": "{title}：把这条备注放进 Claude Code 的记忆吗？",
     "kept": "{concept} 文档里还有要你决定的事。请打开文档来决定。",
     "execute": "可以运行这条命令吗？",
     "edit": "可以修改这个文件吗？",
@@ -59,78 +61,53 @@
     "other": "可以继续吗？"
   },
   "artifact": {
-    "harness": "Claude Code 每次会话都会读到它",
-    "question": "智能体在文档中留下的原文",
-    "kept": "智能体在文档中留下的备注和问题",
-    "execute": "{agent} 想运行的命令",
-    "edit": "{agent} 想修改的文件",
-    "delete": "{agent} 想删除的内容",
-    "read": "{agent} 想读取的位置",
-    "other": "{agent} 在问的事",
+    "question": "文档中写下的问题",
+    "kept": "文档中写下的备注和问题",
     "newFile": "Claude Code 记忆文件夹中的新文件"
   },
   "consequence": {
-    "keep": {
-      "when": "应用后",
-      "then": "从下一个会话起，Claude Code 在开始时会读这条备注。可以在这里或在改进中撤销。"
-    },
-    "notNow": {
-      "when": "设为暂不",
-      "then": "只有增长到现在的 1.5 倍以上时才会再次出现。"
-    },
-    "answer": {
-      "when": "回答后",
-      "then": "智能体会把答案写进文档，并删除这个问题。"
-    },
-    "leave": {
-      "when": "保持不动",
-      "then": "问题会留在文档中，并继续在这里等待。"
-    },
+    "keep": "从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要，需要时再打开备注。可以撤销。",
+    "improve": "在改进中保留后，从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要。",
+    "notNow": "只有这个占比增长到现在的 1.5 倍以上时才会再次出现。",
+    "answer": "在审阅中写下答案，智能体会把它写进文档并删除这个问题。",
     "allow": {
       "when": "允许后",
       "then": "{agent} 会做这一次，然后继续手头的工作。"
     },
     "reject": {
       "when": "拒绝后",
-      "then": "{agent} 会另找办法，或再次询问。"
+      "then": "{agent} 不会做这件事。"
     },
-    "workshop": {
-      "when": "在运行中页面中打开后",
-      "then": "在这个会话的终端中允许或拒绝"
-    },
-    "wait": {
-      "when": "保持不动",
-      "then": "Claude Code 会继续等待"
-    }
+    "workshop": "会打开运行中页面。请在运行这个会话的终端或应用中回答。"
+  },
+  "document": {
+    "includes": "涵盖",
+    "excludes": "不涵盖",
+    "unverified": "此文档中未验证的行",
+    "code": "代码"
+  },
+  "fact": {
+    "task": "交代的工作",
+    "branch": "分支",
+    "folder": "文件夹",
+    "asks": "询问内容",
+    "also": "一并更改",
+    "bytes": "每次开始会话时多读 {bytes}"
+  },
+  "cost": {
+    "context": "占全部上下文 token 的 {share}",
+    "turnTime": "占全部轮次时间的 {share}"
+  },
+  "evidence": {
+    "sessions": "{total} 个会话中的 {count} 个",
+    "subagents": "{total} 个子智能体中的 {count} 个"
   },
   "askInCard": "在对话的许可卡片上允许或拒绝",
-  "why": {
-    "evidence": "依据",
-    "concept": "文档",
-    "request": "交代的工作",
-    "open": "展开",
-    "close": "收起",
-    "bytes": "有了这条备注，每次开始会话时多读 {bytes}",
-    "line": {
-      "longSession": "{total} 个会话中有 {count} 个变长了 · {name}：{trigger}",
-      "waitTurns": "在 {sessions} 个会话中，只等待或检查的轮次有 {turns} 次",
-      "overlap": "超过 30 秒的命令与其他会话重叠了 {minutes}，最多时有 {peak} 个同时运行",
-      "bigOutput": "在 {sessions} 个会话中，完整读取了 {count} 个超过 15,000 字符的结果",
-      "repeatCommand": "在 {sessions} 个会话中同一命令运行了三次以上，第二次之后共用时 {minutes}",
-      "wideSubagent": "{count} 个子智能体调用工具超过 80 次，最多的调用了 {calls} 次",
-      "longCall": "{count} 个命令占住会话超过 3 分钟，合计 {minutes}"
-    }
-  },
-  "tally": {
-    "longSession": "变长的会话",
-    "rest": "其余",
-    "caption": "一格代表一个会话 · {name}：{trigger}"
-  },
   "action": {
     "conversation": "打开对话",
     "workshop": "在运行中页面中查看",
     "document": "打开文档",
-    "unknowns": "在审阅中回答",
+    "unknowns": "去回答",
     "keep": "保留",
     "improve": "在改进中打开",
     "notNow": "暂不",
@@ -142,12 +119,13 @@
   "notNowDone": "{title}：已设为暂不。只有增长到现在的 1.5 倍以上时才会再次出现。",
   "undo": "撤销",
   "harnessFailed": "无法更改 Harness 提议。请在 Harness 中重试。",
-  "calm": "现在没有轮到你的事",
+  "calm": "现在没有等你决定的事",
   "calmBody": "智能体留下需要你决定的事时，会立刻出现在这里。",
   "calmFacts": {
+    "title": "正在关注的内容",
     "working": "<b>{running}</b> 个 Claude Code 会话在工作，没有停下的",
     "questions": "这个文件夹的 {read} 篇文档中有 <b>{open}</b> 个未决问题",
-    "checked": "上次检查 Claude Code 会话是在 <b>{when}</b>",
+    "checked": "上次查找记忆提议是在 <b>{when}</b>",
     "todayAt": "今天 {time}"
   },
   "recent": "最近决定的备注",
@@ -184,8 +162,8 @@
     "wideSubagent": "有 {count} 个子智能体调用工具超过 80 次",
     "longCall": "有 {count} 个命令占住会话超过 3 分钟"
   },
-  "privacy": "此页面不会向这台 Mac 之外发送任何内容。文件只在你按下按钮时才会改变。",
-  "noFolder": "打开一个文件夹，查看轮到你的事",
+  "privacy": "此页面不会向这台 Mac 之外发送任何内容。",
+  "noFolder": "打开一个文件夹，查看等你决定的事",
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
   "notRead": {
@@ -198,5 +176,5 @@
     "harness": "Harness",
     "vault": "未验证"
   },
-  "organizationRedirect": "在组织文件夹中，轮到你的事在“今天”里，所以打开了“今天”。"
+  "organizationRedirect": "在组织文件夹中，等你决定的事在“今天”里，所以打开了“今天”。"
 }

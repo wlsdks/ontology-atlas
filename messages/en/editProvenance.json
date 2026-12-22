@@ -2,7 +2,7 @@
   "prefix": "Last edited",
   "subjectAgent": "AI agent",
   "subjectHuman": "me",
-  "conflictMessage": "This document changed elsewhere: check before you overwrite",
+  "conflictMessage": "This document changed outside: look before you overwrite it",
   "age": {
     "justNow": "just now",
     "minutesAgo": "{count}m ago",

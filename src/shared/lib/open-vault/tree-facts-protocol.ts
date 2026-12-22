@@ -97,7 +97,7 @@ export type ProjectFacts = { domains: number, capabilities: number, elements: nu
  */
 documents: number,
 /**
- * Relations with both ends in the project.
+ * Relations with both ends in the project, the project's own among them, as the map counts them.
  */
 relations: number,
 /**
@@ -184,6 +184,11 @@ edges: string, tree: number,
  * The name of each domain of the first ring, by its place in `nodes`.
  */
 labels: Array<[number, string]>,
+/**
+ * The same names in each language the map writes them in (`display_<locale>`), only where one
+ * differs from the name in `labels`.
+ */
+localized?: { [key in string]: Array<[number, string]> },
 /**
  * How many concepts each of them holds in the folder, drawn or not.
  */

@@ -242,7 +242,7 @@ impl Gate {
     }
 
     fn enabled(&self) -> bool {
-        self.store.settings().enabled
+        self.store.settings().checks_run()
     }
 
     /// Whether the check may go on now; records the probe.
@@ -791,7 +791,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     let store = &runtime.store;
     let _guard = runtime.lock();
     let settings = store.settings();
-    if !settings.enabled {
+    if !settings.checks_run() {
         return CheckEnd::Off;
     }
     if runtime.generation(key) != generation {
@@ -809,7 +809,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     for row in &mut ledger.sessions {
         row.gone = !read.present.contains(&row.id_hash);
     }
-    prune(&mut ledger, settings.retention, now);
+    prune(&mut ledger, settings.retention(), now);
     let overlap_peak = overlap::apply(&mut ledger.sessions, now);
 
     let mut memory_folders = read.memory_folders;

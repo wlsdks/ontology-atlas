@@ -5,6 +5,134 @@ fn shown(file: &std::path::Path) -> RestoreOver {
     file_time(file).map_or(RestoreOver::Deleted, RestoreOver::ReadAt)
 }
 
+/// While Git is stopped on a conflict the index holds both sides. `git restore --staged` collapses
+/// it to one without a word, and a document that merged cleanly would lose what the merge brought.
+#[test]
+fn a_restore_waits_for_a_merge_git_stopped_in_the_middle_of() {
+    let scratch = crate::git::test_support::Scratch::new("restore-mid-merge");
+    let text = |name: &str| fs::read_to_string(scratch.work.join(name)).unwrap();
+    let restore = |name: &str, source: &str| {
+        let over = shown(&scratch.work.join(name));
+        git_restore_file(scratch.vault(), name.into(), source.into(), over)
+    };
+    scratch.commit("clean.md", "before\n");
+    scratch.commit("orders.md", "base\n");
+    for command in ["merge", "cherry-pick"] {
+        scratch.git(&["checkout", "-q", "-b", command]);
+        fs::write(scratch.work.join("clean.md"), format!("theirs {command}\n")).unwrap();
+        fs::write(
+            scratch.work.join("orders.md"),
+            format!("theirs {command}\n"),
+        )
+        .unwrap();
+        scratch.git(&["commit", "-qam", "theirs"]);
+        scratch.git(&["checkout", "-q", "main"]);
+        scratch.commit("orders.md", &format!("ours {command}\n"));
+        let out = std::process::Command::new("git")
+            .args([command, command])
+            .current_dir(&scratch.work)
+            .output()
+            .unwrap();
+        assert!(
+            !out.status.success(),
+            "{command} should stop on the conflict"
+        );
+
+        let conflicted = text("orders.md");
+        assert!(conflicted.contains("<<<<<<<"), "{conflicted}");
+        for (name, source) in [
+            ("orders.md", "HEAD"),
+            ("orders.md", "HEAD~1"),
+            ("clean.md", "HEAD"),
+        ] {
+            // The page sends a hash; the source check admits only `HEAD` and hashes.
+            let source = match source {
+                "HEAD" => "HEAD".to_string(),
+                _ => scratch.git(&["rev-parse", source]).trim().to_string(),
+            };
+            let refused = restore(name, &source).unwrap_err();
+            assert!(
+                refused.starts_with("restore-during-operation"),
+                "{command} {name}: {refused}"
+            );
+        }
+        assert_eq!(text("orders.md"), conflicted);
+        assert_eq!(text("clean.md"), format!("theirs {command}\n"));
+
+        scratch.git(&[command, "--abort"]);
+        fs::write(scratch.work.join("orders.md"), "mine\n").unwrap();
+        restore("orders.md", "HEAD").unwrap();
+        assert_eq!(text("orders.md"), format!("ours {command}\n"));
+    }
+}
+
+/// A squash merge, a `cherry-pick -n` and a stash pop stop on a conflict and leave no marker file.
+#[test]
+fn a_restore_refuses_a_conflict_no_marker_file_names() {
+    let scratch = crate::git::test_support::Scratch::new("restore-unmerged");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "base\n");
+    fs::write(&file, "stashed\n").unwrap();
+    scratch.git(&["stash", "push", "-q"]);
+    scratch.commit("orders.md", "ours\n");
+    let out = std::process::Command::new("git")
+        .args(["stash", "pop", "-q"])
+        .current_dir(&scratch.work)
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "the pop should stop on the conflict");
+    let conflicted = fs::read_to_string(&file).unwrap();
+    assert!(conflicted.contains("<<<<<<<"), "{conflicted}");
+
+    let refused = git_restore_file(
+        scratch.vault(),
+        "orders.md".into(),
+        "HEAD".into(),
+        shown(&file),
+    )
+    .unwrap_err();
+    assert!(refused.starts_with("restore-during-operation"), "{refused}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), conflicted);
+}
+
+/// Git can be told not to look at a document, so its status lists no change while the text on disk
+/// is in no commit. The page then shows nothing uncommitted, and the person is never warned.
+#[test]
+fn a_restore_refuses_text_git_was_told_not_to_look_at() {
+    let scratch = crate::git::test_support::Scratch::new("restore-hidden");
+    for name in ["ignored.md", "assumed.md", "skipped.md"] {
+        scratch.commit(name, "first\n");
+    }
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["rm", "-q", "--cached", "ignored.md"]);
+    scratch.commit(".gitignore", "ignored.md\n");
+    scratch.git(&["update-index", "--assume-unchanged", "assumed.md"]);
+    scratch.git(&["update-index", "--skip-worktree", "skipped.md"]);
+    let restore = |name: &str| {
+        git_restore_file(
+            scratch.vault(),
+            name.into(),
+            first.clone(),
+            RestoreOver::Unchanged,
+        )
+    };
+    for name in ["ignored.md", "assumed.md", "skipped.md"] {
+        let file = scratch.work.join(name);
+        fs::write(&file, "months of notes\n").unwrap();
+        let refused = restore(name).unwrap_err();
+        assert!(
+            refused.starts_with("restore-hidden-change"),
+            "{name}: {refused}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), "months of notes\n");
+    }
+    // With the file moved away nothing is lost, so the way out the message names works.
+    let ignored = scratch.work.join("ignored.md");
+    fs::remove_file(&ignored).unwrap();
+    restore("ignored.md").unwrap();
+    assert_eq!(fs::read_to_string(&ignored).unwrap(), "first\n");
+}
+
 /// The person confirms what the page shows. A text another program wrote since is in no commit, so
 /// the restore that would drop it is refused.
 #[test]

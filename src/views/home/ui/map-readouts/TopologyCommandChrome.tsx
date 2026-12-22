@@ -342,7 +342,6 @@ export function TopologyCommandChrome({
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
                 onClick={requestVaultOpen}
-                aria-label={`${t('controls.switchToMyDataLabel')} — ${t('controls.switchToMyDataAriaLabel')}`}
                 title={t('controls.switchToMyDataTooltip')}
                 data-testid="topology-switch-to-my-data"
                 icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}

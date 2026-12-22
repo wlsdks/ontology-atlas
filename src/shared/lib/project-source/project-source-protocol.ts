@@ -26,7 +26,7 @@ loose: Array<LooseElement>, };
 
 export type SourceKind = "git" | "folder";
 
-export type ProjectSourceReadStatus = "ok" | "missing" | "malformed" | "unavailable";
+export type ProjectSourceReadStatus = "ok" | "missing" | "malformed" | "unavailable" | "newer";
 
 export type ProjectSourceStatus = "not_measured" | "needs_evidence" | "review_required" | "invalid" | "verified_current";
 
@@ -75,7 +75,7 @@ rootPath: string, kind: SourceKind, boundAt: string, };
 
 export type ProjectSourceBindings = { status: ProjectSourceReadStatus, bindings: Array<ProjectSourceBinding>, };
 
-export type ProposalConfidence = "high" | "medium";
+export type ProposalConfidence = "high" | "medium" | "low";
 
 export type ProposalSupport = { total: number, supported: number, missing: number, };
 
@@ -92,7 +92,7 @@ witnessSummary: ProposalSupport, };
 /**
  * Why a press changed nothing.
  */
-export type ProjectSourceFailure = "sidecar_malformed" | "sidecar_unavailable" | "measurement_failed" | "persistence_failed";
+export type ProjectSourceFailure = "sidecar_malformed" | "sidecar_newer" | "sidecar_unavailable" | "measurement_failed" | "persistence_failed";
 
 /**
  * What a press of connect, measure or measure again did.

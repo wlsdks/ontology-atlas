@@ -1,23 +1,26 @@
 import type { Translator } from "../lib/translator";
+import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { DocumentConfirmStep } from "./DocumentConfirmStep";
 
 /**
  * Discard one document's uncommitted changes. Worded apart from restore: git holds no copy, so
- * nothing brings them back. The count comes from the parsed diff on screen.
+ * nothing brings them back. The count comes from the parsed diff on screen; without one the
+ * confirm gives no number.
  */
 export function DiscardDock({
   t,
   path,
-  status,
-  delta,
+  onDisk,
+  lines,
   others,
   busy,
   onDiscard,
 }: {
   t: Translator;
   path: string;
-  status: string;
-  delta: { added: number; removed: number } | null;
+  /** False only for a document that is gone from the disk; an untracked one can still hold edits. */
+  onDisk: boolean;
+  lines: UncommittedLines;
   others: number;
   busy: boolean;
   onDiscard: (path: string, others: number) => Promise<boolean>;
@@ -35,9 +38,11 @@ export function DiscardDock({
         onConfirm={() => onDiscard(path, others)}
       >
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
-          {status === "deleted"
+          {!onDisk
             ? t("discardConfirmDeleted")
-            : t("discardConfirmBody", { added: delta?.added ?? 0, removed: delta?.removed ?? 0 })}
+            : lines === "uncounted"
+              ? t("discardConfirmUncounted")
+              : t("discardConfirmBody", { added: lines.added, removed: lines.removed })}
         </p>
         <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
           {t("discardConfirmOthers", { count: others })}

@@ -131,8 +131,8 @@ function snapshotResultText(
   const remote = result.push?.remoteUrl ?? "";
   const saved = result.committed ? t("snapshotDone", { count }) : t("snapshotNoChanges");
   if (!result.push) return saved;
-  if (result.push.pushed) return result.committed ? t("pushDone", { count, upstream: remote }) : t("remoteDonePush");
-  return `${saved} · ${pushFailure ?? t("pushFailed", { count, remote })}`;
+  if (result.push.pushed && !pushFailure) return result.committed ? t("pushDone", { count, upstream: remote }) : t("remoteDonePush");
+  return `${saved} · ${pushFailure ?? t("pushFailed", { remote })}`;
 }
 
 /**

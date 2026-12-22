@@ -12,7 +12,7 @@
     "ended": "会话已结束",
     "started": "{time} 开始",
     "worktrees": "{count} 个工作树",
-    "waiting": "{count} 项需要输入",
+    "waiting": "{count} 项等你决定",
     "cleanup": "{count} 个待清理",
     "onStage": "台上 {count}",
     "below": "下方 {count}"
@@ -27,11 +27,11 @@
       "off": "关"
     },
     "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。运行中页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
-    "off": "Atlas 不运行 {tool}，所以任何房间都无法显示会话是在等你回复还是已经回复完。",
+    "off": "Atlas 不读取 {tool} 的会话列表，所以无法知道哪个会话在等你回复，哪个已经回复完。",
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
-    "fallback": "在能读取之前，任何房间都无法显示会话是否在等你回复。Atlas 会在 10 秒内重试。",
+    "absent": "这台电脑上没有 {tool}。",
+    "fallback": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在 10 秒内重试。",
     "reason": {
-      "notFound": "在 Atlas 查找的文件夹里没有找到 {tool}。",
       "timedOut": "{tool} 在 5 秒内没有应答。",
       "failed": "{tool} 出错结束。",
       "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
@@ -64,8 +64,8 @@
     }
   },
   "names": {
-    "status": "房间会显示 {tool} 给每个会话起的名称，方便你找到它所在的终端或窗口。名称可能是 {tool} 根据你的对话写的标题。Atlas 把最后读到的名称保存在内存中，直到你关闭名称显示或会话列表，或退出应用；从不写入文件或日志，不发送到任何地方，也不交给代理。",
-    "off": "Atlas 不读取会话名称。房间用工具和编号来称呼会话，例如 {example}。",
+    "status": "显示 {tool} 给每个会话起的名称，方便你找到它所在的终端或窗口。名称可能是 {tool} 根据你的对话写的标题。Atlas 把最后读到的名称保存在内存中，直到你关闭名称显示或会话列表，或退出应用；从不写入文件或日志，不发送到任何地方，也不交给代理。",
+    "off": "Atlas 不读取会话名称。它用工具和编号来称呼会话，例如 {example}。",
     "needsList": "会话名称来自会话列表，而会话列表已关闭。"
   },
   "bySession": {
@@ -98,9 +98,9 @@
   },
   "unreadable": "未能读取 {repo}",
   "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
-  "choose": {
-    "title": "选择你的代理工作的 Git 仓库",
-    "action": "选择仓库文件夹"
+  "noAgentHere": {
+    "title": "这台电脑上还没有编程智能体",
+    "action": "准备智能体"
   },
   "empty": {
     "title": "现在只有 <code>{branch}</code>",
@@ -121,9 +121,6 @@
   "panel": {
     "commitsTitle": "提交"
   },
-  "about": {
-    "body": "一个房间就是一个工作树。工作树是这个仓库里用来处理一个分支的独立文件夹。房间的屏幕上显示分支、最近的提交，以及已修改但尚未提交的文件。有代理会话正在工作的房间会亮灯。按下房间可以查看其余内容。"
-  },
   "tower": {
     "pressure": {
       "normal": "正常",
@@ -132,7 +129,7 @@
     },
     "other": "其他程序",
     "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。",
-    "windows": "在 Windows 上，Atlas 还不读取这台电脑的负载，因此不做判断。工作树和会话仍会显示。",
+    "noLoadSource": "Atlas 只在 macOS 上读取这台电脑的负载，因此在这里不做判断。工作树和会话仍会显示。",
     "subagents": {
       "title": "{count} 个子代理正在运行",
       "row": "{type} · {model} · {where}",
@@ -193,8 +190,7 @@
     },
     "keep": {
       "inUse": "智能体正在用",
-      "agent": "智能体本身",
-      "notAgents": "非智能体启动"
+      "agent": "智能体本身"
     },
     "worktrees": "工作树 {count}",
     "worktreesSummary": "没有智能体 {free}，已合并 {merged}",
@@ -235,6 +231,7 @@
     "sub": "子 {number}",
     "notCommitted": "未提交 {count}"
   },
+  "noProcessSource": "在 Windows 上，Atlas 不读取正在运行的程序。",
   "start": {
     "line": "可开始的位置 {count}",
     "all": "全部显示",
@@ -281,10 +278,9 @@
   },
   "preview": {
     "title": "一眼看到智能体在哪里工作",
-    "chooseBody": "选择智能体工作的 Git 仓库，即可看到每个工作树里是哪个智能体在改什么。",
+    "chooseBody": "连接代码文件夹后，即可看到每个工作树里是哪个智能体在改什么。",
     "ungrantedBody": "在这台电脑上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
-    "chooseNamed": "选择 {name}",
-    "chooseOther": "选择其他仓库"
+    "chooseNamed": "选择 {name}"
   },
   "cleanup": {
     "button": "清理已合并",

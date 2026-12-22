@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
+import { useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -44,6 +46,7 @@ import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
 import { useRecheck } from '../model/use-recheck';
+import { staleParts } from '../model/recheck-triage';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
@@ -83,6 +86,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const releaseCopy = useTranslations('releases');
   const locale = useLocale();
   const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest', 'example');
+  const { open: openFolder } = useLocalVaultActions();
   const identity = useVaultSessionIdentityScope();
   const [clearedAt, setClearedAt] = useArrivalMemory('git-pr:cleared-at', 0);
   const [sourceChoice, setSourceChoice] = useArrivalMemory<string | null>("source-briefing:repository", null);
@@ -130,8 +134,9 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
-  const recheck = useRecheck(runner);
-  const board = useRecheckBoard(recheck.recheck);
+  const reviews = useReviewMark();
+  const recheck = useRecheck(runner, reviews.marks);
+  const board = useRecheckBoard(recheck.recheck, reviews);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
@@ -178,12 +183,14 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const pageTitle = hasTabs ? t('title') : git('title');
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
   const project = sourceChoice ? '' : projects.some(doc => doc.slug === projectChoice) ? projectChoice : projects[0]?.slug ?? '';
+  /* The connection is recorded under the name the map gives the project: its `slug` field, which may differ from its document's path. */
+  const boundSlug = projectSlugsOfDocs(projects.filter(doc => doc.slug === project))[0] ?? '';
   /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
   const vaultPath = hydrated && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const picked = hydrated ? sourceChoice : null;
-  const { enclosing, untrackedProject, ask: askEnclosing, askAgain: askEnclosingAgain } = useEnclosingRepository(vaultPath, project);
-  const startGit = useStartProjectGit(vaultPath, project, askEnclosingAgain);
-  const target = historyRead({ picked, vault: vaultPath, project, enclosing });
+  const { enclosing, untrackedProject, ask: askEnclosing, askAgain: askEnclosingAgain } = useEnclosingRepository(vaultPath, boundSlug);
+  const startGit = useStartProjectGit(vaultPath, boundSlug, askEnclosingAgain);
+  const target = historyRead({ picked, vault: vaultPath, project: boundSlug, enclosing });
   const root = target?.root ?? null;
   const readProject = target?.project ?? '';
   const latestKey = JSON.stringify([root, readProject, today]);
@@ -193,9 +200,11 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const invalidDraft = period === 'custom' && !briefingRange('custom', anchor, from, to);
   const dated = useBriefing(root, readProject, byRelease ? null : range, vault.lastLoadedAt);
   const releases = useReleaseReading(root, readProject, byRelease, memory);
-  const source = historySource({ picked, vault: vaultPath, project, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
+  const source = historySource({ picked, vault: vaultPath, project: boundSlug, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
   const resolving = source.kind === 'resolving';
-  useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
+  /* Which repository was searched is named only where a file was not found. */
+  const namesSearched = showsRecheck && listRead && staleParts(board.triage).gone > 0;
+  useEffect(() => { if (resolving || namesSearched) askEnclosing(); }, [resolving, namesSearched, askEnclosing]);
   const data = byRelease ? releases.span : dated.data;
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
@@ -503,7 +512,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} searched={enclosing ?? null} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};
@@ -525,7 +534,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   if (!root && !resolving) return withUnverified(<main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={pageTitle} tabs={tabs} actions={<IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
     {showsRecheck ? recheckPanel : <div {...mergedPanel} className={STAGE_FRAME}>
-      <BriefingRepositoryStage secondary={false} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
+      <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
     </div>}
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>);
@@ -546,6 +555,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     <IconButton label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
+  const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
   /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
@@ -558,7 +568,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
       meta={sourceMissing || showsRecheck ? undefined : <span className="flex items-baseline gap-2">
         <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
-        <Button variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>
+        <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{repositoryName || git('chooseRepository')}</Button>
       </span>}
       actions={<>
         {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
@@ -573,7 +583,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
         <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         {periodBar}
       </div>}
-      {view === 'digest' && sourceMissing && <BriefingRepositoryStage secondary={false} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}

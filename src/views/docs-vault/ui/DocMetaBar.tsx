@@ -4,9 +4,11 @@ import { isWikiPage, type FolderProject, type VaultDoc } from "@/entities/docs-v
 import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
 import { topologyAddressForDoc } from "../lib/doc-addresses/topology-address-for-doc";
 import { useDocumentDetail } from "@/features/document-detail";
+import { useVaultDocDates } from "@/features/vault-ontology";
 import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
 import { Link } from '@/shared/ui/routing/link';
 import { READING_TIME_MIN_WORDS, estimateReadingMinutes } from "./reading-minutes";
+import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/organization-template';
 
@@ -23,6 +25,7 @@ export function DocMetaBar({
   projects,
   reviewRow,
   review,
+  onChooseKind,
 }: {
   doc: VaultDoc;
   projects: readonly FolderProject[];
@@ -37,15 +40,20 @@ export function DocMetaBar({
     onConfirm: () => void;
     onRelease: () => void;
   };
+  /** Opens the form that gives a document its kind; absent where the folder takes no write. */
+  onChooseKind?: () => void;
 }) {
   const t = useTranslations("vaultWidgets.parts.meta");
   const tReview = useTranslations("vaultWidgets.parts.sidebar.review");
   const locale = useLocale();
   const numberLocale = (LOCALE_META as Record<string, LocaleMeta>)[locale]?.intlTag ?? "en-US";
   const wordCount = useDocumentDetail(doc)?.wordCount;
-  const updated = new Date(doc.updatedAt);
-  // Two clocks, one row: `reviewed_at` is meaning time (a person judged it right), `updatedAt`
-  // record time (bytes last written). One date alone cannot tell an approval from a save.
+  const dates = useVaultDocDates();
+  // Nothing while Git is asked: a fresh clone's file date says today, whatever the document's age.
+  const changedAt = dates.index.get(doc.slug) ?? (dates.reading ? null : doc.updatedAt);
+  const updated = changedAt === null ? null : new Date(changedAt);
+  // Two clocks, one row: `reviewed_at` is meaning time (a person judged it right), `updated`
+  // record time (the last commit, or the file when it changed since). One date alone cannot tell an approval from a save.
   const reviewedAtRaw = doc.frontmatter?.reviewed_at;
   const reviewedAt =
     typeof reviewedAtRaw === "string" && !Number.isNaN(Date.parse(reviewedAtRaw))
@@ -60,9 +68,10 @@ export function DocMetaBar({
   // The explanation shows only for documents not on the map; for the rest the chip and link
   // already say it. A wiki page and an organization document get their own sentences: the generic
   // one would have them add the `kind:` neither may carry.
-  const proofBody = inGraph
-    ? null
-    : t(isWikiPage(doc) ? "notOnMapWikiBody" : isOrganizationDocumentSlug(doc.slug) ? "notOnMapOrganizationBody" : "notOnMapBody");
+  const kind = doc.frontmatter?.kind;
+  const hasKind = typeof kind === "string" && kind.trim() !== "";
+  const ownBody = isWikiPage(doc) ? "notOnMapWikiBody" : isOrganizationDocumentSlug(doc.slug) ? "notOnMapOrganizationBody" : hasKind ? "notOnMapKindBody" : null;
+  const proofBody = inGraph || ownBody === null ? null : t(ownBody);
 
   return (
     <section
@@ -82,6 +91,19 @@ export function DocMetaBar({
           <span className="min-h-7 min-w-0 flex-1 py-1 text-[color:var(--color-text-tertiary)]">
             {proofBody}
           </span>
+        </div>
+      ) : null}
+
+      {!inGraph && ownBody === null ? (
+        <div data-testid="doc-map-evidence" data-in-graph="false" className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <p className="min-w-0 flex-1 text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+            {t(onChooseKind ? "noKindChoose" : "noKindBody")}
+          </p>
+          {onChooseKind ? (
+            <Button type="button" variant="outline" size="sm" data-testid="doc-choose-kind" className="flex-none" onClick={onChooseKind}>
+              {t("chooseKind")}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -164,12 +186,14 @@ export function DocMetaBar({
               {tReview("reviewedOn", { date: formatDay(reviewedAt, reviewedZone) })}
             </span>
           ) : null}
-          <span
-            data-testid="doc-record-time"
-            title={t("recordTimeTitle", { at: updated.toLocaleString(numberLocale) })}
-          >
-            {formatDay(updated)}
-          </span>
+          {updated ? (
+            <span
+              data-testid="doc-record-time"
+              title={t("recordTimeTitle", { at: updated.toLocaleString(numberLocale) })}
+            >
+              {formatDay(updated)}
+            </span>
+          ) : null}
           {doc.revision ? (
             <span data-testid="doc-revision" title={t("revisionTitle", { count: doc.revision })}>
               {t("revisionLabel", { count: doc.revision })}

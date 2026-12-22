@@ -598,6 +598,55 @@ describe('FirstRunPage', () => {
       expect(mocks.vault.openRecent).toHaveBeenCalledTimes(1);
     });
 
+    it('shows five of seven folders, then all of them with focus on the sixth, and folds again', async () => {
+      mocks.vault.recentVaults = Array.from({ length: 7 }, (_, at) => folder(`folder-${at + 1}`));
+      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+
+      render(<FirstRunPage />);
+      const showAll = await screen.findByTestId('recent-vault-show-all');
+      expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(5);
+      expect(showAll).toHaveTextContent('showAll:{"count":7}');
+
+      const rows = screen.getAllByTestId('recent-vault-open');
+      rows[4]!.focus();
+      fireEvent.keyDown(rows[4]!, { key: 'ArrowDown' });
+      expect(showAll).toHaveFocus();
+
+      fireEvent.click(showAll);
+      expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(7);
+      expect(screen.getAllByTestId('recent-vault-open')[5]).toHaveFocus();
+      fireEvent.click(showAll);
+      expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(5);
+      expect(document.querySelectorAll('[data-testid="recent-vault-row"][data-active="true"]')).toHaveLength(1);
+    });
+
+    it('gives a missing folder no place among the five, and counts only the listed ones', async () => {
+      mocks.vault.recentVaults = [folder('gone-1'), folder('gone-2'), ...Array.from({ length: 5 }, (_, at) => folder(`folder-${at + 1}`))];
+      mocks.vault.awaitingVaultChoice = true;
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => !path.includes('gone'));
+
+      render(<FirstRunPage />);
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(5));
+      expect(screen.getAllByTestId('recent-vault-name').map((name) => name.textContent)).toEqual(['folder-1', 'folder-2', 'folder-3', 'folder-4', 'folder-5']);
+      expect(screen.queryByTestId('recent-vault-show-all')).toBeNull();
+      expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '2');
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async () => true);
+    });
+
+    it('counts a customer folder in its own documents and sources, on its row and on the stage', async () => {
+      mocks.vault.recentVaults = [{ ...folder('acme'), folderKind: 'fde', conceptCount: 0, organizationDocumentCount: 1, sourceCount: 2 }, { ...folder('older'), folderKind: 'fde', conceptCount: 0 }];
+      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+
+      render(<FirstRunPage />);
+      const counts = (await screen.findAllByTestId('recent-vault-count')).map((count) => count.textContent);
+      expect(counts).toEqual(['1organizationUnit:{"count":1}', '—']);
+      await waitFor(() => expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('organizationContents:{"documents":1,"sources":2}'));
+      fireEvent.focus(screen.getAllByTestId('recent-vault-open')[1]!);
+      expect(screen.getByTestId('door-stage-footnote')).toHaveTextContent('contentsUncounted');
+    });
+
     it('puts Open first with the list beside Browse, and the stage follows the row the pointer is on', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];

@@ -6,7 +6,9 @@ import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entitie
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
-import { Button, EmptyState, InfoHint } from '@/shared/ui';
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import { Button, buttonVariants, EmptyState, InfoHint } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 
 import {
   itemHolds,
@@ -299,6 +301,12 @@ export function HarnessSectionView({
   const skipRow = skipRowOf(skipGroup, selectedKey);
   const skipDetail = skipRow && scopes ? <SkipAskingDetail key={selectedKey} row={skipRow} scopes={scopes} headingId={DETAIL_TITLE_ID} t={t} /> : null;
 
+  /* No agent file at all leads somewhere: an agent writes the first one, or, with none ready, setting one up. */
+  const emptyAction = tab !== 'context' ? undefined : onAskAgent ? (
+    <Button variant="primary" size="md" data-testid="harness-empty-ask" onClick={() => onAskAgent(t('emptyAskPrompt'))}>{t('emptyAsk')}</Button>
+  ) : (
+    <Link {...AGENTS_CHAT_ADDRESS} data-testid="harness-empty-set-up" className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('emptySetUp')}</Link>
+  );
   if (everythingAbsent && tab !== 'checks' && skipBlock) {
     /* The lower groups are empty; the settings above them still decide what skips asking. */
     return (
@@ -310,7 +318,7 @@ export function HarnessSectionView({
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
               {skipBlock}
             </div>
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
           <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
             {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
@@ -327,7 +335,7 @@ export function HarnessSectionView({
           <HarnessListPane>
             {prelude}
             {header}
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
         </HarnessPanes>
       </section>

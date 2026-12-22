@@ -109,15 +109,17 @@ const VALUE_CLASS = 'text-[color:var(--color-text-secondary)]';
  */
 function ProgramRow({ row, names, repeated }: { row: ComputerRow; names: ReadonlyMap<string, string>; repeated: boolean }) {
   const t = useTranslations('workStatus');
+  const program = t(`load.tool.${row.program}`);
   const holder = holderOf(row, names, t);
+  const keep = row.keep ? t(`computer.keep.${row.keep}`) : null;
   const parts = { value: (chunks: ReactNode) => <span className={VALUE_CLASS}>{chunks}</span>, unit: (chunks: ReactNode) => <span>{chunks}</span> };
   return (
     <div data-testid="running-computer-row" className={cn(COMPUTER_TABLE_CLASS, 'h-6 items-center')}>
-      <span className="truncate text-[color:var(--color-text-secondary)]">{t(`load.tool.${row.program}`)}</span>
-      <span className={cn('truncate', row.holder.kind === 'agent' && !repeated ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{holder}</span>
+      <span title={program} className="truncate text-[color:var(--color-text-secondary)]">{program}</span>
+      <span title={holder} className={cn('truncate', row.holder.kind === 'agent' && !repeated ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{holder}</span>
       <span className={cn(FIGURE_CLASS, 'max-[1199.98px]:invisible')}>{row.cores === null ? '' : t.rich('computer.rowCores', { cores: decimal(row.cores), ...parts })}</span>
       <span className={FIGURE_CLASS}>{t.rich('computer.rowMemory', { gb: decimal(row.memoryBytes / BYTES_PER_GB), ...parts })}</span>
-      <span className="truncate text-right text-label leading-label tracking-label text-[color:var(--color-text-tertiary)]">{row.keep ? t(`computer.keep.${row.keep}`) : ''}</span>
+      <span title={keep ?? undefined} className="truncate text-right text-label leading-label tracking-label text-[color:var(--color-text-tertiary)]">{keep}</span>
     </div>
   );
 }
@@ -196,6 +198,7 @@ export const ComputerPanel = memo(function ComputerPanel(props: ComputerPanelPro
           <span />
         </div>
         <div className="overflow-y-auto overscroll-contain" style={{ marginTop: FIRST_ROW - PAD - 20, maxHeight: ROWS_SHOWN * LINE }}>
+          {status === 'unsupported' ? <p data-testid="running-computer-no-source" className="text-[color:var(--color-text-tertiary)]">{t('tower.noLoadSource')}</p> : null}
           {rows.map((row, index) => <ProgramRow key={row.key} row={row} names={agentNames} repeated={index > 0 && sameHolder(rows[index - 1]!, row)} />)}
         </div>
         <div className={cn(COMPUTER_TABLE_CLASS, 'h-6 items-center')}>

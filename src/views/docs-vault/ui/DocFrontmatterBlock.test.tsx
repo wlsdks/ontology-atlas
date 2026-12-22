@@ -167,7 +167,7 @@ describe("DocFrontmatterBlock", () => {
   it("hides the quick-patch action when canEdit/onPatch are not supplied (read-only default)", () => {
     renderBlock();
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    expect(screen.queryByText("kind / domain / title / 이름 수정")).not.toBeInTheDocument();
+    expect(screen.queryByText("종류 / 도메인 / 제목 / 이름 수정")).not.toBeInTheDocument();
   });
 
   it("shows a quick-patch action for a writable local vault and saves kind/domain/title edits", async () => {
@@ -186,9 +186,9 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
 
-    fireEvent.click(screen.getByLabelText("Domain", { exact: false }));
+    fireEvent.click(screen.getByLabelText("도메인", { exact: false }));
     fireEvent.click(screen.getByRole("option", { name: "Graph Quality" }));
     fireEvent.click(screen.getByText("저장"));
 
@@ -213,7 +213,7 @@ describe("DocFrontmatterBlock", () => {
     expect(screen.getByText("CLI 개발자 입구")).toBeInTheDocument();
     expect(screen.getByText("display_en:")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     // Reader's language first.
     const koField = screen.getByTestId("doc-frontmatter-display-name-ko");
     const enField = screen.getByTestId("doc-frontmatter-display-name-en");
@@ -240,7 +240,7 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     fireEvent.change(screen.getByDisplayValue("CLI Developer Entry"), { target: { value: "CLI entry" } });
 
     fireEvent.click(screen.getByText("저장"));
@@ -287,7 +287,7 @@ describe("DocFrontmatterBlock", () => {
       act(() => void vi.advanceTimersByTime(400));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
       fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-      fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+      fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
       fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
       fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
@@ -312,7 +312,7 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     expect(screen.queryByTestId("doc-frontmatter-move-hint")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
     fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
@@ -360,7 +360,7 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    fireEvent.click(screen.getByText("kind / domain / title / 이름 수정"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     expect(screen.queryByTestId("doc-frontmatter-kind-referrers")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
@@ -407,7 +407,7 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    expect(screen.queryByText("kind / domain / title / 이름 수정")).not.toBeInTheDocument();
+    expect(screen.queryByText("종류 / 도메인 / 제목 / 이름 수정")).not.toBeInTheDocument();
   });
 
   // Fails if a filter that hides errors returns.
@@ -464,6 +464,20 @@ describe("DocFrontmatterBlock", () => {
       </IntlProvider>,
     );
     expect(screen.queryByTestId("doc-frontmatter-block")).toBeNull();
+  });
+
+  it("opens the kind form when the line above the text asks for it, even with nothing else to report", () => {
+    found({});
+    const onKindChosen = vi.fn();
+    const plainDoc: VaultDoc = { ...doc, frontmatter: { title: doc.title } };
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DocFrontmatterBlock doc={plainDoc} canEdit onPatch={vi.fn()} choosingKind onKindChosen={onKindChosen} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("doc-frontmatter-kind-select")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: koMessages.docsVault.frontmatterBlock.editCancel }));
+    expect(onKindChosen).toHaveBeenCalledOnce();
   });
 
   it("surfaces a plain-language validator warning for a capability missing domain — no raw code exposed", () => {

@@ -260,7 +260,7 @@ fn switched_off_nothing_under_a_config_home_is_touched() {
     let data = world.data.clone();
     *world.clock.1.lock().unwrap() = Some(Box::new(move || {
         let store = Store::new(&data);
-        let mut settings = store.settings();
+        let mut settings = store.settings_or_create().expect("settings");
         settings.enabled = false;
         store.save_settings(&settings).expect("off");
     }));

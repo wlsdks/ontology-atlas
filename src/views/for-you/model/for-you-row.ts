@@ -1,7 +1,7 @@
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import type { ConceptLabel } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import type { ConceptLabel, KeptQuestion, RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
 /** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
 export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
@@ -15,6 +15,9 @@ export interface ForYouAskRow {
   action: ForYouAskAction;
   /** The file or concept the ask names; `null` when it names none. */
   target: string | null;
+  /** The whole command the request would run and the folder it runs in; `null` when it runs none or names none. */
+  command: string | null;
+  cwd: string | null;
   /** The person's request that started the turn, as they wrote it; `null` when none was kept. */
   request: string | null;
   since: number;
@@ -28,6 +31,9 @@ export interface ForYouSessionRow {
   worktreeId: string;
   /** The worktree's folder name, as Workshop names it in a sentence. */
   worktree: string;
+  /** The worktree's branch and full path, from the worktree list; `null` when the list has neither. */
+  branch: string | null;
+  path: string | null;
   state: 'approval' | 'answer';
   /** When this page first saw it waiting: the list gives no start, so the age is a lower bound. */
   firstSeenMs: number;
@@ -38,7 +44,9 @@ export interface ForYouKeptRow extends ConceptLabel {
   kind: 'kept';
   slug: string;
   note: string | null;
-  questions: readonly string[];
+  questions: readonly KeptQuestion[];
+  /** What the document says of the concept; `null` when the read held no entry for it. */
+  document: RowDocument | null;
 }
 
 /** A question a concept document asks, outside any kept document. */
@@ -47,6 +55,7 @@ export interface ForYouQuestionRow extends ConceptLabel {
   slug: string;
   line: number | null;
   statement: string;
+  document: RowDocument | null;
 }
 
 /** A Harness › Improve proposal waiting for Keep or Not now. */
@@ -194,4 +203,15 @@ export function waitWeight(row: ForYouRow, waitedMs: number | null): WaitWeight 
 /** What a document row calls its concept: the name Rust read, else the slug's last part. */
 export function conceptNameOf(row: ForYouKeptRow | ForYouQuestionRow): string {
   return row.name ?? row.slug.split('/').at(-1) ?? row.slug;
+}
+
+/**
+ * The most a question's document may hold to open as a card; past it the document takes the whole
+ * sheet. Counted by Rust with the row, never by measuring the page, so a resize cannot flip the form.
+ */
+export const CARD_READING_MAX = 1300;
+
+/** Whether a question opens as the full sheet: only a document too long for a card does. */
+export function opensAsSheet(row: ForYouQuestionRow): boolean {
+  return row.document !== null && row.document.readingChars > CARD_READING_MAX;
 }

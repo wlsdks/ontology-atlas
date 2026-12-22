@@ -218,10 +218,13 @@
       "topologyLinkTitle": "この概念をマップで開く",
       "notOnMapAria": "マップにありません",
       "notOnMapLabel": "マップにありません",
-      "notOnMapBody": "この文書はまだマップに描かれていません。上の診断で足りないとされた内容を埋めると、マップに表示されます。",
+      "noKindBody": "この文書には種類がないため、マップに表示されません。",
+      "noKindChoose": "この文書には種類がないため、マップに表示されません。種類を選ぶと表示されます。",
+      "chooseKind": "種類を選ぶ",
+      "notOnMapKindBody": "マップはこの種類の文書を描きません。",
       "notOnMapWikiBody": "これは資料をまとめたWikiページなので、マップには表示されません。想定どおりです。マップには概念が載り、このようなページはWikiで資料と並べて読みます。",
       "notOnMapOrganizationBody": "組織ドキュメントです。コードのマップには描かれません。",
-      "recordTimeTitle": "最終書き込み：{at}。これはファイルが変わった時刻で、誰かが確認した時刻とは別です。",
+      "recordTimeTitle": "最終変更：{at}。これは文書が変わった時刻で、誰かが確認した時刻とは別です。",
       "revisionLabel": "リビジョン{count}",
       "revisionTitle": "この文書を変更したコミットは{count}件です。件数はGitが保持しており、手では編集できません。"
     },
@@ -257,7 +260,7 @@
         },
         "ontology": {
           "label": "マップの文書",
-          "tooltip": "マップの文書：マップに現れる概念だけ({count})"
+          "tooltip": "マップの文書：マップの概念と、それを説明する文書({count})"
         }
       },
       "pinnedHeader": "固定 · {count}",

@@ -213,6 +213,11 @@ pub(crate) fn heading_names(heading: &str, synonyms: &[&str]) -> bool {
     normalized_names(&normalize_heading(heading), synonyms)
 }
 
+/// Whether a heading is `name` itself, markup and a trailing colon aside. `name` is lower case.
+pub(crate) fn is_section_named(heading: &str, name: &str) -> bool {
+    normalize_heading(heading) == name
+}
+
 /// Whether a normalized heading is one of `synonyms` or holds one between spaces.
 fn normalized_names(normalized: &str, synonyms: &[&str]) -> bool {
     synonyms.iter().any(|name| names_word(normalized, name))

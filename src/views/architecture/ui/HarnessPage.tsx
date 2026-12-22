@@ -130,10 +130,16 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
   const [filter, setFilter] = useState<ToolFilter>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
+  const replaceSearch = useReplaceSearch<HarnessSearch>();
   const rereadHarness = useCallback(() => {
     scroller?.focus({ preventScroll: true });
     setReloadNonce((n) => n + 1);
   }, [scroller]);
+  const connected = useCallback(() => {
+    replaceSearch((previous) => (previous.view === undefined ? withHarnessView(previous, 'context') : previous));
+    rereadHarness();
+  }, [replaceSearch, rereadHarness]);
   const mode = useDataSourceMode();
   const localVault = useLocalVaultState('handle', 'manifest', 'status');
   const docs = useOpenFolderManifest().docs;
@@ -175,10 +181,13 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const improveState = improve.load.status === 'ready' ? improve.load.state : null;
   /* Read whichever tab shows: the first answer says whether there is a Conflicts tab at all. */
   const conflicts = useHarnessConflicts(improveRoot);
+  /* Judged once per repository, on the first answer: a check that ends while the person is here never moves the page off Improve. */
+  const [arrival, setArrival] = useState<{ root: string; empty: boolean } | null>(null);
+  if (improveRoot !== null && improveState !== null && arrival?.root !== improveRoot) setArrival({ root: improveRoot, empty: readNothing(improveState) });
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const view = resolveAddressView(useScreenSearch(search, harnessSearch), {
     drawn: improveRoot !== null,
-    empty: readNothing(improveState),
+    empty: arrival !== null && arrival.root === improveRoot && arrival.empty,
   });
   const scrollerRef = useKeptScroll<HTMLDivElement>(vaultRoot && `${vaultRoot}:harness:${view}`, setScroller);
   const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' || view === 'experiments' ? null : view;
@@ -200,8 +209,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         : null,
     [improveRoot, improveState?.noticeShown, noticeActions],
   );
-  // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
-  const replaceSearch = useReplaceSearch<HarnessSearch>();
   /*
    * Context's way back: the records already read for Experiments, never a second read. Each file's
    * link opens Experiments filtered to the subject, as the address's `subject` holds it.
@@ -364,7 +371,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         vaultHandle={localVault.handle}
         projectSlug={projectSlugs[0] ?? null}
         docs={localVault.manifest?.docs}
-        onConnected={rereadHarness}
+        onConnected={connected}
       />
     ) : reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
       <HarnessGrantSource

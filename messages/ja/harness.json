@@ -3,9 +3,9 @@
   "explainer": "エージェントがこのリポジトリで何を読み、実行前に何に止められ、終わった後に何で確かめられるかを示します。",
   "viewsAria": "ハーネスの表示",
   "tabs": {
-    "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
-    "problemsAria": "{label}、直すもの{problems}件",
-    "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
+    "improveAria": "{count, plural, =0 {{label}、確認する提案なし} other {{label} #、確認する提案}}",
+    "problemsAria": "{label} {problems}、直すもの",
+    "conflictsAria": "{count, plural, =0 {{label}、なし} other {{label} #、コンフリクトする組}}"
   },
   "views": {
     "context": "コンテキスト",
@@ -34,16 +34,9 @@
   "hookMissingHint": "設定はこのパスを指していますが、ファイルがありません。エラーも停止も起きないため、頼りにしていたガードが気づかないうちに無くなっています。",
   "hookUnwired": "未接続",
   "hookApprovalGateHint": "Codexはフックの各エントリをハッシュ化し、新規または変更されたものは/hooksで人が信頼するまで実行しません。この承認はどのファイルにも残らないため、読み取れません。",
-  "connectSourceAction": "ソースフォルダを接続",
   "noSourceBody": "コードフォルダを接続すると、エージェントが読むファイル、実行前に止めるもの、実行後に確かめるものを見つけて分けて表示します。",
   "noSourceNote": "複数のフォルダが接続されている場合、どのハーネスかをAtlasは選びません。",
   "connectFoundBody": "このオントロジーフォルダは{name}リポジトリの中にあります。接続すると、そのリポジトリでエージェントが読むファイル、フック、チェックがここに表示されます。",
-  "connectFoundAction": "{name}を接続",
-  "connectOtherAction": "別のフォルダを選ぶ",
-  "connectPickAction": "ソースフォルダを選ぶ",
-  "connectReadsNote": "接続の記録はこのオントロジーフォルダにだけ残ります。このコンピュータの外には何も送りません。",
-  "connectFailed": "接続できませんでした。もう一度押すか、別のフォルダを選んでください。",
-  "connectPickerTitle": "ハーネスを読むコードフォルダを選ぶ",
   "failed": "読み込めませんでした",
   "grantBody": "このコンピュータで{name}フォルダを一度選ぶと、指針・ルール・フック・チェックを見つけて三つの段階に分けて表示します。",
   "grantAction": "{name}を選ぶ",
@@ -67,6 +60,9 @@
   },
   "empty": "エージェント用のファイルがありません",
   "emptyBody": "AGENTS.md、CLAUDE.md、.claude/rulesなどのファイルも、hookや検査スクリプトもありません。エージェントはこのリポジトリについて何も読まずに始めます。",
+  "emptyAsk": "エージェントにAGENTS.mdの作成を頼む",
+  "emptyAskPrompt": "このリポジトリにはAGENTS.mdのようなエージェント向けの指示がありません。ビルドとテストの方法、フォルダの構成を読んでから、ルートに置く短いAGENTS.mdの下書きを書いてください。ビルド、テスト、実行の方法と、変更時に守る規則を入れ、ファイルで確認したことだけを書いてください。保存する前に見せてください。",
+  "emptySetUp": "エージェントを準備",
   "loadingTitle": "このリポジトリを読み込み中",
   "loadingDetail": "エージェント向けのガイド、フック、チェックのファイルだけを読み込みます。ほかのファイルは開きません。",
   "loadingStageRoots": "ルートのガイド",
@@ -501,7 +497,6 @@
     }
   },
   "stageTitle": "エージェントが通る三つの段階を見る",
-  "connectOtherFolder": "別のフォルダを接続",
   "chip": {
     "label": "表示するツール",
     "noneForTool": "ここには{tool}に当てはまるものがありません。",

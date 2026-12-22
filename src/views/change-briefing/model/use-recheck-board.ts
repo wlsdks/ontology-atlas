@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import type { useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
@@ -40,8 +41,10 @@ export type BoardNotice =
 
 export interface RecheckBoard {
   triage: RecheckTriage;
-  /** Rows marked still true in this session and not undone. */
+  /** Rows settled in this session and not undone, so no longer listed. */
   settled: number;
+  /** Rows a person checked that stay listed: their file is still gone, or their document is not committed yet. */
+  checked: number;
   /** Causes are being read: until then every row stands in the first tier. */
   readingCauses: boolean;
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
@@ -54,6 +57,11 @@ export interface RecheckBoard {
   canWrite: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
   undo: (scope: string) => void;
+  /** Writes the person's review of the row's document; `message` says what that changes here. */
+  check: (row: RecheckRow, message?: string) => void;
+  /** Takes back a review written in this run; null when the row carries none. */
+  uncheckOf: (row: RecheckRow) => (() => void) | null;
+  checking: boolean;
 }
 
 function newPassId(): string {
@@ -65,7 +73,7 @@ function newPassId(): string {
  * per set of commits; the two tiers; and the presses of Still true made here, kept for the session so
  * their Undo and the progress survive a visit to a document.
  */
-export function useRecheckBoard(recheck: Recheck): RecheckBoard {
+export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>): RecheckBoard {
   const vault = useLocalVaultState('handle', 'manifest');
   const identity = useVaultSessionIdentityScope();
   const locale = useLocale();
@@ -174,5 +182,21 @@ export function useRecheckBoard(recheck: Recheck): RecheckBoard {
     });
   }, [bridge, notice, run, setPresses]);
 
-  return { triage, settled: hidden.size, readingCauses, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, settle, undo };
+  const docOf = useCallback((row: RecheckRow) => (row.docSlug === null ? undefined : docs.find((doc) => doc.slug === row.docSlug)), [docs]);
+  const { confirm, undo: undoReview, undoable, marks } = reviews;
+  const check = useCallback((row: RecheckRow, message?: string) => {
+    const doc = docOf(row);
+    if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name });
+  }, [confirm, docOf]);
+  const uncheckOf = useCallback((row: RecheckRow) => {
+    const doc = docOf(row);
+    return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;
+  }, [docOf, undoReview, undoable]);
+  const { checked, listed } = useMemo(() => {
+    const rows = [triage.first, triage.tidy].flatMap((tier) => tier.groups.flatMap((group) => group.rows));
+    return { checked: rows.filter((row) => row.checkedOn !== undefined).length, listed: new Set(rows.map((row) => row.docSlug)) };
+  }, [triage]);
+  const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
+
+  return { triage, settled: hidden.size + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses, causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, settle, undo };
 }
