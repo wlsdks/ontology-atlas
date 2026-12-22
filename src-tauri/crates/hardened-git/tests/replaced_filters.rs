@@ -451,9 +451,12 @@ fn keep_as_new_as_the_index(repo: &Path) {
 /// A tool that takes the output out of a notebook before it is stored.
 const STRIPS: &str = "sed /output/d";
 
+/// The keys of a filter and their values.
+type Settings = Vec<(&'static str, &'static str)>;
+
 /// Each kind of filter a tool leaves behind, and whether `git` can store an unedited file without
 /// it as it is stored already.
-fn kinds() -> Vec<(&'static str, Vec<(&'static str, &'static str)>, bool)> {
+fn kinds() -> Vec<(&'static str, Settings, bool)> {
     vec![
         ("strips", vec![("clean", STRIPS)], true),
         (
@@ -804,4 +807,180 @@ fn names_come_back_as_git_spells_them_from_the_top_of_the_repository() {
     let all = filtered_files(&repo, &[], Filtered::CheckedOut("HEAD"), environment());
     assert_eq!(all, Ok(vec![name.to_string(), "plan.secret".to_string()]));
     assert_eq!(replaces_a_filter(&repo, environment()), Ok(true));
+}
+
+/// A repository, the file in it that names its filter, which no setting includes yet, and the mark
+/// the filter leaves when it runs.
+#[cfg(unix)]
+fn named_in_another_file(base: &TempDir, file: &str) -> (PathBuf, PathBuf) {
+    let repo = new_repository(base, "repo");
+    commit(
+        &repo,
+        &[
+            (".gitattributes", "*.md filter=mark\n"),
+            ("open.md", "open\n"),
+        ],
+    );
+    let mark = base.join("ran");
+    let program = format!("touch '{}'; cat", mark.display());
+    let named = format!("[filter \"mark\"]\n\tclean = {program:?}\n\tsmudge = {program:?}\n");
+    let file = repo.join(file);
+    std::fs::create_dir_all(file.parent().expect("folder")).expect("folder");
+    std::fs::write(file, named).expect("the included file");
+    (repo, mark)
+}
+
+#[cfg(unix)]
+fn is_unread_setting(answer: &Result<GitOutput, GitRunError>) -> bool {
+    matches!(
+        answer,
+        Err(GitRunError::Hardening(HardeningError::ConditionalSettings))
+    )
+}
+
+/// A setting of the repository that holds in the new checkout, and not where it was looked for.
+#[cfg(unix)]
+#[test]
+fn no_worktree_is_made_or_looked_through_under_settings_nobody_read() {
+    for (condition, behind) in [
+        ("gitdir:**/worktrees/**", false),
+        ("gitdir:**/worktrees/**", true),
+        ("onbranch:new", false),
+    ] {
+        let base = TempDir::new("setting-condition");
+        let setting = format!("includeIf.{condition}.path");
+        let (repo, mark) = named_in_another_file(&base, ".git/named.cfg");
+        if behind {
+            // The condition stands in a file that another one includes without any.
+            let between = [
+                "config",
+                "--file",
+                ".git/between.cfg",
+                &setting,
+                "named.cfg",
+            ];
+            plain_git(&repo, &between);
+            plain_git(&repo, &["config", "include.path", "between.cfg"]);
+        } else {
+            plain_git(&repo, &["config", &setting, "named.cfg"]);
+        }
+        let new = base.join("new");
+        let new = new.to_str().expect("text");
+        let add = ["worktree", "add", "-q", "-b", "new", new, "HEAD"];
+        let answer = run(&repo, &add);
+        assert!(is_unread_setting(&answer), "{condition}: {answer:?}");
+        assert!(!mark.exists(), "{condition}: the program ran");
+        assert!(!Path::new(new).exists());
+        assert_eq!(plain_git(&repo, &["branch", "--list", "new"]), "");
+        let question = Filtered::CheckedOut("HEAD");
+        let asked = filtered_files(&repo, &[], question, Some(isolated_environment()));
+        assert_eq!(asked, Err(HardeningError::ConditionalSettings));
+
+        // `git` looks for changes in a worktree it is to remove, unless it is told not to.
+        plain_git(&repo, &add);
+        let _ = std::fs::remove_file(&mark);
+        write(Path::new(new), "open.md", "open\n");
+        let answer = run(&repo, &["worktree", "remove", new]);
+        assert!(is_unread_setting(&answer), "{condition}: {answer:?}");
+        succeeds(&repo, &["worktree", "list"]);
+        succeeds(&repo, &["status"]);
+        succeeds(&repo, &["worktree", "remove", "--force", new]);
+        assert!(!mark.exists(), "{condition}: the program ran");
+    }
+}
+
+/// `git worktree add` copies the settings of this one checkout, and a file they include is then
+/// looked for beside the copy.
+#[cfg(unix)]
+#[test]
+fn no_worktree_is_made_when_its_own_settings_would_lead_elsewhere() {
+    let base = TempDir::new("setting-copied");
+    let (repo, mark) = named_in_another_file(&base, ".git/worktrees/named.cfg");
+    plain_git(&repo, &["config", "extensions.worktreeConfig", "true"]);
+    let include = ["config", "--worktree", "include.path", "../named.cfg"];
+    plain_git(&repo, &include);
+    let new = base.join("new");
+    let new = new.to_str().expect("text");
+    let answer = run(&repo, &["worktree", "add", "-q", "--detach", new, "HEAD"]);
+    assert!(is_unread_setting(&answer), "{answer:?}");
+    assert!(!mark.exists(), "the program ran");
+}
+
+/// A run told which worktree it is about reads that one's settings, so they are the ones looked
+/// through, and the run goes on.
+#[cfg(unix)]
+#[test]
+fn a_run_pinned_to_a_worktree_replaces_what_only_its_own_settings_name() {
+    let base = TempDir::new("setting-pinned");
+    let setting = "includeIf.gitdir:**/worktrees/**.path";
+    let (repo, mark) = named_in_another_file(&base, ".git/named.cfg");
+    let new = base.join("new");
+    plain_git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            new.to_str().expect("text"),
+        ],
+    );
+    plain_git(&repo, &["config", setting, "named.cfg"]);
+    write(&new, "open.md", "open two\n");
+    let options = [
+        format!("--git-dir={}", repo.join(".git/worktrees/new").display()),
+        format!("--work-tree={}", new.display()),
+    ];
+    let pinned = |rest: &[&str]| {
+        let mut args: Vec<&str> = options.iter().map(String::as_str).collect();
+        args.extend(rest);
+        run(&repo, &args)
+    };
+    let status = pinned(&["status", "--porcelain"]).expect("git starts");
+    assert_eq!(status.stdout_text(), " M open.md\n");
+    assert!(pinned(&["diff"]).expect("git starts").success());
+    let answer = pinned(&["add", "-A"]);
+    assert!(
+        matches!(&answer, Err(GitRunError::Hardening(HardeningError::FilterReplaced(names))) if names == &["open.md"]),
+        "{answer:?}"
+    );
+    let names = ["open.md".to_string()];
+    for question in [Filtered::Stored(&names), Filtered::StoredByAny(&names)] {
+        let asked = filtered_files(&repo, &options, question, Some(isolated_environment()));
+        assert_eq!(asked, Ok(names.to_vec()));
+    }
+    assert!(!mark.exists(), "the program ran");
+}
+
+/// The person's own settings are theirs, under a condition too.
+#[cfg(unix)]
+#[test]
+fn a_condition_in_the_persons_own_settings_refuses_nothing() {
+    let base = TempDir::new("setting-own-condition");
+    let own = base.join("own.cfg");
+    std::fs::write(
+        &own,
+        format!("[filter \"shift\"]\n\tclean = {CLEAN}\n\tsmudge = {SMUDGE}\n"),
+    )
+    .expect("own settings");
+    let text = format!(
+        "[includeIf \"gitdir:**/worktrees/**\"]\n\tpath = {}\n[includeIf \"gitdir:**/repo/.git\"]\n\tpath = {}\n",
+        own.display(),
+        own.display()
+    );
+    let environment = with_global_config(&base, &text);
+    let repo = repository(&base, &[("clean", CLEAN), ("smudge", SMUDGE)]);
+    plain_git(&repo, &["config", "--remove-section", "filter.shift"]);
+    let new = base.join("new");
+    let add = [
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        new.to_str().expect("text"),
+        "HEAD",
+    ];
+    let output = run_in(&repo, &add, environment).expect("git starts");
+    assert!(output.success(), "{}", output.stderr_text());
+    assert_eq!(self::text(&new, "plan.secret"), PLAIN);
 }

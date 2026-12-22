@@ -15,6 +15,7 @@ export type CleanupKeptReason =
   | { kind: 'files'; paths: string[]; more: number }
   | { kind: 'secret'; paths: string[]; more: number }
   | { kind: 'filtered'; paths: string[]; more: number }
+  | { kind: 'settings' }
   | { kind: 'originAhead' }
   | { kind: 'outside' }
   | { kind: 'changed' }

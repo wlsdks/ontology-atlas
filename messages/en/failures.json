@@ -85,6 +85,7 @@
   "git-restore-failed": "Could not restore the document. It was not changed.",
   "git-command-failed": "That git command failed.",
   "git-repository-filter": "Atlas did not do this step, and your documents are as they were. This repository's own Git settings pass these documents through a program, to encrypt them for example, and Atlas starts no program a repository names. Do this step with Git in your own terminal.",
+  "git-conditional-settings": "Atlas did not do this step. Some of this repository's own Git settings apply only in certain places, so Atlas could not check which programs they would start in another working folder. If you know these settings, do this step with Git in your own terminal.",
   "push-non-fast-forward": "The remote moved ahead of you. Pull first, then push again. Your commits are still on this computer.",
   "gpg-sign-failed": "Signing the commit failed. Check the signing key, or turn signing off with git config commit.gpgsign false.",
   "merge-in-progress": "A merge or rebase is still going, so only part of the folder cannot be committed. Finish or stop it first, then commit.",

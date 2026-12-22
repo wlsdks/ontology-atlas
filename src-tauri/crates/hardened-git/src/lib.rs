@@ -82,6 +82,12 @@ pub enum HardeningError {
     /// stored form. No `git` runs.
     #[error("only this repository's own config names the filter of {}", .0.join(", "))]
     FilterReplaced(Vec<String>),
+    /// The run would have a `git` read a repository setting under a condition the check did not
+    /// meet, so a program it names would be one nobody looked at. No `git` runs.
+    #[error(
+        "this repository's own settings can differ in the other worktree, and were not checked for it"
+    )]
+    ConditionalSettings,
     /// `git` could not say which files such a filter covers, so a run that might store or write one
     /// does not start.
     #[error("the files this repository's own filters cover could not be listed")]

@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use crate::HardeningError;
 use crate::argv::subcommand_at;
-use crate::config_overrides::config_overrides_for;
+use crate::config_overrides::{config_overrides_for, refuse_unread_settings};
 use crate::filter_values::{paths_of, takes_the_index};
 use crate::named_programs::{CONFIG_OUTPUT_LIMIT, ClaimedNames, End};
 use crate::pre_read::{Environment, Place, printed_path};
@@ -198,7 +198,8 @@ pub enum Filtered<'a> {
     Committed(&'a [&'a str]),
     /// Which of these are written through one.
     Written(&'a [String]),
-    /// Which files of this commit are.
+    /// Which files of this commit are, once `git worktree add` checks it out. Refused where the new
+    /// checkout could be read under other settings.
     CheckedOut(&'a str),
     /// Which of these are stored through any program, the person's own included: a caller that
     /// stores bytes without a filter must not store them.
@@ -220,8 +221,10 @@ pub fn filtered_files(
         options: options.to_vec(),
         environment: &environment,
     };
+    let mut about = options.to_vec();
+    about.push("status".to_string());
     let replaced =
-        || config_overrides_for(cwd, &["status"], &environment).map(|overrides| overrides.replaced);
+        || config_overrides_for(cwd, &about, &environment).map(|overrides| overrides.replaced);
     let named = |names: &[String]| names.iter().map(|name| name.clone().into_bytes()).collect();
     let carrying = match question {
         Filtered::Stored(names) => git.carrying(&named(names), &replaced()?.clean, None)?,
@@ -233,10 +236,13 @@ pub fn filtered_files(
             git.carrying(&git.stored(paths, true)?, &clean, None)?
         }
         Filtered::Written(names) => git.carrying(&named(names), &replaced()?.smudge, None)?,
-        Filtered::CheckedOut(commit) => git.carried_by(commit, &replaced()?.smudge)?,
+        Filtered::CheckedOut(commit) => {
+            refuse_unread_settings(cwd, &environment)?;
+            git.carried_by(commit, &replaced()?.smudge)?
+        }
         Filtered::StoredByAny(names) => {
-            let place = Place::Around(cwd.to_path_buf());
-            let claimed = ClaimedNames::read(&place, &environment, CONFIG_OUTPUT_LIMIT)?;
+            let claimed =
+                ClaimedNames::read(&Place::of(cwd, &about), &environment, CONFIG_OUTPUT_LIMIT)?;
             let mut filters = claimed.filters_through_a_program(End::Clean);
             filters.extend(replaced()?.clean);
             git.carrying(&named(names), &filters, None)?

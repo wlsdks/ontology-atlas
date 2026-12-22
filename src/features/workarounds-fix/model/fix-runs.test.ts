@@ -113,9 +113,8 @@ describe('a fix run', () => {
     expect(run()).toMatchObject({ phase: 'working', conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });
   });
 
-  it('keeps the names of the files a repository filters when the start was refused over them', async () => {
+  it.each(['git-repository-filter: a.key', 'git-conditional-settings'])('keeps the whole refusal the repository’s own settings caused: %s', async (refused) => {
     const { store, run } = started();
-    const refused = 'git-repository-filter: a.key';
     bridge.startWorkaroundFix.mockRejectedValueOnce(refused);
     await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
     expect(run()).toMatchObject({ phase: 'startFailed', reason: refused, branch: '' });

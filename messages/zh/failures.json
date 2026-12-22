@@ -85,6 +85,7 @@
   "git-restore-failed": "无法恢复文档，它没有被改动。",
   "git-command-failed": "该 git 命令执行失败。",
   "git-repository-filter": "没有执行这一步，文档保持原样。此仓库自己的 Git 设置会让这些文档经过一个程序（例如用于加密），而 Atlas 不会启动仓库指定的程序。请在自己的终端中用 Git 执行这一步。",
+  "git-conditional-settings": "没有执行这一步。此仓库自己的 Git 设置中有一些只在特定位置生效，因此 Atlas 无法确认它们会在另一个工作文件夹中启动哪些程序。如果您了解这些设置，请在自己的终端中用 Git 执行这一步。",
   "push-non-fast-forward": "远程已领先于你。请先 Pull，再重新 Push。提交仍在这台电脑上。",
   "gpg-sign-failed": "提交签名失败。请检查签名密钥，或用 git config commit.gpgsign false 关闭签名。",
   "merge-in-progress": "合并或变基仍在进行，所以无法只提交文件夹的一部分。请先完成或中止它，再提交。",

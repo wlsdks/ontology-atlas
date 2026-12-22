@@ -546,6 +546,23 @@ fn a_worktree_with_a_file_only_the_repository_filters_stays_edited_or_not() {
     assert!(other.exists());
 }
 
+/// Removing the worktree, or putting it back, would have Git read settings nobody read for it. The
+/// branch without a worktree needs neither.
+#[test]
+fn a_worktree_stays_while_the_repositorys_settings_hold_under_a_condition() {
+    let repo = Repo::new("conditional");
+    let path = repo.merged_worktree("feat/kept");
+    repo.branch_only("feat/alone");
+    let setting = "includeIf.gitdir:**/worktrees/**.path";
+    repo.git(&["config", setting, "absent.cfg"]);
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    let now = verdicts(&plan);
+    let kept = Some(KeptReason::Settings);
+    assert_eq!(now.get("branch:feat/kept"), Some(&kept), "{now:?}");
+    assert_eq!(now.get("branch:feat/alone"), Some(&None), "{now:?}");
+    assert!(path.exists());
+}
+
 #[test]
 fn an_act_whose_log_line_cannot_be_written_does_not_run() {
     let repo = Repo::new("log-first");

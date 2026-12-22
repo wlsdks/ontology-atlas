@@ -91,17 +91,16 @@ impl Budget {
     }
 }
 
-/// The programs named by the repository around `cwd` and by those inside it that `reach` covers.
+/// The programs named by the repository at `outer` and by those inside it that `reach` covers.
 pub(crate) fn programs_in_reach(
-    cwd: &Path,
+    outer: Place,
     environment: &Environment,
     reach: Reach,
     limit: usize,
 ) -> Result<NamedPrograms, HardeningError> {
-    let outer = Place::Around(cwd.to_path_buf());
     let first = ReadRepository::at(&outer, environment)?;
     let mut walk = Walk {
-        cwd,
+        cwd: outer.path().to_path_buf(),
         environment,
         budget: Budget::new(limit),
         programs: NamedPrograms::clone(&first.programs),
@@ -119,7 +118,7 @@ pub(crate) fn programs_in_reach(
 }
 
 struct Walk<'a> {
-    cwd: &'a Path,
+    cwd: PathBuf,
     environment: &'a Environment,
     budget: Budget,
     programs: NamedPrograms,
@@ -143,7 +142,7 @@ impl Walk<'_> {
             return Ok(None);
         };
         self.programs
-            .merge(&nested.programs, &shown_below(self.cwd, place.path()));
+            .merge(&nested.programs, &shown_below(&self.cwd, place.path()));
         Ok(Some(nested))
     }
 

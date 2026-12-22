@@ -206,6 +206,26 @@ fn a_repository_whose_own_filter_covers_a_file_starts_no_fix_and_leaves_nothing(
     assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
 }
 
+/// What such a setting names would be read for the new worktree alone, where nobody looked.
+#[test]
+fn a_repository_whose_own_settings_hold_under_a_condition_starts_no_fix_and_leaves_nothing() {
+    let scene = Scene::new();
+    let mark = scene.repo.join(".git/ran");
+    let program = format!("touch '{}'; cat", mark.display());
+    let named = format!("[filter \"mark\"]\n\tsmudge = {program:?}\n");
+    fs::write(scene.repo.join(".git/named.cfg"), named).unwrap();
+    fs::write(scene.repo.join(".gitattributes"), "* filter=mark\n").unwrap();
+    scene.git(&["add", "."]);
+    scene.git(&["commit", "-qm", "attributes"]);
+    let setting = "includeIf.gitdir:**/worktrees/**.path";
+    scene.git(&["config", setting, "named.cfg"]);
+    let refused = scene.start(FOLDER, SHAPE).err();
+    assert_eq!(refused.as_deref(), Some("git-conditional-settings"));
+    assert!(!mark.exists(), "the program ran");
+    assert_eq!(scene.git(&["branch", "--list", "atlas/*"]), "");
+    assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
+}
+
 #[test]
 fn a_second_start_for_the_same_place_is_already_running() {
     let scene = Scene::new();

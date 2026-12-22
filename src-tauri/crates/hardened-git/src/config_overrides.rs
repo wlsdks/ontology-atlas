@@ -9,11 +9,11 @@
 use std::path::Path;
 
 use crate::HardeningError;
-use crate::argv::subcommand_of;
+use crate::argv::{subcommand_at, subcommand_of};
 use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
 use crate::named_programs::{
-    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, LFS, NamedPrograms, ReadRepository,
+    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{Environment, Place};
@@ -39,10 +39,41 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
     args: &[S],
     environment: &Environment,
 ) -> Result<ConfigOverrides, HardeningError> {
+    let place = Place::of(cwd, args);
     let reach = reach_of(subcommand_of(args));
-    let programs = programs_in_reach(cwd, environment, reach, NESTED_LIMIT)?;
+    let programs = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
+    if programs.included == Included::FilesOfThisCheckout && reads_another_checkout(args) {
+        return Err(HardeningError::ConditionalSettings);
+    }
     let content = ContentUse::of(cwd, args);
-    overrides_for(cwd, &programs, environment, CONFIG_OUTPUT_LIMIT, &content)
+    overrides_for(
+        &place,
+        &programs,
+        environment,
+        CONFIG_OUTPUT_LIMIT,
+        &content,
+    )
+}
+
+/// Whether the run starts a `git` in a checkout other than the one its settings are read for: the
+/// new one of `git worktree add`, or the one `git worktree remove` looks for changes in first,
+/// unless it is forced.
+fn reads_another_checkout<S: AsRef<str>>(args: &[S]) -> bool {
+    let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
+    let words: Vec<&str> = words.map(AsRef::as_ref).collect();
+    match words.as_slice() {
+        ["worktree", "list" | "lock" | "unlock" | "prune", ..]
+        | ["worktree", "remove", "--force", _] => false,
+        words => words.first() == Some(&"worktree"),
+    }
+}
+
+/// Refuses where a new checkout could be read under settings that nobody read for it.
+pub(crate) fn refuse_unread_settings(
+    cwd: &Path,
+    environment: &Environment,
+) -> Result<(), HardeningError> {
+    config_overrides_for(cwd, &["worktree", "add"], environment).map(|_| ())
 }
 
 /// The setting of the repository in `cwd`, or of one inside it, that would start a program in the
@@ -57,11 +88,12 @@ pub fn repository_network_program<S: AsRef<str>>(
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
 ) -> Result<Option<String>, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let programs = programs_in_reach(cwd, &environment, Reach::Kept, NESTED_LIMIT)?;
+    let place = Place::of(cwd, args);
+    let programs = programs_in_reach(place.clone(), &environment, Reach::Kept, NESTED_LIMIT)?;
     if programs.network.is_some() || subcommand_of(args) != Some("pull") {
         return Ok(programs.network);
     }
-    let outer = ReadRepository::at(&Place::Around(cwd.to_path_buf()), &environment)?;
+    let outer = ReadRepository::at(&place, &environment)?;
     match &outer.files {
         Some(files) => setting_read_late(cwd, files, &outer.programs, &environment),
         None => Ok(None),
@@ -80,8 +112,14 @@ pub fn discover_config_overrides_with_limit(
     let place = Place::Around(cwd.to_path_buf());
     let programs = NamedPrograms::read(&place, &environment, limit)?;
     let content = ContentUse::Compares;
-    overrides_for(cwd, &programs, &environment, CONFIG_OUTPUT_LIMIT, &content)
-        .map(|overrides| overrides.every_verb)
+    overrides_for(
+        &place,
+        &programs,
+        &environment,
+        CONFIG_OUTPUT_LIMIT,
+        &content,
+    )
+    .map(|overrides| overrides.every_verb)
 }
 
 /// Whether the repositories inside the one in `cwd` can be read when at most `limit` are allowed.
@@ -89,7 +127,8 @@ pub fn discover_config_overrides_with_limit(
 #[doc(hidden)]
 pub fn read_nested_repositories_with_limit(cwd: &Path, limit: usize) -> Result<(), HardeningError> {
     let environment: Vec<_> = std::env::vars_os().collect();
-    programs_in_reach(cwd, &environment, Reach::Kept, limit).map(|_| ())
+    let place = Place::Around(cwd.to_path_buf());
+    programs_in_reach(place, &environment, Reach::Kept, limit).map(|_| ())
 }
 
 /// A merge driver that merges as `git` does without one. No config value unnames a driver, and an
@@ -168,7 +207,7 @@ fn push_guard(pairs: &mut Vec<String>, name: &str, guard: &Guard) {
 /// One value serves every repository a run enters, so a name a submodule claims is overridden in
 /// the outer one too.
 fn overrides_for(
-    cwd: &Path,
+    place: &Place,
     programs: &NamedPrograms,
     environment: &Environment,
     limit: u64,
@@ -186,7 +225,7 @@ fn overrides_for(
     let claimed = if claims_none {
         ClaimedNames::default()
     } else {
-        ClaimedNames::read(&Place::Around(cwd.to_path_buf()), environment, limit)?
+        ClaimedNames::read(place, environment, limit)?
     };
     for (name, has_process) in &programs.filters {
         push_filter(
