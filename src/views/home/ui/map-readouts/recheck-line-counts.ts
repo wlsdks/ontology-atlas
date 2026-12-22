@@ -1,6 +1,7 @@
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
 import type { ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
+import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 
 export interface RecheckLineCounts {
   /** Distinct concepts (or documents without one) due: a concept raised and stale counts once. */
@@ -39,9 +40,17 @@ export function recheckLineCounts(
   return { total: due.size, changed, raised };
 }
 
-/** Due items win the line; with none, unmeasured evidence asks for the code folder; otherwise the map is calm. */
-export function recheckLineState(counts: RecheckLineCounts | null, availability: MapEvidenceAvailability): RecheckLineState {
+/**
+ * Due items win the line; with none, evidence never compared asks for the code folder, unless one is
+ * connected and it is the concepts that name no file. Otherwise the map is calm.
+ */
+export function recheckLineState(
+  counts: RecheckLineCounts | null,
+  availability: MapEvidenceAvailability,
+  source: ProjectSourceReadiness["state"],
+): RecheckLineState {
   if (counts && counts.total > 0) return { kind: "due", counts };
-  if (UNMEASURED.has(availability)) return { kind: "unmeasured" };
+  const isConnected = source === "bound" && availability === "no-paths";
+  if (UNMEASURED.has(availability) && source !== "loading" && !isConnected) return { kind: "unmeasured" };
   return { kind: "hidden" };
 }

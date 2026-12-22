@@ -31,7 +31,7 @@ const nodes = ["pay", "ship", "list"].map((id) => ({ id, kind: "capability", evi
 const inKorean = (children: ReactNode) => <IntlProvider locale="ko" messages={messages} timeZone="UTC">{children}</IntlProvider>;
 const draw = () => render(inKorean(
   <>
-    <MapRecheckLine nodes={nodes} vaultHandle={null} onSelectNode={() => {}} />
+    <MapRecheckLine nodes={nodes} vaultHandle={null} readiness={{ state: "unavailable", unbound: null }} onSelectNode={() => {}} />
     <TopologyNeuralLegend evidence={evidence} nodeIds={nodes.map((n) => n.id)} concepts={nodes} focused={false} />
     <TopologyFlatKey evidence={evidence} selected={false} lineKinds={null} links={null} />
   </>,

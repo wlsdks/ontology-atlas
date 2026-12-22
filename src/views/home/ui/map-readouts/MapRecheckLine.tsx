@@ -4,7 +4,7 @@ import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
-import { useProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
+import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineState } from "./recheck-line-counts";
 import { useToReviewCounts } from "./use-to-review-counts";
 
@@ -16,18 +16,19 @@ const NO_NODES: readonly KnowledgeGraphNode[] = [];
  * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
  * what is due and opens Changes, but has no code folder to connect.
  */
-export function MapRecheckLine({ nodes, vaultHandle, onSelectNode }: {
+export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: {
   nodes: readonly KnowledgeGraphNode[] | undefined;
   vaultHandle: FileSystemDirectoryHandle | null;
+  readiness: ProjectSourceReadiness;
   onSelectNode: (nodeId: string) => void;
 }) {
   const t = useTranslations("topology.recheckLine");
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
   const counts = useToReviewCounts(nodes, evidence);
-  const state = recheckLineState(counts, evidence.availability);
+  const state = recheckLineState(counts, evidence.availability, readiness.state);
   if (state.kind === "hidden") return null;
-  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
+  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
   const full = t("due", { ...state.counts });
   return (
     <ChromeSegment
@@ -45,18 +46,14 @@ export function MapRecheckLine({ nodes, vaultHandle, onSelectNode }: {
   );
 }
 
-/**
- * Opens the project whose code folder is not connected, where its source picker sits; mounted only
- * while the line asks for it, so the map pays the sidecar read only then.
- */
-function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNode }: {
+/** Opens the project whose code folder is not connected, where its source picker sits. */
+function ConnectCodeFolderSegment({ full, short, nodes, readiness, onSelectNode }: {
   full: string;
   short: string;
   nodes: readonly KnowledgeGraphNode[];
-  vaultHandle: FileSystemDirectoryHandle;
+  readiness: ProjectSourceReadiness;
   onSelectNode: (nodeId: string) => void;
 }) {
-  const readiness = useProjectSourceReadiness({ vaultHandle, nodes });
   const target = readiness.unbound?.nodeId ?? nodes.find((node) => node.kind === "project")?.id ?? null;
   if (target === null) return null;
   return (
