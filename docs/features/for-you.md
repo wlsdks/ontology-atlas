@@ -188,7 +188,10 @@ Needs input), and the waiting count stays on its tile.
   only while For you or Monitor is visible; the page's head counts them.
 - Sessions open Monitor without pointing at the row: Monitor takes no
   address for one yet. See the conversation opens Review's Unverified tab at the question's line
-  (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
+  (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
+  while any other agent of Atlas works or waits in the folder, because a dock opened there would end that
+  turn; it returns when the work ends. A dock that holds another conversation moves to this one, and
+  keeps the words typed in its composer.
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
 - When no row's source says when it began (only documents' rows), the title

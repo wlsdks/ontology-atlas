@@ -2,7 +2,7 @@
  * One conversation for both screens: a turn Needs you starts with no dock on screen, and Review's
  * dock seating it. The panel, its keeper and the session are real; the agent and the document are not.
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -153,6 +153,61 @@ describe('the one conversation of Needs you and Unverified', () => {
     await agentConnects('s-2');
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     expect(prompts()).toHaveLength(0);
+  });
+
+  describe('asked to show an earlier answer, over a parked conversation', () => {
+    const loads = () => bridge.sent.filter((message) => message.method === 'session/load').map((message) => (message.params as { sessionId: string }).sessionId);
+    const composer = () => screen.getByTestId('acp-chat-composer').querySelector('textarea')!;
+    /** The first answer ran in s-1; the second runs in s-2, begun from Review, whose dock was left with a line typed. */
+    const parkSecond = async () => {
+      const view = render(<App><NeedsYou /></App>);
+      await send(ASKED[0]!);
+      await agentConnects('s-1');
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[0]!)?.phase).toBe('settled'));
+      act(() => keptPanels.reset());
+      bridge.sent = [];
+      await send(ASKED[1]!);
+      await agentConnects('s-2');
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      view.rerender(<App><Review /></App>);
+      fireEvent.change(composer(), { target: { value: 'Half a thought' } });
+      view.rerender(<App><NeedsYou /></App>);
+      return view;
+    };
+    const showFirst = () => act(() => answerTurns.showConversation(turnOf(ASKED[0]!)!.key));
+
+    it('moves the panel to it, and keeps what was typed there', async () => {
+      const view = await parkSecond();
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
+      expect(keptPanels.read()).toHaveLength(1);
+      bridge.sent = [];
+      showFirst();
+      // Before the dock has settled, the other conversation is already off the screen.
+      view.rerender(<App><Review settled={false} /></App>);
+      expect(screen.getByTestId('acp-chat-panel')).not.toHaveTextContent(ASKED[1]!);
+      view.rerender(<App><Review /></App>);
+      await waitFor(() => expect(bridge.sent.some((message) => message.method === 'initialize')).toBe(true));
+      act(() => replyTo('initialize', { protocolVersion: 1 }));
+      await waitFor(() => expect(loads()).toEqual(['s-1']));
+      act(() => replyTo('session/load', {}));
+      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+      expect(composer()).toHaveValue('Half a thought');
+      expect(prompts()).toHaveLength(0);
+    });
+
+    it('never moves one whose turn still runs', async () => {
+      const view = await parkSecond();
+      showFirst();
+      view.rerender(<App><Review /></App>);
+      expect(bridge.stopped).toHaveLength(1);
+      expect(loads()).toEqual([]);
+      expect(turnOf(ASKED[1]!)?.phase).toBe('writing');
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[1]!)?.phase).toBe('settled'));
+    });
   });
 
   it('cancelled while it connects sends nothing and ends the agent', async () => {

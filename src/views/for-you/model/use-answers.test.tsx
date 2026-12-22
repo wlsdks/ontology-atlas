@@ -2,23 +2,26 @@ import { act, renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { workRuns } from '@/features/work-run';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 import { questionKey } from './for-you-row';
 import { useAnswers } from './use-answers';
 
-const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
+const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/acp-chat-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
-  answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn() },
+  answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
+  folderAgents: () => panel.folder,
   useFolderAgents: () => panel.folder,
-  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' } }),
+  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' }, dockProps: { keepKey: 'dock' } }),
 }));
 
 afterEach(() => {
   panel.folder = 'free';
   panel.turns = new Map();
+  workRuns.reset();
   vi.clearAllMocks();
 });
 
@@ -124,5 +127,46 @@ describe('a result the person leaves on the page', () => {
       unmount();
     }
     expect(panel.forget).not.toHaveBeenCalled();
+  });
+});
+
+describe('the door to an answer\'s conversation', () => {
+  const withRun = (next: Partial<AnswerTurn> = {}) => {
+    workRuns.beginTurn({ folder: 'f', folderName: 'f', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1 });
+    return answers(turnOf(next));
+  };
+
+  it('is shut while anything else works or waits here, and opens again after it', () => {
+    const { result, rerender, open } = withRun();
+    for (const folder of ['working', 'stopped']) {
+      panel.folder = folder;
+      rerender();
+      expect(result.current.conversationDoorOf(row)).toBeNull();
+    }
+    panel.folder = 'free';
+    rerender();
+    act(() => result.current.conversationDoorOf(row)!());
+    expect(panel.show).toHaveBeenCalledWith('q:Shared?');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens nothing for a press that comes after another turn began, before the page drew it', () => {
+    const { result, open } = withRun();
+    const door = result.current.conversationDoorOf(row)!;
+    panel.folder = 'working';
+    act(() => door());
+    panel.folder = 'free';
+    panel.turns = new Map([...panel.turns, ['r:Shared?', turnOf({ key: 'r:Shared?', slug: 'r', phase: 'connecting', outcome: null })]]);
+    act(() => door());
+    expect(panel.show).not.toHaveBeenCalled();
+    expect(workRuns.read().turnDoor).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('stays open to the answer still being written, which is what works here', () => {
+    panel.folder = 'working';
+    const { result, open } = withRun({ phase: 'writing', endedAt: null, outcome: null });
+    act(() => result.current.conversationDoorOf(row)!());
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

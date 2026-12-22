@@ -67,6 +67,7 @@ import { useRelationPreview } from './chat-panel/permission/use-relation-preview
 import { useTranscriptModel } from './chat-panel/transcript-pane/use-transcript-model';
 import { useTranscriptSignals } from './chat-panel/transcript-pane/use-transcript-signals';
 import { useTurnCapture } from './chat-panel/turn/use-turn-capture';
+import { useSessionStart } from './chat-panel/use-session-start';
 import { useTurnReports } from './chat-panel/turn/use-turn-reports';
 import { useTurnHandover } from './chat-panel/turn/use-turn-handover';
 import { usePersonTurns } from './chat-panel/turn/use-person-turns';
@@ -220,6 +221,7 @@ export function AcpChatPanelBody({
     stopTurn: stopSessionTurn,
     stop,
     switchSession,
+    restOn,
   } = useAcpSession({
     runtimeId,
     runtimeLabel,
@@ -227,7 +229,7 @@ export function AcpChatPanelBody({
     mcpServers,
     approvalSettleMs: reducedMotion ? 0 : MOTION.settle.duration * 1000,
     resumeLatest,
-    resumeFirst,
+    resumeFirst: resumeFirst?.sessionId ?? null,
     putAway,
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
@@ -404,10 +406,7 @@ export function AcpChatPanelBody({
     if (status !== 'ready') return;
     sendAsPerson(request);
   };
-  useEffect(() => {
-    if (!sessionEnabled || connectStoppedRef.current) return;
-    void start();
-  }, [sessionEnabled, start]);
+  useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef, markConnectStopped, start, restOn });
 
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 

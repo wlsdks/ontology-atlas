@@ -313,3 +313,6 @@ in this slice; both faults under Today are fixed with it.
   its own" written under Excludes read as a yes: the result now names the list.
 - 2026-12-22: See the conversation led to a screen with its dock closed. It now goes through the run card's door and
   reopens the answer's own conversation, and is absent where that cannot be done.
+- 2026-12-22: a review found that link could end a turn running on the map, and show another answer's conversation
+  when a panel was parked on it. It is now absent while another agent works or waits here, read again at the press,
+  and moves the parked panel.

@@ -7,7 +7,7 @@ import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import { answerTurnKey, answerTurns, useFolderAgents, useUnverifiedConversation, type AnswerTurn } from '@/widgets/acp-chat-panel';
+import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/acp-chat-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
@@ -15,7 +15,7 @@ import { answerSectionOf, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
 import { forYouRowAddress } from './for-you-row-address';
-import { forgetAnswer, keepSentRow } from './sent-answers';
+import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 
 /**
  * What the page answers questions with: the folder's Unverified conversation, the half-written
@@ -66,6 +66,16 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       followDraft(key, changeDrafts);
     } else setRefused({ key, why: result });
   };
+  /**
+   * The door to a row's conversation while opening it ends nothing: a dock takes the folder from any
+   * other conversation in it. An answer under way holds the folder itself, so nothing runs beside it.
+   */
+  const doorOf = (row: ForYouQuestionRow, now: { turns: typeof turns; folder: FolderAgents; runs: typeof runs }) => {
+    const turn = now.turns.get(keyOf(row));
+    if (!turn || (!isUnderWay(turn) && now.folder !== 'free')) return null;
+    // Until Atlas has looked for its agents, the tool is taken to be the turn's own.
+    return conversationDoorOf(now.runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey);
+  };
   return {
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
     checking: rootPath !== null && conversation.route === 'checking',
@@ -90,12 +100,13 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
     conversationDoorOf: (row) => {
-      const turn = turns.get(keyOf(row));
-      // Until Atlas has looked for its agents, the tool is taken to be the turn's own.
-      const door = turn ? conversationDoorOf(runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey) : null;
-      if (!turn || door === null) return null;
+      if (doorOf(row, { turns, folder, runs }) === null) return null;
       return () => {
-        answerTurns.showConversation(turn.key);
+        // Read again where the turns run: another can begin between this draw and the press.
+        const current = folderAnswersOf(answerTurns.read(), rootPath).turns;
+        const door = doorOf(row, { turns: current, folder: folderForAnswers(folderAgents(rootPath), current), runs: workRuns.read().runs });
+        if (door === null) return;
+        answerTurns.showConversation(keyOf(row));
         workRuns.openTurnDoor(door);
         // A question gone from its document has no line for Unverified to stand on.
         open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row));

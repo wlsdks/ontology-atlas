@@ -606,8 +606,8 @@ export function useAcpSession({
     vaultRoot,
   ]);
 
-  /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */
-  const switchSession = useCallback(
+  /** Ends the process, with `sessionId`, or a blank conversation, for the next start to open. */
+  const leaveFor = useCallback(
     async (sessionId: string | null) => {
       await stopRef.current?.();
       updateEvents(() => []);
@@ -620,9 +620,32 @@ export function useAcpSession({
       // A person asked for a blank conversation, so the automatic resume stops; picking a past one restores it.
       freshRequestedRef.current = sessionId === null;
       setChoices(EMPTY_CHOICES);
-      await startRef.current?.();
     },
     [setApprovedOntologyWriteTracked, setChoices, updateEvents],
+  );
+
+  /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */
+  const switchSession = useCallback(
+    async (sessionId: string | null) => {
+      await leaveFor(sessionId);
+      await startRef.current?.();
+    },
+    [leaveFor],
+  );
+
+  /**
+   * Has the next start open `sessionId`, for a panel at rest on another conversation. Null when it
+   * already holds that one, or runs a turn or an open request, which this never ends.
+   */
+  const restOn = useCallback(
+    (sessionId: string): Promise<void> | null => {
+      if (activeTurnRef.current || openAsksRef.current > 0) return null;
+      if ((sessionIdRef.current ?? resumeIdRef.current) === sessionId) return null;
+      // At once: the process takes a moment to end, and the other conversation must not show meanwhile.
+      updateEvents(() => []);
+      return leaveFor(sessionId);
+    },
+    [leaveFor, updateEvents],
   );
 
   /** Does not change screen state first: if the adapter refuses (as claude does for models) the screen would pretend it changed. */
@@ -813,5 +836,6 @@ export function useAcpSession({
     stopTurn,
     stop,
     switchSession,
+    restOn,
   };
 }

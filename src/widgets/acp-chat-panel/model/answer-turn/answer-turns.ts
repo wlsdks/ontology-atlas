@@ -127,7 +127,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
   /** The last request taken back: a panel that had already read it may still start it. */
   const withdrawn = new Map<string, string>();
   /** The conversation a person asked to see, by dock: it reopens there before the folder's latest. */
-  const shownFirst = new Map<string, string>();
+  const shownFirst = new Map<string, { readonly sessionId: string }>();
   const waitingStops = new Map<string, () => void>();
   /** The write groups of each settled turn, oldest first, and the conversation they belong to. */
   const written = new Map<string, { conversationId: string; groups: readonly string[] }>();
@@ -427,11 +427,11 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       return 'sent';
     },
 
-    /** Has the turn's own conversation reopen in its dock, whichever of the folder's is the latest. */
+    /** Has the turn's own conversation show in its dock, whichever of the folder's the dock holds or is the latest. */
     showConversation(key: string) {
       const turn = turns.get(key);
       if (!turn?.sessionId) return;
-      shownFirst.set(turn.keepKey, turn.sessionId);
+      shownFirst.set(turn.keepKey, { sessionId: turn.sessionId });
       listeners.forEach((listener) => listener());
     },
     shownFirst: (keepKey: string) => shownFirst.get(keepKey) ?? null,

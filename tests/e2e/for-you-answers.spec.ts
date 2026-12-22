@@ -145,6 +145,19 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
   await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
 }
 
+/** From the map's own dock, a conversation of its own, asked one thing and not answered yet. */
+async function askOnMap(page: Page, { harness }: Opened, text: string) {
+  const before = await prompts(harness, page);
+  await page.getByTestId('topology-vault-agent-toggle').click();
+  const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByTestId('acp-chat-new').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill(text);
+  await page.getByTestId('acp-chat-send').click();
+  await expect.poll(() => prompts(harness, page)).toBe(before + 1);
+}
+
 /** Claude's two events for an Atlas call as its adapter recorded them, made about one concept write. */
 const [CLAUDE_CALL, CLAUDE_CALL_DONE] = CLAUDE_HISTORY.filter((update) => update.toolCallId === 'toolu_1');
 function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>) {
@@ -504,21 +517,56 @@ test.describe('a question answered where it is read', () => {
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await leave(page);
-    await page.getByTestId('topology-vault-agent-toggle').click();
-    const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-    await chat.getByTestId('acp-chat-new').click();
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-    await chat.getByRole('textbox').fill('What is a launch?');
-    await page.getByTestId('acp-chat-send').click();
-    await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+    await askOnMap(page, opened, 'What is a launch?');
     await opened.harness.answer(page, 'A day.');
-    await expect(chat).toContainText('A day.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
 
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
     await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).not.toContainText('What is a launch?');
+  });
+
+  test('See the conversation leaves while the map works, ends nothing there, and comes back by itself', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    const link = stageOf(page).getByTestId('for-you-see-conversation');
+    await expect(link).toBeVisible();
+    await leave(page);
+    await askOnMap(page, opened, 'What is a launch?');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(link).toHaveCount(0);
+
+    await opened.harness.answer(page, 'A day.');
+    await expect(link).toBeVisible();
+    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'session/cancel')).toEqual([]);
+    await link.click();
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+  });
+
+  test("See the conversation opens the answer's own, though a later answer went on in another", async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG, SHORT], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await leave(page);
+    await askOnMap(page, opened, 'What is a launch?');
+    await opened.harness.answer(page, 'A day.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    // The second answer goes on in the map's conversation, whose panel then stays with no screen.
+    await send(page, opened, SHORT);
+    await finish(page, opened, SHORT);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+
+    await rowOf(page, LONG).click();
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).not.toContainText(`Edit a concept · ${SHORT.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
