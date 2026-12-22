@@ -1,6 +1,8 @@
 //! A document as the places a reader names: its properties, and the headings, paragraphs, list
 //! items, table rows and code blocks of its body.
 
+use std::borrow::Cow;
+
 use open_folder::DefinitionPlace;
 use serde::Serialize;
 use vault_document::Document;
@@ -18,7 +20,8 @@ pub(super) enum Part {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Block<'a> {
     pub(super) part: Part,
-    /// The property's name, or the nearest heading above; `None` before the first heading.
+    /// The property's name, or the nearest heading above; `None` before the first heading, and for
+    /// front matter that no property owns.
     pub(super) under: Option<String>,
     /// Text a reader sees as one line is one line: a paragraph's line breaks are single spaces.
     /// Code and properties keep theirs.
@@ -26,7 +29,7 @@ pub(super) struct Block<'a> {
     /// Prose where the document's definition belongs.
     pub(super) is_definition: bool,
     /// As written, to tell a change of line breaks alone.
-    pub(super) written: &'a str,
+    pub(super) written: Cow<'a, str>,
 }
 
 /// The front matter's properties as written, in order. A key written twice is two blocks.
@@ -43,10 +46,38 @@ pub(super) fn properties(document: &Document) -> Vec<Block<'_>> {
                 under: Some(key.to_string()),
                 text: text.trim().to_string(),
                 is_definition: false,
-                written,
+                written: Cow::Borrowed(written),
             })
         })
+        .chain(lines_of_no_property(document))
         .collect()
+}
+
+/// The front matter that no property owns, as one place without a name: comments, and lines the
+/// vault's reader skips. A restore takes them away as it does any other line.
+fn lines_of_no_property(document: &Document) -> Option<Block<'_>> {
+    let raw = document.raw();
+    let front_matter = raw.get(..document.body_range().start)?;
+    let mut left = String::new();
+    let mut at = 0;
+    for (_, range) in document.written_entries() {
+        left.push_str(front_matter.get(at..range.start).unwrap_or_default());
+        at = range.end;
+    }
+    left.push_str(front_matter.get(at..).unwrap_or_default());
+    let text: Vec<&str> = left
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty() && *line != "---")
+        .collect();
+    (!text.is_empty()).then(|| Block {
+        part: Part::Property,
+        under: None,
+        text: text.join("\n"),
+        is_definition: false,
+        written: Cow::Owned(text.join("\n")),
+    })
 }
 
 pub(super) fn body_blocks(body: &str) -> Vec<Block<'_>> {
@@ -141,7 +172,7 @@ impl<'a> BodyReader<'a> {
             under: self.under.clone(),
             text,
             is_definition: part == Part::Text && self.place.is_here(),
-            written: self.body.get(written).unwrap_or_default(),
+            written: Cow::Borrowed(self.body.get(written).unwrap_or_default()),
         });
     }
 }

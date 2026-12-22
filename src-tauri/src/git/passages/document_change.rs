@@ -25,7 +25,8 @@ const FEWEST_WORDS_TO_HOLD: usize = 4;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Passage {
     pub(super) part: Part,
-    /// The property's name, or the nearest heading above; `None` before the first heading.
+    /// The property's name, or the nearest heading above; `None` before the first heading, and for
+    /// front matter that no property owns, such as a comment.
     pub(super) under: Option<String>,
     /// Prose where the document's definition belongs: before the first `##`, or under the first
     /// heading that names one.
@@ -71,8 +72,7 @@ pub(crate) struct DocumentChange {
     /// Every changed place, properties first, then the body in reading order.
     pub(super) passages: Vec<Passage>,
     pub(crate) words: WordCounts,
-    /// Something changed that no passage shows: line breaks, spaces, the order of properties or a
-    /// comment between them.
+    /// Something changed that no passage shows: line breaks, spaces or the order of properties.
     pub(super) unseen: bool,
 }
 

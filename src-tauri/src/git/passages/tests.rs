@@ -590,3 +590,27 @@ fn files_outside_the_folder_are_counted_and_never_named() {
     assert_eq!((answer.outside_files, answer.document_count), (Some(1), 0));
     assert_eq!(folder.passages(None).outside_files, None);
 }
+
+/// Discard takes such a line away too, whatever else it takes.
+#[test]
+fn a_front_matter_line_that_is_no_property_is_shown() {
+    let folder = Folder::new("passages-comment");
+    let text = |line: &str, last: &str| {
+        format!("---\ntitle: T\n{line}kind: capability\n---\n\nOne two {last}.\n")
+    };
+    folder.write("docs/a.md", &text("", "three"));
+    folder.commit_all("first");
+    for line in ["# why: the owner asked", "loose words nobody parses"] {
+        folder.write("docs/a.md", &text(&format!("{line}\n"), "four"));
+        let document = folder.only(None);
+        assert_eq!(document.change.places, 2, "{line}");
+        let shown = &document.change.passages[0];
+        assert_eq!((shown.part, &shown.under), (Part::Property, &None));
+        assert_eq!(both_versions(shown), (String::new(), line.to_string()));
+    }
+    folder.write("docs/a.md", &text("# why\n", "three"));
+    folder.commit_all("comment");
+    folder.write("docs/a.md", &text("# why\n", "four"));
+    let change = &folder.only(None).change;
+    assert_eq!((change.places, change.unseen_change), (1, false));
+}
