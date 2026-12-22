@@ -60,7 +60,7 @@ describe("copied instructions name only what exists", () => {
 
   for (const [label, prompt] of [
     ["first map", buildFromCodePrompt("/tmp/vault", null, "/tmp/vault")],
-    ["first map beside the code", buildFromCodePrompt("/tmp/vault", null)],
+    ["first map inside the project", buildFromCodePrompt("/tmp/vault", null, "/tmp/vault/atlas")],
   ] as const) {
     it(`every tool the ${label} prompt calls is registered in the MCP`, () => {
       const unknown = citedToolNames(prompt).filter((n) => !registered.has(n));
@@ -73,13 +73,13 @@ describe("copied instructions name only what exists", () => {
   }
 
   it("when the path is unknown the prompt leaves no null or undefined slot", () => {
-    const prompt = buildFromCodePrompt(null, null);
+    const prompt = buildFromCodePrompt(null, null, null);
     expect(prompt).not.toMatch(/\bnull\b|\bundefined\b/);
   });
 
   /** The writes land in the same turn, in the order the construction card runs them. */
   it("names the write path in order, each tool one the server serves", () => {
-    const prompt = buildFromCodePrompt("/tmp/vault", null);
+    const prompt = buildFromCodePrompt("/tmp/vault", null, "/tmp/vault/atlas");
     const path = ["validate_vault", "connect_project_source", "finalize_project_meaning"];
     let from = -1;
     for (const tool of path) {
