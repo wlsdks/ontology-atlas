@@ -46,7 +46,7 @@ and are not needed in Claude Code, so none is copied into a brief or a rule.
 | the engineering design of a change: data structure and complexity at real input size, types, errors, crates, boundaries; settles a contested design by building and measuring the alternatives; never writes a slice's branch | `principal-engineer` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · high | 150 |
 | what a tab, screen, action and state are called in en and ko, the screen's lead sentence and its place in the nav; works with the product-planner; never edits | `content-designer` | Opus · high | 120 |
-| draws a screen from real data with the design trio, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
+| draws a screen whole from real data, led one question at a time, writes the scale sheet, keeps the screen-pattern layer, judges the build; mockups never committed; never edits product code | `product-designer` | Opus · high | 300 |
 | one research question from public sources it is allowed to read, a ranked short answer and a draft for [`docs/research/`](../research/README.md); never edits | `web-researcher` | Opus · high | 150 |
 | whether each cited page says what the claim says, before research is published or decides something; never edits | `citation-checker` | Sonnet · medium | 60 |
 | a read-only audit or inventory of the repository, ranked findings; the policy brief that binds a change before its spec; never edits | `repo-inspector` | Opus · high | 150 |
@@ -83,8 +83,9 @@ transcripts.
   code-reviewer and product-planner runs measured on 2026-10-04, and below the
   runs that were missions outside the role. The web-researcher, qa-tester,
   product-manager, tech-writer and usability-inspector caps are first settings
-  with no runs behind them. At the cap the agent returns a partial result the
-  lead can resume.
+  with no runs behind them. At the cap the agent stops with
+  what it has: the lead starts a fresh agent from a handoff file, because a
+  resumed one re-reads its whole context.
 - A `tools:` allowlist on every agent. Without one an agent also loads the skill
   listing and every deferred tool, about 23K tokens per turn: implementers and
   bug-fixers started at about 50.5K tokens against a code-reviewer's 27.5K. A workflow

@@ -9,6 +9,7 @@ import { formatByPr, loadTrees, mergedPrs, mergedRange, reportByPr } from './har
 
 const DEFAULT_DAYS = 14;
 const COMPACTION_SLACK = 1.1;
+const OPTIONS = new Set(['since', 'by-pr', 'merged', 'match', 'prs', 'projects', 'json']);
 
 export async function summarizeTurns(lines) {
   const responses = new Map();
@@ -160,6 +161,8 @@ function repositoryName(root) {
 
 async function main(argv) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+  const unknown = argv.filter((arg) => arg.startsWith('--') && arg !== '--' && !OPTIONS.has(arg.slice(2).split('=')[0]));
+  if (unknown.length) throw new Error(`unknown option ${unknown.join(', ')}; it takes ${[...OPTIONS].map((name) => `--${name}`).join(', ')}`);
   const option = (name) => argv.find((arg) => arg.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
   const projectsDir = option('projects') ?? join(homedir(), '.claude/projects');
   if (argv.includes('--by-pr')) {
