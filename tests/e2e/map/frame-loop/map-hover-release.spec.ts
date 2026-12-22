@@ -9,6 +9,7 @@ import { waitForMapSettled } from "../../settle";
 // `src/widgets/ontology-map/ui/flat-motion/idle.test.tsx`. This journey proves the page: a real mouse
 // that leaves for the rail beside the canvas reaches the map, and its idle gate sleeps on the page's clock.
 test("the map stops drawing frames once the cursor leaves the canvas for the rail", async ({ page }) => {
+  await page.clock.install();
   await installDesktopRailRuntime(page);
   await openMapOnApp(page, "/ko/topology?synth=800&guides=off&e2e=1");
   await waitForMapSettled(page);
@@ -33,7 +34,7 @@ test("the map stops drawing frames once the cursor leaves the canvas for the rai
     previous = now;
     return still;
   }, { message: "the idle gate keeps recording awake frames after the cursor left" }).toBe(true);
-  // measurement window: 1 s in which a sleeping gate must record no awake frame.
-  await page.waitForTimeout(1_000);
+  // One second of the page's clock, in which a sleeping gate records no awake frame.
+  await page.clock.runFor(1_000);
   expect(await lastAwake(), "the sleeping map woke again within one second").toBe(previous);
 });
