@@ -19,8 +19,8 @@ const port = (page: Page, number: number) => page.locator(`[data-testid="monitor
 const stopButton = (row: Locator) => row.getByTestId("monitor-stop-server");
 const question = (page: Page) => page.getByTestId("monitor-stop-question");
 const outcome = (row: Locator) => row.getByTestId("monitor-stop-outcome");
-/** Past the half second in which a press answers nothing. */
-const GUARD_MS = 600;
+// measurement window: a press answers nothing for half a second, and the page shows no sign of its end.
+const guardOver = (page: Page) => page.waitForTimeout(600);
 /** A sample every five seconds, and a slow machine. */
 const NEXT_SAMPLE = { timeout: 15_000 };
 
@@ -36,7 +36,7 @@ const places = (page: Page) =>
 async function sayYes(page: Page, number: number, answer: ServerStop | null) {
   await setStop(page, answer);
   await stopButton(port(page, number)).click();
-  await page.waitForTimeout(GUARD_MS);
+  await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
 }
 
@@ -86,7 +86,7 @@ test("a stop that was not taken up asks again, and a second yes is a new decisio
   await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
   expect(await stops(page)).toEqual([11]);
   await setStop(page, { status: "stopped", memoryBytes: null });
-  await page.waitForTimeout(GUARD_MS);
+  await guardOver(page);
   await page.getByTestId("monitor-stop-confirm").click();
   await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
   expect(await stops(page)).toEqual([11, 11]);
@@ -96,10 +96,8 @@ test("a question keeps the offer it was drawn from while the list changes under 
   await openResources(page, CALM);
   await stopButton(port(page, 3000)).click();
   const before = await places(page);
-  const { loadSamples } = await bridgeCalls(page);
   await setLoad(page, withLoad(CALM, { ports: [sessionPort(1420, 502, 20), sessionPort(3000, 502, 21), sessionPort(5173, 504, 12)] }));
-  await expect.poll(async () => (await bridgeCalls(page)).loadSamples, NEXT_SAMPLE).toBeGreaterThan(loadSamples);
-  await page.waitForTimeout(300);
+  await expect(page.getByTestId("monitor-vitals")).toContainText(":1420", NEXT_SAMPLE);
   expect(await places(page)).toEqual(before);
   await setStop(page, { status: "changed" });
   await page.getByTestId("monitor-stop-confirm").click();
