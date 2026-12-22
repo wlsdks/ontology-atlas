@@ -5,28 +5,41 @@ use std::collections::BTreeMap;
 
 use super::*;
 
+mod drivers;
+
 impl Pair {
     fn config(&self, key: &str, value: &str) {
         self.scratch.git(&["config", key, value]);
     }
 
-    /// Which of `names` Git's own pull takes away or changes, in a copy of this folder.
-    fn taken_by_git(&self, names: &[&str]) -> Vec<String> {
+    /// A copy of this folder in which Git itself has pulled, with the config of `with_own_config`.
+    fn pulled_by_git(&self) -> PathBuf {
         let copy = self.here().with_file_name("copy");
         let folders = [self.here(), &copy];
         let copied = Command::new("cp").arg("-Rp").args(folders).status();
         assert!(copied.unwrap().success());
+        let own = self.here().with_file_name(OWN_CONFIG);
         // The copied files are other files; Git must not take that for an edit.
         for args in [
             &["update-index", "-q", "--refresh"][..],
             &["pull", "-q", "--no-rebase"],
         ] {
-            let out = Command::new("git").args(args).current_dir(&copy).output();
+            let mut git = Command::new("git");
+            if own.exists() {
+                git.env("GIT_CONFIG_GLOBAL", &own);
+            }
+            let out = git.args(args).current_dir(&copy).output();
             eprintln!(
                 "{args:?}: {}",
                 String::from_utf8_lossy(&out.unwrap().stderr)
             );
         }
+        copy
+    }
+
+    /// Which of `names` Git's own pull takes away or changes, in a copy of this folder.
+    fn taken_by_git(&self, names: &[&str]) -> Vec<String> {
+        let copy = self.pulled_by_git();
         let is_taken = |name: &&&str| contents(self.here(), name) != contents(&copy, name);
         let taken = names.iter().filter(is_taken).map(ToString::to_string);
         let taken = taken.collect();
@@ -57,6 +70,9 @@ impl Pair {
         assert_eq!(before, after, "the pull took a file away");
     }
 }
+
+/// The person's own config, beside the folder.
+const OWN_CONFIG: &str = "own.cfg";
 
 /// A file's text, a link's target, or the files of a folder.
 fn contents(folder: &Path, name: &str) -> BTreeMap<PathBuf, Vec<u8>> {

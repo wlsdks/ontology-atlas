@@ -23,6 +23,7 @@ mod in_way;
 mod merge_terms;
 #[cfg(test)]
 mod tests;
+mod without_drivers;
 
 #[derive(Debug, Serialize)]
 #[serde(untagged, rename_all_fields = "camelCase")]
