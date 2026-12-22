@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type Ref, useId, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
@@ -8,6 +8,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { mergeRefs } from "@/shared/lib/merge-refs";
+import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
@@ -84,7 +85,19 @@ function useSimilarConcept(title: string, kind: CreateNodeKind): KnowledgeGraphN
   return held?.status === "answered" ? held.value : null;
 }
 
+/** What was typed in the card and not created, kept per folder for the app's run. */
+interface CreateNodeDraft {
+  title: string;
+  description: string;
+  secondaryName: string;
+  kind: CreateNodeKind;
+  parent: string;
+  /** Where the card stood when it opened: opened elsewhere, only the words return. */
+  openedOn: string;
+}
+
 export function CreateNodeForm({
+  folder,
   defaultKind,
   defaultParent,
   places,
@@ -95,6 +108,8 @@ export function CreateNodeForm({
   onClose,
   rootRef,
 }: {
+  /** The open folder's path. */
+  folder: string | null;
   defaultKind: CreateNodeKind;
   defaultParent: string;
   places: readonly CreatePlace[];
@@ -110,13 +125,22 @@ export function CreateNodeForm({
   const kindId = useId();
   const titleRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLElement | null>(null);
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<CreateNodeKind>(defaultKind);
-  const [chosenParent, setParent] = useState(defaultParent);
+  const draftKey = `create-concept:${folder ?? ""}`;
+  const openedOn = `${defaultKind}:${defaultParent}`;
+  const [kept] = useState(() => readArrivalMemory<CreateNodeDraft | null>(draftKey) ?? null);
+  const keptHere = kept?.openedOn === openedOn ? kept : null;
+  const [title, setTitle] = useState(kept?.title ?? "");
+  const [kind, setKind] = useState<CreateNodeKind>(keptHere?.kind ?? defaultKind);
+  const [chosenParent, setParent] = useState(keptHere?.parent ?? defaultParent);
   const [parentQuery, setParentQuery] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
-  const [secondaryName, setSecondaryName] = useState("");
+  const [description, setDescription] = useState(kept?.description ?? "");
+  const [secondaryName, setSecondaryName] = useState(kept?.secondaryName ?? "");
   const [creating, setCreating] = useState(false);
+  // Escape, another screen and another folder all take the card away, so its words wait for its return.
+  useEffect(() => {
+    const typed = [title, description, secondaryName].some((text) => text.trim() !== "");
+    writeArrivalMemory<CreateNodeDraft | null>(draftKey, typed ? { title, description, secondaryName, kind, parent: chosenParent, openedOn } : null);
+  }, [draftKey, title, description, secondaryName, kind, chosenParent, openedOn]);
   // What had the keyboard before the name field took it. A menu's row is gone by then, and the map takes focus.
   const [opener] = useState(() => document.activeElement);
   const close = () => {
@@ -160,6 +184,7 @@ export function CreateNodeForm({
         },
         { keepOpen },
       );
+      if (created) writeArrivalMemory(draftKey, null);
       if (created && keepOpen) {
         setTitle("");
         setDescription("");
