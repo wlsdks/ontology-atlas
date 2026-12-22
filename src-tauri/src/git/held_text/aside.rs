@@ -188,6 +188,12 @@ impl Drop for Aside {
     }
 }
 
+/// The failure of a repository whose files lie on another disk than its Git folder, when `error` is
+/// that: no rename takes a file from one to the other whole.
+pub(in super::super) fn on_another_disk(error: &io::Error) -> Option<String> {
+    (error.kind() == io::ErrorKind::CrossesDevices).then(|| coded("git-other-disk", ""))
+}
+
 fn lock_folder(folder: &Path) -> io::Result<fs::File> {
     let in_use = fs::File::create_new(folder.join(IN_USE))?;
     // On a disk without locks nobody can say later that this run has ended, and the file stays.

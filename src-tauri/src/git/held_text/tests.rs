@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 
 use super::*;
 use crate::git::repository_files::test_support::Planted;
@@ -307,4 +308,12 @@ fn a_link_comes_back_as_a_link() {
         .unwrap();
     assert_eq!(back(&planted, number), GitPutBackAnswer::Back);
     assert_eq!(fs::read_link(&link).unwrap(), Path::new("a.txt"));
+}
+
+#[test]
+fn a_git_folder_on_another_disk_is_told_from_any_other_failure() {
+    let told = |kind: io::ErrorKind| on_another_disk(&kind.into());
+    let expected = Some("git-other-disk".to_string());
+    assert_eq!(told(io::ErrorKind::CrossesDevices), expected);
+    assert_eq!(told(io::ErrorKind::PermissionDenied), None);
 }

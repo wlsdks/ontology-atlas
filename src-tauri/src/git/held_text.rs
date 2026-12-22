@@ -29,7 +29,7 @@ mod standing;
 #[cfg(test)]
 mod tests;
 
-pub(super) use aside::{Aside, is_free, move_exclusively};
+pub(super) use aside::{Aside, is_free, move_exclusively, on_another_disk};
 pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
 
