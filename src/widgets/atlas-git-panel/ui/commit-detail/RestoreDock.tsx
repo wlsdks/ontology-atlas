@@ -2,8 +2,15 @@ import type { CopyTranslate } from "../../lib/translator";
 import { DocumentConfirmStep } from "../DocumentConfirmStep";
 
 /**
+ * What a document holds that no commit does. "uncounted" is a change whose lines the page was not
+ * given, as when the folder's diff is past its ceiling: still a loss, and still said.
+ */
+export type UncommittedLines = { added: number; removed: number } | "uncounted";
+
+/**
  * Restore: this commit's content for one document, landing as an uncommitted change. The
- * confirm says it is reversible, whether uncommitted lines go with it, and which documents stay.
+ * confirm says whether uncommitted lines go with it, that Discard returns to the last commit and
+ * so cannot bring those back, and which documents stay.
  */
 export function RestoreDock({
   t,
@@ -17,7 +24,7 @@ export function RestoreDock({
   t: CopyTranslate;
   path: string;
   when: string;
-  pending: { added: number; removed: number } | null;
+  pending: UncommittedLines | null;
   others: number;
   busy: boolean;
   onRestore: (path: string, others: number) => Promise<boolean>;
@@ -42,13 +49,15 @@ export function RestoreDock({
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
           {t("restoreConfirmBody", { path, when })}
         </p>
-        {pending && pending.added + pending.removed > 0 ? (
+        {pending ? (
           <p className="text-label leading-prose text-[color:var(--color-danger-text)]">
-            {t("restoreConfirmPending", { added: pending.added, removed: pending.removed })}
+            {pending === "uncounted"
+              ? t("restoreConfirmPendingUncounted")
+              : t("restoreConfirmPending", { added: pending.added, removed: pending.removed })}
           </p>
         ) : null}
         <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {t("restoreConfirmLands")}
+          {t(pending ? "restoreConfirmLandsOver" : "restoreConfirmLands")}
           {others > 0 ? ` ${t("restoreConfirmOthers", { count: others })}` : ""}
         </p>
       </DocumentConfirmStep>
