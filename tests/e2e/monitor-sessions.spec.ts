@@ -1,0 +1,365 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { askWrite, rail, startWritingTurn, VAULT_ROOT } from "./library/library-turn-run-fixture";
+import { FIVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
+import {
+  PUSH_COMMAND,
+  askCommand,
+  bridgeCalls,
+  conversationSession,
+  failOnConsoleNoise,
+  installWorkStatusBridge,
+  loadGroup,
+  openWorkStatus,
+  pictureD,
+  setHidden,
+  setLoad,
+  setSessions,
+} from "./work-status-bridge";
+
+/**
+ * Monitor's session list, with the bridge stubbed: criterion 1 of
+ * `docs/specs/2026-12-22-work-monitor.md`, and criteria 4, 5 and 7 of the Running spec, which stay
+ * in force. The states' rules are proven in `running-board.test.ts`, the order and what an opened
+ * session shows in `src/views/work-status/ui/sessions`, the answer guard's cases in
+ * `src/views/work-status/ui/ask/WaitCard.test.tsx`.
+ *
+ * An outside agent is a Claude Code session the session list reports; an Atlas conversation is the
+ * Library harness's agent, in which the bridge raises a command request (`askCommand`).
+ */
+
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+
+const list = (page: Page) => page.getByTestId("monitor-session-list");
+const rows = (page: Page) => page.getByTestId("monitor-row");
+const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
+const allow = (page: Page) => page.getByTestId("running-ask-allow");
+const deny = (page: Page) => page.getByTestId("running-ask-deny");
+
+/** Every row's key and place in the pane, in drawn order. */
+const places = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => `${(row as HTMLElement).dataset.session} ${Math.round(row.getBoundingClientRect().top)} ${Math.round(row.getBoundingClientRect().height)}`));
+const middleOf = async (locator: Locator) => {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+/** Parks the pointer away from the list, where its rows may move. */
+const pointerAway = (page: Page) => page.mouse.move(2, (page.viewportSize()?.height ?? 900) - 2);
+
+/** Runs the page's paused clock on, a quarter second at a time, so each read's answer lands between. */
+async function runFor(page: Page, ms: number) {
+  for (let left = ms; left > 0; left -= 250) await page.clock.runFor(Math.min(250, left));
+}
+
+async function openSessions(page: Page, samples: readonly SampleSession[], options: { nowMs?: number; load?: unknown; height?: number } = {}) {
+  const world = monitorWorld(options.nowMs ?? Date.now(), samples);
+  await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, ...(options.load === undefined ? {} : { load: options.load }), width: 1440, height: options.height ?? 900 });
+  await expect(rows(page)).toHaveCount(samples.length);
+  await pointerAway(page);
+}
+
+const setSamples = (page: Page, nowMs: number, samples: readonly SampleSession[]) => setSessions(page, samples.map((sample) => sessionOf(nowMs, sample)));
+
+test.describe("Monitor's sessions", () => {
+  failOnConsoleNoise();
+
+  test("draws a wait that starts under the pointer as a pill, moves no row, and brings its card once the pointer leaves", async ({ page }) => {
+    await openSessions(page, FIVE);
+    await expect(page.getByTestId("monitor-list-line")).toHaveText("No session needs you");
+    const at = await middleOf(rowOf(page, "A long session name"));
+    await page.mouse.move(at.x, at.y);
+    await expect(list(page)).toHaveAttribute("data-held", "true");
+    const before = await places(page);
+
+    await setSamples(page, Date.now(), waitingSample(FIVE, 505, ["git", "push", "-u", "origin", "fix/session-list-homes"], 4));
+    await expect(page.getByTestId("monitor-arrival")).toContainText("Read the session list");
+    expect(await places(page)).toEqual(before);
+
+    await pointerAway(page);
+    await expect(rows(page).first()).toHaveAttribute("data-session", "k5");
+    await expect(rows(page).first()).toContainText("Push 2 commits to origin?");
+    await expect(page.getByTestId("monitor-arrival")).toHaveCount(0);
+  });
+
+  test("tells where to answer an agent started outside Atlas, and sends its program nothing", async ({ page }) => {
+    await openSessions(page, waitingSample(FIVE, 505, ["git", "push", "-u", "origin", "fix/session-list-homes"], 240));
+    const card = rows(page).first();
+    await expect(card.getByTestId("running-ask-question")).toHaveText("Push 2 commits to origin?");
+    await expect(card.getByTestId("running-ask-command")).toHaveText("git push -u origin fix/session-list-homes");
+    await expect(card.getByTestId("running-ask-where")).toContainText("Answer in Claude Code in Ghostty");
+    await expect(card.getByTestId("running-ask-where")).toContainText("fix-session-list-homes");
+    await expect(allow(page)).toHaveCount(0);
+    await expect(deny(page)).toHaveCount(0);
+    await expect(page.getByTestId("running-ask-open-there")).toHaveCount(0);
+
+    const before = (await bridgeCalls(page)).invoked.length;
+    await card.getByRole("button").first().click();
+    await expect(page.getByTestId("monitor-opened")).toBeVisible();
+    await page.keyboard.press("Enter");
+    const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
+    expect(since.filter((command) => !/^work_status_|^plugin:/.test(command)), "commands besides Monitor's own reads").toEqual([]);
+    expect(since.filter((command) => command === "work_status_stop_server")).toEqual([]);
+  });
+
+  test("calls a session failed only after a failed step stood last for 60 s", async ({ page }) => {
+    const startMs = Date.UTC(2026, 11, 22, 9, 0, 0);
+    await page.clock.install({ time: startMs });
+    const samples = withSample(FIVE, 502, { subagents: [], steps: [{ words: ["pnpm", "checks:changed"], startedAgoS: 90, endedAgoS: 20, failed: true }] });
+    await openSessions(page, samples, { nowMs: startMs });
+    await page.clock.pauseAt(startMs + 30_000);
+    await runFor(page, 5_000);
+    const failing = rowOf(page, "A long session name");
+    await expect(failing).toHaveAttribute("data-state", "working");
+    await expect(failing).toContainText("failed · 55 s ago");
+    await runFor(page, 10_000);
+    await expect(failing).toHaveAttribute("data-state", "failed");
+    await expect(rows(page).first()).toHaveAttribute("data-session", "k2");
+    await expect(failing).toContainText("failed · 1 min ago");
+  });
+
+  test("holds new steps back while the list is scrolled, and shows them on a press", async ({ page }) => {
+    const nowMs = Date.now();
+    const steps = Array.from({ length: 6 }, (_, index) => ({ words: ["cat", `notes-${index + 1}.md`], startedAgoS: 60 - index * 5, endedAgoS: 58 - index * 5 }));
+    const samples = withSample(FIVE, 501, { steps });
+    await openSessions(page, samples, { height: 520 });
+    await rowOf(page, "First use").getByRole("button").first().click();
+    const opened = page.getByTestId("monitor-opened");
+    const shown = opened.getByTestId("monitor-opened-step");
+    await expect(shown).toHaveCount(5);
+    await expect(shown.first()).toContainText("notes-6.md");
+    await page.mouse.wheel(0, 80);
+    await expect.poll(() => page.getByTestId("monitor-session-scroll").evaluate((pane) => pane.scrollTop)).toBeGreaterThan(0);
+
+    await setSamples(page, nowMs, withSample(samples, 501, { steps: [...steps, { words: ["cat", "notes-7.md"], startedAgoS: 3, endedAgoS: 2 }, { words: ["cat", "notes-8.md"], startedAgoS: 1, endedAgoS: null }] }));
+    const waiting = page.getByTestId("monitor-new-steps");
+    await expect(waiting).toHaveText("2 new steps");
+    await expect(shown.first()).toContainText("notes-6.md");
+    await waiting.click();
+    await expect(shown.first()).toContainText("notes-8.md");
+    await expect(waiting).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
+  });
+
+  test("calls a hung agent quiet at ten minutes, and keeps a long build at work by its CPU", async ({ page }) => {
+    const startMs = Date.UTC(2026, 11, 22, 9, 0, 0);
+    await page.clock.install({ time: startMs });
+    const samples: SampleSession[] = [
+      // It spins at full CPU in its own program and writes no record; its dev server was there before its step.
+      { branch: "feat/spinner", pid: 311, name: "Hung agent", steps: [{ words: ["pnpm", "exec", "vitest", "run"], kind: "test", startedAgoS: 5, endedAgoS: null }] },
+      // A 25-minute step with no record since; its child uses 0.2 core.
+      { branch: "feat/long-build", pid: 312, name: "Long build", steps: [{ words: ["cargo", "build", "--release"], kind: "build", startedAgoS: 1_500, endedAgoS: null }] },
+    ];
+    const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, groups, stepCpuCores });
+    const agentProgram = loadGroup("agent", 1, 300 * MB, 0.05);
+    const loadWith = (building: ReturnType<typeof session>) => ({ status: "read", worktrees: {}, outside: [], mac: null, sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
+    const building = (cores: number) => session(cores, [agentProgram, loadGroup("rust", 1, 2 * GB, cores)]);
+    await openSessions(page, samples, { nowMs: startMs, load: loadWith(building(0.2)) });
+    let atMs = startMs + 30_000;
+    await page.clock.pauseAt(atMs);
+    const runTo = async (untilMs: number) => {
+      for (; atMs < untilMs; atMs += 1_000) await page.clock.runFor(1_000);
+    };
+    const hung = rowOf(page, "Hung agent");
+    const build = rowOf(page, "Long build");
+
+    await runTo(startMs + 180_000);
+    await expect(hung).toHaveAttribute("data-state", "working");
+    await expect(hung).toContainText("no CPU for 3 min");
+    await expect(build).toHaveAttribute("data-state", "working");
+    await expect(build).toContainText("running 28 min");
+    await expect(build).not.toContainText("no CPU");
+
+    // Its child asleep reads "no CPU", still at work.
+    await setLoad(page, loadWith(building(0)));
+    await runTo(startMs + 260_000);
+    await expect(build).toHaveAttribute("data-state", "working");
+    await expect(build).toContainText("no CPU for 1 min");
+
+    // Killed, it is quiet within 2 min 6 s.
+    await setLoad(page, loadWith(session(0, [agentProgram])));
+    await runTo(startMs + 260_000 + 136_000);
+    await expect(build).toHaveAttribute("data-state", "quiet");
+
+    await runTo(startMs + 590_000);
+    await expect(hung).toHaveAttribute("data-state", "working");
+    await runTo(startMs + 602_000);
+    await expect(hung).toHaveAttribute("data-state", "quiet");
+    await expect(hung).toContainText("quiet for 10 min");
+  });
+
+  test("reads nothing and changes nothing while hidden for 60 s, and carries on when shown", async ({ page }) => {
+    await page.clock.install();
+    await openSessions(page, FIVE);
+    await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThanOrEqual(2);
+    await setHidden(page, true);
+    // What the page sends on hiding, its switches, goes in the first second.
+    await page.clock.runFor(1_000);
+    const before = await bridgeCalls(page);
+    await list(page).evaluate((element) => {
+      const target = window as unknown as { __listChanges: number };
+      target.__listChanges = 0;
+      new MutationObserver((records) => { target.__listChanges += records.length; }).observe(element, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+    for (let second = 0; second < 59; second += 1) await page.clock.runFor(1_000);
+    const after = await bridgeCalls(page);
+    const reads = after.invoked.slice(before.invoked.length).map((each) => each.command).filter((command) => !/^work_status_(set_|pause_)/.test(command));
+    expect(reads, "reads while hidden").toEqual([]);
+    expect(after.hiddenFrames - before.hiddenFrames, "frames asked for while hidden").toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __listChanges: number }).__listChanges), "changes to the list while hidden").toBe(0);
+
+    await setHidden(page, false);
+    await page.clock.runFor(6_000);
+    await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThan(after.loadSamples);
+    await expect(rows(page)).toHaveCount(FIVE.length);
+  });
+});
+
+/**
+ * The Library harness logs requests it has no stub for, so these tests leave the console alone:
+ * what they prove is in the recorded invokes.
+ */
+test.describe("Monitor answers an Atlas conversation's command", () => {
+  /** Opens picture D in the Library harness's folder with its conversation started, then Monitor, and stops the page's clock. */
+  async function openWithConversation(page: Page) {
+    await page.clock.install();
+    const picture = pictureD(Date.now(), { asks: "atlas", root: VAULT_ROOT });
+    await installWorkStatusBridge(page, picture.rows, picture.activity, { over: true, root: VAULT_ROOT, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startWritingTurn(page);
+    await expect.poll(() => conversationSession(page)).toMatchObject({ open: true });
+    await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
+    await expect(rows(page)).toHaveCount(5);
+    await pointerAway(page);
+    // Focus rests on nothing, as when the person has just looked over.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(list(page)).toHaveAttribute("data-held", "false");
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
+    return picture;
+  }
+
+  /** The option ids the page sent in answer to request `id`. */
+  const answersTo = async (page: Page, id: number) =>
+    (await bridgeCalls(page)).invoked
+      .filter((each) => each.command === "acp_send")
+      .map((each) => JSON.parse(String((JSON.parse(each.args) as { line?: unknown }).line ?? "{}")) as { id?: number; result?: { outcome?: { optionId?: string } } })
+      .filter((line) => line.id === id && line.result)
+      .map((line) => line.result!.outcome?.optionId ?? null);
+
+  /** Runs the stopped clock in small steps until `locator` is drawn, and returns at its first frames. */
+  async function runUntilDrawn(page: Page, locator: Locator) {
+    await expect(async () => {
+      if (!(await locator.isVisible())) await page.clock.runFor(20);
+      expect(await locator.isVisible()).toBe(true);
+    }).toPass({ intervals: [10] });
+  }
+
+  test("answers nothing for a press where the card arrives, and once for a press 600 ms after it came", async ({ page }) => {
+    const picture = await openWithConversation(page);
+    const second = await middleOf(rows(page).nth(1));
+    await page.mouse.move(second.x, second.y);
+    await expect(list(page)).toHaveAttribute("data-held", "true");
+    const before = await places(page);
+    const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
+    const pill = page.getByTestId("monitor-arrival");
+    await runUntilDrawn(page, pill);
+    expect(await places(page)).toEqual(before);
+    await page.mouse.click(second.x, second.y);
+    await runFor(page, 1_000);
+    expect(await answersTo(page, asked)).toEqual([]);
+
+    // The pill brings the card. A press on Allow at once, by hand or by key, answers nothing.
+    await pill.click();
+    await runUntilDrawn(page, allow(page));
+    const at = await middleOf(allow(page));
+    await page.mouse.click(at.x, at.y);
+    await runFor(page, 100);
+    expect(await answersTo(page, asked), "answers to a press as the card came").toEqual([]);
+    await deny(page).focus();
+    await page.keyboard.down("Enter");
+    await page.clock.runFor(400);
+    await page.keyboard.down("Enter");
+    await page.clock.runFor(600);
+    // Still held down from before: a repeat, never an answer.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    expect(await answersTo(page, asked)).toEqual([]);
+
+    await allow(page).click();
+    await expect(list(page)).toContainText("Allowed once");
+    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+  });
+
+  test("asks the push with what a yes does, focuses Deny, and answers that request alone, once", async ({ page }) => {
+    const picture = await openWithConversation(page);
+    const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
+    await runUntilDrawn(page, allow(page));
+    const card = rows(page).filter({ has: allow(page) });
+    await expect(card).toHaveAttribute("data-group", "needsYou");
+    await expect(card).toContainText("Push 2 commits to origin?");
+    await expect(card.getByTestId("running-ask-command")).toHaveText(PUSH_COMMAND);
+    await expect(card.getByTestId("running-ask-consequence")).toContainText("3 uncommitted files");
+    await expect(allow(page)).toHaveText("Allow once");
+    await expect(deny(page)).toHaveText("Deny");
+    await expect(deny(page)).toBeFocused();
+    await expect(card.getByRole("button", { name: /^allow|always/i })).toHaveCount(1);
+    expect((await bridgeCalls(page)).commandLines).toContain(PUSH_COMMAND);
+
+    // Its commits open under it and answer nothing.
+    await card.getByTestId("monitor-see-commits").click();
+    await expect(card.getByTestId("monitor-commits")).toContainText("read config homes per session");
+    await runFor(page, 1_000);
+
+    // Two presses in one moment: the first sends, the second finds the request answered and says so.
+    await allow(page).evaluate((button) => {
+      (button as HTMLElement).click();
+      (button as HTMLElement).click();
+    });
+    await expect(list(page)).toContainText("Already answered in its conversation. Nothing was sent.");
+    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+
+    // The conversation's next request takes the card once the person leaves; denied, it says so.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pointerAway(page);
+    await runFor(page, 1_500);
+    const next = await askCommand(page, "git push origin HEAD", picture.pushFolder);
+    await runUntilDrawn(page, card.getByText("git push origin HEAD"));
+    await runFor(page, 600);
+    await deny(page).click();
+    await expect(list(page)).toContainText("Denied. The agent does not do this.");
+    await expect.poll(() => answersTo(page, next)).toEqual([`reject-once-${next}`]);
+    expect(await answersTo(page, asked), "answers sent for the first request").toEqual([`allow-once-${asked}`]);
+  });
+
+  test("sends nothing after the card answered first, and opens a write in its conversation", async ({ page }) => {
+    const picture = await openWithConversation(page);
+    const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
+    await runUntilDrawn(page, deny(page));
+    await runFor(page, 600);
+
+    // The conversation's own card answers, then Monitor's Deny is pressed before its row can leave.
+    await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("[data-testid=acp-permission-allow]");
+      const here = document.querySelector<HTMLElement>("[data-testid=running-ask-deny]");
+      if (!card || !here) throw new Error(`the card's Allow found: ${String(Boolean(card))}; the row's Deny found: ${String(Boolean(here))}`);
+      card.click();
+      here.click();
+    });
+    await expect(list(page)).toContainText("Already answered in its conversation. Nothing was sent.");
+    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+
+    // A write shows the question and Open there, and no Allow.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pointerAway(page);
+    await runFor(page, 1_500);
+    await page.clock.resume();
+    await askWrite(page, "wiki/architecture.md");
+    const openThere = page.getByTestId("running-ask-open-there");
+    await expect(openThere).toBeVisible();
+    await expect(allow(page)).toHaveCount(0);
+    await openThere.click();
+    await expect(page).toHaveURL(/\/library\//);
+    await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+  });
+});
