@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 67] = [
+pub const PASSES_ON: [&str; 70] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -46,6 +46,9 @@ pub const PASSES_ON: [&str; 67] = [
     "ontology_atlas::confined_files::write_entry_atomically_with_guard",
     "ontology_atlas::directory_handles::create_new_file_at",
     "ontology_atlas::directory_handles::link_at",
+    "ontology_atlas::git::held_text::aside::make_link",
+    "ontology_atlas::git::held_text::aside::move_exclusively",
+    "ontology_atlas::git::held_text::aside::move_where_nothing_stands",
     "ontology_atlas::git::recheck::Vault::keep_undone",
     "ontology_atlas::git::recheck::Vault::write_over",
     "ontology_atlas::harness_improve::runtime::store::write_json",
@@ -75,7 +78,7 @@ pub const PASSES_ON: [&str; 67] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 28] = [
+pub const NO_APP_FILE: [(&str, &str); 34] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -107,6 +110,30 @@ pub const NO_APP_FILE: [(&str, &str); 28] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "ontology_atlas::git::discard::act::last_commit_over_trashed",
+        "the person's file, out of the Trash again when Git could not write the other",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::move_back",
+        "the person's file, back where it stood",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::take",
+        "the person's file, moved aside for the length of one act",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::beside",
+        "the person's own text, on its way back into the file it was taken from",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::place",
+        "that text, into the file",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::mark_folder",
+        "Git's ignore rule for the file aside, removed with the act",
     ),
     (
         "ontology_atlas::git::identity::own_config::LockedConfig::of",
@@ -185,11 +212,16 @@ pub const NO_APP_FILE: [(&str, &str); 28] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
     (
         "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
         ".credentials.json",
         "reads the one in the person's home folder",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::mark_folder",
+        ".gitignore",
+        "writes one for Git into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::git::identity::own_config::LockedConfig::of",
