@@ -200,10 +200,31 @@ fn is_the_apps_container(folder: &Path) -> bool {
         .is_some_and(|container| comparable(&container) == comparable(folder))
 }
 
-/// `project_root` of a vault by the path the page holds, as a call names a folder.
+/// `project_root` of a vault by the path the page holds, spelled as the page would: it and the
+/// agents compare paths as text. The page's own parent folder counts only when it leads to that
+/// project, since a vault reached by a link has another one.
 pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
-    let root = project_root(&vault_root(vault_path).ok()?)?;
-    Some(root.to_string_lossy().into_owned())
+    let project = project_root(&vault_root(vault_path).ok()?)?;
+    let spelled = Path::new(vault_path)
+        .parent()
+        .filter(|parent| is_same_folder(parent, &project))
+        .map_or_else(|| plainly_spelled(project), Path::to_path_buf);
+    Some(spelled.to_string_lossy().into_owned())
+}
+
+/// Whether two paths, however they are spelled, lead to one folder.
+fn is_same_folder(one: &Path, other: &Path) -> bool {
+    let real = |path: &Path| {
+        crate::vault::scope::may_look_at(path)
+            .then(|| confined_files::real_path(path).ok())
+            .flatten()
+    };
+    real(one).is_some_and(|folder| real(other) == Some(folder))
+}
+
+/// A folder as another program and the page take it: without the `\\?\` Windows may put before it.
+fn plainly_spelled(folder: PathBuf) -> PathBuf {
+    confined_files::real_path(&folder).unwrap_or(folder)
 }
 
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
@@ -236,7 +257,10 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     if let Some(root) = project_root(vault)
         .or_else(|| stands_in_refused_repository(vault).then(|| vault.to_path_buf()))
     {
-        kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
+        kept.push((
+            "OATLAS_REPO_ROOT".into(),
+            plainly_spelled(root).into_os_string(),
+        ));
     }
     kept
 }

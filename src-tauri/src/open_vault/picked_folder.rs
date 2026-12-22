@@ -1,5 +1,7 @@
 //! What a folder a person picked is before it is opened, and the folders in it that hold its work.
 
+use std::path::Path;
+
 use confined_files::VaultRoot;
 use folder_answers::listed_folder::FOLDER_UNREADABLE;
 use folder_answers::picked_folder::{self, PickedFolder};
@@ -8,7 +10,7 @@ use serde::Serialize;
 
 use super::pool::{Pool, run_on};
 use crate::vault::scope::{canonical_root, canonical_source_root};
-use crate::vault_agent_tools::project_root;
+use crate::vault_agent_tools::opened_project;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -29,14 +31,15 @@ pub(crate) async fn read_picked_folder(root_path: String) -> Result<OpenedFolder
 }
 
 fn opened_folder(root_path: &str) -> Result<OpenedFolder, String> {
-    let path = canonical_root(root_path)?;
-    let root = VaultRoot::open(&path).map_err(|_| FOLDER_UNREADABLE.to_string())?;
+    let root =
+        VaultRoot::open(&canonical_root(root_path)?).map_err(|_| FOLDER_UNREADABLE.to_string())?;
     let picked = picked_folder::read_picked_folder(&root);
+    let picked_as = Path::new(root_path);
     let opens = match picked.map.as_deref() {
-        Some(map) if !map.is_empty() => path.join(map),
-        _ => path,
+        Some(map) if !map.is_empty() => picked_as.join(map),
+        _ => picked_as.to_path_buf(),
     };
-    let project_root = project_root(&opens).map(|root| root.to_string_lossy().into_owned());
+    let project_root = opened_project(&opens.to_string_lossy());
     Ok(OpenedFolder {
         picked,
         project_root,
@@ -82,6 +85,15 @@ mod tests {
         assert_eq!(project_of(&map), named);
         assert_eq!(project_of(&project), named, "the map inside is what opens");
         drop(whole);
+
+        #[cfg(unix)]
+        {
+            let linked = base.join("linked");
+            std::os::unix::fs::symlink(&project, &linked).unwrap();
+            let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
+            let spelled = Some(linked.to_string_lossy().into_owned());
+            assert_eq!(project_of(&linked), spelled, "as the page spells it");
+        }
 
         let _map_only = EnforcedScope::granting(std::slice::from_ref(&map));
         assert_eq!(project_of(&map), None);

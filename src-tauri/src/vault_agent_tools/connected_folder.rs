@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 
-use super::{opened_project, vault_root};
+use super::{is_same_folder, opened_project, vault_root};
 
 /// The project's own binding; with no binding in the map, the project the person opened, else the
 /// folder the server would infer. `None` when none of these is certain, so the model must name
@@ -18,11 +18,20 @@ pub(crate) fn folder_to_connect(vault_path: &str, project: Option<&str>) -> Opti
         BindingsRead::Missing => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(all) if all.is_empty() => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(_) => match bindings.bound_to(project?.trim()).as_slice() {
-            [only] if Path::new(&only.root_path).is_absolute() => Some(only.root_path.clone()),
+            [only] if Path::new(&only.root_path).is_absolute() => {
+                Some(as_the_page_spells_it(vault_path, &only.root_path))
+            }
             _ => None,
         },
         BindingsRead::UnsafePath | BindingsRead::Malformed | BindingsRead::Newer => None,
     }
+}
+
+/// A binding of the opened project takes the spelling that project is known by.
+fn as_the_page_spells_it(vault_path: &str, bound: &str) -> String {
+    opened_project(vault_path)
+        .filter(|project| is_same_folder(Path::new(bound), Path::new(project)))
+        .unwrap_or_else(|| bound.to_string())
 }
 
 fn unbound_folder(vault_path: &str, vault: &Path) -> Option<String> {

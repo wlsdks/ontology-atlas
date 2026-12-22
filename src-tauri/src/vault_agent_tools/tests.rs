@@ -559,6 +559,42 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
     conversations.close_window(None);
 }
 
+#[cfg(unix)]
+#[test]
+fn the_opened_project_is_spelled_as_the_page_spells_it_and_never_by_text_alone() {
+    let base = temp_dir("spelled-project");
+    let project = base.join("code/shop");
+    std::fs::create_dir_all(project.join("atlas")).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&project));
+    let linked = base.join("linked");
+    std::os::unix::fs::symlink(base.join("code"), &linked).unwrap();
+    let home = base.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::os::unix::fs::symlink(project.join("atlas"), home.join("atlas")).unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    for (label, map, named) in [
+        ("as it is", project.join("atlas"), project.clone()),
+        (
+            "through a link",
+            linked.join("shop/atlas"),
+            linked.join("shop"),
+        ),
+        (
+            "from a link to the map alone",
+            home.join("atlas"),
+            project.clone(),
+        ),
+    ] {
+        assert_eq!(opened_project(&text(&map)), Some(text(&named)), "{label}");
+    }
+    // The page's rules compare text, so a connection of that project names it the same way.
+    bind_projects(&project.join("atlas"), &[&text(&project)]);
+    assert_eq!(
+        folder_to_connect(&text(&linked.join("shop/atlas")), Some("projects/0")),
+        Some(text(&linked.join("shop")))
+    );
+}
+
 /// Names the home folder the test below starts this binary again with, as `fake_program` does.
 const PLANTED_HOME: &str = "ATLAS_PLANTED_HOME";
 
