@@ -825,8 +825,9 @@ jobs:
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
-    # of a 12-minute limit)
-    timeout-minutes: 15
+    # of a 12-minute limit). The 44 runs that passed on 2026-12-21 and 22 took 4 to 14.9 minutes, half
+    # of them under 8.5, and three more ran out of a 15-minute limit.
+    timeout-minutes: 25
     env:
       PLANNED: ${{ needs.plan.outputs.platform }}
     steps:
