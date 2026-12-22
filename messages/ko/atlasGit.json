@@ -289,9 +289,59 @@
     "at": "지금 보이는 건 {time}에 읽은 내용이에요."
   },
   "commit": {
-    "byWith": "{author} · 공동 작성 {names}"
+    "byWith": "{author} · 공동 작성 {names}",
+    "body": "설명 (선택)",
+    "addBody": "설명 추가",
+    "subjectNeeded": "커밋 제목을 적어 주세요",
+    "pickFiles": "커밋할 파일을 골라 주세요",
+    "hooks": "커밋 훅 실행 중 · {time}",
+    "stop": "중지",
+    "stopped": "중지했어요. 커밋하지 않았어요.",
+    "stoppedAfter": "중지했지만 커밋은 이미 됐어요.",
+    "locked": "다른 프로그램이 Git을 쓰고 있어요. 잠시 뒤에 다시 해 보세요.",
+    "changedSince": "커밋하지 않았어요. 화면에 보인 뒤에 바뀐 파일: {name}{more, plural, =0 {} other { 외 #개}}",
+    "waitsStale": "화면에 보인 뒤에 바뀐 파일: {name}{more, plural, =0 {} other { 외 #개}}",
+    "branchMoved": "커밋하지 않았어요. 이 폴더가 {shown}에서 {branch} 브랜치로 전환됐어요. 다시 누르면 {branch} 브랜치에 커밋해요.",
+    "alsoHeld": "그중 {count, number}개는 커밋하는 동안 바뀌거나 더해졌어요: {names}",
+    "seeLines": "바뀐 줄 보기",
+    "done": "파일 {count, number}개를 커밋했어요.",
+    "donePushed": "파일 {count, number}개를 커밋하고 푸시했어요.",
+    "view": "커밋 보기",
+    "pushHeld": "아직 푸시하지 않았어요. 이 파일들을 확인한 다음 푸시를 누르세요.",
+    "stillStaged": "Git이 사용 중이어서 아직 스테이징된 것으로 보일 수 있어요: {names}",
+    "copyUnstage": "스테이징 취소 명령 복사",
+    "running": "커밋하는 중 · {time}",
+    "notAllowed": "커밋하지 않았어요. 여기서 커밋할 수 없는 파일: {name}{more, plural, =0 {} other { 외 #개}}",
+    "changedMeanwhile": "커밋하는 동안 바뀐 파일 {count, number}개",
+    "chosenFiles": "고른 파일 {count, number}개"
   },
   "messageLabel": "커밋 제목",
   "confirmButton": "커밋",
-  "pushOptIn": "커밋하고 푸시"
+  "pushOptIn": "커밋하고 푸시",
+  "identity": {
+    "line": "작성자 {name} · {email}",
+    "change": "바꾸기",
+    "missing": "커밋에 넣을 이름과 이메일을 적어 주세요",
+    "name": "이름",
+    "email": "이메일",
+    "source": "{source}에서 정한 값",
+    "unsigned": "서명 키는 다른 설정에서 온 거예요. 호스트에서 확인되지 않은 커밋으로 보일 수 있어요.",
+    "done": "이 저장소의 이름과 이메일을 설정했어요.",
+    "undo": "설정 취소",
+    "scope": "터미널과 에이전트도 이 저장소에서는 이 이름과 이메일을 써요. 이미 한 커밋은 그대로예요.",
+    "set": "이 저장소에 설정",
+    "settingsElsewhere": "아무것도 쓰지 않았어요. 이 저장소의 설정 파일이 저장소 밖에 있어요: {path}",
+    "settingsVariable": "아무것도 쓰지 않았어요. 환경 변수 {name}의 값이 먼저 쓰여서, 여기서 바꿔도 달라지지 않아요.",
+    "settingsOverruled": "아무것도 쓰지 않았어요. 다른 설정 파일의 값이 먼저 쓰여서, 여기서 바꿔도 달라지지 않아요: {path}",
+    "setTwice": "이 저장소의 설정에 이름이나 이메일이 두 번 적혀 있어요. Git은 마지막 것을 써요."
+  },
+  "detached": {
+    "title": "브랜치가 아닌 커밋을 열어 뒀어요",
+    "body": "커밋하거나 푸시하려면 터미널에서 git switch로 브랜치를 여세요."
+  },
+  "commitRefused": {
+    "title": "커밋하지 못했어요. 변경은 이 폴더에 남아 있어요.",
+    "output": "Git이 보낸 내용"
+  },
+  "pushFailed": "푸시하지 못했어요. 커밋은 이 컴퓨터에 그대로 있어요."
 }

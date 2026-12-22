@@ -289,9 +289,59 @@
     "at": "当前显示的是 {time} 读取的内容。"
   },
   "commit": {
-    "byWith": "{author} · 共同作者：{names}"
+    "byWith": "{author} · 共同作者：{names}",
+    "body": "说明（可选）",
+    "addBody": "添加说明",
+    "subjectNeeded": "请填写提交标题",
+    "pickFiles": "请选择要提交的文件",
+    "hooks": "正在运行提交钩子 · {time}",
+    "stop": "停止",
+    "stopped": "已停止，没有提交任何内容。",
+    "stoppedAfter": "已停止，但提交已经完成。",
+    "locked": "其他程序正在使用 Git。请稍后重试。",
+    "changedSince": "未提交。显示之后又有更改的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
+    "waitsStale": "显示之后又有更改的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
+    "branchMoved": "未提交。此文件夹已从“{shown}”切换到“{branch}”。再按一次会提交到“{branch}”。",
+    "alsoHeld": "其中 {count, number} 个是在提交期间更改或加入的：{names}",
+    "seeLines": "查看更改的行",
+    "done": "已提交 {count, number} 个文件。",
+    "donePushed": "已提交 {count, number} 个文件并推送。",
+    "view": "查看提交",
+    "pushHeld": "尚未推送。请检查这些文件，然后按 Push。",
+    "stillStaged": "Git 当时正忙，这些文件可能仍显示为已暂存：{names}",
+    "copyUnstage": "复制取消暂存的命令",
+    "running": "正在提交 · {time}",
+    "notAllowed": "未提交。无法在此提交的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
+    "changedMeanwhile": "提交期间更改的 {count, number} 个文件",
+    "chosenFiles": "所选的 {count, number} 个文件"
   },
   "messageLabel": "提交标题",
   "confirmButton": "Commit",
-  "pushOptIn": "提交并推送"
+  "pushOptIn": "提交并推送",
+  "identity": {
+    "line": "作者：{name} · {email}",
+    "change": "更改",
+    "missing": "请填写提交使用的姓名和邮箱",
+    "name": "姓名",
+    "email": "邮箱",
+    "source": "设置来源：{source}",
+    "unsigned": "签名密钥来自另一处设置。托管平台可能会将此提交显示为未验证。",
+    "done": "已为此仓库设置姓名和邮箱。",
+    "undo": "撤销设置",
+    "scope": "终端和智能体在此仓库中也会使用它们。之前的提交不变。",
+    "set": "为此仓库设置",
+    "settingsElsewhere": "未写入任何内容。此仓库的设置文件在仓库之外：{path}",
+    "settingsVariable": "未写入任何内容。环境变量 {name} 的值优先，在这里更改不会生效。",
+    "settingsOverruled": "未写入任何内容。另一个设置文件的值优先，在这里更改不会生效：{path}",
+    "setTwice": "此仓库的设置中名称或邮箱写了两次。Git 使用最后一个。"
+  },
+  "detached": {
+    "title": "当前检出的是某个提交，不是分支",
+    "body": "要提交或推送，请在终端用 git switch 切换到分支。"
+  },
+  "commitRefused": {
+    "title": "无法提交。更改仍在此文件夹中。",
+    "output": "Git 的输出"
+  },
+  "pushFailed": "无法推送。提交仍在这台电脑上。"
 }

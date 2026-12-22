@@ -196,7 +196,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           }}
         />
       ) : null}
-      {stage === "ready" && vaultPath ? (
+      {stage === "ready" && vaultPath && status ? (
         <div
           {...(reading ? { id: `git-tabpanel-${tab}`, role: "tabpanel", "aria-labelledby": `git-tab-${tab}` } : {})}
           className="flex min-h-0 flex-1 flex-col"
@@ -211,7 +211,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab vaultPath={vaultPath} />
+            <RepositoryTab vaultPath={vaultPath} status={status} onActed={refreshAll} />
           )}
         </div>
       ) : (

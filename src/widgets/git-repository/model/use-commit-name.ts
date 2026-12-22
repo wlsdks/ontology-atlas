@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+
+import { gitIdentity, gitIdentitySet, gitIdentityUndo, type GitIdentity, type GitSettingsElsewhere } from "@/shared/lib/git/repository/identity";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+
+export interface NameWords {
+  name: string;
+  email: string;
+}
+
+/** What setting a name came to; `set` can be undone. */
+export type NameSaid =
+  | { kind: "set"; undo: number }
+  | ({ kind: "elsewhere" } & GitSettingsElsewhere)
+  | { kind: "failed"; error: unknown };
+
+/** The name the next commit carries: read on arrival, on focus and whenever `HEAD` moves, since a terminal may set it. */
+export function useCommitName(vaultPath: string, head: string | null | undefined) {
+  const [identity, setIdentity] = useArrivalMemory<GitIdentity | null>(`${vaultPath}:git-identity`, null);
+  const standing: NameWords = { name: identity?.name ?? "", email: identity?.email ?? "" };
+  /** `null` while the two fields are closed or untouched. */
+  const [draft, setDraft] = useArrivalMemory<NameWords | null>(
+    `${vaultPath}:git-identity-draft`,
+    null,
+    (words) => words !== null && (words.name !== standing.name || words.email !== standing.email),
+  );
+  const [said, setSaid] = useArrivalMemory<NameSaid | null>(`${vaultPath}:git-identity-said`, null);
+  const [isSetting, setSetting] = useState(false);
+
+  const read = useCallback(
+    () =>
+      gitIdentity(vaultPath).then(
+        (answer) => {
+          if (answer) setIdentity(answer);
+        },
+        (error: unknown) => reportWebviewError("unhandledrejection", error),
+      ),
+    [vaultPath, setIdentity],
+  );
+  const readNow = useEffectEvent(() => void read());
+  useEffect(() => {
+    readNow();
+    const inFront = () => readNow();
+    window.addEventListener("focus", inFront);
+    return () => window.removeEventListener("focus", inFront);
+  }, [vaultPath, head]);
+
+  const act = async (run: () => Promise<NameSaid | null>): Promise<boolean> => {
+    if (isSetting) return false;
+    setSetting(true);
+    const came = await run().catch((error: unknown): NameSaid => ({ kind: "failed", error }));
+    setSaid(came);
+    setSetting(false);
+    return came?.kind === "set";
+  };
+
+  return {
+    identity,
+    isMissing: identity !== null && !(identity.name && identity.email),
+    words: draft ?? standing,
+    isChanging: draft !== null,
+    isSetting,
+    said,
+    read,
+    change: () => {
+      setSaid(null);
+      setDraft(standing);
+    },
+    write: setDraft,
+    /** The next act: what the last one said is over. */
+    forgetSaid: () => setSaid(null),
+    cancel: () => {
+      setSaid(null);
+      setDraft(null);
+    },
+    /** Whether it was written. */
+    set: () =>
+      act(async () => {
+        const answer = await gitIdentitySet(vaultPath, draft ?? standing);
+        if (!answer) return null;
+        if (answer.state === "elsewhere") return { kind: "elsewhere", file: answer.file, why: answer.why };
+        setIdentity(answer.identity);
+        setDraft(null);
+        return { kind: "set", undo: answer.undo };
+      }),
+    undo: (undo: number) =>
+      act(async () => {
+        const answer = await gitIdentityUndo(vaultPath, undo);
+        if (answer) setIdentity(answer);
+        return null;
+      }),
+  };
+}
+
+export type CommitName = ReturnType<typeof useCommitName>;

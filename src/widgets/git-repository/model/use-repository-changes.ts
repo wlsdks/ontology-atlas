@@ -33,7 +33,8 @@ export function useRepositoryChanges(vaultPath: string) {
     [setRead],
   );
 
-  const refresh = useCallback(async (): Promise<void> => {
+  /** `afterAnAct` lands under the pointer too: the person's own press moved these rows. */
+  const refresh = useCallback(async (afterAnAct = false): Promise<void> => {
     asked.current += 1;
     const mine = asked.current;
     cancelNext.current?.();
@@ -44,7 +45,7 @@ export function useRepositoryChanges(vaultPath: string) {
       if (answer) {
         next = landRead(latest.current, answer, Date.now());
         held.current = null;
-        if (isOver.current && next.shown && movesRows(latest.current.shown, next.shown)) {
+        if (isOver.current && !afterAnAct && next.shown && movesRows(latest.current.shown, next.shown)) {
           held.current = next.shown;
           next = { ...latest.current, nextInMs: next.nextInMs };
         }

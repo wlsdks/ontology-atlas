@@ -289,9 +289,59 @@
     "at": "表示しているのは{time}に読み取った内容です。"
   },
   "commit": {
-    "byWith": "{author} · 共同作成者：{names}"
+    "byWith": "{author} · 共同作成者：{names}",
+    "body": "説明（任意）",
+    "addBody": "説明を追加",
+    "subjectNeeded": "コミットの件名を入力してください",
+    "pickFiles": "コミットするファイルを選んでください",
+    "hooks": "コミットフックを実行中 · {time}",
+    "stop": "停止",
+    "stopped": "停止しました。何もコミットしていません。",
+    "stoppedAfter": "停止しましたが、コミットはすでに完了していました。",
+    "locked": "ほかのプログラムがGitを使用中です。しばらくしてからもう一度お試しください。",
+    "changedSince": "コミットしていません。表示した後に変更されたファイル：{name}{more, plural, =0 {} other {ほか#件}}",
+    "waitsStale": "表示した後に変更されたファイル：{name}{more, plural, =0 {} other {ほか#件}}",
+    "branchMoved": "コミットしていません。このフォルダのブランチが「{shown}」から「{branch}」に切り替わりました。もう一度押すと「{branch}」にコミットします。",
+    "alsoHeld": "うち{count, number}件はコミット中に変更または追加されました：{names}",
+    "seeLines": "変更された行を見る",
+    "done": "ファイル{count, number}件をコミットしました。",
+    "donePushed": "ファイル{count, number}件をコミットしてプッシュしました。",
+    "view": "コミットを見る",
+    "pushHeld": "まだプッシュしていません。これらのファイルを確認してから、Pushを押してください。",
+    "stillStaged": "Gitが使用中だったため、まだステージ済みに見えることがあります：{names}",
+    "copyUnstage": "ステージ解除コマンドをコピー",
+    "running": "コミット中 · {time}",
+    "notAllowed": "コミットしていません。ここではコミットできないファイル：{name}{more, plural, =0 {} other {ほか#件}}",
+    "changedMeanwhile": "コミット中に変更されたファイル{count, number}件",
+    "chosenFiles": "選んだファイル{count, number}件"
   },
   "messageLabel": "コミットの件名",
   "confirmButton": "Commit",
-  "pushOptIn": "コミットしてプッシュ"
+  "pushOptIn": "コミットしてプッシュ",
+  "identity": {
+    "line": "作成者：{name} · {email}",
+    "change": "変更",
+    "missing": "コミットに記録する名前とメールアドレスを入力してください",
+    "name": "名前",
+    "email": "メールアドレス",
+    "source": "設定元：{source}",
+    "unsigned": "署名鍵は別の設定のものです。ホストではこのコミットが未検証と表示されることがあります。",
+    "done": "このリポジトリの名前とメールアドレスを設定しました。",
+    "undo": "設定を取り消す",
+    "scope": "このリポジトリではターミナルとエージェントもこれを使います。これまでのコミットは変わりません。",
+    "set": "このリポジトリに設定",
+    "settingsElsewhere": "何も書き込んでいません。このリポジトリの設定ファイルがリポジトリの外にあります：{path}",
+    "settingsVariable": "何も書き込んでいません。環境変数 {name} の値が優先されるため、ここで変えても反映されません。",
+    "settingsOverruled": "何も書き込んでいません。別の設定ファイルの値が優先されるため、ここで変えても反映されません：{path}",
+    "setTwice": "このリポジトリの設定に名前またはメールアドレスが2回書かれています。Gitは最後のものを使います。"
+  },
+  "detached": {
+    "title": "ブランチではなくコミットをチェックアウトしています",
+    "body": "コミットやプッシュをするには、ターミナルのgit switchでブランチに切り替えてください。"
+  },
+  "commitRefused": {
+    "title": "コミットできませんでした。変更はこのフォルダに残っています。",
+    "output": "Gitの出力"
+  },
+  "pushFailed": "プッシュできませんでした。コミットはこのコンピュータに残っています。"
 }

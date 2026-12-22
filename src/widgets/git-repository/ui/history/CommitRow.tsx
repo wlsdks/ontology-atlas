@@ -75,6 +75,7 @@ export const CommitRow = memo(function CommitRow({ commit, index, top, height, w
       top={top}
       height={height}
       data-testid="git-commit-row"
+      data-commit={commit.hash}
       className={cn(
         "-inset-x-3 rounded-chip hover:bg-[color:var(--color-overlay-1)]",
         isOpen && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",

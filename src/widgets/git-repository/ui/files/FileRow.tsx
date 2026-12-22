@@ -27,6 +27,8 @@ export interface FileRowProps {
   stale: boolean;
   /** It stands at the top of the lines beside the list. */
   isInView: boolean;
+  /** It went with the person's act and fades where it stood. */
+  isLeaving?: boolean;
   room: number;
   tabIndex: number;
   onTick: (path: string, on: boolean) => void;
@@ -37,7 +39,7 @@ export interface FileRowProps {
 
 /** One changed file: its tick, name, what happened to it and its lines, 28 high whatever it says. */
 export const FileRow = memo(function FileRow({
-  row, index, count, top, height, folder, isNameUnique, ticked, late, stale, isInView, room, tabIndex, onTick, onOpen, onRead, onFocus,
+  row, index, count, top, height, folder, isNameUnique, ticked, late, stale, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
 }: FileRowProps) {
   const t = useTranslations("atlasGit");
   const words = useRowWords()(row, { ticked, late, stale });
@@ -47,11 +49,15 @@ export const FileRow = memo(function FileRow({
       height={height}
       aria-setsize={count}
       aria-posinset={index + 1}
-      data-testid="git-file-row"
-      data-path={row.path}
+      data-testid={isLeaving ? "git-file-row-leaving" : "git-file-row"}
+      data-path={isLeaving ? undefined : row.path}
+      data-line={isLeaving ? undefined : row.path}
+      inert={isLeaving}
+      aria-hidden={isLeaving || undefined}
       data-ticked={ticked || undefined}
       className={cn(
         "-inset-x-3 items-center rounded-chip hover:bg-[color:var(--color-overlay-1)]",
+        isLeaving && "pointer-events-none motion-safe:animate-[overlayFadeOut_var(--motion-fast)_var(--motion-ease)_both]",
         isInView && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",
       )}
     >

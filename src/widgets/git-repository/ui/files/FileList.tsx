@@ -11,6 +11,7 @@ import { isLate, isTicked, type Ticks } from "../../model/ticks";
 import { ListHeading, ListLine } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { FileRow } from "./FileRow";
+import { useLeavingRows } from "./use-leaving-rows";
 
 const NAME_OF = /[^/]*$/;
 const nameOf = (path: string) => NAME_OF.exec(path)?.[0] ?? path;
@@ -25,12 +26,14 @@ export interface ListHandle {
 }
 
 /** Every changed file under its folder; only those near the screen are drawn. */
-export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, scrollRef, onTick, onOpen, onRead }: {
+export function FileList({ ref, rows, ticks, stalePaths, inView, isActing, room, floor, scrollRef, onTick, onOpen, onRead }: {
   ref?: Ref<ListHandle>;
   rows: readonly GitChangedRow[];
   ticks: Ticks;
   stalePaths: ReadonlySet<string>;
   inView: string | null;
+  /** The person's own act runs: rows that leave now were taken by it. */
+  isActing: boolean;
   room: number;
   /** What covers the column's foot, so a row is never brought behind it. */
   floor: number;
@@ -59,6 +62,13 @@ export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, sc
   /** The row that has the keyboard's focus now, which stays drawn while the list scrolls away from it. */
   const [focused, setFocused] = useState<number | null>(null);
   const { listRef, height, drawn, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), floor);
+  const paths = useMemo(() => rows.map((row) => row.path), [rows]);
+  const lines = drawn.map((line) => {
+    if (line.item.kind !== "row") return { ...line, row: null, folder: "" };
+    const row = rows[line.item.index]!;
+    return { ...line, row, folder: folderBesideName(row.path, headingOfRow[line.item.index] ?? null) };
+  });
+  const leaving = useLeavingRows({ listRef, scrollRef, drawn: lines, keys: paths, isActing });
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
   const movedByKey = useRef(false);
@@ -105,12 +115,11 @@ export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, sc
       className="relative transition-none"
       style={{ height }}
     >
-      {drawn.map(({ item, key, top }) => {
+      {lines.map(({ item, key, top, row, folder }) => {
         if (item.kind === "heading") {
-          return <ListHeading key={key} top={top} height={item.height} text={item.text} className="pl-7 font-mono @max-[1036px]/git:pl-6.5" />;
+          return <ListHeading key={key} data-line={key} top={top} height={item.height} text={item.text} className="pl-7 font-mono @max-[1036px]/git:pl-6.5" />;
         }
-        if (item.kind === "gap") return <ListLine key={key} aria-hidden top={top} height={item.height} />;
-        const row = rows[item.index]!;
+        if (item.kind === "gap" || !row) return <ListLine key={key} aria-hidden top={top} height={item.height} />;
         return (
           <FileRow
             key={key}
@@ -119,7 +128,7 @@ export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, sc
             count={rows.length}
             top={top}
             height={item.height}
-            folder={folderBesideName(row.path, headingOfRow[item.index] ?? null)}
+            folder={folder}
             isNameUnique={timesNamed.get(nameOf(row.path)) === 1}
             ticked={isTicked(ticks, row)}
             late={isLate(ticks, row)}
@@ -134,6 +143,31 @@ export function FileList({ ref, rows, ticks, stalePaths, inView, room, floor, sc
           />
         );
       })}
+      {leaving.map(({ item, key, top, row, folder }) =>
+        row ? (
+          <FileRow
+            key={`leaving ${key}`}
+            isLeaving
+            row={row}
+            index={-1}
+            count={0}
+            top={top}
+            height={item.height}
+            folder={folder}
+            isNameUnique
+            ticked
+            late={false}
+            stale={false}
+            isInView={false}
+            room={room}
+            tabIndex={-1}
+            onTick={onTick}
+            onOpen={open}
+            onRead={read}
+            onFocus={onFocus}
+          />
+        ) : null,
+      )}
     </ul>
   );
 }

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState, type Ref, type RefObject } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
+import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
+import { MOTION } from "@/shared/motion/tokens";
 
 import { commitItems } from "../../lib/list-items";
 import type { PastCommits } from "../../model/use-past-commits";
@@ -13,14 +15,19 @@ import { CommitRow } from "./CommitRow";
 
 /** Fewer commits than this below the last drawn one ask for the next page. */
 const ROWS_AHEAD = 40;
+const LET_GO: KeyframeAnimationOptions = { duration: MOTION.settle.duration * 1_000, easing: `cubic-bezier(${MOTION.settle.ease.join(", ")})` };
 
 /** The commits that are read, a heading for each day; a search's answer says the date on each row. */
-export function CommitList({ ref, past, ownName, opened, room, scrollRef, onOpen, onNearEnd, onEscape }: {
+export function CommitList({ ref, past, ownName, opened, made, room, scrollRef, onMadeShown, onOpen, onNearEnd, onEscape }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   past: PastCommits;
   /** The name this repository commits with: on two hundred rows it says nothing. */
   ownName: string | null;
   opened: string | null;
+  /** The commit just made here, whose row stands out for a moment. */
+  made: string | null;
+  /** Its row was drawn: it stands out once. */
+  onMadeShown: () => void;
   room: number;
   scrollRef: RefObject<HTMLElement | null>;
   onOpen: (hash: string) => void;
@@ -70,6 +77,14 @@ export function CommitList({ ref, past, ownName, opened, room, scrollRef, onOpen
       intent.focus(() => listRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`), { preventScroll: true });
     },
   }), [commits, showRow, listRef, intent]);
+
+  const isReduced = usePrefersReducedMotion();
+  useLayoutEffect(() => {
+    const row = made === null ? null : listRef.current?.querySelector<HTMLElement>(`[data-commit="${made}"]`);
+    if (!row) return;
+    if (!isReduced) row.animate?.([{ backgroundColor: "var(--color-elevated)" }, {}], LET_GO);
+    onMadeShown();
+  }, [made, commits, listRef, isReduced, onMadeShown]);
 
   const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= commits.length - ROWS_AHEAD;

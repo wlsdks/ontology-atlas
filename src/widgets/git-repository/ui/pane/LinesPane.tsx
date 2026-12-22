@@ -33,13 +33,15 @@ export interface PaneHandle {
 }
 
 /** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
-export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, wordsOf, onInView, onEditor, onEscape }: {
+export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, tickOf, wordsOf, onInView, onEditor, onEscape }: {
   ref?: Ref<PaneHandle>;
   label: string;
   files: readonly PaneFile[];
   lines: FileLines;
   /** What stands over the first file: the commit these files belong to. */
   top?: ReactNode;
+  /** A heading over the files from this one on. */
+  titleOver?: (path: string) => string | null;
   /** The file at the pane's top when it is first drawn. */
   startAt: string | null;
   tickOf: (file: PaneFile) => { ticked: boolean; onTick: (path: string, on: boolean) => void } | null;
@@ -179,6 +181,9 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
               // Until its lines land a file keeps the room it was given, so those below it stay put.
               style={{ top: item.start - above, paddingBottom: showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
             >
+              {titleOver?.(file.path) ? (
+                <h2 className="px-6 pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+              ) : null}
               <FileHeading file={file} words={wordsOf(file)} tick={tick} onRenew={stale ? lines.renew : null} />
               <FileBody
                 file={file}

@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
+import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
+import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
+
+import { commit, pushCommitted, type PushWay } from "./commit-press";
+import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
+import { isTicked, NO_TICKS, setTick } from "./ticks";
+
+const git = vi.hoisted(() => ({
+  commit: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
+  push: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock("@/shared/lib/git/repository/commit", () => ({ gitCommitChosen: git.commit, gitCommitStop: vi.fn() }));
+vi.mock("@/shared/lib/git/tauri-git", () => ({ gitPushOnly: git.push }));
+
+const REPO = "/repo";
+const way: PushWay = { branch: "main", upstream: "origin/main", isFirst: false };
+const made = (more: Partial<Extract<GitCommitAnswer, { state: "committed" }>> = {}): GitCommitAnswer => ({
+  state: "committed", hash: "abc", files: 1, alsoHeld: [], stopped: false, stillStaged: [], ...more,
+});
+const row = (path: string, startsTicked = true) => ({ path, startsTicked, leftOut: null, noTick: null });
+const rows = [row("a.ts"), row("b.ts"), row("c.ts")];
+
+const press = (pushesToo = false) =>
+  commit(REPO, { subject: "Say what changed", description: null, files: [{ path: "a.ts", oldPath: null, stamp: "1" }], listed: rows, runsHooks: true, pushesToo, way });
+/** What the screen does once the files are read again. */
+const read = () => changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  changeNextCommit(REPO, { title: "Say what changed", description: "Why", ticks: setTick(NO_TICKS, rows, "b.ts", false) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+  clearArrivalMemory();
+});
+
+it("keeps message and ticks through every answer that made no commit", async () => {
+  const before = nextCommitOf(REPO);
+  const refusals: GitCommitAnswer[] = [
+    { state: "refused", by: "hook", output: ["no"], stillStaged: [] },
+    { state: "stopped", stillStaged: [] },
+    { state: "changed", paths: ["a.ts"] },
+    { state: "branchMoved" },
+    { state: "locked", file: ".git/index.lock", stillStaged: [] },
+    { state: "noIdentity" },
+  ];
+  for (const answer of refusals) {
+    git.commit.mockResolvedValueOnce(answer);
+    await press();
+    read();
+    const { title, description, ticks, run, said } = nextCommitOf(REPO);
+    expect({ title, description, ticks, run }).toEqual({ title: before.title, description: before.description, ticks: before.ticks, run: null });
+    expect(said).toMatchObject({ kind: "answered", answer });
+  }
+  git.commit.mockRejectedValueOnce("git-timeout");
+  await press();
+  read();
+  expect(nextCommitOf(REPO)).toMatchObject({ title: before.title, said: { kind: "failed", error: "git-timeout" } });
+  expect(holdsKeptWords()).toBe(true);
+});
+
+it("keeps each folder's words apart, and says they are typed until they are gone", () => {
+  expect(nextCommitOf("/other").title).toBe("");
+  changeNextCommit("/other", { title: "Another folder's" });
+  expect(nextCommitOf(REPO).title).toBe("Say what changed");
+  changeNextCommit(REPO, { title: " ", description: "" });
+  expect(holdsKeptWords()).toBe(true);
+  changeNextCommit("/other", { title: "" });
+  expect(holdsKeptWords()).toBe(false);
+});
+
+it("uses the words up with a commit, and leaves out by hand what was left out", async () => {
+  git.commit.mockResolvedValueOnce(made());
+  await press();
+  // Still what was typed: the files on the screen are the old ones until they are read again.
+  expect(nextCommitOf(REPO).title).toBe("Say what changed");
+  read();
+  const { title, description, ticks } = nextCommitOf(REPO);
+  expect({ title, description }).toEqual({ title: "", description: null });
+  expect(holdsKeptWords()).toBe(false);
+  expect(rows.map((each) => isTicked(ticks, each))).toEqual([true, false, true]);
+  expect(isTicked(ticks, row("d.ts"))).toBe(true);
+});
+
+it("takes the words of a commit that was made but could not be compared", async () => {
+  git.commit.mockRejectedValueOnce("commit-made-not-compared: HEAD");
+  await press();
+  read();
+  expect(nextCommitOf(REPO)).toMatchObject({ title: "", said: { kind: "failed" } });
+});
+
+it("pushes only a commit that holds what was shown and was not stopped", async () => {
+  for (const answer of [made({ alsoHeld: [{ path: "a.ts", oldPath: null }] }), made({ stopped: true })]) {
+    git.commit.mockResolvedValueOnce(answer);
+    await press(true);
+    read();
+    expect(nextCommitOf(REPO).said).toMatchObject({ push: { state: "held" } });
+  }
+  expect(git.push).not.toHaveBeenCalled();
+
+  git.push.mockResolvedValue({ pushed: true, upstreamSet: true, message: null, guidance: null });
+  await pushCommitted(REPO, way);
+  read();
+  expect(git.push).toHaveBeenCalledExactlyOnceWith(REPO, "main", "abc", "origin/main", false);
+  expect(nextCommitOf(REPO).said).toMatchObject({ answer: { state: "committed" }, push: { state: "done" } });
+
+  git.commit.mockResolvedValueOnce(made());
+  await press(true);
+  expect(git.push).toHaveBeenCalledTimes(2);
+});
+
+it("keeps what was typed since when only the push runs", async () => {
+  git.commit.mockResolvedValueOnce(made({ stopped: true }));
+  await press(true);
+  read();
+  changeNextCommit(REPO, { title: "The next one" });
+  git.push.mockRejectedValueOnce("push-state-changed");
+  await pushCommitted(REPO, way);
+  read();
+  expect(nextCommitOf(REPO)).toMatchObject({ title: "The next one", said: { push: { state: "failed", why: "push-state-changed" } } });
+});
+
+it("runs one press at a time, and says so only once it takes a while", async () => {
+  let answer: (value: unknown) => void = () => {};
+  git.commit.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const running = press();
+  await press();
+  expect(git.commit).toHaveBeenCalledTimes(1);
+  expect(nextCommitOf(REPO).run?.isShown).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(nextCommitOf(REPO).run?.isShown).toBe(true);
+  answer(made());
+  await vi.advanceTimersByTimeAsync(399);
+  expect(nextCommitOf(REPO).run?.outcome).toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  await running;
+  expect(nextCommitOf(REPO).run?.outcome).not.toBeNull();
+});
+
+it("drops a plain result at the next edit, and keeps one the person still has to act on", () => {
+  const said = (answer: GitCommitAnswer, state: "unasked" | "held" = "unasked"): CommitSaid => ({ kind: "answered", answer, branch: "main", push: { state } });
+  expect(saidAfterAnEdit(said(made()))).toBeNull();
+  expect(saidAfterAnEdit(said({ state: "changed", paths: ["a.ts"] }))).toBeNull();
+  for (const kept of [said(made(), "held"), said(made({ alsoHeld: [{ path: "a.ts", oldPath: null }] })), said(made({ stillStaged: ["a.ts"] })), said({ state: "stopped", stillStaged: [] })]) {
+    expect(saidAfterAnEdit(kept)).toBe(kept);
+  }
+});

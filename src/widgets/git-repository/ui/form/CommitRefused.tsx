@@ -1,0 +1,48 @@
+import { useTranslations } from "use-intl";
+
+import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
+import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
+import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
+
+import { firstAndMore } from "../../lib/file-names";
+import type { CommitSaid } from "../../model/next-commit";
+import { FormSentence } from "./FormSentence";
+import { GitsWords } from "./GitsWords";
+
+/** Whether the press made no commit and has something to say here; an empty subject and a missing name say it in their own fields. */
+export function isRefusal(said: CommitSaid): boolean {
+  if (said.kind === "failed") return true;
+  return !["committed", "noSubject", "noIdentity", "operation"].includes(said.answer.state);
+}
+
+/** Why the press made no commit. */
+export function CommitRefused({ said, branch }: { said: CommitSaid; branch: string | null }) {
+  const t = useTranslations("atlasGit");
+  const lookup = useFailureLookup();
+  if (said.kind === "failed") return <FormSentence ink="warning">{gitErrorMessage(said.error, lookup)}</FormSentence>;
+  const answer: GitCommitAnswer = said.answer;
+  switch (answer.state) {
+    case "refused":
+      return (
+        <div className="pt-1">
+          <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)]">{t("commitRefused.title")}</p>
+          <GitsWords lines={answer.output} />
+        </div>
+      );
+    case "changed":
+      return <FormSentence ink="warning" title={answer.paths.join("\n")}>{t("commit.changedSince", firstAndMore(answer.paths))}</FormSentence>;
+    case "notAllowed": {
+      const paths = answer.files.map((file) => file.path);
+      return <FormSentence ink="warning" title={paths.join("\n")}>{t("commit.notAllowed", firstAndMore(paths))}</FormSentence>;
+    }
+    case "branchMoved":
+      // On no branch, that stands instead.
+      return branch === null ? null : <FormSentence ink="warning">{t("commit.branchMoved", { shown: said.branch ?? "", branch })}</FormSentence>;
+    case "locked":
+      return <FormSentence ink="warning">{t("commit.locked")}</FormSentence>;
+    case "stopped":
+      return <FormSentence>{t("commit.stopped")}</FormSentence>;
+    default:
+      return null;
+  }
+}

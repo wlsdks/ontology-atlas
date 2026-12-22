@@ -289,9 +289,59 @@
     "at": "What you see was read at {time}."
   },
   "commit": {
-    "byWith": "{author} · co-authored by {names}"
+    "byWith": "{author} · co-authored by {names}",
+    "body": "Description (optional)",
+    "addBody": "Add description",
+    "subjectNeeded": "Enter a commit subject",
+    "pickFiles": "Choose files to commit",
+    "hooks": "Running commit hooks · {time}",
+    "stop": "Stop",
+    "stopped": "Stopped. Nothing was committed.",
+    "stoppedAfter": "Stopped, but the commit was already made.",
+    "locked": "Another program is using Git here. Try again in a moment.",
+    "changedSince": "Not committed. Changed after it was shown: {name}{more, plural, =0 {} other { and # more}}",
+    "waitsStale": "Changed after it was shown: {name}{more, plural, =0 {} other { and # more}}",
+    "branchMoved": "Not committed. This folder switched from {shown} to {branch}. Press again to commit to {branch}.",
+    "alsoHeld": "{count, plural, one {# of them was} other {# of them were}} changed or added while committing: {names}",
+    "seeLines": "See the lines",
+    "done": "Committed {count, plural, one {# file} other {# files}}.",
+    "donePushed": "Committed {count, plural, one {# file} other {# files}} and pushed.",
+    "view": "View commit",
+    "pushHeld": "Not pushed yet. Check these files, then press Push.",
+    "stillStaged": "Git was busy, so these may still look staged: {names}",
+    "copyUnstage": "Copy the unstage command",
+    "running": "Committing · {time}",
+    "notAllowed": "Not committed. Git cannot commit these from here: {name}{more, plural, =0 {} other { and # more}}",
+    "changedMeanwhile": "{count, plural, one {# file} other {# files}} changed while committing",
+    "chosenFiles": "{count, plural, one {# file} other {# files}} you chose"
   },
   "messageLabel": "Commit subject",
   "confirmButton": "Commit",
-  "pushOptIn": "Commit and push"
+  "pushOptIn": "Commit and push",
+  "identity": {
+    "line": "As {name} · {email}",
+    "change": "Change",
+    "missing": "Enter the name and email for your commits",
+    "name": "Name",
+    "email": "Email",
+    "source": "Set by {source}",
+    "unsigned": "The signing key comes from another setting. The host may show this commit as unverified.",
+    "done": "Set the name and email for this repository.",
+    "undo": "Undo",
+    "scope": "Terminals and agents use them here too. Earlier commits stay as they are.",
+    "set": "Set for this repository",
+    "settingsElsewhere": "Nothing was written. This repository's settings file is outside it: {path}",
+    "settingsVariable": "Nothing was written. The environment variable {name} sets this and would still win.",
+    "settingsOverruled": "Nothing was written. Another settings file sets this and would still win: {path}",
+    "setTwice": "This repository's settings hold a name or email twice. Git uses the last one."
+  },
+  "detached": {
+    "title": "A commit is checked out, not a branch",
+    "body": "To commit or push, open a branch in a terminal with git switch."
+  },
+  "commitRefused": {
+    "title": "Could not commit. Your changes are still in this folder.",
+    "output": "Git's output"
+  },
+  "pushFailed": "Could not push. Your commit is still on this computer."
 }
