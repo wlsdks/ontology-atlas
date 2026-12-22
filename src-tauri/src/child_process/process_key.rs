@@ -106,9 +106,20 @@ impl From<rustix::io::Errno> for ActError {
 
 impl StartTime {
     /// When the process with this number now started. Only for observing, such as a lock's
-    /// holder: an act takes a [`ProcessKey`], which is read only from a child at its spawn.
+    /// holder: an act takes a [`ProcessKey`], which is read from a child at its spawn or, in the
+    /// dev server's stop alone, built from the start its offer was made with.
     pub(crate) fn of(pid: u32) -> Result<Self, KeyError> {
         kernel::start_of(pid)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) const fn of_record(record: &libc::proc_bsdinfo) -> Self {
+        Self(record.pbi_start_tvsec * kernel::MICROS_PER_SEC + record.pbi_start_tvusec)
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn fixture(raw: u64) -> Self {
+        Self(raw)
     }
 }
 
@@ -122,6 +133,14 @@ impl ProcessKey {
             pid,
             started: kernel::start_of(pid)?,
         })
+    }
+
+    /// The key of the dev server a stop was offered for, from the pid and start read when the
+    /// offer was made. Only `work_status::process_signal` builds one, after a fresh listing showed
+    /// the same process.
+    #[cfg(target_os = "macos")]
+    pub(crate) const fn of_offered(pid: u32, started: StartTime) -> Self {
+        Self { pid, started }
     }
 
     pub(crate) const fn pid(self) -> u32 {
@@ -182,7 +201,7 @@ impl ProcessKey {
 mod kernel {
     use super::{ActError, KeyError, ProcessKey, Signal, StartTime, signal};
 
-    const MICROS_PER_SEC: u64 = 1_000_000;
+    pub(super) const MICROS_PER_SEC: u64 = 1_000_000;
 
     pub(super) fn start_of(pid: u32) -> Result<StartTime, KeyError> {
         let raw = libc::pid_t::try_from(pid)
@@ -190,9 +209,7 @@ mod kernel {
             .filter(|raw| *raw > 0)
             .ok_or(KeyError::Gone)?;
         if let Some(info) = crate::system_calls::macos::processes::bsd_info_including_exited(raw) {
-            return Ok(StartTime(
-                info.pbi_start_tvsec * MICROS_PER_SEC + info.pbi_start_tvusec,
-            ));
+            return Ok(StartTime::of_record(&info));
         }
         match signal::probe_process(pid) {
             Ok(()) => Err(KeyError::Unreadable),

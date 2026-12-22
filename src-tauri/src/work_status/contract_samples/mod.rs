@@ -364,7 +364,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 port: 5432,
                 holder: PortHolder::Outside,
                 tool: ToolGroup::Other,
-                name: Some("Sample Database".into()),
+                name: Some(text("Sample Database")),
                 memory_bytes: None,
                 stop: None,
             },
@@ -372,7 +372,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
         outside_programs: Some(OutsidePrograms {
             programs: vec![
                 OutsideProgram {
-                    name: "Sample Browser".into(),
+                    name: text("Sample Browser"),
                     sum: ProgramSum {
                         count: 9,
                         cpu_cores: Some(0.75),
@@ -380,7 +380,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                     },
                 },
                 OutsideProgram {
-                    name: "Sample Database".into(),
+                    name: text("Sample Database"),
                     sum: ProgramSum {
                         count: 1,
                         cpu_cores: None,
