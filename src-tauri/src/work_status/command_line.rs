@@ -1003,7 +1003,7 @@ fn kind_of(values: &[String]) -> Option<StepKind> {
             _ => None,
         },
         "pnpm" | "npm" | "yarn" | "bun" => {
-            let valued = [
+            let with_a_value = [
                 "--filter",
                 "-F",
                 "-C",
@@ -1013,7 +1013,7 @@ fn kind_of(values: &[String]) -> Option<StepKind> {
                 "--workspace",
                 "--cwd",
             ];
-            let Some((at, sub)) = subcommand(args, &valued) else {
+            let Some((at, sub)) = subcommand(args, &with_a_value) else {
                 return (program == "yarn").then_some(StepKind::Install);
             };
             match sub {

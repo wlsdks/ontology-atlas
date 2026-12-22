@@ -46,7 +46,7 @@ impl Folder {
             .modified()
             .unwrap();
         let since = modified.duration_since(std::time::UNIX_EPOCH).unwrap();
-        (since.as_millis() as u64) as f64
+        answer_format::number::nearest(u64::try_from(since.as_millis()).unwrap())
     }
 }
 

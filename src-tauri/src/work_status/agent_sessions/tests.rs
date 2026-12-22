@@ -579,19 +579,19 @@ mod with_posix_paths {
     #[test]
     fn a_bare_repository_brings_in_its_worktrees_and_not_the_folder_it_lies_in() {
         let base = crate::test_folder::TestFolder::canonical("bare-worktrees");
-        let bare = base.join("project.git");
+        let repository = base.join("project.git");
         let worktree = base.join("project-a");
-        let record = bare.join("worktrees/project-a");
+        let record = repository.join("worktrees/project-a");
         for folder in [
-            &bare.join("objects"),
-            &bare.join("refs"),
+            &repository.join("objects"),
+            &repository.join("refs"),
             &record,
             &worktree,
         ] {
             std::fs::create_dir_all(folder).expect("folder");
         }
         let write = |path: PathBuf, text: String| std::fs::write(path, text).expect("file");
-        write(bare.join("HEAD"), "ref: refs/heads/main\n".into());
+        write(repository.join("HEAD"), "ref: refs/heads/main\n".into());
         write(record.join("commondir"), "../..\n".into());
         write(
             record.join("gitdir"),
@@ -817,7 +817,7 @@ mod the_call {
     fn assert_ended(pid: libc::pid_t) {
         let hang = Instant::now() + Duration::from_secs(10);
         // Signal 0 sends nothing; it only asks whether the pid names a process.
-        while crate::child_process::signal::process_is_signallable(pid as u32) {
+        while crate::child_process::signal::process_is_signallable(pid.cast_unsigned()) {
             assert!(Instant::now() < hang, "process {pid} is still running");
             std::thread::sleep(Duration::from_millis(20));
         }

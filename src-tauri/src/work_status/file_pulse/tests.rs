@@ -150,7 +150,7 @@ fn five_hundred_tracked_writes_in_one_step_read_ninety_nine_with_one_git_call_in
         if index % 100 == 99 {
             judge(
                 &mut pulse,
-                start + Duration::from_secs(index as u64 / 100 * 2),
+                start + Duration::from_secs(index.unsigned_abs() / 100 * 2),
                 &[],
                 &mut calls,
             );
