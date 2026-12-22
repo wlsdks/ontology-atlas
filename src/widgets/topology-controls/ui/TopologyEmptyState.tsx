@@ -1,6 +1,6 @@
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
-import { FolderOpen, MessageSquare, Network, Plus } from 'lucide-react';
+import { FolderOpen, MessageSquare, Plus } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { controlClass } from '@/shared/ui';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
@@ -8,7 +8,6 @@ import { MapStartStage } from './MapStartStage';
 
 export function TopologyEmptyState({
   conceptCount,
-  reason,
   canCreateNode = false,
   onCreateNode,
   agentBuilding = false,
@@ -16,7 +15,6 @@ export function TopologyEmptyState({
   documentCount = 0,
 }: {
   conceptCount: number;
-  reason?: 'no-projects' | 'no-relations';
   /** An agent turn is drawing this folder's first map, so it is not empty for long. */
   agentBuilding?: boolean;
   canCreateNode?: boolean;
@@ -31,20 +29,10 @@ export function TopologyEmptyState({
   documentCount?: number;
 }) {
   const t = useTranslations('topology.empty');
-  /* The graph's node count; named for what it is so the copy does not leak the `project` kind. */
-  const isNoProjects = reason ? reason === 'no-projects' : conceptCount === 0;
-  // A turn that writes into a map with no relations yet (filling in the rest of the code) is building
-  // it too; the card says so instead of inviting the person to add a concept by hand meanwhile.
-  const building = agentBuilding;
-  const notes = isNoProjects && !building && documentCount > 0;
-  const title = notes ? t('titleDocuments', { count: documentCount }) : building
-    ? isNoProjects ? t('titleAgentBuilding') : t('titleAgentFilling')
-    : isNoProjects ? t('titleNoProjects') : t('titleNoDeps');
-  const body = notes ? t('bodyDocuments') : building ? t('bodyAgentBuilding') : isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps');
-  const buildDoor = isNoProjects && canCreateNode ? onBuildFromCode ?? null : null;
-  const kicker = isNoProjects
-    ? t('kicker', { count: conceptCount })
-    : t('kickerNoDeps', { count: conceptCount });
+  const notes = !agentBuilding && documentCount > 0;
+  const title = notes ? t('titleDocuments', { count: documentCount }) : agentBuilding ? t('titleAgentBuilding') : t('titleNoProjects');
+  const body = notes ? t('bodyDocuments') : agentBuilding ? t('bodyAgentBuilding') : t('bodyNoProjectsPicker');
+  const buildDoor = canCreateNode ? onBuildFromCode ?? null : null;
 
   /*
    * The actions are one vertical set of equal width (`design.md` dimension regularity); hierarchy
@@ -82,7 +70,7 @@ export function TopologyEmptyState({
       >
         {/* Prose is left-aligned; a centred paragraph leaves both edges ragged. */}
         <p className="font-mono text-caption tracking-[var(--tracking-caps-14)] uppercase text-[color:var(--color-text-quaternary)]">
-          {kicker}
+          {t('kicker', { count: conceptCount })}
         </p>
         <h2 className="mt-2 text-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
           {title}
@@ -90,13 +78,7 @@ export function TopologyEmptyState({
         <p className="mt-2 text-body leading-body text-[color:var(--color-text-tertiary)]">
           {body}
         </p>
-        {/* Only when concepts exist and nobody is writing them; otherwise it points at nothing to do. */}
-        {isNoProjects || building ? null : (
-          <p className="mt-2 text-label leading-prose text-[color:var(--color-text-quaternary)]">
-            {t('crossViewHint')}
-          </p>
-        )}
-        {building ? (
+        {agentBuilding ? (
           <div className="mt-4 border-t border-[color:var(--color-divider)] pt-4">
             <WorkProgress phase="running" done={0} total={null} label={title} />
           </div>
@@ -126,16 +108,6 @@ export function TopologyEmptyState({
                 {t('ctaCreateNode')}
               </button>
             ) : null}
-            {/*
-             * Only when concepts exist: `/ontology/` redirects back here, so with none it is a round
-             * trip.
-             */}
-            {isNoProjects ? null : (
-              <Link to="/$locale/ontology/" className={SECONDARY}>
-                <Network size={ICON_SIZE.md} aria-hidden="true" />
-                {t('ctaTree')}
-              </Link>
-            )}
             {notes ? null : documentsLink}
           </div>
         )}
