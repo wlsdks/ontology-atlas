@@ -27,7 +27,9 @@ come from [the first spec](../specs/2026-11-21-work-status-destination.md) and
 
 Work status reads the code folder connected to the open folder's project, the one
 the map, Harness and Review read (`useBoundCodeFolder`); with none connected it
-reads the repository the open folder lives in. **Choose another folder** in the
+reads the repository the open folder lives in. When the connected folder is not
+on the disk any more, that repository is offered instead of read
+([the rule](map/node-datasheet.md)). **Choose another folder** in the
 header grants a read of another repository for this launch and records nothing.
 Nothing in the repository is written. With no code folder connected and no
 repository around the open folder, and when the recorded one is not granted, the

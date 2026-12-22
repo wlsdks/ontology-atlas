@@ -109,10 +109,11 @@ export function WorkStatusPage() {
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const [readAttempt, setReadAttempt] = useState(0);
-  // A folder picked here, then the project's connected code folder, then the open folder's own repository.
+  // A folder picked here, then the project's connected code folder, then the open folder's own
+  // repository; that one is offered, never read, in place of a connected folder that is gone.
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
-  const root = native && settled ? chosen ?? bound.root ?? vaultRoot : null;
+  const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
@@ -250,7 +251,7 @@ export function WorkStatusPage() {
   const choose = () => void chooseRepository();
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
@@ -265,7 +266,7 @@ export function WorkStatusPage() {
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {
-    return stagePage(<WorkshopPreviewStage onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={() => setReadAttempt(attempt => attempt + 1)} />);
   }
   if (status === 'not-repository') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
