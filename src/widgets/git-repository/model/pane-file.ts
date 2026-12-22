@@ -1,5 +1,6 @@
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitCommitPath } from "@/shared/lib/git/repository/history";
+import type { GitConflict } from "@/shared/lib/git/repository/merge";
 
 /** One file of the pane: an uncommitted one, with its row, or one a commit changed. */
 export interface PaneFile {
@@ -16,6 +17,8 @@ export interface PaneFile {
   hasLines: boolean;
   isSecret: boolean;
   row: GitChangedRow | null;
+  /** Its two sides stand in place of its changed lines. */
+  conflict?: GitConflict;
   /** The list no longer has it: what became of it stands in its place. */
   isGone?: boolean;
 }
@@ -23,6 +26,13 @@ export interface PaneFile {
 export function goneFile(path: string): PaneFile {
   return { path, oldPath: null, change: "modified", stamp: null, added: null, removed: null, folded: false, hasLines: false, isSecret: false, row: null, isGone: true };
 }
+
+export function fileOfConflict(conflict: GitConflict): PaneFile {
+  return { path: conflict.path, oldPath: null, change: "conflict", stamp: conflict.stamp, added: null, removed: null, folded: false, hasLines: false, isSecret: false, row: null, conflict };
+}
+
+/** A file that cannot be chosen now is read as one of a commit is: with its lines, without a tick or a press. */
+export const readOnly = (file: PaneFile): PaneFile => ({ ...file, row: null });
 
 /** The changed lines of a commit's file that start folded, as Rust folds an uncommitted one. */
 const FOLDS_OVER = 1_000;

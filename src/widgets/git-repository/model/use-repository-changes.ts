@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 
-import { gitRepositoryChanges, type GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import { gitStopped } from "@/shared/lib/git/repository/merge";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { pollAgain } from "@/shared/lib/scheduling/delays";
 
-import { landFailure, landRead, movesRows, NOTHING_READ, type ChangesRead } from "./read-changes";
+import { landFailure, landRead, movesRows, NOTHING_READ, type ChangesRead, type RepositoryRead } from "./read-changes";
 import { refreshChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
 const isInFront = () => document.visibilityState === "visible" && document.hasFocus();
@@ -22,7 +23,7 @@ export function useRepositoryChanges(vaultPath: string) {
   /** Reads overlap and Git answers in any order: only the newest may land. */
   const asked = useRef(0);
   const isOver = useRef(false);
-  const held = useRef<GitRepositoryChanges | null>(null);
+  const held = useRef<RepositoryRead | null>(null);
   const cancelNext = useRef<(() => void) | null>(null);
 
   const land = useCallback(
@@ -40,7 +41,9 @@ export function useRepositoryChanges(vaultPath: string) {
     cancelNext.current?.();
     let next = latest.current;
     try {
-      const answer = await gitRepositoryChanges(vaultPath);
+      const files = await gitRepositoryChanges(vaultPath);
+      // Read with the files every time, so nothing here remembers a merge as ready.
+      const answer = files && { ...files, stopped: files.operation === null ? null : await gitStopped(vaultPath) };
       if (mine !== asked.current) return;
       if (answer) {
         next = landRead(latest.current, answer, Date.now());

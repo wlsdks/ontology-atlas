@@ -1,5 +1,5 @@
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
-import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
+import type { GitFinishAnswer } from "@/shared/lib/git/repository/merge";
 
 import { folderMemory } from "./folder-memory";
 import { afterCommit, NO_TICKS, type Ticks } from "./ticks";
@@ -12,14 +12,14 @@ export type PushStanding =
 
 /** What the last press came to, shown until the next act. */
 export type CommitSaid =
-  | { kind: "answered"; answer: GitCommitAnswer; branch: string | null; push: PushStanding }
+  | { kind: "answered"; answer: GitFinishAnswer; branch: string | null; push: PushStanding }
   | { kind: "failed"; error: unknown };
 
 /** A commit or its push under way. It ends in Rust whatever screen the person is on by then. */
 export interface CommitRun {
   step: "commit" | "push";
-  /** It sends a commit made before, so what was prepared since stands. */
-  pushesOnly: boolean;
+  /** Only a commit uses up what was prepared: a merge has Git's own words, a push sends a commit made before. */
+  of: "commit" | "merge" | "push";
   runsHooks: boolean;
   /** The files listed at the press: one that appears later was never left out. */
   listed: Parameters<typeof afterCommit>[1];
@@ -42,9 +42,11 @@ export interface NextCommit {
   pushesToo: boolean;
   run: CommitRun | null;
   said: CommitSaid | null;
+  /** Why *Finish merge* made no commit. It stands with that press and never with the form's. */
+  notFinished: CommitSaid | null;
 }
 
-const NOTHING_PREPARED: NextCommit = { ticks: NO_TICKS, title: "", description: null, pushesToo: false, run: null, said: null };
+const NOTHING_PREPARED: NextCommit = { ticks: NO_TICKS, title: "", description: null, pushesToo: false, run: null, said: null, notFinished: null };
 
 export const { of: nextCommitOf, change: changeNextCommit, use: useNextCommit } = folderMemory(
   "git-next-commit",
@@ -65,8 +67,9 @@ function wasMade(said: CommitSaid): boolean {
 export function landRun(next: NextCommit): NextCommit {
   const { run } = next;
   if (!run?.outcome) return next;
+  if (run.of === "merge" && !wasMade(run.outcome)) return { ...next, run: null, notFinished: run.outcome };
   const landed: NextCommit = { ...next, run: null, said: run.outcome };
-  return !run.pushesOnly && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(next.ticks, run.listed) } : landed;
+  return run.of === "commit" && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(next.ticks, run.listed) } : landed;
 }
 
 /** The push of this commit was refused because the remote holds commits this computer does not. */

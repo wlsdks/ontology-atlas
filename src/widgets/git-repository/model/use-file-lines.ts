@@ -84,7 +84,8 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
     setOpened(kept);
   }, []);
 
-  return { state, askNear: setNear, open, renew, markSeen, keepListed };
+  const askNear = useCallback((files: readonly PaneFile[]) => setNear(files), []);
+  return { state, askNear, open, renew, markSeen, keepListed };
 }
 
 export type FileLines = ReturnType<typeof useFileLines>;

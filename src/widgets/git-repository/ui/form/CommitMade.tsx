@@ -9,7 +9,8 @@ import { namesOf } from "../../lib/file-names";
 import type { PushStanding } from "../../model/next-commit";
 import { FormSentence, SentencePress } from "./FormSentence";
 import { GitsWords } from "./GitsWords";
-import { FILES_NAMED, StillStaged } from "./StillStaged";
+import { FILES_NAMED } from "../use-file-names";
+import { StillStaged } from "./StillStaged";
 
 /** A commit that was made: what it holds, what else went in, and where its push stands. */
 export function CommitMade({ made, push, isPushed, needsPull, onOpen, onPush, onPull }: {

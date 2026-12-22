@@ -23,6 +23,8 @@ export interface FileRowProps {
   /** The part of its folder that the heading over it does not say. */
   folder: string;
   isNameUnique: boolean;
+  /** Off while no file can be chosen. */
+  hasTick: boolean;
   ticked: boolean;
   late: boolean;
   stale: boolean;
@@ -32,7 +34,7 @@ export interface FileRowProps {
   isLeaving?: boolean;
   room: number;
   tabIndex: number;
-  onTick: (path: string, on: boolean) => void;
+  onTick?: (path: string, on: boolean) => void;
   onOpen: (index: number) => void;
   onRead: (index: number) => void;
   onFocus: (index: number) => void;
@@ -40,9 +42,10 @@ export interface FileRowProps {
 
 /** One changed file: its tick, name, what happened to it and its lines, 28 high whatever it says. */
 export const FileRow = memo(function FileRow({
-  row, index, count, top, height, folder, isNameUnique, ticked, late, stale, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
+  row, index, count, top, height, folder, isNameUnique, hasTick, ticked, late, stale, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
 }: FileRowProps) {
   const t = useTranslations("atlasGit");
+  const canTick = hasTick && !row.noTick;
   const words = useRowWords()(row, { ticked, late, stale });
   return (
     <ListLine
@@ -62,7 +65,7 @@ export const FileRow = memo(function FileRow({
         isInView && "bg-[color:var(--color-elevated)] hover:bg-[color:var(--color-elevated)]",
       )}
     >
-      {row.noTick ? (
+      {!canTick ? (
         <span aria-hidden className="flex w-10 shrink-0 pl-3 @max-[1036px]/git:w-9.5">
           {row.change === "conflict" ? (
             <span className="flex w-4 justify-center text-[color:var(--color-status-warning)]">
@@ -77,7 +80,7 @@ export const FileRow = memo(function FileRow({
           checked={ticked}
           // The list is one stop: Space on the row ticks it.
           tabIndex={-1}
-          onChange={(event) => onTick(row.path, event.target.checked)}
+          onChange={(event) => onTick?.(row.path, event.target.checked)}
           className="h-7 w-10 shrink-0 pl-3 @max-[1036px]/git:w-9.5"
         />
       )}
@@ -91,7 +94,7 @@ export const FileRow = memo(function FileRow({
         onKeyDown={(event) => {
           if (isImeComposing(event)) return;
           if (event.key === "Enter") onRead(index);
-          else if (event.key === " " && !row.noTick) onTick(row.path, !ticked);
+          else if (event.key === " " && canTick) onTick?.(row.path, !ticked);
           else if (event.key !== " ") return;
           event.preventDefault();
         }}

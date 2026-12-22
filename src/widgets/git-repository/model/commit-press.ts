@@ -1,4 +1,5 @@
 import { gitCommitChosen, gitCommitStop, type GitShownFile } from "@/shared/lib/git/repository/commit";
+import { gitMergeFinish, type GitConflict } from "@/shared/lib/git/repository/merge";
 import { gitPushOnly } from "@/shared/lib/git/tauri-git";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
@@ -23,7 +24,7 @@ function changeRun(vaultPath: string, change: Partial<CommitRun>): void {
 }
 
 /** Runs one press at a time in a folder. Not tied to the screen: what it came to waits for whoever returns. */
-async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "pushesOnly" | "runsHooks" | "listed">, press: () => Promise<CommitSaid | null>): Promise<void> {
+async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "listed">, press: () => Promise<CommitSaid | null>): Promise<void> {
   if (nextCommitOf(vaultPath).run) return;
   changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), isShown: false, outcome: null } });
   let wordsSinceMs: number | null = null;
@@ -63,7 +64,7 @@ export function commit(
 ): Promise<void> {
   const { way, runsHooks, listed, pushesToo, ...message } = asked;
   changeNextCommit(vaultPath, { said: null });
-  return runPress(vaultPath, { step: "commit", pushesOnly: false, runsHooks, listed }, async () => {
+  return runPress(vaultPath, { step: "commit", of: "commit", runsHooks, listed }, async () => {
     const answer = await gitCommitChosen(vaultPath, { ...message, branch: way.branch });
     if (!answer) return null;
     const said = (standing: PushStanding): CommitSaid => ({ kind: "answered", answer, branch: way.branch, push: standing });
@@ -76,10 +77,20 @@ export function commit(
 
 /** Sends the commit whose push was held back or refused, and what a pull laid on it: `head` as the bar shows it. */
 export function pushCommitted(vaultPath: string, head: string, way: PushWay): Promise<void> {
-  return runPress(vaultPath, { step: "push", pushesOnly: true, runsHooks: false, listed: [] }, async () => {
+  return runPress(vaultPath, { step: "push", of: "push", runsHooks: false, listed: [] }, async () => {
     const { said } = nextCommitOf(vaultPath);
     if (said?.kind !== "answered" || said.answer.state !== "committed") return said;
     return { ...said, push: await push(vaultPath, head, way) };
+  });
+}
+
+/** Commits a merge whose conflicts are settled as `files` showed them. */
+export function finishMerge(vaultPath: string, asked: { files: readonly GitConflict[]; runsHooks: boolean; branch: string | null }): Promise<void> {
+  const files = asked.files.map(({ path, stamp }) => ({ path, stamp }));
+  changeNextCommit(vaultPath, { notFinished: null });
+  return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, listed: [] }, async () => {
+    const answer = await gitMergeFinish(vaultPath, files);
+    return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" } };
   });
 }
 

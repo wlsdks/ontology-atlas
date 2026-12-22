@@ -188,6 +188,22 @@
       "putBack": null,
       "state": "done",
       "stillStaged": [],
+      "trashed": null
+    },
+    "args": {
+      "held": false,
+      "instead": null,
+      "oldPath": null,
+      "path": "map/new.md",
+      "stamp": "stamp of map/new.md"
+    },
+    "state": "new, and the Trash does not say where"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "done",
+      "stillStaged": [],
       "trashed": 1
     },
     "args": {

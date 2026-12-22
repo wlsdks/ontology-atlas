@@ -40,5 +40,18 @@
       "question": "question"
     },
     "state": "another Git holds the lock"
+  },
+  {
+    "answer": {
+      "paths": [
+        "a.txt"
+      ],
+      "reason": "Permission denied (os error 13)",
+      "state": "notBack"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "not all of it came back"
   }
 ]

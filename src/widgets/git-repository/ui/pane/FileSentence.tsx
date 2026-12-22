@@ -8,6 +8,7 @@ import type { FileSaid, NotDiscarded } from "../../model/file-acts";
 import { FormSentence, SentencePress } from "../form/FormSentence";
 import { StillStaged } from "../form/StillStaged";
 import { CopyHeldText } from "../held/CopyHeldText";
+import { NotBack } from "../stopped/NotBack";
 
 export interface FileSentencePresses {
   onPutBack: (said: FileSaid) => void;
@@ -40,6 +41,16 @@ export function FileSentence({ vaultPath, said, presses }: { vaultPath: string; 
           {t("held.changedSince", { name })}
         </FormSentence>
       );
+    case "sideTaken":
+      return (
+        <FormSentence press={<SentencePress data-focus="result" onClick={() => presses.onPutBack(said)}>{t("discard.putBack")}</SentencePress>}>
+          {t("merge.sideReplaced")}
+        </FormSentence>
+      );
+    case "notSettled":
+      if (said.why.state === "notBack") return <NotBack came={said.why} isInPane />;
+      if (said.why.state === "locked") return <FormSentence ink="warning" title={said.why.file}>{t("commit.locked")}</FormSentence>;
+      return <FormSentence ink="warning">{t("merge.settleChanged", { name })}</FormSentence>;
     case "notDiscarded":
       return <Refused path={said.path} why={said.why} presses={presses} />;
   }

@@ -243,6 +243,7 @@ const isolatedUnitFiles = [
   'src/shared/lib/git/repository/commit.test.ts',
   'src/shared/lib/git/repository/discard.test.ts',
   'src/shared/lib/git/repository/identity.test.ts',
+  'src/shared/lib/git/repository/merge.test.ts',
   'src/shared/lib/git/tauri-git.test.ts',
   'src/shared/lib/git/repository/repository.test.ts',
   'src/shared/lib/harness-improve/tauri-harness-improve.test.ts',

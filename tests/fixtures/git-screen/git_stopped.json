@@ -8,6 +8,10 @@
     "answer": {
       "abort": "offered",
       "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
       "commands": [],
       "files": [
         {
@@ -97,6 +101,10 @@
     "answer": {
       "abort": "offered",
       "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
       "commands": [],
       "files": [
         {
@@ -186,6 +194,10 @@
     "answer": {
       "abort": "offered",
       "clean": 2,
+      "cleanPaths": [
+        "src/added.ts",
+        "src/clean.ts"
+      ],
       "commands": [],
       "files": [
         {
@@ -280,6 +292,10 @@
     "answer": {
       "abort": "gitTooOld",
       "clean": 2,
+      "cleanPaths": [
+        "added.txt",
+        "brought.txt"
+      ],
       "commands": [],
       "files": [
         {
@@ -309,6 +325,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git rebase --continue",
         "git rebase --abort"
@@ -358,6 +375,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git cherry-pick --continue",
         "git cherry-pick --abort"
@@ -407,6 +425,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git revert --continue",
         "git revert --abort"
@@ -456,6 +475,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git bisect reset"
       ],
@@ -474,6 +494,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git cherry-pick --continue",
         "git cherry-pick --quit"
@@ -493,6 +514,7 @@
     "answer": {
       "abort": null,
       "clean": 0,
+      "cleanPaths": [],
       "commands": [
         "git am --continue",
         "git am --abort"
@@ -525,6 +547,10 @@
     "answer": {
       "abort": "severalHeads",
       "clean": 2,
+      "cleanPaths": [
+        "first.txt",
+        "second.txt"
+      ],
       "commands": [],
       "files": [],
       "from": "first, second",

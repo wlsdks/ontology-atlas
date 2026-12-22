@@ -4,15 +4,17 @@ import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
 import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
-import { commit, pushCommitted, type PushWay } from "./commit-press";
+import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
 import { isTicked, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
   commit: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
   push: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
+  finish: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@/shared/lib/git/repository/commit", () => ({ gitCommitChosen: git.commit, gitCommitStop: vi.fn() }));
+vi.mock("@/shared/lib/git/repository/merge", () => ({ gitMergeFinish: git.finish }));
 vi.mock("@/shared/lib/git/tauri-git", () => ({ gitPushOnly: git.push }));
 
 const REPO = "/repo";
@@ -160,4 +162,23 @@ it("drops a plain result at the next edit, and keeps one the person still has to
   for (const kept of [said(made(), "held"), said(made({ alsoHeld: [{ path: "a.ts", oldPath: null }] })), said(made({ stillStaged: ["a.ts"] })), said({ state: "stopped", stillStaged: [] })]) {
     expect(saidAfterAnEdit(kept)).toBe(kept);
   }
+});
+
+it("finishes a merge with Git's own words, and leaves those of the next commit as they are", async () => {
+  const before = nextCommitOf(REPO);
+  const finish = () => finishMerge(REPO, { files: [{ path: "a.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false }], runsHooks: true, branch: "main" });
+  const notReady = { state: "notReady", paths: ["a.ts"] };
+  git.finish.mockResolvedValueOnce(notReady);
+  await finish();
+  read();
+  expect(git.finish).toHaveBeenCalledWith(REPO, [{ path: "a.ts", stamp: "1" }]);
+  // A refusal of the merge is never one of the form's.
+  expect(nextCommitOf(REPO)).toMatchObject({ run: null, said: before.said, notFinished: { kind: "answered", answer: notReady } });
+
+  git.finish.mockResolvedValueOnce(made());
+  await finish();
+  read();
+  const { title, description, ticks, said, notFinished } = nextCommitOf(REPO);
+  expect({ title, description, ticks }).toEqual({ title: before.title, description: before.description, ticks: before.ticks });
+  expect([said, notFinished]).toMatchObject([{ kind: "answered", answer: { state: "committed" } }, null]);
 });

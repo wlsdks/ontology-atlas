@@ -1,5 +1,6 @@
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitShownFile } from "@/shared/lib/git/repository/commit";
+import type { GitSettleAnswer, GitSettleChoice } from "@/shared/lib/git/repository/merge";
 import type { GitDiscardAnswer, GitDiscardQuestion, GitHeldAct, GitPutBackAnswer } from "@/shared/lib/git/repository/discard";
 
 import { folderMemory } from "./folder-memory";
@@ -10,6 +11,16 @@ export interface FileQuestion {
   change: GitChangedRow["change"];
   asks: Extract<GitDiscardQuestion, { state: "asks" }>;
 }
+
+/** A choice for a file in conflict that would take an edit nothing can hold. It waits for a yes. */
+export interface SettleQuestion {
+  path: string;
+  stamp: string;
+  choice: GitSettleChoice;
+}
+
+/** Why a choice for a file in conflict was not made. */
+export type NotSettled = Exclude<GitSettleAnswer, { state: "settled" | "asks" }>;
 
 /** Why a file was not thrown away. */
 export type NotDiscarded = Exclude<GitDiscardAnswer | GitDiscardQuestion, { state: "done" | "asks" }>;
@@ -28,6 +39,9 @@ export type FileSaid = Place &
   (
     | { kind: "notDiscarded"; why: NotDiscarded }
     | { kind: "discarded"; question: FileQuestion; done: Extract<GitDiscardAnswer, { state: "done" }> }
+    /** A side took the place of an edit, which is held. */
+    | { kind: "sideTaken"; putBack: number }
+    | { kind: "notSettled"; why: NotSettled }
     | { kind: "putBack" }
     | { kind: "notPutBack"; putBack: number; why: Exclude<GitPutBackAnswer, { state: "back" }> }
     | { kind: "failed"; error: unknown }
@@ -35,6 +49,7 @@ export type FileSaid = Place &
 
 export interface FileActs {
   asked: FileQuestion | null;
+  settling: SettleQuestion | null;
   said: FileSaid | null;
   /** The texts Rust can still give back, the latest act first. */
   held: readonly GitHeldAct[];
@@ -42,13 +57,19 @@ export interface FileActs {
   chosen: ReadonlyMap<number, boolean>;
 }
 
-export const fileActs = folderMemory<FileActs>("git-file-acts", { asked: null, said: null, held: [], chosen: new Map() });
+export const fileActs = folderMemory<FileActs>("git-file-acts", { asked: null, settling: null, said: null, held: [], chosen: new Map() });
 
-/** The acts to list: not the one whose *Put back* stands in the pane. */
-export function heldBeside(held: readonly GitHeldAct[], shown: FileSaid | null): readonly GitHeldAct[] {
-  const putBack = shown?.kind === "discarded" ? shown.done.putBack : null;
-  return putBack === null ? held : held.filter((act) => act.putBack !== putBack);
+/** What *Put back* beside this sentence gives back; `null` for a sentence without one. */
+export function putBackOf(said: FileSaid | null): number | null {
+  if (said?.kind === "discarded") return said.done.putBack;
+  return said?.kind === "sideTaken" || said?.kind === "notPutBack" ? said.putBack : null;
+}
+
+/** The acts to list: not those whose *Put back* stands somewhere else, `aborted` with the aborted merge. */
+export function heldBeside(held: readonly GitHeldAct[], shown: FileSaid | null, aborted: number | null): readonly GitHeldAct[] {
+  const beside = shown?.kind === "notPutBack" ? null : putBackOf(shown);
+  return held.filter((act) => act.putBack !== beside && act.putBack !== aborted);
 }
 
 /** Whether a sentence keeps its place in the pane after its file left the list. */
-export const standsAlone = (said: FileSaid): boolean => said.kind !== "putBack" && said.kind !== "notDiscarded";
+export const standsAlone = (said: FileSaid): boolean => !["putBack", "notDiscarded", "sideTaken", "notSettled"].includes(said.kind);

@@ -6,12 +6,10 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { fileOfCommit, type PaneFile } from "../../model/pane-file";
 import { useFileLines } from "../../model/use-file-lines";
-import type { RowWords } from "../files/use-row-words";
+import { NO_WORDS, type RowWords } from "../files/use-row-words";
 import { ListNotice } from "../files/ListNotice";
 import { CommitHeading } from "./CommitHeading";
 import { LinesPane, type PaneHandle } from "./LinesPane";
-
-const NO_WORDS: RowWords = { reason: null, shortReason: null, happened: null, instead: null };
 
 /** One past commit: its words, its files and their lines. The one before stays until this one is read. */
 export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, onEscape, onGone }: {

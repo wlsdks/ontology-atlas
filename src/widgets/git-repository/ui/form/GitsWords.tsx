@@ -1,16 +1,17 @@
 import { useRef } from "react";
 import { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { scrollEdgeMask, useScrollEdges } from "@/shared/lib/overlays/use-scroll-edges";
 
-/** The last lines Git or a hook wrote before it refused. */
-export function GitsWords({ lines }: { lines: readonly string[] }) {
+/** The last lines Git or a hook wrote before it refused. `isInPane`: the ground under it is the panel's own. */
+export function GitsWords({ lines, isInPane = false }: { lines: readonly string[]; isInPane?: boolean }) {
   const t = useTranslations("atlasGit");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const edges = useScrollEdges(scrollRef);
   if (lines.length === 0) return null;
   return (
-    <div className="mt-2 overflow-hidden rounded-chip bg-[color:var(--color-panel)] focus-within:has-focus-visible:ring-2 focus-within:has-focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-within:has-focus-visible:ring-inset">
+    <div className={cn("mt-2 overflow-hidden rounded-chip focus-within:has-focus-visible:ring-2 focus-within:has-focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-within:has-focus-visible:ring-inset", isInPane ? "bg-[color:var(--color-overlay-2)]" : "bg-[color:var(--color-panel)]")}>
       <div
         ref={scrollRef}
         role="region"

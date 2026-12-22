@@ -59,6 +59,8 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
     asked: string | null;
     press: (file: PaneFile) => ReactNode;
     under: (file: PaneFile) => ReactNode;
+    /** What stands in place of the lines of a file in conflict. `columns` letters fit in a row. */
+    body?: (file: PaneFile, columns: number) => ReactNode;
     /** What stands where a file stood. */
     instead: (file: PaneFile) => ReactNode;
     /** Its lines are said to be out of date by what stands under it. */
@@ -202,7 +204,7 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
               className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
               // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
               // Until its lines land a file keeps the room it was given, so those below it stay put.
-              style={{ top: item.start - above, paddingBottom: file.isGone || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
+              style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
             >
               {titleOver?.(file.path) ? (
                 <h2 className="px-6 pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
@@ -220,16 +222,18 @@ export function LinesPane({ ref, label, files, lines, top, titleOver, startAt, t
                   >
                     {acts?.under(file)}
                   </FileHeading>
-                  <FileBody
-                    file={file}
-                    state={state}
-                    stale={stale}
-                    ticked={tick?.ticked ?? false}
-                    columns={columns}
-                    onOpen={lines.open}
-                    onRenew={lines.renew}
-                    onEditor={onEditor}
-                  />
+                  {file.conflict ? acts?.body?.(file, columns) : (
+                    <FileBody
+                      file={file}
+                      state={state}
+                      stale={stale}
+                      ticked={tick?.ticked ?? false}
+                      columns={columns}
+                      onOpen={lines.open}
+                      onRenew={lines.renew}
+                      onEditor={onEditor}
+                    />
+                  )}
                 </>
               )}
             </section>

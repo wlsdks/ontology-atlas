@@ -19,7 +19,8 @@ export function showsLines(file: PaneFile, state: LinesState): boolean {
 
 /** How high a file will stand in the pane, before it is laid out there. */
 export function fileHeight(file: PaneFile, state: LinesState, columns: number): number {
-  if (file.isGone) return FILE_HEADING_HEIGHT + FILE_GAP;
+  // A conflict's height is known only once its sides are laid out.
+  if (file.isGone || file.conflict) return FILE_HEADING_HEIGHT + FILE_GAP;
   if (!showsLines(file, state)) {
     const saysWhy = file.hasLines || file.isSecret || Boolean(file.row?.noTick) || Boolean(file.row?.submodule?.changedInside);
     return FILE_HEADING_HEIGHT + (saysWhy ? SENTENCE_HEIGHT : 0);

@@ -245,7 +245,6 @@ export function GitPage({ search }: { search: GitSearch }) {
             <WaitStage
               mark="reading"
               title={t("loading")}
-              detail={t("scopeNotice")}
               delayed
               data-testid="git-loading"
               className={PAGE_WAIT_LIFT}

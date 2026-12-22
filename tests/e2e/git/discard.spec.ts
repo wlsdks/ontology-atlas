@@ -127,6 +127,14 @@ test("each kind of file says what the press does and what came of it", async ({ 
   await expect(said(page)).toHaveCount(0);
 });
 
+test("a file in a Trash that does not say where is said to be there, with no press to show it", async ({ page }) => {
+  await openTab(page, { comesTo: { "src/new.ts": discardComesTo("new, and the Trash does not say where") } });
+  await press(page, "src/new.ts");
+  await question(page).getByRole("button", { name: "Move to Trash" }).click();
+  await expect(said(page)).toContainText("Moved new.ts to the Trash.");
+  await expect(said(page).getByRole("button")).toHaveCount(0);
+});
+
 test("a text that cannot be held goes to the Trash, and one that nothing can keep is said to be lost", async ({ page }) => {
   await openTab(page, {
     asks: { [EDITED]: discardAsks("no room to hold it"), "src/a.ts": discardAsks("no Trash here and no room") },

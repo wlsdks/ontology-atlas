@@ -9,8 +9,9 @@ import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { Button, useToast } from "@/shared/ui";
 
 import { nameOf } from "../lib/file-names";
-import { fileActs, heldBeside, standsAlone, type FileSaid } from "../model/file-acts";
-import { fileOfRow, goneFile, type PaneFile } from "../model/pane-file";
+import { fileActs, heldBeside, putBackOf, standsAlone, type FileSaid, type SettleQuestion } from "../model/file-acts";
+import { abortDone, mergeActs } from "../model/merge-acts";
+import { goneFile, type PaneFile } from "../model/pane-file";
 import { useFileActs } from "../model/use-file-acts";
 import { DiscardQuestion } from "./pane/DiscardQuestion";
 import { FileSentence, type FileSentencePresses } from "./pane/FileSentence";
@@ -28,11 +29,11 @@ const isStagedApart = (row: GitChangedRow) => row.staged === "partly" && row.old
 
 /**
  * Discard, its question and what came of it, in the pane where the file stands, and the files that can
- * still be put back. `listed` are the rows the tab shows.
+ * still be put back. `listed` are the files the tab shows.
  */
 export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf, chosenOf, readAgain, linesRef, sectionRef, onOpen, onActed, onRenew, onShowInFolder, onBack }: {
   vaultPath: string;
-  listed: readonly GitChangedRow[];
+  listed: readonly PaneFile[];
   /** A commit the person opened stands in the pane. */
   isCommitOpen: boolean;
   /** Not while a commit runs: it holds the files as they were shown. */
@@ -55,7 +56,8 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const intent = useFocusIntent();
-  const { asked: question, said, held, isActing, ask, cancel, discard, putBack } = useFileActs(vaultPath, readAgain);
+  const { asked: question, settling, said, held, isActing, ask, cancel, discard, putBack, settle, leaveAsItIs, readHeld } = useFileActs(vaultPath, readAgain);
+  const aborted = abortDone(mergeActs.use(vaultPath)[0])?.putBack ?? null;
   const [isHeldOpen, setHeldOpen] = useArrivalMemory(`${vaultPath}:git-held-open`, false);
   const isListed = (path: string) => listed.some((row) => row.path === path);
   const asked = !isCommitOpen && question && isListed(question.file.path) ? question : null;
@@ -64,7 +66,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   const alone = inPane && standsAlone(inPane) && !isListed(inPane.path) ? inPane : null;
 
   const files = useMemo(() => {
-    const all = listed.map(fileOfRow);
+    const all = [...listed];
     if (alone) all.splice(alone.at, 0, goneFile(alone.path));
     return all;
   }, [listed, alone]);
@@ -72,7 +74,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   const onAsk = async (file: PaneFile) => {
     const { row, path } = file;
     if (!row) return;
-    await ask({ path, oldPath: row.oldPath, stamp: stampOf(row) }, row.change, listed.indexOf(row));
+    await ask({ path, oldPath: row.oldPath, stamp: stampOf(row) }, row.change, listed.indexOf(file));
     if (fileActs.of(vaultPath).asked?.file.path === path) linesRef.current?.focusIn(path, "cancel");
   };
   const onCancel = () => {
@@ -81,9 +83,10 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
     linesRef.current?.focusIn(asked.file.path, "discard");
   };
   const onDiscard = async () => {
-    const row = listed.find((each) => each.path === asked?.file.path);
+    const at = listed.findIndex((each) => each.path === asked?.file.path);
+    const row = listed[at]?.row;
     if (!row) return;
-    await discard(listed.indexOf(row), chosenOf(row));
+    await discard(at, chosenOf(row));
     const isGone = fileActs.of(vaultPath).said?.kind === "discarded";
     if (isGone) onActed();
     intent.step(() => {
@@ -98,19 +101,28 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
       return linesRef.current !== null;
     });
   const onPutBack = async (of: FileSaid) => {
-    const number = of.kind === "discarded" ? of.done.putBack : of.kind === "notPutBack" ? of.putBack : null;
+    const number = putBackOf(of);
     if (number === null) return;
     const deletes = of.kind === "discarded" && of.question.change === "deleted";
-    const back = await putBack({ number, act: number, path: of.path, at: of.at, from: null, deletes });
+    const back = await putBack({ number, act: number, path: of.path, at: of.at, from: null, isQuiet: deletes });
     if (!back) return;
     onBack(of.path, back.chosen);
     onOpen(of.path);
     readHeading(of.path);
   };
+  /** All the edits an aborted merge took, by its one press. */
+  const onPutBackAborted = async (act: number, paths: readonly string[]): Promise<boolean> => {
+    const path = paths[0] ?? "";
+    const back = await putBack({ number: act, act, path, at: 0, from: null, isQuiet: paths.length > 1 });
+    if (!back) return false;
+    onOpen(path);
+    readHeading(path);
+    return true;
+  };
   const onPutBackHeld = async (act: GitHeldAct, file: GitHeldFile) => {
     const pressesNow = () => [...(sectionRef.current?.querySelectorAll<HTMLElement>("[data-held-press]") ?? [])];
     const at = held.flatMap((each) => each.files).findIndex((each) => each.putBack === file.putBack);
-    const back = await putBack({ number: file.putBack, act: act.putBack, path: file.path, at: 0, from: file.putBack, deletes: file.wasDeleted });
+    const back = await putBack({ number: file.putBack, act: act.putBack, path: file.path, at: 0, from: file.putBack, isQuiet: file.wasDeleted });
     if (!back) return;
     onBack(file.path, back.chosen);
     onOpen(file.path);
@@ -130,7 +142,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   };
 
   const sentence = (of: FileSaid) => <FileSentence vaultPath={vaultPath} said={of} presses={presses} />;
-  const roleOf = (of: FileSaid) => (of.kind === "discarded" || of.kind === "putBack" ? "status" : "alert");
+  const roleOf = (of: FileSaid) => (of.kind === "discarded" || of.kind === "sideTaken" || of.kind === "putBack" ? "status" : "alert");
   return {
     files,
     isActing,
@@ -138,6 +150,14 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
     /** A result stands in the pane although no file is left. */
     hasResult: alone !== null,
     onCancel,
+    settling,
+    settle: async (question: SettleQuestion, mayReplace: boolean) => {
+      onActed();
+      await settle(question, listed.findIndex((each) => each.path === question.path), mayReplace);
+    },
+    leaveAsItIs,
+    readHeld,
+    onPutBackAborted,
     paneActs: {
       asked: asked?.file.path ?? null,
       press: (file: PaneFile) =>
@@ -172,6 +192,6 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
         ) : null,
       saysStale: (file: PaneFile) => inPane?.path === file.path && inPane.kind === "notDiscarded" && inPane.why.state === "changed",
     },
-    held: { isOpen: isHeldOpen, onOpen: setHeldOpen, vaultPath, acts: heldBeside(held, isCommitOpen ? null : inPane), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
+    held: { isOpen: isHeldOpen, onOpen: setHeldOpen, vaultPath, acts: heldBeside(held, isCommitOpen ? null : inPane, aborted), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
   };
 }

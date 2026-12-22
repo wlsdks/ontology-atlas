@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitShownFile } from "@/shared/lib/git/repository/commit";
 import { gitDiscard, gitDiscardAsk, gitHeldTexts, gitPutBack } from "@/shared/lib/git/repository/discard";
+import { gitConflictSettle } from "@/shared/lib/git/repository/merge";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
-import { fileActs, type FileActs, type FileSaid } from "./file-acts";
+import { fileActs, type FileActs, type FileSaid, type SettleQuestion } from "./file-acts";
 
 /** A press of *Put back*: `number` of the act or of one file, and the act it belongs to. */
 export interface PutBackPress {
@@ -14,8 +15,8 @@ export interface PutBackPress {
   path: string;
   at: number;
   from: number | null;
-  /** Discard brought back a file the person had deleted, so this deletes it again. */
-  deletes: boolean;
+  /** Nothing is said when it worked: a file is deleted again, or several return, and the list shows it. */
+  isQuiet: boolean;
 }
 
 /**
@@ -48,7 +49,9 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
       const came = await act();
       if (came) change(came);
     } catch (error) {
-      change({ asked: null, said: { ...place, kind: "failed", error } });
+      // It may have come part of the way.
+      await readAgain();
+      change({ asked: null, settling: null, said: { ...place, kind: "failed", error } });
     } finally {
       isBusy.current = false;
       setActing(false);
@@ -89,7 +92,7 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
   };
 
   /** Answers whether the file is back, and what had been chosen about it. */
-  const putBack = async ({ number, act, path, at, from, deletes }: PutBackPress): Promise<{ chosen: boolean | null } | null> => {
+  const putBack = async ({ number, act, path, at, from, isQuiet }: PutBackPress): Promise<{ chosen: boolean | null } | null> => {
     let isBack = false;
     const place = { path, at, from };
     await alone(place, async () => {
@@ -104,10 +107,25 @@ export function useFileActs(vaultPath: string, readAgain: () => Promise<unknown>
       if (answer.state !== "back") return { said: { ...place, kind: "notPutBack", putBack: number, why: answer } };
       isBack = true;
       // Said where the file stands again, wherever the press was.
-      return { said: deletes ? null : { ...place, from: null, kind: "putBack" } };
+      return { said: isQuiet ? null : { ...place, from: null, kind: "putBack" } };
     });
     return isBack ? { chosen: fileActs.of(vaultPath).chosen.get(act) ?? null } : null;
   };
 
-  return { ...acts, isActing, ask, cancel, discard, putBack };
+  /** `mayReplace` once the person agreed to lose an edit that cannot be held. */
+  const settle = (asked: SettleQuestion, at: number, mayReplace: boolean) => {
+    const place = { path: asked.path, at, from: null };
+    return alone(place, async () => {
+      const answer = await gitConflictSettle(vaultPath, mayReplace ? { ...asked, replace: true } : asked);
+      if (!answer) return null;
+      if (answer.state === "asks") return { settling: asked, said: null };
+      await Promise.all([readAgain(), readHeld()]);
+      if (answer.state !== "settled") return { settling: null, said: { ...place, kind: "notSettled", why: answer } };
+      // The row and the heading say what was chosen; only an edit it took needs words.
+      return { settling: null, said: answer.putBack === null ? null : { ...place, kind: "sideTaken", putBack: answer.putBack } };
+    });
+  };
+  const leaveAsItIs = () => change({ settling: null });
+
+  return { ...acts, isActing, ask, cancel, discard, putBack, settle, leaveAsItIs, readHeld };
 }

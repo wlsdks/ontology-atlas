@@ -26,6 +26,12 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/widgets/git-repository/ui/pane/DiscardQuestion.tsx": {
     row: "Discard a change nothing can keep — the question under the file's heading, opened by its Discard, beside Cancel.",
   },
+  "src/widgets/git-repository/ui/stopped/AbortQuestion.tsx": {
+    row: "Abort a merge — the question in the merge's place, opened by its Abort, naming every file whose edits go, beside Cancel.",
+  },
+  "src/widgets/git-repository/ui/stopped/SettleAsks.tsx": {
+    row: "Take a side over edits nothing can keep — the question under the file's heading, opened by that side's press, beside Cancel.",
+  },
   "src/widgets/ontology-map/ui/OntologyMapDetailPanel.tsx": {
     row: "Delete a concept — the confirmation the panel's Edit menu opens, naming what points here, beside Cancel.",
   },

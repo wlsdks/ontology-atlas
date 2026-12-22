@@ -8,7 +8,7 @@ import { MOTION } from "@/shared/motion/tokens";
 
 import { commitItems } from "../../lib/list-items";
 import type { PastCommits } from "../../model/use-past-commits";
-import type { ListHandle } from "../files/FileList";
+import type { ListHandle } from "../files/use-file-rows";
 import { ListHeading } from "../ListLine";
 import { useListWindow } from "../use-list-window";
 import { CommitRow } from "./CommitRow";
