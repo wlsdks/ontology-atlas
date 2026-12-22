@@ -68,7 +68,6 @@ pub(in super::super) fn look_at(repo_root: &Path, file: &ChangedFile, keep: u64)
     let mut bytes = None;
     let on_disk = match &found {
         Err(error) if is_nothing_there(error) => OnDisk::Nothing,
-        Err(_) => OnDisk::Unreadable,
         Ok(_) if !is_reached_without_links(repo_root, &place) => OnDisk::Unreadable,
         Ok(found) if found.is_symlink() => fs::read_link(&place).map_or(OnDisk::Unreadable, |to| {
             OnDisk::Link(bytes_of(to.as_os_str()))
@@ -85,7 +84,7 @@ pub(in super::super) fn look_at(repo_root: &Path, file: &ChangedFile, keep: u64)
             }
             None => OnDisk::Unreadable,
         },
-        Ok(_) => OnDisk::Unreadable,
+        Err(_) | Ok(_) => OnDisk::Unreadable,
     };
     let stamp = stamp(file, &on_disk, found.as_ref().ok());
     Seen {
@@ -196,6 +195,10 @@ fn read(
     Some((facts, None))
 }
 
+#[expect(
+    clippy::naive_bytecount,
+    reason = "a hash of the same bytes takes far longer than this count"
+)]
 fn facts_of(bytes: &[u8]) -> Facts {
     let ends = bytes.iter().filter(|byte| **byte == b'\n').count();
     let is_open = bytes.last().is_some_and(|last| *last != b'\n');
@@ -229,7 +232,7 @@ fn hashed(repo_root: &Path, name: &str, confined: &ConfinedPath) -> Option<Facts
 /// (FAT, exFAT, an old network share) shows a change time in whole steps of 10 ms; there, and on
 /// Windows, whose change time the standard library does not give, a file is read every time.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct ExactTimes {
+pub(super) struct ExactTimes {
     size: u64,
     changed_ns: i128,
     identity: (u64, u64),
@@ -237,7 +240,7 @@ struct ExactTimes {
 
 #[cfg(unix)]
 impl ExactTimes {
-    fn of(metadata: &Metadata, now_ns: i128) -> Option<Self> {
+    pub(super) fn of(metadata: &Metadata, now_ns: i128) -> Option<Self> {
         use std::os::unix::fs::MetadataExt;
         const COARSEST_STEP: i64 = 10_000_000;
         let changed_ns =
@@ -253,7 +256,7 @@ impl ExactTimes {
 
 #[cfg(not(unix))]
 impl ExactTimes {
-    fn of(_metadata: &Metadata, _now_ns: i128) -> Option<Self> {
+    pub(super) fn of(_metadata: &Metadata, _now_ns: i128) -> Option<Self> {
         None
     }
 }
