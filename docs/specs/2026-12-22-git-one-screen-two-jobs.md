@@ -118,16 +118,20 @@ about neither, so both wait for landing 2 and their own record.
 
 ### Changed files
 
-One list, in this order: conflicts; the open folder's documents, drawn as changed words; other files by folder; files at the repository's root. A row has a
+One list, in this order: conflicts; the open folder's documents; other files by folder; files at the repository's root. A row has a
 tick, name, folder, what happened, and lines added and removed. The heading carries no total: people subtracted it from the button's count. The button says how
 many go in, and the press beside the heading how many do not.
 
 **The lines stand beside the list, not in it.** The left column holds the form, the list and the past commits, with their search; the right pane is one
 continuous read of every changed file in the list's order. A press on a row brings its file to the top, and the list follows the reading. The pane asks only
 for the files near what is on screen. Each file's heading carries the same tick as its row, with the same warning, and *Discard*. A file of over 1,000 changed
-lines starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. **Every changed place of a document is drawn too**,
-and it folds only as code does; the short form of a document's changes belongs to the Ontology tab. Whatever is folded or cut says how much is not shown.
-Folded, it is still ticked and committed. *Wrong if* someone commits a folded file they did not mean to.
+lines starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. Whatever is folded or cut says how much is not
+shown. Folded, it is still ticked and committed. *Wrong if* someone commits a folded file they did not mean to.
+
+**In Repository a document is drawn as code is**: old line, new line, changed words marked, with line numbers and the unchanged lines around them, every change
+in it, front matter too. Before a commit the screen shows what Git will commit, in one form. The merged reading belongs to Ontology. Where every old line of a
+block has its new one and a line is over 120 characters, each old line stands directly over its own new one, in any file; else Git's order stands. Rust
+answers every file as lines, in the order they are drawn. *Wrong if* people who commit documents here open Ontology or a terminal first to read them.
 
 **"Your editor" is the system's text editor** (`open -t` on macOS; elsewhere the press shows the file in its folder). Never a plain open, which could run a
 script. Rust refuses a link, and any path Git does not list as changed or in conflict.
@@ -369,6 +373,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | 1 to 5,000 changed files; more | Out of scope — as above | all rows, drawn as they scroll; past 5,000 the first 5,000, the true total, and `files.tooMany` · Commit takes the ticked; Select all leaves out those that start unticked |
 | Changed since shown | Out of scope — as above | `files.changedSince` on the row and the file's heading, the lines read stay, and Commit waits while it is ticked (`commit.waitsStale`) · Read again; untick |
 | Branch moved since shown | Out of scope — as above | `commit.branchMoved`; nothing committed, message and ticks kept · Commit again, to the branch now shown |
+| The lines of a file, a document too; folded; cut at 3,000 | Out of scope — as above | old and new lines with their numbers; `files.showLines` or `files.showFirst`; `files.capped` · tick; show them; Open the file in your editor |
 | New since the person started | Out of scope — as above | `files.newSince`, unticked · tick |
 | Partly staged; staged unticked | Out of scope — as above | `files.partlyStaged`; `files.staged` · tick for the whole file, or commit the part in a terminal |
 | Cannot be ticked: removed from Git but on disk, a repository of its own, a replaced filter, a name Git refuses | Out of scope — as above | the *Changed files* table · commit it in a terminal |
@@ -417,7 +422,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `files.secretLeftOut`, `files.secretTicked` | secret name, unticked; ticked | Left out · may hold secrets · Once pushed, everyone who can read this repository can read it. |
 | `files.filter`, `files.removedKept`, `files.ownRepositoryBody`, `files.gitRefuses` | heading of a file without a tick | A Git filter changes this file on commit. Commit it in a terminal. · Removed from Git, still on this computer. Commit it in a terminal. · This is a repository of its own. Open that folder to commit in it. · Git cannot commit this file on its own. Commit it in a terminal. |
 | `files.terminalShort`, `files.removedKeptShort`, `files.ownRepository`, `files.tooLarge` | their rows; a file over 50 MB | Commit in a terminal · Removed from Git only · A repository of its own · Left out · over {size} |
-| `commit.others`, `commit.includeOthers` | form, from Ontology | {count} other uncommitted {file/files} · Choose more files in Repository |
+| `commit.others`; `commit.includeOthers`; `commit.chooseOthers` | form, from Ontology; its press with a subject typed; without one | {count} other uncommitted {file/files} · Keep this subject and choose more files in Repository · Choose more files in Repository |
 | `commit.addBody`, `commit.hooks`, `commit.stopped`, `commit.stoppedAfter` | form | Add description · Running commit hooks · {time} · Stopped. Nothing was committed. · Stopped, but the commit was already made. |
 | `commit.done`, `commit.donePushed`, `commit.view`, `commit.alsoHeld`, `commit.seeLines` | result | Committed {count} {file/files}. · … and pushed. · View commit · {count} of them {was/were} changed or added while committing: {names} · See the lines |
 | `commit.willRunHooks` | form, once (1c only) | Committing runs this repository's hooks. |
@@ -475,7 +480,7 @@ Paths are under `src-tauri/src/git/`.
    | `git rm --cached .env`, new text on disk | one row, no tick; the command refuses the path; `HEAD` and the index are unchanged |
    | a file written after it was shown: other size; same size with the old time put back; only its mode; a submodule on another commit | no new commit; the file is named |
    | the branch switched in a terminal after the page was drawn; `HEAD` detached likewise | no new commit; message and ticks stay; the sentence names the branch now here and the next press commits there; detached, Commit waits |
-   | a document changed in 7 places; a document and a code file, each of 1,001 changed lines, then of 3,001 | all 7 places are in the answer and drawn with no press; the others start folded with their count; a press shows all 1,001, and 3,000 of 3,001 with what is not shown |
+   | a document changed in 7 lines, two of them front matter, with a list mark; two neighbouring lines of over 120 characters, both changed; a document and a code file, each of 1,001 changed lines, then of 3,001 | the first is answered and drawn as lines, with no press: the added and removed lines, their numbers and their order are those of `git diff`; each long line stands over its own new one; the others start folded with their count; a press shows all 1,001, and 3,000 of 3,001 with what is not shown |
    | two files unticked by hand, the rest committed | the two are still unticked |
    | a ticked file changed after its lines were shown; after only its row was | Commit waits and names it, and the old lines stay until *Read again*; the row renews itself, and Commit does not wait |
    | a `pre-commit` that edits and stages the ticked file; one that adds a file and updates another; a write during a sleeping hook | the commit exists; the result names exactly those files; the next status shows no file of the commit as staged, and a plain commit of one other file changes only that one; the same when the ticked file was staged before |
@@ -591,3 +596,6 @@ None.
   designer's three simulated readers knew why a file was there or until when. Put back also writes where no file stands, and a withheld file that changed
   since has its own sentence. Slices 5, 6 and 9. The files stand grouped under the act: slice 9 only.
 - 2026-12-22, approved by the lead after the freeze: Repository draws every changed place of a document, since the whole file is committed. Slices 3 and 8.
+- 2026-12-22, approved by the lead: a document there is drawn as code is, no longer as merged words. **Three simulated readers did not decide this**: both forms
+  let all three find every change, and on a 666-character paragraph two would still run `git diff` with the code form against one with the merged form. The
+  reason is that the screen shows what Git will commit, in one form built and tested once. Slices 3 and 8. **1a is closed** unless a builder is blocked.

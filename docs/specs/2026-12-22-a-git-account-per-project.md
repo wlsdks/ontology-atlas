@@ -96,8 +96,8 @@ whichever row is pressed (an address with a password, a `pushurl`), the sentence
 
 The add form and the proposal speak of one account, so they carry its full sentence (`account.effect`, `effectKey` or `effectNameOnly`), **and the changed
 address and the unpushed commits whenever those are true**. In the form these lines stand with the press and never scroll away from it; the fields scroll.
-*Show what changes* holds the exact lines. Undo (*Use the earlier account here*) stands beside the result, restores every value and deletes no file: the key
-stays, and the result says so.
+*Show what changes* holds the exact lines. Undo (*Use the earlier account here*) stands beside the result, restores every value and deletes no file. The
+result says before that press that the key stays.
 
 **A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
 for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
@@ -200,8 +200,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
 | `account.showLines`, `account.hideLines` | under the rows | Show what changes · Hide what changes |
 | `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
-| `account.undone`, `account.keyKept` | after Undo; with a key whose file is there | This repository is back on the earlier account. · The key for {label} is still there. |
-| `account.done`, `account.doneDefault`, `account.undo` | after choosing; its Undo | This repository now uses {label}. · This repository now uses this computer's default. · Use the earlier account here |
+| `account.undone` | after Undo | This repository is back on the earlier account. |
+| `account.done`; `account.doneKey`; `account.doneDefault`; `account.undo` | after choosing; with a key whose file is there; the default; its Undo | This repository now uses {label}. · This repository now uses {label}. If you go back to the earlier account, the key stays. · This repository now uses this computer's default. · Use the earlier account here |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
 | `account.addKeyThere`, `account.copyAndOpen`, `account.keyCopied` | after Save; its press; after that press | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Public key copied. Paste it at {host}, then check. |
 | `account.copyKey`, `account.keyCopiedNoHost` | Settings, and a host whose page is not known | Copy public key · Public key copied. Add it to your account at the site that hosts the repository. |
