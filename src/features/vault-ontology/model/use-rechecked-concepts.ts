@@ -4,6 +4,7 @@ import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { gitRecheckMarksHold } from '@/shared/lib/git/tauri-recheck';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 const MARK = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -39,8 +40,10 @@ export function useRecheckedConcepts({
       .then((answer) => {
         if (live) setStanding({ key, set: new Set(answer ?? []) });
       })
-      // Unanswered, no concept counts as rechecked, as before the ask.
-      .catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+      // Unanswered, no concept counts as rechecked, as before the ask. A folder without Git is no fault.
+      .catch((error: unknown) => {
+        if (failureCodeOf(error) !== 'git-repo-missing') reportWebviewError('unhandledrejection', error);
+      });
     return () => {
       live = false;
     };
@@ -51,12 +54,14 @@ export function useRecheckedConcepts({
 
 /** Node id to its document and the commit the document's recheck mark names, for marks shaped like a commit name. */
 export function readRecheckMarks(
-  nodes: readonly Pick<KnowledgeGraphNode, 'id' | 'evidenceIds'>[],
+  nodes: readonly Pick<KnowledgeGraphNode, 'id' | 'evidenceIds' | 'hasOwnDocument'>[],
   docs: readonly { slug: string; frontmatter: Record<string, unknown> }[],
 ): Map<string, { path: string; mark: string }> {
   const bySlug = new Map(docs.map((doc) => [doc.slug, doc]));
   const found = new Map<string, { path: string; mark: string }>();
   for (const node of nodes) {
+    // A concept another document only names has no mark of its own.
+    if (node.hasOwnDocument === false) continue;
     const doc = bySlug.get(node.evidenceIds[0] ?? '');
     const mark = doc?.frontmatter.evidence_checked;
     if (doc && typeof mark === 'string' && MARK.test(mark)) found.set(node.id, { path: `${doc.slug}.md`, mark });
