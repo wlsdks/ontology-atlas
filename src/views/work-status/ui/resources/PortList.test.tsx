@@ -10,7 +10,7 @@ import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor-fixture';
 import { ANSWER_GUARD_MS } from '../ask/use-answer-guard';
 import type { PortLine } from './port-lines';
 import { PortList } from './PortList';
-import { forgetPorts } from './stop-run';
+import { askToStop, confirmStop, forgetPorts, leaveQuestion } from './stop-run';
 
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn() }));
 const stop = vi.mocked(stopServer);
@@ -86,6 +86,19 @@ describe('a yes to a stop', () => {
     expect(buttons().every(each => (each as HTMLButtonElement).disabled)).toBe(true);
     await act(async () => settle({ status: 'changed' }));
     expect(screen.getByTestId('monitor-stop-outcome').dataset.status).toBe('changed');
+  });
+
+  it('counts once however often it is given, and not at all for a question that was left', async () => {
+    const [asked] = LINES as [PortLine];
+    const drawn = { line: asked, offer: asked.offer!, sessionNumber: 1, step: null, notStopped: false };
+    stop.mockResolvedValue({ status: 'changed' });
+    askToStop(ROOT, drawn);
+    leaveQuestion();
+    await confirmStop(drawn);
+    expect(stop).not.toHaveBeenCalled();
+    askToStop(ROOT, drawn);
+    await Promise.all([confirmStop(drawn), confirmStop(drawn)]);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   it('asks again when nothing was sent, with Cancel focused and the guard anew', async () => {

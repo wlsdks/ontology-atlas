@@ -43,7 +43,7 @@ export function StopQuestion({ question, short, takesFocus }: {
       </div>
       <div ref={ref} className={cn('col-start-2 flex gap-1.5', !short && 'row-span-2 row-start-1')}>
         <Button ref={cancel} size="sm" variant="ghost" data-testid="monitor-stop-cancel" className={cn(SMALL_BUTTON_CLASS, 'px-2.5 focus:ring-2 focus:ring-inset focus:ring-[color:var(--color-indigo-focus-ring)] focus:ring-offset-0')} {...press(leaveQuestion)}>{t('cancel')}</Button>
-        <Button size="sm" variant="danger" data-testid="monitor-stop-confirm" className="h-7 rounded-card px-2.5 font-normal" {...press(() => void confirmStop(question))}>{t('devServer.button')}</Button>
+        <Button size="sm" variant="danger" data-confirm-step data-testid="monitor-stop-confirm" className="h-7 rounded-card px-2.5 font-normal" {...press(() => void confirmStop(question))}>{t('devServer.button')}</Button>
       </div>
     </div>
   );

@@ -81,7 +81,8 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
   useEffect(() => {
     if (outlived) leaveQuestion();
   }, [outlived]);
-  // While a question or a stop stands, no row comes, goes or moves under the hand.
+  // While a question or a stop stands, no row comes or goes under the hand. The open row grows downward
+  // to hold its question, so only the rows below it make room.
   const [held] = useFrozen(lines, open !== null);
   const standing = new Map<string, Outcome>();
   const kept = open ? [open.line] : [];
@@ -164,8 +165,8 @@ export function PortList({ root, lines, notRead, size, selected, focusPort, offe
           const offer = ended ? null : (now?.offer ?? null);
           return (
             <li key={line.key} tabIndex={-1} data-testid="monitor-port" data-port-line={line.key} data-port={line.port} data-marked={(session !== null && session.key === selected?.key) || undefined}
-              className={cn('-mx-3 flex items-center gap-3 rounded-card px-3 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
-              style={{ height: form.portRow }}>
+              className={cn('-mx-3 flex items-center gap-3 rounded-card px-3 py-2.5 text-[color:var(--color-text-secondary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', session !== null && session.key === selected?.key && 'bg-[color:var(--color-overlay-2)]', dim && '[&>:not(button,[role=group])]:opacity-55')}
+              style={{ minHeight: form.portRow }}>
               <PortSocket colour={session && !ended ? sessionColour(session.hue) : 'var(--work-unheld)'} />
               {run.asked?.line.key === line.key ? (
                 <StopQuestion question={run.asked} short={size === 's'} takesFocus={takesFocus} />

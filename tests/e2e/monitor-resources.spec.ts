@@ -30,8 +30,18 @@ const stops = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ 
 const places = (page: Page) =>
   page.getByTestId("monitor-port").evaluateAll((rows) => rows.map((row) => {
     const { y, height } = row.getBoundingClientRect();
-    return [(row as HTMLElement).dataset.port, Math.round(y), Math.round(height)];
+    return { port: Number((row as HTMLElement).dataset.port), y: Math.round(y), height: Math.round(height) };
   }));
+
+type Place = Awaited<ReturnType<typeof places>>[number];
+
+/** The row of `open` grew downward and nothing else changed: no row above it moved, and those below only made room. */
+function expectOnlyRoomMade(before: Place[], now: Place[], open: number) {
+  const at = before.findIndex((row) => row.port === open);
+  const grown = now[at]!.height - before[at]!.height;
+  expect(grown).toBeGreaterThanOrEqual(0);
+  expect(now).toEqual(before.map((row, index) => (index < at ? row : index === at ? { ...row, height: row.height + grown } : { ...row, y: row.y + grown })));
+}
 
 async function sayYes(page: Page, number: number, answer: ServerStop | null) {
   await setStop(page, answer);
@@ -40,14 +50,14 @@ async function sayYes(page: Page, number: number, answer: ServerStop | null) {
   await page.getByTestId("monitor-stop-confirm").click();
 }
 
-test("the question names its port, focuses Cancel, moves no row and sends one stop", async ({ page }) => {
+test("the question names its port, focuses Cancel, moves no row above and sends one stop", async ({ page }) => {
   await openResources(page, CALM);
   const before = await places(page);
   await stopButton(port(page, 3000)).click();
   await expect(question(page)).toContainText("Stop the server on :3000?");
   await expect(question(page)).toContainText("About 0.4 GB");
   await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
-  expect(await places(page)).toEqual(before);
+  expectOnlyRoomMade(before, await places(page), 3000);
 
   // The second click of a double click lands where the first did.
   await page.getByTestId("monitor-stop-confirm").click();
@@ -65,6 +75,26 @@ test("the question names its port, focuses Cancel, moves no row and sends one st
   expect(await stops(page)).toEqual([11]);
   expect(await places(page)).toEqual(before);
 });
+
+for (const [width, locale] of [[1440, "en"], [1440, "ko"], [1040, "en"], [1040, "ko"]] as const) {
+  test(`the question keeps its air above the next row, and its buttons their place, at ${width} in ${locale}`, async ({ page }) => {
+    await openResources(page, CALM, { width, height: width === 1040 ? 720 : 900, locale });
+    const before = await places(page);
+    await stopButton(port(page, 5173)).click();
+    expectOnlyRoomMade(before, await places(page), 5173);
+    await page.keyboard.press("Escape");
+
+    await stopButton(port(page, 3000)).click();
+    const buttons = () => question(page).getByRole("button").evaluateAll((each) => each.map((button) => button.getBoundingClientRect().toJSON() as unknown));
+    const appeared = await buttons();
+    const row = (await port(page, 3000).boundingBox())!;
+    const words = (await question(page).boundingBox())!;
+    expect(words.y - row.y).toBeGreaterThanOrEqual(10);
+    expect(row.y + row.height - (words.y + words.height)).toBeGreaterThanOrEqual(10);
+    await guardOver(page);
+    expect(await buttons()).toEqual(appeared);
+  });
+}
 
 for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }] satisfies ServerStop[]) {
   test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
