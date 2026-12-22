@@ -158,7 +158,8 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreate
         : agent === null
           ? null
           : mapPlace === null ? t('goesHere', { agent }) : t('goes', { agent, place: mapPlace });
-  const organization = notes && onUseAsOrganization && !noAgent ? (
+  // Making an organization folder needs no agent, so the offer stands whether or not one is here.
+  const organization = notes && onUseAsOrganization ? (
     <p data-testid="map-start-organization" className="mt-1">
       {t('organizationAsk')}{' '}
       <Quiet testId="map-start-use-organization" busy={organizationBusy} onClick={onUseAsOrganization}>{t('organizationUse')}</Quiet>

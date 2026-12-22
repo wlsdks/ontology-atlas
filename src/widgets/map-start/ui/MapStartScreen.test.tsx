@@ -60,6 +60,12 @@ describe('the Map before its first concept', () => {
     expect(screen.getByTestId('map-start-use-organization')).toBeVisible();
   });
 
+  it('offers an organization folder for documents with no agent here, since it needs none', () => {
+    const act = show({ holds: { kind: 'notes', count: 2 }, stage: { kind: 'no-agent' } });
+    fireEvent.click(screen.getByTestId('map-start-use-organization'));
+    expect(act.onUseAsOrganization).toHaveBeenCalledTimes(1);
+  });
+
   it('asks nothing about an organization of code', () => {
     show();
     expect(screen.queryByTestId('map-start-organization')).toBeNull();
