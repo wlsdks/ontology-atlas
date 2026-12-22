@@ -17,8 +17,16 @@ pub(crate) struct SectionItem<'a> {
     pub(crate) line: usize,
     /// The text after the bullet on that line.
     pub(crate) opening: &'a str,
-    /// The text of each line folded into it, none empty.
-    continued: Vec<&'a str>,
+    /// Each line folded into it, none empty.
+    pub(crate) continued: Vec<FoldedLine<'a>>,
+}
+
+/// One line folded into an item, without its indent or the bullet of a nested item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FoldedLine<'a> {
+    /// The 1-based line of the file.
+    pub(crate) line: usize,
+    pub(crate) text: &'a str,
 }
 
 impl SectionItem<'_> {
@@ -32,13 +40,18 @@ impl SectionItem<'_> {
     pub(crate) fn text_from(&self, opening: &str) -> String {
         let mut text = opening.to_string();
         for line in &self.continued {
-            if !text.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(line);
+            fold_line(&mut text, line.text);
         }
         text
     }
+}
+
+/// Adds one more line to a text kept on one line.
+pub(crate) fn fold_line(text: &mut String, line: &str) {
+    if !text.is_empty() {
+        text.push(' ');
+    }
+    text.push_str(line);
 }
 
 /// Columns of leading space, a tab reaching the next multiple of four as CommonMark counts it.
@@ -53,7 +66,7 @@ fn indent_columns(line: &str) -> usize {
 
 /// The text after a list marker that a space, a tab or the line's end follows: a `-`, `*` or `+`
 /// bullet, or an ordered `1.` or `1)` of at most nine digits, as CommonMark allows.
-fn item_text(trimmed: &str) -> Option<&str> {
+pub(crate) fn item_text(trimmed: &str) -> Option<&str> {
     if let Some(text) = ["-", "*", "+"]
         .into_iter()
         .find_map(|bullet| after_mark(trimmed, bullet))
@@ -69,7 +82,7 @@ fn item_text(trimmed: &str) -> Option<&str> {
 }
 
 /// `---`, `* * *`, `___`: three or more of one of `-`, `*`, `_`, with only spaces or tabs between.
-fn is_thematic_break(trimmed: &str) -> bool {
+pub(crate) fn is_thematic_break(trimmed: &str) -> bool {
     let mut marks = trimmed
         .chars()
         .filter(|character| !matches!(character, ' ' | '\t'));
@@ -140,7 +153,7 @@ impl<'a> SectionReader<'a> {
         if let Some(item) = self.open.as_mut() {
             let text = item_text(trimmed).unwrap_or(trimmed);
             if !text.is_empty() {
-                item.continued.push(text);
+                item.continued.push(FoldedLine { line: number, text });
             }
         }
     }

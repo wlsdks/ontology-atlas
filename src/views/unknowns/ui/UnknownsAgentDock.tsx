@@ -1,14 +1,43 @@
-import type { ComponentProps } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { AcpChatPanel, AgentDockFrame } from '@/widgets/acp-chat-panel';
+import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/acp-chat-panel';
 
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
+type PageReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onOpeningRequestUnsent' | 'onTurnWorkChange' | 'onTerminalToolObservation'>>;
+
+/**
+ * The page's reports with the conversation's own, which follow an answer sent from Needs you; neither
+ * takes the other's turn for its own. The conversation hears a turn's end first and at once: the
+ * undo store announces the turn's record a moment later.
+ */
+function useBothReports(conversation: PageReports, page: PageReports): PageReports {
+  const { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation } = page;
+  return useMemo(() => ({
+    onTurnStarted: (start) => {
+      const ends = [conversation.onTurnStarted(start), onTurnStarted(start)];
+      return async (completion) => {
+        await Promise.all(ends.map((end) => end?.(completion)));
+      };
+    },
+    onOpeningRequestUnsent: (nonce) => {
+      conversation.onOpeningRequestUnsent(nonce);
+      onOpeningRequestUnsent(nonce);
+    },
+    onTurnWorkChange: (work) => {
+      conversation.onTurnWorkChange(work);
+      onTurnWorkChange(work);
+    },
+    onTerminalToolObservation: (event) => {
+      conversation.onTerminalToolObservation(event);
+      onTerminalToolObservation(event);
+    },
+  }), [conversation, onOpeningRequestUnsent, onTerminalToolObservation, onTurnStarted, onTurnWorkChange]);
+}
 
 /** The conversation docked beside Unknowns, where the settle and answer turns run and are undone. */
 export function UnknownsAgentDock({
@@ -30,7 +59,7 @@ export function UnknownsAgentDock({
 }: {
   open: boolean;
   runtime: { id: string; label: string };
-  runtimes: AcpChatPanelProps['runtimes'];
+  runtimes: NonNullable<AcpChatPanelProps['runtimes']>;
   onRuntimeChange: (runtimeId: string) => void;
   vaultRoot: string;
   mcpServers: unknown[];
@@ -39,13 +68,11 @@ export function UnknownsAgentDock({
   batchKeys: readonly string[];
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
-  onTurnStarted: AcpChatPanelProps['onTurnStarted'];
-  onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
-  onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
-  onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
   chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
-}) {
+} & PageReports) {
   const t = useTranslations('unknowns');
+  const conversation = useUnverifiedDockProps({ rootPath: vaultRoot, runtime, runtimes, onRuntimeChange, mcpServers, sessionEnabled: false });
+  const reports = useBothReports(conversation, { onTurnStarted, onOpeningRequestUnsent, onTurnWorkChange, onTerminalToolObservation });
   return (
     <AgentDockFrame
       open={open}
@@ -62,30 +89,14 @@ export function UnknownsAgentDock({
         <div data-unknowns-batch={batchKeys.join(' ')} className="contents">
           <AcpChatPanel
             key={runtime.id}
-            keepKey={`unknowns:${vaultRoot}:${runtime.id}`}
-            runtimeId={runtime.id}
-            runtimeLabel={runtime.label}
-            runtimes={runtimes}
-            onRuntimeChange={onRuntimeChange}
-            vaultRoot={vaultRoot}
-            askDoor={DESTINATION_ADDRESS.unverified}
-            mcpServers={mcpServers}
+            {...conversation}
+            {...reports}
             sessionEnabled={sessionEnabled}
-            resumeLatest
             putAway={!open}
-            openingRequest={openingRequest}
             knownSlugs={knownSlugs}
-            onTurnStarted={onTurnStarted}
-            onOpeningRequestUnsent={onOpeningRequestUnsent}
-            onTurnWorkChange={onTurnWorkChange}
-            onTerminalToolObservation={onTerminalToolObservation}
-            turnReadOnly={writingTurn}
           />
         </div>
       )}
     </AgentDockFrame>
   );
 }
-
-/** Every turn here may write; the conversation's undo covers what it changed. */
-const writingTurn = () => false;

@@ -1,23 +1,37 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { isTurnActive, turnScreen, useWorkRunSnapshot } from '@/features/work-run';
 import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
+import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
+import { useFolderAnswers } from './sent-answers';
 import { useAskRows } from './use-for-you-sources';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
+/** The questions a count read at `readAt` still holds though the person has answered them: one on its way, or one written after the read. */
+export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): number {
+  let answered = 0;
+  for (const turn of turns) if (isUnderWay(turn) || (isQuestionGone(answerStageOf(turn)) && (turn.endedAt ?? 0) >= readAt)) answered += 1;
+  return answered;
+}
+
 /**
  * The rail's count before Harness adds its proposals: the Atlas asks open in this folder's docks,
- * and the documents' rows from the counts-only read (no row text crosses the bridge). The read
- * runs in an effect, after the first paint, and again only when `folderStamp` (the folder's
- * fingerprint) changes or one of the folder's Unverified turns ends. Claude Code sessions are left
+ * and the documents' rows from the counts-only read (no row text crosses the bridge), less the
+ * questions whose answer is being written. The read runs in an effect, after the first paint, and
+ * again only when `folderStamp` (the folder's fingerprint) changes, one of the folder's Unverified
+ * turns ends, or an answer settled or was undone; never while an answer is being written, when the
+ * document may already have lost the question the count takes away. Claude Code sessions are left
  * out: their list is read only while For you is visible.
  */
 export function useForYouCount(rootPath: string | null, folderStamp: unknown): number {
   const asks = useAskRows(rootPath).length;
   const folder = useVaultSessionIdentityScope();
   const snapshot = useWorkRunSnapshot();
+  const { turns, stamp } = useFolderAnswers(rootPath);
+  const answering = useMemo(() => [...turns.values()].some(isUnderWay), [turns]);
   const turnEnds = useMemo(() => {
     const ended: number[] = [];
     for (const entry of snapshot.runs.values()) {
@@ -25,13 +39,17 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
     }
     return ended.join(',');
   }, [folder, snapshot]);
-  const [count, setCount] = useState<{ rootPath: string; value: number } | null>(null);
+  const [count, setCount] = useState<{ rootPath: string; value: number; readAt: number } | null>(null);
+  const counted = useRef<string | null>(null);
   useEffect(() => {
-    if (!rootPath) return;
+    if (!rootPath || (answering && counted.current === rootPath)) return;
     let current = true;
+    const readAt = Date.now();
     void readForYouRowCount(rootPath).then(
       (value) => {
-        if (current) setCount({ rootPath, value: value ?? 0 });
+        if (!current) return;
+        counted.current = rootPath;
+        setCount({ rootPath, value: value ?? 0, readAt });
       },
       // Unread, the badge counts the asks alone, as before the first read; For you says the read failed.
       (error: unknown) => reportWebviewError('unhandledrejection', error),
@@ -39,6 +57,6 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
     return () => {
       current = false;
     };
-  }, [rootPath, folderStamp, turnEnds]);
-  return asks + (count && count.rootPath === rootPath ? count.value : 0);
+  }, [rootPath, folderStamp, turnEnds, stamp, answering]);
+  return asks + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
 }

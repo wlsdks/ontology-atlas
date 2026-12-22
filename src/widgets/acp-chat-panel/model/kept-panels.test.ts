@@ -116,6 +116,47 @@ describe('kept agent panels', () => {
     expect(folderHolder('map:a', '/a')).toBeNull();
   });
 
+  const parkWaiting = (key: string, extra: Partial<AcpChatPanelProps> = {}, readOnly = false) => {
+    keptPanels.seat(key, props('/a', extra));
+    keptPanels.busyReporter(key)(true, readOnly, false, null, true);
+    keptPanels.leave(key);
+    keptPanels.dropLeft();
+  };
+
+  it('holds the folder for a turn that waited on its card, from the card until that turn ends', () => {
+    parkWaiting('map:a');
+    keptPanels.seat('project:a', props('/a', { sessionEnabled: false }));
+    keptPanels.update('project:a', props('/a'));
+    keptPanels.seat('library:a', props('/a'));
+    expect(keys()).toEqual(['map:a', 'project:a', 'library:a']);
+    expect(folderHolder('library:a', '/a')?.key).toBe('map:a');
+    expect(folderHolder('map:b', '/b')).toBeNull();
+
+    // Answered from another screen: it runs on, and still nothing else may start in its folder.
+    keptPanels.busyReporter('map:a')(true);
+    keptPanels.update('library:a', props('/a'));
+    expect(folderHolder('library:a', '/a')?.key).toBe('map:a');
+
+    keptPanels.busyReporter('map:a')(false);
+    expect(folderHolder('library:a', '/a')).toBeNull();
+    keptPanels.update('library:a', props('/a'));
+    expect(keys()).toEqual(['project:a', 'library:a']);
+  });
+
+  it('starts the next turn of a conversation that once waited without the hold', () => {
+    parkWaiting('map:a');
+    keptPanels.busyReporter('map:a')(false);
+    keptPanels.busyReporter('map:a')(true);
+    expect(folderHolder('library:a', '/a')).toBeNull();
+  });
+
+  it('lets a read-only turn wait on its card without holding the folder', () => {
+    parkWaiting('library:a', {}, true);
+    keptPanels.seat('map:a', props('/a'));
+    expect(keys()).toEqual(['library:a', 'map:a']);
+    expect(folderHolder('map:a', '/a')).toBeNull();
+  });
+
   it('ends a writing Library turn with its screen unless it was chosen to outlive it', () => {
     vi.useFakeTimers();
     keptPanels.seat('library:a:claude', props('/a', { parksTurns: 'chosen' }));

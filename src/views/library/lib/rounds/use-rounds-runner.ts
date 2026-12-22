@@ -64,6 +64,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue, ServiceList } from "@/features/library-rounds";
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
+import { answerTurns } from "@/widgets/acp-chat-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
 import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
@@ -235,6 +236,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const stateRef = useRef<RoundState | null>(null);
   const runningRef = useRef<RoundsRunnerValue['running']>(null);
   const lastTickRef = useRef<Date | null>(null);
+  /** When the clock first found an answer in the folder; a run it holds is as late as it was then. */
+  const answerHeldFromRef = useRef<Date | null>(null);
   const heldDueRef = useRef(new Map<string, string>());
   const [unrecorded, setUnrecorded] = useState<ReadonlyMap<string, RoundUnrecorded>>(NO_UNRECORDED);
   const manifestRef = useLatestRef(vault.manifest);
@@ -254,6 +257,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setMapChecks(EMPTY_MAP_CHECKS);
     setMapCheckRuns(NO_MAP_CHECK_RUNS);
     setMapCheckUnrecorded(NO_MAP_CHECK_UNRECORDED);
+    answerHeldFromRef.current = null;
     showWaiting([]);
   }, [showWaiting]);
 
@@ -271,6 +275,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     };
   }, [forgetFolder, rootPath]);
   const isOpenFolder = useCallback(() => openFolderRef.current === rootPath, [rootPath]);
+  /** What a run writes during an answer would join that answer's undo, so the clock starts none until it ends. */
+  const answerHolds = useCallback(() => {
+    if (!rootPath || !answerTurns.underWay(rootPath)) return false;
+    answerHeldFromRef.current ??= new Date();
+    return true;
+  }, [rootPath]);
 
   const codexRegisteredCommand = vault.agentConfigStatus?.codexRegisteredCommand ?? null;
   const codexConfigValid = vault.agentConfigStatus?.codexConfigValid === true;
@@ -849,7 +859,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const schedules: ScheduleRecord[] = [...(stateRef.current?.rounds ?? []), ...mapChecksRef.current];
     const withRoom = new Set<string>();
     for (const schedule of schedules) {
-      if (runningRef.current || schedule.kind !== "mapCheck" || !isRoundDue(schedule, now) || !allowedNow(schedule)) continue;
+      if (runningRef.current || answerHolds() || schedule.kind !== "mapCheck" || !isRoundDue(schedule, now) || !allowedNow(schedule)) continue;
       // Unanswered, the check waits for the next tick, as one without room does.
       const mayStart = await mapCheckMayStart({ overdue: isLongOverdue(schedule, now) }).catch((error: unknown) => {
         reportWebviewError("unhandledrejection", error);
@@ -858,7 +868,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       if (mayStart) withRoom.add(schedule.id);
     }
     if (!isOpenFolder()) return;
-    const running = runningRef.current !== null;
+    const running = runningRef.current !== null || answerHolds();
+    const heldFrom = running ? null : answerHeldFromRef.current;
+    if (!running) answerHeldFromRef.current = null;
     const plan = planTick({
       rounds: schedules,
       now,
@@ -889,12 +901,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       await refresh();
     }
     for (const planned of plan.due) {
-      if (runningRef.current || !isOpenFolder()) break;
+      if (runningRef.current || !isOpenFolder() || answerHolds()) break;
       const round = findSchedule(planned.id);
       if (!round || !isRoundDue(round, new Date()) || !allowedNow(round)) continue;
-      await runSchedule(round, triggerFor(round, now));
+      await runSchedule(round, triggerFor(round, heldFrom ?? now));
     }
-  }, [allowedNow, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
+  }, [allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
 
   useEffect(() => {
     tickRef.current = tick;
@@ -912,6 +924,17 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       clearInterval(timer);
     };
   }, [store]);
+
+  // A run held by an answer starts as the answer ends, not at the next minute.
+  useEffect(() => {
+    if (!store || !rootPath) return;
+    let answering = answerTurns.underWay(rootPath);
+    return answerTurns.subscribe(() => {
+      const was = answering;
+      answering = answerTurns.underWay(rootPath);
+      if (was && !answering) void tickRef.current();
+    });
+  }, [rootPath, store]);
 
   useEffect(() => {
     if (!store || typeof document === "undefined") return;

@@ -20,7 +20,7 @@ ended the app at once, and with it a half-written explanation or answer.
 ## What we did
 
 Each kind of text got the smallest place that outlives the press. An answer is kept under its
-question's own words (`src/views/unknowns/model/answer-drafts.ts`). A renamed document takes its
+question's own words (`src/features/question-answer/model/answer-drafts.ts`). A renamed document takes its
 draft along, and Rust makes the same change in the draft as in the file, so the save still knows
 what it replaces. The Wiki's question desk stays with its folder until the app closes
 (`src/views/library/model/turns/kept-desk-state.ts`). Where the text must go, the one question on

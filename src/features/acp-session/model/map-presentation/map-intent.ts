@@ -1,4 +1,4 @@
-import { parseAtlasToolCall } from '../tool-calls/atlas-tool-call';
+import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 
 /** Translates the Atlas read tool actually called into map state. Not the agent's sentences (one meaning has many wordings, and slugs get mentioned before a tool finishes): `tool_call.rawInput` is the exact argument, and only names that exist in the vault are passed. */
 export type AcpMapIntent =

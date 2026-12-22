@@ -1,6 +1,4 @@
-import { MCP_SERVER_NAME } from '@/shared/config';
-
-import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
+import { MCP_SERVER_NAME, VAULT_MCP_SERVER_NAME } from '@/shared/config';
 
 export interface AtlasToolCall {
   name: string;

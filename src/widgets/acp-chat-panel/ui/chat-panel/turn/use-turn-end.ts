@@ -15,6 +15,8 @@ type AcpSessionStatus = SessionState['status'];
 export interface AcpTurnEnd {
   ended: 'answered' | 'stopped' | 'failed';
   agentText: string;
+  /** The panel itself broke, so nothing connects again by itself. */
+  panelGone?: true;
 }
 
 /** The agent's words since the person's last turn. */

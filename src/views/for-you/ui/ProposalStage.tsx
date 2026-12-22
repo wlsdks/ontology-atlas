@@ -6,11 +6,7 @@ import { Button } from '@/shared/ui';
 
 import { forYouWaitingSince, waitAge, type ForYouHarnessRow, type ForYouRow } from '../model/for-you-row';
 import { costLineOf, evidenceCountOf, evidenceFigure, formatBytes, keepRefusalOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, type ImproveT } from './harness-text';
-import { FactRows, KEYED, KeyMark, MONO, PRIMARY, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
-
-/** The second answer: a filled plane with no edge, so the primary button stays the only one that stands out. */
-const QUIET_BUTTON =
-  'border-transparent bg-[color:var(--color-overlay-3)] shadow-none hover:border-transparent hover:bg-[color:var(--color-border-strong)] active:shadow-none';
+import { FactRows, KEYED, KeyMark, MONO, PRIMARY, QUIET_BUTTON, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
 
 /** A Keep pressed here: which proposal is being kept, and why each refused one was not. */
 export interface ForYouKeepState {

@@ -498,6 +498,7 @@ pub fn run() {
             vault::recorded_unknowns::recorded_unknowns_in_texts,
             vault::for_you::for_you_rows,
             vault::for_you::for_you_row_count,
+            vault::document_answers::document_answers,
             vault::map_analysis_record::read_map_analysis_record,
             vault::map_analysis_record::widest_mapped_share,
             organization::organization_overview,

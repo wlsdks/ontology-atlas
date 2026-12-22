@@ -77,6 +77,7 @@ export function AcpChatPanelKeeper() {
           <div className="contents" onKeyDown={(event) => passEscapeToSeat(event, panel.node)}>
             <ErrorBoundary
               resetKey={panel.key}
+              onError={() => keptPanels.crashed(panel.key)}
               fallback={({ error, reset }) => (
                 <WidgetErrorFallback
                   error={error}

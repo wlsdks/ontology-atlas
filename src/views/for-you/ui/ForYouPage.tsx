@@ -5,11 +5,14 @@ import { useLocale, useTranslations } from 'use-intl';
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
 import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
+import { useAnswers } from '../model/use-answers';
+import { useShownWork } from '../model/use-shown-work';
 import { useLatestPress } from '../model/use-latest-press';
 import { useForYouSources, vaultRowsOf, type ForYouSourceReads } from '../model/use-for-you-sources';
 import { ForYouView, type ForYouState } from './ForYouView';
@@ -64,7 +67,8 @@ export function ForYouPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
-  const { reads, rootPath, harnessActions } = useForYouSources(settledAt);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt);
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath });
@@ -90,9 +94,22 @@ export function ForYouPage() {
     },
     [locale, navigate, press, t, toast],
   );
+  const open = useCallback((address: AppAddress) => void navigate(address), [navigate]);
+  const answers = useAnswers({
+    rootPath,
+    turns,
+    selectedKey,
+    open,
+    onGone: () => {
+      toast.show(t('gone'), 'info');
+      setSettledAt(Date.now());
+    },
+  });
+  useShownWork(selectedKey, turns);
   const onSelect = useCallback(
-    (selected: { key: string; index: number }) => {
-      lastSelection = { rootPath, ...selected };
+    (row: { key: string; index: number }) => {
+      lastSelection = { rootPath, ...row };
+      setSelectedKey(row.key);
     },
     [rootPath],
   );
@@ -108,6 +125,8 @@ export function ForYouPage() {
       nowMs={nowMs}
       folderName={vault.handle?.name ?? null}
       onOpen={onOpen}
+      respond={chatWaits.respond}
+      answers={answers}
       initialKey={initialKey}
       onSelect={onSelect}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}

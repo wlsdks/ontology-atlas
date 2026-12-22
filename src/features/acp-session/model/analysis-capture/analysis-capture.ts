@@ -14,7 +14,7 @@ import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { resolveNodeAgentTarget, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 
-import { parseAtlasToolCall } from '../tool-calls/atlas-tool-call';
+import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { presentationRelationKey, presentationRelationKeysForGraphEdge } from '../map-presentation/presentation-trace';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
 import type { AcpTurnCompletion, AcpTurnStart } from '../use-acp-session';
