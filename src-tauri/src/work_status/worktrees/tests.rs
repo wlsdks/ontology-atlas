@@ -9,7 +9,8 @@ use super::lock::{
 };
 use super::remote::host_and_slug;
 use super::{
-    Standing, WorktreeRow, ZeroAheadEvidence, parse_porcelain, read_repository, standing_of,
+    KnownHeads, Standing, WorktreeRow, ZeroAheadEvidence, measure_heads, parse_porcelain,
+    read_repository, standing_of,
 };
 use crate::work_status::agent_processes::{
     AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
@@ -166,6 +167,66 @@ fn only_a_head_merged_off_the_first_parent_line_is_merged() {
         .filter(|row| row.standing == Standing::Merged)
         .count();
     assert_eq!(merged_rows, 1);
+}
+
+#[test]
+fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
+    let repo = Repo::new("known-heads");
+    let still = repo.worktree("feat/still");
+    let moved = repo.worktree("feat/moved");
+    repo.commit(&still, "a.md");
+    repo.commit(&moved, "b.md");
+    let base = repo.git(&repo.main, &["rev-parse", "HEAD"]);
+    let first = repo.rows();
+    let known = KnownHeads::of(&first, Some(&base), |row| !row.main_checkout);
+
+    repo.commit(&moved, "c.md");
+    let mut again = repo.rows();
+    assert_eq!(row(&again, "feat/moved").ahead, Some(2));
+    let no_repository = repo.dir.join("no-repository");
+    fs::create_dir(&no_repository).unwrap();
+    let mut measured_without_git = |base_head: &str| {
+        for row in &mut again {
+            (row.ahead, row.last_commit_at) = (None, None);
+        }
+        measure_heads(
+            &no_repository,
+            &no_repository,
+            &mut again,
+            Some("main"),
+            Some(base_head),
+            &known,
+        );
+        let facts = |branch| {
+            let row = row(&again, branch);
+            (row.ahead, row.last_commit_at.is_some())
+        };
+        (facts("feat/still"), facts("feat/moved"))
+    };
+    assert_eq!(
+        measured_without_git(&base),
+        ((Some(1), true), (None, false))
+    );
+    let another_base = "1".repeat(40);
+    assert_eq!(
+        measured_without_git(&another_base),
+        ((None, true), (None, false))
+    );
+}
+
+#[test]
+fn a_branch_merged_between_two_reads_reads_as_merged() {
+    let repo = Repo::new("merged-between");
+    let branch = repo.worktree("feat/done");
+    repo.commit(&branch, "a.md");
+    assert_eq!(row(&repo.rows(), "feat/done").standing, Standing::Ahead);
+    repo.git(
+        &repo.main,
+        &["merge", "-q", "--no-ff", "--no-edit", "feat/done"],
+    );
+    let merged = repo.rows();
+    assert_eq!(row(&merged, "feat/done").ahead, Some(0));
+    assert_eq!(row(&merged, "feat/done").standing, Standing::Merged);
 }
 
 #[test]
