@@ -1123,7 +1123,7 @@ fn a_project_connected_after_its_map_was_opened_is_readable_at_once() {
 #[test]
 fn the_reach_says_when_the_map_was_last_finalized_and_nothing_of_a_damaged_record() {
     let map = temp_dir("finalized-at");
-    let _scope = EnforcedScope::granting(&[map.to_path_buf()]);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*map));
     let finalized = || {
         code_reach::code_reach(&map.to_string_lossy())
             .unwrap()
