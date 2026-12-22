@@ -31,6 +31,9 @@ const BESIDE_PANEL = {
   camera: "absolute bottom-0 right-[calc((var(--map-panel-width)+0.75rem)*-1)]",
 } as const;
 
+/** How much taller than one row the wrapped legend stands; INDEX and the lens above it end that much higher. */
+const LEGEND_WRAP_VAR = "--topology-legend-wrap";
+
 function horizontalChromePx(element: HTMLElement): number {
   const style = getComputedStyle(element);
   return ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
@@ -106,6 +109,23 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
       keys.disconnect();
     };
   }, [hasCoverage, besidePanel]);
+
+  useLayoutEffect(() => {
+    const legend = legendRef.current;
+    if (!legend || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => {
+      const oneRow = Number.parseFloat(getComputedStyle(legend).minHeight) || 0;
+      root.style.setProperty(LEGEND_WRAP_VAR, `${Math.max(0, legend.offsetHeight - oneRow)}px`);
+    };
+    const resize = new ResizeObserver(publish);
+    resize.observe(legend);
+    publish();
+    return () => {
+      resize.disconnect();
+      root.style.removeProperty(LEGEND_WRAP_VAR);
+    };
+  }, []);
 
   const coverageShown = hasCoverage && coverageFits;
   useLayoutEffect(() => {

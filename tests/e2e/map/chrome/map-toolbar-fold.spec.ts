@@ -156,6 +156,11 @@ for (const locale of ["en", "ko"]) {
         const edge = (await panel.boundingBox())!.x;
         const legend = (await page.getByTestId("map-legend").boundingBox())!;
         expect(legend.x + legend.width, `the legend ends before the panel, ${where}`).toBeLessThanOrEqual(edge);
+        const list = page.getByTestId("topology-index-panel");
+        if (await list.isVisible()) {
+          const box = (await list.boundingBox())!;
+          expect(box.y + box.height, `the concept list ends above the legend, ${where}`).toBeLessThanOrEqual(legend.y);
+        }
         for (const [index, segment] of read.segments.entries()) {
           expect(segment.width, `segment ${index} is wide enough to press, ${where}`).toBeGreaterThanOrEqual(24);
           expect(segment.right, `segment ${index} ends before the panel, ${where}`).toBeLessThanOrEqual(edge);
