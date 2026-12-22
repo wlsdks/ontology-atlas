@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { it } from 'node:test';
 
+import '../../test-git/own-git-config.mjs';
 import { checkout, diskSnapshot } from './fixture-checkout.mjs';
 import { hashFolder, repositorySnapshot } from './snapshot.mjs';
 

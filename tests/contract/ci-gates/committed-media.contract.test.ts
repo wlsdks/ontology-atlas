@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { repositoryFiles } from "../../helpers/repository-files";
 /**
  * The repository commits only the media the product ships or the README shows. A screenshot,
  * recording or draft made while building or reviewing stays in the session scratchpad: once
@@ -23,9 +24,7 @@ const PRODUCT_MEDIA: ReadonlyArray<readonly [RegExp, string]> = [
   [/^assets\/brand\/moru\/source\//, "Moru source sheets, each named by moru-source.json"],
 ];
 
-const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
-  .split("\0")
-  .filter((path) => MEDIA.test(path));
+const tracked = repositoryFiles([], { tracked: true }).filter((path) => MEDIA.test(path));
 
 describe("committed media", () => {
   it("lives only where the product reads it", () => {

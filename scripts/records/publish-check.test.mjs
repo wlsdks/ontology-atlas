@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { QUOTE_MAX_WORDS, changedPosts, publishFindings } from './publish-check.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./publish-check.mjs', import.meta.url));

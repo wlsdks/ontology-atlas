@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import '../test-git/own-git-config.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from './worktree-overlap.mjs';
 
-const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+const env = { ...process.env };
 
 /** One clone with a `main` checkout and two worktrees, `ours` and `theirs`, cut from it. */
 function clone(t) {
@@ -16,7 +17,6 @@ function clone(t) {
   const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const main = join(root, 'main');
   git(root, 'init', '-q', '-b', 'main', main);
-  for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false']]) git(main, 'config', key, value);
   const write = (cwd, file, body) => writeFileSync(join(cwd, file), body);
   const commit = (cwd, file, body) => { write(cwd, file, body); git(cwd, 'add', file); git(cwd, 'commit', '-q', '-m', file); };
   commit(main, 'shared.txt', 'one\n');

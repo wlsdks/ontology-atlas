@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 
+import '../test-git/own-git-config.mjs';
 import { locateGlobalCssLine, readGlobalCss, readGlobalCssAt } from './global-css.mjs';
 
 const repo = mkdtempSync(path.join(tmpdir(), 'global-css-'));

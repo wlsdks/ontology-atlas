@@ -5,13 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { makeGit } from './bundle-branches.mjs';
 import { GH_FILE_CAP, listOpenPullRequests, parseArgs, runScan, scanConflicts } from './conflicts-scan.mjs';
-
-// Under a git hook GIT_DIR and friends are exported; a fixture `git init` or
-// `git config` would then act on the real repository. Both the
-// fixture calls and the script's own git calls inherit process.env, so strip it.
-for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
 
 function fixture(callback) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-conflicts-')));
@@ -23,9 +19,6 @@ function fixture(callback) {
   };
   try {
     sh('init', '-q', '-b', 'main');
-    sh('config', 'user.name', 'Fixture');
-    sh('config', 'user.email', 'fixture@example.invalid');
-    sh('config', 'commit.gpgsign', 'false');
     commit('shared.txt', 'one\ntwo\nthree\n', 'base');
     commit('other.txt', 'x\n', 'base other');
     // Three branches cut from main: one conflicting, one overlapping cleanly, one disjoint.

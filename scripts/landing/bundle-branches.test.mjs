@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { applyPrune, lockHold, mainWorktree, makeGit, ownPids, parseArgs, planBundle, prunePlan, selectBranches } from './bundle-branches.mjs';
 
 function fixture(callback) {
@@ -17,8 +18,6 @@ function fixture(callback) {
   };
   try {
     sh('init', '-q', '-b', 'main');
-    sh('config', 'user.name', 'Fixture');
-    sh('config', 'user.email', 'fixture@example.invalid');
     commit('shared.txt', 'one\ntwo\nthree\n', 'base');
     callback({ root, sh, commit, git: makeGit(root) });
   } finally {

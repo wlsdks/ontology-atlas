@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import "../lib/test-git/own-git-config.mjs";
 import { inspectCodexRunContract } from "../lib/desktop/codex-run-contract.mjs";
 import { extractCommentTokens } from "../quality/source-language/inventory.mjs";
 

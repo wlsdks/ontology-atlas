@@ -124,6 +124,9 @@ export function runSlowStep(row, {
   if (found.size > 0) say(`skip ${found.size} of ${units.length} ${adapter.noun}: passed on the same inputs; ${left.length} to run`);
   const unkeyed = left.filter((unit) => !keys.get(unit));
   if (unkeyed.length > 0) say(`${unkeyed.length} of them always run: ${refusalsOf(unkeyed, adapter, before)}`);
+  for (const [unit, climbs] of before?.wide ?? []) {
+    if (left.includes(unit)) say(`${unit} counts every file as its input until declared-climbs.mjs says what this reads: ${climbs.join('; ')}`);
+  }
   if (before && left.length === 0) return { ...nothing, code: 0, skipped: found.size, saved };
   const failedLater = step.kind === 'browser' ? null : build();
   if (failedLater) return failedLater;

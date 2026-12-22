@@ -4,6 +4,8 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * Blocks a message no code asks for: `used-message-keys-exist` is the other direction. A key is read
  * when a namespace the code names and the rest of the key both stand in it, the rest whole, under a
@@ -41,9 +43,9 @@ const SPECIFIED: Record<string, readonly string[]> = {
 };
 
 function filesUnder(dir: string, wanted: RegExp): string[] {
-  return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })
-    .filter((file) => wanted.test(file) && !/\.test\.tsx?$|(?:^|\/)(?:data|target)\//.test(file))
-    .map((file) => path.join(ROOT, dir, file));
+  return repositoryFiles(dir)
+    .filter((file) => wanted.test(file) && !/\.test\.tsx?$|(?:^|\/)data\//.test(file))
+    .map((file) => path.join(ROOT, file));
 }
 
 /** What the code says that a key can be read by. */

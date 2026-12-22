@@ -14,6 +14,7 @@ What these files are and how to write one: [README.md](README.md).
 
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
+- [A Rust crate reruns only for the files it reads](checks/a-crate-reruns-for-the-files-it-reads.md): after a local commit of page code alone, 619 summed test seconds no longer rerun in 643 of 679 commits (2026-12-22)
 - [Development builds keep line numbers and leave out what only a debugger reads](checks/a-debug-build-keeps-lines-not-types.md): one build leaves 2,545 MB in place of 3,187 (2026-12-19)
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
 - [The test of a fix is shown to fail on the code before the fix](checks/a-fix-brings-a-test-that-failed-before.md): 12 of 29 merged fixes had a new test that also passed on the old code (2026-12-19)
@@ -25,6 +26,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
+- [A test costs what it proves](checks/a-test-costs-what-it-proves.md): agent hook tests from 41–53 s to 11–15 s, push hook tests from 43 s to 14 s (2026-12-22)
 - [A test is chosen by what it reads, not only by what it imports](checks/a-test-is-chosen-by-what-it-reads.md): every disk read of the 1,590 unit test files is named; a change runs a few tests more (2026-12-19)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)

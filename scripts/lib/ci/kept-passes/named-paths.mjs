@@ -25,12 +25,13 @@ function add(found, path, snapshot) {
 /**
  * The paths the climbing literals (`../`) of one Rust source reach, from its own folder, its
  * crate's folder and the repository root. `root` says a literal climbs to the repository itself.
+ * With `bare` false, a literal of nothing but `..` is left to `rust-climbs.mjs`.
  */
-export function climbingPaths(text, { file, crate, snapshot }) {
+export function climbingPaths(text, { file, crate, snapshot, bare = true }) {
   const found = { files: new Set(), folders: new Set(), root: false };
   for (const [, literal] of text.matchAll(RUST_LITERAL)) {
     const climb = CLIMB.exec(literal)?.[0];
-    if (!climb || climb === '..') continue;
+    if (!climb || climb === '..' || (!bare && /^\/?[./]*$/.test(literal))) continue;
     for (const base of [posix.dirname(file), crate]) {
       const path = posix.normalize(posix.join(base, climb));
       if (inside(path)) add(found, clean(path), snapshot);
