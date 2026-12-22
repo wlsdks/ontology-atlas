@@ -20,7 +20,7 @@ describe('Review title bar on Merged', () => {
       },
     });
     fireEvent.click(await screen.findByTestId('changes-tab-merged'));
-    const repository = await screen.findByRole('button', { name: 'Change repository' });
+    const repository = await screen.findByRole('button', { name: /Change repository$/ });
     const meta = repository.closest<HTMLElement>('[data-page-header-meta]')!;
     const slash = within(meta).getByText('/');
     expect(slash).toHaveAttribute('aria-hidden');

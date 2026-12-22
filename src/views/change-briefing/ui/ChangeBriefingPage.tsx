@@ -552,6 +552,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
     <IconButton label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
+  const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
   /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
@@ -564,7 +565,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
       meta={sourceMissing || showsRecheck ? undefined : <span className="flex items-baseline gap-2">
         <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
-        <Button variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>
+        <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{repositoryName || git('chooseRepository')}</Button>
       </span>}
       actions={<>
         {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
