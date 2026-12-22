@@ -165,7 +165,19 @@ describe('opening a code folder that has no map yet', () => {
     expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
   });
 
-  it('never diverts the folder a creation door picked, whose shape the person already chose', async () => {
+  it('asks the same of the folder a new map was to be made in, which would be written among the code or not at all', async () => {
+    mocks.found = { ...PLAIN, isCode: true };
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.open({ starter: { locale: 'en' } });
+    });
+
+    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(mocks.putRecords).toHaveLength(0);
+  });
+
+  it('never diverts the folder a wiki was to be made in', async () => {
     mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 

@@ -43,7 +43,8 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
   3. Code explains itself, then its **Choose code folder** button picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
-  picker) or a chosen empty folder, with Empty's Holds choice above. Back
+  picker) or a chosen empty folder, with Empty's Holds choice above. A code
+  folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
   and Escape return focus to the card that led there. The cards carry no
   separate Preview: the creation step's stage plays what the starter makes;
 - Changes, which needs no folder, and one trust sentence.
