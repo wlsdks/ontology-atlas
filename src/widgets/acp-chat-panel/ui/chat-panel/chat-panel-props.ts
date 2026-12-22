@@ -23,7 +23,7 @@ import type {
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { ToolLabel } from '@/features/acp-session';
-import type { TurnActivityKind } from '../turn-activity';
+import type { BuildStep, TurnActivityKind } from '../turn-activity';
 import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
@@ -58,6 +58,8 @@ export interface AcpTurnWork {
   asking: boolean;
   request?: AcpTurnRequest | null;
   stopping?: boolean;
+  /** The step of a first map; absent on any other turn. */
+  buildStep?: BuildStep;
 }
 
 export interface OpeningRequest {

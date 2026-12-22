@@ -628,8 +628,6 @@
     "jsdom:src/widgets/search-palette/ui/SearchPalette.test.tsx": 2.953,
     "jsdom:src/widgets/topology-controls/ui/HubRail.a11y.test.tsx": 1.524,
     "jsdom:src/widgets/topology-controls/ui/HubRail.storage.test.tsx": 2.075,
-    "jsdom:src/widgets/topology-controls/ui/TopologyEmptyState.test.tsx": 2.883,
-    "jsdom:src/widgets/topology-controls/ui/VaultStartSteps.test.tsx": 3.029,
     "jsdom:src/widgets/topology-index-panel/ui/TopologyIndexPanel.test.tsx": 3.777,
     "jsdom:src/widgets/vault-agent-panel/model/panel-dismissal.test.ts": 0.849,
     "jsdom:src/widgets/vault-agent-panel/model/use-vault-agent.test.ts": 1.919,

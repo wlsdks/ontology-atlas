@@ -46,7 +46,6 @@ interface TopologyIndexSlotProps {
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug">;
   topologySceneControls: Pick<
     ReturnType<typeof useTopologySceneControls>,
-    | "starterRecoveryActive"
     | "realmActive"
     | "realmLedgerModel"
   >;
@@ -64,7 +63,7 @@ export function TopologyIndexSlot({
 
   const { selectedRelationActive } = topologyCanvasFocus;
   const {
-    starterRecoveryActive, realmActive, realmLedgerModel
+    realmActive, realmLedgerModel
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
   const { changedSlugs, recentChanges, spotlightOn, vault } = topologyVaultReadModel;
@@ -87,7 +86,7 @@ export function TopologyIndexSlot({
   const brokenDocCount = problems?.documentsWithErrors ?? 0;
 
   return (<>
-    {conceptIndex?.conceptCount !== 0 && !selectedRelationActive && !topologyCreateNodeBlockingActive && !starterRecoveryActive
+    {conceptIndex?.conceptCount !== 0 && !selectedRelationActive && !topologyCreateNodeBlockingActive
       ? indexSlotFrames.map((frame) => (
         <div
           // Keyed so collapse and expand take turns in the slot with the shared `.map-overlay-in`

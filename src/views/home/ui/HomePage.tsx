@@ -1,6 +1,7 @@
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
 import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
+import { useFirstMapRun } from "../model/agent/use-first-map-run";
 import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-activity";
 import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
@@ -33,6 +34,7 @@ import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays"
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useProjects } from "@/features/project-data-source";
+import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
@@ -371,6 +373,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
   const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
   const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring });
+  const firstMap = useFirstMapRun({
+    folder: topologyVaultReadModel.placeRoot,
+    project: topologyVaultReadModel.placeRoot === null ? null : firstMapSource(topologyVaultReadModel.placeRoot),
+    conceptCount: topologyVaultReadModel.ontologyInsight?.nodes.length ?? 0,
+  });
 
   const indexSlotFrames: ReadonlyArray<{ state: IndexPanelState; exiting: boolean }> =
     indexSlotSwap.leaving === null
@@ -513,7 +520,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologySceneControls = useTopologySceneControls({
     pathSourceSlug, pathTargetSlug, analysisMode, expandAllActive, setRouteState, setExpandAllActive,
-    setFitViewToken, toast, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
+    setFitViewToken, mapEntryTicket, localGraphRoot, conceptIndex, topologyGraphStats,
     projectsQuery, activeCategory, topologyVisibleCount, setTopologyGraphStats, topologyExplorationLenses,
     topologyVaultReadModel, topologyGraphProjection, topologyRouteControls, topologyPreferences,
     topologyAuthoring, topologyCanvasFocus
@@ -635,6 +642,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           onCoverageShownChange={setCoverageShown}
           localGraphRoot={localGraphRoot}
           inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}
+          firstMapRun={firstMap.run}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
@@ -725,6 +733,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       </div>
       {grayArea.inspector}
       <TopologyAgentDock
+        firstMapReports={firstMap.reports}
         vaultAgentPrefill={vaultAgentPrefill}
         chatSuggestions={chatSuggestions}
         routeState={routeState}

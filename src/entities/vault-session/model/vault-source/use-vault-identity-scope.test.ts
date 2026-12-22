@@ -41,6 +41,11 @@ describe('useVaultIdentityScope', () => {
     expect(result.current).toBe('local:ontology');
   });
 
+  it('keeps the saved keys of a folder that screens call by its project', () => {
+    mocks.handle = { ...handle('shop'), rootPath: '/work/shop/atlas' } as FileSystemDirectoryHandle;
+    expect(renderHook(() => useVaultIdentityScope()).result.current).toBe('local:atlas');
+  });
+
   it('distinguishes same-name handles for transient session state', () => {
     const firstHandle = handle('ontology');
     const secondHandle = handle('ontology');

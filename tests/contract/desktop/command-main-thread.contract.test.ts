@@ -143,6 +143,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'library/round_texts.rs', fn: 'read_round_texts', because: 'reads page texts of any size' },
   { file: 'open_vault/listed_folder.rs', fn: 'read_listed_folder', because: 'walks and reads a whole folder' },
   { file: 'open_vault/picked_folder.rs', fn: 'read_picked_folder', because: 'reads the notes a folder may keep its map in' },
+  { file: 'open_vault/picked_folder.rs', fn: 'read_project_outline', because: 'lists the names of a whole project' },
   { file: 'vault/edit.rs', fn: 'vault_edit_check_text', because: 'reads every note for a claimed uid' },
   { file: 'vault/edit.rs', fn: 'vault_edit_moved_text', because: 'edits a note of any size' },
   { file: 'vault/edit.rs', fn: 'vault_edit_text', because: 'edits a held text while a save may be running' },

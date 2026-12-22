@@ -198,7 +198,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ the topology empty state sends folder work to \/docs\/ and never offers the app's own download/,
+    /✓ the map's start screen sends folder work to \/docs\/ and never offers the app's own download/,
   );
   assert.match(
     result.stdout,
@@ -807,7 +807,7 @@ const withoutComments = (file, source) =>
 test("desktop readiness verdicts survive deleting comments and comments that name a forbidden string", () => {
   const strip = (file, appended = "") => [file, (source) => withoutComments(file, source) + appended];
   const result = readinessWith(Object.fromEntries([
-    strip("src/widgets/topology-controls/ui/TopologyEmptyState.tsx"),
+    strip("src/views/home/ui/map-surfaces/MapStartSurface.tsx"),
     strip("src/views/download/model/macos-release.generated.ts"),
     strip(
       ".github/workflows/deploy-pages.yml",

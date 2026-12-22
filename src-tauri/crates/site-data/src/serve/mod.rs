@@ -249,6 +249,11 @@ enum Request {
     ListedFolder { files: Vec<::open_folder::SentFile> },
     #[serde(rename = "read_picked_folder")]
     PickedFolder { files: Vec<::open_folder::SentFile> },
+    #[serde(rename = "read_project_outline")]
+    ProjectOutline {
+        files: Vec<::open_folder::SentFile>,
+        of: folder_answers::project_outline::OutlineOf,
+    },
     #[serde(rename = "wiki_judge_page_write")]
     WikiJudgePageWrite(wiki_judgement::JudgePageWriteAsked),
     #[serde(rename = "meaning_transition_prepare")]
@@ -483,6 +488,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::RoundTexts { pages }) => answered(held_texts::round_texts(&pages)),
         Ok(Request::ListedFolder { files }) => answered(held_texts::listed_folder(&files)),
         Ok(Request::PickedFolder { files }) => answered(held_texts::picked_folder(&files)),
+        Ok(Request::ProjectOutline { files, of }) => {
+            answered(held_texts::project_outline(&files, of))
+        }
         Ok(Request::WikiJudgePageWrite(asked)) => {
             answered(wiki_judgement::judge_page_write(&asked))
         }
