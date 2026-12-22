@@ -19,22 +19,6 @@ struct CallerWithoutAMint;
 struct CallerReadFromARequest;
 
 /// ```
-/// # #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-/// # pub struct RepositoryId(u32);
-/// # impl atlas_contract::TopicId for RepositoryId {}
-/// atlas_contract::topics! { Worktrees { repository: RepositoryId } }
-/// # fn main() {}
-/// ```
-/// ```compile_fail,E0277
-/// # #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-/// # pub struct RepositoryId(u32);
-/// # impl atlas_contract::TopicId for RepositoryId {}
-/// atlas_contract::topics! { Worktrees { repository: &'static str } }
-/// # fn main() {}
-/// ```
-struct TopicWithATextField;
-
-/// ```
 /// # use atlas_contract::{Answers, FailureCode, Operation, Query};
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } }

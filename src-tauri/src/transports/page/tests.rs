@@ -101,7 +101,7 @@ fn this_thread() -> String {
     format!("{:?}", thread::current().id())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn named_twice() -> &'static str {
     "the command list"
 }

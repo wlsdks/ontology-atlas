@@ -1,7 +1,7 @@
 [package]
 name = "atlas-contract"
 version = "0.1.0"
-description = "The words every crate shares about an operation: its kinds, its failure codes and the topics signals name"
+description = "The words every crate shares about an operation: its kinds, who answers them and its failure codes"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -12,7 +12,7 @@ kind = "foundation"
 domain = "shared"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+serde = "1"
 
 [dev-dependencies]
 # The doc-tests show that a wrong addition to the catalogue does not compile, so they name the

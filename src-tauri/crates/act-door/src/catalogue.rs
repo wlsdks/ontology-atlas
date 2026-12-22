@@ -17,7 +17,6 @@ mod tests;
 type Ask = Box<dyn Fn(&Value) -> Result<Dispatched, Failure> + Send + Sync>;
 
 /// Every operation this program answers, by the name its callers use.
-#[derive(Default)]
 pub struct Catalogue {
     operations: HashMap<&'static str, Ask>,
 }
@@ -93,7 +92,7 @@ pub struct DuplicateOperation {
 
 #[derive(Default)]
 pub struct CatalogueBuilder {
-    catalogue: Catalogue,
+    operations: HashMap<&'static str, Ask>,
     duplicate: Option<DuplicateOperation>,
 }
 
@@ -125,12 +124,14 @@ impl CatalogueBuilder {
     pub fn build(self) -> Result<Catalogue, DuplicateOperation> {
         match self.duplicate {
             Some(duplicate) => Err(duplicate),
-            None => Ok(self.catalogue),
+            None => Ok(Catalogue {
+                operations: self.operations,
+            }),
         }
     }
 
     fn add(&mut self, name: &'static str, ask: Ask) {
-        if self.catalogue.operations.insert(name, ask).is_some() {
+        if self.operations.insert(name, ask).is_some() {
             self.duplicate = Some(DuplicateOperation { name });
         }
     }

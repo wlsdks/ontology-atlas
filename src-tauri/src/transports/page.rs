@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use act_door::{AnswerJson, Catalogue, Dispatched, Failure, PageMint};
+use act_door::{AnswerJson, Catalogue, CatalogueBuilder, Dispatched, Failure, PageMint};
 use serde_json::Value;
 use tauri::Runtime;
 use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
@@ -13,10 +13,11 @@ mod tests;
 pub(crate) fn handler<R: Runtime>(
     command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    let mint = PageMint::take().expect("the app installs one invoke handler");
     Arc::new(PageTransport {
-        mint,
-        catalogue: Catalogue::default(),
+        mint: PageMint::take().expect("the app installs one invoke handler"),
+        catalogue: CatalogueBuilder::default()
+            .build()
+            .expect("every operation has a name of its own"),
     })
     .before(command_list)
 }
