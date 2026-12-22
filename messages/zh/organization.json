@@ -791,5 +791,13 @@
       "fresh": "{voices} 个来源，最新为 {date}",
       "stale": "{voices} 个来源，最新为 {date}，已超过 {window} 天"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {现在是组织文件夹了。} other {现在是组织文件夹了。已把 # 份文档复制到资料中，原文件保持不变。}}",
+    "unread": "有 {count} 份文档无法读取为文本，因此未复制。",
+    "undo": "撤销",
+    "undone": "已删除副本，恢复为原来的文件夹。",
+    "undoneKept": "有 {count} 个文件之后被修改过，因此保留；其余副本已删除。",
+    "undoFailed": "无法删除副本。请检查该文件夹是否可写入。"
   }
 }

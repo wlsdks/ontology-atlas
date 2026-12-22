@@ -43,6 +43,14 @@ The folder's own files decide, never a setting (`VaultShape`, from
   notice says why ("Measures is only in an organization folder, so this opened
   the map of {folder}."); the website answers with the not-found screen.
 - An empty folder, or no folder, shows the codebase rail.
+- A folder of plain documents becomes one from the map's first card, with Use
+  as an organization folder. The documents it counts are copied into
+  `sources/`, each under the folder it lies in, and the originals stay; a name
+  already taken by another text gets a number. A toast says how many were
+  copied and offers Undo, which removes the copies and the template unless
+  they changed since; a changed one stays and the toast says so. Only the
+  Markdown documents the app counts are copied; a PDF beside them is added
+  with Add sources.
 
 `g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
 and `g e` to Measures where the rail shows them. Flow has no place in the

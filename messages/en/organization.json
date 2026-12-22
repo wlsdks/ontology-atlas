@@ -791,5 +791,13 @@
       "fresh": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}",
       "stale": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}, older than {window} days"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {This is now an organization folder.} one {This is now an organization folder. # document was copied into sources; the original is untouched.} other {This is now an organization folder. # documents were copied into sources; the originals are untouched.}}",
+    "unread": "{count, plural, one {# document could not be read as text, so it was not copied.} other {# documents could not be read as text, so they were not copied.}}",
+    "undo": "Undo",
+    "undone": "The copies are gone, and this is a plain folder again.",
+    "undoneKept": "{count, plural, one {# file was changed since, so it stays. The other copies are gone.} other {# files were changed since, so they stay. The other copies are gone.}}",
+    "undoFailed": "The copies could not be taken back. Check that the folder can be written to."
   }
 }
