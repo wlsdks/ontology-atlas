@@ -290,5 +290,8 @@
   },
   "commit": {
     "byWith": "{author} · 공동 작성 {names}"
-  }
+  },
+  "messageLabel": "커밋 제목",
+  "confirmButton": "커밋",
+  "pushOptIn": "커밋하고 푸시"
 }

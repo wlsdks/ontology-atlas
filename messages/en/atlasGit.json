@@ -290,5 +290,8 @@
   },
   "commit": {
     "byWith": "{author} · co-authored by {names}"
-  }
+  },
+  "messageLabel": "Commit subject",
+  "confirmButton": "Commit",
+  "pushOptIn": "Commit and push"
 }

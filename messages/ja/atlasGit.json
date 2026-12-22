@@ -290,5 +290,8 @@
   },
   "commit": {
     "byWith": "{author} · 共同作成者：{names}"
-  }
+  },
+  "messageLabel": "コミットの件名",
+  "confirmButton": "Commit",
+  "pushOptIn": "コミットしてプッシュ"
 }

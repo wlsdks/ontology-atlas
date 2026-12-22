@@ -31,6 +31,11 @@ const commits = (count: number) =>
     merge: false,
   }));
 
+// A word another change removed shows as its key; neither the types nor the unit tests notice.
+test.afterEach(async ({ page }) => {
+  expect(await page.locator("body").innerHTML()).not.toContain("atlasGit.");
+});
+
 test("5,000 files are listed at once, few of them drawn, and a tick out of sight is kept", async ({ page }) => {
   const rows = manyRows(5_000);
   await openRepository(page, { changes: [changesWith(rows, { total: 12_406 })] });

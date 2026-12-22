@@ -290,5 +290,8 @@
   },
   "commit": {
     "byWith": "{author} · 共同作者：{names}"
-  }
+  },
+  "messageLabel": "提交标题",
+  "confirmButton": "Commit",
+  "pushOptIn": "提交并推送"
 }
