@@ -34,19 +34,27 @@ export interface QuestionRow extends ConceptLabel {
   statement: string;
 }
 
-/** What a row's document says about its concept, for the person deciding it. */
+/** An uncertainty line of a document that a read or a run settles, not a person. */
+export interface UnverifiedLine {
+  /** Its first line in the document. */
+  line: number;
+  statement: string;
+}
+
+/** What a document with a kept or question row already says, so the person can answer from it. */
 export interface RowDocument {
   slug: string;
-  /** The body's first paragraph; `null` when it opens with none. */
+  /** Its first paragraph, whole; `null` when it has none. */
   definition: string | null;
-  /** The items under `## Excludes` and `## Includes`, in the document's order. */
+  /** The items under `## Excludes`, in order; empty when the section is missing. */
   excludes: string[];
+  /** The items under `## Includes`, in order; empty when the section is missing. */
   includes: string[];
-  /** The uncertainty lines that ask the person nothing. */
-  unverified: { line: number; statement: string }[];
-  /** The code file the concept starts in, as the frontmatter's `path` says it. */
+  /** Its other open uncertainty lines, in line order; never one listed as a question. */
+  unverified: UnverifiedLine[];
+  /** The frontmatter's `path`, as written. */
   path: string | null;
-  /** Characters across the definition and the three lists, which decide how the row opens. */
+  /** The characters of the definition, both lists and the unverified lines. */
   readingChars: number;
 }
 
@@ -54,7 +62,7 @@ export interface RowDocument {
 export interface ForYouVaultRows {
   kept: KeptRow[];
   questions: QuestionRow[];
-  /** Each row's document once, by slug; a row may outlive its entry. */
+  /** One entry for each document with a row, by slug; none for one that could not be read again. */
   documents: RowDocument[];
 }
 

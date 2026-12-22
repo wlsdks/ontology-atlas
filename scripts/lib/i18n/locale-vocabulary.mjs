@@ -215,7 +215,7 @@ export const VOCABULARY = {
         'changeBriefing.recheck.title',
         'gitBriefing.title',
         'searchWidgets.shortcuts.rows.goTo_changes',
-        'forYou.action.unknowns',
+        'forYou.consequence.answer',
       ],
     },
   },
