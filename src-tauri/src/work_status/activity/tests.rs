@@ -178,6 +178,7 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
         read.stamp, fresh.stamp,
         "staging and committing move the stamp"
     );
+    assert!(0 < fresh.read_at_ms && fresh.read_at_ms < read.read_at_ms);
 
     let stamps = activity_stamps(&main).expect("stamps read");
     assert_eq!(stamps.get("feat-lines"), Some(&read.stamp));

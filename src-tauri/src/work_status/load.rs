@@ -15,19 +15,23 @@
     )
 )]
 
-mod attribute;
-mod source;
+pub(super) mod attribute;
+pub(super) mod ports;
+pub(super) mod programs;
+pub(super) mod source;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
 use attribute::{LoadGroup, Measured, SessionLoad, WorktreeLoad, attribute, by_session};
+use ports::PortRow;
+use programs::OutsidePrograms;
 use source::{CpuTicks, LoadSource, Pressure};
 
 use super::agent_processes::{ProcessFacts, under_agents};
@@ -47,6 +51,9 @@ const STEP_SLACK_MS: i64 = 2_000;
 /// What the page asks one sample about, beside the worktrees.
 #[derive(Clone, Copy)]
 pub(crate) struct Asked<'a> {
+    /// The granted repository the sample and its offers belong to.
+    #[expect(dead_code, reason = "no sample makes an offer yet")]
+    pub(crate) root: &'a Path,
     /// Atlas's own agent sessions.
     pub(crate) acp_pids: &'a [u32],
     /// The sessions the page shows.
@@ -60,6 +67,7 @@ pub(crate) struct Asked<'a> {
 impl<'a> Asked<'a> {
     pub(crate) fn new(acp_pids: &'a [u32], session_pids: &'a [u32]) -> Self {
         Self {
+            root: Path::new("/repo"),
             acp_pids,
             session_pids,
             step_starts_ms: None,
@@ -106,6 +114,10 @@ pub(crate) struct LoadRead {
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
+    /// By port; `None`: not read in this sample.
+    pub(crate) ports: Option<Vec<PortRow>>,
+    /// `None`: not read in this sample.
+    pub(crate) outside_programs: Option<OutsidePrograms>,
 }
 
 impl LoadRead {
@@ -116,6 +128,8 @@ impl LoadRead {
             outside: vec![],
             sessions: BTreeMap::new(),
             mac: None,
+            ports: None,
+            outside_programs: None,
         }
     }
 }
@@ -192,6 +206,7 @@ pub(crate) fn sample(
         acp_pids,
         session_pids,
         step_starts_ms,
+        ..
     } = asked;
     let facts = source.processes().ok_or(())?;
     let under = under_agents(&facts);
@@ -290,6 +305,8 @@ pub(crate) fn sample(
             load_average_1: load_averages.map(|averages| rounded(averages.one_minute)),
             load_average_5: load_averages.map(|averages| rounded(averages.five_minutes)),
         }),
+        ports: None,
+        outside_programs: None,
     };
     Ok((
         read,

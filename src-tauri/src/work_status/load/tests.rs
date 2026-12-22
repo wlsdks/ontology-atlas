@@ -566,7 +566,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
     let failed = serde_json::to_value(LoadRead::failed()).expect("serializes");
     assert_eq!(
         failed,
-        serde_json::json!({"status": "failed", "worktrees": {}, "outside": [], "sessions": {}, "mac": null})
+        serde_json::json!({"status": "failed", "worktrees": {}, "outside": [], "sessions": {}, "mac": null, "ports": null, "outsidePrograms": null})
     );
     assert_eq!(
         serde_json::to_value(LoadStatus::Read).expect("serializes"),
@@ -887,6 +887,7 @@ mod step_cpu {
                 &mut self.mac,
                 &worktrees(),
                 Asked {
+                    root: std::path::Path::new("/repo"),
                     acp_pids: &[],
                     session_pids: &[AGENT],
                     step_starts_ms: Some(&starts),
@@ -958,6 +959,7 @@ mod step_cpu {
             &mut clock.mac,
             &worktrees(),
             Asked {
+                root: std::path::Path::new("/repo"),
                 acp_pids: &[],
                 session_pids: &[AGENT],
                 step_starts_ms: Some(&starts),

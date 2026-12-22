@@ -18,6 +18,7 @@ use std::time::SystemTime;
 
 use serde::Serialize;
 
+use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{base_reference, git_read, read_admin_file};
 use super::worktrees::{is_plain_ref_name, points_back};
@@ -81,6 +82,8 @@ pub(crate) struct WorktreeActivity {
     pub(crate) latest_file: Option<String>,
     /// The uncommitted files, last changed first, at most `FILES_LISTED`.
     pub(crate) files: Vec<ChangedFile>,
+    /// When Git was asked for them.
+    pub(crate) read_at_ms: i64,
     /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
     pub(crate) behind: Option<u32>,
     /// Commits of `HEAD` on no remote-tracking branch; `None` when unread.
@@ -445,6 +448,7 @@ fn is_hidden_format(c: char) -> bool {
 }
 
 fn uncommitted(folder: &Path) -> WorktreeActivity {
+    let read_at_ms = now_ms();
     let status = git_read(
         folder,
         &[
@@ -466,6 +470,7 @@ fn uncommitted(folder: &Path) -> WorktreeActivity {
         uncommitted: status.map(|_| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
+        read_at_ms,
         behind: None,
         unpushed: None,
         committed_files: vec![],

@@ -13,10 +13,18 @@ mod agent_processes;
 mod agent_sessions;
 pub(crate) mod cleanup;
 mod command_line;
+#[cfg(test)]
+mod contract_samples;
+mod dev_server_stop;
+mod field;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
+mod lease;
 mod load;
+mod process_signal;
+mod step_trail;
+mod tracked_files;
 mod worktrees;
 
 use std::collections::{BTreeMap, HashMap};
@@ -178,6 +186,78 @@ pub fn work_status_activity(
     })
 }
 
+/// The steps of the last 15 minutes that started or changed after the answer of serial `since`, for
+/// every session and subagent; from memory alone. `None` while the steps read is off.
+#[tauri::command(async)]
+pub fn work_status_step_trail(
+    repository_path: String,
+    since: Option<u64>,
+) -> Option<step_trail::StepTrailRead> {
+    crate::blocking::in_place(|| step_trail::read(&granted_root(&repository_path).ok()?, since))
+}
+
+/// Every tracked file of the listed worktrees among `worktree_ids` as one dot, laid out by folder
+/// in `width` by `height` px. Only names of the folders drawn reach the page.
+#[tauri::command(async)]
+pub fn work_status_field(
+    repository_path: String,
+    worktree_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Option<field::FieldRead> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let side = |px: u32| px.clamp(field::MIN_SIDE_PX, field::MAX_SIDE_PX);
+        field::read(&root, &worktree_ids, side(width), side(height))
+    })
+}
+
+/// The names of the files one dot of field `generation` stands for, 8 at most.
+#[tauri::command(async)]
+pub fn work_status_field_names(
+    repository_path: String,
+    generation: u64,
+    dot: u32,
+) -> Option<Vec<String>> {
+    crate::blocking::in_place(|| {
+        field::names(&granted_root(&repository_path).ok()?, generation, dot)
+    })
+}
+
+/// The files sessions opened or left uncommitted that changed after the answer of serial `since`,
+/// on the dots of field `generation`; a join in memory.
+#[tauri::command(async)]
+pub fn work_status_field_lights(
+    repository_path: String,
+    generation: u64,
+    since: Option<u64>,
+) -> Option<field::FieldLightsRead> {
+    crate::blocking::in_place(|| {
+        field::lights(&granted_root(&repository_path).ok()?, generation, since)
+    })
+}
+
+/// Sends one `SIGTERM` to the dev server that offer `offer_id` names, after reading its identity
+/// again, and answers what became of it. The page never names a process.
+#[tauri::command(async)]
+pub fn work_status_stop_server(
+    app: AppHandle,
+    sessions: State<'_, AcpSessions>,
+    repository_path: String,
+    offer_id: u64,
+) -> Option<dev_server_stop::ServerStop> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let log_folder = app.path().app_data_dir().ok()?;
+        let acp_pids: Vec<u32> = sessions
+            .session_roots()
+            .iter()
+            .map(|(pid, _)| *pid)
+            .collect();
+        dev_server_stop::stop(&root, offer_id, &acp_pids, &log_folder)
+    })
+}
+
 /// The person switched the steps read on or off (on by default). Off holds in Rust: the session
 /// files are read without tool names, inputs or results, and every step held leaves memory.
 #[tauri::command(async)]
@@ -272,6 +352,7 @@ pub fn work_status_load(
         load::load_read(
             &agent_sessions::worktree_folders(&root),
             load::Asked {
+                root: &root,
                 acp_pids: &acp_pids,
                 session_pids: &session_pids,
                 step_starts_ms: step_starts_ms.as_ref(),
