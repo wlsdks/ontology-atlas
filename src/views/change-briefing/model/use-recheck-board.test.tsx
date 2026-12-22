@@ -93,7 +93,7 @@ describe('useRecheckBoard', () => {
     git.causes.mockImplementation(named);
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA, B) } });
     await waitFor(() => expect(groupsOf(result.current)).toHaveLength(2));
-    await waitFor(() => expect(result.current.steady).toBe(true), { timeout: 2000 });
+    await waitFor(() => expect(result.current.steady).toBe(true));
     vi.useFakeTimers();
     try {
       rerender({ list: listOf(B) });
@@ -123,7 +123,7 @@ describe('useRecheckBoard', () => {
       return { ...answer, outcome: 'committed' };
     });
     const place = { groupKey: 'g', tier: 'first', title: '', meta: '' } as const;
-    await waitFor(() => expect(result.current.steady).toBe(true), { timeout: 2000 });
+    await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', rows, place));
     await waitFor(() => expect(result.current.presses.g).toBeDefined());
     expect(during).toEqual([['capabilities/a', 'capabilities/b']]);
@@ -137,7 +137,7 @@ describe('useRecheckBoard', () => {
 
     own.marked.clear();
     git.commit.mockRejectedValue(new Error('git refused'));
-    await waitFor(() => expect(result.current.steady).toBe(true), { timeout: 2000 });
+    await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', rows, place));
     await waitFor(() => expect(result.current.notices.g).toMatchObject({ kind: 'refused' }));
     expect([...own.marked]).toEqual([]);
