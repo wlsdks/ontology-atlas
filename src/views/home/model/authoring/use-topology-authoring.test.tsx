@@ -193,7 +193,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   it("saves the explanation and a concept edit checked against the text each was made from", async () => {
     const saveDoc = vi.fn(async () => {});
     const saveDocBody = vi.fn(async () => {});
-    const { result } = renderAuthoring({ saveDoc, saveDocBody });
+    const { result, toast } = renderAuthoring({ saveDoc, saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
     await act(async () => {
@@ -204,6 +204,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     });
 
     expect(saveDocBody.mock.calls).toEqual([["capabilities/doctor", "New body.\n", { expectedText: RAW }]]);
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.saved", "success", expect.objectContaining({ label: "manualWrite.undo" }));
     expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 

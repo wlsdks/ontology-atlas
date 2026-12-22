@@ -176,9 +176,9 @@
     "placeMore": "{count} more, type to find"
   },
   "explanationEdit": {
-    "saved": "Explanation saved",
-    "error": "Could not save the explanation.",
-    "conflict": "This file was changed elsewhere (another editor or an agent) first, so nothing was saved. Your text is still here; saving again replaces the explanation with it."
+    "saved": "Body of “{name}” saved",
+    "error": "Could not save.",
+    "conflict": "This file was changed elsewhere (another editor or an agent) first, so nothing was saved. Your text is still here; saving again replaces what the file says with it."
   },
   "light3d": {
     "legendLabel": "3D map key",
