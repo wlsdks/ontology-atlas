@@ -7,7 +7,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ detectAcpRuntimes: () => d
 const { useNoAgentHere } = await import('./use-no-agent-here');
 
 describe('useNoAgentHere', () => {
-  beforeEach(() => detect.mockReset());
+  beforeEach(() => {
+    detect.mockReset();
+  });
 
   it('asks nothing while Claude Code is there', () => {
     expect(renderHook(() => useNoAgentHere(false)).result.current).toBe(false);
