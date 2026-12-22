@@ -249,7 +249,7 @@ fn resolve(root: &Path, id: &str) -> Option<(PathBuf, PathBuf)> {
 }
 
 /// The main checkout is the folder holding the common `.git` directory; a bare repository has none.
-fn main_folder(common: &Path) -> Option<PathBuf> {
+pub(super) fn main_folder(common: &Path) -> Option<PathBuf> {
     if common.file_name()? != ".git" {
         return None;
     }

@@ -34,6 +34,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
+use super::activity::main_folder;
 use super::agent_processes::{AgentProcess, AgentTool};
 use super::fingerprint::common_dir;
 #[cfg(target_os = "macos")]
@@ -651,17 +652,17 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
     let Some(common) = common_dir(root) else {
         return vec![];
     };
-    let Some(main) = common
-        .parent()
-        .map(|folder| normalize(&folder.to_string_lossy()))
-    else {
-        return vec![];
-    };
+    // A bare repository has no main checkout: its parent is any folder of the person's.
+    let main = main_folder(&common).map(|folder| normalize(&folder.to_string_lossy()));
     let linked = admin_ids_by_worktree(&common)
         .into_iter()
-        .filter(|(folder, id)| folder.starts_with(&main) || points_back(folder, &common, id))
+        .filter(|(folder, id)| {
+            main.as_ref().is_some_and(|main| folder.starts_with(main))
+                || points_back(folder, &common, id)
+        })
         .collect::<Vec<_>>();
-    std::iter::once((main, MAIN_CHECKOUT_ID.to_string()))
+    main.map(|main| (main, MAIN_CHECKOUT_ID.to_string()))
+        .into_iter()
         .chain(linked)
         .collect()
 }
