@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 
 import { createSilenceCounter, newStepLog, runLogged, runWatched, SILENT_EXIT, silentLimitMs } from './watched-step.mjs';
 
@@ -21,20 +20,10 @@ function sink() {
 
 const node = (script) => `'${process.execPath}' -e '${script}'`;
 
+/** Whether the process still works: a killed one is listed as a zombie (`Z`) until the system collects it. */
 function processRuns(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The processes of `pids` still there once each had time to go: a killed one stays until the system collects it. */
-async function leftRunning(pids, withinMs) {
-  const deadline = Date.now() + withinMs;
-  while (pids.some(processRuns) && Date.now() < deadline) await delay(10);
-  return pids.filter(processRuns);
+  const state = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+  return state !== '' && !state.startsWith('Z');
 }
 
 describe('silence limit', () => {
@@ -113,7 +102,7 @@ describe('a watched step', { skip: process.platform === 'win32' && 'the runner d
     assert.equal(ended, `[focused-checks] ended after 5 min without output, with every process it started: ${command}\n`);
     // Only the innermost process is named: the one the others wait for.
     assert.match(waiting, new RegExp(`^  ${started[1]} \\(processor [\\d:.]+\\): .*setInterval.*\\n$`));
-    assert.deepEqual(await leftRunning(started, 10_000), []);
+    assert.deepEqual(started.filter(processRuns), []);
   });
 });
 
