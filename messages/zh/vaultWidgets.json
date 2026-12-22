@@ -257,7 +257,7 @@
         },
         "ontology": {
           "label": "地图文档",
-          "tooltip": "地图文档：只含出现在地图上的概念（{count}）"
+          "tooltip": "地图文档：地图上的概念，以及说明它们的文档（{count}）"
         }
       },
       "pinnedHeader": "已固定 · {count}",

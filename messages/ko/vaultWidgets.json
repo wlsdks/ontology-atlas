@@ -257,7 +257,7 @@
         },
         "ontology": {
           "label": "지도 문서",
-          "tooltip": "지도 문서: 지도에 나오는 개념 문서만 ({count})"
+          "tooltip": "지도 문서: 지도의 개념과, 그 개념을 설명하는 문서 ({count})"
         }
       },
       "pinnedHeader": "고정 · {count}",

@@ -97,7 +97,7 @@ export type ProjectFacts = { domains: number, capabilities: number, elements: nu
  */
 documents: number,
 /**
- * Relations with both ends in the project.
+ * Relations with both ends in the project, the project's own among them, as the map counts them.
  */
 relations: number,
 /**

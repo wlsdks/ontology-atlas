@@ -257,7 +257,7 @@
         },
         "ontology": {
           "label": "マップの文書",
-          "tooltip": "マップの文書：マップに現れる概念だけ({count})"
+          "tooltip": "マップの文書：マップの概念と、それを説明する文書({count})"
         }
       },
       "pinnedHeader": "固定 · {count}",

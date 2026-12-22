@@ -257,7 +257,7 @@
         },
         "ontology": {
           "label": "Map docs",
-          "tooltip": "Map docs: only concepts that appear on the map ({count})"
+          "tooltip": "Map docs: the concepts on the map and the notes that describe them ({count})"
         }
       },
       "pinnedHeader": "Pinned · {count}",
