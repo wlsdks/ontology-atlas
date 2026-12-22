@@ -102,6 +102,42 @@ fn an_edit_is_held_and_put_back_with_the_file_open_again() {
     assert_eq!(stopped(&planted)["ready"], false);
 }
 
+/// A note behind a mark is somebody's text. What Git itself writes there never is, whichever of its
+/// commands wrote it.
+#[test]
+fn an_edit_on_the_line_of_a_mark_is_held() {
+    type Before = fn(&Planted);
+    let befores: [(&str, Before); 4] = [
+        ("as the merge left it", |_| {}),
+        ("staged with its marks", |planted| {
+            planted.git(&["add", "a.txt"]);
+        }),
+        ("its marks written again", |planted| {
+            planted.git(&["checkout", "--merge", "a.txt"]);
+        }),
+        ("written again once settled", |planted| {
+            choose(planted, "a.txt", Choice::Ours);
+            planted.git(&["checkout", "--merge", "a.txt"]);
+        }),
+    ];
+    for (what, before) in befores {
+        let planted = usual("settle-label");
+        before(&planted);
+        let answer = choose(&planted, "a.txt", Choice::Theirs);
+        assert_eq!(answer, done(), "{what}");
+
+        let planted = usual("settle-label");
+        before(&planted);
+        let text = text(&planted, "a.txt").unwrap();
+        let noted = text.replacen(">>>>>>> ", ">>>>>>> ask Mina about ", 1);
+        assert_ne!(noted, text);
+        planted.write("a.txt", &noted);
+        let answer = choose(&planted, "a.txt", Choice::Theirs);
+        assert_eq!(put_back(&planted, &answer), json!({"state": "back"}));
+        assert_eq!(bytes(&planted, "a.txt"), noted.as_bytes(), "{what}");
+    }
+}
+
 #[test]
 fn an_edit_that_cannot_be_held_is_asked_about_first() {
     let planted = three("settle-full");

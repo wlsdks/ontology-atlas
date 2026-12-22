@@ -1,6 +1,6 @@
 //! The marks Git writes into a file in conflict, and the two sides between them.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use crate::coded_error::coded;
@@ -11,7 +11,7 @@ use crate::git::repository_files::printed;
 const USUAL: usize = 7;
 
 /// The marks of one file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Marks {
     size: usize,
 }
@@ -23,6 +23,14 @@ pub(super) struct Place<'a> {
     pub(super) line: usize,
     pub(super) ours: Vec<&'a str>,
     pub(super) theirs: Vec<&'a str>,
+}
+
+/// The mark before what a side is called.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sign {
+    Ours = b'<' as isize,
+    Common = b'|' as isize,
+    Theirs = b'>' as isize,
 }
 
 impl Default for Marks {
@@ -75,6 +83,19 @@ impl Marks {
             .any(|line| self.is(line, b'<') || self.is(line, b'>'))
     }
 
+    /// The lines that start or end a conflict, whole.
+    pub(super) fn ends_in(self, text: &[u8]) -> BTreeSet<&[u8]> {
+        text.split(|byte| *byte == b'\n')
+            .filter(|line| self.is(line, b'<') || self.is(line, b'>'))
+            .collect()
+    }
+
+    /// What a search for such lines looks for, as `grep -E` spells it.
+    pub(super) fn searched(self) -> String {
+        let size = self.size;
+        format!("^(<{{{size}}}|>{{{size}}})([[:space:]]|$)")
+    }
+
     /// How many conflicts start in `text`.
     pub(super) fn places_in(self, text: &[u8]) -> usize {
         text.split(|byte| *byte == b'\n')
@@ -82,19 +103,46 @@ impl Marks {
             .count()
     }
 
-    /// Whether the texts are one but for the names after the marks: a merge that is made again calls
-    /// the other side otherwise.
-    pub(super) fn are_all_that_differs(self, one: &[u8], other: &[u8]) -> bool {
-        let unnamed = |line| {
-            let is_named = b"<>|".iter().any(|sign| self.is(line, *sign));
-            if is_named {
-                line.get(..self.size).unwrap_or(line)
-            } else {
-                line
+    /// Whether `here` is the text Git had `written` but for what its marks call the sides, where
+    /// `is_gits` says that Git may call the side of that sign so.
+    pub(super) fn are_all_that_differs(
+        self,
+        written: &[u8],
+        here: &[u8],
+        mut is_gits: impl FnMut(Sign, &str) -> bool,
+    ) -> bool {
+        let lines = |text| <[u8]>::split(text, |byte| *byte == b'\n');
+        let mut is_same = |written: &[u8], here: &[u8]| {
+            if written == here {
+                return true;
             }
+            let named = |sign: Sign| {
+                let is_of = self.is(written, sign as u8) && self.is(here, sign as u8);
+                let (_, after) = self.side_in(written).filter(|_| is_of)?;
+                let (name, of_here) = self.side_in(here)?;
+                (after == of_here).then_some((sign, name))
+            };
+            let mut signs = [Sign::Ours, Sign::Common, Sign::Theirs].into_iter();
+            let named = signs.find_map(named);
+            named.is_some_and(|(sign, name)| is_gits(sign, name))
         };
-        let lines = |text| <[u8]>::split(text, |byte| *byte == b'\n').map(unnamed);
-        lines(one).eq(lines(other))
+        let (mut written, mut here) = (lines(written), lines(here));
+        loop {
+            match (written.next(), here.next()) {
+                (None, None) => return true,
+                (Some(written), Some(here)) if is_same(written, here) => {}
+                _ => return false,
+            }
+        }
+    }
+
+    /// The name of the side in a mark, and what follows: the file's own name there after a colon,
+    /// where the sides call it otherwise, and the end of the line.
+    fn side_in(self, mark: &[u8]) -> Option<(&str, &str)> {
+        let named = mark.get(self.size..)?.strip_prefix(b" ")?;
+        let named = std::str::from_utf8(named).ok()?;
+        let end = named.find([':', '\r']).unwrap_or(named.len());
+        named.split_at_checked(end)
     }
 
     /// The sides of each conflict, without the text both started from, which `diff3` marks keep.
@@ -164,12 +212,33 @@ mod tests {
     }
 
     #[test]
-    fn a_text_is_the_same_under_another_name_of_the_side_alone() {
-        let one = b"a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> side\n";
-        let named = b"a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> 1a2b\n";
-        assert!(MARKS.are_all_that_differs(one, named));
-        let edited = b"a\n<<<<<<< HEAD\nx!\n=======\ny\n>>>>>>> 1a2b\n";
-        assert!(!MARKS.are_all_that_differs(one, edited));
+    fn a_text_is_the_same_under_another_name_that_git_gives_the_side() {
+        let written = "a\n<<<<<<< HEAD:old.txt\nx\n=======\ny\n>>>>>>> 1a2b\n";
+        let is_same = |edit: [&str; 2]| {
+            let here = written.replace(edit[0], edit[1]);
+            assert_ne!(here, written);
+            let is_gits = |sign, name: &str| match sign {
+                Sign::Ours => name == "ours",
+                Sign::Common => false,
+                Sign::Theirs => name == "side",
+            };
+            MARKS.are_all_that_differs(written.as_bytes(), here.as_bytes(), is_gits)
+        };
+        for same in [["1a2b", "side"], ["HEAD:", "ours:"]] {
+            assert!(is_same(same), "{same:?}");
+        }
+        for edit in [
+            ["1a2b", "side, but see below"],
+            ["1a2b", "ours"],
+            [">>>>>>> 1a2b", ">>>>>>>"],
+            ["old.txt", "new.txt"],
+            ["HEAD", "side"],
+            ["=======", "======= note"],
+            ["x\n", "x!\n"],
+            ["1a2b\n", "1a2b"],
+        ] {
+            assert!(!is_same(edit), "{edit:?}");
+        }
     }
 
     #[test]

@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use super::conflicts::{GitConflict, Shape, conflicts};
 use super::entries::{Entry, put, when_free};
+use super::marks::Sign;
 use super::stopped::{Conflict, Stopped};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
 use super::{GitSettleAnswer, words};
@@ -190,10 +191,42 @@ impl Press<'_> {
         let text = Standing::read(repo_root, path);
         Ok(match (written, text) {
             (Ok(written), Some(Standing::File { bytes, .. })) => {
-                !self.shown.marks.are_all_that_differs(&written, &bytes)
+                let marks = self.shown.marks;
+                !marks.are_all_that_differs(&written, &bytes, |sign, name| {
+                    self.is_what_git_calls(sign, name)
+                })
             }
             _ => true,
         })
+    }
+
+    /// As `git checkout --merge` calls the sides, and beside a merge made again as the merge itself did.
+    fn is_what_git_calls(&self, sign: Sign, name: &str) -> bool {
+        let again = match sign {
+            Sign::Ours => "ours",
+            Sign::Common => "base",
+            Sign::Theirs => "theirs",
+        };
+        if name == again {
+            return true;
+        }
+        if !self.conflict.is_left_made_again || sign != Sign::Theirs {
+            return false;
+        }
+        // The branch or the commit that the person named to Git.
+        if name.is_empty() || name.chars().any(char::is_control) {
+            return false;
+        }
+        let commit = format!("{name}^{{commit}}");
+        let ask = [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &commit,
+        ];
+        let found = printed(self.repo_root, &ask, b"");
+        found.is_ok_and(|found| self.stopped.heads == [readable(&found).trim().to_string()])
     }
 }
 

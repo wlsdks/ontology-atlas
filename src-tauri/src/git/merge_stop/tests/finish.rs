@@ -187,3 +187,81 @@ fn a_hook_that_says_no_leaves_the_merge_as_it_stood() {
     assert_eq!(Whole::of(&planted), before);
     assert_eq!(stopped(&planted)["ready"], true);
 }
+
+/// A text about marks, in a file of both sides and in a new one of the person's own.
+const ABOUT_MARKS: &str = "Look for\n<<<<<<< HEAD\nand\n>>>>>>> branch\n";
+
+/// Another program staged the file with its marks, and no list says that it was in conflict.
+#[test]
+fn a_file_that_holds_its_marks_is_finished_by_no_press() {
+    let about = [("about.md", ABOUT_MARKS)];
+    let sides = Sides {
+        before: &[("a.txt", COMMON), about[0]],
+        ours: &[Write("a.txt", OURS)],
+        theirs: &[Write("a.txt", THEIRS)],
+    };
+    let planted = sides.stop("finish-with-marks");
+    with_a_name(&planted);
+    planted.write(".git/MERGE_MSG", "Merge branch 'side'\n");
+    planted.write("about.md", format!("{ABOUT_MARKS}more\n"));
+    planted.write("new.md", ABOUT_MARKS);
+    planted.git(&["add", "--all"]);
+    assert_eq!(listed(&planted), ["a.txt"]);
+    assert_eq!(stopped(&planted)["ready"], false);
+    let not_ready = json!({"state": "notReady", "paths": ["a.txt"]});
+    assert_eq!(finish(&planted), not_ready);
+    assert_eq!(
+        choose(&planted, "a.txt", Choice::Theirs)["state"],
+        "settled"
+    );
+    assert_eq!(finish(&planted)["state"], "committed");
+    assert_eq!(text(&planted, "a.txt").unwrap().as_bytes(), THEIRS);
+    assert_as_committed(&planted);
+}
+
+/// Nothing makes the merge again there, and Atlas had not seen the conflict before it was staged.
+#[cfg(unix)]
+#[test]
+fn before_git_2_38_a_file_that_holds_its_marks_is_named() {
+    let planted = usual("finish-with-marks-old");
+    with_a_name(&planted);
+    planted.git(&["add", "a.txt"]);
+    let _old = with_git(&planted, "2.37.7", ":");
+    assert_eq!(listed(&planted), Vec::<String>::new());
+    let not_ready = json!({"state": "notReady", "paths": ["a.txt"]});
+    assert_eq!(finish(&planted), not_ready);
+    planted.write("a.txt", "settled\n");
+    planted.git(&["add", "a.txt"]);
+    assert_eq!(finish(&planted)["state"], "committed");
+}
+
+/// Git writes a name with a line break over two lines of its list.
+#[cfg(unix)]
+#[test]
+fn every_conflict_is_listed_where_a_name_breaks_the_line() {
+    let names = ["a.txt", "b\nx.txt", "c\n#\ta.txt", "z.txt"];
+    let before = names.map(|name| (name, COMMON));
+    let ours = names.map(|name| Write(name, OURS));
+    let theirs = names.map(|name| Write(name, THEIRS));
+    let planted = Sides {
+        before: &before,
+        ours: &ours,
+        theirs: &theirs,
+    }
+    .stop("finish-line-break");
+    with_a_name(&planted);
+    assert_eq!(listed(&planted), names);
+    planted.git(&["add", "--all"]);
+    assert_eq!(listed(&planted), names);
+    let not_ready = json!({"state": "notReady", "paths": names});
+    assert_eq!(finish(&planted), not_ready);
+    for name in names {
+        choose(&planted, name, Choice::Theirs);
+    }
+    assert_eq!(listed(&planted), names);
+    assert_eq!(finish(&planted)["state"], "committed");
+    for name in names {
+        assert_eq!(text(&planted, name).unwrap().as_bytes(), THEIRS, "{name}");
+    }
+    assert_as_committed(&planted);
+}

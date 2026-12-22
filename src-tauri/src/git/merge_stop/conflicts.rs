@@ -292,7 +292,7 @@ impl Look<'_> {
 }
 
 /// What the objects of the conflicts say that their entries do not.
-struct Blobs {
+pub(super) struct Blobs {
     sizes: HashMap<String, u64>,
     texts: HashMap<String, Vec<u8>>,
 }
@@ -321,7 +321,22 @@ impl Blobs {
             }
         }
         let every = sides.union(&compared).map(|id| format!("{id}\n"));
-        let asked: String = every.collect();
+        Self::of(repo_root, every.collect(), |id| {
+            if compared.contains(id) {
+                LARGEST_PICTURE
+            } else {
+                LONGEST_POINTER
+            }
+        })
+    }
+
+    /// The blobs `asked` for, one id in a line, each with its text where that has no more bytes than
+    /// `most` says.
+    pub(super) fn of(
+        repo_root: &Path,
+        asked: String,
+        most: impl Fn(&str) -> u64,
+    ) -> Result<Self, String> {
         let check = ["cat-file", "--batch-check"];
         let answer = printed(repo_root, &check, asked.as_bytes())?;
         let mut measured = HashMap::new();
@@ -331,14 +346,7 @@ impl Blobs {
                 measured.insert(id.to_string(), size.parse().unwrap_or(u64::MAX));
             }
         }
-        let is_read = |(id, size): &(&String, &u64)| {
-            let most = if compared.contains(id.as_str()) {
-                LARGEST_PICTURE
-            } else {
-                LONGEST_POINTER
-            };
-            **size <= most
-        };
+        let is_read = |(id, size): &(&String, &u64)| **size <= most(id);
         let read: Vec<CommitId> = measured
             .iter()
             .filter(is_read)
@@ -357,7 +365,7 @@ impl Blobs {
         })
     }
 
-    fn text(&self, id: &str) -> Option<&[u8]> {
+    pub(super) fn text(&self, id: &str) -> Option<&[u8]> {
         self.texts.get(id).map(Vec::as_slice)
     }
 
