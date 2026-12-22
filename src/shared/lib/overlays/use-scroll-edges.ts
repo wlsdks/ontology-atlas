@@ -1,0 +1,44 @@
+import { useLayoutEffect, useState, type CSSProperties } from 'react';
+
+export type ScrollEdges = 'top' | 'bottom' | 'both' | null;
+
+/** Scrollers paint no bar on macOS, so a fade, `fade` tall, says which edge hides more. */
+export function scrollEdgeMask(edges: ScrollEdges, fade: string = 'var(--tabbar-edge-fade)'): CSSProperties | undefined {
+  const mask =
+    edges === 'both' ? `linear-gradient(to bottom, transparent 0, black ${fade}, black calc(100% - ${fade}), transparent 100%)`
+    : edges === 'bottom' ? `linear-gradient(to bottom, black calc(100% - ${fade}), transparent 100%)`
+    : edges === 'top' ? `linear-gradient(to bottom, transparent 0, black ${fade})`
+    : null;
+  return mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
+}
+
+/** Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. */
+export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdges {
+  const [edges, setEdges] = useState<ScrollEdges>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const check = () => {
+      const top = element.scrollTop > 1;
+      const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+      setEdges(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null);
+    };
+    const resize = new ResizeObserver(check);
+    const observeChildren = () => {
+      resize.disconnect();
+      resize.observe(element);
+      for (const child of element.children) resize.observe(child);
+      check();
+    };
+    const mutation = new MutationObserver(observeChildren);
+    mutation.observe(element, { childList: true });
+    element.addEventListener('scroll', check, { passive: true });
+    observeChildren();
+    return () => {
+      element.removeEventListener('scroll', check);
+      resize.disconnect();
+      mutation.disconnect();
+    };
+  }, [ref]);
+  return edges;
+}

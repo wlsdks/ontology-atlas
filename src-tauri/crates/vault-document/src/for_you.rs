@@ -14,11 +14,15 @@
 //! the name of the domain it names. Only the documents that have a row, and their domains,
 //! are read again for it, and a domain only when the walk listed it: a reference never reaches a
 //! file the walk leaves out (a hidden or skipped folder, `wiki/`).
+//!
+//! Beside the rows, once for each document that has one, stands what that document says
+//! (`row_document`), from the same second read: the person answers with it in view. The count does
+//! none of this.
 
 use std::collections::HashMap;
 
 use answer_format::whitespace::trim;
-use confined_files::{ConfinedPath, VaultRoot};
+use confined_files::{ConfinedPath, VaultRoot, utf16_order};
 use serde::Serialize;
 
 use crate::document::Document;
@@ -26,6 +30,7 @@ use crate::frontmatter::Frontmatter;
 use crate::recorded_unknowns::{
     UnknownRow, concept_files, recorded_unknowns, recorded_unknowns_in, recorded_unknowns_listed,
 };
+use crate::row_document::{RowDocument, UnverifiedLine};
 use crate::uncertainty_items::UnknownState;
 
 /// A concept document a person reserved for their decision.
@@ -70,11 +75,13 @@ pub struct QuestionRow {
     pub concept: ConceptLabel,
 }
 
-/// The vault's rows for For you: reserved documents by slug, then questions by slug and line.
+/// The vault's rows for For you: reserved documents by slug, then questions by slug and line; and
+/// what each document with a row says, once, by slug.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct ForYouRows {
     pub kept: Vec<KeptRow>,
     pub questions: Vec<QuestionRow>,
+    pub documents: Vec<RowDocument>,
 }
 
 impl ForYouRows {
@@ -85,17 +92,17 @@ impl ForYouRows {
 }
 
 /// The For you rows of every concept document of the vault at `root`, each concept named in
-/// `locale` (`en`, `ko`, ...). A file that cannot be read adds no row and never fails the call.
+/// `locale` (`en`, `ko`, ...). A file that cannot be read adds nothing and never fails the call.
 pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
     let listing = root.markdown_listing();
     let listed: HashMap<String, &ConfinedPath> = concept_files(root, &listing)
         .into_iter()
         .map(|(file, slug)| (slug, file))
         .collect();
-    let rows = folded(recorded_unknowns_listed(root, &listing).rows);
-    labelled(rows, locale, |slug| {
+    let rows = recorded_unknowns_listed(root, &listing).rows;
+    described(rows, locale, |slug| {
         let snapshot = listed.get(slug)?.read_snapshot().ok()??;
-        Some(Document::from_bytes(snapshot.bytes).frontmatter().clone())
+        Some(Document::from_bytes(snapshot.bytes))
     })
 }
 
@@ -103,55 +110,110 @@ pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
 /// browser specs and `pnpm ui:look`, which have no folder to walk.
 pub fn for_you_rows_in(notes: Vec<(String, String)>, locale: &str) -> ForYouRows {
     let texts: HashMap<String, String> = notes.iter().cloned().collect();
-    labelled(folded(recorded_unknowns_in(notes).rows), locale, |slug| {
-        let text = texts.get(slug)?;
-        Some(Document::from_bytes(text.as_bytes()).frontmatter().clone())
+    described(recorded_unknowns_in(notes).rows, locale, |slug| {
+        texts.get(slug).map(|text| Document::from_text(text))
     })
 }
 
-/// How many rows `for_you_rows` lists: what the rail shows, read without naming a concept.
+/// How many rows `for_you_rows` lists: what the rail shows, read without naming or describing a
+/// concept.
 pub fn for_you_row_count(root: &VaultRoot) -> usize {
     folded(recorded_unknowns(root).rows).count()
 }
 
-/// `rows` with each concept's label, `read` giving a document's frontmatter by its slug; each
-/// document is read once however many rows name it.
-fn labelled(
-    mut rows: ForYouRows,
-    locale: &str,
-    read: impl Fn(&str) -> Option<Frontmatter>,
-) -> ForYouRows {
-    let mut held: HashMap<String, Option<Frontmatter>> = HashMap::new();
-    let mut label = |slug: &str| -> ConceptLabel {
-        let mut frontmatter_of = |slug: &str| -> Option<Frontmatter> {
-            held.entry(slug.to_string())
-                .or_insert_with(|| read(slug))
-                .clone()
-        };
-        let Some(frontmatter) = frontmatter_of(slug) else {
+/// Each document `read` gives by its slug, read once however many rows name it.
+struct HeldDocuments<Read> {
+    read: Read,
+    held: HashMap<String, Option<Document>>,
+}
+
+impl<Read: Fn(&str) -> Option<Document>> HeldDocuments<Read> {
+    fn get(&mut self, slug: &str) -> Option<&Document> {
+        self.held
+            .entry(slug.to_string())
+            .or_insert_with(|| (self.read)(slug))
+            .as_ref()
+    }
+
+    /// The name of the document a `domain` reference names: a slug, or a bare name under
+    /// `domains/`.
+    fn domain_name(&mut self, reference: &str, locale: &str) -> Option<String> {
+        if let Some(domain) = self.get(reference) {
+            return name_in(domain.frontmatter(), locale);
+        }
+        if reference.contains('/') {
+            return None;
+        }
+        self.get(&format!("domains/{reference}"))
+            .and_then(|domain| name_in(domain.frontmatter(), locale))
+    }
+
+    fn label(&mut self, slug: &str, locale: &str) -> ConceptLabel {
+        let Some(document) = self.get(slug) else {
             return ConceptLabel::default();
         };
-        let domain = stated(&frontmatter, "domain").and_then(|reference| {
-            // A slug, or a bare name under `domains/`.
-            let named = frontmatter_of(reference).or_else(|| {
-                (!reference.contains('/'))
-                    .then(|| frontmatter_of(&format!("domains/{reference}")))
-                    .flatten()
-            });
-            named.and_then(|domain| name_in(&domain, locale))
-        });
+        let name = name_in(document.frontmatter(), locale);
+        let reference = stated(document.frontmatter(), "domain").map(str::to_string);
         ConceptLabel {
-            name: name_in(&frontmatter, locale),
-            domain,
+            name,
+            domain: reference.and_then(|reference| self.domain_name(&reference, locale)),
         }
+    }
+}
+
+/// `rows`, in the reader's order, folded for a person, with each concept's label and what each
+/// document with a row says.
+fn described(
+    rows: Vec<UnknownRow>,
+    locale: &str,
+    read: impl Fn(&str) -> Option<Document>,
+) -> ForYouRows {
+    let mut documents = HeldDocuments {
+        read,
+        held: HashMap::new(),
     };
-    for kept in &mut rows.kept {
-        kept.concept = label(&kept.slug);
+    let (set_aside, for_a_person): (Vec<_>, Vec<_>) = rows
+        .into_iter()
+        .partition(|row| matches!(row.state, UnknownState::Unread | UnknownState::NeedsRun));
+    let mut answer = folded(for_a_person);
+    for kept in &mut answer.kept {
+        kept.concept = documents.label(&kept.slug, locale);
     }
-    for question in &mut rows.questions {
-        question.concept = label(&question.slug);
+    for question in &mut answer.questions {
+        question.concept = documents.label(&question.slug, locale);
     }
-    rows
+
+    let mut unverified: HashMap<String, Vec<UnverifiedLine>> = HashMap::new();
+    for row in set_aside {
+        unverified
+            .entry(row.slug)
+            .or_default()
+            .push(UnverifiedLine {
+                line: row.line.unwrap_or_default(),
+                statement: row.statement,
+            });
+    }
+    let mut slugs: Vec<&str> = answer
+        .kept
+        .iter()
+        .map(|kept| kept.slug.as_str())
+        .chain(
+            answer
+                .questions
+                .iter()
+                .map(|question| question.slug.as_str()),
+        )
+        .collect();
+    slugs.sort_by(|left, right| utf16_order(left, right));
+    slugs.dedup();
+    answer.documents = slugs
+        .into_iter()
+        .filter_map(|slug| {
+            let lines = unverified.remove(slug).unwrap_or_default();
+            Some(RowDocument::of(slug, documents.get(slug)?, lines))
+        })
+        .collect();
+    answer
 }
 
 /// The trimmed text under `key`, when it holds some.
@@ -263,7 +325,7 @@ mod tests {
         write(
             vault,
             "capabilities/import.md",
-            "---\nkind: capability\ntitle: Import (CSV)\ndomain: billing\n---\n## Uncertainty\n\n- [ ] Run the import once.\n- The retry path is not read yet.\n- Should imports stop on the first bad row?\n",
+            "---\nkind: capability\ntitle: Import (CSV)\ndomain: billing\npath: src/import.ts\n---\nReads orders.\n\n## Includes\n- CSV files,\n  one order a row.\n\n## Excludes\n- Refunds.\n\n## Uncertainty\n- [ ] Run the import once.\n- The retry path is not read yet.\n- Should imports stop on the first bad row?\n",
         );
         write(
             vault,
@@ -298,13 +360,42 @@ mod tests {
                 }],
                 questions: vec![QuestionRow {
                     slug: "capabilities/import".to_string(),
-                    line: 10,
+                    line: 19,
                     statement: "Should imports stop on the first bad row?".to_string(),
                     concept: ConceptLabel {
                         name: Some("Import".to_string()),
                         domain: Some("Billing".to_string()),
                     },
                 }],
+                documents: vec![
+                    RowDocument {
+                        slug: "capabilities/import".to_string(),
+                        definition: Some("Reads orders.".to_string()),
+                        excludes: vec!["Refunds.".to_string()],
+                        includes: vec!["CSV files, one order a row.".to_string()],
+                        unverified: vec![
+                            UnverifiedLine {
+                                line: 17,
+                                statement: "Run the import once.".to_string(),
+                            },
+                            UnverifiedLine {
+                                line: 18,
+                                statement: "The retry path is not read yet.".to_string(),
+                            },
+                        ],
+                        path: Some("src/import.ts".to_string()),
+                        reading_chars: 13 + 8 + 27 + 20 + 31,
+                    },
+                    RowDocument {
+                        slug: "domains/billing".to_string(),
+                        unverified: vec![UnverifiedLine {
+                            line: 11,
+                            statement: "Run the refund job.".to_string(),
+                        }],
+                        reading_chars: 19,
+                        ..RowDocument::default()
+                    },
+                ],
             }
         );
         let in_korean = for_you_rows(&root, "ko");
@@ -391,6 +482,43 @@ mod tests {
     }
 
     #[test]
+    fn a_document_stands_once_however_many_questions_it_asks_and_one_without_a_row_not_at_all() {
+        let note = |slug: &str, body: &str| {
+            (
+                slug.to_string(),
+                format!("---\nkind: element\n---\n## Uncertainty\n{body}"),
+            )
+        };
+        let notes = vec![
+            note("elements/queue", "- Keep it?\n- Not read.\n- Rename it?\n"),
+            note("elements/quiet", "- Not read either.\n"),
+        ];
+        let rows = for_you_rows_in(notes, "en");
+        assert_eq!(rows.questions.len(), 2);
+        assert_eq!(
+            rows.documents,
+            vec![RowDocument {
+                slug: "elements/queue".to_string(),
+                unverified: vec![UnverifiedLine {
+                    line: 6,
+                    statement: "Not read.".to_string(),
+                }],
+                reading_chars: 9,
+                ..RowDocument::default()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_document_gone_before_the_second_read_keeps_its_row_and_adds_no_entry() {
+        let text = "---\nkind: element\n---\n## Uncertainty\n- Keep it?\n";
+        let recorded = recorded_unknowns_in(vec![("elements/queue".to_string(), text.to_string())]);
+        let rows = described(recorded.rows, "en", |_| None);
+        assert_eq!(rows.count(), 1);
+        assert!(rows.documents.is_empty());
+    }
+
+    #[test]
     fn a_reservation_without_a_note_or_questions_is_still_one_row() {
         let rows = folded(vec![
             UnknownRow {
@@ -435,6 +563,15 @@ mod tests {
                 statement: "Stop?".to_string(),
                 concept: ConceptLabel::default(),
             }],
+            documents: vec![RowDocument {
+                slug: "capabilities/import".to_string(),
+                unverified: vec![UnverifiedLine {
+                    line: 8,
+                    statement: "Run it.".to_string(),
+                }],
+                reading_chars: 7,
+                ..RowDocument::default()
+            }],
         };
         assert_eq!(
             serde_json::to_value(&rows).expect("json"),
@@ -452,6 +589,15 @@ mod tests {
                     "statement": "Stop?",
                     "name": null,
                     "domain": null,
+                }],
+                "documents": [{
+                    "slug": "capabilities/import",
+                    "definition": null,
+                    "excludes": [],
+                    "includes": [],
+                    "unverified": [{ "line": 8, "statement": "Run it." }],
+                    "path": null,
+                    "readingChars": 7,
                 }],
             })
         );

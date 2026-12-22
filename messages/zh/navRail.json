@@ -21,7 +21,7 @@
     "architecture": "智能体读什么、被什么拦下，以及由什么检查",
     "git": "尚未提交的文件，以及推送它们",
     "workStatus": "正在工作的智能体及各自在做的事、你的工作树，以及这台电脑的负载",
-    "forYou": "来自每个智能体和界面、只有你能决定的事"
+    "forYou": "等你允许、回答或决定的事"
   },
   "usage": {
     "agentFallback": "智能体",
@@ -47,6 +47,6 @@
   "measures": "指标",
   "flow": "流程",
   "today": "今天",
-  "forYou": "需要输入",
-  "needsInputBadge": "{count} 项需要输入"
+  "forYou": "等你决定",
+  "needsInputBadge": "{count} 项等你决定"
 }

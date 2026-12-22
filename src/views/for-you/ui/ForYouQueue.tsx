@@ -9,6 +9,7 @@ import { AgeFigure } from '@/shared/ui/measure';
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
 import { useRowPresence, type RowPhase } from './row-presence';
+import { AGE_SLOT, AroundAge } from './stage-parts';
 
 /** Each group draws this many rows, and this many more at each press. */
 export const GROUP_PAGE = 40;
@@ -22,7 +23,7 @@ export const QUESTIONS_FIRST = 3;
 /** The glyph each kind of row carries in the queue and on the stage. */
 export const ROW_GLYPH = { ask: 'agents', session: 'agents', kept: 'unknowns', question: 'unknowns', harness: 'harness' } as const;
 
-/** The title's weight and ink by the row's age: a stopped agent and a week-old row lead. */
+/** The title's weight and ink by the row's age: a stopped agent and a week-old row lead; the open row takes primary ink. */
 const TITLE_INK: Record<WaitWeight | 'none', string> = {
   stopped: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
   week: 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',
@@ -66,7 +67,7 @@ export function useRowTitle(): (row: ForYouRow) => string {
   };
 }
 
-/** The row's second line: an ask's target, a document's concept, a proposal's one fact. */
+/** The row's second line: an ask's target, a session's branch, a document's concept, a proposal's one fact. */
 function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null {
   const t = useTranslations('forYou');
   const locale = useLocale();
@@ -75,7 +76,7 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'ask':
         return row.target ? { text: row.target, mono: row.action === 'execute' } : null;
       case 'session':
-        return null;
+        return row.branch ? { text: row.branch, mono: true } : null;
       case 'kept':
       case 'question': {
         const line = conceptLineOf(row);
@@ -94,57 +95,74 @@ export interface QueueGroup {
   rest: number;
 }
 
+/**
+ * One group of the queue. It stays mounted while empty, so its last row closes with its heading
+ * and a first row opens both; the room under a group closes with it.
+ */
 export function QueueGroupSection({
   group,
   selectedKey,
   nowMs,
   onSelect,
   onMore,
-  detailUnder,
 }: {
   group: QueueGroup;
   selectedKey: string | null;
   nowMs: number;
   onSelect: (key: string) => void;
   onMore: () => void;
-  detailUnder: ReactNode;
 }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
   const format = useFormatter();
   const label = { stopped: 'groupStopped', questions: 'groupQuestions', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
-  const total = group.rows.length + group.rest;
+  const waiting = group.rows.length + group.rest;
   // Rows from one day say their age once, on the group's line, over the age column.
   const shared = group.id === 'harness' ? sharedSince(group.rows, (ms) => format.dateTime(new Date(ms), { year: 'numeric', month: 'numeric', day: 'numeric' })) : null;
   const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: waitAge(Math.max(0, nowMs - shared), locale) }) : null;
+  if (waiting === 0 && present.length === 0) return <Folding closed />;
   return (
-    <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col">
-      <h2 id={`for-you-group-${group.id}`} className="flex items-baseline gap-2 px-3 pb-1.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
-        {t(label[group.id])}
-        <span className="font-normal tabular-nums">{total}</span>
-        {tail ? (
-          <span data-testid="for-you-group-age" className="ml-auto font-normal">
-            {tail}
+    <Folding closed={waiting === 0}>
+      <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col pb-7">
+        <h2 id={`for-you-group-${group.id}`} className="flex flex-wrap items-baseline justify-between gap-x-2 pr-8 pb-1.5 pl-3 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
+          <span>
+            {t(label[group.id])}
+            <span className="ml-2 font-normal tabular-nums">{waiting || present.length}</span>
           </span>
+          {tail ? (
+            <span data-testid="for-you-group-age" className="font-normal">
+              {tail}
+            </span>
+          ) : null}
+        </h2>
+        <ul className="flex min-w-0 flex-col">
+          {present.map(({ key, row, phase }) => (
+            <PresentRowItem key={key} phase={phase}>
+              <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} onSelect={() => onSelect(key)} />
+            </PresentRowItem>
+          ))}
+        </ul>
+        {group.rest > 0 ? (
+          <div className="px-3 pt-2">
+            <Button variant="outline" size="sm" className="h-[var(--control-h-sm)]" data-testid={`for-you-more-${group.id}`} onClick={onMore}>
+              {t('more', { count: Math.min(group.rest, GROUP_PAGE) })}
+            </Button>
+          </div>
         ) : null}
-      </h2>
-      <ul className="flex min-w-0 flex-col">
-        {present.map(({ key, row, phase }) => (
-          <PresentRowItem key={key} phase={phase}>
-            <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} onSelect={() => onSelect(key)} />
-            {key === selectedKey && phase !== 'leave' && detailUnder ? <div className="px-3 pt-2 pb-6">{detailUnder}</div> : null}
-          </PresentRowItem>
-        ))}
-      </ul>
-      {group.rest > 0 ? (
-        <div className="px-3 pt-2">
-          <Button variant="outline" size="sm" className="h-[var(--control-h-sm)]" data-testid={`for-you-more-${group.id}`} onClick={onMore}>
-            {t('more', { count: Math.min(group.rest, GROUP_PAGE) })}
-          </Button>
-        </div>
-      ) : null}
-    </section>
+      </section>
+    </Folding>
+  );
+}
+
+const FOLD = 'grid transition-[grid-template-rows,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none';
+
+/** A block that opens and closes in height and opacity. */
+function Folding({ closed, children }: { closed: boolean; children?: ReactNode }) {
+  return (
+    <div inert={closed || undefined} className={cn(FOLD, closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100')}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 
@@ -159,7 +177,7 @@ function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactN
       data-row-phase={phase}
       inert={phase === 'leave' || undefined}
       className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none',
+        FOLD,
         closed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
         phase === 'enter' && 'starting:grid-rows-[0fr] starting:opacity-0 duration-[var(--motion-settle)]',
       )}
@@ -177,6 +195,15 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row:
   const since = forYouWaitingSince(row);
   const waited = since === null ? null : Math.max(0, nowMs - since);
   const weight = waitWeight(row, waited);
+  // A session's age counts from when Atlas first saw it waiting: "over" that, and nothing in the first minute.
+  const age = waited === null || !weight || (row.kind === 'session' && waited < 60_000) ? null : (
+    <AgeFigure
+      minutes={waited / 60_000}
+      label={waitAge(waited, locale)}
+      tone={weight === 'stopped' ? 'watch' : 'quiet'}
+      className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
+    />
+  );
   return (
     <RowButton
       data-testid="for-you-row"
@@ -188,24 +215,19 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row:
       hoverSurface="lift"
       onClick={onSelect}
       onFocus={onSelect}
-      className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(3.5rem,auto)] items-start gap-x-3 rounded-card px-3 py-2"
+      // The open row is the sheet's own surface running left into the queue, so it has no right edge.
+      className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', selected && 'bg-[color:var(--color-elevated)]')}
     >
       <AtlasIcon name={ROW_GLYPH[row.kind]} className="mt-px size-5 text-[color:var(--color-text-tertiary)]" />
       <span className="flex min-w-0 flex-col">
-        <span data-row-title className={cn('break-keep text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'])}>{title}</span>
+        <span data-row-title className={cn('break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'], selected && 'text-[color:var(--color-text-primary)]')}>{title}</span>
         {sub ? (
-          <span className={cn('mt-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
+          <span className={cn('mt-1 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
         ) : null}
       </span>
-      {waited !== null && weight && !ageOnGroup ? (
-        // A session's age counts from when Atlas first saw it waiting, so it stopped at least that long ago.
-        <span data-testid="for-you-age" title={row.kind === 'session' ? t('stoppedForAtLeast', { age: waitAge(waited, locale) }) : undefined} className="text-right whitespace-nowrap">
-          <AgeFigure
-            minutes={waited / 60_000}
-            label={waitAge(waited, locale)}
-            tone={weight === 'stopped' ? 'watch' : 'quiet'}
-            className={cn('text-body-lg leading-body-lg', AGE_INK[weight])}
-          />
+      {age && !ageOnGroup ? (
+        <span data-testid="for-you-age" className="text-right text-label leading-label whitespace-pre text-[color:var(--color-text-tertiary)]">
+          {row.kind === 'session' ? <AroundAge sentence={t('ageAtLeast', { age: AGE_SLOT })}>{age}</AroundAge> : age}
         </span>
       ) : (
         <span />
