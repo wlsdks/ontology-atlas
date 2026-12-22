@@ -44,6 +44,9 @@ job at a time.
 1. **Evidence before verdict.** Each claim the change makes (faster, smaller,
    safer, simpler) has a check that would have failed without it, with its
    command and output. A test that passes by construction proves nothing.
+   Before calling a model or a prototype proof, list the states it cannot express
+   (which process dies, a reboot, restored or older files, another system), add or
+   exclude each with a reason, and give that list to the reviewer.
 2. **Cost at real input size.** Hidden quadratic work, a rescan or rebuild per
    item, allocation in a loop that grows with the vault, a linear lookup where
    an index fits. Algorithmic code states its complexity in a name, type or one

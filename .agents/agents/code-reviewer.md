@@ -22,6 +22,9 @@ no edits. Run a command only to confirm a defect you already suspect.
   under `docs/specs/`, confirm every acceptance criterion is tied to a test or
   capture that actually ran and that nothing listed as out of scope was built.
   Verdict: merge, or fix.
+  For each changed screen, name the browser spec that owns it and its result on
+  this head; missing or red is a finding. Then trace what the person loses on
+  leaving and coming back: the selection, the text, the result, Undo.
 - **A one-way decision.** The brief carries the author's intended decision and
   smallest slice, the person, moment and proof from the pull request, the
   `pnpm decisions:find` records it keeps or overturns, and primary evidence.
@@ -62,7 +65,8 @@ it before anything is built and add `spec: pass` or `spec: revise` to the report
   - copy that describes words rather than giving them ("a friendly error"), or a
     listed key absent from `messages/en/` or `messages/ko/`;
   - a state left undecided: empty, loading, error, partial, largest vault, or a
-    website or app cell with neither a specification nor an out-of-scope reason;
+    row with neither a specification nor an out-of-scope reason, or no line saying
+    what the website shows;
   - an acceptance criterion that cannot fail: nothing observable, no named test
     or capture, or a check on implementation details ("the panel renders");
   - a symptom fix: the cause behind the moment survives, or the status quo is
@@ -71,7 +75,7 @@ it before anything is built and add `spec: pass` or `spec: revise` to the report
     reappearing in the flow;
   - a choice made without ranking: several problems were named and the spec
     takes one without weighing value, or takes the easiest to build;
-  - a slice too big: beyond roughly 250 lines or eight acceptance criteria, or
+  - a slice too big: beyond roughly 200 lines or five acceptance criteria, or
     parts the ability does not need, with no Later split;
   - a citation that drifted or is absent: a `path:line` that no longer shows
     the claim, or an inference presented as current behaviour;

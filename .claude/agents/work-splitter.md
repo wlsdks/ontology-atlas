@@ -28,6 +28,9 @@ Return one plan:
    or named capture; list any it leaves uncovered as a gap.
 3. **Order** — which slices run in parallel and which wait; parallel slices
    merge into one integration branch as each returns (`/integrate`).
-4. **Risk** — what the `code-reviewer` must check that tests will not catch.
+4. **Risk** — what the `code-reviewer` must check that tests will not catch, and
+   each platform or security behaviour the plan relies on that nobody has run.
+   The first slice proves or drops those; nothing is built on them before. Split
+   a slice you expect to pass 200 turns.
 
 The lead turns each slice into a `/delegate` for an `implementer`.

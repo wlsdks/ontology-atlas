@@ -91,7 +91,7 @@ or one per disjoint slice, each in its own worktree (owner, 2026-12-19). A
 change a handful of tool calls finishes, the lead may still make itself
 (`AGENTS.md`). The lead took 42.0% of context
 tokens over 2026-12-11..19, largely walking the app and relaying findings
-(`pnpm harness:tokens -- --days=8`, in the
+(`pnpm harness:tokens`, in the
 [one-team spec](../specs/2026-12-19-agent-one-team.md)); every line of code it
 writes adds to the one context each of its turns re-reads. A probation role is removed at the third debrief when its
 work shows no catch a single agent misses.
@@ -105,7 +105,8 @@ the consumer reads, and what it becomes on the consumer's side.
 |---|---|---|---|
 | product-manager → lead | ranked list | the ranked items | the one question the owner answers |
 | repo-inspector → product-planner | policy brief, before a spec | each decision, rule and trust promise with its source; the open questions | the spec's Today, Problem and alternatives, and Out of scope; an overturn becomes an `ESCALATE` |
-| marketer → product-planner | positioning brief | the one group, the message | the spec's Person and moment |
+| marketer → product-planner | positioning brief | the first 20 lines: the one group, the ground, the message; then what the product must fix first | the spec's Person and moment, and its evidence labelled as the marketer labelled it |
+| product-planner → lead | the one-page decision, before any spec | build, build smaller, test first or do not build; the probe and its pass line | the owner's choice, then pass 2 |
 | content-designer → product-planner | naming brief | the recommended en/ko table | the spec's Copy |
 | product-planner → implementer | spec | Acceptance criteria, Out of scope | the sprint contract's criteria and checks |
 | product-planner → qa-tester | spec | Acceptance criteria, States | the qa-tester's test list |
@@ -155,9 +156,9 @@ revisited as the live trial and real pull requests add data.
 |---|---|---|---|---|
 | Mechanical work; a new or changed gate; ontology skills | one implementer | the checks and the planted case | 1 | single agent |
 | Behavior or copy whose spec enumerates its checks | one implementer | its own checks against each criterion | 1 | single agent |
-| UI or state-heavy behavior; defects the spec cannot enumerate | one implementer | its own checks and a run of the build; a qa-tester only when the lead asks. Neither fixture showed the formation winning (`team`: 0 of 4 left either way at 18.8× the tokens; `team-unnamed`: 1 of 4 left either way at 2.4×); revisited as trial and real-PR data accrue | 1 | single agent |
+| UI or state-heavy behavior; defects the spec cannot enumerate | one implementer | its own checks and a run of the build; a qa-tester when the screen holds something a person can lose (a choice, typed text, a result, Undo), since #4900 passed review and #4908 repaired a lost result and Undo two hours later; otherwise only when the lead asks. Neither fixture showed the formation winning (`team`: 0 of 4 left either way at 18.8× the tokens; `team-unnamed`: 1 of 4 left either way at 2.4×); revisited as trial and real-PR data accrue | 1 | single agent |
 | One-way change | product-planner for the spec, then implementer | one code-reviewer on the decision and the diff; with a task folder it works through the protocol and gets the branch, the head SHA, the spec and the intent, never the author's report. A qa-tester joins only when the lead asks, or when the change has a rendered surface | ≤3 | team for the verify phase |
-| UI or flow; a page that introduces Atlas | marketer brief (introducing pages only) → the design trio: product-designer draws from real data, product-planner rules on data and flow, content-designer names; then implementer | the product-designer compares the captures with its mockups and walks the build; the product-planner judges it as the person would; `ui:audit`; a qa-tester when the lead asks, or when the change is one-way | ≤3 | team for the design trio |
+| UI or flow; a page that introduces Atlas | marketer brief (introducing pages only) → the design trio, each drafting alone from its own sources before reading the others: product-designer decides the picture, product-planner what is true and needed, content-designer the words; no question is settled by averaging; then implementer | the product-designer compares the captures with its mockups and walks the build in the app with real data; the product-planner judges it as the person would; a fresh product-designer that did not draw it tries to refuse the running screen; `ui:audit`; a qa-tester when the lead asks, or when the change is one-way | ≤3 | team for the design trio |
 | Authorized parallel work | work-splitter, then one implementer per slice | a code-reviewer per slice when `/merge` §1 says one is due; no qa-tester by default | ≤5 | team |
 | Algorithmic, structural, dependency or type-design change | principal-engineer's design note, then one implementer | the principal-engineer's verdict against its note; a code-reviewer too when the algorithm or its complexity changes (`.claude/rules/architecture.md`). Probation: kept at the third debrief only if its measured choices beat what the implementer alone would have picked | 1-2 | single agent, then subagent |
 | Root cause | bug-fixer | the reproduction; a different model only when stuck | 1 | single agent |

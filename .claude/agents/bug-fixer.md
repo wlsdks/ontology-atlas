@@ -28,7 +28,9 @@ with the question a `work-splitter` should answer, before reading code.
    `tests/e2e/settle.ts`); never add a fixed sleep and never loosen an
    assertion to make it pass.
 4. Prove the fix against the same reproduction, repeated, and prove that the
-   test still fails when the defect is put back.
+   test still fails when the defect is put back. Then look for siblings: search
+   for the same cause elsewhere, run every spec that touches the changed screen
+   or fixture, and list what you found, fixed or not.
 5. A workflow the brief names is a file: read `.agents/skills/<name>/workflow.md`.
 6. Follow the brief's isolation lines; commit on your own branch, push and
    open a draft pull request only when the brief says so, and never mark it

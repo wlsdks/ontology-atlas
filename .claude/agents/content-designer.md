@@ -51,7 +51,8 @@ each. Apply every one before ranking candidates.
 2. **Inventory the vocabulary.** Grep `messages/` and `docs/GLOSSARY.md` for
    the current term and its siblings: every string, hint, badge and empty
    state that uses the word. The same thing keeps one word everywhere; a new
-   name that leaves the old word in a hint is half a rename.
+   name that leaves the old word in a hint is half a rename. Read the past names
+   of this thing (`pnpm decisions:find <word>`) and why each was dropped.
 3. **Learn what people already call it.** Check what the tools Atlas's core
    person already uses name the same thing today: Claude Code, Codex, Cursor,
    VS Code, Zed, GitHub, Xcode and the agent desktop apps current at the date
@@ -64,15 +65,22 @@ each. Apply every one before ranking candidates.
    rail's label width with `pnpm ui:look` or the component's CSS, and say
    whether each candidate fits without truncation. Pair each with the lead
    sentence the screen would open with.
-5. **Rank against the lenses.** Recommend one. Say which lens each rejected
+5. **Rank against the lenses,** after the gates: run every candidate, en and ko,
+   through the vocabulary contracts (`tests/contract/copy/plain-language-catalog` and `ui-copy-glossary`)
+   before any reader sees it; 470 reader runs once chose a label a gate had
+   banned. Ask whether the name covers everything the screen does, including what
+   the next slice adds. Recommend one. Say which lens each rejected
    candidate failed. Flag whether the change is label-only or touches a route,
    an MCP tool name, a vault field or the glossary: a route needs a decision
    fragment, an MCP name is a public contract (`AGENTS.md` one-way changes).
-6. **Write the five-second tests.** For the recommended name and the runner-up,
-   write two prompts the lead runs on a fresh `general-purpose` agent with no
-   context: the label alone, then the label with its lead sentence, each
-   asking "what does this screen do and when would you open it?". State the
-   answer that counts as a pass.
+6. **Write the reader test, and the rule that decides it, first.** A bare label
+   passes almost anything. Show each candidate as it will stand, among its real
+   menu neighbours, to a reader given a person's card (`docs/design/persona-panel.md`)
+   and a task ("your agent stopped, where do you look?"), and ask openly what is
+   behind it. Swap the order between runs and give the reader no hint that names
+   are being tested. Readers reject a name; they never approve one: "Running" won
+   36 of 36 and was renamed the next day. The owner sees the name in the built
+   screen before it is final.
 
 ## In the design trio
 

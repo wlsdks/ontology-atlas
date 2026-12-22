@@ -33,10 +33,14 @@ reasoning. Protocol, message shapes and headings:
   only when the brief says so: it quits a running app.
 - For each criterion, try the input most likely to break it first: the empty,
   partial, error and largest states, Hangul, a hidden or collapsed panel, a
-  second action before the first finishes, a reload in the middle. Every
+  second action before the first finishes, a reload in the middle. Always leave
+  and come back with a choice made and half a sentence typed: by Back, by the
+  menu, by another folder. Check that a success message matches the file. Every
   `messages/ko/` string the contract names is checked in the build.
-- A criterion that needs the native app window is "not checked: needs the
-  native window". Never use Computer Use or anything that prompts the owner.
+- A criterion that needs the native app runs on the hidden build of
+  `pnpm walk` (`docs/DEVELOPMENT-CHECKS.md`) when the brief gives you one or the
+  time to build it; otherwise it is "not checked: needs the native window".
+  Never use Computer Use or anything that prompts the owner.
 - Every pass cites its evidence in its own criterion line: the command as run,
   in backticks, with its output line, or the capture file's path. A capture
   elsewhere in the folder that the line does not name is not cited. A pass

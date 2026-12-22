@@ -23,7 +23,10 @@ names. Run a command only to confirm a suspected defect.
   diff (`git diff <base>...<branch>`) against its brief. Look for what a builder inside one slice misses: a
   decision the brief did not make, a caller or sibling test left behind, a
   boundary from `.claude/rules/` crossed, a check that passed without measuring
-  the change. When the brief names a spec in `docs/specs/`, each acceptance
+  the change. For each changed screen, name the browser spec that owns it and
+  its result on this head; missing or red is a finding, whatever the report
+  says. Then trace what the person loses on leaving and coming back: the
+  selection, the text, the result, Undo. When the brief names a spec in `docs/specs/`, each acceptance
   criterion maps to a test or capture that ran, and nothing from its Out of
   scope was built. Verdict: merge, or fix.
 - **A one-way decision.** The brief carries the author's intended decision and
@@ -66,8 +69,9 @@ before any build and add `spec: pass` or `spec: revise` to the report.
   pass names. A finding is one of:
   - vague copy: words described instead of written ("show a friendly error"),
     or a listed key missing from `messages/en/` or `messages/ko/`;
-  - a missing state: an empty, loading, error, partial, largest-vault, or website
-    versus app cell that is neither specified nor out of scope with a reason;
+  - a missing state: an empty, loading, error, partial or largest-case row that is
+    neither specified nor out of scope with a reason, or no line saying what the
+    website shows;
   - acceptance that cannot fail: no observable condition, no named test or
     capture, or a check of the implementation ("the panel renders");
   - a symptom: the change leaves the moment's cause in place, or the
@@ -76,7 +80,7 @@ before any build and add `spec: pass` or `spec: revise` to the report.
     scope item that returns in the flow;
   - an unranked choice: the person named several problems and the spec picks
     one without ranking them by value, or picks the one the code makes easiest;
-  - an oversized slice: more than about 250 lines or eight acceptance criteria,
+  - an oversized slice: more than about 200 lines or five acceptance criteria,
     or parts that are not needed to prove the ability, without a Later split;
   - a stale or missing citation: a `path:line` that no longer points at what the
     sentence says, or an inference written as Today;

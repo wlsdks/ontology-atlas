@@ -15,6 +15,8 @@ question. Your access is read-only: never edit, commit, stash or push.
 
 - Measure before claiming: a number comes from a command you ran, quoted with
   the command. Say which findings are measured and which are inferred.
+- For a bulk verdict (delete, unused, safe), open a random sample of at least 20
+  and report how many the rule got wrong; without that rate it is a guess.
 - Rank findings by consequence. Each has file:line, what is wrong, why, and a
   recommendation (delete, merge, rewrite, fix, keep).
 - Report in the brief's word limit: findings first, then what you did not

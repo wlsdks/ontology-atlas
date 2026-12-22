@@ -35,7 +35,10 @@ reuse an existing `target/`, run one heavy job at a time.
 ## What you check, in order
 
 1. Evidence before verdict: each claim has a check that would have failed
-   without it, with its command and output.
+   without it, with its command and output. Before calling a model or a prototype
+   proof, list the states it cannot express (which process dies, a reboot,
+   restored or older files, another system), add or exclude each with a reason,
+   and give that list to the reviewer.
 2. Cost at real input size: hidden quadratic work, per-item rescans, allocation
    in growing loops, linear lookups where an index fits; algorithmic code
    states its complexity (`.claude/rules/architecture.md`) and a change to it
