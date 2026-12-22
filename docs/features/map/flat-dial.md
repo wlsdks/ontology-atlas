@@ -127,7 +127,8 @@ forced name keeps off every domain title when any placement can, and under a
 lit picture, unless it is the selection or the agent's focus, keeps to the sides
 clear of title blocks when any is and is left out when each of those would
 print within one name pad of another concept's name, unless it ends one of a
-selection's lines. That end is always named wherever the free map shows it: with
+selection's lines. That end is always named wherever the free map shows it, for a
+selection with at most 40 ends: with
 no clear place beside its mark it takes the nearest clear one two to eight rows
 off it, tied to the mark by a leader, neither of them near the selection's ring;
 and an element's dot that its capability's disc covers comes out over the disc

@@ -13,6 +13,8 @@ import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 const SELECTED_NAME_AIR_PX = 8;
 /** Air, px, a far end's name set off its mark keeps from the selection's ring, so it never reads as the selection's. */
 const FAR_NAME_AIR_PX = 24;
+/** Past this many ends no window has room for every name, and each frame would search for places that are not there. */
+const FAR_ENDS_MAX = 40;
 /** The axes a free map may cut an open star's rim along. */
 const AXES = ["x", "y"] as const;
 
@@ -393,7 +395,7 @@ export function admit(
     }
   };
   /** Whether `cand` is the far end of one of the selection's lines, outside its open star, whose members have sides of their own. */
-  const isFarEnd = (cand: Candidate) => selectedId !== null && cand.id !== selectedId && input.named.has(cand.id) && !isStarMember(input, cand.id);
+  const isFarEnd = (cand: Candidate) => selectedId !== null && input.named.size <= FAR_ENDS_MAX && cand.id !== selectedId && input.named.has(cand.id) && !isStarMember(input, cand.id);
   const farTries = (cand: Candidate): PlacedName[][] => {
     const beside = cand.tries().flat().find((n) => n.dy === 0);
     const at = anchor(cand.id);
