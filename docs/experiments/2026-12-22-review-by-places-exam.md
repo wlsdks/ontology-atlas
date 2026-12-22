@@ -137,3 +137,5 @@ write, where a missed fault cannot be taken back. Other due reviews keep one rev
 Written with AI agents; edited by the maintainer.
 
 Text CC BY 4.0; code MIT.
+
+Follow-up (2026-12-23): one reviewer sent the places one message at a time scored 63.1 against 70.7 for the team, marked again by new judges, and every due review now goes to the team, no longer only one-way changes [newer post](2026-12-23-one-reviewer-led-place-by-place.md).
