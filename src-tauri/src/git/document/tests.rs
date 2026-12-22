@@ -168,6 +168,41 @@ fn a_restore_keeps_what_another_program_wrote_after_the_page_read_the_document()
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
 }
 
+/// Staged, then changed again: a restore replaces both texts, and the page shows one of them.
+#[test]
+fn a_restore_refuses_a_document_whose_staged_text_is_not_the_files() {
+    let scratch = crate::git::test_support::Scratch::new("restore-staged");
+    let file = scratch.work.join("orders.md");
+    scratch.commit("orders.md", "first\n");
+    let first = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("orders.md", "second\n");
+    fs::write(&file, "staged\n").unwrap();
+    scratch.git(&["add", "orders.md"]);
+    let restore = |source: &str| {
+        git_restore_file(
+            scratch.vault(),
+            "orders.md".into(),
+            source.into(),
+            shown(&file),
+        )
+    };
+    for on_disk in [Some("on disk\n"), None] {
+        match on_disk {
+            Some(text) => fs::write(&file, text).unwrap(),
+            None => fs::remove_file(&file).unwrap(),
+        }
+        for source in ["HEAD", first.as_str()] {
+            let refused = restore(source).unwrap_err();
+            assert!(refused.starts_with("restore-staged-differs"), "{refused}");
+        }
+        assert_eq!(scratch.git(&["show", ":orders.md"]), "staged");
+        assert_eq!(fs::read_to_string(&file).ok().as_deref(), on_disk);
+    }
+    fs::write(&file, "staged\n").unwrap();
+    restore("HEAD").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "second\n");
+}
+
 #[test]
 fn a_document_past_the_ceiling_sends_no_diff_at_all() {
     let short = cap_document_diff("a.md".into(), "+one\n+two\n".into(), false);

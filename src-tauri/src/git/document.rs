@@ -343,6 +343,12 @@ fn is_unmerged(row: &PorcelainRow) -> bool {
         || matches!((row.index, row.worktree), ('A', 'A') | ('D', 'D'))
 }
 
+/// Staged, then changed again: the index holds a text that is neither the committed nor the file's.
+fn staged_text_differs(row: &PorcelainRow) -> bool {
+    let changed = |state: char| !matches!(state, ' ' | '?' | '!');
+    changed(row.index) && changed(row.worktree)
+}
+
 /// Whether an empty status means `repo_rel` has no change. It does not for an ignored document, or
 /// one marked assume-unchanged (a lowercase tag) or skip-worktree (`S`): Git never compared those.
 fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
@@ -353,7 +359,8 @@ fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
 /// Restores one document to `source`, uncommitted. Refuses an untracked path
 /// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
 /// an unreadable file, since `git restore` is identity-blind, a file that is no longer
-/// what `over` says, a file whose changes Git was told not to look at, and any document while Git is
+/// what `over` says, a file whose changes Git was told not to look at, a file whose staged text is
+/// not its own, and any document while Git is
 /// stopped in a merge, rebase, cherry-pick or revert or this one is in conflict, whose incoming
 /// side a restore would drop. Confirm-button only.
 #[tauri::command(async)]
@@ -393,6 +400,10 @@ pub fn git_restore_file(
             && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
         {
             return Err(coded("restore-untracked", ""));
+        }
+        // The restore replaces the index and the file; the page shows only the file's text.
+        if row.is_some_and(staged_text_differs) {
+            return Err(coded("restore-staged-differs", ""));
         }
 
         let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
