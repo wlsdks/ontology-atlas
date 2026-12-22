@@ -73,3 +73,17 @@ for (const locale of ["en", "ko"]) {
     expect(lines.filter((line) => !line.enough)).toEqual([]);
   });
 }
+
+for (const locale of ["en", "ko"]) {
+  test(`the chosen part's reason reads whole beside Still true in the smallest window with larger text, in ${locale}`, async ({ page }) => {
+    await page.setViewportSize(SMALLEST_WINDOW);
+    await setTextSize(page, "larger");
+    await installMapCheckBridge(page);
+    await openFolderFromFirstRun(page, locale);
+    await navigateInApp(page, `/${locale}/changes/`);
+    const row = page.getByTestId("recheck-row");
+    await expect(row.getByTestId("recheck-still-true")).toBeVisible({ timeout: 30_000 });
+    const cut = await row.locator("button > span").evaluateAll((spans) => spans.filter((span) => span.scrollHeight > span.clientHeight + 1 || span.scrollWidth > span.clientWidth + 1).map((span) => span.textContent));
+    expect(cut).toEqual([]);
+  });
+}

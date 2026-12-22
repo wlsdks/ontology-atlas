@@ -17,7 +17,8 @@ const PEEK_NAMES = 3;
 
 const CARD = 'overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
 /** Name, plain line capped near 40 characters so the row's action stays near its text, and the action. */
-const ROW_GRID = 'grid grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto] items-center gap-3';
+/** Name, reason, press; below `xl` the reason stands under the name, where one line holds it. */
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 xl:grid-cols-[minmax(7.5rem,12.5rem)_minmax(0,40ch)_auto]';
 
 export const singleScope = (row: RecheckRow) => `row:${rowKey(row)}`;
 
@@ -127,7 +128,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
     className={cn('group/row relative pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
       <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
-        className="col-span-2 grid min-h-[2.125rem] grid-cols-subgrid items-center gap-3 pl-9 text-left">
+        className="grid min-h-[2.125rem] items-center gap-x-3 py-1 pl-9 text-left xl:col-span-2 xl:grid-cols-subgrid xl:py-0">
         <span className="truncate text-body text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>
         <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={row.path ?? line}>{line}</span>
       </RowButton>
