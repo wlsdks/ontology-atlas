@@ -30,9 +30,9 @@ describe('For you rows', () => {
     expect(groups.stopped.map(forYouRowKey)).toEqual(['ask:b', 'session:w', 'ask:a']);
     expect(groups.questions.map(forYouRowKey)).toEqual([
       'kept:b/kept',
-      'question:a/one:3:First?',
-      'question:c/two:2:Earlier?',
-      'question:c/two:9:Later?',
+      'question:a/one:First?',
+      'question:c/two:Earlier?',
+      'question:c/two:Later?',
     ]);
     expect(groups.harness.map(forYouRowKey)).toEqual(['harness:longSession']);
   });
@@ -51,8 +51,26 @@ describe('For you rows', () => {
       questions: [...rows.flatMap((row) => (row.kind === 'question' ? [row] : [])), { kind: 'question', slug: 'k', line: 4, statement: 'Which owner?', name: null, domain: null, document: null }],
       proposals: [],
     });
-    expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:2:Is it cached?']);
+    expect(groups.questions.map(forYouRowKey)).toEqual(['kept:k', 'question:q:Is it cached?']);
     expect(groups.questions[0]).toMatchObject({ questions: [{ line: 4, statement: 'Which owner?' }, { line: 7, statement: 'Which date?' }] });
+  });
+
+  it('keeps a question the same row when its line moves, and two of the same words apart', () => {
+    const read = (...lines: number[]) => vaultRowsOf({
+      kept: [], questions: lines.map((line) => ({ slug: 'q', line, statement: 'Is it cached?', name: null, domain: null })), documents: [],
+    }).map(forYouRowKey);
+    expect(read(9)).toEqual(read(2));
+    expect(new Set(read(2, 9)).size).toBe(2);
+  });
+
+  it('says a question is the last open line of its document only when nothing else stays open there', () => {
+    const document = (unverified: { line: number; statement: string }[]) => ({ slug: 'q', definition: null, excludes: [], includes: [], unverified, path: null, readingChars: 0 });
+    const asked = (line: number) => ({ slug: 'q', line, statement: `Question ${line}?`, name: null, domain: null });
+    const lastOpen = (questions: number[], unverified: { line: number; statement: string }[] = []) =>
+      vaultRowsOf({ kept: [], questions: questions.map(asked), documents: [document(unverified)] }).map((row) => row.kind === 'question' && row.lastOpen);
+    expect(lastOpen([2])).toEqual([true]);
+    expect(lastOpen([2, 3])).toEqual([false, false]);
+    expect(lastOpen([2], [{ line: 5, statement: 'Not run.' }])).toEqual([false]);
   });
 
   it('gives each row its document, and none to a row whose document the read no longer holds', () => {

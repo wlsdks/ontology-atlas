@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import { controlClass } from '@/shared/ui/control-class';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { AgeFigure } from '@/shared/ui/measure';
 
@@ -93,19 +94,6 @@ export function StageCard({ head, foot, children }: StageFormProps) {
   );
 }
 
-/** A long document: the whole sheet from the top, its foot pinned to the window's. */
-export function StageSheet({ head, foot, children }: StageFormProps) {
-  return (
-    <div data-testid="for-you-sheet" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-none px-[var(--for-you-pad)] pt-4.5">{head}</div>
-      <PaneScroll focusable className="flex-1 px-[var(--for-you-pad)] pt-5 pb-8">{children}</PaneScroll>
-      <div data-testid="for-you-foot" data-toast-wall="bottom" className="flex-none border-t border-[color:var(--color-divider)] px-[var(--for-you-pad)] pt-4 pb-4.5">
-        {foot}
-      </div>
-    </div>
-  );
-}
-
 /** Who or what asks, and at the right how long it has waited or where it sits. */
 export function StageHead({ glyph, name, detail, children }: { glyph: (typeof ROW_GLYPH)[keyof typeof ROW_GLYPH]; name: ReactNode; detail?: string | null; children?: ReactNode }) {
   return (
@@ -181,6 +169,12 @@ export function StageAct({ action, children, testId }: { action: ReactNode; chil
 /** The second answer: a filled plane with no edge, so the primary button stays the only one that stands out. */
 export const QUIET_BUTTON =
   'border-transparent bg-[color:var(--color-overlay-3)] shadow-none hover:border-transparent hover:bg-[color:var(--color-border-strong)] active:shadow-none';
+
+const linkOf = (size: 'md' | 'lg') =>
+  controlClass({ shape: 'link', size, tone: 'secondary', hoverInk: 'strong', className: 'flex-none underline decoration-[color:var(--color-border-strong)] underline-offset-4' });
+/** A quiet way out of the item: in its head, and beside a button, whose words it matches in size. */
+export const STAGE_LINK = linkOf('md');
+export const ACT_LINK = linkOf('lg');
 
 /** The key a button answers to, drawn on it. */
 export function KeyMark({ children }: { children: ReactNode }) {

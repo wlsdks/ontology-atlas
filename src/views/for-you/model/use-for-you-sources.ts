@@ -5,6 +5,7 @@ import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useHarnessRepository } from '@/features/harness-report';
+import { statementKey } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -113,9 +114,21 @@ export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuest
     domain: row.domain ?? null,
     document: documents.get(row.slug) ?? null,
   });
+  const asked = new Map<string, number>();
+  const inDocument = new Map<string, number>();
+  for (const { slug } of read.questions) inDocument.set(slug, (inDocument.get(slug) ?? 0) + 1);
   return [
     ...read.kept.map((row): ForYouKeptRow => ({ kind: 'kept', ...shared(row), note: row.note, questions: row.questions })),
-    ...read.questions.map((row): ForYouQuestionRow => ({ kind: 'question', ...shared(row), line: row.line, statement: row.statement })),
+    ...read.questions.map((row): ForYouQuestionRow => {
+      const said = statementKey(row);
+      const copy = (asked.get(said) ?? 0) + 1;
+      asked.set(said, copy);
+      return {
+        kind: 'question', ...shared(row), line: row.line, statement: row.statement,
+        lastOpen: inDocument.get(row.slug) === 1 && documents.get(row.slug)?.unverified.length === 0,
+        ...(copy > 1 ? { copy } : {}),
+      };
+    }),
   ];
 }
 

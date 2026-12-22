@@ -21,6 +21,7 @@
   "watch": "{running} 个 Claude Code 会话在工作 · 没有停下的",
   "groupStopped": "停下来等你的智能体",
   "groupQuestions": "等你回答的问题",
+  "groupAnswered": "已回答的问题",
   "groupHarness": "Claude Code 记忆提议",
   "groupAgeAll": "都来自 {age} 前的检查",
   "groupAgeStopped": "已停",
@@ -51,6 +52,50 @@
     "note": "智能体的备注：{note}"
   },
   "questionLine": "第 {line} 行",
+  "answer": {
+    "does": "{agent} 会把它写进文档。可以撤销。",
+    "language": "会用文档所用的语言写入。",
+    "body": "正文",
+    "yours": "你的回答",
+    "again": "要再次回答，请写在这里"
+  },
+  "turn": {
+    "connecting": "正在连接 {agent}",
+    "cancel": "取消",
+    "writing": "{agent} 正在写入文档",
+    "stop": "停止",
+    "meanwhile": "写入期间可以查看其他项目。",
+    "asking": "{agent} 在等待你的许可",
+    "seeRequest": "查看请求",
+    "written": "已写入文档",
+    "keptOpen": "问题仍未关闭。你的回答写在问题下面。",
+    "said": "{agent} 的说明",
+    "notWritten": "你的回答没有写入文档。请重新发送。",
+    "lost": "问题已被删除，但找不到写入的回答。请检查文档。",
+    "unchanged": "{agent} 没有完成。文档没有变化。",
+    "partly": "还没有全部完成。文档有一部分已改动。",
+    "unread": "{agent} 已完成，但无法读取文档。请检查文档。",
+    "noUndo": "这一次无法撤销。每次更改文档前都会先询问。",
+    "undoDoes": "撤销后，问题会重新打开。",
+    "undoFailed": "撤销没有完成。请检查文档。",
+    "undone": "已撤销。问题重新打开了。",
+    "next": "下一项",
+    "leaves": "问题已从文档中删除。以后也可以在对话中撤销。",
+    "conversation": "查看对话"
+  },
+  "blocked": {
+    "working": "智能体完成后即可发送。你写的内容会保留。",
+    "stopped": "请先回答停下的智能体。你写的内容会保留。",
+    "noAgent": "没有可以写入回答的智能体。连接后回来，你写的内容仍会保留。"
+  },
+  "connectAgent": "连接智能体",
+  "mark": {
+    "draft": "草稿",
+    "writing": "写入中",
+    "asking": "等待许可",
+    "written": "已写入",
+    "keptOpen": "仍未关闭"
+  },
   "decide": {
     "harness": "{title}：把这条备注放进 Claude Code 的记忆吗？",
     "kept": "{concept} 文档里还有要你决定的事。请打开文档来决定。",
@@ -69,7 +114,6 @@
     "keep": "从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要，需要时再打开备注。可以撤销。",
     "improve": "在改进中保留后，从下一个会话起，Claude Code 在开始时会读这条备注的一行摘要。",
     "notNow": "只有这个占比增长到现在的 1.5 倍以上时才会再次出现。",
-    "answer": "在审阅中写下答案，智能体会把它写进文档并删除这个问题。",
     "allow": {
       "when": "允许后",
       "then": "{agent} 会做这一次，然后继续手头的工作。",
@@ -110,7 +154,6 @@
     "conversation": "打开对话",
     "workshop": "在运行中页面中查看",
     "document": "打开文档",
-    "unknowns": "去回答",
     "keep": "保留",
     "improve": "在改进中打开",
     "notNow": "暂不",
@@ -165,7 +208,7 @@
     "wideSubagent": "有 {count} 个子智能体调用工具超过 80 次",
     "longCall": "有 {count} 个命令占住会话超过 3 分钟"
   },
-  "privacy": "此页面不会向这台 Mac 之外发送任何内容。",
+  "privacy": "发送回答后，智能体会把回答和它读取的文件发送给其提供方。除此之外，此页面不发送任何内容。",
   "noFolder": "打开一个文件夹，查看等你决定的事",
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",

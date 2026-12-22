@@ -33,8 +33,35 @@ export function documentLineParts(text: string): LinePart[] {
   });
 }
 
+/** The words an answer added to the document, and the dated mark after them. */
+export interface AddedWords {
+  text: string;
+  stamp: string;
+}
+
+/** A dated mark: it never breaks inside, so it reads as one thing. */
+export const STAMP = cn(MONO, TERTIARY, 'whitespace-nowrap');
+
+/** A document's text, with the words an answer added marked where they stand in it. */
+function DocumentLine({ text, codeClassName, added = null }: { text: string; codeClassName: string; added?: AddedWords | null }) {
+  const at = added ? text.indexOf(added.text) : -1;
+  if (!added || at < 0) return <WrittenLine text={text} codeClassName={codeClassName} />;
+  const rest = text.slice(at + added.text.length);
+  const stamped = rest.trimStart().startsWith(added.stamp);
+  return (
+    <>
+      <WrittenLine text={text.slice(0, at)} codeClassName={codeClassName} />
+      <mark data-testid="for-you-added" className={cn('-mx-1 rounded-micro bg-[color:var(--color-overlay-3)] box-decoration-clone px-1 py-0.5', PRIMARY)}>
+        <WrittenLine text={added.text} codeClassName={codeClassName} />
+      </mark>
+      {stamped ? <> <span className={STAMP}>{added.stamp}</span></> : null}
+      <WrittenLine text={stamped ? rest.trimStart().slice(added.stamp.length) : rest} codeClassName={codeClassName} />
+    </>
+  );
+}
+
 /** `codeClassName` sets code one type step below the words around it, where the two faces read as one size. */
-function DocumentLine({ text, codeClassName }: { text: string; codeClassName: string }) {
+export function WrittenLine({ text, codeClassName }: { text: string; codeClassName: string }) {
   return documentLineParts(text).map((part, index) =>
     part.code ? (
       <code key={index} title={part.path ?? undefined} className={cn('font-mono', codeClassName)}>
@@ -46,7 +73,7 @@ function DocumentLine({ text, codeClassName }: { text: string; codeClassName: st
   );
 }
 
-function Lines({ id, label, lines }: { id: string; label: string; lines: readonly string[] }) {
+function Lines({ id, label, lines, added }: { id: string; label: string; lines: readonly string[]; added: AddedWords | null }) {
   if (lines.length === 0) return null;
   return (
     <section data-testid={`for-you-document-${id}`}>
@@ -57,7 +84,7 @@ function Lines({ id, label, lines }: { id: string; label: string; lines: readonl
       <ul className="flex max-w-[40rem] flex-col gap-2">
         {lines.map((line, index) => (
           <li key={index} className={cn('break-words text-body leading-body', TERTIARY)}>
-            <DocumentLine text={line} codeClassName="text-label" />
+            <DocumentLine text={line} codeClassName="text-label" added={added} />
           </li>
         ))}
       </ul>
@@ -74,22 +101,23 @@ export function documentSays(document: RowDocument | null): document is RowDocum
  * What a row's document says, whole and in the order that helps a decision: the definition, what it
  * leaves out, what it could not verify, what it covers, the code. A part the document lacks draws
  * nothing. `spread` sets the parts beside each other as the sheet allows; else they stack in a card.
+ * `added` marks what an answer wrote, where these parts hold it.
  */
-export function DocumentSections({ document, name = null, spread = false }: { document: RowDocument; name?: string | null; spread?: boolean }) {
+export function DocumentSections({ document, name = null, spread = false, added = null }: { document: RowDocument; name?: string | null; spread?: boolean; added?: AddedWords | null }) {
   const t = useTranslations('forYou.document');
   const definition = document.definition ? (
     <section key="definition" data-testid="for-you-definition">
       {name ? <h3 className={cn('mb-2 text-title leading-title font-[var(--font-weight-emphasis)]', PRIMARY)}>{name}</h3> : null}
       <p className={cn('max-w-[var(--measure-prose)] break-words text-reading leading-prose', SECONDARY)}>
-        <DocumentLine text={document.definition} codeClassName="text-body-lg" />
+        <DocumentLine text={document.definition} codeClassName="text-body-lg" added={added} />
       </p>
     </section>
   ) : null;
   const edges = [
-    document.excludes.length ? <Lines key="excludes" id="excludes" label={t('excludes')} lines={document.excludes} /> : null,
-    document.unverified.length ? <Lines key="unverified" id="unverified" label={t('unverified')} lines={document.unverified.map((line) => line.statement)} /> : null,
+    document.excludes.length ? <Lines key="excludes" id="excludes" label={t('excludes')} lines={document.excludes} added={added} /> : null,
+    document.unverified.length ? <Lines key="unverified" id="unverified" label={t('unverified')} lines={document.unverified.map((line) => line.statement)} added={added} /> : null,
   ].filter((part) => part !== null);
-  const includes = document.includes.length ? <Lines key="includes" id="includes" label={t('includes')} lines={document.includes} /> : null;
+  const includes = document.includes.length ? <Lines key="includes" id="includes" label={t('includes')} lines={document.includes} added={added} /> : null;
   const code = document.path ? (
     <p key="code" data-testid="for-you-code" className={cn('text-label leading-label', TERTIARY)}>
       {t('code')}

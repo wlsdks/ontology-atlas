@@ -21,6 +21,7 @@
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
   "groupQuestions": "Questions to answer",
+  "groupAnswered": "Answered",
   "groupHarness": "Claude Code memory proposals",
   "groupAgeAll": "All from the check {age} ago",
   "groupAgeStopped": "Stopped",
@@ -51,6 +52,50 @@
     "note": "The agent's note: {note}"
   },
   "questionLine": "Line {line}",
+  "answer": {
+    "does": "{agent} writes it into the document. You can undo it.",
+    "language": "It is written in the document's language.",
+    "body": "Body",
+    "yours": "Your answer",
+    "again": "Write here to answer again"
+  },
+  "turn": {
+    "connecting": "Connecting to {agent}",
+    "cancel": "Cancel",
+    "writing": "{agent} is writing it into the document",
+    "stop": "Stop",
+    "meanwhile": "You can look at other items meanwhile.",
+    "asking": "{agent} needs your permission",
+    "seeRequest": "See the request",
+    "written": "Written into the document",
+    "keptOpen": "The question is still open. Your answer is under it.",
+    "said": "{agent} said",
+    "notWritten": "Your answer was not written. Send it again.",
+    "lost": "The question is gone, but Atlas could not find your answer. Check the document.",
+    "unchanged": "{agent} did not finish. The document did not change.",
+    "partly": "This is not finished. The document was partly changed.",
+    "unread": "{agent} finished, but Atlas could not read the document. Check the document.",
+    "noUndo": "This one cannot be undone. Each change to the document asks you first.",
+    "undoDoes": "Undo opens the question again.",
+    "undoFailed": "Undo did not finish. Check the document.",
+    "undone": "Undone. The question is open again.",
+    "next": "Next item",
+    "leaves": "The question is gone from the document. You can undo later too, in the conversation.",
+    "conversation": "See the conversation"
+  },
+  "blocked": {
+    "working": "You can send when the agent finishes. Your text stays.",
+    "stopped": "Answer the stopped agent first. Your text stays.",
+    "noAgent": "No agent is connected to write it. Your text stays while you connect one."
+  },
+  "connectAgent": "Connect an agent",
+  "mark": {
+    "draft": "Draft",
+    "writing": "Writing",
+    "asking": "Needs permission",
+    "written": "Written",
+    "keptOpen": "Still open"
+  },
   "decide": {
     "harness": "{title}: add this note to Claude Code's memory?",
     "kept": "Something in the {concept} document is left for you. Open it and decide.",
@@ -69,7 +114,6 @@
     "keep": "From the next session, Claude Code reads this note's one-line summary when it starts and opens the note when it needs it. You can undo it.",
     "improve": "Keep it in Improve and Claude Code reads this note's one-line summary when it starts, from the next session.",
     "notNow": "Shown again only if this share grows to 1.5 times what it is now.",
-    "answer": "Write the answer in Review; your agent puts it in the document and removes this question.",
     "allow": {
       "when": "Allow it",
       "then": "{agent} does this once and goes on with its work.",
@@ -110,7 +154,6 @@
     "conversation": "Open the conversation",
     "workshop": "Show in Running",
     "document": "Open the document",
-    "unknowns": "Go and answer",
     "keep": "Keep",
     "improve": "Open in Improve",
     "notNow": "Not now",
@@ -165,7 +208,7 @@
     "wideSubagent": "{count, plural, one {# subagent} other {# subagents}} called tools over 80 times",
     "longCall": "{count, plural, one {# command} other {# commands}} held a session over 3 minutes"
   },
-  "privacy": "This screen sends nothing off this Mac.",
+  "privacy": "When you send an answer, your agent sends it and the files it reads to its provider. This screen sends nothing else.",
   "noFolder": "Open a folder to see what needs you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",

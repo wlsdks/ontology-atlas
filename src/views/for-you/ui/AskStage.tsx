@@ -3,10 +3,10 @@ import { useTranslations } from 'use-intl';
 
 import { displayFolderPath } from '@/features/vault-switch';
 import { cn } from '@/shared/lib/cn';
-import { Button, controlClass } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import type { ForYouAskRow, ForYouRow, RequestChoice } from '../model/for-you-row';
-import { FactRows, KEYED, KeyMark, PRIMARY, QUIET_BUTTON, StageAct, StageAsk, StageCard, StageHead, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, KeyMark, PRIMARY, QUIET_BUTTON, StageAct, StageAsk, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 /** The answers a request takes on this page. */
 export interface RequestAnswers {
@@ -50,7 +50,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
               type="button"
               data-testid="for-you-conversation"
               onClick={() => onOpen(row)}
-              className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'flex-none underline decoration-[color:var(--color-border-strong)] underline-offset-4' })}
+              className={STAGE_LINK}
             >
               {t('action.conversation')}
             </button>

@@ -2,12 +2,15 @@ import type { ReactNode } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
+import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
+import type { RowMark } from '../model/answer-turn';
 import { useRowPresence, type RowPhase } from './row-presence';
 import { AGE_SLOT, AroundAge } from './stage-parts';
 
@@ -103,10 +106,16 @@ export function QueueGroupSection({
   group,
   selectedKey,
   nowMs,
+  markOf,
+  answered = 0,
   onSelect,
   onMore,
 }: {
   group: QueueGroup;
+  /** How far the person's answer to a question has come. */
+  markOf: (row: ForYouQuestionRow) => RowMark | null;
+  /** Rows of the group the person has answered, which wait for nothing. */
+  answered?: number;
   selectedKey: string | null;
   nowMs: number;
   onSelect: (key: string) => void;
@@ -118,6 +127,8 @@ export function QueueGroupSection({
   const label = { stopped: 'groupStopped', questions: 'groupQuestions', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
+  const asked = waiting - answered;
+  const allAnswered = waiting > 0 && asked === 0;
   // Rows from one day say their age once, on the group's line, over the age column.
   const shared = group.id === 'harness' ? sharedSince(group.rows, (ms) => format.dateTime(new Date(ms), { year: 'numeric', month: 'numeric', day: 'numeric' })) : null;
   const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: waitAge(Math.max(0, nowMs - shared), locale) }) : null;
@@ -127,8 +138,8 @@ export function QueueGroupSection({
       <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col pb-7">
         <h2 id={`for-you-group-${group.id}`} className="flex flex-wrap items-baseline justify-between gap-x-2 pr-8 pb-1.5 pl-3 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
           <span>
-            {t(label[group.id])}
-            <span className="ml-2 font-normal tabular-nums">{waiting || present.length}</span>
+            {t(allAnswered ? 'groupAnswered' : label[group.id])}
+            {allAnswered ? null : <span className="ml-2 font-normal tabular-nums">{asked || present.length}</span>}
           </span>
           {tail ? (
             <span data-testid="for-you-group-age" className="font-normal">
@@ -139,7 +150,7 @@ export function QueueGroupSection({
         <ul className="flex min-w-0 flex-col">
           {present.map(({ key, row, phase }) => (
             <PresentRowItem key={key} phase={phase}>
-              <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} onSelect={() => onSelect(key)} />
+              <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} mark={row.kind === 'question' ? markOf(row) : null} onSelect={() => onSelect(key)} />
             </PresentRowItem>
           ))}
         </ul>
@@ -187,7 +198,18 @@ function PresentRowItem({ phase, children }: { phase: RowPhase; children: ReactN
   );
 }
 
-function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; onSelect: () => void }) {
+/** How far an answer has come, at the end of the row's second line, where it moves nothing. */
+function AnswerMark({ mark }: { mark: RowMark }) {
+  const t = useTranslations('forYou.mark');
+  return (
+    <span data-testid="for-you-mark" data-mark={mark} className={cn('ml-auto flex h-[1lh] flex-none items-center gap-[5px] font-[var(--font-weight-signature)]', mark === 'written' ? 'text-[color:var(--color-status-success)]' : 'text-[color:var(--color-text-secondary)]')}>
+      {mark === 'writing' ? <WorkGlyph phase="running" size={10} inControl /> : mark === 'written' ? <DrawnCheck size={12} drawn={false} /> : null}
+      {t(mark)}
+    </span>
+  );
+}
+
+function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; mark: RowMark | null; onSelect: () => void }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
   const title = useRowTitle()(row);
@@ -216,20 +238,23 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, onSelect }: { row:
       onClick={onSelect}
       onFocus={onSelect}
       // The open row is the sheet's own surface running left into the queue, so it has no right edge.
-      className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', selected && 'bg-[color:var(--color-elevated)]')}
+      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', row.kind === 'question' ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
     >
       <AtlasIcon name={ROW_GLYPH[row.kind]} className="mt-px size-5 text-[color:var(--color-text-tertiary)]" />
       <span className="flex min-w-0 flex-col">
         <span data-row-title className={cn('break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'], selected && 'text-[color:var(--color-text-primary)]')}>{title}</span>
         {sub ? (
-          <span className={cn('mt-1 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>{sub.text}</span>
+          <span className={cn('mt-1 flex items-start gap-2 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>
+            <span className="min-w-0">{sub.text}</span>
+            {mark ? <AnswerMark mark={mark} /> : null}
+          </span>
         ) : null}
       </span>
       {age && !ageOnGroup ? (
         <span data-testid="for-you-age" className="text-right text-label leading-label whitespace-pre text-[color:var(--color-text-tertiary)]">
           {row.kind === 'session' ? <AroundAge sentence={t('ageAtLeast', { age: AGE_SLOT })}>{age}</AroundAge> : age}
         </span>
-      ) : (
+      ) : row.kind === 'question' ? null : (
         <span />
       )}
     </RowButton>

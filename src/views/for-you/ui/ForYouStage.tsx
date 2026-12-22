@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { topologyProjectAddress } from '@/entities/project';
 import { displayFolderPath } from '@/features/vault-switch';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
-import { Button, controlClass } from '@/shared/ui';
-import { Link } from '@/shared/ui/routing/link';
+import { Button } from '@/shared/ui';
 
-import { conceptNameOf, opensAsSheet, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
+import { conceptNameOf, type ForYouKeptRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { AskStage, type RequestAnswers } from './AskStage';
 import { documentSays, DocumentSections } from './DocumentText';
-import { conceptLineOf, useRowTitle } from './ForYouQueue';
+import { useRowTitle } from './ForYouQueue';
 import { ProposalStage, type ForYouKeepState } from './ProposalStage';
-import { FactRows, KEYED, KeyMark, PRIMARY, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, StageSheet, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { DocumentHead } from './question/DocumentHead';
+import { QuestionStage, type QuestionStageProps } from './question/QuestionStage';
+import { FactRows, KEYED, KeyMark, PRIMARY, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 export interface StageProps {
   row: ForYouRow;
@@ -23,6 +23,7 @@ export interface StageProps {
   onKeep?: (proposal: HarnessImproveProposal) => void;
   keepState: ForYouKeepState;
   requests: RequestAnswers;
+  question: Omit<QuestionStageProps, 'row'>;
   memoryPath: string | null;
   /** The item just left, still fading: it takes no part in reading or testing the page. */
   leaving?: boolean;
@@ -41,12 +42,12 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, memoryPath }: Omit<StageProps, 'leaving'>) {
+function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, question, memoryPath }: Omit<StageProps, 'leaving'>) {
   switch (row.kind) {
     case 'harness':
       return <ProposalStage row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />;
     case 'question':
-      return <QuestionStage row={row} onOpen={onOpen} />;
+      return <QuestionStage row={row} {...question} />;
     case 'kept':
       return <KeptStage row={row} onOpen={onOpen} />;
     case 'ask':
@@ -62,53 +63,6 @@ function OpenButton({ row, onOpen, children }: { row: ForYouRow; onOpen: (row: F
       {children}
       <KeyMark>↵</KeyMark>
     </Button>
-  );
-}
-
-/** Which document the row sits in, and the way to it on the map; a narrow sheet drops the folder. */
-function DocumentHead({ row, detail }: { row: ForYouKeptRow | ForYouQuestionRow; detail: string | null }) {
-  const t = useTranslations('forYou');
-  const cut = row.slug.lastIndexOf('/') + 1;
-  return (
-    <StageHead glyph="unknowns" name={t('groupQuestions')} detail={detail}>
-      <span title={row.slug} className="min-w-0 truncate text-label leading-label">
-        <span className="font-mono">
-          <span className="hidden @min-[1101px]/for-you:inline">{row.slug.slice(0, cut)}</span>
-          {row.slug.slice(cut)}
-        </span>
-        {row.kind === 'question' && row.line !== null ? <span data-testid="for-you-line"> · {t('questionLine', { line: row.line })}</span> : null}
-      </span>
-      <Link
-        {...topologyProjectAddress(row.slug)}
-        data-testid="for-you-map"
-        className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong', className: 'flex-none underline decoration-[color:var(--color-border-strong)] underline-offset-4' })}
-      >
-        {t('action.map')}
-      </Link>
-    </StageHead>
-  );
-}
-
-function QuestionStage({ row, onOpen }: { row: ForYouQuestionRow; onOpen: (row: ForYouRow) => void }) {
-  const t = useTranslations('forYou');
-  const { document } = row;
-  const sheet = opensAsSheet(row);
-  const Form = sheet ? StageSheet : StageCard;
-  return (
-    <Form
-      // The concept's name stands over its definition; without one the head carries it.
-      head={<DocumentHead row={row} detail={document?.definition ? row.domain : conceptLineOf(row)} />}
-      foot={<StageAct testId="for-you-yes" action={<OpenButton row={row} onOpen={onOpen}>{t('action.unknowns')}</OpenButton>}>{t('consequence.answer')}</StageAct>}
-    >
-      <h2 data-testid="for-you-quote" className={cn('text-balance break-keep [overflow-wrap:anywhere] text-hero leading-hero-lg font-[var(--font-weight-signature)]', PRIMARY)}>
-        {row.statement}
-      </h2>
-      {documentSays(document) ? (
-        <div className={cn('border-t border-[color:var(--color-divider)]', sheet ? 'mt-7 pt-6' : 'mt-6 pt-5')}>
-          <DocumentSections document={document} name={conceptNameOf(row)} spread={sheet} />
-        </div>
-      ) : null}
-    </Form>
   );
 }
 
