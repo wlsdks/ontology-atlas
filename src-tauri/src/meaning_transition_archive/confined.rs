@@ -176,8 +176,8 @@ fn existing_matches(
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file()
         || links_besides_leftovers(parent, &metadata)? != 1
-        || metadata.len() as usize != expected.len()
-        || metadata.len() as usize > limit
+        || metadata.len() != expected.len() as u64
+        || metadata.len() > limit as u64
     {
         return Err("meaning transition identity conflict; existing bytes were preserved".into());
     }
