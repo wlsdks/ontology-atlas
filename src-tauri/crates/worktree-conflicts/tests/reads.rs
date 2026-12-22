@@ -200,11 +200,10 @@ fn forty_colliding_files_cost_as_many_runs_as_one() {
 /// `count` branches that all collide on one line, each a second newer than the one before.
 fn colliding(count: usize) -> Repository {
     let repository = repository();
-    for number in 0..count {
+    for (number, at_s) in (0..count).zip(COMMITTED_S..) {
         let branch = format!("w{number}");
         repository.open(&branch, "main");
         let text = numbered(10, &[(5, &branch)]);
-        let at_s = COMMITTED_S + number as i64;
         repository.commit_at(&branch, &[(FILE, &text)], "why", at_s);
     }
     repository
@@ -326,10 +325,9 @@ fn one_read_compares_twelve_worktrees() {
 #[test]
 fn past_the_limit_the_newest_commits_are_tried_and_the_rest_are_named() {
     let mut repository = repository();
-    for (day, branch) in ["old", "newer", "newest"].into_iter().enumerate() {
+    for (branch, at_s) in ["old", "newer", "newest"].into_iter().zip(COMMITTED_S..) {
         repository.open(branch, "main");
         let text = numbered(10, &[(5, branch)]);
-        let at_s = COMMITTED_S + day as i64;
         repository.commit_at(branch, &[(FILE, &text)], "why", at_s);
     }
     repository.limits.trials = 2;
@@ -697,15 +695,13 @@ fn a_long_collision_is_cut_and_the_rest_counted() {
 fn the_three_newest_commits_that_changed_the_file_are_its_reasons() {
     let mut repository = repository();
     repository.open("a", "main");
-    for (turn, subject) in ["one", "two", "three", "four"].into_iter().enumerate() {
+    for (subject, at_s) in ["one", "two", "three", "four"]
+        .into_iter()
+        .zip(COMMITTED_S..)
+    {
         let text = numbered(10, &[(5, subject)]);
-        repository.commit_at("a", &[(FILE, &text)], subject, COMMITTED_S + turn as i64);
-        repository.commit_at(
-            "a",
-            &[("other.txt", subject)],
-            "elsewhere",
-            COMMITTED_S + turn as i64,
-        );
+        repository.commit_at("a", &[(FILE, &text)], subject, at_s);
+        repository.commit_at("a", &[("other.txt", subject)], "elsewhere", at_s);
     }
     rewrites(&repository, "b", 5);
     let pairs = repository.pairs();

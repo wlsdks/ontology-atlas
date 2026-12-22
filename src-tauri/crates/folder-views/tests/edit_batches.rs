@@ -247,12 +247,12 @@ fn follow_concepts(mut held: HeldGraph, language: &str, seed: u64, batches: usiz
             );
         }
         // A container the update does not name kept its rows.
-        let named: HashSet<Option<String>> = moved
+        let updated: HashSet<Option<String>> = moved
             .into_iter()
             .map(|container| container.map(|at| held.concepts[at as usize].0.clone()))
             .collect();
         for (container, rows) in rows_by_container(&graph, &index, &held.concepts) {
-            if !named.contains(&container) {
+            if !updated.contains(&container) {
                 let kept = before.get(&container).map_or(&[][..], Vec::as_slice);
                 assert_eq!(rows, kept, "{what}, under {container:?}");
             }
@@ -562,12 +562,12 @@ fn the_tree_follows_every_change_in_every_order() {
                     });
                 }
             }
-            let named: HashSet<Arc<str>> = tree.update(changes).into_iter().collect();
+            let updated: HashSet<Arc<str>> = tree.update(changes).into_iter().collect();
             let whole = whole(order, &after);
             for path in &paths {
                 let what = format!("batch {batch}, {order:?}, under {path:?}");
                 assert_eq!(tree.shown(path), whole.shown(path), "{what}");
-                if !named.contains(path.as_str()) {
+                if !updated.contains(path.as_str()) {
                     let rows = in_order(tree, &after, path);
                     assert_eq!(Some(&rows), before.get(path), "{what}, unnamed");
                 }
@@ -699,7 +699,7 @@ fn the_wiki_index_follows_every_change_and_the_clock() {
                 }
             }
         }
-        let named = index.update(
+        let updated = index.update(
             clock(now_ms),
             removed.iter().map(String::as_str),
             saved.iter().map(|slug| pages[slug].row()),
@@ -708,7 +708,7 @@ fn the_wiki_index_follows_every_change_and_the_clock() {
         let (ours, theirs) = (seen(&index), seen(&whole));
         assert_eq!(ours, theirs, "batch {batch}");
         for (group, _, _, rows) in ours {
-            if !named.contains(&group) {
+            if !updated.contains(&group) {
                 let kept = before.iter().find(|held| held.0 == group);
                 assert_eq!(
                     Some(&rows),

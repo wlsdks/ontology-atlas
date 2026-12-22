@@ -137,8 +137,20 @@ enum Callback<'t> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Delay {
     Absent,
+    /// Whole milliseconds.
     Literal(u64),
     Named,
+}
+
+/// A written delay as a timer counts it: its fraction dropped, 0 below zero, and the longest delay
+/// for one past every clock.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "dropping the fraction and holding the ends is what the name says"
+)]
+fn whole_delay(ms: f64) -> u64 {
+    ms as u64
 }
 
 struct Reader<'r, 't, 's> {
@@ -185,7 +197,7 @@ impl<'t> Reader<'_, 't, '_> {
                 .text(delay)
                 .replace('_', "")
                 .parse::<f64>()
-                .map_or(Delay::Named, |ms| Delay::Literal(ms.max(0.0) as u64)),
+                .map_or(Delay::Named, |ms| Delay::Literal(whole_delay(ms))),
             // An options object (`{ signal }`) is no delay.
             "object" => Delay::Absent,
             _ => Delay::Named,
