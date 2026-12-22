@@ -30,6 +30,7 @@
   "diffContradiction": "{subject, select, run {結果がコードと食い違う場合、エージェントは行を残してその下に結果を加えます。} other {答えがコードと食い違う場合、エージェントは行を残してその下に答えを加えます。}}",
   "answerPlaceholder": "答えを書いてください",
   "resultPlaceholder": "実行して分かったことを書いてください",
+  "answerEmpty": "（答え）",
   "answerLabel": "あなたの答え",
   "resultLabel": "実行して分かったこと",
   "answerAction": "答えを文書に記録",

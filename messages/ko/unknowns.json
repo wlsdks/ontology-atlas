@@ -30,6 +30,7 @@
   "diffContradiction": "{subject, select, run {결과가 코드와 어긋나면 에이전트는 줄을 남기고 그 아래에 결과를 더해요.} other {답이 코드와 어긋나면 에이전트는 줄을 남기고 그 아래에 답을 더해요.}}",
   "answerPlaceholder": "답을 적어 주세요",
   "resultPlaceholder": "실행 결과를 적어 주세요",
+  "answerEmpty": "(답)",
   "answerLabel": "답",
   "resultLabel": "실행 결과",
   "answerAction": "답을 문서에 기록",

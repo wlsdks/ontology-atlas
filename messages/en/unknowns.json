@@ -30,6 +30,7 @@
   "diffContradiction": "{subject, select, run {If the result contradicts the code, the agent keeps the line and adds the result under it.} other {If the answer contradicts the code, the agent keeps the line and adds the answer under it.}}",
   "answerPlaceholder": "Write the answer",
   "resultPlaceholder": "Write what the run showed",
+  "answerEmpty": "(answer)",
   "answerLabel": "Your answer",
   "resultLabel": "What the run showed",
   "answerAction": "Record the answer",
