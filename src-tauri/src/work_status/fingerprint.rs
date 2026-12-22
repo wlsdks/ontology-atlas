@@ -8,30 +8,17 @@ use super::worktrees::lock::{parse_lock_reason, process_start};
 
 /// Files whose modified time moves when a worktree commits, switches branch, or is locked.
 const PER_WORKTREE_FILES: &[&str] = &["HEAD", "locked", "logs/HEAD"];
-const REPOSITORY_FILES: &[&str] = &["HEAD", "logs/HEAD", "packed-refs", "worktrees"];
+const REPOSITORY_FILES: &[&str] = &["HEAD", "config", "logs/HEAD", "packed-refs", "worktrees"];
 /// A merge landed by `git fetch origin main:main` moves only the base's loose ref, and a plain
 /// fetch only `origin/<base>`'s.
 const REMOTE_HEAD_PREFIX: &str = "ref: refs/remotes/origin/";
 
-/// Stats a fixed set of administrative files and asks whether each locked pid still runs, so an
-/// ended session changes the digest even though no file did; adds which agent works in which
-/// worktree folder. Reads no content beyond the `.git` pointer, `origin/HEAD`, the lock reasons and
-/// each record's `gitdir`.
+/// `repository_stamp`, and which agent works in which worktree folder. Reads no content beyond the
+/// `.git` pointer, `origin/HEAD`, the lock reasons and each record's `gitdir`.
 pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Option<String> {
     let common = common_dir(root)?;
-    let mut hasher = DefaultHasher::new();
-    for name in REPOSITORY_FILES {
-        modified(&common.join(name)).hash(&mut hasher);
-    }
-    for branch in base_branches(&common) {
-        modified(&common.join("refs").join("heads").join(&branch)).hash(&mut hasher);
-        modified(&common.join("refs/remotes/origin").join(&branch)).hash(&mut hasher);
-    }
-    let mut ids: Vec<_> = std::fs::read_dir(common.join("worktrees"))
-        .map_or_default(|entries| entries.flatten().map(|entry| entry.file_name()).collect());
-    ids.sort();
     let mut folders: Vec<PathBuf> = vec![root.to_path_buf()];
-    for id in &ids {
+    for id in &worktree_ids(&common) {
         let gitdir = read_admin_file(&common.join("worktrees").join(id).join("gitdir"));
         let folder = gitdir
             .as_deref()
@@ -55,8 +42,24 @@ pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Opti
         .collect();
     placed.sort();
     placed.dedup();
+    let mut hasher = DefaultHasher::new();
+    repository_stamp(&common).hash(&mut hasher);
     placed.hash(&mut hasher);
-    for id in ids {
+    Some(format!("{:016x}", hasher.finish()))
+}
+
+/// Stats a fixed set of administrative files and asks whether each locked pid still runs, so an
+/// ended session moves the stamp even though no file did.
+pub(super) fn repository_stamp(common: &Path) -> String {
+    let mut hasher = DefaultHasher::new();
+    for name in REPOSITORY_FILES {
+        modified(&common.join(name)).hash(&mut hasher);
+    }
+    for branch in base_branches(common) {
+        modified(&common.join("refs").join("heads").join(&branch)).hash(&mut hasher);
+        modified(&common.join("refs/remotes/origin").join(&branch)).hash(&mut hasher);
+    }
+    for id in worktree_ids(common) {
         id.hash(&mut hasher);
         let admin = common.join("worktrees").join(&id);
         for name in PER_WORKTREE_FILES {
@@ -67,7 +70,14 @@ pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Opti
             .map(|reason| process_start(reason.pid))
             .hash(&mut hasher);
     }
-    Some(format!("{:016x}", hasher.finish()))
+    format!("{:016x}", hasher.finish())
+}
+
+fn worktree_ids(common: &Path) -> Vec<std::ffi::OsString> {
+    let mut ids: Vec<_> = std::fs::read_dir(common.join("worktrees"))
+        .map_or_default(|entries| entries.flatten().map(|entry| entry.file_name()).collect());
+    ids.sort();
+    ids
 }
 
 fn base_branches(common: &Path) -> Vec<String> {
@@ -88,7 +98,7 @@ fn base_branches(common: &Path) -> Vec<String> {
         .collect()
 }
 
-fn modified(path: &Path) -> Option<SystemTime> {
+pub(super) fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::symlink_metadata(path)
         .and_then(|meta| meta.modified())
         .ok()

@@ -5,7 +5,6 @@
 //! with the window.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::{FileStamp, VaultRoot};
@@ -311,11 +310,11 @@ impl ReadFolder {
                 }
             })
             .collect();
-        let settled = AtomicU32::new(as_count(
+        let settled = Mutex::new(as_count(
             looked.iter().filter(|looked| looked.is_err()).count(),
         ));
         progress(DeskProgress {
-            read: settled.load(Ordering::SeqCst),
+            read: *lock(&settled),
         });
         let outcomes: Vec<Outcome<'_, Vec<SourcePassage>>> = planned
             .par_iter()
@@ -336,9 +335,11 @@ impl ReadFolder {
                     }
                     _ => Outcome::Unkept(Arc::default()),
                 };
-                progress(DeskProgress {
-                    read: settled.fetch_add(1, Ordering::SeqCst) + 1,
-                });
+                // Said under the lock, or two reads that end together arrive as "3 of 3", "2 of 3".
+                let mut read = lock(&settled);
+                *read += 1;
+                progress(DeskProgress { read: *read });
+                drop(read);
                 Ok(outcome)
             })
             .collect::<Result<_, OpenVaultError>>()?;

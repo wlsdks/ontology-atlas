@@ -1,0 +1,73 @@
+{
+  "mac": {
+    "coreCount": 12,
+    "cpuCores": 4.5,
+    "gpuPercent": 12,
+    "loadAverage1": 5.25,
+    "memoryTotalBytes": 34359738368,
+    "memoryUsedBytes": 25769803776,
+    "pressure": "normal"
+  },
+  "outsidePrograms": {
+    "programs": [
+      {
+        "count": 9,
+        "cpuCores": 0.75,
+        "memoryBytes": 4294967296,
+        "name": "Sample Browser"
+      },
+      {
+        "count": 1,
+        "cpuCores": null,
+        "memoryBytes": 268435456,
+        "name": "Sample Database"
+      }
+    ],
+    "rest": {
+      "count": 31,
+      "cpuCores": 0.25,
+      "memoryBytes": 1073741824
+    }
+  },
+  "ports": [
+    {
+      "holder": {
+        "kind": "session",
+        "pid": 301
+      },
+      "memoryBytes": 536870912,
+      "name": null,
+      "port": 3000,
+      "stop": {
+        "id": 4
+      },
+      "tool": "node"
+    },
+    {
+      "holder": {
+        "kind": "outside"
+      },
+      "memoryBytes": null,
+      "name": "Sample Database",
+      "port": 5432,
+      "stop": null,
+      "tool": "other"
+    }
+  ],
+  "sessions": {
+    "301": {
+      "cpuCores": 2.25,
+      "groups": [
+        {
+          "count": 4,
+          "cpuCores": 2.25,
+          "memoryBytes": 3221225472,
+          "tool": "node"
+        }
+      ],
+      "memoryBytes": 3221225472,
+      "stepCpuCores": 1.75
+    }
+  },
+  "status": "read"
+}

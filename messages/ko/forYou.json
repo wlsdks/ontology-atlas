@@ -128,7 +128,7 @@
       "then": "{agent}가 이 일을 하지 않아요.",
       "command": "{agent}가 이 명령을 실행하지 않아요."
     },
-    "workshop": "실행 중 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
+    "workshop": "작업 현황 화면이 열려요. 답은 이 세션이 열린 터미널이나 앱에서 해요."
   },
   "document": {
     "includes": "다루는 것",
@@ -156,7 +156,7 @@
   "askNotWhole": "짧고 단순한 명령 하나만 여기서 허용할 수 있어요. 이 명령은 대화에서 답해 주세요.",
   "action": {
     "conversation": "대화 열기",
-    "workshop": "실행 중 화면에서 보기",
+    "workshop": "작업 현황 화면에서 보기",
     "document": "문서 열기",
     "keep": "적용",
     "improve": "개선에서 열기",
@@ -223,7 +223,7 @@
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
-    "sessions": "실행 중 화면",
+    "sessions": "작업 현황 화면",
     "harness": "하네스",
     "vault": "미검증"
   },

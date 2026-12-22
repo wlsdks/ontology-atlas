@@ -128,7 +128,7 @@
       "then": "{agent} does not do this.",
       "command": "{agent} does not run this command."
     },
-    "workshop": "Opens Running. Answer in the terminal or app this session runs in."
+    "workshop": "Opens Monitor. Answer in the terminal or app this session runs in."
   },
   "document": {
     "includes": "Covers",
@@ -156,7 +156,7 @@
   "askNotWhole": "Only one short, plain command can be allowed here. Answer this one in the conversation.",
   "action": {
     "conversation": "Open the conversation",
-    "workshop": "Show in Running",
+    "workshop": "Show in Monitor",
     "document": "Open the document",
     "keep": "Keep",
     "improve": "Open in Improve",
@@ -223,7 +223,7 @@
     "vault": "The documents' questions could not be read just now. <link>{place} shows why</link>."
   },
   "notReadPlace": {
-    "sessions": "Running",
+    "sessions": "Monitor",
     "harness": "Harness",
     "vault": "Unverified"
   },

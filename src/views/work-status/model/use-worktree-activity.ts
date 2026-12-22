@@ -9,14 +9,21 @@ export const STAMP_INTERVAL_MS = 1000;
 const STAMP_SLOWEST_MS = 4000;
 /** A worktree is read at most this often, however often its stamp moves. */
 export const ACTIVITY_MIN_GAP_MS = 10_000;
+/** Every worktree is read once at once; after that they share this many reads a minute. */
+export const READS_A_MINUTE = 6;
+const MINUTE_MS = 60_000;
 /**
  * A worktree an agent works in is read this often even when nothing was staged, so an edit shows
- * within it. Beats share about four reads a minute across every running worktree: a read costs
- * about 150 ms of `git` CPU on a repository of 8,000 files, mostly `git status`.
+ * within it. A read costs about 0.4 s of `git` CPU on a repository of 22,000 files.
  */
-export const ACTIVITY_BEAT_MS = 15_000;
+export const ACTIVITY_BEAT_MS = MINUTE_MS / READS_A_MINUTE;
+/**
+ * Rust drops the uncommitted lists 10 s after the last ask, and only a read fills them. An ask that
+ * starts within this long of the last one still found them held.
+ */
+const LISTS_SURELY_HELD_MS = 9_000;
 
-/** The beat for one worktree when this many are running: 15 s alone, 90 s for six. */
+/** The beat for one worktree when this many are running: 10 s alone, 2 minutes for twelve. */
 export function beatFor(runningCount: number): number {
   return ACTIVITY_BEAT_MS * Math.max(1, runningCount);
 }
@@ -24,8 +31,11 @@ export function beatFor(runningCount: number): number {
 interface Visit {
   atMs: number;
   stamp: string | null;
-  /** The read got no answer: it failed, or Rust was busy with another. Due again on the beat, running or not. */
-  unanswered: boolean;
+  /**
+   * When to read again though nothing changed and no agent runs there: on the beat after no answer
+   * (it failed, or Rust was busy with another), in a minute after Git ran out of time for the files.
+   */
+  again: 'onBeat' | 'inAMinute' | null;
 }
 
 /**
@@ -34,23 +44,49 @@ interface Visit {
  */
 export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], behind: null, unpushed: null, committedFiles: [], committedCount: null });
 
+type ActivityDue = 'changed' | 'beat';
+
 /**
- * Whether a worktree's activity is due: never read, its stamp moved, its beat came, or a file
- * change was counted since the last read, and not read in the last ten seconds.
+ * Why a worktree read before is due again: its stamp moved or a file change was counted since, or
+ * its beat came; `null` when it is not, and always within ten seconds of its last read.
  */
-export function activityDue(visit: Visit | undefined, stamp: string | undefined, beatMs: number | null, nowMs: number, changedAtMs: number | null = null): boolean {
-  if (!visit) return true;
-  if (nowMs - visit.atMs < ACTIVITY_MIN_GAP_MS) return false;
-  return (stamp !== undefined && stamp !== visit.stamp)
-    || (beatMs !== null && nowMs - visit.atMs >= beatMs)
-    || (changedAtMs !== null && changedAtMs > visit.atMs);
+export function activityDue(visit: Visit, stamp: string | undefined, beatMs: number | null, nowMs: number, changedAtMs: number | null = null): ActivityDue | null {
+  if (nowMs - visit.atMs < ACTIVITY_MIN_GAP_MS) return null;
+  if (stamp !== undefined && stamp !== visit.stamp) return 'changed';
+  if (changedAtMs !== null && changedAtMs > visit.atMs) return 'changed';
+  return beatMs !== null && nowMs - visit.atMs >= beatMs ? 'beat' : null;
+}
+
+/**
+ * The worktree to read next: one never read, in the order given; else, while this minute has reads
+ * left, one that changed; else one whose beat came. Among equals the one read longest ago.
+ */
+export function nextToRead(
+  order: readonly string[],
+  visits: ReadonlyMap<string, Visit>,
+  readsAtMs: readonly number[],
+  dueOf: (key: string, visit: Visit) => ActivityDue | null,
+  nowMs: number,
+): string | undefined {
+  const unread = order.find(key => !visits.has(key));
+  if (unread !== undefined) return unread;
+  if (readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS).length >= READS_A_MINUTE) return undefined;
+  let next: { key: string; due: ActivityDue; atMs: number } | undefined;
+  for (const key of order) {
+    const visit = visits.get(key);
+    const due = visit && dueOf(key, visit);
+    if (!due) continue;
+    const isSooner = !next || (due === next.due ? visit.atMs < next.atMs : due === 'changed');
+    if (isSooner) next = { key, due, atMs: visit.atMs };
+  }
+  return next?.key;
 }
 
 /**
  * Each shown worktree's newest commit subjects and uncommitted files. While the screen is visible
- * it stats the worktrees every one to four seconds (slower while none is due) and reads, one worktree at a time and in the order given,
- * those whose `HEAD` or index moved or whose beat came. A worktree nobody works in costs nothing
- * after its first read; a hidden screen asks nothing.
+ * it stats the worktrees every one to four seconds (slower while none is due) and reads, one at a
+ * time, the one `nextToRead` names. A worktree nobody works in costs nothing after its first read;
+ * a hidden screen asks nothing, and after a pause that outlived Rust's lists each is read again.
  */
 export function useWorktreeActivity(
   root: string | null,
@@ -75,6 +111,8 @@ export function useWorktreeActivity(
     let watching = false;
     let wait = STAMP_INTERVAL_MS;
     const visits = new Map<string, Visit>();
+    let readsAtMs: number[] = [];
+    let listsHeldAtMs: number | null = null;
     const visible = () => document.visibilityState === 'visible';
 
     const tick = async () => {
@@ -86,6 +124,9 @@ export function useWorktreeActivity(
       busy = true;
       let didRead = false;
       try {
+        const askedAtMs = Date.now();
+        if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
+        listsHeldAtMs = askedAtMs;
         // Unread, every worktree is read on its beat instead of when its stamp moves.
         const stamps = await readActivityStamps(root).catch((error: unknown) => {
           reportWebviewError('unhandledrejection', error);
@@ -96,18 +137,23 @@ export function useWorktreeActivity(
           const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;
           const nowMs = Date.now();
           const beatMs = beatFor(live.size);
-          const key = order.find(candidate => {
-            const visit = visits.get(candidate);
-            const onBeat = live.has(candidate) || visit?.unanswered === true;
-            return activityDue(visit, stamps?.[candidate], onBeat ? beatMs : null, nowMs, changed.get(candidate) ?? null);
-          });
+          const dueOf = (candidate: string, visit: Visit) => {
+            const onBeat = live.has(candidate) || visit.again === 'onBeat';
+            const dueEveryMs = visit.again === 'inAMinute' ? Math.max(beatMs, MINUTE_MS) : onBeat ? beatMs : null;
+            return activityDue(visit, stamps?.[candidate], dueEveryMs, nowMs, changed.get(candidate) ?? null);
+          };
+          const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
           if (key === undefined) return;
           didRead = true;
-          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, unanswered: true });
+          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
+          readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
           const read = await readWorktreeActivity(root, key, base).catch((): WorktreeActivity => ACTIVITY_NOT_READ);
           if (cancelled) return;
           if (read === null) continue;
-          if (read !== ACTIVITY_NOT_READ) visits.set(key, { atMs: nowMs, stamp: read.stamp, unanswered: false });
+          if (read !== ACTIVITY_NOT_READ) {
+            visits.set(key, { atMs: nowMs, stamp: read.stamp, again: read.uncommitted === null ? 'inAMinute' : null });
+            listsHeldAtMs = Date.now();
+          }
           setState(current => {
             const activity = new Map(current.root === root ? current.activity : []);
             activity.set(key, read);

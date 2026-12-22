@@ -5,11 +5,14 @@ import {
   readCommandLine,
   readFilePulse,
   readLoad,
+  readStepTrail,
   setFilePulseRead,
   setLoadRead,
   setSessionNamesRead,
   setStepsRead,
+  stopServer,
 } from './tauri-work-status';
+import { readField, readFieldLights, readFieldNames } from './tauri-work-status-field';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -31,6 +34,11 @@ describe('Work status bridge', () => {
     await setLoadRead(true);
     await setStepsRead(true);
     expect(await readCommandLine('git push origin HEAD')).toBeNull();
+    expect(await readStepTrail('/repo', null)).toBeNull();
+    expect(await readField('/repo', [], 100, 100)).toBeNull();
+    expect(await readFieldNames('/repo', 1, 0)).toBeNull();
+    expect(await readFieldLights('/repo', 1, null)).toBeNull();
+    expect(await stopServer('/repo', { id: 1 })).toBeNull();
     expect(tauri.invoke).not.toHaveBeenCalled();
   });
 
@@ -51,6 +59,23 @@ describe('Work status bridge', () => {
       ['work_status_load', { repositoryPath: '/repo', sessionPids: pids.slice(0, 64) }],
       ['work_status_set_load', { on: false }],
       ['work_status_set_session_names', { on: false }],
+    ]);
+  });
+
+  it('sends each Monitor read the arguments Rust names, whole px, and a stop its offer alone', async () => {
+    tauri.isTauri.mockReturnValue(true);
+    tauri.invoke.mockResolvedValue(null);
+    await readStepTrail('/repo', null);
+    await readField('/repo', ['main'], 587.6, 574.2);
+    await readFieldNames('/repo', 3, 4);
+    await readFieldLights('/repo', 3, 7);
+    await stopServer('/repo', { id: 4 });
+    expect(tauri.invoke.mock.calls).toEqual([
+      ['work_status_step_trail', { repositoryPath: '/repo', since: null }],
+      ['work_status_field', { repositoryPath: '/repo', worktreeIds: ['main'], width: 588, height: 574 }],
+      ['work_status_field_names', { repositoryPath: '/repo', generation: 3, dot: 4 }],
+      ['work_status_field_lights', { repositoryPath: '/repo', generation: 3, since: 7 }],
+      ['work_status_stop_server', { repositoryPath: '/repo', offerId: 4 }],
     ]);
   });
 

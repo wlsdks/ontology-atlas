@@ -1,8 +1,10 @@
 //! Work status: which agent session holds which worktree of a chosen repository, read from Git,
 //! from the pids that worktree locks name, from the working folders of agent programs, and from
 //! Claude Code's own session list; while visible, from macOS's file-change notices and from the
-//! memory and CPU agents' commands use. Nothing here writes or leaves the machine, and the only
-//! process it signals is one it started.
+//! memory, CPU and listening ports of the person's programs. Two things act, each on a press:
+//! `cleanup` fetches and removes merged worktrees and branches, and `dev_server_stop` writes a line
+//! to `server-stop.log` and then sends one `SIGTERM` to a dev server Atlas did not start. Nothing
+//! else here writes, and any other process signalled is one Atlas started.
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
@@ -13,11 +15,19 @@ mod agent_processes;
 mod agent_sessions;
 pub(crate) mod cleanup;
 mod command_line;
+#[cfg(test)]
+mod contract_samples;
+mod dev_server_stop;
+mod field;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
 mod known;
+mod lease;
 mod load;
+mod process_signal;
+mod step_trail;
+mod tracked_files;
 mod worktrees;
 
 use std::collections::{BTreeMap, HashMap};
@@ -47,6 +57,8 @@ pub struct WorkStatusSnapshot {
     /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
     /// in which case an empty list does not mean no agent works there.
     agent_processes_read: Reading,
+    /// Whether this system has a load source, told whether or not load is switched on.
+    load_read: Reading,
     worktrees: Vec<WorktreeRow>,
 }
 
@@ -59,6 +71,7 @@ impl WorkStatusSnapshot {
             host: None,
             base_branch: None,
             agent_processes_read: agent_processes::source_reading(),
+            load_read: load::source_reading(),
             worktrees: vec![],
         }
     }
@@ -105,6 +118,7 @@ pub fn work_status_read(
                 host: read.host,
                 base_branch: read.base_branch,
                 agent_processes_read: processes.reading(),
+                load_read: load::source_reading(),
                 worktrees: read.rows,
             },
             Err(status) => WorkStatusSnapshot::unavailable(status),
@@ -186,6 +200,74 @@ pub fn work_status_activity(
     })
 }
 
+/// The steps of the last 15 minutes that started or changed after the answer of serial `since`, for
+/// every session and subagent; from memory alone. `None` while the steps read is off.
+#[tauri::command(async)]
+pub fn work_status_step_trail(
+    repository_path: String,
+    since: Option<u64>,
+) -> Option<step_trail::StepTrailRead> {
+    crate::blocking::in_place(|| step_trail::read(&granted_root(&repository_path).ok()?, since))
+}
+
+/// Every tracked file of the listed worktrees among `worktree_ids` as one dot, laid out by folder
+/// in `width` by `height` px. Only names of the folders drawn reach the page.
+#[tauri::command(async)]
+pub fn work_status_field(
+    repository_path: String,
+    worktree_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Option<field::FieldRead> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let side = |px: u32| px.clamp(field::MIN_SIDE_PX, field::MAX_SIDE_PX);
+        field::read(&root, &worktree_ids, side(width), side(height))
+    })
+}
+
+/// The names of the files one dot of field `generation` stands for, 8 at most.
+#[tauri::command(async)]
+pub fn work_status_field_names(
+    repository_path: String,
+    generation: u64,
+    dot: u32,
+) -> Option<Vec<String>> {
+    crate::blocking::in_place(|| {
+        field::names(&granted_root(&repository_path).ok()?, generation, dot)
+    })
+}
+
+/// The files sessions opened or left uncommitted that changed after the answer of serial `since`,
+/// on the dots of field `generation`; a join in memory.
+#[tauri::command(async)]
+pub fn work_status_field_lights(
+    repository_path: String,
+    generation: u64,
+    since: Option<u64>,
+) -> Option<field::FieldLightsRead> {
+    crate::blocking::in_place(|| {
+        field::lights(&granted_root(&repository_path).ok()?, generation, since)
+    })
+}
+
+/// Sends one `SIGTERM` to the dev server that offer `offer_id` names, after reading its identity
+/// again, and answers what became of it. The page never names a process.
+#[tauri::command(async)]
+pub fn work_status_stop_server(
+    app: AppHandle,
+    sessions: State<'_, AcpSessions>,
+    repository_path: String,
+    offer_id: u64,
+) -> Option<dev_server_stop::ServerStop> {
+    crate::blocking::in_place(|| {
+        let root = granted_root(&repository_path).ok()?;
+        let log_folder = app.path().app_data_dir().ok()?;
+        let acp_pids = acp_pids(&sessions);
+        dev_server_stop::stop(&root, offer_id, &acp_pids, &log_folder)
+    })
+}
+
 /// The person switched the steps read on or off (on by default). Off holds in Rust: the session
 /// files are read without tool names, inputs or results, and every step held leaves memory.
 #[tauri::command(async)]
@@ -259,8 +341,8 @@ pub fn work_status_set_file_pulse(on: bool) {
     });
 }
 
-/// Memory and CPU per worktree and per session the page sends, by tool, and this Mac's memory, CPU
-/// and GPU, sampled at most once in 4 s. For a session whose step start the page sends
+/// Memory and CPU per session the page sends, by tool, and this Mac's memory, CPU and GPU, sampled at
+/// most once in 4 s. For a session whose step start the page sends
 /// (`step_starts_ms`, by pid), also the cores of the programs that step started. `None` while
 /// switched off and while a sample runs; where this system has no load source, an unknown answer
 /// with its reason.
@@ -278,6 +360,7 @@ pub fn work_status_load(
         load::load_read(
             &agent_sessions::worktree_folders(&root),
             load::Asked {
+                root: &root,
                 acp_pids: &acp_pids,
                 session_pids: &session_pids,
                 step_starts_ms: step_starts_ms.as_ref(),
@@ -311,6 +394,13 @@ mod tests {
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         assert_eq!(
             sent["agentProcessesRead"],
+            serde_json::json!({ "kind": "unknown", "why": "no-source" })
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(sent["loadRead"], serde_json::json!({ "kind": "known" }));
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(
+            sent["loadRead"],
             serde_json::json!({ "kind": "unknown", "why": "no-source" })
         );
     }

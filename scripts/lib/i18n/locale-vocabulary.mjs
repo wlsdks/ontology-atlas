@@ -101,7 +101,6 @@ export const VOCABULARY = {
         'workStatus.tool.claudeCode': "a product name",
         'workStatus.load.tool.node': "a runtime's own name",
         'workStatus.terminal.vscode': "a terminal app's own name, shown as written",
-        'workStatus.computer.memory': 'a figure and its unit, GB',
         'workStatus.computer.rowMemory': 'a figure and its unit, GB',
         'agents.models.localBaseUrlPlaceholder': "a URL",
         'agents.models.runnerLmStudio': "a product name",
