@@ -41,6 +41,7 @@
   "grantBody": "在这台电脑上选择一次 {name} 文件夹，就会找出其中的指南、规则、钩子和检查，并分为三个阶段显示。",
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
+  "grantConnectOther": "改为连接 {name}",
   "grantFailed": "未能选择文件夹。请再按一次。",
   "rebindBody": "Atlas 无法确认这个本体文件夹中与 {name} 的连接记录，所以一个文件都没有读取。重新连接后会显示在这里。",
   "failedMissing": "{path} 已不在原处，其中的文件一个都没有读取，所以这里没有计数。",
