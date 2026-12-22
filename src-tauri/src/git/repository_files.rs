@@ -10,12 +10,14 @@ use std::path::Path;
 use super::runner::run_git_with_input;
 use crate::coded_error::coded;
 
+mod attributes;
 mod differences;
+mod kept_counts;
 mod listing;
 mod on_disk;
-#[cfg(test)]
-pub(in crate::git) mod planted;
 mod refusals;
+#[cfg(test)]
+pub(in crate::git) mod test_support;
 #[cfg(test)]
 mod tests;
 
