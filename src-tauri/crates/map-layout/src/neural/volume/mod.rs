@@ -184,8 +184,8 @@ impl Clusters {
         let mut level = vec![0_usize; shapes.len()];
         let mut used = [0_usize; DEPTH_LEVELS];
         // How far the levels so far lean from the middle one, counted from below it.
-        let mut lean = 0_i64;
-        let off_middle = |level: usize| level as i64 - MIDDLE_LEVEL as i64;
+        let mut lean = 0_isize;
+        let off_middle = |level: usize| level.cast_signed() - MIDDLE_LEVEL.cast_signed();
         let first_domain = usize::from(self.loose.is_some());
         for (k, &cluster) in self.order.iter().enumerate() {
             let chosen = if Some(cluster) == self.loose {

@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { useCallback } from 'react';
 
-import { failureCopy, type FailureLookup, type FailureReading } from './failure-code';
+import { failureCopy, type FailureLookup, type FailureReading, type FailureSource } from './failure-code';
 
 export type { FailureCopy } from './failure-code';
 
@@ -16,8 +16,11 @@ export function useFailureLookup(): FailureLookup {
   return useCallback((code: string) => (t.has(code) && typeof t.raw(code) === 'string' ? t(code) : undefined), [t]);
 }
 
-/** `failureCopy` in the reader's language: the screen passes its own sentence as the fallback. */
-export function useFailureSentence(): (error: unknown, fallback: string) => FailureReading {
+/**
+ * `failureCopy` in the reader's language: the screen passes its own sentence as the fallback, and
+ * `other-program` when the words are not Atlas's or the operating system's.
+ */
+export function useFailureSentence(): (error: unknown, fallback: string, source?: FailureSource) => FailureReading {
   const lookup = useFailureLookup();
-  return useCallback((error: unknown, fallback: string): FailureReading => failureCopy(error, fallback, lookup), [lookup]);
+  return useCallback((error: unknown, fallback: string, source?: FailureSource): FailureReading => failureCopy(error, fallback, lookup, source), [lookup]);
 }

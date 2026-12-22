@@ -71,11 +71,7 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
         Ok(bytes) => bytes,
         Err(error) => return malformed(&error),
     };
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
-        });
+    let now_ms = confined_files::epoch_milliseconds(std::time::SystemTime::now()).max(0);
     let text = String::from_utf8_lossy(&bytes);
     serde_json::to_vec(&Answer::<MapAnalysisRecordState>::Ok(
         MapAnalysisRecordState::from_text(Some(&text), now_ms),

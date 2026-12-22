@@ -1,12 +1,14 @@
-import type { useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { useId, useState } from "react";
 import { AlertTriangle, FileText } from "lucide-react";
 
 import type { CompileCardRow, LocalCompileSession } from "@/features/vault-agent";
 import { describeWikiProblem } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
+import { toErrorMessage } from "@/shared/lib/failures/error-message";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { Button } from "@/shared/ui";
+import { FailureDetails } from "@/shared/ui/status/failure-details";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -115,11 +117,17 @@ export function LocalCompileCard({
   );
 }
 
-/** Why it stopped and what to do, then what was saved before that; the runner's own answer is quoted under it. */
+/** Why it stopped and what to do, then what was saved before that; what the runner or the folder answered waits in Details. */
 function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnType<typeof useTranslations<"library">> }) {
+  const tFailure = useTranslations("acpChat.trouble");
   const failureSentence = useFailureSentence();
-  const { failure } = session;
+  const { failure, refreshFailure } = session;
   const reason = compileFailureReason(failure, failureSentence, t);
+  const said = [
+    failure?.kind === "turn" && failure.detail ? t("localCompile.runnerSaid", { detail: failure.detail }) : null,
+    failure?.kind === "thrown" ? toErrorMessage(failure.error) : null,
+    refreshFailure ? toErrorMessage(refreshFailure.thrown) : null,
+  ].filter((line) => line !== null).join("\n");
   return (
     <div
       data-testid="library-local-compile-failed"
@@ -128,13 +136,9 @@ function FailedCard({ session, t }: { session: LocalCompileSession; t: ReturnTyp
       <p>
         {t("localCompile.failed", { reason })}
         {session.writtenPaths.length ? <> {t("localCompile.partialWrites", { paths: session.writtenPaths.join(", ") })}</> : null}
-        {session.refreshFailed ? <> {t("localCompile.refreshFailed")}</> : null}
+        {refreshFailure ? <> {t("localCompile.refreshFailed")}</> : null}
       </p>
-      {failure?.kind === "turn" && failure.detail ? (
-        <p data-testid="library-local-compile-runner-said" className="text-caption text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
-          {t("localCompile.runnerSaid", { detail: failure.detail })}
-        </p>
-      ) : null}
+      <FailureDetails label={tFailure("details")} raw={said} />
     </div>
   );
 }

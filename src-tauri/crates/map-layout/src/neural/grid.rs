@@ -26,7 +26,7 @@ impl CollisionGrid {
     fn bucket_of(&self, [x, y, z]: [i32; 3]) -> usize {
         let mixed =
             x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663) ^ z.wrapping_mul(83_492_791);
-        mixed as u32 as usize & (self.buckets.len() - 1)
+        mixed.cast_unsigned() as usize & (self.buckets.len() - 1)
     }
 
     /// O(n), keeping its storage.

@@ -52,5 +52,5 @@
   `.claude/settings.json` enforces the read side.
 - Each read or write outside the vault is a section of
   `surface-exceptions.md`; of agent memory only Harness › Improve's Keep
-  writes, pressed in Improve or Your turn.
+  writes, pressed in Improve or Needs you.
 - A vault read skips dotfiles and system folders (`.env.local`, `.git/`).

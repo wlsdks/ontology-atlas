@@ -87,7 +87,7 @@ describe('the relation form', () => {
     });
   });
 
-  it('shows a refusal beside its field with what was typed kept, and an unknown one with its code', async () => {
+  it('shows a refusal beside its field with what was typed kept, and an unknown one with its text under Details', async () => {
     const onSubmit = vi.fn().mockResolvedValueOnce({ sentence: 'sentence', field: 'sentence', code: null, taken: null })
       .mockResolvedValueOnce({ sentence: 'general', field: 'general', code: 'organization-hand-judged: claims[0] quote-not-found', taken: null });
     relationForm({ onSubmit, roles: [] , to: LEDGER, options: [{ from: LEDGER.slug, says: 'owned_by', to: LEAD.slug }] });
@@ -97,7 +97,10 @@ describe('the relation form', () => {
     expect((await screen.findByTestId('organization-map-hand-refusal')).textContent).toBe('Write one sentence on one line, at most 200 characters.');
     expect(sentence).toHaveProperty('value', 'I saw the lead own the ledger.');
     fireEvent.click(screen.getByTestId('organization-map-relation-save'));
-    expect((await screen.findByTestId('organization-map-hand-refusal-code')).textContent).toContain('organization-hand-judged');
+    await screen.findByText('This could not be saved, and nothing was written.');
+    expect(screen.queryByText(/organization-hand-judged/u)).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: enMessages.acpChat.trouble.details, expanded: false }));
+    expect(screen.getByTestId('failure-details').textContent).toContain('organization-hand-judged: claims[0] quote-not-found');
     // The sentence's refusal folds away under its field; the general one shows under the form.
     expect(screen.getAllByTestId('organization-map-hand-refusal').at(-1)!.textContent).toContain('This could not be saved, and nothing was written.');
   });

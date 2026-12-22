@@ -141,10 +141,10 @@ fn date_every(
         .or_default()
         .push((place, path.clone()));
     }
-    let mut dates: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
+    let mut by_place: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
     let mut keep = |places: Vec<usize>, dated: Vec<Option<DatingCommit>>| {
         for (place, date) in places.into_iter().zip(dated) {
-            if let Some(slot) = dates.get_mut(place) {
+            if let Some(slot) = by_place.get_mut(place) {
                 *slot = date;
             }
         }
@@ -175,7 +175,7 @@ fn date_every(
         date_paths(repository, Some(from), page, DATING_WINDOW_COMMITS)
     })?;
     keep(places, dated);
-    Ok(dates)
+    Ok(by_place)
 }
 
 /// The dates of every concept document and of every cited path, page by page.

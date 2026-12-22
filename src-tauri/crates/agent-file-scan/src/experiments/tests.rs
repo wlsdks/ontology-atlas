@@ -310,7 +310,7 @@ fn only_markdown_files_other_than_the_readme_are_candidates() {
 fn a_long_distinct_list_reads_whole() {
     let mut links = String::new();
     let mut count = 0;
-    while links.len() < RECORD_MAX_BYTES as usize - 2_048 {
+    while (links.len() as u64) < RECORD_MAX_BYTES - 2_048 {
         links.push_str(&format!("  - l{count}\n"));
         count += 1;
     }

@@ -14,7 +14,7 @@ use crate::refusal_reason::RefusalReason;
 use crate::source_lines::{Lines, SourceLines};
 
 /// The largest source file a read opens.
-pub const MAX_FILE_BYTES: u64 = 256 * 1024;
+pub const MAX_FILE_BYTES: usize = 256 * 1024;
 
 pub struct OpenedFile {
     pub path: String,
@@ -60,7 +60,7 @@ pub fn open_source_file(
     let parts: Vec<&str> = path.split('/').collect();
     let plain = PlainParts::new(&parts).map_err(RefusalReason::from)?;
     let file = root
-        .read_repository_file(&plain, MAX_FILE_BYTES)
+        .read_repository_file(&plain, MAX_FILE_BYTES as u64)
         .map_err(RefusalReason::from)?;
     let bytes = file.bytes;
     if bytes.contains(&0) {

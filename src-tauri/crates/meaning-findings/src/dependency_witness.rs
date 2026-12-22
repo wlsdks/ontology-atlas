@@ -316,20 +316,20 @@ pub fn dependency_witness_findings(
     imported: &mut ImportedNames,
 ) -> Vec<Finding> {
     let frontmatter = document.frontmatter();
-    let Some(cites) = frontmatter.text("path").and_then(inside_repository) else {
+    let Some(own_path) = frontmatter.text("path").and_then(inside_repository) else {
         return Vec::new();
     };
     let targets = declared_dependencies(frontmatter);
     if targets.is_empty() {
         return Vec::new();
     }
-    let Some(own) = read_witness(source, &cites) else {
+    let Some(own) = read_witness(source, &own_path) else {
         return Vec::new();
     };
     let mut candidates: HashMap<String, Option<usize>> = HashMap::new();
     let mut opened: Vec<WitnessRead> = vec![own];
     let mut ancestors: Vec<String> = Vec::new();
-    let mut directory = cites.written.as_str();
+    let mut directory = own_path.written.as_str();
     while let Some((parent, _)) = directory.rsplit_once('/') {
         if parent.is_empty() || parent == "." {
             break;

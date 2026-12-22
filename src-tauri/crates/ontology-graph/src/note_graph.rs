@@ -67,15 +67,15 @@ fn names_of<'a>(nodes: &[NoteNode<'a>]) -> HashMap<&'a str, Named> {
             if key.is_empty() {
                 continue;
             }
-            let named = names.entry(key).or_insert(Named {
+            let holder = names.entry(key).or_insert(Named {
                 slug: None,
                 only: Some(id),
             });
-            if named.only != Some(id) {
-                named.only = None;
+            if holder.only != Some(id) {
+                holder.only = None;
             }
             if key == slug {
-                named.slug = Some(id);
+                holder.slug = Some(id);
             }
         }
     }
@@ -85,8 +85,8 @@ fn names_of<'a>(nodes: &[NoteNode<'a>]) -> HashMap<&'a str, Named> {
 impl<'a> NoteGraph<'a> {
     /// The graph of the notes that are nodes, which are those with a `kind:` that says something.
     /// O(the notes and their references).
-    pub(crate) fn of<N: VaultNote>(notes: &'a [N]) -> Self {
-        let mut nodes: Vec<NoteNode<'a>> = notes
+    pub(crate) fn of<N: VaultNote>(vault_notes: &'a [N]) -> Self {
+        let mut nodes: Vec<NoteNode<'a>> = vault_notes
             .iter()
             .filter_map(|note| {
                 let frontmatter = note.frontmatter();

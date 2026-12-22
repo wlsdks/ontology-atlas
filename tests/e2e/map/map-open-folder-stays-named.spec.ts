@@ -10,6 +10,7 @@ test("the open folder keeps its name and the INDEX stays settled while the watch
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1512, height: 982 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
   await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
@@ -31,13 +32,11 @@ test("the open folder keeps its name and the INDEX stays settled while the watch
   expect(first.settled, "the INDEX still shows its reading line after the first read").toBe(true);
 
   // Long enough to contain more than one watch cycle: the blink was ~3.5s out of ~8.6s,
-  // so a 20-second window could not miss it.
+  // so a 20-second window could not miss it. The seconds pass on the page's clock.
   const samples: Array<{ at: number; named: boolean; settled: boolean; recent: string }> = [];
-  const started = Date.now();
-  while (Date.now() - started < 20_000) {
-    samples.push({ at: Date.now() - started, ...(await read()) });
-    // measurement window: the sampling interval of a 20-second watch; the claim is that nothing blinks during it.
-    await page.waitForTimeout(500);
+  for (let at = 0; at < 20_000; at += 500) {
+    samples.push({ at, ...(await read()) });
+    await page.clock.runFor(500);
   }
 
   const blank = samples.filter((s) => !s.named || !s.settled);

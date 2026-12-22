@@ -4,6 +4,7 @@ import type { MapCheckRow } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 import { useUnrecordedText, WARNING_INK } from '../AutomationRunHistory';
 import { useMapCheckSentences } from './use-map-check-sentences';
@@ -13,6 +14,7 @@ import { useMapCheckSentences } from './use-map-check-sentences';
  * what the check is doing now, else what the last one found, with the way to the findings.
  */
 export function MapCheckStatus({ row }: { row: MapCheckRow }) {
+  const tFailure = useTranslations('acpChat.trouble');
   const t = useTranslations('automations');
   const sentences = useMapCheckSentences();
   const unrecordedText = useUnrecordedText();
@@ -23,14 +25,17 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
   return (
     <div data-testid="map-check-status" data-map-check-now={now} data-map-check-outcome={last?.outcome.kind}
       className="flex min-h-8 flex-row items-center gap-6">
-      <div role="status" className="min-w-0 flex-1 space-y-1">
-        <p className="break-words text-pretty text-body text-[color:var(--color-text-primary)]">{inProgress ?? said?.result ?? t('noRuns')}</p>
-        {inProgress === null && said ? said.notes.map((note) => (
-          <p key={note} data-map-check-note className="break-words text-pretty text-body text-[color:var(--color-text-tertiary)]">{note}</p>
-        )) : null}
-        {last && row.unrecordedFiles.length > 0 ? (
-          <p className={`break-words text-body ${WARNING_INK}`}>{unrecordedText({ endedAt: last.endedAt, files: row.unrecordedFiles })}</p>
-        ) : null}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div role="status" className="space-y-1">
+          <p className="break-words text-pretty text-body text-[color:var(--color-text-primary)]">{inProgress ?? said?.result ?? t('noRuns')}</p>
+          {inProgress === null && said ? said.notes.map((note) => (
+            <p key={note} data-map-check-note className="break-words text-pretty text-body text-[color:var(--color-text-tertiary)]">{note}</p>
+          )) : null}
+          {last && row.unrecordedFiles.length > 0 ? (
+            <p className={`break-words text-body ${WARNING_INK}`}>{unrecordedText({ endedAt: last.endedAt, files: row.unrecordedFiles })}</p>
+          ) : null}
+        </div>
+        {inProgress === null ? <FailureDetails label={tFailure('details')} raw={said?.raw} /> : null}
       </div>
       {found ? (
         <Link {...DESTINATION_ADDRESS.changes} data-testid="map-check-open-changes"

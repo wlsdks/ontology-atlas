@@ -92,7 +92,7 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use crate::seed::by_id;
+use crate::seed::{by_id, whole_count};
 use crate::{Bounds, Point};
 
 /// The clear space kept between two things inside a tile, in layout units.
@@ -1791,7 +1791,7 @@ fn unlinked_column(docs: &[Doc], unlinked: &[usize], grid: &Grid) -> Vec<(usize,
         .fold(0.0, f64::max);
     let widest_mark = present.iter().map(|doc| doc.mark).fold(0.0, f64::max);
     let step = 2.0 * half + SHELF_GAP;
-    let per_column = (((height + SHELF_GAP) / step).floor() as usize).max(1);
+    let per_column = (whole_count(((height + SHELF_GAP) / step).floor()) as usize).max(1);
     let mut places = Vec::new();
     let mut x0: Option<f64> = None;
     let ids: Vec<usize> = unlinked

@@ -33,12 +33,12 @@ pub fn write_file_durably(path: &Path, bytes: &[u8]) -> io::Result<FolderFlush> 
     write_file_durably_with(path, |file| write_whole(file, bytes, path), || Ok(()))
 }
 
-/// [`write_file_durably`] where `fill` writes the contents into the temporary and `before_rename`
+/// [`write_file_durably`] where `write_contents` writes the contents into the temporary and `before_rename`
 /// runs after the contents are on disk and right before the rename; an error from either leaves
 /// `path` untouched and removes the temporary.
 pub fn write_file_durably_with(
     path: &Path,
-    fill: impl FnOnce(&mut File) -> io::Result<()>,
+    write_contents: impl FnOnce(&mut File) -> io::Result<()>,
     before_rename: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<FolderFlush> {
     let file_name = path
@@ -50,7 +50,7 @@ pub fn write_file_durably_with(
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the path has no folder"))?;
     let (temporary, mut file) = create_temporary(folder, &file_name)?;
     let written = (|| {
-        fill(&mut file)?;
+        write_contents(&mut file)?;
         // Before the rename, or a power loss can leave the new name with the contents still in
         // the cache.
         flush(&temporary, || file.sync_all())?;

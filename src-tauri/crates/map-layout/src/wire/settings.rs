@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::WireError;
 use super::bytes::{Reader, Writer};
-use crate::seed::by_id;
+use crate::seed::{by_id, whole_count};
 use crate::{AreaPx, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
 
 /// The largest count a round token may ask for. The three counts bound the domains' ForceAtlas2
@@ -150,7 +150,7 @@ fn read_rounds(read: &mut Reader<'_>) -> Result<u32, WireError> {
     if value < 0.0 || value > f64::from(MAX_ROUNDS) || value.fract() != 0.0 {
         return Err(read.refuse("an iteration count is not a whole number up to the limit"));
     }
-    Ok(value as u32)
+    Ok(whole_count(value))
 }
 
 fn read_tokens(read: &mut Reader<'_>) -> Result<LayoutTokens, WireError> {

@@ -51,7 +51,7 @@
   },
   "workshop": {
     "working": "작업 중 · {minutes}분",
-    "waiting": "입력 기다림 · {minutes}분",
+    "waiting": "답을 기다려요 · {minutes}분",
     "done": "끝남 · {hours}시간 전"
   }
 }

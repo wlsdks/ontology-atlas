@@ -30,7 +30,7 @@ use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
 const DEFAULT_LIMIT: usize = 100;
-const MAXIMUM_LIMIT: f64 = 500.0;
+const MAXIMUM_LIMIT: usize = 500;
 /// The pages one call may name in `paths`, as the tool's schema says.
 const PATHS_MAX: usize = 50;
 /// Problems shown per page; the rest are counted, so one page cannot fill a reply.
@@ -239,15 +239,6 @@ fn path_text(value: &Value) -> String {
     }
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
-
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let paths = match argument(arguments, "paths")? {
         None => None,
@@ -264,8 +255,8 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             ));
         }
     };
-    let offset = optional_non_negative_integer(arguments, "offset", None)?.map(count);
-    let limit = optional_positive_integer(arguments, "limit", Some(MAXIMUM_LIMIT))?.map(count);
+    let offset = optional_non_negative_integer(arguments, "offset", None)?;
+    let limit = optional_positive_integer(arguments, "limit", Some(MAXIMUM_LIMIT))?;
     let cursor = match argument(arguments, "afterPath")? {
         None => None,
         Some(Value::String(text)) if !text.is_empty() => Some(text),

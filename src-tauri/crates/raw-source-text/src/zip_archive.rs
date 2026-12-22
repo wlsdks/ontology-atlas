@@ -79,9 +79,9 @@ struct EntryRecord {
 )]
 const CRC32_OF_BYTE: [u32; 256] = {
     let mut table = [0; 256];
-    let mut byte = 0;
+    let mut byte: u32 = 0;
     while byte < 256 {
-        let mut value = byte as u32;
+        let mut value = byte;
         let mut bit = 0;
         while bit < 8 {
             value = if value & 1 == 1 {
@@ -91,7 +91,7 @@ const CRC32_OF_BYTE: [u32; 256] = {
             };
             bit += 1;
         }
-        table[byte] = value;
+        table[byte as usize] = value;
         byte += 1;
     }
     table
