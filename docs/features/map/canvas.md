@@ -338,7 +338,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   back. A focus veils everything else, lights what it depends on in the arc ink and
   what depends on it in the reach ink, names each far end on the side its axon
   leaves free, and sets a plate with its name and counts beside it, on the side with
-  fewer lit axons. Pointing at a concept lights only those direct ends. **Selecting
+  fewer lit axons. A chosen domain lights the domains its members need and serve,
+  one line per domain and direction from heart to heart, with the counts the detail
+  panel lists. Pointing at a concept lights only those direct ends. **Selecting
   it lights its impact**: every concept that depends on it, directly or through
   others, over the same `depends_on` axons and at its fewest hops. The map lights the
   whole impact, which equals MCP's `impact` (direction incoming) when the call's
