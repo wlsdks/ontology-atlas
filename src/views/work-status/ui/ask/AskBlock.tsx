@@ -25,6 +25,8 @@ export interface AskActions {
 const HEAD_CLASS = 'absolute inset-x-0 flex min-w-0 items-baseline gap-4';
 const QUESTION_CLASS = 'min-w-0 truncate text-title leading-title tracking-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 const LINE_CLASS = 'absolute inset-x-0 flex min-w-0 items-center gap-4 text-body leading-body';
+/** The command's line: body type, so its words fill the 20 px line the row measures for a hidden part. */
+const COMMAND_CLASS = 'absolute inset-x-0 flex h-5 min-w-0 items-center text-body leading-body';
 const MONO_CLASS = 'whitespace-nowrap font-mono text-body leading-body';
 /** A waiting row's parts, from its top: the question with the name, the command, the answer. */
 const QUESTION_TOP = 16;
@@ -115,7 +117,7 @@ function AtlasAskBlock({ ask, actions, name }: { ask: AtlasAsk; actions: AskActi
   return (
     <>
       <Head question={question} name={name} />
-      <div ref={lineRef} className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
+      <div ref={lineRef} className={COMMAND_CLASS} style={{ top: COMMAND_TOP }}>
         {ask.line ? (
           <StepWords step={{ step: { tool: '', line: ask.line, startedAtMs: ask.sinceMs, endedAtMs: null, failed: false }, kind: ask.line.kind, running: true }} ink="primary" />
         ) : what ? (
@@ -176,7 +178,7 @@ function OutsideAskBlock({ ask, name }: { ask: OutsideAsk; name: ReactNode }) {
   return (
     <>
       <Head question={question ?? where} name={name} />
-      <div className="absolute inset-x-0 flex h-5 min-w-0 items-center" style={{ top: COMMAND_TOP }}>
+      <div className={COMMAND_CLASS} style={{ top: COMMAND_TOP }}>
         {ask.step ? <StepWords step={ask.step} ink="primary" /> : null}
       </div>
       <p data-testid="running-ask-where" className={`${LINE_CLASS} text-[color:var(--color-text-primary)]`} style={{ top: ANSWER_TEXT_TOP }}>

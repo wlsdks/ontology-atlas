@@ -46,9 +46,9 @@ function Lane({ lane, testLane, y, nowMs, width, markHeight, lead, fadeId }: {
   return (
     <g data-testid="running-lane" data-lane={testLane}>
       {life ? <LifeLine x0={life.x0} x1={life.x1} y={y} fill={lead ? 'var(--work-run-life-lead)' : 'var(--work-run-life)'} fadeId={fadeId} fades={life.entersFromLeft} /> : null}
-      {marks.map(mark => (
+      {marks.map((mark, index) => (
         <rect
-          key={`${mark.kind}:${mark.atMs}`}
+          key={index}
           data-testid="running-mark"
           data-at-ms={mark.atMs}
           x={mark.x0}
@@ -82,9 +82,9 @@ function FoldLane({ lane, y, nowMs, width, markHeight }: { lane: LaneInput; y: n
   return (
     <g data-testid="running-lane" data-lane="fold">
       {lifeX !== null ? <rect x={lifeX} y={y - 0.5} width={Math.max(0, width - lifeX)} height={1} fill="var(--work-run-life)" /> : null}
-      {marks.map(mark => (
+      {marks.map((mark, index) => (
         <rect
-          key={`${mark.kind}:${mark.atMs}:${mark.x0}`}
+          key={index}
           data-testid="running-mark"
           data-at-ms={mark.atMs}
           x={mark.x0}
@@ -103,7 +103,9 @@ function FoldLane({ lane, y, nowMs, width, markHeight }: { lane: LaneInput; y: n
  * One row's lanes on the shared clock, as SVG: the silhouette of how many of its hands worked
  * under everything, the lead's lane with its wait as an amber bar, a lane for each subagent line
  * with its branch, and the fold. Drawn once per read, with no motion in between; marks carry
- * their time so a check can measure that a time sits at one x in every lane.
+ * their time so a check can measure that a time sits at one x in every lane. A time is no mark's
+ * identity: a hand can start two steps at once and the fold joins many hands' steps, so each mark
+ * is keyed by its place in the read.
  */
 export const RowLanes = memo(function RowLanes({ agent, geometry, nowMs, figure }: { agent: RunningAgent; geometry: RowGeometry; nowMs: number; figure: RunFigure }) {
   const fadeId = useId();
