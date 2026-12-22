@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use self::listed::{ListedRow, SeenPart, Standing};
+use self::turn::Turn;
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
@@ -33,6 +34,7 @@ pub(crate) mod listed;
 mod since;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 /// Under the app's data folder, never the opened folder: a journal in the folder could be
 /// planted to make Atlas write chosen text into its documents when the folder opens.
@@ -778,6 +780,20 @@ impl Vault {
         }
     }
 
+    fn wait_turn(&self) -> Turn {
+        Turn::wait(self.turn_name())
+    }
+
+    fn try_turn(&self) -> Option<Turn> {
+        Turn::try_now(self.turn_name())
+    }
+
+    fn turn_name(&self) -> &Path {
+        self.journal
+            .as_deref()
+            .unwrap_or_else(|| Path::new(&self.root))
+    }
+
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
         let journal = self.journal.as_ref().ok_or("recheck-journal-missing")?;
         match self.read_journal() {
@@ -879,8 +895,8 @@ pub fn git_recheck_commit(
         if !is_pass_id(&round_id) || !is_pass_id(&pass_id) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
-        let commit = |documents| {
-            commit_documents(
+        let Some(seen) = seen else {
+            return commit_documents(
                 &vault,
                 &round_id,
                 &pass_id,
@@ -888,23 +904,31 @@ pub fn git_recheck_commit(
                 &message,
                 documents,
                 || {},
-            )
+            );
         };
-        match seen {
-            None => commit(documents),
-            Some(seen) => commit_as_seen(
-                &vault,
-                &vault_path,
-                &expected_head,
-                &seen,
-                documents,
-                commit,
-            ),
-        }
+        commit_as_seen(
+            &vault,
+            &vault_path,
+            &expected_head,
+            &seen,
+            documents,
+            |documents| {
+                commit_in_turn(
+                    &vault,
+                    &round_id,
+                    &pass_id,
+                    &expected_head,
+                    &message,
+                    documents,
+                    || {},
+                )
+            },
+        )
     })
 }
 
-/// Has `commit` take only the documents that are still what `seen` holds. It refuses a `HEAD` that
+/// Has `commit`, once this folder has no other run, take only the documents that are still what
+/// `seen` holds. It refuses a `HEAD` that
 /// is no longer `expected_head`, so what is compared here is what it commits on.
 fn commit_as_seen(
     vault: &Vault,
@@ -917,6 +941,7 @@ fn commit_as_seen(
     if !is_commit_name(expected_head) {
         return Err("recheck-request-invalid".into());
     }
+    let _turn = vault.wait_turn();
     let pressed = listed::compare_with_seen(vault, vault_path, expected_head, seen, documents)?;
     let mut result = commit(pressed.as_seen)?;
     result.changed_meanwhile.extend(pressed.changed);
@@ -924,7 +949,30 @@ fn commit_as_seen(
     Ok(result)
 }
 
+/// Commits `documents` once no other run of this folder is going.
 fn commit_documents(
+    vault: &Vault,
+    round_id: &str,
+    pass_id: &str,
+    expected_head: &str,
+    message: &str,
+    documents: Vec<RecheckDocument>,
+    before_commit: impl FnOnce(),
+) -> Result<RecheckCommit, String> {
+    let _turn = vault.wait_turn();
+    commit_in_turn(
+        vault,
+        round_id,
+        pass_id,
+        expected_head,
+        message,
+        documents,
+        before_commit,
+    )
+}
+
+/// The commit itself, for a caller that holds the folder's turn.
+fn commit_in_turn(
     vault: &Vault,
     round_id: &str,
     pass_id: &str,
@@ -1054,7 +1102,8 @@ pub struct RecheckRecovered {
 /// After Atlas quit between writing a run's documents and committing them: puts back each that
 /// still holds what Atlas wrote and was never committed. `None` when no run was left open.
 /// Only the journal this app wrote is read; a file in the opened folder is never trusted. A newer
-/// Atlas's journal is left for it, and one this build cannot read is set aside.
+/// Atlas's journal is left for it, and one this build cannot read is set aside. While a run of this
+/// Atlas is going, its journal is not a left one and nothing is put back.
 #[tauri::command(async)]
 pub fn git_recheck_recover(
     app: tauri::AppHandle,
@@ -1067,6 +1116,7 @@ pub fn git_recheck_recover(
 }
 
 fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
+    let _turn = vault.try_turn()?;
     let pending = match vault.read_journal() {
         Journal::Run(pending) => pending,
         Journal::Absent | Journal::Newer => return None,
@@ -1126,13 +1176,14 @@ fn with_line_endings_of(text: &str, like: &str) -> String {
 /// unless a person changed it meanwhile.
 #[tauri::command(async)]
 pub fn git_recheck_undo(
+    app: tauri::AppHandle,
     vault_path: String,
     run_commit: String,
     paths: Vec<String>,
     message: String,
 ) -> Result<RecheckUndo, String> {
     crate::blocking::in_place(|| {
-        let vault = open_vault(&vault_path)?;
+        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
         if !is_commit_name(&run_commit) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
@@ -1155,6 +1206,7 @@ fn undo_run(
     message: &str,
     before_commit: impl FnOnce(),
 ) -> Result<RecheckUndo, String> {
+    let _turn = vault.wait_turn();
     if let Some(hold) = commit_place(&vault.repo_root).hold {
         return Ok(RecheckUndo {
             outcome: "refused",

@@ -1,7 +1,5 @@
 use super::*;
-use crate::git::recheck::{
-    RecheckCommit, commit_as_seen, commit_documents, open_vault_with_journal,
-};
+use crate::git::recheck::{RecheckCommit, commit_as_seen, commit_in_turn, open_vault_with_journal};
 use crate::git::test_support::{Scratch, connect};
 use std::fs;
 use std::process::Command;
@@ -96,7 +94,7 @@ impl Shop {
             seen,
             vec![pressed],
             |documents| {
-                commit_documents(
+                commit_in_turn(
                     &vault,
                     "recheck-page",
                     "press-1",
