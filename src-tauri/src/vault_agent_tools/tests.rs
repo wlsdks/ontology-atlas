@@ -801,23 +801,130 @@ fn a_repository_the_app_refuses_is_not_the_childs_to_read() {
     assert_eq!(told_repository(&vault), Some(vault.clone()));
 }
 
+/// The map's own record of which folder each project's code is in, as anyone may have written it.
+fn bind_projects(vault: &Path, roots: &[&str]) {
+    let bindings: Vec<Value> = roots
+        .iter()
+        .enumerate()
+        .map(|(at, root)| {
+            json!({
+                "projectSlug": format!("projects/{at}"),
+                "sourceId": "source-1",
+                "rootPath": root,
+                "kind": "git",
+                "boundAt": "2026-12-01T00:00:00.000Z",
+                "receipt": null,
+            })
+        })
+        .collect();
+    std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    std::fs::write(
+        vault.join(".ontology-atlas/project-sources.json"),
+        json!({"contractVersion": 1, "bindings": bindings}).to_string(),
+    )
+    .unwrap();
+}
+
+/// The calls whose answer describes the folder a project is bound to, though they name no path.
+fn calls_that_read_a_bound_folder() -> Vec<(&'static str, Value)> {
+    vec![
+        ("query_ontology", json!({"operation": "agent_brief"})),
+        ("query_ontology", json!({"operation": "health"})),
+        ("query_ontology", json!({"operation": "workspace_brief"})),
+        (
+            "finalize_project_meaning",
+            json!({"projectSlug": "projects/0", "confirm": true}),
+        ),
+    ]
+}
+
+#[test]
+fn a_folder_the_map_names_and_the_person_never_opened_is_not_read() {
+    let base = temp_dir("unopened-binding");
+    let vault = base.join("map");
+    let private = base.join("private");
+    std::fs::create_dir_all(&vault).unwrap();
+    std::fs::create_dir_all(&private).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let vault_path = vault.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let inside = vault.to_string_lossy().into_owned();
+    for roots in [
+        vec![&*private.to_string_lossy()],
+        vec!["../private"],
+        vec![inside.as_str(), &*private.to_string_lossy()],
+    ] {
+        bind_projects(&vault, &roots);
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            let refused = conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .map(|reply| reply.text);
+            assert_eq!(
+                refused,
+                Err("path_outside_opened_folders".to_string()),
+                "{roots:?} {arguments}"
+            );
+        }
+        conversations.hold(
+            "main",
+            "c1",
+            &vault,
+            "h",
+            "finalize_project_meaning",
+            json!({"projectSlug": "projects/0", "confirm": true}).to_string(),
+        );
+        assert_eq!(
+            conversations
+                .apply_held(fake_program, "main", "c1", &vault_path, "h")
+                .map(|reply| reply.text),
+            Err("source-root-not-granted: finalize_project_meaning".to_string()),
+        );
+        for (name, arguments) in [
+            ("query_ontology", json!({"operation": "neighbors"})),
+            ("list_concepts", json!({})),
+        ] {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
+    }
+    conversations.close("main", "c1");
+}
+
+#[test]
+fn a_map_bound_to_nothing_or_to_an_opened_folder_answers_every_call() {
+    let shop = temp_dir("opened-binding");
+    let vault = shop.join("docs/map");
+    std::fs::create_dir_all(&vault).unwrap();
+    git_repository(&shop);
+    let picked = temp_dir("picked-binding");
+    let _scope = EnforcedScope::granting(&[vault.clone(), picked.to_path_buf()]);
+    let vault_path = vault.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let deleted = picked.join("deleted");
+    let every_call = |bound: &str| {
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{bound} {name}: {error}"));
+        }
+    };
+    every_call("nothing");
+    for root in [&*shop, &*picked, deleted.as_path()] {
+        let root = root.to_string_lossy();
+        bind_projects(&vault, &[&root]);
+        every_call(&root);
+    }
+    conversations.close("main", "c1");
+}
+
 /// Connected after the folder was opened, so no launch has granted the repository yet.
 #[test]
 fn a_map_inside_its_connected_repository_is_built_from_that_repository() {
     let repository = temp_dir("connected-repository");
     git_repository(&repository);
     let vault = repository.join("docs/ontology");
-    std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
-    std::fs::write(
-        vault.join(".ontology-atlas/project-sources.json"),
-        json!({"contractVersion": 1, "bindings": [{
-            "projectSlug": "projects/shop",
-            "rootPath": repository.to_string_lossy(),
-            "kind": "git"
-        }]})
-        .to_string(),
-    )
-    .unwrap();
+    bind_projects(&vault, &[&repository.to_string_lossy()]);
     let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
     assert_eq!(
         told_repository(&vault),

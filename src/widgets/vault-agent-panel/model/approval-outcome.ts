@@ -18,6 +18,7 @@ import { failureCopy, type FailureLookup } from '@/shared/lib/failures/failure-c
  */
 export const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
   'held-write-unknown',
+  'source-root-not-granted',
   'tool-not-allowed',
   'tool-arguments-invalid',
   'tools-unavailable',

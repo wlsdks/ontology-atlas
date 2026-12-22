@@ -40,6 +40,11 @@ describe('approvalOutcome', () => {
     expect(outcome.rows.get('c')?.reason).toBe(catalogue['tools-timed-out']);
   });
 
+  it('counts a write refused for a folder the person never opened as not written', () => {
+    const outcome = approvalOutcome([app('a', 'source-root-not-granted: finalize_project_meaning')], sentences);
+    expect([outcome.notWritten, outcome.unconfirmed]).toEqual([1, 0]);
+  });
+
   it('keeps a reason only one write has on its row, and counts the unconfirmed apart', () => {
     const outcome = approvalOutcome([app('a', 'tools-unavailable'), app('b', 'tools-ended: the server ended')], sentences);
     expect(outcome.shared).toEqual([]);

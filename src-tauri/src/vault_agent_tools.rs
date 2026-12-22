@@ -32,6 +32,7 @@ use crate::coded_error::coded;
 use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 
+mod bound_folders;
 mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -136,6 +137,9 @@ pub(crate) struct Program {
     /// The name the child is told in `initialize`; the server stamps `created_by: agent:<name>`.
     pub client: String,
 }
+
+/// What the model is told of a path no opened folder holds; the read gate's refusal says the same.
+const OUTSIDE_OPENED_FOLDERS: &str = "path_outside_opened_folders";
 
 const DEFAULT_CLIENT: &str = "atlas-vault-agent";
 
@@ -591,6 +595,9 @@ impl Conversations {
             return Err(coded("tool-arguments-invalid", name));
         }
         let vault = vault_root(vault_path)?;
+        if bound_folders::reads_unopened_folder(&vault, name, arguments) {
+            return Err(OUTSIDE_OPENED_FOLDERS.to_string());
+        }
         let key = conversation_key(window, conversation);
         let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
         let mut held = lock(&slot.held);
@@ -724,6 +731,10 @@ impl Conversations {
         };
         let arguments: Value = serde_json::from_str(&write.arguments)
             .map_err(|_| coded("tool-arguments-invalid", &write.name))?;
+        // The card reads this code; `call` answers the model with its own.
+        if bound_folders::reads_unopened_folder(&vault, &write.name, &arguments) {
+            return Err(coded("source-root-not-granted", &write.name));
+        }
         let reply = self.call(
             program,
             window,

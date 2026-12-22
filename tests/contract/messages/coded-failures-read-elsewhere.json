@@ -122,6 +122,16 @@
     ],
     "why": "A name or conversation id the page sent wrong: a page defect with no remedy on the person's side."
   },
+  "source-root-not-granted": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/vault-agent-panel/model/approval-outcome.ts",
+        "sentence": "vaultAgentPanel.approval.callFailed"
+      }
+    ],
+    "why": "The held call was refused before it was sent, so the row counts as not written, and callFailed (no longer waiting, ask again) is true; asked again, the agent is told the folder is not opened."
+  },
   "tool-arguments-invalid": {
     "reader": "screen",
     "read": [
