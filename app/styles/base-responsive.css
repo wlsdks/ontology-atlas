@@ -425,6 +425,28 @@
     }
   }
 
+  /*
+   * The Git page's own box, not the window, picks its columns, so a list or a dock beside it narrows
+   * them too. 1036 and 1636 are that box at a 1100 and a 1700 window, the rail taken off. The page
+   * names the container `git-page`; the element inside it wears the class.
+   */
+  @container git-page (min-width: 1036px) {
+    .git-page-measures {
+      --git-col-date: 100px;
+      --git-col-commit: 356px;
+      --git-col-gap: 40px;
+      --git-strip-search-w: 248px;
+    }
+  }
+  @container git-page (min-width: 1636px) {
+    .git-page-measures {
+      --git-col-date: 96px;
+      --git-col-commit: 444px;
+      --git-col-gap: 56px;
+      --git-col-words: 800px;
+    }
+  }
+
   body > [data-question-desk-print-root] {
     display: none;
   }

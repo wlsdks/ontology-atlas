@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/shared/lib/cn';
-import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from '@/shared/ui/control-class';
+import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION, waitingClass } from '@/shared/ui/control-class';
 
 const buttonVariants = cva(
   [
@@ -54,10 +54,20 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  /**
+   * Cannot act now, and says why when pressed: sets `aria-disabled` and keeps focus. The press
+   * still arrives; the caller answers it.
+   */
+  waiting?: boolean;
+}
+
+/** Every variant that has a ground waits as one outlined box; `ghost` has none to keep. */
+const WAITING_EDGE = 'border-[color:var(--color-overlay-3)]';
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => {
+  ({ className, variant, size, waiting, ...props }, ref) => {
+    const look = buttonVariants({ variant, size });
     return (
       <button
         ref={ref}
@@ -66,8 +76,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
          * come after, so `type="submit"` still wins.
          */
         type="button"
-        className={cn(buttonVariants({ variant, size }), className)}
+        className={cn(waiting ? waitingClass(look) : look, waiting && variant !== 'ghost' && WAITING_EDGE, className)}
         {...props}
+        aria-disabled={waiting || props['aria-disabled']}
       />
     );
   },
