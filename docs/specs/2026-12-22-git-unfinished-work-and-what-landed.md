@@ -41,8 +41,7 @@ Remembered for one thing: **you can judge an agent's branch without reading its 
   and 3 commits).
 - Restore takes any version and refuses text that changed since it was shown (`src-tauri/src/git/document.rs:349-356`), after a question (`019004eb`). It writes
   file and index together, so staged text that differs from the file is lost unsaid.
-- Push after a commit is a plain `git push` once an upstream exists (`src-tauri/src/git/snapshot.rs:330-334`). #4891, open when this was written, sends only to
-  the remote branch of the same name.
+- Push, also after a commit, goes only to the remote branch of the same name (`ddd0ea38`, #4891).
 - `git_commit_diff` and `git_diff` return the text of a `.env`, and `git_document_diff` follows an untracked link out of the folder.
 - Rust already answers, for other screens: each worktree's branch, commits past the base, last commit, lock and agent program
   (`src-tauri/src/work_status/worktrees.rs:58-77`); the base branch (`src-tauri/src/git/base_line.rs:19`); trial merges of every two branches open in worktrees
