@@ -68,8 +68,7 @@ export async function openSimulatedSwitch({ graph, from, relief = false, reduced
     const wipe = () => { painted = { centres: [], picture: 0 }; };
     context.fillRect = wipe;
     context.clearRect = wipe;
-    // Two pictures drawn one over the other cover what the second leaves open.
-    context.drawImage = (() => { painted.picture = 1 - (1 - painted.picture) * (1 - context.globalAlpha); }) as typeof context.drawImage;
+    context.drawImage = (() => { painted.picture = context.globalAlpha; }) as typeof context.drawImage;
     return context;
   };
   vi.stubGlobal("Path2D", RecordedPath);

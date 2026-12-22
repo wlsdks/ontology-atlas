@@ -76,7 +76,7 @@ const conflictsOf = (answer: HarnessConflictsRead, last: Read | null = answer.st
 
 const view = (conflicts: HarnessConflicts) => (
   <IntlProvider locale="en" messages={enMessages} timeZone="UTC" now={new Date(Date.UTC(2026, 11, 14, 10, 0))}>
-    <HarnessConflictsView conflicts={conflicts} />
+    <HarnessConflictsView repoRoot={null} conflicts={conflicts} />
   </IntlProvider>
 );
 

@@ -30,7 +30,7 @@ use crate::source_witnesses::{LooseElement, WitnessClaim, derive_screen_claims};
 const PORTABLE_LOCATION_MAX_UNITS: usize = 500;
 /// Share of the declared paths a proposed folder holds, from which it is proposed with confidence.
 const HIGH_SUPPORT: f64 = 0.8;
-/// The least share that still proposes a folder.
+/// The least share that proposes a folder without a caution.
 const MEDIUM_SUPPORT: f64 = 0.5;
 
 /// One document of the project and how many concepts on the map open it.
@@ -130,6 +130,10 @@ pub enum ProjectSourceCurrentness {
 #[serde(rename_all = "snake_case")]
 pub enum ProjectSourceGapId {
     SourceUnbound,
+    /// The recorded folder is not on the disk: it was moved, or its drive is not attached.
+    SourceGone,
+    /// The recorded folder is there and this app may not read it, or could not.
+    SourceUnreadable,
     MultipleActiveSources,
     ReceiptMissing,
     ReceiptMalformed,
@@ -231,6 +235,9 @@ pub struct ProjectSourceReading {
     /// The receipt asks for a path to be repaired, and no one concept on the map can be opened for
     /// it, so it is said to need measuring again.
     pub repair_unavailable: bool,
+    /// The recorded folder while it is gone or cannot be read, so a person can recognize it. It is
+    /// kept out of the view, whose words an agent may be handed.
+    pub unread_folder: Option<String>,
     /// The receipt the view was judged from, for callers in this process.
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]
@@ -253,12 +260,31 @@ pub struct ProjectSourceBinding {
     receipt: Option<SourceReceipt>,
 }
 
+/// A recorded folder that is not on the disk. The record is kept, and counts again once it is back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct GoneProjectSource {
+    pub project_slug: String,
+    pub root_path: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSourceBindings {
     pub status: ProjectSourceReadStatus,
     pub bindings: Vec<ProjectSourceBinding>,
+    /// Never in `bindings`, so a screen that reads only those treats the project as not connected.
+    pub gone: Vec<GoneProjectSource>,
+}
+
+/// What the caller, which alone may touch the disk outside the vault, found at a recorded folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceFolderStanding {
+    Readable,
+    Unreadable,
+    Gone,
 }
 
 fn is_blank(text: &str) -> bool {
@@ -333,9 +359,31 @@ fn written_by_newer_atlas(text: &str) -> bool {
     confined_files::written_by_newer_atlas(text, "contractVersion", SOURCE_RECEIPT_VERSION.into())
 }
 
-/// Every project's binding. One that cannot be trusted makes the file `malformed` with none listed,
-/// so no screen works from half of it. O(the file).
-pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
+/// Every project's binding, those whose folder `is_gone` apart. One that cannot be trusted makes the
+/// file `malformed` with none listed, so no screen works from half of it. O(the file), and one
+/// question of the disk per binding.
+pub fn read_project_source_bindings(
+    vault: &Path,
+    is_gone: impl Fn(&Path) -> bool,
+) -> ProjectSourceBindings {
+    let mut read = recorded_bindings(vault);
+    let (gone, there) = read
+        .bindings
+        .into_iter()
+        .partition::<Vec<_>, _>(|binding| is_gone(Path::new(&binding.root_path)));
+    read.bindings = there;
+    read.gone = gone
+        .into_iter()
+        .map(|binding| GoneProjectSource {
+            project_slug: binding.project_slug,
+            root_path: binding.root_path,
+        })
+        .collect();
+    read
+}
+
+/// Every binding as the file records it, whether or not its folder is there.
+fn recorded_bindings(vault: &Path) -> ProjectSourceBindings {
     let (status, bindings) = match read_source_state_text(vault) {
         SourceStateText::Missing => (ProjectSourceReadStatus::Missing, Vec::new()),
         SourceStateText::Unreadable => (ProjectSourceReadStatus::Unavailable, Vec::new()),
@@ -348,7 +396,11 @@ pub fn read_project_source_bindings(vault: &Path) -> ProjectSourceBindings {
             None => (ProjectSourceReadStatus::Malformed, Vec::new()),
         },
     };
-    ProjectSourceBindings { status, bindings }
+    ProjectSourceBindings {
+        status,
+        bindings,
+        gone: Vec::new(),
+    }
 }
 
 /// What a receipt, the ontology and the folder add up to, before it is worded for a screen.
@@ -359,6 +411,7 @@ struct Judged<'a> {
     top_gap: Option<ProjectSourceGap>,
     next_action: ProjectSourceNextAction,
     receipt: Option<&'a SourceReceipt>,
+    unread_folder: Option<&'a str>,
 }
 
 impl<'a> Judged<'a> {
@@ -382,6 +435,7 @@ impl<'a> Judged<'a> {
                 target: None,
             },
             receipt: None,
+            unread_folder: None,
         }
     }
 
@@ -394,6 +448,28 @@ impl<'a> Judged<'a> {
                 ProjectSourceCurrentness::Stale,
                 gap,
                 ProjectSourceActionId::RemeasureSource,
+            )
+        }
+    }
+
+    /// A recorded folder no walk can reach now. Choosing a folder is the action either way: a
+    /// measure of this one could only fail. A gone one counts as no connection, its receipt too.
+    fn unread(binding: &'a ProjectSourceBinding, gap: ProjectSourceGapId) -> Self {
+        let is_there = gap != ProjectSourceGapId::SourceGone;
+        let status = if is_there {
+            ProjectSourceStatus::ReviewRequired
+        } else {
+            ProjectSourceStatus::NotMeasured
+        };
+        Self {
+            receipt: binding.receipt.as_ref().filter(|_| is_there),
+            unread_folder: Some(&binding.root_path),
+            ..Self::named(
+                usize::from(is_there),
+                status,
+                ProjectSourceCurrentness::Unavailable,
+                gap,
+                ProjectSourceActionId::ConnectSource,
             )
         }
     }
@@ -418,6 +494,7 @@ impl<'a> Judged<'a> {
                 target: receipt.next_action.target.clone(),
             },
             receipt: Some(receipt),
+            unread_folder: None,
         })
     }
 
@@ -509,11 +586,12 @@ fn is_probed_source(probe: &SourceProbe, receipt: &SourceReceipt) -> bool {
         && probe.revision == receipt.source_revision
 }
 
-/// Judges the project's bindings. `probe` is asked for the bound folder only when a stored receipt
-/// still matches the ontology, the one case a walk of the folder can decide.
+/// Judges the project's bindings. `probe` is asked for the bound folder only when it can be read and
+/// a stored receipt still matches the ontology, the one case a walk of the folder can decide.
 fn judge<'a>(
     bindings: &'a [&ProjectSourceBinding],
     graph_hash: &str,
+    standing: impl FnOnce(&Path) -> SourceFolderStanding,
     probe: impl FnOnce(&Path) -> Option<SourceProbe>,
 ) -> Judged<'a> {
     use ProjectSourceActionId as Action;
@@ -542,6 +620,11 @@ fn judge<'a>(
             );
         }
     };
+    match standing(Path::new(&binding.root_path)) {
+        SourceFolderStanding::Gone => return Judged::unread(binding, Gap::SourceGone),
+        SourceFolderStanding::Unreadable => return Judged::unread(binding, Gap::SourceUnreadable),
+        SourceFolderStanding::Readable => {}
+    }
     let Some(receipt) = &binding.receipt else {
         return Judged::named(
             1,
@@ -577,6 +660,7 @@ fn unread(read_status: ProjectSourceReadStatus, project_slug: &str) -> ProjectSo
         view: judged.view(project_slug),
         repair: None,
         repair_unavailable: false,
+        unread_folder: None,
         receipt: None,
     }
 }
@@ -596,6 +680,7 @@ impl ProjectSourceBindings {
         Self {
             status: ProjectSourceReadStatus::Unavailable,
             bindings: Vec::new(),
+            gone: Vec::new(),
         }
     }
 }
@@ -605,6 +690,7 @@ fn reading(
     read: &ProjectSourceBindings,
     scope: &ProjectSourceScope,
     declared: &DeclaredSource,
+    standing: impl FnOnce(&Path) -> SourceFolderStanding,
     probe: impl FnOnce(&Path) -> Option<SourceProbe>,
 ) -> ProjectSourceReading {
     if matches!(
@@ -620,7 +706,7 @@ fn reading(
         .iter()
         .filter(|binding| binding.project_slug == project_slug)
         .collect();
-    let mut judged = judge(&held, &declared.graph_hash, probe);
+    let mut judged = judge(&held, &declared.graph_hash, standing, probe);
     // The concept must still claim that path in that role, and be the only one the slug opens.
     let repair = judged
         .repair_witness()
@@ -645,21 +731,23 @@ fn reading(
         view: judged.view(project_slug),
         repair,
         repair_unavailable,
+        unread_folder: judged.unread_folder.map(str::to_string),
         receipt: judged.receipt.cloned(),
     }
 }
 
-/// What the screens say of `project_slug`. `probe` measures the bound folder, and is called at most
-/// once.
+/// What the screens say of `project_slug`. `standing` says what is at the bound folder and `probe`
+/// measures it; each is called at most once.
 pub fn read_project_source(
     root: &VaultRoot,
     project_slug: &str,
     scope: &ProjectSourceScope,
+    standing: impl FnOnce(&Path) -> SourceFolderStanding,
     probe: impl FnOnce(&Path) -> Option<SourceProbe>,
 ) -> ProjectSourceReading {
-    let read = read_project_source_bindings(root.path());
+    let read = recorded_bindings(root.path());
     let declared = declared_source(root, project_slug, scope);
-    reading(project_slug, &read, scope, &declared, probe)
+    reading(project_slug, &read, scope, &declared, standing, probe)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -668,6 +756,9 @@ pub fn read_project_source(
 pub enum ProposalConfidence {
     High,
     Medium,
+    /// Under half of what the project declares is there: still the folder to offer first, since
+    /// a person reads its path and presses.
+    Low,
 }
 
 /// The repository around the vault, offered as the project's code. It never binds itself: a person
@@ -702,7 +793,7 @@ impl From<WitnessSummary> for ProposalSupport {
 
 /// The folder to propose for a project, from a probe of the vault itself, which climbs to the
 /// repository around it. A folder without Git is the vault, notes and no code, and is never
-/// proposed; nor is one that holds under half of what the project declares.
+/// proposed. One that holds few of the declared paths is offered with that count.
 pub fn propose_project_source(
     declared: &DeclaredSource,
     project_slug: &str,
@@ -729,7 +820,7 @@ pub fn propose_project_source(
         match summary.supported as f64 / summary.total as f64 {
             ratio if ratio >= HIGH_SUPPORT => ProposalConfidence::High,
             ratio if ratio >= MEDIUM_SUPPORT => ProposalConfidence::Medium,
-            _ => return None,
+            _ => ProposalConfidence::Low,
         }
     };
     Some(ProposedProjectSource {
@@ -756,27 +847,48 @@ pub enum ProjectSourceFailure {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum ProjectSourceMeasurement {
-    Measured { reading: Box<ProjectSourceReading> },
-    Failed { failure: ProjectSourceFailure },
+    Measured {
+        reading: Box<ProjectSourceReading>,
+    },
+    Failed {
+        failure: ProjectSourceFailure,
+        /// What the screen now says, where the recorded folder itself could not be measured: the
+        /// press found out what the screen did not know.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        reading: Option<Box<ProjectSourceReading>>,
+    },
+}
+
+impl ProjectSourceMeasurement {
+    #[must_use]
+    pub const fn failed(failure: ProjectSourceFailure) -> Self {
+        Self::Failed {
+            failure,
+            reading: None,
+        }
+    }
 }
 
 /// Measures `chosen`, or the one folder the project is bound to, and replaces the project's binding
 /// with it. Nothing is written unless the folder was measured and every binding in the file can be
-/// trusted; the other projects' bindings are kept as they were found.
+/// trusted; the other projects' bindings are kept as they were found. `standing` is asked only about
+/// the recorded folder, when it could not be measured.
 pub fn measure_project_source(
     root: &VaultRoot,
     project_slug: &str,
     scope: &ProjectSourceScope,
     chosen: Option<&Path>,
     measured_at: &str,
+    standing: impl FnOnce(&Path) -> SourceFolderStanding,
     probe: impl FnOnce(&Path) -> Option<SourceProbe>,
 ) -> ProjectSourceMeasurement {
-    let failed = |failure| ProjectSourceMeasurement::Failed { failure };
+    let failed = ProjectSourceMeasurement::failed;
     let stored;
     let folder = if let Some(folder) = chosen {
         folder
     } else {
-        stored = read_project_source_bindings(root.path()).bindings;
+        stored = recorded_bindings(root.path()).bindings;
         let mut held = stored
             .iter()
             .filter(|binding| binding.project_slug == project_slug);
@@ -786,11 +898,27 @@ pub fn measure_project_source(
         }
     };
     let Some(probe) = probe(folder) else {
-        return failed(ProjectSourceFailure::MeasurementFailed);
+        // A folder that is there and would not be walked is one that could not be read.
+        let found = |folder: &Path| match standing(folder) {
+            SourceFolderStanding::Gone => SourceFolderStanding::Gone,
+            _ => SourceFolderStanding::Unreadable,
+        };
+        return ProjectSourceMeasurement::Failed {
+            failure: ProjectSourceFailure::MeasurementFailed,
+            reading: chosen.is_none().then(|| {
+                Box::new(read_project_source(
+                    root,
+                    project_slug,
+                    scope,
+                    found,
+                    |_| None,
+                ))
+            }),
+        };
     };
     let declared = declared_source(root, project_slug, scope);
     // Read after the walk, which can take seconds: another project may have been measured since.
-    match read_project_source_bindings(root.path()).status {
+    match recorded_bindings(root.path()).status {
         ProjectSourceReadStatus::Malformed => {
             return failed(ProjectSourceFailure::SidecarMalformed);
         }
@@ -829,11 +957,16 @@ pub fn measure_project_source(
             BindingWriteFailure::Persistence => ProjectSourceFailure::PersistenceFailed,
         });
     }
-    let read = read_project_source_bindings(root.path());
+    let read = recorded_bindings(root.path());
     ProjectSourceMeasurement::Measured {
-        reading: Box::new(reading(project_slug, &read, scope, &declared, |_| {
-            Some(probe)
-        })),
+        reading: Box::new(reading(
+            project_slug,
+            &read,
+            scope,
+            &declared,
+            |_| SourceFolderStanding::Readable,
+            |_| Some(probe),
+        )),
     }
 }
 

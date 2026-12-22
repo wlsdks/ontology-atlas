@@ -598,7 +598,6 @@
 
   /* deep surface — darker than --color-panel(15,16,17) for code blocks/modal/dropdown
      panels/ERD stroke surfaces. Converge 14,16,22 to 12,14,20 (ΔRGB=2, ignore). */
-  --color-surface-deep-a18: rgba(12, 14, 20, 0.18);
   --color-surface-deep-a20: rgba(12, 14, 20, 0.2);
   --color-surface-deep-a40: rgba(12, 14, 20, 0.4);
   --color-surface-deep-a80: rgba(12, 14, 20, 0.8);

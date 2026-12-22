@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { FileX, TextSearch } from 'lucide-react';
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyFocusAddress } from '@/entities/project';
 import { Button } from '@/shared/ui';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -63,7 +63,7 @@ function CheckRow({ row }: { row: RecheckRow }) {
       {row.goneFiles ? <GoneFiles files={row.goneFiles} /> : null}
     </div>
     <div className="flex shrink-0 flex-wrap gap-2">
-      {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={ACTION}>{reach('openDocument')}</Link> : null}
+      {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={ACTION}>{reach('openDocument')}</Link> : null}
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={ACTION}>{reach('showOnMap')}</Link> : null}
     </div>
   </div>;

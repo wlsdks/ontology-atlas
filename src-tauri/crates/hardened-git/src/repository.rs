@@ -466,6 +466,32 @@ impl Repository {
             .collect())
     }
 
+    /// The newest `limit` commits the branch itself stood at, a merge being one, with their commit
+    /// times, newest first. `from` is where the walk starts, as in [`Self::touch_history`].
+    pub fn branch_commits(
+        &self,
+        from: &CommitId,
+        limit: usize,
+    ) -> Result<Vec<(CommitId, String)>, GitReadError> {
+        let args = [
+            "log".to_string(),
+            "--first-parent".to_string(),
+            format!("--max-count={limit}"),
+            "--format=%H %cI".to_string(),
+            from.as_str().to_string(),
+            "--".to_string(),
+        ];
+        Ok(self
+            .succeeded(&args)?
+            .stdout_text()
+            .lines()
+            .filter_map(|line| {
+                let (hash, committed_at) = line.trim().split_once(' ')?;
+                Some((CommitId::new(hash)?, committed_at.to_string()))
+            })
+            .collect())
+    }
+
     /// The untracked paths git ignores below this folder, relative to it with `/` separators; a
     /// folder ignored whole is one entry, with its trailing `/` kept so a caller can tell it from
     /// a file (`ls-files --others --ignored --exclude-standard --directory -z`). A tracked file is

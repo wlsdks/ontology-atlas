@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
@@ -6,7 +7,9 @@ import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entitie
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
-import { Button, EmptyState, InfoHint } from '@/shared/ui';
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import { Button, buttonVariants, EmptyState, InfoHint } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 
 import {
   itemHolds,
@@ -130,6 +133,7 @@ export function HarnessSectionView({
   showVendorMarks = true,
   initialItem = null,
   experiments = null,
+  scrollScope = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -153,6 +157,8 @@ export function HarnessSectionView({
   initialItem?: string | null;
   /** Context's links from a file to the experiment records that tested it; null draws none. */
   experiments?: ExperimentLinks | null;
+  /** The repository whose lists keep their place while the person is on another screen; `null` keeps none. */
+  scrollScope?: string | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -164,7 +170,14 @@ export function HarnessSectionView({
   const categories: SetupCategory[] = (area ? [...area.categories, ...area.aside] : []).filter(
     (entry) => tab !== 'checks' || isHookGroup(entry.id),
   );
-  const [chosenItem, setChosenItem] = useState<string | null>(initialItem);
+  /* The chosen row waits for the person's return, as the scroll does; a file opened from another tab goes before it. */
+  const [keptItem, keepItem] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:${tab}`, null);
+  const [openedItem, setOpenedItem] = useState(initialItem);
+  const chosenItem = openedItem ?? keptItem;
+  const setChosenItem = (key: string | null) => {
+    setOpenedItem(null);
+    keepItem(key);
+  };
   const listPane = useRef<HTMLDivElement>(null);
   /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
   useEffect(() => {
@@ -174,7 +187,7 @@ export function HarnessSectionView({
     /* A DOM without layout (jsdom) has no scrollIntoView. */
     if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
   }, [initialItem]);
-  const [checksStage, setChecksStage] = useState<PathStageId | null>(null);
+  const [checksStage, setChecksStage] = useArrivalMemory<PathStageId | null>(scrollScope && `${scrollScope}:harness-stage`, null);
   const [allScripts, setAllScripts] = useState(false);
 
   const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);
@@ -296,18 +309,24 @@ export function HarnessSectionView({
   const skipRow = skipRowOf(skipGroup, selectedKey);
   const skipDetail = skipRow && scopes ? <SkipAskingDetail key={selectedKey} row={skipRow} scopes={scopes} headingId={DETAIL_TITLE_ID} t={t} /> : null;
 
+  /* No agent file at all leads somewhere: an agent writes the first one, or, with none ready, setting one up. */
+  const emptyAction = tab !== 'context' ? undefined : onAskAgent ? (
+    <Button variant="primary" size="md" data-testid="harness-empty-ask" onClick={() => onAskAgent(t('emptyAskPrompt'))}>{t('emptyAsk')}</Button>
+  ) : (
+    <Link {...AGENTS_CHAT_ADDRESS} data-testid="harness-empty-set-up" className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('emptySetUp')}</Link>
+  );
   if (everythingAbsent && tab !== 'checks' && skipBlock) {
     /* The lower groups are empty; the settings above them still decide what skips asking. */
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
         <HarnessPanes>
-          <HarnessListPane ref={listPane}>
+          <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
             {prelude}
             {header}
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
               {skipBlock}
             </div>
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
           <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
             {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
@@ -324,7 +343,7 @@ export function HarnessSectionView({
           <HarnessListPane>
             {prelude}
             {header}
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
         </HarnessPanes>
       </section>
@@ -595,7 +614,7 @@ export function HarnessSectionView({
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
       <HarnessPanes>
-        <HarnessListPane ref={listPane}>
+        <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
           {prelude}
           {header}
           {skipBlock ? (

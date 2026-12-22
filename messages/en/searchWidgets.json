@@ -214,7 +214,8 @@
       "goTo_flow": "Go to Flow",
       "goTo_organization": "Go to Organization",
       "goTo_measures": "Go to Measures",
-      "goTo_deliverables": "Go to Deliverables"
+      "goTo_deliverables": "Go to Deliverables",
+      "switchFolder": "Open another folder"
     },
     "keys": {
       "drag": "Drag",
@@ -259,7 +260,6 @@
     "viewLabel": "View",
     "viewMenuShape": "Map shape",
     "viewMenuSets": "Concept sets",
-    "viewMenuWords": "Words",
     "viewMenuRecent": "Keep recent changes bright",
     "viewMenuLayout": "Layout",
     "replayLabel": "Replay how it was built",

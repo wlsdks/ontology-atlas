@@ -44,12 +44,14 @@ export function TopologyScopeReadout({ total, members, readCensus }: {
   );
 }
 
-type KeyShape = "capability" | "element" | "stale" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
+type KeyShape = "hub" | "capability" | "element" | "stale" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
 
 function KeySample({ shape }: { shape: KeyShape }) {
-  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "capability" || shape === "element" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
+  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "hub" || shape === "capability" || shape === "element" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
   return (
     <svg aria-hidden width="20" height="10" viewBox="0 0 20 10" className="shrink-0 overflow-visible">
+      {/* The map draws every kind round and tells them apart by size: the project and a domain are its largest rings. */}
+      {shape === "hub" ? <><circle cx="10" cy="5" r="5.6" fill="none" stroke={ink} strokeWidth="1.4" /><circle cx="10" cy="5" r="3.4" fill={ink} /></> : null}
       {shape === "capability" || shape === "stale" ? <circle cx="10" cy="5" r="3.6" fill="none" stroke={ink} strokeWidth="1.4" /> : null}
       {/* A capability draws as a ring round a core, as its disc does on the map. */}
       {shape === "capability" ? <circle cx="10" cy="5" r="1.8" fill={ink} /> : null}
@@ -124,7 +126,7 @@ const DOMAIN_SELECTION_SHAPES = [
 ] as const;
 
 /**
- * The marks on screen now, each beside a drawn sample: at rest the capability disc and the
+ * The marks on screen now, each beside a drawn sample: at rest every kind of concept and the
  * domain lines, under a selection the kinds of line it draws. `lineKinds` holds `FLAT_LINE_BITS`;
  * null before the map has drawn, when the resting lines are what it will show. `links` is the
  * resting lines' budget, which the scope line states beside the map's other numbers.
@@ -149,6 +151,7 @@ export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
     // A list inside the legend surface; it wraps rather than run under the camera group.
     <div data-testid="topology-flat-key" data-line-kinds={bits} className="flex min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1.5 py-1.5">
+      <span data-legend-key className={key}><KeySample shape="hub" />{t("keyProjectDomain")}</span>
       <span data-legend-key className={key}><KeySample shape="capability" />{t("keyCapability")}</span>
       <span data-legend-key className={key}><KeySample shape="element" />{t("keyElement")}</span>
       {restLines ? (

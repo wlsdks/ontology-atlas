@@ -214,7 +214,8 @@
       "goTo_flow": "흐름으로",
       "goTo_organization": "조직으로",
       "goTo_measures": "지표로",
-      "goTo_deliverables": "산출물로"
+      "goTo_deliverables": "산출물로",
+      "switchFolder": "다른 폴더 열기"
     },
     "keys": {
       "drag": "드래그",
@@ -259,7 +260,6 @@
     "viewLabel": "보기",
     "viewMenuShape": "지도 모양",
     "viewMenuSets": "개념 묶음",
-    "viewMenuWords": "말",
     "viewMenuRecent": "최근 바뀐 개념 밝게",
     "viewMenuLayout": "배치",
     "replayLabel": "만들어진 순서 재생",

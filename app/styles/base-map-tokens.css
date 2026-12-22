@@ -487,8 +487,9 @@ still recedes compared to primary. Guardian follow-up #2. */
     /* Expanded INDEX bottom inset; it matches the left and top chrome insets. */
     --topology-index-bottom-inset: var(--topology-index-inset);
     --topology-index-tab-width: 26px;
-    /* Expanded INDEX ends one chrome row above its bottom inset: the legend surface sits below it. */
-    --topology-index-legend-reserve: calc(var(--chrome-tile-size) + 12px);
+    /* Expanded INDEX ends one chrome row above its bottom inset, and higher while the legend below it wraps (`MapLegendRow.tsx`). */
+    --topology-legend-wrap: 0px;
+    --topology-index-legend-reserve: calc(var(--chrome-tile-size) + 12px + var(--topology-legend-wrap));
     /* 18→24px (feat/chrome-system §4) — Converging to the 24px alignment rail
        of the chrome system. Maintain single source via --chrome-inset reference. */
     --topology-index-inset: var(--chrome-inset);

@@ -1,6 +1,8 @@
 /** IndexedDB store for `LocalFsHandleRecord`: the app's remembered folders, each keyed by its absolute path. */
 
+import { deadline } from '@/shared/lib/scheduling/delays';
 import { idbDel, idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
+import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
@@ -10,7 +12,10 @@ export const CURRENT_LOCAL_FS_HANDLE_ID = 'current';
 
 const KEY_PREFIX = 'docs-vault:fs-handle:';
 const RECENT_KEY = 'docs-vault:fs-handle:recent';
-const MAX_RECENT_HANDLES = 5;
+/** Folders remembered, those gone from their path not counted. The door's help says the number. */
+const RECENT_FOLDERS_KEPT = 20;
+/** An unresponsive volume holds the next write no longer than this; its folder then counts as there. */
+const PROBE_DEADLINE_MS = 400;
 
 function recordKey(id: string): string {
   return `${KEY_PREFIX}${id}`;
@@ -65,9 +70,36 @@ async function rememberRecentLocalFsHandle(record: LocalFsHandleRecord): Promise
     storedRecord,
     ...existing.filter((item) => recordIdentity(item) !== identity),
   ]
-    .sort((a, b) => b.lastAccessedAt - a.lastAccessedAt)
-    .slice(0, MAX_RECENT_HANDLES);
-  await idbSet(RECENT_KEY, next);
+    .sort((a, b) => b.lastAccessedAt - a.lastAccessedAt);
+  await idbSet(RECENT_KEY, await withinMemory(next));
+}
+
+/**
+ * The twenty folders last open, and every folder gone from its path beside them: a missing one takes
+ * no place, and only the person takes it off the list. Asks the disk only past twenty.
+ */
+async function withinMemory(records: LocalFsHandleRecord[]): Promise<LocalFsHandleRecord[]> {
+  if (records.length <= RECENT_FOLDERS_KEPT) return records;
+  const gone = await Promise.all(records.map(isGone));
+  let kept = 0;
+  return records.filter((_, at) => gone[at] || (kept += 1) <= RECENT_FOLDERS_KEPT);
+}
+
+function isGone(record: LocalFsHandleRecord): Promise<boolean> {
+  const path = record.desktopRootPath;
+  if (!path) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const cancel = deadline(() => resolve(false), PROBE_DEADLINE_MS);
+    const answer = (gone: boolean) => {
+      cancel();
+      resolve(gone);
+    };
+    // A folder that is there but not yet granted again refuses with this code; any other refusal is a gone path.
+    tauriVaultPathExists(path, 'directory').then(
+      (exists) => answer(!exists),
+      (error: unknown) => answer(!String(error instanceof Error ? error.message : error).includes('not-granted')),
+    );
+  });
 }
 
 export async function getLocalFsHandle(
@@ -78,7 +110,7 @@ export async function getLocalFsHandle(
 }
 
 /** What one read of a folder found; written together, and kept together until the next read. */
-const READ_CONTENTS = ['docCount', 'conceptCount', 'folderKind', 'mapSummary', 'countedAt'] as const;
+const READ_CONTENTS = ['docCount', 'conceptCount', 'organizationDocumentCount', 'sourceCount', 'folderKind', 'mapSummary', 'countedAt'] as const;
 type ReadContents = Pick<LocalFsHandleRecord, (typeof READ_CONTENTS)[number]>;
 
 function readContentsOf(record: LocalFsHandleRecord): ReadContents | null {
@@ -167,6 +199,8 @@ export async function recordLocalFsHandleContents(
       ...existing,
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
+      organizationDocumentCount: contents.organizationDocumentCount,
+      sourceCount: contents.sourceCount,
       folderKind: contents.folderKind ?? undefined,
       mapSummary: contents.mapSummary,
       countedAt: Date.now(),
@@ -194,6 +228,8 @@ export async function recordListedLocalFsHandleContents(
     const found = {
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
+      organizationDocumentCount: contents.organizationDocumentCount,
+      sourceCount: contents.sourceCount,
       folderKind: contents.folderKind ?? undefined,
       mapSummary: contents.mapSummary,
       countedAt: Date.now(),
@@ -213,6 +249,5 @@ export async function listRecentLocalFsHandles(): Promise<LocalFsHandleRecord[]>
   const records = (await idbGet<LocalFsHandleRecord[]>(RECENT_KEY)) ?? [];
   return records
     .map(normalizeStoredRecord)
-    .sort((a, b) => b.lastAccessedAt - a.lastAccessedAt)
-    .slice(0, MAX_RECENT_HANDLES);
+    .sort((a, b) => b.lastAccessedAt - a.lastAccessedAt);
 }

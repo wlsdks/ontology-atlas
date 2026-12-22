@@ -145,7 +145,8 @@ these it was and what to do (`failures.git-*`), never Git's own words. With no r
 recorded, it commits on the checked-out branch. It then takes the concepts whose cited code
 changed after their document (the rule `validate_vault` uses, every kind), longest-waiting
 document first, up to its "Concepts per run" (1 to 25, default 10) and 200 kB of documents
-and diffs; the rest wait for the next run. It skips a concept whose document or moved file
+and diffs; the rest wait for the next run. Cited files are looked for where Review looks for them: in
+the repository of the code folder connected for the concept's project, else around this folder. It skips a concept whose document or moved file
 has uncommitted changes, one raised with `review_state: human_decides`, and one it left "Not
 decided" before whose document and files have not changed since. A concept citing a path the
 code reader refuses is listed "Not decided" and nothing of it is sent. One read-only agent
@@ -207,13 +208,17 @@ rules over the concepts, their files and Git, with no agent, no AI and no docume
 block on a new automation sets every day at 03:00 unless the cadence was already changed, and
 `?start=map-check`, the address To recheck's **Schedule the nightly check** opens, shows the builder
 on this chain. It saves outside a Git repository too; its row then says nothing could be compared.
+Cited files are looked for in the repository of the project's connected code folder, else around this
+folder; a connected folder that cannot be read counts as not compared, never as files that are gone.
 
 Its row reads the outcome in one word with the time, and a full-width strip always open under the row
 says the whole result, so a state changes the words and never the row's height or place: not run yet,
 waiting for a busy computer, checking, how many concepts were compared with what is new and what this
 check found in all, then one sentence for each thing left out (concepts that could not be compared,
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
-run that was stopped, ran over five minutes, could compare no concept, had no Git, or could not read
+run that was stopped, ran over five minutes, could compare no concept (with the next step under it: Link a code file, a draft in the map's
+conversation, when no concept names one, else Open Git, since only committed documents and code are
+compared), had no Git, or could not read
 the folder, ask Git or save its result says which, and never that nothing is due; none of these
 replaces the last finished check. A finding is new when the last finished check did not list it and
 either compared its concept or ended before its change. One in a concept that check left out, with no
@@ -270,7 +275,7 @@ them; `ready_made_automations` answers the six ready-made files of an organizati
 the language of the app's locale, built into the app and judged the same way (none yet for a
 codebase folder), and `add_ready_made_automation` writes one of them by name through the
 person's create-only writer.
-Only the organization folder's screen shows them; the codebase folder's schedules above are
+Only the organization folder's screen shows them, on a button that says the plan does not run yet; the codebase folder's schedules above are
 unchanged.
 
 The frontmatter holds `title`, `blocks` and `lines`. Each block has an `id` (a short lowercase

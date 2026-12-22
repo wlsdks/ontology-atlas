@@ -268,6 +268,8 @@ test.describe("map keyboard walk", () => {
    * every step until it left the canvas. The keys zoom about the selection instead.
    */
   test("zooming at rest with the keys leaves the selected node where it is on screen", async ({ page }) => {
+    // At this width the list folds, so only the panel takes room and the selection sits beside the middle.
+    await page.setViewportSize({ width: 1040, height: 720 });
     await page.goto("/ko/topology/?guides=off&e2e=1&p=capability%3Acoupon-issue");
     await focusCanvas(page);
     await expect.poll(() => selectedId(page)).toBe("capability:coupon-issue");

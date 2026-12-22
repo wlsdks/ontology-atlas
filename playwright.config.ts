@@ -134,6 +134,9 @@ function webServers() {
     return {
       // Runs the predev step (docs vault and messages) before Vite, which the `dev` script does itself.
       command: `pnpm predev && pnpm exec vite --host ${hostFor(appOrigin)} --port ${appOrigin.port} --strictPort`,
+      // A save in this checkout changes nothing under a running test. To edit between runs of one server, start
+      // `pnpm dev` and name it in `PLAYWRIGHT_BASE_URL`.
+      env: { ATLAS_DEV_SERVER_WATCH: 'off' },
       url: appOrigin.origin,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

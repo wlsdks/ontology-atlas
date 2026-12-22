@@ -187,7 +187,7 @@ it('does not take a Needs you turn for its own: no second run, no outcome line, 
   disk.rows = disk.rows.slice(1);
   await agentEnds();
   await waitFor(() => expect(turn()?.phase).toBe('settled'));
-  expect(screen.queryByTestId('unknowns-answer-outcome')).toBeNull();
+  expect(screen.queryByTestId('unknowns-outcome')).toBeNull();
   await pick(REVIEWED);
   expect(screen.getByTestId('unknowns-answer')).toHaveValue('Pat, since May');
 });
@@ -213,7 +213,7 @@ it("sends Review's own settle and answer once each, after a Needs you turn and a
   await waitFor(() => expect(prompts()).toHaveLength(3));
   expect(prompts()[2]).toContain('Pat, since May');
   await agentEnds();
-  expect(await screen.findByTestId('unknowns-answer-outcome')).toHaveTextContent('recordedOpen');
+  expect(await screen.findByTestId('unknowns-outcome')).toHaveTextContent('recordedOpen');
   expect([...answerTurns.read().keys()]).toEqual([KEY]);
   expect(prompts()).toHaveLength(3);
 });

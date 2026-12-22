@@ -684,6 +684,19 @@ The macOS shell also owns one Rust-native, state-free menu-bar item that opens
 the existing main window or quits. It creates no second window, background
 service, webview tray permission, or website equivalent.
 
+**Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app
+without a word to it. It, the menu-bar item's Quit and the window's close button all go through
+`src-tauri/src/app_shell/quit.rs`. The page tells Rust whenever it starts or stops holding words
+nothing else keeps (`quit_words_held`): text a form on screen has not saved, and words kept in
+memory for the app's run (`src/shared/lib/navigation/kept-words.ts`), such as the create-concept
+card's. So a quit with nothing to lose never waits on the page. With words held, Rust sends
+`quit-asked`, the page shows the leaving question in the words of quitting, and its answer comes
+back by `quit_question_answered`. A page that shows nothing within three seconds, or a second press
+while the question stands, quits, so a stuck page never keeps the app open. The update's Restart
+asks the same question from the page. The Dock's Quit, a log out and a computer restart reach no
+Atlas code before the end, because the windowing library answers no `applicationShouldTerminate`;
+they still run the shutdown step.
+
 **One inbound address.** Since 2026-09-07 the installed app registers the
 `ontology-atlas://` URL scheme (`tauri-plugin-deep-link`, declared in
 `src-tauri/tauri.conf.json` under `plugins.deep-link.desktop.schemes`) so that a
@@ -701,7 +714,8 @@ is not loaded again: the folder stays open, a coding agent's conversation goes o
 an API-key turn on the map ends as it does when the person leaves the map by the rail.
 Any open dialog closes first, and the same link pressed again opens its form again. Where a
 form holds unsaved text, the move waits for one question (`src/app/router/LeaveQuestion.tsx`,
-fed by `src/shared/lib/navigation/unsaved-text.ts`), which every other router move asks too.
+fed by `src/shared/lib/navigation/unsaved-text.ts`), which every other router move asks too, and
+so does choosing another folder.
 There `parseMcpInstallLink` pre-fills the
 add-connector form and stops: nothing is written, nothing is enabled, and the
 person still presses Add. The deep-link plugin is registered immediately after
@@ -1537,7 +1551,7 @@ to an agent.
 | `hub` · `c` · `impact` · `pulse` · `index` · `create` | `/`, `/topology` | focused hub · category · impact mode · pulse window · INDEX panel state · legacy create-node intent | see `src/views/home/model/route-state/url-state.ts` |
 | `workbench` · `edit` | `/topology` | contextual writer state · optional relation/target | `edit` \| `create`; `edit=<relation>:<targetId>` |
 | `recent` · `ask` | `/`, `/topology` | recent-change lens · agent first-words intent | typed parsers in `src/views/home/model/route-state/url-state.ts` |
-| `via` | `/docs` | the map node the document crumb returns to; a retired `insights:<tab>` marker is ignored everywhere | `topology:<nodeId>` |
+| `via` | `/docs` | the screen the document was opened from, which its way back returns to; any other marker leads to the map | `topology:<nodeId>`, `review`, `project:<slug>` |
 | `lens` | `/`, `/topology` | a lens over the Flat map (installed app) | `workarounds` |
 | `constellation` | `/topology` | saved Map task scope or creation intent | stable folder UUID \| `new` |
 | `node` | `/ontology` (redirect) | node to focus after redirect → `?p=` | node id (translated by `translateOntologyDeeplinkToTopologyParam`) |

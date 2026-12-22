@@ -31,7 +31,7 @@ export const CHROME_STATUS_CHIP_CLASS =
 
 /** What cannot be pressed must not look pressable; the disabled idiom `Button` uses. */
 const DISABLED_CLASS =
-  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:hover:border-[color:var(--chrome-border)] disabled:hover:bg-[color:var(--chrome-surface)]';
+  'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none';
 
 const ACTIVE_CLASS =
   'border-[color:var(--chrome-active-border)] bg-[color:var(--chrome-active-surface)] text-[color:var(--color-text-primary)]';

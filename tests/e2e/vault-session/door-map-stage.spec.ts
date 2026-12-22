@@ -23,7 +23,12 @@ function vault(domains: number) {
 const PATHS = ['/Users/probe/shop', '/Users/probe/claims', '/Users/probe/notes'];
 
 async function seedThree(page: Page) {
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: Object.fromEntries(PATHS.map((path) => [path, {}])) });
+  await installDesktopRailRuntime(page, {}, undefined, {
+    replaceFixture: true,
+    folders: Object.fromEntries(PATHS.map((path) => [path, {}])),
+    // The app reads a listed folder without a picture by itself; held, the last one stays without.
+    holdReadsUntilReleased: [PATHS[2]!],
+  });
   const shop = vault(4);
   const claims = vault(2);
   await seedKnownDesktopFolders(page, [

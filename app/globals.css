@@ -37,3 +37,18 @@
 @source "../app/**/*.{ts,tsx}";
 @source "../src/**/*.{ts,tsx}";
 @source "../scripts/vite/*.ts";
+
+/*
+ * Tailwind's own `hover:`, except that a disabled control never answers it, so it looks the same with
+ * and without the pointer over it whatever fill or border its caller gave it. `:where()` adds no
+ * specificity: `active:`, `focus-visible:` and `data-*:` still win. Only `:disabled` counts, because an
+ * `aria-disabled` control may want its hover. `group-hover:` and `peer-hover:` answer as before for
+ * every group or peer that is not itself disabled.
+ */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover:where(:not(:disabled)) {
+      @slot;
+    }
+  }
+}

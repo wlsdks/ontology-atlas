@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "use-intl";
 
 import { VAULT_SOURCES_DIR, type LibrarySourceRow, type LibraryWikiPage } from "@/entities/docs-vault";
 import { useLibraryAnswer, type LibraryUiModel } from "@/features/library";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import type { LibraryQuestion, TableColumn, TableGrouping, TableRow, TableSort } from "@/shared/lib/open-vault/library-protocol";
 import { askOpenVaultLibrary } from "@/shared/lib/open-vault/tauri-open-vault-library";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -100,8 +101,8 @@ export function SourcesOverview({
     return () => id();
   }, [scope]);
 
-  const [chosen, setChosen] = useState<TableGrouping | null>(null);
-  const [sort, setSort] = useState<TableSort>(DEFAULT_SOURCE_SORT);
+  const [chosen, setChosen] = useArrivalMemory<TableGrouping | null>(`${scope}:sources-grouping`, null);
+  const [sort, setSort] = useArrivalMemory<TableSort>(`${scope}:sources-sort`, DEFAULT_SOURCE_SORT);
   const running = batch.running.size > 0;
   const runningKey = [...batch.running].sort().join("\n");
   const hasReadAll = readingCount === null;

@@ -20,7 +20,6 @@ import { layoutMorphEffect, layoutMorphSize, planLayoutMorph, sampleLayoutMorph,
 export interface MapLayoutTarget {
   marks: MapLayoutMark[];
   ground: string;
-  paint?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 }
 
 export interface MapLayoutMorphJob {
@@ -53,7 +52,6 @@ interface MorphRun {
   phase: Phase;
   plan: LayoutMorphPlan | null;
   source: HTMLCanvasElement | null;
-  target: HTMLCanvasElement | null;
   ground: string;
   startMs: number | null;
   progress: number;
@@ -72,8 +70,8 @@ interface MorphRun {
 type Carried = { snapshot: MapLayoutSnapshot; velocity: ReadonlyMap<string, { vx: number; vy: number }> };
 
 const GHOST_LIFT = 0.2;
-const CROSSFADE_FROM = 0;
-const GHOST_HANDOFF_FROM = 0.8;
+/** The outgoing picture is gone by here; from then on only the travelling concepts are drawn, so two maps never stand at once. */
+const SOURCE_GONE_BY = 0.35;
 /** Past the 10 s a layout may take, after which its view says it failed; a view with no concept draws none. */
 const HOLD_LIMIT_MS = 12_000;
 const RECORD_LIMIT = 8;
@@ -100,15 +98,11 @@ export function installMapLayoutMorphProbe(): void {
   };
 }
 
-const window01 = (from: number, to: number, p: number) => Math.min(1, Math.max(0, (p - from) / (to - from)));
-
 function traceShape(path: Path2D, shape: MapLayoutMarkShape, x: number, y: number, r: number): void {
   if (!(r > 0)) return;
   if (shape === "disc") {
     path.moveTo(x + r, y);
     path.arc(x, y, r, 0, Math.PI * 2);
-  } else if (shape === "square") {
-    path.rect(x - r, y - r, 2 * r, 2 * r);
   } else {
     path.moveTo(x + r, y);
     for (const [cx, cy] of HEX_UNIT) path.lineTo(x + r * cx, y + r * cy);
@@ -176,17 +170,13 @@ function drawMarks(ctx: CanvasRenderingContext2D, marks: readonly MapLayoutMark[
 }
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, run: MorphRun, width: number, height: number) {
-  const p = run.progress;
-  const reveal = run.target ? window01(CROSSFADE_FROM, 1, p) : 0;
+  const leaving = 1 - Math.min(1, run.progress / SOURCE_GONE_BY);
   ctx.globalAlpha = 1;
   ctx.fillStyle = run.ground;
   ctx.fillRect(0, 0, width, height);
-  if (run.source && reveal < 1) {
+  if (run.source && leaving > 0) {
+    ctx.globalAlpha = leaving;
     ctx.drawImage(run.source, 0, 0, width, height);
-  }
-  if (run.target && reveal > 0) {
-    ctx.globalAlpha = reveal;
-    ctx.drawImage(run.target, 0, 0, width, height);
   }
   ctx.globalAlpha = 1;
 }
@@ -196,8 +186,7 @@ function drawTravel(ctx: CanvasRenderingContext2D, run: MorphRun, width: number,
   const frame = sampleLayoutMorphFrame(run.plan!, run.elapsedMs, (run.frame ??= createGlideFrame(run.plan!.ids.length)));
   const lift = run.lifted ? 1 : Math.min(1, p / GHOST_LIFT);
   drawBackdrop(ctx, run, width, height);
-  const handoff = run.target ? 1 - window01(GHOST_HANDOFF_FROM, 1, p) : 1;
-  drawGhosts(ctx, run.plan!, frame, run.elapsedMs, lift * handoff, mix);
+  drawGhosts(ctx, run.plan!, frame, run.elapsedMs, lift, mix);
   ctx.globalAlpha = 1;
 }
 
@@ -212,7 +201,7 @@ function bitmapAt(canvas: HTMLCanvasElement, paint: (ctx: CanvasRenderingContext
   return bitmap;
 }
 
-function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMorphJob, snapshot: MapLayoutSnapshot, carry: Carried | null, target: MapLayoutTarget, bitmap: HTMLCanvasElement | null): void {
+function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMorphJob, snapshot: MapLayoutSnapshot, carry: Carried | null, target: MapLayoutTarget): void {
   run.mode = "ghost";
   run.phase = "travel";
   const degrees = job.degreeOf();
@@ -222,7 +211,6 @@ function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMor
     massOf: (id) => massForDegree(degrees.get(id) ?? 0, heavyDegree),
     carried: carry?.velocity,
   });
-  run.target = bitmap;
   run.progress = 0;
   run.startMs = null;
   run.lifted = carry !== null;
@@ -239,7 +227,6 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
     phase: "hold",
     plan: null,
     source: snapshot?.bitmap ?? copyCanvasAtCssSize(job.source?.() ?? null),
-    target: null,
     ground: snapshot?.ground ?? "transparent",
     startMs: now,
     progress: 1,
@@ -267,7 +254,7 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
         (arrived) => {
           if (run.waiting !== waiting) return;
           run.waiting = null;
-          startTravel(run, canvas, job, snapshot, carry, arrived, arrived.paint ? bitmapAt(canvas, arrived.paint) : null);
+          startTravel(run, canvas, job, snapshot, carry, arrived);
           onTarget(arrived);
         },
         () => {
@@ -288,9 +275,8 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
 function release(run: MorphRun): void {
   run.waiting?.abort();
   run.waiting = null;
-  for (const bitmap of [run.source, run.target]) if (bitmap) bitmap.width = 0;
+  if (run.source) run.source.width = 0;
   run.source = null;
-  run.target = null;
 }
 
 function snapshotOf(run: MorphRun, canvas: HTMLCanvasElement): void {

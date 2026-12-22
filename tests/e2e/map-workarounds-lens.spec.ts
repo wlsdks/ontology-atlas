@@ -171,5 +171,7 @@ test("the lens, entered from Hex, ranks the same five on the canvas and in the l
   await expect.poll(() => new URL(page.url()).searchParams.has("lens")).toBe(false);
 
   const commands = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command));
-  expect(commands.filter((command) => /^vault_edit_|write|delete|remove|rename|move|create/.test(command))).toEqual([]);
+  // The folder's last map place is the app's own record beside the folder, written by any camera move.
+  const writes = commands.filter((command) => command !== "last_place_write" && /^vault_edit_|write|delete|remove|rename|move|create/.test(command));
+  expect(writes).toEqual([]);
 });

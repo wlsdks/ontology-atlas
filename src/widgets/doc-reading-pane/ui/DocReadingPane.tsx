@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
@@ -19,7 +19,7 @@ export interface DocReadingPaneProps {
    * back-to-top threshold both subscribe to it and both are keyed by the caller's own
    * document identity.
    */
-  scrollRef: RefObject<HTMLDivElement | null>;
+  scrollRef: Ref<HTMLDivElement>;
   /**
    * The outline, or null when the caller decided there is none; whether the pane is wide enough is
    * answered here.

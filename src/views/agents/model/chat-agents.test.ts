@@ -46,12 +46,25 @@ describe('chat agent list', () => {
     expect(ids(list.available)).toEqual(['gemini']);
   });
 
+  it('sets apart the agents no install brings into a chat here, installed or not', () => {
+    const list = chatAgentListOf(
+      [runtime('zeta', 'ready', { isolated: false }), runtime('gemini', 'cli-missing', { isolated: false }), runtime('claude-acp', 'ready')],
+      AGENT_CLIENTS,
+      true,
+    );
+    expect(ids(list.here)).toEqual(['claude-acp']);
+    expect(ids(list.available)).toEqual([]);
+    expect(ids(list.notHere)).toEqual(['gemini', 'zeta']);
+    // Installed or not, the row says the one thing true of it here, never "Install needed".
+    expect(new Set(list.notHere.map((entry) => entry.lane.reason))).toEqual(new Set(['noInAppChatYet']));
+  });
+
   it('keeps a selection that still exists, else falls back to the first on this computer, then the first of all', () => {
     const list = chatAgentListOf([runtime('gemini', 'cli-missing'), runtime('zeta', 'ready')], AGENT_CLIENTS, true);
     expect(selectedEntryOf(list, 'gemini')?.id).toBe('gemini');
     expect(selectedEntryOf(list, 'gone')?.id).toBe('zeta');
     expect(selectedEntryOf(chatAgentListOf([runtime('gemini', 'cli-missing')], AGENT_CLIENTS, true), null)?.id).toBe('gemini');
-    expect(selectedEntryOf({ here: [], available: [] }, null)).toBeNull();
+    expect(selectedEntryOf({ here: [], available: [], notHere: [] }, null)).toBeNull();
   });
 });
 

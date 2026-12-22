@@ -28,9 +28,13 @@ export interface ImproveAvailability {
  * a connected repository, which `improve.drawn` also says; with one, Conflicts explains why its tab
  * is missing. A plain address arrives on Improve when it is drawn and has read something (it holds
  * a proposal or the last check read anything), and on Context otherwise (decision 5172ef7d). The
- * retired Setup view, which the route sends to Agent setup first, names no view here.
+ * retired Setup view, which the route sends to Agent setup first, names no view here. `leftOn`, the
+ * tab a person chose earlier in this run, answers a plain address before the arrival rule does.
  */
-export function resolveAddressView(search: HarnessSearch, improve: ImproveAvailability): HarnessView {
+export function resolveAddressView(search: HarnessSearch, improve: ImproveAvailability, leftOn?: HarnessView): HarnessView {
+  if (search.view === undefined && leftOn !== undefined && !RETIRED_KEYS.some((key) => Object.hasOwn(search, key))) {
+    return resolveAddressView({ view: leftOn }, improve);
+  }
   if (search.view === 'improve' || search.view === 'conflicts') return improve.drawn ? search.view : FALLBACK_VIEW;
   if (search.view !== undefined && search.view !== RETIRED_SETUP_VIEW) return search.view;
   if (RETIRED_KEYS.some((key) => Object.hasOwn(search, key))) return FALLBACK_VIEW;

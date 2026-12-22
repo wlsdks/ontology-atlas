@@ -216,6 +216,8 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
   };
   const placeName = (i: number): boolean => {
     const node = world.nodes[i];
+    // A lit domain's title above its cluster already says its name.
+    if (standing.has(node.id)) return false;
     const cluster = graph.clusterOf.get(node.id);
     const pool = cluster === undefined ? undefined : poolOf.get(cluster);
     const into = arrival.get(i);

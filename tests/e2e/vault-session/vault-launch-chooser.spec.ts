@@ -170,10 +170,10 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     // (`project.md`, `domains/reading.md`); `notes.md` carries no kind.
     const listText = await list.innerText();
     expect(listText).toMatch(/just now/);
-    // The concept count stands in its column; the row's name for a screen reader says both counts.
-    expect(await rows.getByTestId('recent-vault-count').allTextContents()).toContain('2');
+    // The concept count stands in its column with its unit; the row's name for a screen reader says both counts.
+    expect(await rows.getByTestId('recent-vault-count').allTextContents()).toContain('2concepts');
     const labels = await page.getByTestId('recent-vault-open').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? ''));
-    expect(labels.join('\n')).toMatch(/2 concepts · 3 documents/);
+    expect(labels.join('\n')).toMatch(/3 documents · 2 concepts/);
     // Exactly one row is marked as where the last session was.
     await expect(page.locator('[data-testid="recent-vault-row"][data-current="true"]')).toHaveCount(
       1,

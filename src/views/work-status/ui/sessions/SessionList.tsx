@@ -1,10 +1,14 @@
 import { Fragment, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
+import { buttonVariants } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 
 import type { Monitor } from '../../model/monitor-view';
+import { useNoAgentHere } from '../../model/use-no-agent-here';
 import type { FieldPointing } from './field/field-pointing';
 import { inOrderOf, isDense, LIST_FORM, listRowsOf, type ListRow, type ListSize } from './list-layout';
 import { ListHead } from './ListHead';
@@ -115,7 +119,7 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
         className="relative h-full overflow-y-auto overscroll-contain pb-5.5 pt-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-22px),transparent)] [scrollbar-width:none]"
       >
         {platform === 'linux' ? <p className="mb-2 pl-5 pr-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('platform.linux')}</p> : null}
-        {reading || rows.length === 0 ? <NoRows reading={reading} repository={monitor.repository} /> : (
+        {reading || rows.length === 0 ? <NoRows reading={reading} claudeAbsent={monitor.sessionList === 'notFound'} repository={monitor.repository} /> : (
           <>
             {card ? null : (
               <div className={openKey === null ? 'h-9' : 'h-10.5'}>
@@ -162,9 +166,10 @@ export function SessionList({ monitor, size, pointing }: { monitor: Monitor; siz
 /** The session whose row holds `target`. */
 const sessionAt = (target: EventTarget): string | null => (target instanceof Element ? (target.closest<HTMLElement>('[data-session]')?.dataset.session ?? null) : null);
 
-function NoRows({ reading, repository }: { reading: boolean; repository: string }) {
+function NoRows({ reading, claudeAbsent, repository }: { reading: boolean; claudeAbsent: boolean; repository: string }) {
   const t = useTranslations('workStatus');
-  if (reading) {
+  const noAgentHere = useNoAgentHere(claudeAbsent);
+  if (reading || noAgentHere === null) {
     return (
       <div aria-hidden data-testid="monitor-list-reading" className="grid gap-8 pl-5 pr-3 pt-12">
         {[0, 1, 2].map(row => (
@@ -172,6 +177,14 @@ function NoRows({ reading, repository }: { reading: boolean; repository: string 
             {['w-2/3', 'w-4/5', 'w-1/2'].map(width => <span key={width} className={cn('h-2.5 rounded-full bg-[color:var(--color-overlay-2)]', width)} />)}
           </div>
         ))}
+      </div>
+    );
+  }
+  if (noAgentHere) {
+    return (
+      <div data-testid="monitor-no-agent" className="grid justify-items-start gap-3 pl-5 pr-8 pt-10">
+        <p className="text-title leading-title tracking-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('noAgentHere.title')}</p>
+        <Link {...AGENTS_CHAT_ADDRESS} className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('noAgentHere.action')}</Link>
       </div>
     );
   }

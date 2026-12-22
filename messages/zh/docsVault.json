@@ -109,11 +109,8 @@
     "codeLocationsCopyAriaLabel": "复制路径 {path}",
     "issueSeverityError": "错误",
     "issueSeverityWarning": "警告",
-    "setKindAction": "设置类型",
     "editKindUnset": "尚未设置",
-    "diagnosticAriaLabel": "这篇文档为什么不在地图上",
-    "notOnMapTitle": "这篇文档不在地图上：尚未设置类型",
-    "notOnMapBody": "设置类型后，这篇文档就会成为地图上的概念，智能体可以引用。"
+    "diagnosticAriaLabel": "这篇文档为什么不在地图上"
   },
   "readingAids": {
     "backToTop": "回到顶部",
@@ -373,7 +370,7 @@
     "noHeadings": "这篇文档没有 h2/h3 标题。",
     "notLocalFile": "这篇文档不是本地文件夹里的文件。",
     "tocFailed": "无法插入目录，请重试。",
-    "vaultConflict": "此文件被外部修改过（其他编辑器或智能体）。请刷新后再保存。",
+    "vaultConflict": "未保存：此文件已先在外部被修改（其他编辑器或智能体）。请查看更改后再试。",
     "moveFailed": "无法移动文件，请重试。",
     "notRendered": "这篇文档还没有绘制出来，请重试。",
     "renameAlreadyExists": "文档已存在：{slug}",
@@ -384,7 +381,11 @@
   },
   "proofHealthOpenQueue": "打开本体文档",
   "review": {
-    "writeFailed": "无法把你的复核保存到文件，没有任何改动。"
+    "writeFailed": "无法把你的复核保存到文件，没有任何改动。",
+    "conflict": "文档在那之后有改动，确认标记保持原样。",
+    "confirmed": "已标记为已确认。",
+    "released": "已标记为已决定。",
+    "undo": "撤销"
   },
   "workspace": {
     "title": "文档",
@@ -392,9 +393,21 @@
     "conceptDocuments": "概念文档",
     "conceptSets": "概念集",
     "backToMap": "返回地图",
+    "backToReview": "返回审阅",
+    "backToDomains": "返回领域",
     "allDocuments": "全部文档"
   },
   "tree": {
     "kindFolder": "{kind} {folder}"
+  },
+  "emptyFolder": {
+    "title": "这个文件夹里还没有文档",
+    "body": "你写的内容会以 Markdown 文件保存在这个文件夹里。",
+    "create": "新建文档",
+    "starter": "创建入门文档",
+    "starterBody": "不使用智能体时从这里开始。Atlas 会在此文件夹中创建 5 篇基础文档和智能体设置文件，之后可以修改或删除。",
+    "starterBusy": "正在创建…",
+    "starterFailed": "未能完成初始文档的创建。已保存的文件会保留。请检查文件夹的写入权限和可用空间，然后重试。已有文件不会被覆盖。",
+    "retry": "重试"
   }
 }

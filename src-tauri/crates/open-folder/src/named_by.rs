@@ -7,6 +7,7 @@ use std::sync::Arc;
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
+use vault_document::schema::GRAPH_ARRAY_KEYS;
 
 use crate::keyed_lists::KeyedLists;
 use crate::message::KeyedSplice;
@@ -14,17 +15,6 @@ use crate::note::tail;
 use crate::order;
 use crate::rows::DocumentRow;
 use crate::splices::RowKey;
-
-/// The relation keys that hold a list of names; `domain` holds one.
-const REFERENCE_LIST_KEYS: [&str; 7] = [
-    "domains",
-    "capabilities",
-    "elements",
-    "dependencies",
-    "relates",
-    "contains",
-    "describes",
-];
 
 pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
     if text.is_ascii() {
@@ -36,7 +26,7 @@ pub(crate) fn nfc(text: &str) -> std::borrow::Cow<'_, str> {
 /// The slugs a note's relations name, as written.
 fn references(note: &DocumentRow) -> impl Iterator<Item = &str> {
     let frontmatter = &note.frontmatter;
-    REFERENCE_LIST_KEYS
+    GRAPH_ARRAY_KEYS
         .iter()
         .flat_map(|key| frontmatter.list(key).unwrap_or_default())
         .map(String::as_str)

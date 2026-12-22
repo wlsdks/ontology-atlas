@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { topologyFocusAddress } from "@/entities/project";
 import { OntologyMapKindGlyph } from "@/shared/ui";
+import { Link } from "@/shared/ui/routing/link";
 import { cn } from "@/shared/lib/cn";
-import { StaleFold } from "./StaleFold";
+import type { ProjectHoldings } from "../../model/domain-composition";
+import { ReviewFold } from "./ReviewFold";
 
 export interface LegendCounts {
   domains: number;
@@ -32,21 +35,46 @@ function Count({ glyph, label, value, testId }: { glyph: ReactNode; label: strin
   );
 }
 
+/** Names the line below the counts says before it only counts the rest. */
+const UNHELD_NAMED = 3;
+
+/** What the map draws and these counts do not, each name a way to it on the map; nothing when they agree. */
+export function UnheldConcepts({ concepts }: { concepts: ProjectHoldings["unheld"] }) {
+  const t = useTranslations("projectPages.detail");
+  if (concepts.length === 0) return null;
+  const more = concepts.length - UNHELD_NAMED;
+  return (
+    <p data-testid="project-detail-unheld" className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+      {t("unheld", { count: concepts.length })}{" "}
+      {concepts.slice(0, UNHELD_NAMED).map((concept, at) => (
+        <Fragment key={concept.id}>
+          {at > 0 ? ", " : null}
+          <Link {...topologyFocusAddress(concept.id)} className="touch-hit-expand text-[color:var(--color-text-secondary)] underline decoration-[color:var(--color-border-strong)] underline-offset-2 hover:text-[color:var(--color-text-primary)]">
+            {concept.title}
+          </Link>
+        </Fragment>
+      ))}
+      {more > 0 ? ` ${t("unheldMore", { count: more })}` : null}
+    </p>
+  );
+}
+
 /**
- * The census in glyph and number, then the key to the one mark the map below draws: the stale fold.
+ * The census in glyph and number, then the key to the one mark the map below draws: the fold on a
+ * concept to review.
  * What changed lately is the side column's list. An empty project shows the counts only.
  */
 export function CompositionLegend({
   counts,
   overlapNote,
-  stale,
+  toReview,
   showMarks,
 }: {
   counts: LegendCounts | null;
   /** Concepts in several domains are counted once per domain; said in the counts' tooltip. */
   overlapNote: string | null;
-  /** Measured, still reading Git, or never available (no fold key). */
-  stale: "shown" | "reading" | "absent";
+  /** Known, still reading Git, or never available (no fold key). */
+  toReview: "shown" | "reading" | "absent";
   showMarks: boolean;
 }) {
   const t = useTranslations("projectPages.detail");
@@ -64,12 +92,12 @@ export function CompositionLegend({
           <Count testId="project-detail-legend-relations" glyph={<RelationGlyph />} label={t("legendRelations")} value={counts.relations} />
         </span>
       ) : null}
-      {counts && showMarks && stale !== "absent" ? (
+      {counts && showMarks && toReview !== "absent" ? (
         <>
           <span aria-hidden className="h-4 w-px bg-[color:var(--color-border-soft)]" />
-          <span data-testid="project-detail-stale-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", stale === "reading" && "opacity-40")}>
-            <StaleFold large />
-            {stale === "reading" ? t("legendStaleReading") : t("legendStale")}
+          <span data-testid="project-detail-review-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", toReview === "reading" && "opacity-40")}>
+            <ReviewFold large />
+            {toReview === "reading" ? t("legendStaleReading") : t("legendStale")}
           </span>
         </>
       ) : null}

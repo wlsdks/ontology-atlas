@@ -1,7 +1,6 @@
 export interface TopologyRenderStateInput {
   dataReady: boolean;
   totalNodes: number;
-  totalRelations: number;
 }
 
 export interface TopologyRenderState {
@@ -9,52 +8,29 @@ export interface TopologyRenderState {
   renderCanvas: boolean;
 }
 
-type TopologyEmptyReason = "no-projects" | "no-relations";
-
 export type TopologyOverlayState =
   | { kind: "none" }
   | { kind: "filter-empty" }
   | { kind: "filter-sparse" }
-  | { kind: "structural-empty"; emptyReason: TopologyEmptyReason };
+  | { kind: "structural-empty"; emptyReason: "no-projects" };
 
 export interface TopologyOverlayStateInput extends TopologyRenderStateInput {
   visibleNodes: number | null;
   filtersActive: boolean;
 }
 
-export interface TopologyProjectRelationInput {
-  slug: string;
-  dependencies: readonly string[];
-}
-
-export function countProjectRelationsWithinGraph(
-  projects: readonly TopologyProjectRelationInput[],
-): number {
-  const visibleSlugs = new Set(projects.map((project) => project.slug));
-  return projects.reduce(
-    (sum, project) =>
-      sum + project.dependencies.filter((dependency) => visibleSlugs.has(dependency)).length,
-    0,
-  );
-}
-
+/** One concept is already the person's map, related to others or not; only a folder without any is empty. */
 export function resolveTopologyRenderState({
   dataReady,
   totalNodes,
-  totalRelations,
 }: TopologyRenderStateInput): TopologyRenderState {
-  const hasRenderableData = totalNodes > 0;
-  const hasDrawableRelations = totalRelations > 0;
-  return {
-    showImmediateEmptyState: dataReady && (!hasRenderableData || !hasDrawableRelations),
-    renderCanvas: !dataReady || (hasRenderableData && hasDrawableRelations),
-  };
+  const empty = dataReady && totalNodes <= 0;
+  return { showImmediateEmptyState: empty, renderCanvas: !empty };
 }
 
 export function resolveTopologyOverlayState({
   dataReady,
   totalNodes,
-  totalRelations,
   visibleNodes,
   filtersActive,
 }: TopologyOverlayStateInput): TopologyOverlayState {
@@ -64,15 +40,7 @@ export function resolveTopologyOverlayState({
     return { kind: "structural-empty", emptyReason: "no-projects" };
   }
 
-  if (totalRelations <= 0) {
-    return { kind: "structural-empty", emptyReason: "no-relations" };
-  }
+  if (!filtersActive || visibleNodes === null || visibleNodes > 1) return { kind: "none" };
 
-  if (visibleNodes === null || visibleNodes > 1) return { kind: "none" };
-
-  if (filtersActive) {
-    return { kind: visibleNodes === 0 ? "filter-empty" : "filter-sparse" };
-  }
-
-  return { kind: "structural-empty", emptyReason: "no-relations" };
+  return { kind: visibleNodes === 0 ? "filter-empty" : "filter-sparse" };
 }

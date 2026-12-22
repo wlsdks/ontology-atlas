@@ -23,6 +23,13 @@ describe('resolveAddressView', () => {
     expect(resolveAddressView(query('view=improve'), WITH_IMPROVE)).toBe('improve');
   });
 
+  it('returns a plain address to the tab the person left, and lets a named view win', () => {
+    expect(resolveAddressView(query(''), WITH_IMPROVE, 'checks')).toBe('checks');
+    expect(resolveAddressView(query('view=guardrails'), WITH_IMPROVE, 'checks')).toBe('guardrails');
+    expect(resolveAddressView(query(''), NO_IMPROVE, 'improve')).toBe('context');
+    expect(resolveAddressView(query('role=x'), WITH_IMPROVE, 'checks')).toBe('context');
+  });
+
   it('lands Improve’s address on Context while Improve is not drawn', () => {
     expect(resolveAddressView(query('view=improve'), NO_IMPROVE)).toBe('context');
   });

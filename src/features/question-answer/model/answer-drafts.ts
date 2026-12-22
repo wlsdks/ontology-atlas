@@ -18,15 +18,16 @@ export function answerDraftKey(rootPath: string | null, row: Pick<RecordedUnknow
 
 const MEMORY = 'unknowns:answer-drafts';
 const NONE: AnswerDrafts = {};
+const hasWords = (drafts: AnswerDrafts) => Object.values(drafts).some((draft) => draft.trim() !== '');
 const listeners = new Set<() => void>();
 
 function readDrafts(): AnswerDrafts {
   return readArrivalMemory<AnswerDrafts>(MEMORY) ?? NONE;
 }
 
-/** The only write of the drafts: whatever must know that they hold words is told here. */
+/** The only write of the drafts. While one holds words, quitting asks. */
 function writeDrafts(drafts: AnswerDrafts): void {
-  writeArrivalMemory(MEMORY, drafts);
+  writeArrivalMemory(MEMORY, drafts, hasWords(drafts));
   for (const listener of [...listeners]) listener();
 }
 

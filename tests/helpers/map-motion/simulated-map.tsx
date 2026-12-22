@@ -8,6 +8,7 @@ import chromeRecord from "../../fixtures/map-vault/flat-map-chrome.json";
 import type { AtlasMapProbe, NeuralGrip } from "../../e2e/atlas-map-probe";
 import { readAtlasMapPose } from "../../e2e/gesture-kit/map-pose";
 import type { DialProbe } from "../../../src/widgets/ontology-map/dial/dial-shapes";
+import type { HeldMapCamera } from "../../../src/widgets/ontology-map/ui/camera/held-camera";
 import type { CameraSample } from "./camera-motion-judge";
 import { FROZEN_GRAPH } from "./frozen-graph";
 import { countingContext } from "./silent-canvas";
@@ -70,21 +71,21 @@ const DOCK_GLIDE_FRAMES = 18;
 /** The map remembers the poses of the folder it last drew (`flat-graph/scene.ts`), so each opening is its own folder, as each page load is a fresh one. */
 let opened = 0;
 
-type DomeState = { yaw: number; pitch: number; ramp: number; entryArmed: boolean; settling: boolean; poseTween: boolean; orbiting: boolean; grip: NeuralGrip };
+type DomeState = { yaw: number; pitch: number; ramp: number; entryArmed: boolean; settling: boolean; poseTween: boolean; orbiting: boolean; lag: Record<string, number>; flight: string | null; grip: NeuralGrip };
 /** The detail panel's way out: the page counts it open until it has left, which Neural waits for. */
 const PANEL_EXIT_MS = 200;
 type HostState = { selected: string | null; panel: boolean; dock: boolean; fits: number; replays: number };
 const kindOf = (id: string | null) => (id === null ? "rest" : id.startsWith("domain:") ? "domain" : "capability");
 
 /** The map as `HomePage` mounts it on Flat, beside the chrome of the state it is in. */
-function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
+function Host({ graph, neural, stored, state, folder, around, onSelect, onReplaying }: { graph: typeof FROZEN_GRAPH; neural: boolean; stored: HeldMapCamera | null; state: HostState; folder: string; around: ChromeState; onSelect: (id: string | null) => void; onReplaying: (running: boolean) => void }) {
   return (
     <>
       <div data-map-box=""><OntologyMap
         nodes={graph.nodes} edges={graph.edges} dialLabels={DIAL_LABELS} view3d={neural} neuralLabels={NEURAL_LABELS} domeEvidence={NO_EVIDENCE} focus={{ selectedSlug: state.selected }}
         dataSourceKey={folder} assembleOnOpen={false} fitViewToken={state.fits} relayoutToken={0} canvasLabel="Map"
         growthReplayToken={state.replays} onGrowthReplayingChange={onReplaying}
-        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel}
+        onSelect={onSelect} onPaneClick={() => onSelect(null)} detailPanelVisible={state.panel} heldCamera={stored}
       /></div>
       <Chrome boxes={around.boxes} />
     </>
@@ -93,8 +94,8 @@ function Host({ graph, neural, state, folder, around, onSelect, onReplaying }: {
 
 export type SimulatedMap = Awaited<ReturnType<typeof openSimulatedMap>>;
 
-/** Opens `graph`, the frozen vault unless given, on Flat, or on Neural when `neural`, in a window of `room`, settled, as a returning person finds it. */
-export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = false, dock = false, reducedMotion = false }: { room: Room; graph?: typeof FROZEN_GRAPH; neural?: boolean; dock?: boolean; reducedMotion?: boolean }) {
+/** Opens `graph`, the frozen vault unless given, on Flat, or on Neural when `neural`, in a window of `room`, settled, as a returning person finds it; `stored` is the camera the last run left. */
+export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = false, stored = null, dock = false, reducedMotion = false }: { room: Room; graph?: typeof FROZEN_GRAPH; neural?: boolean; stored?: HeldMapCamera | null; dock?: boolean; reducedMotion?: boolean }) {
   /** How much wider and taller the window is than the recorded one. */
   let grown = { x: 0, y: 0 };
   let indexFolded = false;
@@ -127,7 +128,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   });
 
   const folder = `folder-${(opened += 1)}`;
-  const host = () => <Host graph={graph} neural={neural} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
+  let away = false;
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;
@@ -141,7 +143,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     else if (state.panel && next.selected === null) setTimeout(() => act(() => show({ panel: state.selected !== null })), PANEL_EXIT_MS);
     view.rerender(host());
   }
-  const canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
+  let canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
   const probe = () => (window as unknown as { __atlasMap: AtlasMapProbe }).__atlasMap;
   const watchers = new Set<() => void>();
   const drawFrame = (ms?: number) => {
@@ -158,11 +160,11 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   /** Neural's own pose, its assembly and whether it still moves. */
   const dome = () => (probe() as unknown as { dome: () => DomeState | null }).dome();
-  /** Whether the view's own motion rests: Flat's attention, or Neural's assembly, layout, flight and turn. */
+  /** Whether the view's own motion rests: Flat's attention, or Neural's assembly, layout, flight and turn, and the tiers a turn left behind. */
   const viewRests = () => {
     if (!neural) return probe().dialMotionSettled!();
     const d = dome();
-    return d !== null && d.ramp >= 1 && !d.entryArmed && !d.settling && !d.poseTween && !d.orbiting;
+    return d !== null && d.ramp >= 1 && !d.entryArmed && !d.settling && !d.poseTween && !d.orbiting && Object.values(d.lag).every((behind) => behind === 0);
   };
 
   /** Draws until the camera and the attention motion hold still; frame `i` lasts `msOf(i)`. */
@@ -184,11 +186,14 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   const drewWorld = () => (neural ? dome() !== null && probe().nodes().length > 0 : dial().owns === true);
   // The layout answers through promises; frames are drawn between them until the first world is drawn.
-  for (let i = 0; i < 200 && !drewWorld(); i += 1) {
-    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
-    drawFrame();
-  }
-  if (!drewWorld()) throw new Error("the simulated map never drew its first world");
+  const drawFirstWorld = async () => {
+    for (let i = 0; i < 200 && !drewWorld(); i += 1) {
+      await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+      drawFrame();
+    }
+    if (!drewWorld()) throw new Error("the simulated map never drew its first world");
+  };
+  await drawFirstWorld();
   settle();
   const record = <T,>(take: () => T, run: () => void, msOf?: (frame: number) => number): T[] => {
     const samples: T[] = [];
@@ -198,6 +203,10 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     settle(msOf);
     watchers.delete(watch);
     return samples;
+  };
+  const takeCamera = (): CameraSample => {
+    const { x, y, scale } = probe().camera()!;
+    return { t: clock.now(), zoom: scale, x, y };
   };
   /** The map's box takes a new width, as a frame of the dock's glide gives it; the map hears of it after that frame. */
   const resizeCanvas = (width: number) => {
@@ -258,6 +267,17 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     /** Calls the map has made on its canvas since the last read. */
     paintCalls: paint.take,
     key: (key: string) => act(() => void fireEvent.keyDown(canvas, { key })),
+    /** Goes to another screen, where the map is not mounted, does `meanwhile` there, and comes back; returns what `take` read, the camera unless given, in each frame from the first that drew the map until it rests. */
+    awayAndBack: async <T = CameraSample,>(meanwhile: () => void = () => {}, take: () => T = takeCamera as () => T): Promise<T[]> => {
+      away = true;
+      view.rerender(host());
+      meanwhile();
+      away = false;
+      view.rerender(host());
+      canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
+      await drawFirstWorld();
+      return [take(), ...record(take, () => {})];
+    },
     /** The pointer leaves the map for the page round it. */
     leave: () => act(() => void fireEvent.pointerLeave(canvas, { pointerId: 1, pointerType: "mouse", isPrimary: true })),
     selected: () => state.selected,
@@ -356,10 +376,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       return { samples, pressAt };
     },
     /** Samples the camera on every frame from before `act` until the map rests. */
-    recordCamera: (act: () => void): CameraSample[] => record(() => {
-      const { x, y, scale } = probe().camera()!;
-      return { t: clock.now(), zoom: scale, x, y };
-    }, () => {
+    recordCamera: (act: () => void): CameraSample[] => record(takeCamera, () => {
       drawFrame();
       act();
     }),

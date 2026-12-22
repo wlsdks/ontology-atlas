@@ -17,7 +17,12 @@
     "fde": "FDE"
   },
   "contents": "{docs, plural, one {# document} other {# documents}} · {concepts, plural, one {# concept} other {# concepts}}",
+  "organizationContents": "{documents, plural, one {# organization document} other {# organization documents}} · {sources, plural, one {# source} other {# sources}}",
+  "organizationUnit": "{count, plural, one {document} other {documents}}",
+  "conceptUnit": "{count, plural, one {concept} other {concepts}}",
   "contentsUncounted": "Not counted yet",
+  "showAll": "Show all ({count})",
+  "showFewer": "Show fewer",
   "openedAgo": "opened {when}",
   "age": {
     "justNow": "just now",
@@ -41,10 +46,10 @@
     "listTitle": "RECENT FOLDERS",
     "releaseValve": "When only one folder is left in this list, the next launch opens it directly.",
     "helpLabel": "About choosing a folder",
-    "closeHelp": "Close"
+    "closeHelp": "Close",
+    "kept": "Atlas remembers the 20 folders you opened last. A folder it cannot find takes no place among them and stays until you clean it up."
   },
   "locate": "Find it again",
-  "locateFolder": "Find {name} again through the folder picker",
   "countedAgo": "counted {when}",
   "missing": {
     "summary": "{count, plural, one {# folder} other {# folders}} not found",
@@ -84,7 +89,7 @@
     "codeFailed": "Could not open the code folder. Try again.",
     "starterFailed": "The folder opened, but its starter files could not be written. Add them from Settings › Ontology folder.",
     "failed": "Could not open the folder. Try again.",
-    "whatOrganization": "An organization folder your agent fills from sources.",
+    "whatOrganization": "An organization folder your agent fills from sources. You can also write it yourself.",
     "whatEmpty": "An ontology folder with one example of each kind.",
     "previewLabel": "Will be written",
     "previewPickedRoot": "the folder you pick/",
@@ -110,14 +115,7 @@
     "createAction": "Create",
     "createChooseAction": "Choose and create"
   },
-  "lead": {
-    "continue": "Continue",
-    "others": "Other folders",
-    "statDocs": "{count, plural, one {document} other {documents}}",
-    "statConcepts": "{count, plural, one {concept} other {concepts}}"
-  },
   "door": {
-    "contents": "{concepts, plural, one {# concept} other {# concepts}} · {docs, plural, one {# document} other {# documents}}",
     "another": "Open another folder…",
     "missing": "{count} not found",
     "cleanUp": "Clean up",

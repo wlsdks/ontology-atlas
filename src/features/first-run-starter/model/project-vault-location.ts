@@ -13,25 +13,17 @@ export interface ProjectVaultLocation {
   displayPath: string;
 }
 
-/** Touches no disk; null for an empty path rather than an invented location. */
-export function projectVaultLocation(projectRoot: string | null | undefined): ProjectVaultLocation | null {
+/** `map`: where the project already keeps one, `/` separated. Touches no disk; null for an empty path rather than an invented location. */
+export function projectVaultLocation(
+  projectRoot: string | null | undefined,
+  map: string = PROJECT_VAULT_DIR,
+): ProjectVaultLocation | null {
   if (typeof projectRoot !== 'string') return null;
   // A trailing separator would produce `…/project//atlas`, which a person cannot match against
   // their shell.
   const root = projectRoot.trim().replace(/[/\\]+$/, '');
   if (!root) return null;
   const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  const vaultRoot = `${root}${separator}${PROJECT_VAULT_DIR}`;
+  const vaultRoot = [root, ...map.split('/').filter(Boolean)].join(separator);
   return { projectRoot: root, vaultRoot, displayPath: vaultRoot };
-}
-
-export function projectAlreadyHasVault(entryNames: readonly string[]): boolean {
-  return entryNames.some((name) => name === PROJECT_VAULT_DIR);
-}
-
-/** A project genuinely named `atlas` is possible, so the caller offers the parent rather than refusing. */
-export function pickedTheMapFolder(projectRoot: string | null | undefined): boolean {
-  if (typeof projectRoot !== 'string') return false;
-  const name = projectRoot.trim().replace(/[/\\]+$/, '').split(/[/\\]/).pop();
-  return name === PROJECT_VAULT_DIR;
 }

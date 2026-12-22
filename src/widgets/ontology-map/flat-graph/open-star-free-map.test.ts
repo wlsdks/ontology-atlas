@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import type { DialFrameInput } from "../dial/dial-shapes";
 import { W, H, FRAME_MS, TOKENS, model, layout, alsoOnWitnessedShape, type Mark, cameraOn, UNPROBED, framesUntilSettled, drawnAtOnce, type Probe, INSET_PX } from "../../../../tests/helpers/map-motion/flat-frames";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
-import { segmentCrossesBox } from "./names/lit-lines";
+import { linesCross, segmentCrossesBox } from "./names/lit-lines";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
 
@@ -90,18 +90,24 @@ alsoOnWitnessedShape(() => {
    * free map by the margin, with the sides that were clear.
    */
   function namesOnSpokes(domainId: string, capabilities: readonly string[], moved: ReadonlySet<string>, free: { minX: number; minY: number; maxX: number; maxY: number }): { id: string; text: string; w: number; h: number; clear: number[] }[] {
-    const { texts, discs, glyphs } = describeLastDialFrame(W, H)!;
+    const { texts, discs, glyphs, strips } = describeLastDialFrame(W, H)!;
     const P = TOKENS.paint;
     const hub = discs.find((d) => d.id === domainId)!;
     const spokes = capabilities.flatMap((id) => discs.filter((d) => d.id === id)).map((d) => [hub.x, hub.y, d.x, d.y] as const);
-    const onSpoke = (b: Box4) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
+    // The domain's own dependency lines run through its star to its disc, so a side one crosses is no clear side.
+    const curves = strips.map((s) => Float64Array.from({ length: 26 }, (_, k) => {
+      const t = Math.floor(k / 2) / 12;
+      const [a, c, b] = k % 2 === 0 ? [s.ax, s.cx, s.bx] : [s.ay, s.cy, s.by];
+      return (1 - t) ** 2 * a + 2 * (1 - t) * t * c + t * t * b;
+    }));
+    const onLine = (b: Box4) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b)) || linesCross(curves, b);
     const breaches: { id: string; text: string; w: number; h: number; clear: number[] }[] = [];
     for (const t of texts.filter((x) => x.role === "capability" && moved.has(x.id ?? ""))) {
       const disc = discs.find((d) => d.id === t.id)!;
       if (!segmentCrossesBox(hub.x, hub.y, disc.x, disc.y, t.box)) continue;
       const w = t.box.maxX - t.box.minX;
       const h = t.box.maxY - t.box.minY;
-      const clear = rowSides(disc, w, h).flatMap((b, k) => (!onSpoke(b)
+      const clear = rowSides(disc, w, h).flatMap((b, k) => (!onLine(b)
         && b.minX >= free.minX + P.frameMarginPx && b.maxX <= free.maxX - P.frameMarginPx && b.minY >= free.minY + P.frameMarginPx && b.maxY <= free.maxY - P.frameMarginPx
         && !texts.some((o) => o !== t && Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY))
         && !discs.some((d) => d.id !== t.id && markUnder(b, d)) && !glyphs.some((g) => g.grown && markUnder(b, g)) ? [k] : []));

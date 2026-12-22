@@ -8,6 +8,7 @@ use hardened_git::{CommitId, GitReadError, Repository};
 use source_scan::DatingCommit;
 
 use super::super::{RepoEntry, entry_at, tests::case_git};
+use super::tests::around;
 use super::*;
 use crate::git::test_support::Scratch;
 use crate::test_folder::TestFolder;
@@ -62,8 +63,14 @@ impl Folder {
             walks.lock().unwrap().push(paths);
             walk(repository, from, wanted)
         };
-        let history = folder_history_by(kept, &self.root, &self.documents, &self.code, &counted)?
-            .expect("history stood still");
+        let history = folder_history_by(
+            kept,
+            &self.root,
+            &self.documents,
+            (around(), &self.code),
+            &counted,
+        )?
+        .expect("history stood still");
         let side = |changes: &std::collections::HashMap<String, PathChange>, is_note: bool| {
             changes
                 .iter()
@@ -71,7 +78,7 @@ impl Folder {
                 .collect::<Vec<_>>()
         };
         let mut shown: Shown = side(&history.facts.documents, true).into_iter().collect();
-        shown.extend(side(&history.facts.cited, false));
+        shown.extend(side(&history.facts.code[0].cited, false));
         Ok((shown, walks.into_inner().unwrap()))
     }
 
@@ -398,7 +405,11 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
             .iter()
             .map(|path| (commit.clone(), path.clone()))
             .collect();
-        (listed, cited, history.unchanged(&kept, pairs))
+        (
+            listed,
+            cited,
+            history.unchanged(&kept, vec![pairs]).remove(0),
+        )
     };
     let before = answers();
     let (listed, cited, unchanged) = &before;
@@ -419,9 +430,14 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
 
 #[cfg(unix)]
 fn read_history(kept: &KeptDates, folder: &Folder) -> FolderHistory {
-    folder_history(kept, &folder.root, &folder.documents, &folder.code)
-        .unwrap()
-        .expect("history stood still")
+    folder_history(
+        kept,
+        &folder.root,
+        &folder.documents,
+        vec![(around(), folder.code.clone())],
+    )
+    .unwrap()
+    .expect("history stood still")
 }
 
 #[test]

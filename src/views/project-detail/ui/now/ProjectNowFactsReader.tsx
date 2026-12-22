@@ -5,6 +5,7 @@ import {
   useMapEvidenceStates,
   useReviewRows,
   useVaultConceptGaps,
+  useVaultDocDates,
   type MapEvidence,
   type ReviewRows,
 } from "@/features/vault-ontology";
@@ -14,6 +15,7 @@ export interface ProjectNowFacts {
   recentChanges: ReturnType<typeof useAdaptiveRecentChanges>;
   review: ReviewRows;
   conceptGaps: ReturnType<typeof useVaultConceptGaps>;
+  docDates: ReturnType<typeof useVaultDocDates>;
 }
 
 /**
@@ -33,5 +35,6 @@ export function ProjectNowFactsReader({
   const recentChanges = useAdaptiveRecentChanges();
   const review = useReviewRows();
   const conceptGaps = useVaultConceptGaps();
-  return children({ evidence, recentChanges, review, conceptGaps });
+  const docDates = useVaultDocDates();
+  return children({ evidence, recentChanges, review, conceptGaps, docDates });
 }

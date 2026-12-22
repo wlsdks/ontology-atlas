@@ -90,10 +90,10 @@ describe("a domain's resting caption", () => {
     expect(caption(domainBlock(input(leaning), "d/meaning", line))).toEqual([["reach", "Depends on 1 · Used by 3"]]);
   });
 
-  it("puts a stale count after the reach, and only the stale count where captions rest", () => {
+  it("puts what is to review after the reach, and only that count where captions rest", () => {
     const stale = new Map([["d/meaning", 2]]);
-    expect(caption(domainBlock(input(leaning, stale), "d/meaning"))).toEqual([["units", "Depends on 1 · Used by 3 · 2 stale"]]);
-    expect(caption(domainBlock(input(leaning, stale), "d/meaning", null, true))).toEqual([["units", "2 stale"]]);
+    expect(caption(domainBlock(input(leaning, stale), "d/meaning"))).toEqual([["units", "Depends on 1 · Used by 3 · 2 to review"]]);
+    expect(caption(domainBlock(input(leaning, stale), "d/meaning", null, true))).toEqual([["units", "2 to review"]]);
     expect(caption(domainBlock(input(leaning), "d/meaning", null, true))).toEqual([]);
   });
 

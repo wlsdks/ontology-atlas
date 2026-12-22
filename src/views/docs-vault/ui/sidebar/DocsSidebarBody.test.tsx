@@ -19,7 +19,7 @@ const answering = vi.hoisted(() => ({
   folder: "a",
   documents: [] as Array<{ slug: string; title: string; frontmatter?: Record<string, unknown> }>,
   /** The notes Rust says were written this week, the newest first. */
-  recentNotes: [] as string[],
+  recentNotes: [] as string[] | null,
   hold: false,
   failWith: null as string | null,
   /** The tree's newest question; unanswered, so its rows stand as the folder lists them. */
@@ -211,6 +211,29 @@ describe("DocsSidebarBody search answers that arrive late", () => {
     await act(async () => answering.asked.at(-1)?.answer());
     expect(tree).toHaveAttribute("data-answered-query", "주문");
     expect(screen.getByText("주문 문서")).toBeInTheDocument();
+  });
+
+  it("counts as recently changed only documents the open list holds", () => {
+    const docs = ["guide", "payment", "order"].map((slug) => makeDoc(slug, slug, new Date().toISOString()));
+    answering.recentNotes = ["guide", "order"];
+    renderSidebar(docs, { tree: flatTree(docs), visibleSlugs: ["payment", "order"] });
+    fireEvent.click(screen.getByTestId("docs-sidebar-recently-changed-toggle"));
+    expect(screen.getByTestId("docs-sidebar-recently-changed-toggle")).toHaveTextContent("1");
+    expect(screen.getByTestId("docs-sidebar-recently-changed-list")).toHaveTextContent("order");
+    expect(screen.getByTestId("docs-sidebar-recently-changed-list")).not.toHaveTextContent("guide");
+  });
+
+  it("keeps the recently changed row in place while Git is asked, and with nothing to list", () => {
+    const docs = [makeDoc("payment", "payment", new Date().toISOString())];
+    answering.recentNotes = null;
+    const { rerender, ui } = renderSidebar(docs, { tree: flatTree(docs) });
+    const row = screen.getByTestId("docs-sidebar-recently-changed-toggle");
+    expect(row).toBeDisabled();
+    expect(row).toHaveTextContent("최근 바뀐 문서 · …");
+    answering.recentNotes = [];
+    rerender(ui());
+    expect(screen.getByTestId("docs-sidebar-recently-changed-toggle")).toBe(row);
+    expect(row).toHaveTextContent("최근 바뀐 문서 · 0");
   });
 
   it("drops the answered tree in the commit the folder changes, and asks nothing for a cleared field", async () => {

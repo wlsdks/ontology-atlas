@@ -140,7 +140,11 @@
     "closeUnsavedTooltip": "放弃更改并关闭（Esc）",
     "closeTooltip": "关闭（Esc）",
     "saveFailed": "保存失败",
-    "saveConflict": "保存完成前，此文件在磁盘上已被更改。你的编辑仍然保留。请先复制，刷新后再应用到最新的文件上。",
+    "saveConflict": "此文件已先在外部被更改。你写的内容仍在这里，尚未保存。",
+    "conflictTakeFile": "查看文件的新内容",
+    "conflictKeepMine": "用我的内容保存",
+    "conflictFileShown": "现在显示的是文件的新内容。",
+    "conflictBackToMine": "回到我的内容",
     "saveIdentityUid": "这一行（uid）是文档的永久 ID，即使重命名也能认出它，所以不能删除或修改。恢复 uid 这一行后就能保存。",
     "saveIdentityHistory": "这一行（merged_uids）记录了被合并进来的文档，所以不能在这里编辑。恢复这一行后就能保存。",
     "discardConfirm": "放弃未保存的更改并关闭编辑器？",
@@ -218,10 +222,13 @@
       "topologyLinkTitle": "在地图上打开此概念",
       "notOnMapAria": "不在地图上",
       "notOnMapLabel": "不在地图上",
-      "notOnMapBody": "这篇文档还没有画到地图上。补上上方诊断提示缺少的内容，它就会出现在地图上。",
+      "noKindBody": "这篇文档没有类型，所以不在地图上。",
+      "noKindChoose": "这篇文档没有类型，所以不在地图上。选择一个类型，它就会出现。",
+      "chooseKind": "选择类型",
+      "notOnMapKindBody": "地图不绘制这种类型的文档。",
       "notOnMapWikiBody": "这是整理原文的 Wiki 页面，所以不在地图上。这是正常的：地图只放概念，这类页面在 Wiki 中与原文并排阅读。",
       "notOnMapOrganizationBody": "这是组织文档。它不会画在代码地图上。",
-      "recordTimeTitle": "最后写入于 {at}。这是文件被改动的时间，并不等于有人核对过的时间。",
+      "recordTimeTitle": "最后更改于 {at}。这是文档被改动的时间，并不等于有人核对过的时间。",
       "revisionLabel": "第 {count} 版",
       "revisionTitle": "已有 {count} 次提交改动过这篇文档。次数由 Git 记录，无法手工编辑。"
     },
@@ -257,7 +264,7 @@
         },
         "ontology": {
           "label": "地图文档",
-          "tooltip": "地图文档：只含出现在地图上的概念（{count}）"
+          "tooltip": "地图文档：地图上的概念，以及说明它们的文档（{count}）"
         }
       },
       "pinnedHeader": "已固定 · {count}",

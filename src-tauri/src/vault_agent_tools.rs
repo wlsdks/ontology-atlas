@@ -178,8 +178,15 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     parent.parent()?;
     (crate::vault::grants::is_source_granted(parent)
         && crate::vault_root_rejection(parent).is_none()
-        && !crate::harness_source::bound_inside_a_hidden_folder(parent))
+        && !crate::harness_source::bound_inside_a_hidden_folder(parent)
+        && !is_code_itself(vault))
     .then(|| parent.to_path_buf())
+}
+
+/// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
+fn is_code_itself(vault: &Path) -> bool {
+    confined_files::VaultRoot::open(vault)
+        .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
 }
 
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.

@@ -21,6 +21,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s; of 51 browser specs 426 s, then 329 s (2026-12-19)
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
 - [A path CI cannot place is named before the push](checks/a-path-ci-cannot-place-is-named-before-the-push.md): not measured; it would have caught the one landing train this defect failed, with a test that runs in about 5 s (2026-12-21)
+- [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
 - [A style value or a text that no screen reads is refused](checks/a-style-value-or-text-nobody-reads-is-refused.md): 23 style values and 87 texts had stayed behind unseen (2026-12-19)
@@ -62,6 +63,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Speed of the app
 
+- [A folder of thousands of notes gets its dates in one question](app-speed/a-crowded-folder-is-dated-in-one-question.md): 5,000 notes in one folder: from no dates after two minutes to all of them in about 1 s (2026-12-22)
 - [A folder is read once, by Rust, and the page gets only what it shows](app-speed/a-folder-is-read-once-in-rust.md): 20,000 files: first open from 1.64 s to 1.30 s, peak memory from 1,092 to 819 MB (2026-12-18)
 - [Opening a group of 20,000 documents no longer froze the Library](app-speed/a-group-opens-without-comparing-all-names.md): from 54.6 s to 317 ms until the first picture (2026-11-20, no longer in use)
 - [A long list builds only the rows that can be seen](app-speed/a-long-list-draws-only-what-is-visible.md): 3,000 rows: from 33,000 page elements to 662 (2026-09-18)
@@ -156,7 +158,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A program that ends between two looks still counts for the one that ran it](reliability/short-programs-count-for-who-ran-them.md): on a full Mac with 18 cores, the share nobody was named for went from 8.9 cores to between 0.0 and 2.0 (2026-12-22)
 - [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
 - [A screen says there is nothing only after it looked](reliability/unread-is-never-said-to-be-nothing.md): not measured; ten screens no longer call an unread answer empty (2026-12-19)
-- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; four ways to lose typed or finished text without a word are closed (2026-12-19)
+- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; five ways to lose typed or finished text without a word are closed (2026-12-19)
 
 ## Ways of working
 

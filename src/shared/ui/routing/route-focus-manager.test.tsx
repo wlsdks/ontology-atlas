@@ -10,7 +10,7 @@ import {
   RouteFocusManager,
 } from './route-focus-manager';
 
-const route = vi.hoisted(() => ({ pathname: '/ko/topology/' }));
+const route = vi.hoisted(() => ({ pathname: '/ko/topology/', next: undefined as string | undefined }));
 
 vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['en', 'ko', 'ja', 'zh'] },
@@ -26,7 +26,7 @@ vi.mock('@/shared/lib/navigation/use-committed-address', () => ({
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({
     get latestLocation() {
-      return { search: Object.fromEntries(new URLSearchParams(window.location.search)) };
+      return { pathname: route.next ?? route.pathname, search: Object.fromEntries(new URLSearchParams(window.location.search)) };
     },
     navigate: ({ search }: { search: (previous: Record<string, string>) => Record<string, string> }) => {
       const next = new URLSearchParams(search(Object.fromEntries(new URLSearchParams(window.location.search)))).toString();
@@ -137,6 +137,19 @@ describe('RouteFocusManager', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Documents' })).toHaveFocus());
     expect(window.location.search).toBe('?intent=local');
     expect(window.location.hash).toBe('#evidence');
+  });
+
+  it('leaves the address alone once a second press has named the next screen', async () => {
+    route.pathname = '/ko/docs/';
+    route.next = '/ko/topology/';
+    try {
+      window.history.replaceState({}, '', '/ko/topology/?focus=main');
+      render(<><RouteFocusManager /><main id="main"><h1>Documents</h1></main></>);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Documents' })).toHaveFocus());
+      expect(window.location.search).toBe('?focus=main');
+    } finally {
+      route.next = undefined;
+    }
   });
 
   it('survives a native navigation through a temporary URL focus marker', async () => {

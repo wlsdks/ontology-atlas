@@ -13,6 +13,8 @@ const labels: NodeExplanationEditLabels = {
   placeholder: "이 노드가 무엇인지 설명…",
   empty: "설명 없음",
   saving: "저장 중",
+  keysHint: "⌘Enter로 저장해요",
+  conflict: { says: "밖에서 바뀜", takeFile: "파일의 새 글 보기", keepMine: "쓰던 글로 저장", fileShown: "파일의 새 글", backToMine: "쓰던 글로 돌아가기" },
 };
 
 describe("NodeExplanationEdit", () => {
@@ -52,7 +54,8 @@ describe("NodeExplanationEdit", () => {
     render(<NodeExplanationEdit value="auth flow" onSave={() => {}} labels={labels} />);
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     expect(screen.getByTestId("node-explanation-input")).toHaveValue("auth flow");
-    expect(screen.getByTestId("node-explanation-save")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "취소" })).toBeEnabled();
   });
 
   it("calls onSave with the new body and returns to read mode", async () => {
@@ -86,13 +89,16 @@ describe("NodeExplanationEdit", () => {
     expect(screen.getByTestId("node-explanation-read")).toHaveTextContent("old");
   });
 
-  it("saves on Cmd/Ctrl+Enter and keeps plain Enter as a newline", async () => {
+  it("saves on Cmd/Ctrl+Enter and keeps plain Enter as a newline; unchanged text has nothing to save", async () => {
     const onSave = vi.fn();
     render(<NodeExplanationEdit value="old" onSave={onSave} labels={labels} />);
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     const ta = screen.getByTestId("node-explanation-input");
     fireEvent.keyDown(ta, { key: "Enter" });
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(ta, { key: "Enter", metaKey: true });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(ta, { target: { value: "new" } });
     fireEvent.keyDown(ta, { key: "Enter", metaKey: true });
     await waitFor(() => expect(onSave).toHaveBeenCalled());
   });
@@ -124,5 +130,36 @@ describe("NodeExplanationEdit", () => {
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByTestId("node-explanation-read")).toHaveTextContent("old");
     expect(screen.getByTestId("node-explanation-edit-button")).toHaveFocus();
+  });
+
+  it("follows a file that changed elsewhere while nothing was typed", () => {
+    const { rerender } = render(<NodeExplanationEdit value="old" onSave={vi.fn()} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    rerender(<NodeExplanationEdit value="from outside" onSave={vi.fn()} labels={labels} />);
+    expect(screen.getByTestId("node-explanation-input")).toHaveValue("from outside");
+    expect(screen.queryByTestId("node-explanation-conflict")).toBeNull();
+  });
+
+  it("never saves typed text over a file that changed elsewhere until the person says so", async () => {
+    const onSave = vi.fn();
+    const { rerender } = render(<NodeExplanationEdit value="old" onSave={onSave} labels={labels} />);
+    fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
+    const input = () => screen.getByTestId("node-explanation-input");
+    fireEvent.change(input(), { target: { value: "mine" } });
+    rerender(<NodeExplanationEdit value="from outside" onSave={onSave} labels={labels} />);
+    expect(input()).toHaveValue("mine");
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "파일의 새 글 보기" }));
+    expect(input()).toHaveValue("from outside");
+    // The text put aside still counts as unsaved.
+    fireEvent.keyDown(input(), { key: "Escape" });
+    act(() => answerAskedClose(false));
+    fireEvent.click(screen.getByRole("button", { name: "쓰던 글로 돌아가기" }));
+    expect(input()).toHaveValue("mine");
+    fireEvent.click(screen.getByTestId("node-explanation-save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("mine"));
   });
 });

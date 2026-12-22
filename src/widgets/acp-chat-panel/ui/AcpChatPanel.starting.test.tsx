@@ -19,6 +19,7 @@ import {
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { CELEBRATION_MOTIONS } from '@/shared/ui/marks/moru/moru-rows';
+import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { keptPanels } from '../model/kept-panels';
 import { TURN_DONE_HOLD_MS } from './chat-panel/turn/TurnWorkStage';
 import { AcpChatPanel } from './AcpChatPanel';
@@ -132,7 +133,9 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
       act(() => emit({ jsonrpc: '2.0', method: 'session/update', params: { update: body } }));
     await bootSession();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'First question' } });
+    expect(endingLosesWords(), 'an unsent message is lost with the app').toBe(true);
     fireEvent.click(screen.getByTestId('acp-chat-send'));
+    expect(endingLosesWords()).toBe(false);
     const stage = await screen.findByTestId('acp-turn-work');
     expect(stage).toHaveAttribute('data-work-kind', 'thinking');
     expect(within(stage).getAllByTestId('moru-floor-cell')).toHaveLength(1);

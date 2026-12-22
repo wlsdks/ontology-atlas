@@ -6,5 +6,11 @@
   "domains": "领域 {count, number}",
   "describes": "描述的概念",
   "showMore": "再显示 {count, number} 项",
-  "showFewer": "收起"
+  "showFewer": "收起",
+  "inside": {
+    "domain": "在“{name}”领域中",
+    "capability": "在“{name}”能力中",
+    "project": "在“{name}”项目中"
+  },
+  "noOthers": "尚未与其他概念建立关系"
 }

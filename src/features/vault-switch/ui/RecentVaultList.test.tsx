@@ -59,7 +59,7 @@ describe('RecentVaultList row facts', () => {
     expect(screen.getByText(/41 concepts/)).toBeTruthy();
     expect(screen.getByText(/opened 3h ago/)).toBeTruthy();
     // The home folder reads as `~`; the full path stays one hover away.
-    expect(screen.getByText('~/atlas').getAttribute('title')).toBe('/Users/dana/atlas');
+    expect(screen.getByText('~/atlas').closest('[title]')?.getAttribute('title')).toBe('/Users/dana/atlas');
   });
 
   it('says the contents are not counted rather than printing a zero', () => {
@@ -81,6 +81,28 @@ describe('RecentVaultList row facts', () => {
     expect(name).toContain('atlas');
     expect(name).toContain('232 documents');
     expect(name).toContain('opened 3h ago');
+  });
+});
+
+describe('RecentVaultList past five folders', () => {
+  it('shows five, then all of them in place, with the missing line still last', () => {
+    const names = Array.from({ length: 7 }, (_, at) => `folder-${at + 1}`);
+    mocks.reachability.mockReturnValue({ ...Object.fromEntries(names.map((name) => [`/Users/dana/${name}`, 'ready'])), '/Users/dana/gone': 'missing' });
+    renderList([record('gone'), ...names.map((name) => record(name))]);
+
+    expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all (7)' }));
+    expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(7);
+    expect(screen.getAllByTestId('recent-vault-open')[5]).toHaveFocus();
+    expect(screen.getByTestId('recent-vault-list').lastElementChild).toBe(screen.getByTestId('recent-vault-missing-group'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(5);
+  });
+
+  it('counts a customer folder in its own documents and sources', () => {
+    mocks.reachability.mockReturnValue({ '/Users/dana/acme': 'ready' });
+    renderList([record('acme', { folderKind: 'fde', docCount: 4, conceptCount: 0, organizationDocumentCount: 1, sourceCount: 2, countedAt: Date.now() })]);
+    expect(screen.getByText('1 organization document · 2 sources')).toBeTruthy();
   });
 });
 

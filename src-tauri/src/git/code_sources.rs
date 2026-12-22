@@ -1,0 +1,102 @@
+//! Where the code a folder's notes cite is looked for: the code folder connected for a project, as
+//! `project-sources.json` records it, or the repository around the folder for a project with none.
+//! Another place is never searched for a folder that is connected and cannot be read now.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use folder_answers::evidence::{AROUND, CodeSource, SourceChoice};
+use project_source::{BindingsRead, read_source_bindings};
+
+use super::repo::find_repo_root;
+use crate::vault::scope::canonical_source_root;
+
+/// The sources of one folder, [`AROUND`] first, and the one each project takes.
+pub(crate) struct CodeSources {
+    pub(crate) sources: Vec<CodeSource>,
+    pub(crate) choice: SourceChoice,
+}
+
+impl CodeSources {
+    /// The repository around a folder, whose top is `root`.
+    pub(crate) fn around(root: &Path) -> CodeSource {
+        source(root, false, true)
+    }
+
+    /// `around` is the top of the repository `vault` is in. O(the binding file) and one short Git
+    /// run for each connected folder.
+    pub(crate) fn of(vault: &Path, around: &Path) -> Self {
+        let mut sources = vec![Self::around(around)];
+        let bindings = match read_source_bindings(vault) {
+            BindingsRead::Missing => Vec::new(),
+            BindingsRead::Ok(bindings) => bindings,
+            BindingsRead::UnsafePath | BindingsRead::Malformed | BindingsRead::Newer => {
+                sources.push(source(Path::new(""), true, false));
+                return Self {
+                    sources,
+                    choice: SourceChoice::new(HashMap::new(), AROUND + 1),
+                };
+            }
+        };
+        let mut by_project: HashMap<String, usize> = HashMap::new();
+        for binding in bindings {
+            let named = Path::new(&binding.root_path);
+            let mut found = repository_at(named).map_or_else(
+                || source(named, true, false),
+                |root| source(&root, true, true),
+            );
+            // Two folders for one project: which one holds its code is the person's to say.
+            if by_project.contains_key(&binding.project_slug) {
+                found.reached = false;
+            }
+            let is_around = found.reached && Path::new(&found.root) == around;
+            let same = |held: &CodeSource| held.root == found.root && held.reached == found.reached;
+            let at = if is_around {
+                AROUND
+            } else if let Some(at) = sources.iter().position(same) {
+                at
+            } else {
+                sources.push(found);
+                sources.len() - 1
+            };
+            by_project.insert(binding.project_slug, at);
+        }
+        Self {
+            sources,
+            choice: SourceChoice::new(by_project, AROUND),
+        }
+    }
+
+    /// The top of the repository `named` is, when it is one of the connected folders and can be
+    /// read; the page names a folder, and only the record admits it.
+    pub(crate) fn connected(&self, named: &str) -> Option<PathBuf> {
+        self.reached_folders()
+            .find(|root| *root == Path::new(named))
+            .map(Path::to_path_buf)
+    }
+
+    /// The connected folders that can be read now.
+    pub(crate) fn reached_folders(&self) -> impl Iterator<Item = &Path> {
+        self.sources
+            .iter()
+            .filter(|source| source.connected && source.reached)
+            .map(|source| Path::new(&source.root))
+    }
+}
+
+fn source(root: &Path, connected: bool, reached: bool) -> CodeSource {
+    CodeSource {
+        root: root.to_string_lossy().into_owned(),
+        connected,
+        reached,
+        cited: false,
+    }
+}
+
+/// The granted folder `named`, when it is the top of a repository: a folder without Git dates
+/// nothing.
+fn repository_at(named: &Path) -> Option<PathBuf> {
+    let folder = canonical_source_root(&named.to_string_lossy()).ok()?;
+    let top = find_repo_root(&folder).ok()??;
+    (top == folder).then_some(top)
+}

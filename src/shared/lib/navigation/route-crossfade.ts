@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import { keepsRoute } from "./nav-destination";
 import { screenPathOf, type AppAddress } from "./app-address";
+import { hasUnsavedText } from "./unsaved-text";
 import { deadline, holdFor } from "@/shared/lib/scheduling/delays";
 
 /**
@@ -140,6 +141,12 @@ export function navigateWithCrossfade(
 ): "crossfade" | "direct" {
   const pane = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(PANE_FRAME_SELECTOR);
   const href = typeof target === "string" ? target : screenPathOf(target);
+  // The leave question stands over the text it asks about, so the pane stays until the answer.
+  if (hasUnsavedText()) {
+    dropRouteCrossfade();
+    navigate();
+    return "direct";
+  }
   // A hidden page draws no frame, so a fade would only delay the navigation.
   if (!pane || document.hidden) {
     if (current) end();
@@ -165,6 +172,11 @@ export function navigateWithCrossfade(
   current = crossfade;
   fade(crossfade, "leaving", () => changeRoute(crossfade));
   return "crossfade";
+}
+
+/** A press that leaves by another way: the screen a fade out was leading to is not opened after it. */
+export function dropRouteCrossfade(): void {
+  if (current?.phase === "leaving") arrive(current);
 }
 
 /** The screen at `pathname` is committed and not painted yet: the shell calls this on every pathname change. */

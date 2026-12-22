@@ -79,7 +79,7 @@ test("the trail accumulates, lists correctly, jumps back, survives a trip to the
   await test.step("the trail survives a trip to the Library and back", async () => {
     // The trail lives for the app session: another destination unmounts the map, not the walk.
     const chip = page.getByTestId("topology-trail-chip-trigger");
-    const title = await chip.getAttribute("title");
+    const count = await chip.getAttribute("aria-label");
     // The jump closes the list; it opens again to be read.
     await expect(page.getByTestId("topology-trail-row")).toHaveCount(0);
     await chip.click();
@@ -95,7 +95,7 @@ test("the trail accumulates, lists correctly, jumps back, survives a trip to the
     await page.waitForURL(/\/topology/);
     await expect(page.getByTestId("ontology-map-canvas")).toBeVisible();
 
-    await expect(chip, "returning to the map restarted the walk").toHaveAttribute("title", title!);
+    await expect(chip, "returning to the map restarted the walk").toHaveAttribute("aria-label", count!);
     await chip.click();
     await expect(page.getByTestId("topology-trail-row")).toHaveText(rows);
     await chip.click();

@@ -321,7 +321,8 @@ fn an_open_keeps_the_history_it_was_given_for_every_later_question() {
     };
     assert_eq!(answers[2]["ok"], Value::Null);
     let counted: Vec<usize> = [1, 3, 4, 5].map(|at: usize| dated(&answers[at])).to_vec();
-    assert_eq!(counted, [0, 2, 1, 2]);
+    // Every note, one without a kind included.
+    assert_eq!(counted, [0, 3, 2, 3]);
 }
 
 /// The Storefront sample's notes as the browser specs send them, by relative path.

@@ -77,6 +77,12 @@ describe("deriveDustySlugs", () => {
     expect([...deriveDustySlugs(nodes, index, NOW)]).toEqual(["a"]);
   });
 
+  it("a concept another document only names takes no date from it", () => {
+    const nodes = [{ ...node("a", "doc-a"), hasOwnDocument: false }, node("b", "doc-b"), node("c", "doc-c")];
+    const index = new Map([["doc-a", daysAgoIso(300)], ["doc-b", daysAgoIso(1)], ["doc-c", daysAgoIso(2)]]);
+    expect(deriveDustySlugs(nodes, index, NOW).size).toBe(0);
+  });
+
   it("caps at the oldest quartile, so only the oldest 25% are dusty even when many pass", () => {
     // 8 nodes (median 1d, threshold 30d) gives a cap of 2. a, b and c all pass
     // the threshold, but only the two oldest are marked.

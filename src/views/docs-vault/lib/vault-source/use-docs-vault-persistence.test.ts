@@ -18,6 +18,13 @@ describe('useDocsVaultPersistence', () => {
     expect(result.current.pinnedSlugs).toEqual(['domains/orders', 'capabilities/checkout']);
   });
 
+  it('still finds the pins kept under the folder\'s own name when screens call the map by its project', () => {
+    window.localStorage.setItem(pinnedDocsStorageKey('local:atlas'), JSON.stringify(['domains/orders']));
+    const handle = { name: 'shop', rootPath: '/work/shop/atlas' } as unknown as FileSystemDirectoryHandle;
+    const { result } = renderHook(() => useDocsVaultPersistence({ localVault: { handle }, stored: true }));
+    expect(result.current.pinnedSlugs).toEqual(['domains/orders']);
+  });
+
   it('reads the other folder in the render that changes the open folder', () => {
     window.localStorage.setItem(pinnedDocsStorageKey('local:second'), JSON.stringify(['domains/catalog']));
     const { result, rerender } = renderHook(

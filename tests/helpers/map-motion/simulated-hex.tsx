@@ -98,8 +98,8 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
     state = { ...state, ...next };
     view.rerender(host());
   }
-  const board = view.getByTestId("hex-board-map");
-  const canvas = board.querySelector("canvas")!;
+  let board = view.getByTestId("hex-board-map");
+  let canvas = board.querySelector("canvas")!;
   const probe = window as unknown as { __atlasHexRelief: ReliefProbe };
   const drawFrame = (ms?: number) => act(() => clock.drawFrame(ms));
   const drawn = () => JSON.parse(canvas.dataset.frame ?? "{}") as DrawnBoard;
@@ -116,11 +116,14 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
     }
     throw new Error("the simulated Hex board never came to rest");
   };
-  for (let i = 0; i < 400 && board.dataset.hexReady === undefined; i += 1) {
-    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
-    drawFrame();
-  }
-  if (board.dataset.hexReady === undefined) throw new Error("the simulated Hex board never drew its first layout");
+  const drawFirstLayout = async () => {
+    for (let i = 0; i < 400 && board.dataset.hexReady === undefined; i += 1) {
+      await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+      drawFrame();
+    }
+    if (board.dataset.hexReady === undefined) throw new Error("the simulated Hex board never drew its first layout");
+  };
+  await drawFirstLayout();
   settle();
 
   const { x: left, y: top } = around().canvas;
@@ -131,6 +134,7 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
     /** Presses one of the board's own buttons. */
     pressButton: (testId: string) => void fireEvent.click(view.getByTestId(testId)),
     relief: () => probe.__atlasHexRelief.state(),
+    canvasSize: { width: around().canvas.width, height: around().canvas.height },
     /** The middle of the board, in window coordinates. */
     middle: { x: left + around().canvas.width / 2, y: top + around().canvas.height / 2 },
     /** Every tile's drawn centre is read on each frame; `cameraStage` reads the camera alone, for a board of thousands. */
@@ -163,6 +167,17 @@ export async function openSimulatedHexBoard({ graph, relief = false, reducedMoti
       const made = gradients;
       gradients = 0;
       return made;
+    },
+    /** Goes to another screen, where the board is not mounted, and back; returns the frame it first draws. */
+    awayAndBack: async (): Promise<DrawnBoard> => {
+      view.rerender(<></>);
+      view.rerender(host());
+      board = view.getByTestId("hex-board-map");
+      canvas = board.querySelector("canvas")!;
+      await drawFirstLayout();
+      const first = drawn();
+      settle();
+      return first;
     },
     close: () => view.unmount(),
   };

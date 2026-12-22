@@ -10,11 +10,11 @@
     "cancel": "취소",
     "delete": "삭제",
     "deleteTitle": "“{title}” 개념을 삭제할까요?",
-    "deleteReferrers": "{count, plural, other {아직 문서 #개가 이 개념을 가리켜요. 그 줄은 그대로 남고, 관계로 적힌 줄이면 지도에 문서 없는 이름으로 계속 보여요.}}",
+    "deleteReferrers": "문서 {count}개가 이 개념을 가리켜요. 그동안 “{title}” 개념은 지도에 이름만 남아요.",
     "deleteNoReferrers": "이 개념을 가리키는 다른 문서는 없어요.",
     "deleteMore": "외 {count}개",
     "deleteConfirm": "삭제",
-    "undocumented": "아직 문서가 없는 개념이에요. 다른 문서에 이름만 적혀 있어요.",
+    "undocumented": "문서 없이 이름만 있는 개념이에요. 다른 문서에 이름이 적혀 있어요.",
     "writeDocument": "설명 쓰고 문서 만들기"
   }
 }

@@ -11,7 +11,7 @@ const DRAFTED_KINDS = ['project', 'domain', 'capability', 'element'] as const;
 
 /**
  * What Code will do, drawn before any picker opens: your project, an `atlas/` folder inside it,
- * a coding agent drafting concepts, and what leaves the Mac. Continue (focused, so Enter
+ * a coding agent drafting concepts, and what leaves the Mac. Choose code folder (focused, so Enter
  * presses it) opens the project picker; Escape and Cancel close it with nothing picked.
  */
 export function CodeExplainerDialog({

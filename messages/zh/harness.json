@@ -3,9 +3,9 @@
   "explainer": "显示代理在这个仓库里读取什么、执行前被什么拦下、结束后由什么检查其工作。",
   "viewsAria": "Harness 视图",
   "tabs": {
-    "improveAria": "{label}，{count, plural, =0 {没有待查看的提案} other {待查看的提案 # 个}}",
+    "improveAria": "{count, plural, =0 {{label}，没有待查看的提案} other {{label} #，待查看的提案}}",
     "problemsAria": "{label} {problems} 项待修复",
-    "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
+    "conflictsAria": "{count, plural, =0 {{label}，没有} other {{label} #，有冲突的分支对}}"
   },
   "views": {
     "context": "上下文",
@@ -34,20 +34,14 @@
   "hookMissingHint": "配置指向了这个路径，但文件不存在。这既不会报错也不会拦截：你以为在起作用的防护其实悄悄缺失了。",
   "hookUnwired": "未接入",
   "hookApprovalGateHint": "Codex 会对每个钩子条目计算哈希，新增或有改动的条目在有人于 /hooks 中信任之前不会运行。这项批准不记录在任何文件里，所以无法读取。",
-  "connectSourceAction": "连接源文件夹",
   "noSourceBody": "连接代码文件夹后，会找出智能体读取的文件、运行前拦下的内容和运行后检查的内容，并分开显示。",
   "noSourceNote": "连接了多个文件夹时，Atlas 不会替你判断指的是哪一个 Harness。",
   "connectFoundBody": "这个本体文件夹位于 {name} 仓库中。连接后，智能体在该仓库中读取的文件、钩子和检查会显示在这里。",
-  "connectFoundAction": "连接 {name}",
-  "connectOtherAction": "选择其他文件夹",
-  "connectPickAction": "选择源文件夹",
-  "connectReadsNote": "连接记录只保存在这个本体文件夹中，不会向这台电脑之外发送任何内容。",
-  "connectFailed": "连接失败。请再按一次或选择其他文件夹。",
-  "connectPickerTitle": "选择要读取 Harness 的代码文件夹",
   "failed": "无法读取",
   "grantBody": "在这台电脑上选择一次 {name} 文件夹，就会找出其中的指南、规则、钩子和检查，并分为三个阶段显示。",
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
+  "grantConnectOther": "改为连接 {name}",
   "grantFailed": "未能选择文件夹。请再按一次。",
   "rebindBody": "Atlas 无法确认这个本体文件夹中与 {name} 的连接记录，所以一个文件都没有读取。重新连接后会显示在这里。",
   "failedMissing": "{path} 已不在原处，其中的文件一个都没有读取，所以这里没有计数。",
@@ -67,6 +61,9 @@
   },
   "empty": "没有代理文件",
   "emptyBody": "这里没有 AGENTS.md、CLAUDE.md、.claude/rules 之类的文件，也没有 hook 或检查脚本。代理开始处理这个仓库时什么也没读到。",
+  "emptyAsk": "请智能体编写 AGENTS.md",
+  "emptyAskPrompt": "这个仓库没有 AGENTS.md 之类的智能体说明。请先了解它如何构建、测试以及目录如何划分，再为根目录起草一份简短的 AGENTS.md：如何构建、测试和运行，以及修改时要遵守的规则。只写你在文件中确认过的内容。保存之前先给我看。",
+  "emptySetUp": "准备智能体",
   "loadingTitle": "正在读取此仓库",
   "loadingDetail": "只读取智能体指南、钩子和检查文件，不会打开其他文件。",
   "loadingStageRoots": "根目录指南",
@@ -501,7 +498,6 @@
     }
   },
   "stageTitle": "查看智能体经过的三个阶段",
-  "connectOtherFolder": "连接其他文件夹",
   "chip": {
     "label": "显示的工具",
     "noneForTool": "这里没有属于 {tool} 的内容。",

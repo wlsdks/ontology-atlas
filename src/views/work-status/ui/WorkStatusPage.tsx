@@ -4,7 +4,7 @@ import { FolderGit2, RefreshCw } from 'lucide-react';
 
 import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { useHarnessRepository } from '@/features/harness-report';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
@@ -48,16 +48,21 @@ const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'workt
 export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
+  const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
+  // A folder picked here, then the project's connected code folder, then the open folder's own
+  // repository; that one is offered, never read, in place of a connected folder that is gone.
+  const bound = useBoundCodeFolder(native, readAttempt);
+  const settled = chosen !== null || bound.settled;
+  const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
-  const rootKnown = root !== null || vault.restoreAttempted;
+  const rootKnown = root !== null || (vault.restoreAttempted && settled);
   const readPending = root !== null && snapshot === null && !failed;
   const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
   const [previewHeld, setPreviewHeld] = useState(false);
@@ -65,8 +70,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
-  const harnessRepository = useHarnessRepository(native);
-  const comparesHere = search.view === 'worktrees' && readyRoot !== null && readyRoot === harnessRepository;
+  const comparesHere = search.view === 'worktrees' && readyRoot !== null && readyRoot === bound.root;
   const conflicts = useHarnessConflicts(comparesHere ? readyRoot : null, readAtMs).count ?? 0;
 
   // Another repository starts from the plain address: its sessions, moment and unit were the last one's.
@@ -80,7 +84,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   /** Choosing the folder already read grants it on this Mac, and the screen reads it again at once. */
   async function chooseRepository() {
-    const picked = await pickTauriSourceDirectory(t('choose.title'));
+    const picked = await pickTauriSourceDirectory(connect('pickerTitle'));
     if (!picked) return;
     if (picked === root) setReadAttempt(attempt => attempt + 1);
     else setChosen(picked);
@@ -89,7 +93,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     // One line of text with the icon in it: a flex row would stand the icon, not the words, on the page name's
     // baseline. The margin keeps the button from moving the name off the line it has on other pages.
     <Button size="sm" variant="ghost" data-testid="work-status-choose" className="-my-1" onClick={() => void chooseRepository()}>
-      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{t('choose.action')}</span>
+      <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
     </Button>
   );
   const stagePage = (stage: ReactNode) => (
@@ -106,20 +110,25 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
+  const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} />);
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
   // A read that failed and a folder that is not a repository both end in choosing the folder again.
-  const chooseAgain = { label: t('choose.action'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
+  const chooseAgain = { label: connect('chooseOther'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
   if (status === 'git-refused') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')}
-      action={{ label: t('readAgain'), onClick: () => setReadAttempt(attempt => attempt + 1), icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+      action={{ label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' }} />);
+  }
+  // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
+  if (status === 'not-repository' && chosen === null && bound.root === null) {
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   if (status === 'not-repository') {
     return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
@@ -131,6 +140,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
       root={root}
       snapshot={snapshot}
       vaultRoot={vaultRoot}
+      codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
       chooseButton={chooseButton}

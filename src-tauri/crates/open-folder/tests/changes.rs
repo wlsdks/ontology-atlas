@@ -232,6 +232,27 @@ fn a_file_replaced_by_a_link_leaves_and_nothing_is_read_through_it() {
 }
 
 #[test]
+fn a_note_lists_the_concepts_every_relation_names_it_from() {
+    let vault = TestVault::with(&[
+        ("domains/pay.md", "---\nkind: domain\ntitle: Pay\n---\n"),
+        (
+            "capabilities/refund.md",
+            "---\nkind: capability\ntitle: Refund\nbroader: [domains/pay]\n---\n",
+        ),
+        (
+            "capabilities/void.md",
+            "---\nkind: capability\ntitle: Void\ndepends_on: [domains/pay]\n---\n",
+        ),
+    ]);
+    let lists = vault.open(1).webview.lists();
+    assert_eq!(
+        lists["backlinks"]["domains/pay"],
+        serde_json::json!(["capabilities/refund", "capabilities/void"]),
+        "{lists}"
+    );
+}
+
+#[test]
 fn no_hidden_file_is_read_whether_listed_or_named_by_a_batch() {
     let vault = shop();
     let mut opened = vault.open(1);

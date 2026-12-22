@@ -32,10 +32,11 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
-import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
+import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
+import { hasUnsavedText, leaveUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
 
@@ -133,16 +134,21 @@ export function useVaultChoice({
       // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
       if (!handle) return NOT_OPENED;
       /*
-       * Picking the project means its map: `resolve-picked-vault-folder.ts` narrows to `atlas/`
-       * and says why it is never silent. Code with no map is handed to the create confirm.
+       * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
+       * another folder than the picked one. Code with no map is handed to the create confirm.
        */
-      // A creation door already chose the folder's shape, so its folder is never diverted.
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: !options.starter });
+      // A map is asked about whichever door picked the code; a wiki or an organization folder is another thing to make.
+      const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
+      const forMap = wanted.map && !wanted.organization;
+      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap, followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);
         return NOT_OPENED;
       }
+      // Another folder replaces every screen, so text nothing else keeps is asked about first.
+      if (hasUnsavedText() && !(await leaveUnsavedText())) return NOT_OPENED;
+      if (!isCurrent()) return NOT_OPENED;
       setState((s) => ({
         ...s,
         status: 'opening',
@@ -202,6 +208,8 @@ export function useVaultChoice({
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
+      if (hasUnsavedText() && !(await leaveUnsavedText())) return NOT_OPENED;
+      if (!mountedRef.current) return NOT_OPENED;
       pickerSequenceRef.current += 1;
       const session = beginVaultReadSession(record.handle);
       const isCurrent = () => mountedRef.current && vaultReadSessionRef.current === session;

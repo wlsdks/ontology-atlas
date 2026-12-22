@@ -6,6 +6,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use std::io::ErrorKind;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,10 +14,10 @@ use answer_format::iso_time::to_iso_string;
 use confined_files::VaultRoot;
 use project_source::{
     ProjectSourceBindings, ProjectSourceFailure, ProjectSourceMeasurement, ProjectSourceReading,
-    ProjectSourceScope, ProposedProjectSource, SourceProbe,
+    ProjectSourceScope, ProposedProjectSource, SourceFolderStanding, SourceProbe,
 };
 
-use crate::vault::scope::canonical_source_root;
+use crate::vault::scope::{canonical_source_root, may_look_at, vault_root_rejection};
 
 /// The vault as the person granted it; `None` answers as a folder that cannot be read.
 fn open_vault(vault_path: &str) -> Option<VaultRoot> {
@@ -25,16 +26,50 @@ fn open_vault(vault_path: &str) -> Option<VaultRoot> {
 
 /// The probe of a granted folder; `None` when it is not granted or cannot be measured now.
 fn probe_granted(vault: &VaultRoot, folder: &Path) -> Option<SourceProbe> {
+    if !may_look_at(folder) {
+        return None;
+    }
     let folder = canonical_source_root(&folder.to_string_lossy()).ok()?;
     project_source::inspect_project_source(&folder, Some(vault.path())).ok()
 }
 
-/// Every project's bound code folder. O(the binding file).
+/// Whether a recorded code folder is not on the disk any more. Only an answer that says so counts:
+/// one the system will not describe is there and unread. The record is a file anyone may have
+/// written, so a path that leads to another computer is not looked at unless the person granted it.
+pub(crate) fn is_gone(folder: &Path) -> bool {
+    if !may_look_at(folder) {
+        return false;
+    }
+    match std::fs::metadata(folder) {
+        Ok(found) => !found.is_dir(),
+        Err(error) => matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
+    }
+}
+
+/// What a screen may say of the recorded folder. Listing it tells a grant macOS still withholds
+/// from one that reads.
+fn standing(folder: &Path) -> SourceFolderStanding {
+    if !may_look_at(folder) {
+        return SourceFolderStanding::Unreadable;
+    }
+    if is_gone(folder) {
+        return SourceFolderStanding::Gone;
+    }
+    let listed = canonical_source_root(&folder.to_string_lossy())
+        .is_ok_and(|root| std::fs::read_dir(root).is_ok());
+    if listed {
+        SourceFolderStanding::Readable
+    } else {
+        SourceFolderStanding::Unreadable
+    }
+}
+
+/// Every project's bound code folder. O(the binding file), and one look at each folder.
 #[tauri::command(async)]
 pub(crate) fn read_project_source_bindings(vault_path: String) -> ProjectSourceBindings {
     crate::blocking::in_place(|| {
         open_vault(&vault_path).map_or_else(ProjectSourceBindings::unavailable, |vault| {
-            project_source::read_project_source_bindings(vault.path())
+            project_source::read_project_source_bindings(vault.path(), is_gone)
         })
     })
 }
@@ -51,7 +86,7 @@ pub(crate) fn read_project_source(
         let Some(vault) = open_vault(&vault_path) else {
             return ProjectSourceReading::unavailable(&project_slug);
         };
-        project_source::read_project_source(&vault, &project_slug, &scope, |folder| {
+        project_source::read_project_source(&vault, &project_slug, &scope, standing, |folder| {
             probe_granted(&vault, folder)
         })
     })
@@ -68,6 +103,10 @@ pub(crate) fn propose_project_source(
     crate::blocking::in_place(|| {
         let vault = open_vault(&vault_path)?;
         let probe = probe_granted(&vault, vault.path())?;
+        // A home folder kept in Git surrounds every vault in it, and is no project's code.
+        if vault_root_rejection(Path::new(&probe.root_path)).is_some() {
+            return None;
+        }
         let declared = project_source::declared_source(&vault, &project_slug, &scope);
         project_source::propose_project_source(&declared, &project_slug, &probe)
     })
@@ -84,9 +123,7 @@ pub(crate) fn measure_project_source(
 ) -> ProjectSourceMeasurement {
     crate::blocking::in_place(|| {
         let Some(vault) = open_vault(&vault_path) else {
-            return ProjectSourceMeasurement::Failed {
-                failure: ProjectSourceFailure::SidecarUnavailable,
-            };
+            return ProjectSourceMeasurement::failed(ProjectSourceFailure::SidecarUnavailable);
         };
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -99,6 +136,7 @@ pub(crate) fn measure_project_source(
             &scope,
             root_path.as_deref().map(Path::new),
             &to_iso_string(now_ms),
+            standing,
             |folder| probe_granted(&vault, folder),
         )
     })

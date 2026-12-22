@@ -5,7 +5,6 @@ import {
   DEFAULT_MAP_VIEW,
   readHexRelief,
   readMapView,
-  useFlatMapView,
   useHexRelief,
   useMapView,
   writeHexRelief,
@@ -47,7 +46,7 @@ describe("map view preferences", () => {
   it("opens the flat map for a stored choice of the retired 3D tree, and the next pick clears it", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
     expect(readMapView()).toBe("flat");
-    expect(renderHook(() => useFlatMapView()).result.current).toBe(true);
+    expect(renderHook(() => useMapView()).result.current).toBe("flat");
     writeMapView("hex");
     expect(window.localStorage.getItem("atlas.appearance.view3d")).toBe("off");
     expect(readMapView()).toBe("hex");
@@ -69,14 +68,14 @@ describe("map view preferences", () => {
 
   it("never reads a retired Territories pick, and the next pick removes it", () => {
     window.localStorage.setItem("atlas.appearance.territories", "on");
-    expect(renderHook(() => useFlatMapView()).result.current).toBe(true);
+    expect(renderHook(() => useMapView()).result.current).toBe("flat");
     writeMapView("hex");
     expect(window.localStorage.getItem("atlas.appearance.territories")).toBeNull();
   });
 
   it.each(["structure", "galaxy"])("never reads a retired Domain structure or Galaxy pick, and the next pick removes it (%s)", (key) => {
     window.localStorage.setItem(`atlas.appearance.${key}`, "on");
-    expect(renderHook(() => useFlatMapView()).result.current).toBe(true);
+    expect(renderHook(() => useMapView()).result.current).toBe("flat");
     writeMapView("hex");
     expect(window.localStorage.getItem(`atlas.appearance.${key}`)).toBeNull();
   });

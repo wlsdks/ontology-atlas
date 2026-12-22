@@ -4,14 +4,6 @@ import { useTranslations } from "use-intl";
 const SECTION_HEADING_CLASS =
   "text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
-/** One row of a dot-on-axis list: the name column, then the time track. */
-export const TRACK_ROW_CLASS =
-  "grid h-7 min-w-0 grid-cols-[var(--namew)_minmax(0,1fr)] items-center rounded-chip transition-colors hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
-
-/** The time axis's two ends, starting where the tracks start. */
-export const AXIS_ROW_CLASS =
-  "mt-2 mb-1 flex items-center justify-between gap-3 text-caption leading-caption text-[color:var(--color-text-quaternary)]";
-
 export function SectionHeader({
   id,
   title,
@@ -57,7 +49,6 @@ export const TICK_DOCUMENT = "border-[1.25px] border-[color:var(--color-text-ter
 export const TICK_DOCUMENT_RECENT = "bg-[color:var(--map-recent-change)]";
 export const TICK_CODE = "bg-[color:var(--color-status-warning)]";
 export const TICK_GONE = "border-[1.25px] border-[color:var(--color-status-warning)] bg-[color:var(--color-canvas)]";
-export const TICK_RECENT = "bg-[color:var(--map-recent-change)]";
 
 /** Whole days ago in words: today, yesterday, or n days ago. */
 export function useAgeWords(): (days: number) => string {

@@ -28,8 +28,6 @@ interface Props {
   editing: boolean;
   saving: boolean;
   error: FailureCopy | null;
-  /** The document has no `kind:`, so the action says "set kind". */
-  diagnosticOnly: boolean;
   draftKind: string;
   onDraftKind: Dispatch<SetStateAction<string>>;
   draftDomain: string;
@@ -54,7 +52,6 @@ export function QuickPatchSection({
   editing,
   saving,
   error,
-  diagnosticOnly,
   draftKind,
   onDraftKind,
   draftDomain,
@@ -110,12 +107,12 @@ export function QuickPatchSection({
         })}
       >
         <Pencil size={ICON_SIZE.sm} aria-hidden />
-        {diagnosticOnly ? t("setKindAction") : t("editAction")}
+        {t("editAction")}
       </button>
     );
   }
   return (
-    <div className="mt-3 flex flex-col gap-2 border-t border-[color:var(--color-divider)] pt-3 font-sans">
+    <div className="flex flex-col gap-2 font-sans not-first:mt-3 not-first:border-t not-first:border-[color:var(--color-divider)] not-first:pt-3">
       <label className={fieldLabel({ className: "flex flex-col gap-1" })}>
         {t("editKindLabel")}
         <Select

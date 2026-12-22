@@ -93,7 +93,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
   return (
     <div
       data-testid="checks-path-band"
-      className="overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]"
+      className="@container/band overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]"
     >
       <div
         ref={containerRef}
@@ -166,13 +166,14 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 ref={itemRef(stage.id)}
                 data-checks-stage-label
                 className={cn(
-                  'mx-1 flex min-w-0 flex-1 flex-col gap-0.5 rounded-card px-3 py-1.5',
+                  // Five stages in a narrow band leave each about ten characters, so the right padding and the size give way first.
+                  'mx-1 flex min-w-0 flex-1 flex-col gap-0.5 rounded-card px-3 py-1.5 @max-[36rem]/band:pr-0.5',
                   !placed && active && 'bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]',
                 )}
               >
                 <span
                   className={cn(
-                    'min-w-0 truncate font-[var(--font-weight-emphasis)]',
+                    'min-w-0 break-keep font-[var(--font-weight-emphasis)] [overflow-wrap:anywhere] @max-[36rem]/band:text-body',
                     active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
                   )}
                 >
@@ -180,7 +181,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 </span>
                 {/* Only in CI follows the count while both fit, else takes its own line; neither is cut. */}
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label">
-                  <span className={cn('shrink-0 truncate', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                  <span className={cn('min-w-0 break-keep', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
                     {say(definition.countKey, { count: stage.count })}
                   </span>
                   {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (

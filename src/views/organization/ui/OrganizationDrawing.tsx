@@ -9,7 +9,7 @@ import { controlClass } from '@/shared/ui';
 import type { AccountPair, OrganizationCounts, OrganizationFigure, Selection } from '../model/organization-lists';
 import { BASIS_ICON, type BasisName } from '@/widgets/organization-claim';
 
-/** The drawing's own coordinates, in CSS pixels: it never scales, so its marks stay crisp. */
+/** The drawing's own coordinates, in CSS pixels at the default text size; it grows with that size alone. */
 const WIDTH = 620;
 const HEIGHT = 216;
 const TILE = 56;
@@ -17,6 +17,9 @@ const TILE_TOP = 56;
 const MID_Y = TILE_TOP + TILE / 2;
 const CENTER: Record<BasisName, number> = { written: 100, said: 310, seen: 520 };
 const NAME_TOP = TILE_TOP + TILE + 6;
+
+/** A coordinate as the length that grows with the text, as the names beside it do. */
+const rem = (px: number) => `${px / 16}rem`;
 
 type Point = readonly [number, number];
 type Cubic = readonly [Point, Point, Point, Point];
@@ -147,7 +150,7 @@ export function OrganizationDrawing({
     const label = left === right
       ? t('gapSame', { count, basis: left })
       : t('gap', { count, left: name(left), right: name(right) });
-    const style = { left: x, top: y };
+    const style = { left: rem(x), top: rem(y) };
     if (count === 0) {
       // A quiet zero beside the unbroken line, never a button: there is nothing to list.
       return (
@@ -157,7 +160,7 @@ export function OrganizationDrawing({
           data-count={0}
           aria-label={label}
           role="img"
-          style={{ left: x, top: y - (pair === 'written-seen' ? -14 : 14) }}
+          style={{ left: rem(x), top: rem(y - (pair === 'written-seen' ? -14 : 14)) }}
           className="absolute -translate-x-1/2 -translate-y-1/2 text-label tabular-nums text-[color:var(--color-text-quaternary)]"
         >
           0
@@ -243,18 +246,18 @@ export function OrganizationDrawing({
             {pairs.map((pair) => <Connector key={pair} pair={pair} count={counts.pairs[pair]} />)}
           </svg>
           {(Object.keys(CENTER) as BasisName[]).map((basis) => {
-            const Icon: ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }> = BASIS_ICON[basis];
+            const Icon: ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }> = BASIS_ICON[basis];
             return (
               <div
                 key={basis}
                 data-testid={`organization-mark-${basis}`}
-                style={{ left: CENTER[basis] - TILE / 2, top: TILE_TOP, width: TILE }}
+                style={{ left: rem(CENTER[basis] - TILE / 2), top: rem(TILE_TOP), width: rem(TILE) }}
                 className="absolute flex flex-col items-center"
               >
                 <div className="flex h-14 w-14 items-center justify-center rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-[color:var(--color-text-secondary)]">
-                  <Icon size={24} strokeWidth={1.5} aria-hidden />
+                  <Icon className="size-6" strokeWidth={1.5} aria-hidden />
                 </div>
-                <span style={{ top: NAME_TOP - TILE_TOP }} className="absolute whitespace-nowrap text-body text-[color:var(--color-text-secondary)]">
+                <span style={{ top: rem(NAME_TOP - TILE_TOP) }} className="absolute whitespace-nowrap text-body text-[color:var(--color-text-secondary)]">
                   {name(basis)}
                 </span>
               </div>
@@ -268,7 +271,7 @@ export function OrganizationDrawing({
               data-count={counts.paper}
               aria-pressed={paperPressed}
               onClick={() => onSelect('paper')}
-              style={{ left: CENTER.written, top: NAME_TOP + 34 }}
+              style={{ left: rem(CENTER.written), top: rem(NAME_TOP + 34) }}
               className={controlClass({
                 shape: 'pill',
                 size: 'sm',
@@ -281,7 +284,7 @@ export function OrganizationDrawing({
             </button>
           ) : null}
           {running ? (
-            <div data-testid="organization-drawing-working" style={{ left: CENTER.said - 90, top: HEIGHT - 12, width: 180 }} className="absolute">
+            <div data-testid="organization-drawing-working" style={{ left: rem(CENTER.said - 90), top: rem(HEIGHT - 12), width: rem(180) }} className="absolute">
               <WorkProgress phase="running" done={0} total={null} label={t('turnRunning')} />
             </div>
           ) : null}

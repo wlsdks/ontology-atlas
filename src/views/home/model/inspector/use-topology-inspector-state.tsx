@@ -6,6 +6,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress, buildConnections, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
+import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, readDomainUsage, type DialModel } from "@/widgets/ontology-map";
@@ -117,7 +118,11 @@ export function useTopologyInspectorState({
     return {
       nodeId: node.id,
       title: node.display ?? node.title,
+      kind: node.kind,
       slug,
+      /** What a concept added inside it names as its place. */
+      ref: resolveNodeVaultRef(node),
+      holdsConcepts: groups.contains.total > 0,
       documentAddress: ownSlug
         ? docsVaultAddress({ slug: ownSlug, via: buildTopologyReturnMarker(node.id) })
         : null,

@@ -100,7 +100,7 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     await expect(page.locator('[data-docs-viewer]')).toBeVisible();
     await expect(page.locator('[data-docs-viewer]')).not.toContainText('<the page name>');
 
-    await page.getByTestId('map-documents-back-to-map').click();
+    await page.getByTestId('map-documents-back').click();
     await expect(page).toHaveURL((url) => url.pathname === '/en/topology/');
   });
   await test.step('a document link and the last unsaved keystroke survive a view switch and a trip to the Wiki', async () => {

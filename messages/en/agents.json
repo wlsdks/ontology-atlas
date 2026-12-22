@@ -39,7 +39,7 @@
       "noServer": "MCP server not found",
       "checking": "Checking",
       "notOffered": "No config Atlas writes",
-      "written": "written · restart the agent",
+      "written": "Written. Connects once {agent} is installed",
       "byHand": "paste by hand",
       "byCommand": "connect with a command"
     },
@@ -71,6 +71,9 @@
       "checked": "Last checked",
       "checkedValue": "{when} · {count} connected",
       "checkAgain": "Check connections again",
+      "checking": "Checking…",
+      "howToCheck": "How to check",
+      "justNow": "just now",
       "copyProof": "Copy a question that tests the connection",
       "proofCopied": "Copied",
       "noFolder": "Open a folder to connect your agents to it."
@@ -203,9 +206,10 @@
   },
   "chat": {
     "lede": "Choose the agent you talk to beside the map, and get it ready.",
-    "listLabel": "Agents the app can talk to",
+    "listLabel": "Coding agents",
     "here": "On this computer",
     "available": "Available to install",
+    "notHere": "Not available for chat here yet",
     "hereEmpty": "No agent found on this computer yet",
     "detecting": "Looking for agents on this computer…",
     "empty": {

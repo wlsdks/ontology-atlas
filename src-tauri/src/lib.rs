@@ -228,6 +228,13 @@ pub fn run() {
         );
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .menu(app_shell::quit::app_menu)
+            .on_menu_event(app_shell::quit::answer_menu);
+    }
+
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = builder
         // Outside the vault, at `Info`: what the app did, never vault content, prompts or secrets.
@@ -263,6 +270,7 @@ pub fn run() {
         .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::default())
         .manage(app_shell::deep_link::WaitingInstallLink::default())
+        .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(acp::install::setup::commands::SetupJobs::default())
@@ -280,6 +288,9 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
+                webview
+                    .state::<app_shell::quit::QuitQuestion>()
+                    .forget_page();
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
@@ -396,6 +407,8 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
+            app_shell::quit::quit_words_held,
+            app_shell::quit::quit_question_answered,
             update_offer::update_required_system_version,
             update_install::update_install_target,
             update_install::update_download_package,
@@ -579,6 +592,7 @@ pub fn run() {
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
             open_vault::listed_folder::read_listed_folder,
+            open_vault::picked_folder::read_picked_folder,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
             open_vault::session::open_vault_check,
@@ -728,8 +742,8 @@ enum Shutdown {
     None,
     /// Adapters and their children must not outlive the window.
     StopAgents,
-    /// Every exit path reaches `Exit`, including Cmd+Q, which skips `ExitRequested` and
-    /// cannot be prevented, so a save already running finishes its rename here.
+    /// Every exit path reaches `Exit`, including the Dock's Quit and a log out, which skip
+    /// `ExitRequested` and cannot be prevented, so a save already running finishes its rename here.
     StopAgentsAndFinishWork,
 }
 
@@ -778,6 +792,16 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 | tauri::WindowEvent::ThemeChanged(_),
             ..
         } if label == MAIN_WINDOW_LABEL => place_main_window_buttons(app_handle),
+        // Closing the one window ends the app.
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::CloseRequested { api, .. },
+            ..
+        } if label == MAIN_WINDOW_LABEL => {
+            if !app_shell::quit::may_end_now(app_handle) {
+                api.prevent_close();
+            }
+        }
         RunEvent::WindowEvent {
             label,
             event: tauri::WindowEvent::Destroyed,

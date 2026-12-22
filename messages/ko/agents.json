@@ -39,7 +39,7 @@
       "noServer": "MCP 서버를 못 찾음",
       "checking": "확인하는 중",
       "notOffered": "Atlas가 쓸 설정 파일 없음",
-      "written": "적어 둠 · 에이전트를 다시 시작해요",
+      "written": "적어 둠 · {agent} 설치하면 연결돼요",
       "byHand": "직접 붙여 넣기",
       "byCommand": "명령으로 연결"
     },
@@ -71,6 +71,9 @@
       "checked": "마지막 확인",
       "checkedValue": "{when} · {count}곳 연결됨",
       "checkAgain": "연결 다시 확인",
+      "checking": "확인하는 중…",
+      "howToCheck": "확인 방법 보기",
+      "justNow": "방금",
       "copyProof": "연결을 확인하는 질문 복사",
       "proofCopied": "복사했어요",
       "noFolder": "폴더를 열면 에이전트에 이 폴더를 연결할 수 있어요."
@@ -203,9 +206,10 @@
   },
   "chat": {
     "lede": "지도 옆에서 대화할 에이전트를 고르고 준비해요.",
-    "listLabel": "앱에서 대화할 수 있는 에이전트",
+    "listLabel": "코딩 에이전트",
     "here": "이 컴퓨터에 있음",
     "available": "설치하면 쓸 수 있음",
+    "notHere": "아직 이 앱에서 대화할 수 없음",
     "hereEmpty": "이 컴퓨터에서 찾은 에이전트가 아직 없어요",
     "detecting": "이 컴퓨터에서 에이전트를 찾는 중…",
     "empty": {

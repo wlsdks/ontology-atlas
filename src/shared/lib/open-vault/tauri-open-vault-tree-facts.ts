@@ -7,6 +7,7 @@ import type {
   ConceptIndex,
   FolderOrder,
   ListedFolder,
+  PickedFolder,
   ProjectFacts,
   ReaderLanguage,
   RealmFacts,
@@ -76,4 +77,13 @@ export async function mapSummaryOfOpenVault(at: OpenVaultIdentity): Promise<Vaul
 export function readListedFolder(rootPath: string): Promise<ListedFolder> {
   if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
   return invoke('read_listed_folder', { rootPath });
+}
+
+/**
+ * What a folder a person picked is, by what its notes say and the source files in it. Rejects as
+ * `readListedFolder` does.
+ */
+export function readPickedFolder(rootPath: string): Promise<PickedFolder> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('read_picked_folder', { rootPath });
 }
