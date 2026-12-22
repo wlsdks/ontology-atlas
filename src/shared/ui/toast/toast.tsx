@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   createContext,
   useCallback,
@@ -42,7 +43,7 @@ interface ToastMetadata {
   description?: string;
 }
 
-interface ToastApi {
+export interface ToastApi {
   /** Returns the toast's id, which `dismiss` takes to clear that toast alone. */
   show: (
     message: string,
@@ -242,6 +243,16 @@ export function useOffersLeaveWith(scope: string | null): void {
   }, [scope, toasts]);
 }
 
+/**
+ * Lets the toaster give the focus back before the action runs. sonner returns it to where it was once
+ * the focus leaves the toast, so an action that moves it (a row it selects, a field it opens) would
+ * lose it again to the old place.
+ */
+function returnFocus(toast: Element) {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && toast.closest('[data-sonner-toaster]')?.contains(focused)) focused.blur();
+}
+
 /** sonner keeps its own store, so a call outside the provider still works. */
 export function useToast(): ToastApi {
   return {
@@ -261,7 +272,15 @@ export function useToast(): ToastApi {
       forgetToastMove();
       const options = {
         id,
-        ...(action ? { action: { label: action.label, onClick: action.onClick } } : {}),
+        ...(action ? {
+          action: {
+            label: action.label,
+            onClick: (event: MouseEvent<HTMLButtonElement>) => {
+              returnFocus(event.currentTarget);
+              action.onClick();
+            },
+          },
+        } : {}),
         ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
         ...(metadata?.description ? { description: metadata.description } : {}),
       };

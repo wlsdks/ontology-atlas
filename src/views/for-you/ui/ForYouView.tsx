@@ -610,7 +610,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
           answers.onRestore(selectedRow, text);
           go(forYouRowKey(selectedRow), selectedIndex);
         };
-        toast.show(t('answer.discarded'), 'success', { label: t('undo'), onClick: restore });
+        toast.show(t('answer.discarded'), 'success', { label: t('undo'), onClick: restore }, { description: selectedRow.statement });
       }
       if (stays) return focusRow(selectedKey);
       if (turn) onDone(selectedRow);

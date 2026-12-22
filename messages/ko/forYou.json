@@ -62,7 +62,7 @@
     "again": "다시 답하려면 여기에 적어 주세요",
     "discard": "답 버리기",
     "questionChanged": "문서에서 이 질문이 바뀌었거나 빠졌어요.",
-    "questionSetAside": "이 문서는 사람이 정하도록 맡아 둔 상태라, 지금은 답을 보낼 수 없어요.",
+    "questionSetAside": "이 문서는 내가 직접 정하기로 한 상태라, 지금은 답을 보낼 수 없어요.",
     "wordsStay": "쓴 답은 {canMove, select, yes {옮기거나 버릴} other {버릴}} 때까지 남아 있어요.",
     "answerThis": "이 질문에 답하기",
     "asksNow": "이 문서가 지금 묻는 질문",

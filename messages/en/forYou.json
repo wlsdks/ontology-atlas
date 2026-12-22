@@ -62,7 +62,7 @@
     "again": "Write here to answer again",
     "discard": "Discard answer",
     "questionChanged": "This question was changed or removed in the document.",
-    "questionSetAside": "This document is kept for a person to decide, so no answer can be sent now.",
+    "questionSetAside": "This document waits for your own decision, so no answer can be sent now.",
     "wordsStay": "Your answer stays until you {canMove, select, yes {move or discard} other {discard}} it.",
     "answerThis": "Answer this one",
     "asksNow": "Questions this document asks now",

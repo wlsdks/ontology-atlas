@@ -62,7 +62,7 @@
     "again": "要再次回答，请写在这里",
     "discard": "丢弃回答",
     "questionChanged": "文档中的这个问题已更改或已移除。",
-    "questionSetAside": "这份文档留待人来决定，因此现在无法发送回答。",
+    "questionSetAside": "这份文档等待你来决定，因此现在无法发送回答。",
     "wordsStay": "你写的内容会保留，直到你{canMove, select, yes {移动或丢弃} other {丢弃}}它。",
     "answerThis": "回答这个问题",
     "asksNow": "这份文档现在提出的问题",

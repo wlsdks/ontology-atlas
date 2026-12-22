@@ -407,7 +407,7 @@ test.describe('a question answered where it is read', () => {
 
     // Discarded by mistake, they come back; moved, they stand under the new words, ready to send.
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await rowOf(page, LONG).click();
+    await expect(rowOf(page, LONG)).toHaveAttribute('aria-current', 'true');
     await expect(field(page)).toHaveValue(LONG.typed);
     await expect(stageOf(page).getByTestId('for-you-moves')).toContainText('Is this asked in other words now?');
     // A press this soon after the last one is taken for its second click.
@@ -433,7 +433,7 @@ test.describe('a question answered where it is read', () => {
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="kept"]')).toHaveCount(1);
 
     await expect(field(page)).toBeFocused();
-    await expect(stageOf(page)).toContainText('This document is kept for a person to decide, so no answer can be sent now.');
+    await expect(stageOf(page)).toContainText('This document waits for your own decision, so no answer can be sent now.');
     await page.keyboard.type(LONG.typed);
     await expect(field(page)).toHaveValue(LONG.typed);
     await field(page).press('ControlOrMeta+Enter');
