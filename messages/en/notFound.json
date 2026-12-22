@@ -5,6 +5,7 @@
   "appTitle": "No screen at this address",
   "appBody": "The link may be old, or the folder open now has no such screen.",
   "organizationOnlyRedirect": "{screen} is only in an organization folder, so this opened the map of {folder}.",
+  "menuLacksScreen": "{folder} has no {screen} in its menu, so this opened its map.",
   "map": "Go to map",
   "search": "Search",
   "home": "Home",

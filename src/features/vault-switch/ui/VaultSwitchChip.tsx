@@ -17,9 +17,10 @@ import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
-import { recentVaultRowKey, type RecentVaultRow, displayFolderPath } from '../lib/recent-vault-row';
+import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
 import { MissingFolderReviewDialog } from './MissingFolderGroup';
+import { FolderPathLine } from './FolderPathLine';
 import { RecentVaultList } from './RecentVaultList';
 
 /** Small enough that CSS `truncate` never cuts again (`vault-launch-chooser.spec.ts` measures it). */
@@ -389,9 +390,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           ) : null}
         </p>
         {path ? (
-          <p title={path} className="truncate px-3 pb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]">
-            {displayFolderPath(path)}
-          </p>
+          <FolderPathLine path={path} className="mx-3 mb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]" />
         ) : null}
         {headerFact ? (
           <p data-testid="vault-switch-header-fact" className="px-3 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">

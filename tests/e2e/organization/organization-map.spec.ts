@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
@@ -79,21 +79,47 @@ const frame = (page: Page) => page.evaluate(() => (window as unknown as { __orga
 
 test.describe("organization map", () => {
   /** One folder, opened once; each step reopens the Map by its address, and the write comes last. */
-  test("at the smallest window, the map's key stays clear of an open document's panel", async ({ page }) => {
-    await page.setViewportSize({ width: 1040, height: 720 });
-    await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
-    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
-    await mountDesktopVault(page);
-    await page.waitForURL(/\/en\/today\/$/);
-    await page.goto("/en/organization-map/");
-    await page.getByTestId("organization-map-document").first().press("Enter");
-    const panel = page.getByTestId("organization-map-panel");
-    await expect(panel).toBeVisible();
-    const panelLeft = (await panel.boundingBox())!.x;
-    const rights = await page.getByTestId("organization-map-key").locator("li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().right));
-    expect(rights.length).toBeGreaterThan(0);
-    for (const right of rights) expect(right).toBeLessThanOrEqual(panelLeft);
-  });
+  for (const [width, height, textSize] of [[1040, 720, "default"], [1040, 720, "larger"], [1440, 900, "default"], [1440, 900, "larger"]] as const) {
+    test(`at ${width}x${height} and ${textSize} text, Add, the zoom tiles and the key stay clear of an open document's panel`, async ({ page }) => {
+      await page.addInitScript((size) => window.localStorage.setItem("atlas.appearance.text-size", size), textSize);
+      await page.setViewportSize({ width, height });
+      await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+      await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+      await mountDesktopVault(page);
+      await page.waitForURL(/\/en\/today\/$/);
+      await page.goto("/en/organization-map/");
+      const panel = page.getByTestId("organization-map-panel");
+      const list = page.getByTestId("organization-map-list");
+      const add = page.getByTestId("organization-map-add");
+      const chip = page.getByTestId("organization-map-folder-chip");
+      const zoom = page.getByTestId("organization-map-zoom");
+      const box = async (locator: Locator) => (await locator.boundingBox())!;
+      const keyRows = () => page.getByTestId("organization-map-key").locator("li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect()).map((rect) => [rect.left, rect.right] as const));
+      const clear = async () => {
+        const panelLeft = (await box(panel)).x;
+        const zoomLeft = (await box(zoom)).x;
+        for (const control of [add, zoom]) expect((await box(control)).x + (await box(control)).width).toBeLessThanOrEqual(panelLeft);
+        for (const [, right] of await keyRows()) expect(right).toBeLessThanOrEqual(zoomLeft);
+        expect((await box(chip)).x + (await box(chip)).width).toBeLessThanOrEqual((await box(add)).x);
+      };
+      await expect(list).toBeVisible();
+      await page.getByTestId("organization-map-document").first().press("Enter");
+      await expect(panel).toBeVisible();
+      expect((await keyRows()).length).toBeGreaterThan(0);
+      await clear();
+      if (width === 1040) {
+        // As on the code map, the list folds for the document, opens again on request, and comes back with the panel closed.
+        await expect(list).toHaveCount(0);
+        await page.getByTestId("organization-map-show-list").click();
+        await expect(page.getByTestId("organization-map-find")).toBeFocused();
+        expect((await box(list)).x + (await box(list)).width).toBeLessThanOrEqual((await box(chip)).x);
+        await clear();
+      }
+      await panel.getByRole("button", { name: "Close" }).click();
+      await expect(panel).toHaveCount(0);
+      await expect(list).toBeVisible();
+    });
+  }
 
   test("the organization Map draws the folder, walks its lines, stays a stage, and takes a node and relation by hand", async ({ page }) => {
     test.setTimeout(180_000);
@@ -165,8 +191,8 @@ test.describe("organization map", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
       const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-      // Close, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
-      for (let press = 0; press < lines.length + 4; press += 1) {
+      // Close, the description, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
+      for (let press = 0; press < lines.length + 5; press += 1) {
         await page.keyboard.press("Tab");
         if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
       }

@@ -1,15 +1,14 @@
 {
   "title": "組織",
   "lede": "この組織が実際にどう動いているかを、誰がいつ言ったかと一緒に示します。",
-  "emptyTitle": "まだ読んだ資料がありません。",
+  "emptyTitle": "まだ読んだ資料がありません",
   "emptyBody": "メモ、議事録、受け取った文書をここにドラッグするか、「ファイルを追加」を押してください。",
-  "sourcesWaitingBody": "資料が{count}件待っています。読むと、誰が何を決めるのか、話が食い違うところ、約束と期限が整理されます。",
   "readingTitle": "資料を読んでいます",
   "readingWritten": "文書を{count}件書きました",
   "readingSources": "資料{count}件を読んでいます",
-  "codebaseTitle": "コードベースのフォルダです。",
+  "codebaseTitle": "コードベースのフォルダです",
   "codebaseBody": "組織は専用のフォルダにまとめます。",
-  "openSources": "資料を開く",
+  "openSources": "{fileManager, select, finder {Finderで資料を表示} explorer {エクスプローラーで資料を表示} other {ファイルマネージャーで資料を表示}}",
   "written": "文書",
   "said": "発言",
   "seen": "見たこと",
@@ -57,7 +56,7 @@
   "repair": "直してもらう",
   "stance": "{says, select, opposed_by {反対するところ} other {望むところ}}：{subject} · 話した人：{speaker}",
   "openQuestions": "未解決の質問",
-  "readFailed": "このフォルダの文書を読み込めませんでした。",
+  "readFailed": "このフォルダの文書を読み込めませんでした",
   "readAgain": "もう一度読む",
   "reveal": "{fileManager, select, finder {Finderで表示} explorer {エクスプローラーで表示} other {ファイルマネージャーで表示}}",
   "view": {
@@ -115,7 +114,7 @@
     "seatLines": "この役職で見ること{count}件",
     "findSeat": "役職・人・組織を探す",
     "noSeatFound": "一致する役職がありません。",
-    "noSeatsTitle": "まだ役職がありません。",
+    "noSeatsTitle": "まだ役職がありません",
     "noSeatsBody": "先に資料を読んでください。役職は資料から出てきます。",
     "noneTickedTitle": "誰が同席しますか？",
     "noneTickedBody": "役職を選ぶと、それぞれに聞くことと決着をつけられることを示します。",
@@ -171,7 +170,7 @@
       "measures": "値がまだない指標{count}件"
     },
     "copy": "報告書をコピー",
-    "nothingTitle": "まだ報告することがありません。",
+    "nothingTitle": "まだ報告することがありません",
     "nothingBody": "説明の食い違い、実際と違ってきた文書、期限切れの約束が出てくると埋まっていきます。",
     "back": "報告書に戻る",
     "measure": {
@@ -353,8 +352,7 @@
     "valuesOf": "{name}の値",
     "valueRow": "{date}、{amount}、{basis}",
     "chart": "{name}の値の推移",
-    "noGoalTitle": "指標は目標に属します。",
-    "noGoalBody": "まず組織で資料を読んでください。",
+    "noGoalTitle": "指標は目標に属します",
     "noMeasureTitle": "指標はまだありません",
     "find": "資料から指標を探す",
     "findMore": "資料からさらに探す",
@@ -435,7 +433,6 @@
     "foundNothing": "資料には{title}の新しいステップがありません。",
     "emptyTitle": "フローはまだありません",
     "emptyBody": "エージェントが資料を読み、業務ごとにステップと順序を引用とともに書きます。",
-    "noWorkBody": "まず組織で業務を追加すると、そのステップを資料から探せます。",
     "onlyWritten": "文書のみ",
     "stepName": "{position}、{title}、担当：{doers}",
     "stepNameNoDoer": "{position}、{title}、担当はまだ不明",
@@ -512,7 +509,7 @@
       "sectionCount": "{kind}にはセクションが{expected}個必要ですが、{count}個です。## Mineは数えません。"
     },
     "problemShort": "形式が合っていない",
-    "nothingTitle": "まず組織で資料を読んでください。",
+    "nothingTitle": "まだ書くための内容がありません",
     "runWrite": "成果物を書く",
     "runFix": "成果物の行を直す",
     "listReading": "成果物を読み込み中…",
@@ -520,7 +517,6 @@
     "fixShape": "形式の修正を頼む",
     "fixShapeLine": "形式を直す"
   },
-  "emptyAddBody": "メモ、議事録、受け取った文書をここにドラッグするか、「資料を追加」を押してください。",
   "readingAllRead": "読み終えました。文書を書いています",
   "addSources": "資料を追加",
   "noteLabel": "メモ",
@@ -533,8 +529,6 @@
     "label": "マップ、文書{count}件",
     "loading": "マップを描いています",
     "emptyTitle": "まだ描く文書がありません",
-    "emptyBody": "資料を組織タブで読ませるか、ここで最初のノードを作ってください",
-    "goToOrganization": "組織へ",
     "openInOrganization": "組織で開く",
     "onPaper": "文書",
     "differs": "食い違い",
@@ -631,6 +625,21 @@
         "wanted_by": "{from}を望むのは{to}",
         "opposed_by": "{from}に反対するのは{to}",
         "pulls_against": "{from}と相反する目標は{to}"
+      },
+      "kinds": {
+        "unit": "チーム、部署、外部の会社など、ひとまとまりで動くところです。",
+        "role": "誰かが就く役職です。例：受付責任者。",
+        "system": "業務で使うプログラムやデータベースです。",
+        "work": "繰り返し行う業務です。例：入院の受付。",
+        "decision": "誰かに決める権限があることです。例：高額返金の承認。",
+        "commitment": "一方が他方に頼んだこと、約束したことと、その期日です。",
+        "goal": "組織が達成したいことです。どこまで来たかは指標で見ます。"
+      },
+      "description": {
+        "label": "説明",
+        "placeholder": "これが何かを一、二文で書いてください",
+        "saved": "説明を保存しました",
+        "failed": "説明を保存できませんでした。その間にファイルが変わった可能性があります。"
       }
     },
     "find": {
@@ -662,6 +671,7 @@
     },
     "stage": {
       "purpose": "この組織で誰が何を決め、担い、約束しているかを、資料から読んだとおりに描いた地図です。",
+      "showList": "一覧を表示",
       "listLabel": "地図の一覧",
       "unitsLabel": "組織単位",
       "showUnit": "地図で{title}を表示、文書{count}件"
@@ -678,7 +688,6 @@
     "title": "今日",
     "purpose": "先に確認すること、やり取りする約束、直近7日間に入ったものを、毎朝一か所で確認できます。",
     "nothingReadTitle": "まだ読んだ資料がありません",
-    "nothingReadBody": "まず組織タブで資料を読んでください。読み終えると、今日確認することがここに表示されます。",
     "reading": "フォルダーを読み込み中",
     "field": {
       "label": "今聞いたことを書き留める",
@@ -750,7 +759,8 @@
       "title": "待っている下書き"
     },
     "unread": {
-      "title": "まだ読んでいない資料"
+      "title": "まだ読んでいない資料",
+      "headline": "まだ読んでいない資料が{count}件あります"
     },
     "calm": {
       "sentence": "直近7日間に入ったものも、期限を過ぎた約束もありません",
@@ -791,5 +801,24 @@
       "fresh": "根拠{voices}件、最新は{date}",
       "stale": "根拠{voices}件、最新は{date}、{window}日より前"
     }
+  },
+  "turned": {
+    "done": "{count, plural, =0 {組織フォルダになりました。} other {組織フォルダになりました。文書#件を資料にコピーしました。元のファイルはそのままです。}}",
+    "unread": "文書{count}件はテキストとして読めなかったため、コピーしませんでした。",
+    "undo": "元に戻す",
+    "undone": "コピーを削除し、元のフォルダに戻しました。",
+    "undoneKept": "その後に変更されたファイル{count}件は残し、ほかのコピーは削除しました。",
+    "undoFailed": "コピーを削除できませんでした。フォルダに書き込めるか確認してください。"
+  },
+  "start": {
+    "body": "コーディングエージェントが資料を読むと、ここに表示されます。自分で書くこともできます。",
+    "waitingBody": "資料が{count}件待っています。読むと、ここに表示されます。",
+    "connect": "エージェントを接続",
+    "byHand": "手で追加",
+    "readThere": "組織で読む",
+    "openSource": "開く",
+    "showAll": "すべて表示（{count}件）",
+    "showFewer": "折りたたむ",
+    "waitingList": "まだ読んでいない資料"
   }
 }

@@ -17,11 +17,17 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 - the mascot and "Ontology Atlas", then the headline, "Start with a folder", and a sub that names
   the four ways in (for your code, for a customer's organization, from scratch, or one you have),
   with no promotion and no file format;
-- **Open**: help over up to five recent folders. Each row is one button on one
-  grid: the kind's mark, the name with its kind word, the folder that holds it
-  (the part that tells two namesakes apart in brighter ink), a concept count
-  ("—" when not counted) and the last opening, or the ↵ hint and remove mark on
-  the active row. A folder Atlas could not check carries an amber dot on its
+- **Open**: help over the first five recent folders, then "Show all (7)", which opens the rest in
+  place: the list keeps its height and scrolls inside, so nothing under it moves, and the row then
+  says "Show fewer". Atlas remembers the 20 folders last opened; a folder gone from its path takes
+  no place among the five or the twenty and stays in the review below until the person removes it.
+  Each row is one button on one grid: the kind's mark, the name with its kind word (two namesakes
+  lead with the folder that tells them apart), the folder that holds it, a count and the last
+  opening, or the ↵ hint and remove mark on the active row. The count is of concepts, and of
+  organization documents for a customer folder, whose stage says "1 organization document · 2
+  sources"; "—" stands for a count not known yet, never 0. A path too long for its line is cut in
+  its middle, its last two folders kept, three while another folder's path ends the same. In a
+  narrow pane or at a larger text size the count and the age stack in one column. A folder Atlas could not check carries an amber dot on its
   mark and no warning line, so every row keeps one height. Arrow keys move
   between rows. A divider ends the records; under it one row holds the bordered
   "Open another folder…" button (⌘O) and, when some are gone, "{n} not found · Clean up",
@@ -35,7 +41,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
   with the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
-  3. Code picks the project and confirms `<project>/atlas` (below). FDE and
+  3. Code explains itself, then its **Choose code folder** button picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above. Back
   and Escape return focus to the card that led there. The cards carry no
@@ -54,7 +60,8 @@ hub while the new ones travel out of it and their members bloom; the hub never
 moves. A folder with no concepts shows the hub and three dashed places; one
 Atlas could not reach, a dashed hub and "Couldn't reach this folder · opening it
 checks again", which clears once the folder answers. Every island keeps a name,
-shortened with an ellipsis where a whole one does not fit. The light walks the
+shortened with an ellipsis where a whole one does not fit, and stands in the language of the interface
+where the map writes one (`display_<locale>`), else as its title. The light walks the
 relations three times and the picture breathes in and out once, then rests. Under
 reduced motion the new map crossfades over the old.
 
@@ -83,7 +90,8 @@ example of an organization folder instead: three sentences from a note and a
 mail, each with who said it and when, led to the type of document that records
 it, above a legend of the seven document types.
 
-The rail's folder switcher shows the open folder, then New and Open, then the recent folders;
+The rail's folder switcher shows the open folder, then New and Open, then the recent folders by the
+same rules (five, then Show all; paths cut in the middle; a customer folder counted in its own things);
 its New opens the same steps in one dialog (`src/widgets/new-folder/`), which closes before a
 picker or the code confirm opens, so two modals never stack.
 

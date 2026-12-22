@@ -11,8 +11,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { noteIsSavable } from '@/shared/lib/organization/note-source';
-import { todayStamp } from '../model/use-organization-overview';
-import type { useOrganizationSources } from '../model/use-organization-sources';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
+import { todayStamp } from '@/shared/lib/organization/today-stamp';
+
+import type { useOrganizationSources } from '../../model/use-organization-sources';
 
 type Sources = Pick<ReturnType<typeof useOrganizationSources>, 'addFiles' | 'addFeedback' | 'busy' | 'over'>;
 
@@ -131,7 +133,7 @@ export function AddSourcesDialog({
               onClick={onOpenSources}
               className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'mr-auto' })}
             >
-              {t('openSources')}
+              {t('openSources', { fileManager: fileManager() })}
             </button>
           ) : null}
           <Button variant="ghost" size="sm" data-testid="organization-add-sources-close" onClick={onClose}>

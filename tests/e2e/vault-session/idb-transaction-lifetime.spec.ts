@@ -25,6 +25,8 @@ async function install(page: Page) {
       if (name === '@/shared/lib/vault-folder/idb-kv') return kv;
       if (name === '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime') return { getTauriVaultRootPath: () => null };
       if (name === '@/shared/lib/vault-folder/native-vault/tauri-vault-handle') return { createTauriVaultHandle: path => ({ name: path.split('/').pop() }) };
+      if (name === '@/shared/lib/vault-folder/native-vault/tauri-vault-files') return { tauriVaultPathExists: async () => true };
+      if (name === '@/shared/lib/scheduling/delays') return { deadline: () => () => undefined };
       throw new Error('Unexpected fixture import: ' + name);
     });
     window.idbFixture = { kv, handles, done: false, aborted: 0, settled: [], opened: new Set(), closes: new Map() };
