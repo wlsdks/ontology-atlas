@@ -20,6 +20,9 @@ function dockOf(key: string, runtimeId: string): string {
 
 const isDockOf = (dock: string, key: string) => key === dock || key.slice(0, key.lastIndexOf(':')) === dock;
 
+/** Whether `other` names a conversation of the dock `key` stands in, whichever tool each talks to. */
+export const sameDock = (key: string, runtimeId: string, other: string) => isDockOf(dockOf(key, runtimeId), other);
+
 export const strayWords = {
   add(key: string, runtimeId: string, unsent: readonly UnsentWords[]) {
     if (unsent.length === 0) return;

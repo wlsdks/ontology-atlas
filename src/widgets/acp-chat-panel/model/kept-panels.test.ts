@@ -354,6 +354,32 @@ describe('a door behind a turn, for a screen that comes back without it', () => 
     expect(carried()).toBeUndefined();
   });
 
+  it('goes with the person to the next tool of its dock, and is named when they leave that one', () => {
+    comeBack(83);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('project:/a:codex', props('/a', { runtimeId: 'codex' }));
+    keptPanels.dropLeft();
+    keptPanels.update('project:/a:codex', props('/a', { runtimeId: 'codex' }));
+    const holders = keptPanels.read().filter((panel) => panel.props.openingRequest?.nonce === 83);
+    expect(holders.map(({ key }) => key)).toEqual(['project:/a:codex']);
+    expect(keptPanels.waitingRequests('project:/a:codex', null)).toMatchObject([{ nonce: 83, named: 'Door find' }]);
+  });
+
+  it('is said once to be unsent when another dock takes the place of its conversation', () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    comeBack(84);
+    keptPanels.leave('project:/a:claude');
+    keptPanels.seat('map:/a:claude', props('/a'));
+    keptPanels.dropLeft();
+    expect(say.mock.calls).toEqual([['Door find', 'beside']]);
+    expect(keptPanels.read().map(({ key }) => key)).toEqual(['map:/a:claude']);
+    expect(carried()).toBeUndefined();
+    keptPanels.seat('project:/a:claude', props('/a', { openingRequest: door(84) }));
+    expect(keptPanels.read().every((panel) => !panel.props.openingRequest)).toBe(true);
+    keptPanels.sayThrough(null);
+  });
+
   it('gives way to the next request pressed there, and is said to be unsent', () => {
     const say = vi.fn();
     keptPanels.sayThrough(say);

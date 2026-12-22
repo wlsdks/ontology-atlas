@@ -1,6 +1,6 @@
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
 import { openingLedger } from './opening-ledger';
-import { strayWords, type UnsentWords } from './stray-words';
+import { sameDock, strayWords, type UnsentWords } from './stray-words';
 
 /** Whether anything else of the conversation goes on, which the words given back must not deny. */
 export type NotSentReason = 'alone' | 'beside' | 'replaced';
@@ -108,6 +108,9 @@ export function onScreen(panel: KeptPanel): boolean {
 /** Whether the conversation has work of its own, so the agent did start or something is still to be sent. */
 const atWork = (panel: KeptPanel | undefined) => panel !== undefined && (panel.busy || panel.withdraw !== null);
 
+/** The door's request the panel carries for its screen, while nothing has sent it or taken it back. */
+const waitingCarried = ({ carried }: KeptPanel) => (carried && !openingLedger.isSpent(carried.nonce) ? carried : null);
+
 function publish(next: readonly KeptPanel[]) {
   const gone = panels.filter((panel) => !next.some((other) => other.key === panel.key));
   for (const panel of gone) {
@@ -122,8 +125,14 @@ function publish(next: readonly KeptPanel[]) {
   const beside = gone.some(atWork);
   for (const { text } of strayWords.tell()) sayNotSent?.(text, beside ? 'beside' : 'alone');
   for (const panel of gone) {
+    const carried = panel.left ? null : waitingCarried(panel);
+    const known = carried !== null && openingLedger.showsUnsent(panel.key, carried.nonce);
     const stopped = openingLedger.forget(panel.key);
     if (stopped !== null) panel.props.onOpeningRequestUnsent?.(stopped);
+    if (carried) {
+      const named = openingLedger.nameOf(carried);
+      if (takeBack(carried.nonce) && !known) sayNotSent?.(named, atWork(panel) ? 'beside' : 'alone');
+    }
     panel.left?.unsent();
   }
 }
@@ -213,7 +222,7 @@ function rebuiltFor(panel: KeptPanel, props: AcpChatPanelProps): Partial<KeptPan
 
 /** A request held for a connecting agent goes on under a dock whose own session is not on yet. */
 function propsFor(panel: KeptPanel, screenProps: AcpChatPanelProps): AcpChatPanelProps {
-  const carried = panel.carried && !openingLedger.isSpent(panel.carried.nonce) ? panel.carried : null;
+  const carried = waitingCarried(panel);
   const props = carried && !screenProps.openingRequest ? { ...screenProps, openingRequest: carried } : screenProps;
   return panel.withdraw === null ? props : { ...props, sessionEnabled: true };
 }
@@ -224,6 +233,23 @@ function replaceCarried(key: string, props: AcpChatPanelProps) {
   if (!carried || !props.openingRequest || props.openingRequest.nonce === carried.nonce) return;
   const named = openingLedger.nameOf(carried);
   if (takeBack(carried.nonce) && carried.text !== props.openingRequest.text) sayNotSent?.(named, 'replaced');
+}
+
+/** A request carried in this dock goes with the person to the tool they pick, unless they stopped it or that one has its own. */
+function carriedOver(key: string, props: AcpChatPanelProps): OpeningRequest | null {
+  const from = panels.find((panel) => panel.key !== key && !panel.seated && panel.left === null && panel.withdraw === null
+    && waitingCarried(panel) !== null && sameDock(panel.key, panel.props.runtimeId, key));
+  const carried = from ? waitingCarried(from) : null;
+  if (carried === null) return null;
+  const there = panels.find((panel) => panel.key === key);
+  const taken = props.openingRequest ?? (there?.left || (there && waitingCarried(there)) ? there.props.openingRequest : null);
+  if (!taken && !openingLedger.stoppedElsewhere(key, carried.nonce)) {
+    dropCopies(carried.nonce, key);
+    return carried;
+  }
+  const named = openingLedger.nameOf(carried);
+  if (takeBack(carried.nonce) && taken && taken.text !== carried.text) sayNotSent?.(named, props.openingRequest ? 'replaced' : 'beside');
+  return null;
 }
 
 /** One panel owns a door's request: the one its screen shows now, unless the person stopped it in another. */
@@ -307,17 +333,19 @@ export const keptPanels = {
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
+    const carried = carriedOver(key, props);
     const rest = withoutRivals(key, props);
     const found = rest.find((panel) => panel.key === key);
     if (found) {
-      const back = !found.left ? found
-        : { ...found, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? null }) };
+      const own = { ...found, carried: carried ?? found.carried };
+      const back = !found.left ? own
+        : { ...own, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? carried }) };
       publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), seated: true, held: false } : panel)));
       found.left?.taken();
       return found.node;
     }
-    const panel = newPanel(key, props, true);
-    publish([...rest, panel]);
+    const panel = { ...newPanel(key, props, true), carried };
+    publish([...rest, { ...panel, props: propsFor(panel, props) }]);
     return panel.node;
   },
   /**
