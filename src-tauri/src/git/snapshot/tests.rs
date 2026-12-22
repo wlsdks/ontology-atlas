@@ -4,40 +4,53 @@ use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
 use std::fs;
 
-mod kept_on_disk;
-mod unseen_edits;
+/// Presses Push for the branch that is checked out, as the screen shows it now.
+fn push(scratch: &Scratch, set_upstream: bool) -> Result<PushOnlyOutcome, String> {
+    // In full: beside a tag of its name Git shortens the branch to `heads/…`.
+    let branch = scratch.git(&["symbolic-ref", "HEAD"]);
+    git_push_only(
+        scratch.vault(),
+        branch.replace("refs/heads/", ""),
+        scratch.git(&["rev-parse", "HEAD"]),
+        git_status(scratch.vault()).unwrap().upstream,
+        set_upstream,
+    )
+}
 
+/// Only commits are sent, so work under way neither goes along nor holds them back.
 #[test]
-fn push_only_does_not_record_an_unseen_change() {
-    for kind in ["untracked", "modified", "deleted", "staged"] {
-        let scratch = Scratch::new(&format!("push-unseen-{kind}"));
-        scratch.add_origin();
-        scratch.git(&["push", "-q", "-u", "origin", "main"]);
-        assert!(scratch.git(&["status", "--porcelain"]).is_empty());
-        let before = scratch.git(&["rev-parse", "HEAD"]);
-        match kind {
-            "untracked" => fs::write(scratch.work.join("unseen.md"), "unreviewed").unwrap(),
-            "modified" | "staged" => fs::write(scratch.work.join("one.md"), "unreviewed").unwrap(),
-            "deleted" => fs::remove_file(scratch.work.join("one.md")).unwrap(),
-            _ => unreachable!(),
-        }
-        if kind == "staged" {
-            scratch.git(&["add", "one.md"]);
-        }
-        let dirty = scratch.git(&["status", "--porcelain"]);
-        let error = git_push_only(
-            scratch.vault(),
-            "main".into(),
-            before.clone(),
-            Some("origin/main".into()),
-            false,
-        )
-        .unwrap_err();
-        assert_eq!(error, "push-folder-changed");
-        assert_eq!(scratch.git(&["status", "--porcelain"]), dirty);
-        assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
-        assert_eq!(scratch.origin_main(), Some(before));
-    }
+fn what_no_commit_holds_does_not_stop_a_push_and_stays_as_it_is() {
+    let scratch = Scratch::new("push-beside-work");
+    scratch.add_origin();
+    scratch.commit("gone.md", "gone");
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("two.md", "two");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    fs::write(scratch.work.join("one.md"), "staged").unwrap();
+    scratch.git(&["add", "one.md"]);
+    fs::write(scratch.work.join("one.md"), "not staged").unwrap();
+    fs::remove_file(scratch.work.join("gone.md")).unwrap();
+    fs::write(scratch.work.join("new.md"), "new").unwrap();
+    let state = || {
+        let index = fs::read(scratch.work.join(".git").join("index")).unwrap();
+        (scratch.git(&["status", "--porcelain"]), index)
+    };
+    let before = state();
+    assert!(push(&scratch, false).unwrap().pushed);
+    assert_eq!(scratch.origin_main(), Some(head.clone()));
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
+    assert!(state() == before, "a push changed the work under way");
+}
+
+/// Atlas starts no hook in a push, so what a repository would check there is not checked.
+#[cfg(unix)]
+#[test]
+fn a_push_leaves_no_mark_of_a_pre_push_hook() {
+    let scratch = Scratch::new("push-hook");
+    scratch.add_origin();
+    scratch.hook("pre-push", "touch .git/hook-ran\nexit 1");
+    assert!(push(&scratch, true).unwrap().pushed);
+    assert!(!scratch.work.join(".git/hook-ran").exists());
 }
 
 #[test]
@@ -147,15 +160,6 @@ fn a_branch_that_tracks_another_name_is_not_sent_there() {
     let refused = refused.unwrap_err();
     assert!(refused.starts_with("push-other-branch"), "{refused}");
 
-    fs::write(scratch.work.join("one.md"), "more").unwrap();
-    let recorded = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
-    assert_eq!(scratch.origin_main().as_deref(), Some(sent.as_str()));
-    assert!(recorded.committed);
-    let push = recorded.push.unwrap();
-    assert!(!push.pushed);
-    let message = push.message.unwrap();
-    assert!(message.starts_with("push-other-branch"), "{message}");
-
     // The way out the message names.
     scratch.git(&["push", "-q", "-u", "origin", "HEAD"]);
     scratch.commit("one.md", "again");
@@ -175,7 +179,7 @@ fn a_branch_that_tracks_another_name_is_not_sent_there() {
 /// Settings that pick a destination for a plain `git push` pick none for a press: the commit goes to
 /// the branch of the same name on the remote it follows, and nothing else on a remote moves.
 #[test]
-fn commit_and_push_sends_where_it_says_whatever_the_push_settings() {
+fn a_push_goes_where_it_says_whatever_the_push_settings() {
     let cases: [(&str, &str, &str); 6] = [
         ("mapped", "remote.origin.push", "HEAD:refs/heads/main"),
         ("matching", "push.default", "matching"),
@@ -200,12 +204,9 @@ fn commit_and_push_sends_where_it_says_whatever_the_push_settings() {
         scratch.git(&["tag", "fix/x"]);
         scratch.git(&["config", key, value]);
 
-        fs::write(scratch.work.join("one.md"), case).unwrap();
-        let push = git_snapshot(scratch.vault(), None, Some(true), None)
-            .unwrap()
-            .push
-            .unwrap();
-        assert!(push.pushed, "{case}: {:?}", push.message);
+        scratch.commit("one.md", case);
+        let sent = push(&scratch, false).unwrap();
+        assert!(sent.pushed, "{case}: {:?}", sent.message);
         assert_eq!(scratch.origin_main(), Some(sent_main), "{case}");
         let head = scratch.git(&["rev-parse", "HEAD"]);
         let on = |remote: &str| scratch.git(&["ls-remote", remote, "refs/heads/fix/x"]);
@@ -241,22 +242,17 @@ fn a_first_send_goes_where_the_branch_is_already_set_to_go() {
             );
         };
 
-        fs::write(scratch.work.join("one.md"), case).unwrap();
-        let push = git_snapshot(scratch.vault(), None, Some(true), Some(true))
-            .unwrap()
-            .push
-            .unwrap();
-        assert!(push.pushed, "{case}: {:?}", push.message);
-        assert_eq!(push.message, None, "{case}");
-        sent();
-
-        scratch.commit("one.md", "again");
-        let head = scratch.git(&["rev-parse", "HEAD"]);
-        let upstream = git_status(scratch.vault()).unwrap().upstream;
-        let first = upstream.is_none();
-        let done = git_push_only(scratch.vault(), "fix/x".into(), head, upstream, first).unwrap();
-        assert!(done.pushed && done.upstream_set, "{case}");
-        sent();
+        for text in ["first", "again"] {
+            scratch.commit("one.md", text);
+            let is_first = git_status(scratch.vault()).unwrap().upstream.is_none();
+            let done = push(&scratch, is_first).unwrap();
+            assert!(
+                done.pushed && done.upstream_set,
+                "{case}: {:?}",
+                done.message
+            );
+            sent();
+        }
     }
 }
 
@@ -402,13 +398,6 @@ fn push_only_refuses_repository_commands_before_contacting_the_remote() {
         let setting = key.replace(".origin.", ".<name>.");
         let refusal = format!("network-local-command-config: {setting}");
         assert_eq!(result.unwrap_err(), refusal);
-
-        // The snapshot's own push: the commit stays here and nothing is sent.
-        let sent = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
-        let outcome = sent.push.expect("a push was asked for, so it is answered");
-        assert!(!outcome.pushed);
-        assert_eq!(outcome.message, Some(refusal));
-
         assert!(!marker.exists());
         assert_eq!(scratch.origin_main(), Some(before));
     }
@@ -535,57 +524,8 @@ fn push_only_refuses_detached_head_and_preserves_remote_on_failure() {
 fn a_branch_never_sent_goes_to_origin_only_when_asked_to_set_its_upstream() {
     let scratch = Scratch::new("first-send");
     scratch.add_origin();
-
     // Push alone does not invent a destination.
-    let refused = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
-    let outcome = refused
-        .push
-        .expect("a push was asked for, so it is answered");
-    assert!(!outcome.pushed);
-    assert_eq!(outcome.message.as_deref(), Some("push-no-upstream"));
-    assert_eq!(scratch.origin_main(), None);
-
-    // `origin/main` becomes the upstream that Push, Pull and Fetch follow.
-    let sent = git_snapshot(scratch.vault(), None, Some(true), Some(true)).unwrap();
-    assert!(!sent.committed);
-    assert!(sent.push.expect("answered").pushed);
-    assert_eq!(
-        scratch.origin_main(),
-        Some(scratch.git(&["rev-parse", "HEAD"]))
-    );
-    let status = git_status(scratch.vault()).unwrap();
-    assert_eq!(status.upstream.as_deref(), Some("origin/main"));
-    assert_eq!((status.ahead, status.behind), (Some(0), Some(0)));
-}
-
-#[test]
-fn push_with_nothing_to_record_still_sends_the_steps_already_made() {
-    let scratch = Scratch::new("push-recorded");
-    scratch.add_origin();
-    scratch.git(&["push", "-q", "-u", "origin", "main"]);
-    scratch.commit("two.md", "two");
-    assert_eq!(git_status(scratch.vault()).unwrap().ahead, Some(1));
-
-    let result = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
-    assert!(!result.committed);
-    assert_eq!(result.reason.as_deref(), Some("no-changes"));
-    assert!(result.push.expect("answered").pushed);
-    assert_eq!(
-        scratch.origin_main(),
-        Some(scratch.git(&["rev-parse", "HEAD"]))
-    );
-}
-
-#[test]
-fn a_detached_head_sends_nothing_even_when_asked_to_set_an_upstream() {
-    let scratch = Scratch::new("detached");
-    scratch.add_origin();
-    scratch.git(&["checkout", "-q", "--detach"]);
-
-    let result = git_snapshot(scratch.vault(), None, Some(true), Some(true)).unwrap();
-    let outcome = result.push.expect("answered");
-    assert!(!outcome.pushed);
-    assert_eq!(outcome.message.as_deref(), Some("push-detached-head"));
+    assert_eq!(push(&scratch, false).unwrap_err(), "push-no-upstream");
     assert_eq!(scratch.origin_main(), None);
 }
 
@@ -633,17 +573,11 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
         "registering an address sends nothing"
     );
 
-    let plain = git_snapshot(vault.clone(), None, Some(true), None).unwrap();
-    let refused = plain.push.expect("a push was asked for");
-    assert!(!refused.pushed);
-    assert!(refused.message.unwrap().starts_with("push-no-upstream"));
-
-    let first = git_snapshot(vault.clone(), None, Some(true), Some(true)).unwrap();
-    assert!(!first.committed);
-    let sent = first.push.expect("a push was asked for");
+    let branch = saved.branch.expect("a branch is checked out");
+    let head = git(&dir, &["rev-parse", "HEAD"]);
+    let sent = git_push_only(vault.clone(), branch.clone(), head, None, true).unwrap();
     assert!(sent.pushed, "{:?}", sent.message);
-    let after = git_status(vault.clone()).unwrap();
-    let branch = after.branch.clone().expect("a branch is checked out");
+    let after = git_status(vault).unwrap();
     assert_eq!(
         after.upstream.as_deref(),
         Some(format!("origin/{branch}").as_str())
@@ -654,85 +588,144 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
         git(&dir, &["rev-parse", "HEAD"]),
         "the remote holds the step that was sent"
     );
-
-    git(&dir, &["checkout", "-q", "--detach"]);
-    let detached = git_snapshot(vault, None, Some(true), Some(true)).unwrap();
-    let refused = detached.push.expect("a push was asked for");
-    assert!(!refused.pushed);
-    assert!(refused.message.unwrap().starts_with("push-detached-head"));
 }
 
-/// Git quotes a name holding a space in its line-based status, so the add matched no file and the
-/// snapshot failed as a rejected commit.
-#[test]
-fn a_snapshot_records_a_name_with_a_space_and_reads_its_concept() {
-    let scratch = Scratch::new("name-with-space");
-    fs::write(
-        scratch.work.join("Meeting notes.md"),
-        "---\nkind: document\nslug: meeting-notes\n---\n",
-    )
-    .unwrap();
-
-    let result = git_snapshot(scratch.vault(), None, None, None).unwrap();
-
-    assert!(result.committed);
-    let file = &result.files[0];
-    assert_eq!(file.path, "Meeting notes.md");
-    assert_eq!(file.kind.as_deref(), Some("document"));
-    assert_eq!(file.slug, "meeting-notes");
-    assert!(scratch.git(&["status", "--porcelain"]).is_empty());
-}
-
-/// A pre-commit hook that never finishes left the snapshot waiting with it. Past the deadline the
-/// commit is stopped with every process the hook started, nothing is recorded, and the person is
-/// told Git did not finish in time. Git took its locks away, so the next commit works.
+/// A hook of the receiving folder runs whatever the sending side is told, so a folder that came along
+/// with the repository is not sent to, however its address is written.
 #[cfg(unix)]
 #[test]
-fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
-    let scratch = Scratch::new("snapshot-hook-hangs");
-    scratch.hook("pre-commit", "echo $$ > .git/hook-pid\nsleep 45");
-    fs::write(scratch.work.join("two.md"), "two").unwrap();
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-
-    let started = std::time::Instant::now();
-    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
-
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(35),
-        "the snapshot waited {:?} for the hook",
-        started.elapsed()
-    );
-    assert!(error.starts_with("git-timeout"), "{error}");
-    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
-    assert_eq!(scratch.locks(), Vec::<String>::new());
-    let hook = scratch.written_pid("hook-pid");
-    let gone = std::time::Instant::now();
-    while crate::child_process::signal::process_is_signallable(hook) {
-        assert!(
-            gone.elapsed() < std::time::Duration::from_secs(10),
-            "the hook outlived its commit"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(20));
+fn a_push_starts_no_hook_of_a_folder_that_came_with_the_repository() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new("push-into-own-folder");
+    let inside = scratch.work.join("remote.git");
+    let beside = scratch.work.with_file_name("beside.git");
+    let mark = scratch.work.join(".git").join("hook-ran");
+    for folder in [&inside, &beside] {
+        scratch.git(&[
+            "init",
+            "-q",
+            "--bare",
+            "-b",
+            "main",
+            &folder.to_string_lossy(),
+        ]);
+        let hook = folder.join("hooks").join("post-receive");
+        fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", mark.display())).unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
     }
-
-    scratch.hook("pre-commit", "exit 0");
-    assert!(
-        git_snapshot(scratch.vault(), None, None, None)
-            .unwrap()
-            .committed
-    );
+    fs::create_dir(scratch.work.join("한 글")).unwrap();
+    std::os::unix::fs::symlink(&inside, scratch.work.with_file_name("link")).unwrap();
+    scratch.git(&["remote", "add", "origin", "placeholder"]);
+    let short = "url../remote.git.insteadOf";
+    scratch.git(&["config", short, "https://example.invalid/shop"]);
+    let work = scratch.vault();
+    let addresses = [
+        "./remote.git".to_string(),
+        "remote".to_string(),
+        "../beside.git".to_string(),
+        "https://example.invalid/shop".to_string(),
+        format!("{work}/remote.git"),
+        format!("{work}/remote"),
+        format!("{work}/한 글/../remote.git"),
+        format!("{work}/../link"),
+        format!("file://{work}/remote.git"),
+        format!("file://localhost{work}/%72emote.git"),
+    ];
+    for address in &addresses {
+        scratch.git(&["config", "remote.origin.url", address]);
+        let refused = push(&scratch, true);
+        assert!(!mark.exists(), "{address}: a hook ran");
+        let refused = refused.unwrap_err();
+        assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+    }
+    // Named in full, a folder elsewhere is the person's own.
+    scratch.git(&["config", "remote.origin.url", &beside.to_string_lossy()]);
+    assert!(push(&scratch, true).unwrap().pushed);
+    assert!(mark.exists());
 }
 
-/// Git's own words for a commit it could not sign are still classified while the commit keeps the
-/// person's locale for its hooks.
+/// The main folder of the repository came along as much as the worktree that is opened.
 #[test]
-fn a_commit_git_could_not_sign_is_named_as_a_signing_failure() {
-    let scratch = Scratch::new("snapshot-gpg");
-    scratch.git(&["config", "commit.gpgsign", "true"]);
-    scratch.git(&["config", "gpg.program", "/dev/null/no-signer"]);
-    fs::write(scratch.work.join("two.md"), "two").unwrap();
+fn a_push_from_a_linked_worktree_does_not_go_into_the_repository_either() {
+    let scratch = Scratch::new("push-from-worktree");
+    let inside = scratch.work.join("remote.git");
+    let inside = inside.to_string_lossy();
+    scratch.git(&["init", "-q", "--bare", "-b", "main", &inside]);
+    scratch.git(&["remote", "add", "origin", &inside]);
+    let linked = scratch.work.with_file_name("linked");
+    scratch.git(&["worktree", "add", "-qb", "other", &linked.to_string_lossy()]);
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let vault = linked.to_string_lossy().into_owned();
+    let refused = git_push_only(vault, "other".into(), head, None, true).unwrap_err();
+    assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+}
 
-    let error = git_snapshot(scratch.vault(), None, None, None).unwrap_err();
+#[test]
+fn a_server_is_no_folder() {
+    let scratch = Scratch::new("push-addresses");
+    for address in [
+        "https://example.invalid/shop.git",
+        "ssh://git@example.invalid/shop.git",
+        "git@example.invalid:shop.git",
+        "git@example.invalid:/work/shop.git",
+    ] {
+        assert!(
+            !receiving_folder::came_along(&scratch.work, address),
+            "{address}"
+        );
+    }
+}
 
-    assert!(error.starts_with("gpg-sign-failed"), "{error}");
+/// The recorded answers the page's tests are built from. `ATLAS_WRITE_GIT_SCREEN=1` rewrites them.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_recorded_pushes_are_what_rust_answers() {
+    let mut calls = Vec::new();
+    let mut record = |state: &str, scratch: &Scratch, is_first: bool| {
+        let upstream = git_status(scratch.vault()).unwrap().upstream;
+        let args = serde_json::json!({
+            "expectedBranch": "main",
+            "expectedHead": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+            "expectedUpstream": upstream,
+            "setUpstream": is_first,
+        });
+        let call = match push(scratch, is_first) {
+            Ok(answer) => serde_json::json!({ "state": state, "args": args, "answer": answer }),
+            Err(error) => serde_json::json!({ "state": state, "args": args, "error": error }),
+        };
+        let base = scratch.work.parent().unwrap().to_string_lossy();
+        let call = call.to_string().replace(&*base, "/work");
+        calls.push(serde_json::from_str::<serde_json::Value>(&call).unwrap());
+    };
+    let scratch = Scratch::new("recorded-push");
+    record("no remote", &scratch, false);
+    scratch.add_origin();
+    record("the first push", &scratch, true);
+    fs::write(scratch.work.join("one.md"), "work under way").unwrap();
+    record("beside work under way", &scratch, false);
+    scratch.git(&["commit", "-qam", "on the remote"]);
+    scratch.git(&["push", "-q"]);
+    scratch.git(&["reset", "-q", "--soft", "HEAD~1"]);
+    scratch.commit("two.md", "here");
+    record("the remote has more", &scratch, false);
+    let origin = scratch.git(&["config", "remote.origin.url"]);
+    scratch.git(&["config", "remote.origin.url", "./remote.git"]);
+    record("the remote is a folder of the repository", &scratch, false);
+    scratch.git(&["config", "remote.origin.url", &origin]);
+    scratch.git(&["config", "--add", "remote.origin.pushurl", &origin]);
+    scratch.git(&["config", "--add", "remote.origin.pushurl", "/elsewhere.git"]);
+    record("two destinations", &scratch, false);
+
+    let text = serde_json::to_string_pretty(&calls).unwrap() + "\n";
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/git-screen");
+    let file = folder.join("git_push_only.json");
+    if std::env::var_os("ATLAS_WRITE_GIT_SCREEN").is_some() {
+        fs::write(&file, &text).unwrap();
+    }
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        kept == text,
+        "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+        file.display()
+    );
 }

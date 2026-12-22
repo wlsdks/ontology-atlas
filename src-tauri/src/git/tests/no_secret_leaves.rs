@@ -303,7 +303,7 @@ const READS: [(&str, Read); 19] = [
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 39] = [
+const NOT_READ_HERE: [&str; 40] = [
     "git_discard",
     "git_held_texts",
     "git_put_back",
@@ -318,6 +318,9 @@ const NOT_READ_HERE: [&str; 39] = [
     "git_change_release_span",
     "git_change_release_walk",
     "git_change_releases",
+    // Names, and what Git and the hooks say of a commit that was not made.
+    "git_commit_chosen",
+    "git_commit_stop",
     "git_enclosing_repository",
     "git_fetch",
     // These three answer the two settings of a commit's author and the files they stand in.
@@ -337,7 +340,6 @@ const NOT_READ_HERE: [&str; 39] = [
     "git_recheck_undo",
     "git_restore_file",
     "git_set_remote",
-    "git_snapshot",
     "git_source_briefing",
     "git_source_release_span",
     "git_source_release_walk",
