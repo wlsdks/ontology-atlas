@@ -1151,6 +1151,23 @@ describe('Answering a question', () => {
     }
   });
 
+  it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {
+    const onUndo = vi.fn();
+    const undoOf = () => within(stage()).getByTestId('for-you-undo');
+    const over = (folder: ForYouAnswers['folder'], undo: AnswerTurn['undo'] = 'ready') => withTurn({ outcome: 'written', undo }, { folder, onUndo });
+    const { update } = renderView(reads(asked), { answers: over('working') });
+    for (const folder of ['working', 'stopped'] as const) {
+      update(reads(asked), over(folder));
+      expect(undoOf()).toBeDisabled();
+      expect(undoOf()).toHaveAccessibleDescription(enMessages.forYou.turn.undoWaits[folder]);
+    }
+    // A turn that began under the press: the store took nothing back.
+    update(reads(asked), over('free', { failed: 'turn-running', some: false }));
+    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(`Undo stopped: ${enMessages.agentUndo.reason.turnRunning}.`);
+    fireEvent.click(undoOf());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
   it('offers no agent to connect while it still looks for one', () => {
     renderView(reads(asked), { answers: answersOf({ agent: null, checking: true, draftOf: () => typed }) });
     expect(within(stage()).queryByTestId('for-you-connect')).toBeNull();

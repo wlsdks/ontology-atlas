@@ -84,6 +84,10 @@
     "undoAlso": "Undo also puts back {count, plural, =1 {{first}} =2 {{first} and {second}} other {{first}, {second} and {more, number} more}}.",
     "undoPartly": "Only part was put back.",
     "undoFailed": "Undo did not finish. Check the document.",
+    "undoWaits": {
+      "working": "You can undo when the agent finishes.",
+      "stopped": "Answer the stopped agent first. Then you can undo."
+    },
     "undone": "Undone. The question is open again.",
     "next": "Next item",
     "done": "Done",

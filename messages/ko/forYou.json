@@ -84,6 +84,10 @@
     "undoAlso": "이 문서 말고 {count, plural, =1 {{first}} =2 {{first}, {second}} other {{first}, {second} 외 {more, number}개}}도 함께 되돌려요.",
     "undoPartly": "일부만 되돌렸어요.",
     "undoFailed": "되돌리기를 끝내지 못했어요. 문서를 확인해 주세요.",
+    "undoWaits": {
+      "working": "에이전트가 끝나면 되돌릴 수 있어요.",
+      "stopped": "멈춘 에이전트에 먼저 답하면 되돌릴 수 있어요."
+    },
     "undone": "되돌렸어요. 질문이 다시 열렸어요.",
     "next": "다음 항목",
     "done": "완료",

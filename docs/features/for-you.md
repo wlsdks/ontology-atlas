@@ -79,6 +79,7 @@ Needs input), and the waiting count stays on its tile.
 - Undo takes back that answer's writes alone and puts the words back in the field. When the turn wrote
   other files too, a line beside Undo names them before it is pressed. An undo that stops short says
   beside the button why, which file held it back and whether part went back; pressing again goes on.
+  While an agent works or waits in the folder, Undo cannot be pressed and a line says what it waits for.
 - Leaving the page forgets no result: the row they left is open on return, with its Undo. A result goes
   once the person went on from it with Next item (J) and then leaves the page, or when the app closes.
   On the last row Done (J) stands there instead: it lets the result go at once and shows the row above,

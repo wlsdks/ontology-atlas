@@ -84,6 +84,10 @@
     "undoAlso": "撤销时，除本文档外还会恢复 {count, plural, =1 {{first}} =2 {{first} 和 {second}} other {{first}、{second} 等另外 {more, number} 个文件}}。",
     "undoPartly": "只撤销了一部分。",
     "undoFailed": "撤销没有完成。请检查文档。",
+    "undoWaits": {
+      "working": "智能体完成后即可撤销。",
+      "stopped": "请先回答停下的智能体，然后即可撤销。"
+    },
     "undone": "已撤销。问题重新打开了。",
     "next": "下一项",
     "done": "完成",

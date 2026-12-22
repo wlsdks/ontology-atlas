@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import type { AnswerSendResult, AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerSendResult, AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionGone, isResultHeld, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
@@ -24,7 +24,7 @@ export interface ForYouAnswers {
   /** Atlas is still looking for an agent, so it offers neither sending nor connecting one. */
   checking?: boolean;
   /** What Atlas's agents do in this folder: an answer goes only while they are `free`. */
-  folder: 'free' | 'working' | 'stopped';
+  folder: FolderAgents;
   turnOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => AnswerTurn | null;
   draftOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => string;
   /** Why the last press sent nothing; `null` when it went, or nothing was pressed since. */
@@ -216,7 +216,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   };
   const agentCaption = <AgentCaption row={row} stage={stage} turn={turn} swap={swap} />;
   const agentBody = <div key={`body-${bodyKey}`} id={`${id}-agent`} className={swap}><AgentBody row={row} stage={stage} turn={turn} answer={draft} /></div>;
-  const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} row={row} stage={stage} turn={turn} {...actions} className={cn(className, swap)} />;
+  const agentActs = (className: string) => <AgentActs key={`acts-${bodyKey}`} row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} className={cn(className, swap)} />;
   const typed = turn ? <p data-testid="for-you-own" className={cn('whitespace-pre-wrap break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>{turn.typed}</p> : null;
 
   let answerBand: ReactNode;

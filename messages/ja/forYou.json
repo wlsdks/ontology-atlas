@@ -84,6 +84,10 @@
     "undoAlso": "元に戻すと、このドキュメントのほかに{count, plural, =1 {{first}} =2 {{first}、{second}} other {{first}、{second}ほか{more, number}件}}も戻ります。",
     "undoPartly": "一部だけ元に戻しました。",
     "undoFailed": "元に戻す作業が終わりませんでした。ドキュメントを確認してください。",
+    "undoWaits": {
+      "working": "エージェントが終わると元に戻せます。",
+      "stopped": "先に止まっているエージェントに答えると、元に戻せます。"
+    },
     "undone": "元に戻しました。質問がまた開きました。",
     "next": "次の項目",
     "done": "完了",
