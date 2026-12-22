@@ -17,6 +17,7 @@ use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
+use super::repository_files::is_stored_by_git;
 use super::runner::{
     GitRun, file_names, filtered_files, named_in_refusal, refuse_filtered, run_git,
     run_git_with_deadline, run_network_git, validate_vault_dir,
@@ -245,12 +246,7 @@ pub(super) fn removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<Vec<V
     let held = HeldFiles::of(repo_root);
     let mut kept = Vec::new();
     for name in removed {
-        let path = held.path(&name);
-        let stands = std::fs::symlink_metadata(&path).is_ok_and(|stands| {
-            // Of a folder in a file's place Git commits nothing under that name, unless it is a
-            // repository.
-            !stands.is_dir() || path.join(".git").exists()
-        });
+        let stands = is_stored_by_git(&held.path(&name));
         // On a disk that folds letter case the old name still finds a file that was only renamed.
         if stands && !held.holds(&name)? {
             kept.push(name);
