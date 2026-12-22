@@ -9,10 +9,10 @@ import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-statu
 
 import type { MapOfRepository, StepTrailState } from '../../model/monitor-view';
 import { fitPath } from './fit-words';
-import type { ListRow } from './list-layout';
+import { UNOWNED_COLOUR, type ListRow } from './list-layout';
 import { firstFiles, heldInPlace, openedFiles, openedSteps, type OpenedFile, type OpenedStep } from './opened-facts';
 import type { RowForm } from './SessionRow';
-import { sessionColour, UNOWNED_COLOUR } from './session-colour';
+import { sessionColour } from '../bar/session-colour';
 import { RunningBar } from './StateWord';
 import { StepLine } from './StepLine';
 import { useAgeWords } from './use-age';

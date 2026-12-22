@@ -38,7 +38,6 @@ import { useWorktreeLoad, type LoadSampleEvent, type LoadStatus } from './use-wo
 const NO_WAITS: readonly RunningWait[] = [];
 const NO_WAIT_KEYS: readonly string[] = [];
 const NO_WORKTREES: readonly WorktreeRow[] = [];
-const NO_FOLDS: ReadonlySet<string> = new Set();
 
 const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =>
   waits.size === 0
@@ -178,7 +177,7 @@ export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): 
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen, openFolds: NO_FOLDS }),
+    () => ({ nowMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
     [nowMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);

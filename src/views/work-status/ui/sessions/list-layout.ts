@@ -58,6 +58,9 @@ export function listRowsOf(board: RunningBoard, sessions: readonly MonitorSessio
   return rows.sort((a, b) => PLACE[a.agent.state] - PLACE[b.agent.state] || waitOrder(a) - waitOrder(b) || a.number - b.number);
 }
 
+/** Uncommitted files in a folder two sessions share belong to neither. */
+export const UNOWNED_COLOUR = 'var(--work-unheld)';
+
 /** `rows` in the order `keys` had them, so a row that changed state keeps its place under the pointer. */
 export function inOrderOf(rows: readonly ListRow[], keys: readonly string[]): ListRow[] {
   const place = new Map(keys.map((key, index) => [key, index]));

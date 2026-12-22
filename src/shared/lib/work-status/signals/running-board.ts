@@ -320,8 +320,6 @@ export interface RunningBoardInput {
   commandReads: ReadonlyMap<string, CommandLineRead>;
   /** Finishes already looked at (`seenKey`). */
   seen: ReadonlySet<string>;
-  /** Agents whose subagent fold is open. */
-  openFolds?: ReadonlySet<string>;
 }
 
 // ---------------------------------------------------------------- matching

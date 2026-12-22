@@ -6,7 +6,7 @@ import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 
 import type { SessionHue } from '../../model/monitor-view';
 import type { ListRow } from './list-layout';
-import { sessionColour } from './session-colour';
+import { sessionColour } from '../bar/session-colour';
 import { useAge, type Age } from './use-age';
 
 const CHIP_CLASS = 'inline-flex h-5.5 flex-none items-center gap-1.5 whitespace-nowrap rounded-chip px-2 text-label font-[var(--font-weight-emphasis)] tabular-nums';
