@@ -97,15 +97,14 @@ pub(super) fn weekly(
         })
         .collect();
     let starts = session_starts(rows);
-    let sessions_in = |from: u64, to: u64| -> u32 {
-        let count = starts.iter().filter(|at| (from..to).contains(*at)).count();
-        u32::try_from(count).unwrap_or(u32::MAX)
+    let sessions_in = |from: u64, to: u64| -> usize {
+        starts.iter().filter(|at| (from..to).contains(*at)).count()
     };
     let starting_sessions = previous
         .filter(|_| same_rule)
         .and_then(|findings| findings.weekly.starting_sessions)
         .unwrap_or_else(|| sessions_in(start.saturating_sub(WEEK_MS), start));
-    let week_sessions: Vec<u32> = (0..weeks)
+    let week_sessions: Vec<usize> = (0..weeks)
         .map(|index| {
             let from = start + index * WEEK_MS;
             sessions_in(from, from + WEEK_MS)

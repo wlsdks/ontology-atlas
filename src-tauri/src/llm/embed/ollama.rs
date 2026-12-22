@@ -175,7 +175,7 @@ pub(super) fn pull(
         vault_dir,
         runner,
         &line,
-        started.elapsed().as_millis() as u64,
+        crate::llm_audit::elapsed_ms(started),
     );
     outcome?;
     closed

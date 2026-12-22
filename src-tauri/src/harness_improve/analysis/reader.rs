@@ -2,7 +2,7 @@
 //! (`turn_duration`, `compact_boundary`) and `attachment` (`hook_*`) records count; every other
 //! record type is parsed past and ignored. Lines over `MAX_LINE_BYTES` are skipped and counted.
 
-use super::records::{Block, Content, Line, Message, Number, OTHER, plain_name};
+use super::records::{Block, Content, Line, Message, Number, OTHER, plain_name, whole};
 use super::waits::waits;
 use super::{
     BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS, REPEAT_RUN,
@@ -11,6 +11,7 @@ use super::{
 use crate::harness_improve::contract::{
     CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow, WAIT_RULE,
 };
+use answer_format::number;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, BufRead, BufReader, Read};
@@ -176,7 +177,7 @@ struct Tally<'k> {
     bash_time_unknown: bool,
     command_unknown: bool,
     time_unknown: bool,
-    repeat_runs: u32,
+    repeat_runs: usize,
     repeat_ms: u64,
     repeats: Vec<Instance>,
     big: Vec<BigResult>,
@@ -476,7 +477,7 @@ impl<'k> Tally<'k> {
         };
         if subtype.is("turn_duration") {
             if let Some(ms) = Number::value(record.duration_ms.as_ref()) {
-                self.turn_ms = self.turn_ms.saturating_add(ms as u64);
+                self.turn_ms = self.turn_ms.saturating_add(whole(ms));
             }
         } else if subtype.is("compact_boundary") {
             self.compactions.push(Compaction {
@@ -506,7 +507,7 @@ impl<'k> Tally<'k> {
             .map_or_else(|| OTHER.to_owned(), |name| name.0.clone());
         let entry = self.hooks.entry(name).or_insert((0, 0));
         entry.0 = entry.0.saturating_add(1);
-        entry.1 = entry.1.saturating_add(ms as u64);
+        entry.1 = entry.1.saturating_add(whole(ms));
     }
 
     /// Tokens the large results added and kept in context: each result's share of the context
@@ -526,17 +527,17 @@ impl<'k> Tally<'k> {
             let batch = batches.get(&result.turns_before).copied().unwrap_or(0);
             let rise = match result.turns_before.checked_sub(1).and_then(context) {
                 Some(previous) => {
-                    next.saturating_sub(previous) as f64 * result.length as f64
-                        / batch.max(1) as f64
+                    number::nearest(next.saturating_sub(previous)) * number::nearest(result.length)
+                        / number::nearest(batch.max(1))
                 }
-                None => (result.length / 4).min(next) as f64,
+                None => number::nearest((result.length / 4).min(next)),
             };
             let end = self
                 .compactions
                 .iter()
                 .find(|compaction| compaction.seq > result.seq)
                 .map_or(self.turns.len(), |compaction| compaction.turns_before);
-            tokens += rise * end.saturating_sub(result.turns_before) as f64;
+            tokens += rise * number::of_count(end.saturating_sub(result.turns_before));
         }
         tokens
     }
@@ -589,7 +590,7 @@ impl<'k> Tally<'k> {
                 kind: Kind::LongSession,
                 name: own_name.clone(),
                 at_ms: turn.at_ms.unwrap_or(started_at_ms),
-                figure: max_context as f64,
+                figure: number::nearest(max_context),
                 at_once: None,
             });
         }
@@ -606,8 +607,8 @@ impl<'k> Tally<'k> {
                 figures.push(KindFigure {
                     kind: Kind::WideSubagent,
                     figure: Some(f64::from(self.tool_calls)),
-                    count: u32::from(self.tool_calls > SUBAGENT_CALLS),
-                    cost: cost as f64,
+                    count: usize::from(self.tool_calls > SUBAGENT_CALLS),
+                    cost: number::nearest(cost),
                 });
             }
             // Names the run's type in every kind's evidence; a teammate's row joins no brief's unit.
@@ -625,49 +626,51 @@ impl<'k> Tally<'k> {
                 .fold(0, u64::saturating_add);
             figures.push(KindFigure {
                 kind: Kind::LongSession,
-                figure: context_known.then(|| past as f64 / self.turns.len() as f64),
-                count: u32::from(max_context > CONTEXT_BAR || self.typed > TYPED_MESSAGES),
-                cost: past as f64,
+                figure: context_known
+                    .then(|| number::nearest(past) / number::of_count(self.turns.len())),
+                count: usize::from(max_context > CONTEXT_BAR || self.typed > TYPED_MESSAGES),
+                cost: number::nearest(past),
             });
         }
         figures.push(KindFigure {
             kind: Kind::BigOutput,
-            figure: Some(self.big.len() as f64),
-            count: self.big.len() as u32,
+            figure: Some(number::of_count(self.big.len())),
+            count: self.big.len(),
             cost: self.big_output_tokens(),
         });
         figures.push(KindFigure {
             kind: Kind::RepeatCommand,
-            figure: (!self.command_unknown).then_some(f64::from(self.repeat_runs)),
+            figure: (!self.command_unknown).then_some(number::of_count(self.repeat_runs)),
             count: self.repeat_runs,
             cost: minutes(self.repeat_ms),
         });
         figures.push(KindFigure {
             kind: Kind::LongCall,
             figure: (!self.time_unknown).then_some(minutes(self.long_ms_past)),
-            count: self.long_calls.len() as u32,
+            count: self.long_calls.len(),
             cost: minutes(self.long_ms_past),
         });
         let waiting = self.waiting_turns();
-        let waiting_count = waiting.len() as u32;
+        let waiting_count = waiting.len();
         figures.push(KindFigure {
             kind: Kind::WaitTurns,
-            figure: (!self.command_unknown).then_some(f64::from(waiting_count)),
+            figure: (!self.command_unknown).then_some(number::of_count(waiting_count)),
             count: waiting_count,
-            cost: waiting
-                .iter()
-                .filter_map(|turn| turn.context)
-                .fold(0, u64::saturating_add) as f64,
+            cost: number::nearest(
+                waiting
+                    .iter()
+                    .filter_map(|turn| turn.context)
+                    .fold(0, u64::saturating_add),
+            ),
         });
         let wait_instance = waiting.first().map(|first| Instance {
             kind: Kind::WaitTurns,
             name: own_name_for_wait,
             at_ms: first.at_ms.unwrap_or(started_at_ms),
-            figure: f64::from(waiting_count),
+            figure: number::of_count(waiting_count),
             at_once: None,
         });
-        let long_commands_skipped =
-            self.long_commands.len().saturating_sub(MAX_LONG_COMMANDS) as u32;
+        let long_commands_skipped = self.long_commands.len().saturating_sub(MAX_LONG_COMMANDS);
         let long_commands = (!self.bash_time_unknown).then(|| newest(self.long_commands));
 
         let big: Vec<Instance> = self
@@ -677,7 +680,7 @@ impl<'k> Tally<'k> {
                 kind: Kind::BigOutput,
                 name: result.name.clone(),
                 at_ms: result.at_ms,
-                figure: result.length as f64,
+                figure: number::nearest(result.length),
                 at_once: None,
             })
             .collect();
@@ -696,7 +699,7 @@ impl<'k> Tally<'k> {
             changed_at_ms: file.changed_at_ms,
             started_at_ms,
             day_at_ms: started_at_ms / DAY_MS * DAY_MS,
-            turns: self.turns.len() as u32,
+            turns: self.turns.len(),
             typed_messages: self.typed,
             tool_calls: self.tool_calls,
             context_tokens: contexts.iter().copied().fold(0, u64::saturating_add),
@@ -764,7 +767,7 @@ pub(super) fn command_hash(key: &CommandKey, command: &str) -> [u8; 32] {
 }
 
 fn minutes(ms: u64) -> f64 {
-    ms as f64 / 60_000.0
+    number::nearest(ms) / 60_000.0
 }
 
 /// The five largest, largest first; the earlier wins a tie.

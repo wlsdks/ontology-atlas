@@ -38,7 +38,7 @@ fn usn(file: &File) -> i64 {
     if returned < (word + 1) * 8 {
         return 0;
     }
-    record.get(word).map_or(0, |usn| *usn as i64)
+    record.get(word).map_or(0, |usn| usn.cast_signed())
 }
 
 pub(super) fn entry_of(file: &File) -> io::Result<Entry> {

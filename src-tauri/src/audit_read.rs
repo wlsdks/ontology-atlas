@@ -159,17 +159,18 @@ impl Session {
         #[cfg(unix)]
         {
             use crate::directory_handles::{FolderOpening, Refusal, open_file_at, open_folder_at};
-            let root_fd = crate::confined_files::open_absolute_directory_no_follow(&root)?;
-            let root_id = identity(&entry_of(&root_fd).map_err(|_| FAILED)?);
-            let side = match open_folder_at(&root_fd, c".ontology-atlas", FolderOpening::Listable) {
-                Ok(side) => side,
-                Err((Refusal::Missing, _)) => {
-                    before_absence();
-                    validate_absence(&root, root_id, None)?;
-                    return Ok(None);
-                }
-                Err(_) => return Err(FAILED.into()),
-            };
+            let root_folder = crate::confined_files::open_absolute_directory_no_follow(&root)?;
+            let root_id = identity(&entry_of(&root_folder).map_err(|_| FAILED)?);
+            let side =
+                match open_folder_at(&root_folder, c".ontology-atlas", FolderOpening::Listable) {
+                    Ok(side) => side,
+                    Err((Refusal::Missing, _)) => {
+                        before_absence();
+                        validate_absence(&root, root_id, None)?;
+                        return Ok(None);
+                    }
+                    Err(_) => return Err(FAILED.into()),
+                };
             let side_id = identity(&entry_of(&side).map_err(|_| FAILED)?);
             let file = match open_file_at(&side, c"llm-audit.jsonl") {
                 Ok(file) => file,
@@ -266,7 +267,8 @@ impl Session {
             return Err(FAILED.into());
         }
         self.validate()?;
-        let len = (self.initial.len - self.cursor).min(MAX_CHUNK as u64) as usize;
+        let len = usize::try_from(self.initial.len - self.cursor)
+            .map_or(MAX_CHUNK, |left| left.min(MAX_CHUNK));
         let mut bytes = vec![0; len];
         self.file
             .seek(SeekFrom::Start(self.cursor))

@@ -555,7 +555,7 @@ impl BuildRun<'_> {
                 chars_sent: self.chars_sent,
                 sent_sha256: &crate::lower_hex::lower_hex(&hash),
                 ended,
-                duration_ms: self.started.elapsed().as_millis() as u64,
+                duration_ms: crate::llm_audit::elapsed_ms(self.started),
             },
         )
     }

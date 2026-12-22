@@ -148,7 +148,7 @@ fn a_read_the_gate_cut_is_never_kept_even_when_the_reader_returns_ok() {
     for row in &ledger.sessions {
         assert_eq!(
             row.figures[0].figure,
-            Some(size as f64),
+            Some(answer_format::number::nearest(size)),
             "a whole file, never the part before the pause"
         );
     }

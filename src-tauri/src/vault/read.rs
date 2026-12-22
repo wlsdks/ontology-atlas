@@ -7,7 +7,6 @@ use serde::Serialize;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,7 +131,7 @@ const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
 )]
 fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Result<String> {
     use std::io::{Seek, SeekFrom};
-    const CHUNK_BYTES: u64 = 16 * 1024;
+    const CHUNK_BYTES: usize = 16 * 1024;
 
     let mut file = fs::File::open(path)?;
     let end = file.metadata()?.len();
@@ -141,8 +140,10 @@ fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Res
     let mut newlines = 0;
     let mut chunks: Vec<Vec<u8>> = Vec::new();
     while start > floor && newlines <= max_lines {
-        let from = start.saturating_sub(CHUNK_BYTES).max(floor);
-        let mut chunk = vec![0_u8; (start - from) as usize];
+        let from = start.saturating_sub(CHUNK_BYTES as u64).max(floor);
+        let length =
+            usize::try_from(start - from).map_or(CHUNK_BYTES, |left| left.min(CHUNK_BYTES));
+        let mut chunk = vec![0_u8; length];
         file.seek(SeekFrom::Start(from))?;
         file.read_exact(&mut chunk)?;
         newlines += chunk.iter().filter(|byte| **byte == b'\n').count();
@@ -172,30 +173,43 @@ pub(crate) fn read_vault_binary_file(
     })
 }
 
-/// Whole milliseconds since 1970, rounded down, negative before it: the integer the WebView gets as
-/// a file's `lastModified`, as `confined_files::FileStamp::modified_whole_milliseconds` gives it.
-pub(crate) fn whole_milliseconds_since_epoch(time: SystemTime) -> i128 {
-    match time.duration_since(UNIX_EPOCH) {
-        Ok(after) => after.as_millis() as i128,
-        Err(before) => -(before.duration().as_nanos().div_ceil(1_000_000) as i128),
-    }
-}
+/// The integer the WebView gets as a file's `lastModified`, as
+/// `confined_files::FileStamp::modified_whole_milliseconds` gives it.
+pub(crate) use ::confined_files::epoch_milliseconds as whole_milliseconds_since_epoch;
+
+/// The most a file read whole for the page may hold: the limit of an original in the Library.
+const BINARY_MAX_BYTES: u64 = raw_source_text::SOURCE_MAX_BYTES;
+const BINARY_TOO_LARGE: &str = "vault-file-too-large";
 
 fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
-    let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
+    let file = fs::File::open(path).map_err(|err| err.to_string())?;
     let metadata = file.metadata().map_err(|err| err.to_string())?;
+    if metadata.len() > BINARY_MAX_BYTES {
+        return Err(BINARY_TOO_LARGE.to_string());
+    }
     let modified = metadata.modified().map_err(|err| err.to_string())?;
-    let last_modified = i64::try_from(whole_milliseconds_since_epoch(modified))
-        .map_err(|_| String::from("the file's modification time is out of range"))?;
-    let mut stamped = Vec::with_capacity(8 + metadata.len() as usize);
-    stamped.extend_from_slice(&last_modified.to_le_bytes());
-    file.read_to_end(&mut stamped)
+    let last_modified = whole_milliseconds_since_epoch(modified);
+    read_within(file, BINARY_MAX_BYTES, last_modified.to_le_bytes().to_vec())
+}
+
+/// `start`, then all of `reader`, refused once it holds more than `max_bytes`: a file can grow after
+/// its size was asked.
+fn read_within(reader: impl Read, max_bytes: u64, mut start: Vec<u8>) -> Result<Vec<u8>, String> {
+    let read = reader
+        .take(max_bytes + 1)
+        .read_to_end(&mut start)
         .map_err(|err| err.to_string())?;
-    Ok(stamped)
+    if u64::try_from(read).is_ok_and(|read| read <= max_bytes) {
+        Ok(start)
+    } else {
+        Err(BINARY_TOO_LARGE.to_string())
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::io::Read;
+
     #[test]
     fn a_binary_read_is_the_mtime_then_the_raw_bytes() {
         let dir_temp = tempfile::tempdir().expect("a temporary folder");
@@ -209,8 +223,45 @@ mod tests {
 
         let (stamp, bytes) = stamped.split_at(8);
         assert_eq!(bytes, body.as_slice());
-        let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
-        assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
+        let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap();
+        assert_eq!(
+            u128::try_from(i64::from_le_bytes(stamp.try_into().unwrap())),
+            Ok(expected)
+        );
+    }
+
+    /// A sparse file can claim any size, and a page that shows a picture reads it without asking its
+    /// size, so an unlimited read let one planted file fill the memory of the whole computer.
+    #[test]
+    fn a_file_over_the_limit_is_refused_unread_however_large_it_says_it_is() {
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let file = dir_temp.path().join("sparse.png");
+        let sparse = std::fs::File::create(&file).unwrap();
+        for size in [super::BINARY_MAX_BYTES + 1, 1 << 40] {
+            sparse.set_len(size).unwrap();
+            assert_eq!(
+                super::read_stamped_bytes(&file).unwrap_err(),
+                super::BINARY_TOO_LARGE,
+                "{size}"
+            );
+        }
+    }
+
+    /// The size is asked before the read, so a file that grows after it is stopped by the read.
+    #[test]
+    fn a_read_stops_one_byte_past_the_limit_and_takes_a_file_exactly_at_it() {
+        let mut file = std::io::repeat(7).take(4);
+        assert_eq!(
+            super::read_within(&mut file, 4, vec![1]),
+            Ok(vec![1, 7, 7, 7, 7])
+        );
+
+        let mut grown = std::io::repeat(7).take(1000);
+        assert_eq!(
+            super::read_within(&mut grown, 4, vec![1]),
+            Err(super::BINARY_TOO_LARGE.to_string())
+        );
+        assert_eq!(grown.limit(), 995, "the rest stays unread");
     }
 
     /// The note a screen shows comes only from the folder it opened: a name that climbs out, a
@@ -282,8 +333,8 @@ mod tests {
         assert_eq!(writes.get(), 1, "the racing write did not run");
         assert_eq!(read.text, "the newer text");
         assert_eq!(
-            read.last_modified,
-            crate::vault::walk::metadata_mtime_ms(&note).unwrap() as i128
+            u128::try_from(read.last_modified),
+            Ok(crate::vault::walk::metadata_mtime_ms(&note).unwrap())
         );
     }
 
@@ -305,22 +356,24 @@ mod tests {
             )
             .unwrap();
         let root = dir.to_string_lossy().into_owned();
-        let expected = -315_532_800_251_i128;
+        let expected = -315_532_800_251_i64;
 
         let single = super::read_vault_text_file(root.clone(), "old.md".into()).unwrap();
         assert_eq!(single.text, "# 1960");
-        assert_eq!(single.last_modified, expected);
+        assert_eq!(single.last_modified, expected.into());
         let stamped = super::read_stamped_bytes(&note).unwrap();
         assert_eq!(
             i64::from_le_bytes(stamped[..8].try_into().unwrap()),
-            expected as i64
+            expected
         );
 
         tauri::async_runtime::block_on(crate::vault::write::write_vault_text_file(
             root,
             "old.md".into(),
             "# saved".into(),
-            crate::vault::save_over::SaveOver::ReadAt(expected as f64),
+            crate::vault::save_over::SaveOver::ReadAt(
+                crate::vault::write::reading(expected.into()).milliseconds(),
+            ),
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");

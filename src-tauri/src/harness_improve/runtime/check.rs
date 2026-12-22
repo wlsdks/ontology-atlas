@@ -740,8 +740,8 @@ fn read(
         }
         for kind in Kind::ALL {
             match env.parts.hold(&*env.fs, folder, kind, HOLD_LOCALE) {
-                Ok(Some(hold)) => {
-                    over_limit |= matches!(hold, Hold::OverLimit { .. });
+                Ok(Some(why)) => {
+                    over_limit |= matches!(why, Hold::OverLimit { .. });
                     held.push(kind);
                 }
                 Ok(None) => {}

@@ -91,18 +91,19 @@ fn resumes_a_partial_file_from_where_it_stopped() {
 #[cfg(unix)]
 #[test]
 fn the_part_and_sync_handles_may_write_and_do_not_append() {
+    use rustix::fs::OFlags;
     use std::io::Seek;
     let dir = temp_dir("handles");
     let part = dir.join("pytorch_model.bin.part");
     fs::write(&part, b"abc").unwrap();
-    let flags = |file: &fs::File| rustix::fs::fcntl_getfl(file).unwrap().bits() as libc::c_int;
+    let flags = |file: &fs::File| rustix::fs::fcntl_getfl(file).unwrap();
 
     let mut opened = super::super::download::open_part(&part).unwrap();
-    assert_eq!(flags(&opened) & libc::O_APPEND, 0);
-    assert_ne!(flags(&opened) & libc::O_ACCMODE, libc::O_RDONLY);
+    assert!(!flags(&opened).contains(OFlags::APPEND));
+    assert_ne!(flags(&opened) & OFlags::ACCMODE, OFlags::RDONLY);
     assert_eq!(opened.stream_position().unwrap(), 3, "opened at its end");
     let synced = super::super::disk::open_for_sync(&part).unwrap();
-    assert_ne!(flags(&synced) & libc::O_ACCMODE, libc::O_RDONLY);
+    assert_ne!(flags(&synced) & OFlags::ACCMODE, OFlags::RDONLY);
     fs::remove_dir_all(&dir).ok();
 }
 

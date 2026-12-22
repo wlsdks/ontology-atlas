@@ -157,14 +157,16 @@ pub(crate) fn encode_reply(reply: &Reply) -> Vec<u8> {
     out
 }
 
-/// Every vector must have the first one's length; the reader checks the rest.
+/// Every vector must have the first one's length; the reader checks the rest, and refuses a count
+/// or length past its caps, as one too long for the 32-bit field is written.
 pub(crate) fn encode_vectors(id: u64, vectors: &[Vec<f32>]) -> Vec<u8> {
+    let field = |length: usize| u32::try_from(length).unwrap_or(u32::MAX).to_le_bytes();
     let dimensions = vectors.first().map_or(0, Vec::len);
     let mut out = Vec::with_capacity(VECTORS_HEADER + vectors.len() * dimensions * 4);
     out.push(VECTORS);
     out.extend(id.to_le_bytes());
-    out.extend((vectors.len() as u32).to_le_bytes());
-    out.extend((dimensions as u32).to_le_bytes());
+    out.extend(field(vectors.len()));
+    out.extend(field(dimensions));
     for value in vectors.iter().flatten() {
         out.extend(value.to_le_bytes());
     }
@@ -184,11 +186,11 @@ pub(crate) fn decode_answer(payload: &[u8]) -> Result<Answer, EmbedError> {
                 wide.get_mut(..width)?.copy_from_slice(bytes);
                 Some(u64::from_le_bytes(wide))
             };
-            let (Some(id), Some(count), Some(dimensions)) = (word(1, 8), word(9, 4), word(13, 4))
+            let length = |at: usize| word(at, 4).and_then(|length| usize::try_from(length).ok());
+            let (Some(id), Some(count), Some(dimensions)) = (word(1, 8), length(9), length(13))
             else {
                 return Err(invalid);
             };
-            let (count, dimensions) = (count as usize, dimensions as usize);
             if count > MAX_BATCH_PASSAGES || dimensions > MAX_DIMENSIONS {
                 return Err(invalid);
             }

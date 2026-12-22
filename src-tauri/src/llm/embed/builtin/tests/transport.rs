@@ -159,7 +159,7 @@ fn response_heads_are_read_and_an_oversized_one_is_refused() {
 #[test]
 fn the_rest_of_a_file_is_asked_for_with_host_and_range_only() {
     let data = bytes(300_000, 3);
-    let served = data.clone();
+    let whole_file = data.clone();
     let server = stub(move |head| {
         let from: usize = head
             .lines()
@@ -170,12 +170,12 @@ fn the_rest_of_a_file_is_asked_for_with_host_and_range_only() {
             })
             .and_then(|range| range.trim_end_matches('-').parse().ok())
             .unwrap_or(0);
-        let body = served.get(from..).unwrap();
+        let body = whole_file.get(from..).unwrap();
         let mut out = format!(
             "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{}\r\nConnection: close\r\n\r\n",
             body.len(),
-            served.len() - 1,
-            served.len()
+            whole_file.len() - 1,
+            whole_file.len()
         )
         .into_bytes();
         out.extend_from_slice(body);

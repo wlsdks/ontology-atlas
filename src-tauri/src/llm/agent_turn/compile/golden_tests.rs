@@ -7,7 +7,9 @@ use std::collections::{HashMap, VecDeque};
 
 use serde_json::{Value, json};
 
-use super::super::golden_tests::{apply_departures, case_key, cases, departures, golden, text};
+use super::super::golden_tests::{
+    apply_departures, case_key, cases, departures, golden, text, whole,
+};
 use super::super::ordered_json::{self, Json};
 use super::super::protocol::{AgentTurnEvent, AgentTurnEventBody, NoticeCode, TurnErrorCode};
 use super::super::provider::{
@@ -78,7 +80,7 @@ impl PageState {
             Json::String(_) => Self::Unreadable,
             page => Self::There(PageSnapshot {
                 text: text(page, "text"),
-                mtime: page.get("mtime").unwrap().as_f64().unwrap() as i64,
+                mtime: whole(at(page, "mtime")).unwrap(),
             }),
         }
     }
@@ -220,13 +222,13 @@ fn recorded_read(json: &Json) -> SourceRead {
         ReadOutcome::Refused(refusal)
     } else {
         let measure = at(json, "measure");
-        let whole = |key| at(measure, key).as_f64().unwrap() as usize;
+        let measured = |key| whole(at(measure, key)).unwrap();
         ReadOutcome::Read {
             sha256: text(json, "sha256"),
             truncated: at(json, "truncated") == &Json::Bool(true),
             measure: Measure {
-                paragraphs: whole("paragraphs"),
-                lines: whole("lines"),
+                paragraphs: measured("paragraphs"),
+                lines: measured("lines"),
                 headings: texts(at(measure, "headings")),
             },
         }
@@ -270,7 +272,7 @@ fn every_tool_reply_is_the_recorded_one() {
             &sources,
             slugs.iter().map(String::as_str),
             &model,
-            at(&case, "pageCap").as_f64().unwrap() as usize,
+            whole(at(&case, "pageCap")).unwrap(),
             &mut shared,
         );
         let replies = at(&case, "replies").as_array().unwrap();
@@ -419,7 +421,7 @@ fn a_source_is_cut_where_it_was_recorded_and_never_inside_a_character() {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .map(|unit| unit.as_f64().unwrap() as u16)
+                    .map(|unit| whole(unit).unwrap())
                     .collect();
                 let whole = String::from_utf16(&units[..units.len() - 1]).unwrap();
                 assert_eq!(decoded.text, whole, "{name}");
@@ -632,9 +634,9 @@ impl Outbound for Runner<'_> {
             return Err(super::super::rounds_tests::recorded_failure(message));
         }
         Ok(Echo {
-            status: at(&step, "status")
-                .as_f64()
-                .map_or(200, |status| status as u16),
+            status: step
+                .get("status")
+                .map_or(200, |status| whole(status).unwrap()),
             body: text(&step, "body"),
             key_echoed: false,
             mentions_key: false,
@@ -769,7 +771,7 @@ fn assert_turn(case: &Json, steps: VecDeque<Json>, files: &Json) {
     let mut events = Events {
         seen: Vec::new(),
         stopped: &stopped,
-        stop_in_call: at(case, "stoppedInCall").as_f64().map(|call| call as usize),
+        stop_in_call: whole(at(case, "stoppedInCall")),
     };
     let tools = Tools::new(
         &sources,
@@ -844,7 +846,7 @@ fn assert_turn(case: &Json, steps: VecDeque<Json>, files: &Json) {
         "{name}: totals"
     );
     let seqs: Vec<u32> = events.seen.iter().map(|event| event.seq).collect();
-    assert_eq!(seqs, (1..=seqs.len() as u32).collect::<Vec<_>>(), "{name}");
+    assert_eq!(seqs, (1..).take(seqs.len()).collect::<Vec<_>>(), "{name}");
     // The hook dropped the proposals of a stopped or failed turn; Rust does not send them.
     if let CompileTurnEnd::Done { proposals } = &end {
         assert_proposals(proposals, at(case, "proposals"), &name);
