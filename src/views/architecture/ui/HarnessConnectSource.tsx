@@ -38,6 +38,12 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
   }, [connected, onConnected]);
 
   const connectsHere = source.canRunSourceAction && source.view?.nextAction.id === 'connect_source';
+  if (projectSlug === null) {
+    return <HarnessUnreadStage
+      body={t('noProjectBody')}
+      action={<Link to="/$locale/projects/" className={buttonVariants({ variant: 'primary', size: 'lg' })}>{t('noProjectAction')}</Link>}
+    />;
+  }
   if (!connectsHere) {
     return <HarnessUnreadStage
       body={t('noSourceBody')}
