@@ -155,13 +155,13 @@ export interface AgentTurn {
   sentChars: number;
   auditCount: number;
   status: AgentTurnStatus;
-  /** Build from code: the runner allows it `CONSTRUCTION_ROUND_CAP` rounds. */
+  /** Build from code: the runner allows it `CONSTRUCTION_ROUND_CAP` requests. */
   construction?: true;
   /** The finalize this build left on the card was applied. */
   finalizeApplied?: true;
 }
 
-/** Rounds a Build from code turn may take; the runner's `CONSTRUCTION_ROUND_CAP` in `rounds.rs`. */
+/** Requests a Build from code turn may send, the closing one included; the runner's `CONSTRUCTION_ROUND_CAP` in `rounds.rs`. */
 export const CONSTRUCTION_ROUND_CAP = 24;
 
 let turnSeq = 0;

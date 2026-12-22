@@ -22,9 +22,10 @@ use super::tool_branches::{
     failed_execution, naming_its_folder,
 };
 
-/// Rounds an ordinary turn may take: the structural ceiling on autonomous runaway.
-pub(crate) const AGENT_ROUND_CAP: u32 = 6;
-/// Rounds a Build from code turn may take: a survey, the concepts, the relations, a check, the
+/// Requests an ordinary turn may send, the closing one without tools included, so the screen can
+/// name it: the structural ceiling on autonomous runaway.
+pub(crate) const AGENT_ROUND_CAP: u32 = 7;
+/// The same for a Build from code turn: a survey, the concepts, the relations, a check, the
 /// binding and the finalize each need at least one. 24 x 16 calls stays below the bridge's 512.
 pub(crate) const CONSTRUCTION_ROUND_CAP: u32 = 24;
 /// Tool calls one round may make; the rest are answered without running.
@@ -362,7 +363,8 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
         }
     };
 
-    while totals.rounds < round_cap {
+    // The last request is kept for the closing one below.
+    while totals.rounds + 1 < round_cap {
         if stop.is_requested() {
             finish!(AgentTurnEventBody::Cancelled);
         }

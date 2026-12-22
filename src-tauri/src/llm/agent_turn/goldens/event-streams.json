@@ -1586,7 +1586,7 @@
           "kind": "notice",
           "code": "round-cap",
           "round": 7,
-          "cap": 6
+          "cap": 7
         },
         {
           "seq": 22,
@@ -2077,7 +2077,7 @@
           "kind": "notice",
           "code": "round-cap",
           "round": 2,
-          "cap": 6
+          "cap": 7
         },
         {
           "seq": 33,
@@ -2875,45 +2875,11 @@
           "seq": 70,
           "kind": "sent",
           "roundsUsed": 24,
-          "sentChars": 1340241,
+          "sentChars": 1301593,
           "auditCount": 24
         },
         {
           "seq": 71,
-          "kind": "toolCall",
-          "callId": "call_read_24",
-          "name": "read_source",
-          "args": {
-            "path": "src/features/vault-agent/model/step-24.ts",
-            "limit": 20
-          },
-          "gate": "read",
-          "previews": false
-        },
-        {
-          "seq": 72,
-          "kind": "toolResult",
-          "callId": "call_read_24",
-          "name": "read_source",
-          "args": {
-            "path": "src/features/vault-agent/model/step-24.ts",
-            "limit": 20
-          },
-          "target": "src/features/vault-agent/model/step-24.ts",
-          "sentChars": 150,
-          "outcome": "ok",
-          "summary": "read_source src/features/vault-agent/model/step-24.ts",
-          "applied": false
-        },
-        {
-          "seq": 73,
-          "kind": "sent",
-          "roundsUsed": 25,
-          "sentChars": 1362777,
-          "auditCount": 25
-        },
-        {
-          "seq": 74,
           "kind": "text",
           "paragraphs": [
             {
@@ -2926,14 +2892,14 @@
           "nextStep": null
         },
         {
-          "seq": 75,
+          "seq": 72,
           "kind": "notice",
           "code": "round-cap",
-          "round": 25,
+          "round": 24,
           "cap": 24
         },
         {
-          "seq": 76,
+          "seq": 73,
           "kind": "done"
         }
       ]
@@ -3141,7 +3107,7 @@
           "kind": "notice",
           "code": "no-tool-call",
           "round": 1,
-          "cap": 6
+          "cap": 7
         },
         {
           "seq": 4,

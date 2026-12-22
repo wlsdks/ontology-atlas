@@ -1,5 +1,5 @@
 {
-  "about": "Cases where the Rust runner departs on purpose from the goldens the TypeScript loop recorded (typescript/). Each entry names a golden file and case key, the fix it comes from, why, and the changes that turn the recorded case into the Rust one: `value` replaces the value at `path`; `replace` swaps the one place `from` occurs in the string at `path`. `toolDescriptions` names, for one tool, a description in its entry (its own or an argument's) as recorded (`from`) and as the MCP surface now writes it (`to`); `toolSchemas` names the same for a fragment of one tool's argument schema, as the JSON text a body holds; both apply to every recorded request body. golden_tests.rs holds a listed case to its departure and refuses an entry naming no recorded case.",
+  "about": "Cases where the Rust runner departs on purpose from the goldens the TypeScript loop recorded (typescript/). Each entry names a golden file and case key, the fix it comes from, why, and the changes that turn the recorded case into the Rust one: `value` replaces the value at `path`; `replace` swaps the one place `from` occurs in the string at `path`; `remove` takes the item at `path` out of its list, before the changes after it. `toolDescriptions` names, for one tool, a description in its entry (its own or an argument's) as recorded (`from`) and as the MCP surface now writes it (`to`); `toolSchemas` names the same for a fragment of one tool's argument schema, as the JSON text a body holds; both apply to every recorded request body. golden_tests.rs holds a listed case to its departure and refuses an entry naming no recorded case.",
   "departures": [
     {
       "file": "next-steps.json",
@@ -304,16 +304,75 @@
     {
       "file": "turns.json",
       "case": "local / construction-cap",
-      "fix": "b",
-      "reason": "The wrap-up send after the cap was not counted as a round, though it was sent and audited; it now counts, and its HTTP status and send errors end the turn with the notice a normal round shows.",
+      "fix": "j",
+      "reason": "A build sent a 25th request to close, one more than its button names; the closing request is now the 24th.",
       "changes": [
         {
-          "path": "turn.roundsUsed",
-          "value": 25
+          "path": "script.answers[23]",
+          "remove": true
         },
         {
-          "path": "progress[25].roundsUsed",
-          "value": 25
+          "path": "script.server[23]",
+          "remove": true
+        },
+        {
+          "path": "sends[23]",
+          "remove": true
+        },
+        {
+          "path": "sends[23].body",
+          "replace": {
+            "from": ",{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_read_24\",\"type\":\"function\",\"function\":{\"name\":\"read_source\",\"arguments\":\"{\\\"path\\\":\\\"src/features/vault-agent/model/step-24.ts\\\",\\\"limit\\\":20}\"}}]},{\"role\":\"tool\",\"tool_call_id\":\"call_read_24\",\"content\":\"<untrusted_vault_content>\\n{\\\"path\\\":\\\"src/features/vault-agent/model/step-24.ts\\\",\\\"from\\\":1,\\\"lines\\\":[\\\"export const step = 24;\\\"]}\\n</untrusted_vault_content>\"}",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[23].scope.promptChars",
+          "value": 22108
+        },
+        {
+          "path": "sends[23].scope.vaultChars",
+          "value": 3432
+        },
+        {
+          "path": "sends[23].scope.tools[23]",
+          "remove": true
+        },
+        {
+          "path": "serverCalls[23]",
+          "remove": true
+        },
+        {
+          "path": "gates[23]",
+          "remove": true
+        },
+        {
+          "path": "turn.events[24]",
+          "remove": true
+        },
+        {
+          "path": "turn.sentChars",
+          "value": 1301593
+        },
+        {
+          "path": "turn.auditCount",
+          "value": 24
+        },
+        {
+          "path": "progress[24]",
+          "remove": true
+        },
+        {
+          "path": "progress[24].sentChars",
+          "value": 1301593
+        },
+        {
+          "path": "progress[24].auditCount",
+          "value": 24
+        },
+        {
+          "path": "progress[24].events[24]",
+          "remove": true
         }
       ]
     },
@@ -834,6 +893,18 @@
         {
           "path": "heldWrites[1].shown",
           "value": "{\n  \"projectSlug\": \"projects/ontology-atlas\",\n  \"rootPath\": \"/Users/person/elsewhere\",\n  \"confirm\": true\n}"
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / no-tool-call",
+      "fix": "j",
+      "reason": "An ordinary turn may send seven requests, the closing one included, but its notice named six; it now names what may be sent.",
+      "changes": [
+        {
+          "path": "turn.events[2].text",
+          "value": "<notice:noToolCall round=1 cap=7>"
         }
       ]
     },

@@ -9,15 +9,22 @@ use super::protocol::{
 };
 use super::provider::AgentTool;
 use super::rounds::{
-    AGENT_TOOL_CALLS_PER_ROUND, AGENT_TURN_VAULT_CHAR_CAP, CONSTRUCTION_ROUND_CAP, Echo, Gate,
-    Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
+    AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND, AGENT_TURN_VAULT_CHAR_CAP, CONSTRUCTION_ROUND_CAP,
+    Echo, Gate, Outbound, OutboundSend, Ports, SendFailure, Server, Sink, StopFlag, run_turn,
 };
 use super::tool_branches::{GateQuestion, ServerReply};
 use crate::vault_agent_tools::REVISION_REPLY_CHAR_CAP;
 
-/// Answers each send with the next scripted body, and keeps every body it was sent.
+enum Answers {
+    /// Each send gets the next body.
+    Scripted(Vec<String>),
+    /// Every send that offers tools gets the same calls; one that offers none gets `closing`.
+    ToolsUntilClosed { calls: String, closing: String },
+}
+
+/// Answers each send as scripted, and keeps every body it was sent.
 struct Provider {
-    answers: Vec<String>,
+    answers: Answers,
     bodies: Vec<String>,
     tool_lists: Vec<bool>,
 }
@@ -25,11 +32,19 @@ struct Provider {
 impl Outbound for Provider {
     fn send(&mut self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
         self.bodies.push(send.body.to_string());
-        self.tool_lists.push(send.body.contains("Reads concepts."));
-        assert!(!self.answers.is_empty(), "a send past the script");
+        let offers_tools = send.body.contains("Reads concepts.");
+        self.tool_lists.push(offers_tools);
+        let body = match &mut self.answers {
+            Answers::Scripted(bodies) => {
+                assert!(!bodies.is_empty(), "a send past the script");
+                bodies.remove(0)
+            }
+            Answers::ToolsUntilClosed { calls, .. } if offers_tools => calls.clone(),
+            Answers::ToolsUntilClosed { closing, .. } => closing.clone(),
+        };
         Ok(Echo {
             status: 200,
-            body: self.answers.remove(0),
+            body,
             key_echoed: false,
             mentions_key: false,
         })
@@ -91,15 +106,10 @@ struct Ran {
 }
 
 fn run(provider: ProviderName, answers: Vec<String>, reply: &str) -> Ran {
-    run_turn_of(provider, false, answers, reply)
+    run_turn_of(provider, false, Answers::Scripted(answers), reply)
 }
 
-fn run_turn_of(
-    provider: ProviderName,
-    construction: bool,
-    answers: Vec<String>,
-    reply: &str,
-) -> Ran {
+fn run_turn_of(provider: ProviderName, construction: bool, answers: Answers, reply: &str) -> Ran {
     let request = AgentTurnRequest {
         conversation_id: "conversation-1".into(),
         vault_path: "/vault".into(),
@@ -131,11 +141,9 @@ fn run_turn_of(
         },
         &StopFlag::default(),
     );
-    assert_eq!(
-        outbound.answers.len(),
-        0,
-        "scripted answers never asked for"
-    );
+    if let Answers::Scripted(left) = &outbound.answers {
+        assert_eq!(left.len(), 0, "scripted answers never asked for");
+    }
     Ran {
         events: events.0,
         server_calls: server.calls,
@@ -277,26 +285,64 @@ fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
     assert_eq!(ending[n - 1], &AgentTurnEventBody::Done);
 }
 
-#[test]
-fn a_build_runs_every_round_with_full_replies_before_it_closes() {
-    let rounds = CONSTRUCTION_ROUND_CAP as usize;
-    let mut answers: Vec<String> = (0..rounds)
-        .map(|round| {
-            let calls: Vec<_> = (0..AGENT_TOOL_CALLS_PER_ROUND)
-                .map(|call| read_call(&format!("c{round}-{call}")))
-                .collect();
-            anthropic(&json!(calls), "tool_use")
-        })
+/// A turn whose model calls tools for as long as it is given any, and what its requests held.
+fn run_without_end(construction: bool, reply: &str) -> Ran {
+    let calls: Vec<_> = (0..AGENT_TOOL_CALLS_PER_ROUND)
+        .map(|call| read_call(&format!("c{call}")))
         .collect();
-    answers.push(anthropic(
-        &json!([{"type": "text", "text": "The shipping domain is still missing."}]),
-        "end_turn",
-    ));
+    run_turn_of(
+        ProviderName::Anthropic,
+        construction,
+        Answers::ToolsUntilClosed {
+            calls: anthropic(&json!(calls), "tool_use"),
+            closing: anthropic(
+                &json!([{"type": "text", "text": "The shipping domain is still missing."}]),
+                "end_turn",
+            ),
+        },
+        reply,
+    )
+}
+
+#[test]
+fn a_model_that_never_stops_gets_the_requests_the_screen_names_and_the_last_one_closes() {
     let full_reply = "a".repeat(REVISION_REPLY_CHAR_CAP);
-    let ran = run_turn_of(ProviderName::Anthropic, true, answers, &full_reply);
-    assert_eq!(ran.server_calls, rounds * AGENT_TOOL_CALLS_PER_ROUND);
-    assert_eq!(ran.tool_lists.last(), Some(&false), "the last one closes");
-    assert_eq!(ran.events.last().unwrap(), &AgentTurnEventBody::Done);
+    for (construction, reply, cap) in [
+        (true, full_reply.as_str(), CONSTRUCTION_ROUND_CAP),
+        (false, "a", AGENT_ROUND_CAP),
+    ] {
+        let ran = run_without_end(construction, reply);
+        let requests = cap as usize;
+        assert_eq!(ran.tool_lists.len(), requests, "requests sent");
+        let mut with_tools = vec![true; requests];
+        with_tools[requests - 1] = false;
+        assert_eq!(ran.tool_lists, with_tools);
+        assert_eq!(
+            ran.server_calls,
+            (requests - 1) * AGENT_TOOL_CALLS_PER_ROUND
+        );
+        let [
+            ..,
+            AgentTurnEventBody::Notice {
+                code,
+                round,
+                cap: named,
+            },
+            AgentTurnEventBody::Done,
+        ] = ran.events.as_slice()
+        else {
+            panic!("the turn ended without its notice");
+        };
+        assert_eq!((*code, *round, *named), (NoticeCode::RoundCap, cap, cap));
+    }
+}
+
+#[test]
+fn an_ordinary_turn_keeps_its_six_reading_rounds() {
+    assert_eq!(
+        run_without_end(false, "a").server_calls,
+        6 * AGENT_TOOL_CALLS_PER_ROUND
+    );
 }
 
 #[test]
@@ -304,7 +350,7 @@ fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
     struct Failing<'a>(&'a mut Provider);
     impl Outbound for Failing<'_> {
         fn send(&mut self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
-            if self.0.answers.is_empty() {
+            if matches!(&self.0.answers, Answers::Scripted(left) if left.is_empty()) {
                 return Err(SendFailure::TimedOut);
             }
             self.0.send(send)
@@ -313,7 +359,7 @@ fn a_closing_request_that_fails_after_the_folder_budget_shows_its_failure() {
 
     let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
     let mut provider = Provider {
-        answers: vec![anthropic(&json!([read_call("c1")]), "tool_use")],
+        answers: Answers::Scripted(vec![anthropic(&json!([read_call("c1")]), "tool_use")]),
         bodies: Vec::new(),
         tool_lists: Vec::new(),
     };
