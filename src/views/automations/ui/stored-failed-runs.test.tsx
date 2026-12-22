@@ -35,7 +35,7 @@ const LINES: readonly (readonly [string, Record<string, unknown>, (m: Messages) 
   ['a refused commit with documents put back', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', detail: LOCK, restored: 2, copy: COPY } }, () => COPY, LOCK],
   ['a refused commit with nothing put back', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', detail: LOCK, restored: 0 } }, (m) => m.automations.recheck.commitRefusedUnrestored, LOCK],
   ['a refused commit whose copy was not kept', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', detail: LOCK, restored: 2 } }, (m) => m.automations.recheck.commitRefusedUnrestored, LOCK],
-  ['a commit Git did not finish in time', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', detail: 'git-timeout: commit', restored: 2, copy: COPY } }, (m) => m.failures['git-timeout'], 'git-timeout: commit'],
+  ['a commit Git did not finish in time', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, error: 'commit-refused', detail: 'git-timeout: commit', restored: 2, copy: COPY } }, () => COPY, 'git-timeout: commit'],
   ['a schedule held after a refusal', { ...FAILED, kind: 'recheck', recheck: { ...RECHECK, hold: { reason: 'refused', detail: 'git-timeout: commit' } } }, (m) => m.automations.recheck.heldRefused, 'git-timeout: commit'],
   ['a map check Git did not answer', { ...MAP_CHECK, detail: 'git log failed: fatal: bad object HEAD' }, (m) => m.automations.mapCheck.failed.git, 'git log failed: fatal: bad object HEAD'],
 ];

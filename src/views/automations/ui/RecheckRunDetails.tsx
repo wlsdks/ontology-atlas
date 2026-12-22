@@ -54,8 +54,9 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
     if (recheck.error === 'reply-unreadable') return { text: t('replyUnreadable'), warning: true };
     if (recheck.error === 'head-moved') return { text: t('headMoved'), warning: true };
     if (recheck.error === 'commit-refused') {
-      const own = recheck.restored && recheck.copy ? t('commitRefused', { count: recheck.restored, copy: recheck.copy }) : t('commitRefusedUnrestored');
-      return { text: failureSentence(recheck.detail, own, 'other-program').sentence, warning: true, raw: recheck.detail };
+      // Always the screen's own sentence: a catalogue one would leave out where the new text was kept.
+      const text = recheck.restored && recheck.copy ? t('commitRefused', { count: recheck.restored, copy: recheck.copy }) : t('commitRefusedUnrestored');
+      return { text, warning: true, raw: recheck.detail };
     }
     if (recheck.error === 'interrupted') return { text: t('interrupted', { count: recheck.restored ?? 0 }), warning: true };
     if (entry.note === 'stopped') return { text: t('stopped'), warning: false };
