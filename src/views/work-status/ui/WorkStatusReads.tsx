@@ -84,7 +84,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
   const listOn = line.kind !== 'off';
   const toggle = () => setOpen(current => !current);
   return (
-    <div ref={ref} className="relative flex flex-none items-center gap-1" data-session-list={line.kind}>
+    <div ref={ref} className="relative ml-1.5 flex flex-none items-center gap-1 min-[1200px]:ml-2.5" data-session-list={line.kind}>
       {line.kind === 'on' ? null : (
         <button
           type="button"
@@ -108,7 +108,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
-        size="sm"
+        size="md"
         tone="muted"
         hoverInk="strong"
         active={open}
@@ -123,7 +123,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
         aria-labelledby={`${panelId}-title`}
         data-testid="work-status-session-list-panel"
         {...transientSurface('anchored')}
-        className="absolute left-0 top-full z-[var(--z-dialog)] mt-2 flex max-h-[calc(100vh-8rem)] w-[min(26rem,calc(100vw-2.5rem))] flex-col overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-4 shadow-[var(--shadow-elevation-2)]"
+        className="absolute right-0 top-full z-[var(--z-dialog)] mt-2 flex max-h-[calc(100vh-8rem)] w-[min(26rem,calc(100vw-2.5rem))] flex-col overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-4 shadow-[var(--shadow-elevation-2)]"
       >
         <h2 id={`${panelId}-title`} className="text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{r('title')}</h2>
         <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">{r('promise')}</p>
@@ -150,6 +150,10 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
           <ReadRow id="pulse" label={r('pulse.label')} on={choices.pulse} onChange={writeFilePulseRead}>
             <p data-testid="work-status-pulse-now" className={CAPTION_CLASS}>{choices.pulse ? r('pulse.caption') : t('pulse.off')}</p>
           </ReadRow>
+          <section className="py-2.5" data-testid="work-status-read-files">
+            <h3 className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{r('files.label')}</h3>
+            <p className={CAPTION_CLASS}>{r('files.caption')}</p>
+          </section>
           <ReadRow id="load" label={r('load.label')} on={choices.load} onChange={writeLoadRead}>
             <p data-testid="work-status-load-now" className={CAPTION_CLASS}>{choices.load ? r('load.caption') : t('load.off')}</p>
           </ReadRow>
@@ -160,6 +164,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
             <ReadDetail label={r('names.label')}>{t('names.status', { tool })}</ReadDetail>
             <ReadDetail label={r('live.label')}>{t('live.status', { tool })}</ReadDetail>
             <ReadDetail label={r('pulse.label')}>{t('pulse.status')}</ReadDetail>
+            <ReadDetail label={r('files.label')}>{r('files.status')}</ReadDetail>
             <ReadDetail label={r('load.label')}>{t('load.status')}</ReadDetail>
           </div>
         </Disclosure>

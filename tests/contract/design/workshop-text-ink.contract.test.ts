@@ -16,8 +16,8 @@ import { readGlobalCss } from "../../../scripts/lib/design/global-css.mjs";
 const ROOT = process.cwd();
 const WORKSHOP_ROOTS = ["src/views/work-status", "src/shared/ui/measure"];
 const WORKSHOP_PREFIXES = [{ parent: "src/widgets", prefix: "workshop-" }, { parent: "src/features", prefix: "workshop-" }];
-/** Folders whose drawing must paint only tokens: the forms and the tower. */
-const FORM_ROOTS = ["src/shared/ui/measure", "src/widgets/workshop-tower"];
+/** Folders whose drawing must paint only tokens: the forms, the toolbar and the worktrees' squares. */
+const FORM_ROOTS = ["src/shared/ui/measure", "src/views/work-status/ui/bar", "src/views/work-status/ui/worktrees"];
 /** Utilities that paint a mark, where quaternary ink is allowed. */
 const MARK_UTILITIES = new Set(["fill", "stroke", "bg", "border", "outline", "divide"]);
 /** The global danger text's value, which this work must not change. */
@@ -83,7 +83,6 @@ describe("Workshop text inks", () => {
 
   it("reads Workshop's source, so a green result is not an empty one", () => {
     expect(files.some((file) => file.startsWith("src/shared/ui/measure/"))).toBe(true);
-    expect(files.some((file) => file.startsWith("src/widgets/workshop-tower/"))).toBe(true);
     expect(files.some((file) => file.startsWith("src/views/work-status/"))).toBe(true);
   });
 
@@ -92,7 +91,7 @@ describe("Workshop text inks", () => {
     expect(findings, "Workshop text is at least 11.5 px and tertiary ink or brighter; quaternary only marks").toEqual([]);
   });
 
-  it("paints the forms and the tower only with tokens", () => {
+  it("paints the forms, the toolbar and the worktrees only with tokens", () => {
     const forms = files.filter((file) => FORM_ROOTS.some((root) => file.startsWith(`${root}/`)));
     const findings = forms.flatMap((file) => literalColourFindings(file, readFileSync(path.join(ROOT, file), "utf8")));
     expect(findings, "a colour in a form goes through a token").toEqual([]);

@@ -3,7 +3,6 @@ paths:
   - "src-tauri/**"
   - "src/views/work-status/**"
   - "src/shared/lib/work-status/**"
-  - "src/widgets/workshop-tower/**"
   - "src/shared/lib/preferences/work-status-preferences.ts"
   - "src/widgets/app-settings-menu/model/catalog/workshop.ts"
   - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
