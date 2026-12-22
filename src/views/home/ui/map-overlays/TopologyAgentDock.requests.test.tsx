@@ -23,10 +23,14 @@ type DockProps = ComponentProps<typeof TopologyAgentDock>;
 type Request = DockProps['acpRuntimeController']['agentOpeningRequest'];
 
 let ask: (request: Request) => void;
+let hideDock: (hidden: boolean) => void;
 function MapScreen({ folder, investigates }: { folder: string; investigates: boolean }) {
+  const [hidden, setHidden] = useState(false);
   const [request, setRequest] = useState<Request>(null);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   ask = setRequest;
+  // eslint-disable-next-line react-hooks/globals -- as above
+  hideDock = setHidden;
   const noop = () => {};
   const props = {
     firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], routeState: { askBusinessFlow: false },
@@ -35,14 +39,14 @@ function MapScreen({ folder, investigates }: { folder: string; investigates: boo
     topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { onTurnStarted: () => null }, captureTaskBaseline: undefined },
     topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [{ name: 'atlas-vault' }], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
     acpRuntimeController: {
-      chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+      chatMounted: !hidden, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
       agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
       chooseAcpRuntime: noop, setAcpPresentationVisible: noop, investigationBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
     },
-    homeWorkbenchController: { acpDockFrameOpen: true, acpChatOpen: true },
+    homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
     topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
     topologyAgentOrchestration: {
-      keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null,
+      keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: !hidden, businessFlowRequest: null,
       conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
       codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
     },
@@ -116,4 +120,26 @@ it('gives back what was typed to an agent that reads another folder, whose panel
   await type('Tidy the notes');
   view.rerender(<App folder={null} />);
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
+});
+
+const composer = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+
+it('says once that typed words were not sent when the dock goes, and shows them in its composer again', async () => {
+  await openMap();
+  await type('Tidy the notes\nand the owners');
+  await act(async () => hideDock(true));
+  await waitFor(() => expect(screen.queryByTestId('acp-chat-panel')).toBeNull());
+  await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
+  await act(async () => hideDock(false));
+  await waitFor(() => expect(composer()).toHaveValue('Tidy the notes\nand the owners'));
+  expect(toasts()).toHaveLength(1);
+});
+
+it('gives the words typed to an agent that reads another folder back to the map’s own conversation', async () => {
+  const view = await openMap(true);
+  await type('Tidy the notes\nand the owners');
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
+  view.rerender(<App folder="/vault" />);
+  await waitFor(() => expect(composer()).toHaveValue('Tidy the notes\nand the owners'));
 });

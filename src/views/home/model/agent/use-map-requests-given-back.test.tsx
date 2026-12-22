@@ -19,7 +19,7 @@ const held = (prompt: string | null, mode: 'send' | 'draft' = 'send') => renderH
     promptRef.current = prompt;
     setWaits(prompt !== null);
   }, []);
-  useHeldPromptGivenBack({ held: waits, promptRef, modeRef, nameOf: (text) => `“${text}”` });
+  return useHeldPromptGivenBack({ held: waits, promptRef, modeRef, nameOf: (text) => `“${text}”` });
 }, { wrapper: StrictMode });
 
 it('gives back a request still waiting for its agent as the map goes, not as StrictMode puts the map back', async () => {
@@ -34,4 +34,13 @@ it('says nothing with no request held, or for a draft nobody sent', async () => 
   const maps = [held(null), held('Find the owners.', 'draft')];
   await act(async () => maps.forEach((map) => map.unmount()));
   expect(said.show).not.toHaveBeenCalled();
+});
+
+it('gives a held request back as another takes its place, unless that is the same one pressed again', async () => {
+  const [other, same, none] = [held('Find the owners.'), held('Find the owners.'), held('Find the owners.')];
+  await act(async () => {});
+  other.result.current('Build the first map.');
+  same.result.current('Find the owners.');
+  none.result.current(null);
+  expect(said.show.mock.calls.map(([message]) => message)).toEqual(['requestNotSent.replaced', 'connectStopped.body']);
 });

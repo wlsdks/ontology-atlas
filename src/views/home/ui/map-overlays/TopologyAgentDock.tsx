@@ -288,7 +288,8 @@ export function TopologyAgentDock({
                   <AcpChatPanel
                   // A session is bound to one process, so changing the runtime rebuilds the panel.
                   key={`${gitVaultPath}:${acpRuntime.id}:${investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot??'':''}`}
-                  keepKey={investigationBasis?.vaultPath===gitVaultPath&&investigationBasis.sourceRoot?undefined:`map:${gitVaultPath}:${acpRuntime.id}`}
+                  keepKey={`map:${gitVaultPath}:${acpRuntime.id}`}
+                  kept={!(investigationBasis?.vaultPath===gitVaultPath&&investigationBasis.sourceRoot)}
                   runtimeId={acpRuntime.id}
                   runtimeLabel={acpRuntime.label}
                   runtimes={acpRuntimes}
