@@ -40,4 +40,28 @@ describe("Checkbox", () => {
     expect(mark).toHaveAttribute("aria-hidden");
     expect(mark?.previousElementSibling).toBe(screen.getByRole("checkbox"));
   });
+
+  it("stands without a visible label under the name it is given", () => {
+    render(<Checkbox aria-label="커밋에 넣기: a.ts" checked={false} readOnly />);
+    expect(screen.getByRole("checkbox", { name: "커밋에 넣기: a.ts" })).toBeInTheDocument();
+  });
+
+  it("shows a dash, and no check, while only some of what it stands for is ticked", () => {
+    const { container, rerender } = render(<Checkbox label="모두" checked={false} indeterminate readOnly />);
+    const box = screen.getByRole<HTMLInputElement>("checkbox");
+    expect(box).toBePartiallyChecked();
+    expect(container.querySelector("[data-checkbox-dash]")).not.toBeNull();
+    expect(container.querySelector(".motion-checkbox-mark")).toBeNull();
+    rerender(<Checkbox label="모두" checked readOnly />);
+    expect(box).toBeChecked();
+    expect(box).not.toBePartiallyChecked();
+    expect(container.querySelector(".motion-checkbox-mark")).not.toBeNull();
+  });
+
+  it("is quiet in a list: an overlay instead of the accent", () => {
+    render(<Checkbox tone="quiet" aria-label="a.ts" checked readOnly />);
+    const box = screen.getByRole("checkbox");
+    expect(box.className).toContain("checked:bg-[color:var(--color-overlay-3)]");
+    expect(box.className).not.toContain("--color-indigo-brand");
+  });
 });
