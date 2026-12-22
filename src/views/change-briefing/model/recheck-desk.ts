@@ -44,7 +44,7 @@ export interface DeskState {
   presses: Readonly<Record<string, ScopedPress>>;
   /** By the scope of a press, or by the press an Undo could not take back. */
   notices: Readonly<Record<string, BoardNotice>>;
-  /** Settled rows not to list, by `rowStand`, until one finished reading leaves them out too. */
+  /** Settled rows not to list, by `rowStand`, until one finished reading leaves them out too, or Git says their mark is not there. */
   hidden: ReadonlySet<string>;
   /** Scopes whose press, and presses whose Undo, is running or waits for its turn. */
   busy: ReadonlySet<string>;

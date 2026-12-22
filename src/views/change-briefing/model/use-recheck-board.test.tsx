@@ -6,6 +6,8 @@ import { buildRecheck, type Recheck } from './recheck';
 import { useRecheckBoard } from './use-recheck-board';
 
 const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn(), look: vi.fn() }));
+/** The documents marked on the branch checked out, and how often Git was looked at. */
+const branch = vi.hoisted(() => ({ marks: new Set<string>(), look: 0 }));
 const own = vi.hoisted(() => ({ marked: new Set<string>(), session: 'vault#1' }));
 
 vi.mock('use-intl', () => ({ useLocale: () => 'en' }));
@@ -20,12 +22,20 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
 }));
 vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   gitRecheckCauses: git.causes,
-  gitRecheckCommit: git.commit,
+  gitRecheckCommit: async (input: unknown) => {
+    const answer = await git.commit(input);
+    if (answer.outcome === 'committed') for (const path of answer.written) branch.marks.add(path);
+    return answer;
+  },
   gitRecheckState: git.state,
-  gitRecheckUndo: git.undo,
+  gitRecheckUndo: async (input: unknown) => {
+    const answer = await git.undo(input);
+    for (const path of answer.undone) branch.marks.delete(path);
+    return answer;
+  },
 }));
 
-vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look }));
+vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
 
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
@@ -35,11 +45,12 @@ type ListedRow = { document: string; source: string | null };
 /** Git's state, with how the rows asked about stand at `head`. */
 const stateAt = (head: string, listed?: readonly ListedRow[], subjects: readonly object[] = []) => ({
   repository: true, head, hold: null,
-  ...(listed ? { standing: { changes: subjects.map((said, at) => ({ commit: String(at + 7).repeat(40), committedAt: '2026-12-10T00:00:00Z', ...said })), parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: true, changes: subjects.map((_, change) => ({ change, path: 'src/older.rs' })) })) } } : {}),
+  ...(listed ? { standing: { changes: subjects.map((said, at) => ({ commit: String(at + 7).repeat(40), committedAt: '2026-12-10T00:00:00Z', ...said })), parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: !branch.marks.has(document), changes: subjects.map((_, change) => ({ change, path: 'src/older.rs' })) })) } } : {}),
 });
 
 const ledger = { markSelfWrite: (slug: string) => void own.marked.add(slug), unmarkSelfWrite: (slug: string) => void own.marked.delete(slug) };
 beforeEach(() => {
+  branch.marks.clear();
   own.marked.clear();
   own.session = 'vault#1';
   git.causes.mockReset();
@@ -306,6 +317,7 @@ describe('what a mark covers', () => {
     expect(result.current.triage.total, 'a folder still opening lists nothing').toBe(0);
     rerender({ list: partsAt({}) });
     expect(result.current.settled).toBe(1);
+    branch.marks.clear();
     rerender({ list });
     expect(result.current.triage.total, 'another branch, without the mark').toBe(1);
     expect(result.current.settled).toBe(0);
@@ -314,6 +326,33 @@ describe('what a mark covers', () => {
     press(result, 'row:a', result.current.triage.first.groups[0].rows);
     await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.triage.total).toBe(0));
+  });
+
+  it.each(['left', 'open'] as const)('lists a settled part again on a branch without its mark that was checked out before the list was read again, with the page %s', async (page) => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a] = staleRows(list);
+    const first = board(list);
+    await steadied(first.result);
+    press(first.result, 'row:a', [a]);
+    await waitFor(() => expect(first.result.current.settled).toBe(1));
+    if (page === 'left') first.unmount();
+    branch.marks.clear();
+    branch.look += 1;
+    git.state.mockRejectedValueOnce(new Error('busy'));
+    const { result, rerender } = page === 'left' ? board(list) : first;
+    rerender({ list });
+    await waitFor(() => expect(git.state).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(result.current.triage.total, 'Git has not answered').toBe(1);
+    branch.look += 1;
+    rerender({ list });
+    await waitFor(() => expect(result.current.triage.total).toBe(2));
+    expect(result.current.settled).toBe(0);
+    await steadied(result);
+    press(result, 'row:a', [a]);
+    await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.settled).toBe(1));
+    expect(result.current.triage.total, 'its own branch lists it until it is read again').toBe(1);
   });
 
   it('keeps a press, its Undo and its place in the queue when the folder is opened again', async () => {

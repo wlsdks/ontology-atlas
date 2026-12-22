@@ -173,5 +173,5 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   the newest change that is not a tidy-up, with a cited file that change touched, and only a part
   whose changes are all tidy-ups by the last one. One change can have a group in each tier.
 - 2026-12-23: A second review: the page asks again instead of keeping an answer. A settled part stays
-  away until one finished reading leaves it out, and is listed if a later one names it; a part listed
+  away while the readings leave it out, or Git says the branch holds its mark; a part listed
   at a commit the branch does not hold is not marked; a press that has to ask Git first marks nothing.
