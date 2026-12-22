@@ -68,7 +68,8 @@ pub enum GitDiscardAnswer {
     Done {
         /// For `git_put_back`.
         put_back: Option<u32>,
-        /// For `git_show_trashed`.
+        /// For `git_show_trashed`. Without it and `put_back` the file is in the Trash all the same,
+        /// where the question said it goes there, and the system did not tell its place.
         trashed: Option<u32>,
         /// Names that Git still has as staged, since another Git held its index all the while.
         still_staged: Vec<String>,
