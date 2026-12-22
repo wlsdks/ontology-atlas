@@ -215,12 +215,14 @@ pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
 
 /// Whether two paths, however they are spelled, lead to one folder.
 fn is_same_folder(one: &Path, other: &Path) -> bool {
-    let real = |path: &Path| {
-        crate::vault::scope::may_look_at(path)
-            .then(|| confined_files::real_path(path).ok())
-            .flatten()
-    };
-    real(one).is_some_and(|folder| real(other) == Some(folder))
+    real_folder(one).is_some_and(|folder| real_folder(other) == Some(folder))
+}
+
+/// Where a path leads; `None` when nothing is there, or the disk may not be asked about it.
+fn real_folder(path: &Path) -> Option<PathBuf> {
+    crate::vault::scope::may_look_at(path)
+        .then(|| confined_files::real_path(path).ok())
+        .flatten()
 }
 
 /// A folder as another program and the page take it: without the `\\?\` Windows may put before it.

@@ -1001,6 +1001,39 @@ fn a_map_bound_to_nothing_or_to_an_opened_folder_answers_every_call() {
     conversations.close("main", "c1");
 }
 
+/// `shop` was connected, then renamed to `store`, and `store` opened: the record still says `shop`.
+#[test]
+fn a_project_folder_renamed_since_it_was_connected_keeps_its_briefs_and_must_be_named_again() {
+    let base = temp_dir("renamed-project");
+    let store = base.join("store");
+    let map = store.join("atlas");
+    std::fs::create_dir_all(&map).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&store));
+    let vault_path = map.to_string_lossy().into_owned();
+    let conversations = Conversations::default();
+    let gone = base.join("shop").to_string_lossy().into_owned();
+    let opened = store.to_string_lossy().into_owned();
+    // Alone, and as a second project's row beside one that is opened.
+    for roots in [vec![gone.as_str()], vec![opened.as_str(), gone.as_str()]] {
+        bind_projects(&map, &roots);
+        for (name, arguments) in calls_that_read_a_bound_folder() {
+            conversations
+                .call(fake_program, "main", "c1", &vault_path, name, &arguments)
+                .unwrap_or_else(|error| panic!("{} rows, {arguments}: {error}", roots.len()));
+        }
+    }
+    conversations.close("main", "c1");
+    assert_eq!(
+        folder_to_connect(&vault_path, Some("projects/1")),
+        None,
+        "neither the folder that is gone nor, unasked, the opened one: its disk may be unplugged"
+    );
+    assert_eq!(
+        folder_to_connect(&vault_path, Some("projects/0")),
+        Some(opened)
+    );
+}
+
 /// Connected after the folder was opened, so no launch has granted the repository yet.
 #[test]
 fn a_map_inside_its_connected_repository_is_built_from_that_repository() {

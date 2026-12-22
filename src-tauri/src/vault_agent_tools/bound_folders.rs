@@ -1,7 +1,7 @@
 //! The folders a map's binding file names. Anyone may have written that file, and a few calls read
 //! those folders without naming one, so no gate sees the path: they are checked here instead.
 
-use std::path::{Component, Path};
+use std::path::Path;
 
 use project_source::{BindingsRead, read_source_bindings};
 use serde_json::Value;
@@ -35,16 +35,13 @@ fn reads_bound_folders(name: &str, arguments: &Value) -> bool {
     }
 }
 
-/// A folder deleted since it was opened is judged as it is spelled: there is nothing to read.
+/// A folder that is not there, moved or deleted since it was connected, has nothing in it to read.
 fn is_opened(vault: &Path, folder: &Path) -> bool {
     if !crate::vault::scope::may_look_at(folder) {
         return false;
     }
     let Ok(resolved) = crate::verbatim::canonicalize(folder) else {
-        return !folder
-            .components()
-            .any(|part| matches!(part, Component::ParentDir))
-            && crate::vault::grants::is_source_granted(folder);
+        return true;
     };
     crate::vault::grants::is_source_granted(&resolved)
         || matches!(crate::git::find_repo_root(vault), Ok(Some(root)) if root == resolved)

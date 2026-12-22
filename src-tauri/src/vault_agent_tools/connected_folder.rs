@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 
-use super::{is_same_folder, opened_project, vault_root};
+use super::{is_same_folder, opened_project, real_folder, vault_root};
 
 /// The project's own binding; with no binding in the map, the project the person opened, else the
 /// folder the server would infer. `None` when none of these is certain, so the model must name
-/// one: a project that matches no binding may be spelled another way than the map records it, and
-/// a binding file that does not read may hold any.
+/// one: a project that matches no binding may be spelled another way than the map records it, a
+/// binding file that does not read may hold any, and a bound folder that is not there may have
+/// moved or be on a disk that is not plugged in.
 pub(crate) fn folder_to_connect(vault_path: &str, project: Option<&str>) -> Option<String> {
     let vault = vault_root(vault_path).ok()?;
     let bindings = read_source_bindings(&vault);
@@ -18,7 +19,7 @@ pub(crate) fn folder_to_connect(vault_path: &str, project: Option<&str>) -> Opti
         BindingsRead::Missing => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(all) if all.is_empty() => unbound_folder(vault_path, &vault),
         BindingsRead::Ok(_) => match bindings.bound_to(project?.trim()).as_slice() {
-            [only] if Path::new(&only.root_path).is_absolute() => {
+            [only] if real_folder(Path::new(&only.root_path)).is_some() => {
                 Some(as_the_page_spells_it(vault_path, &only.root_path))
             }
             _ => None,
