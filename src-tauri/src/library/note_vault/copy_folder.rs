@@ -2,8 +2,10 @@
 //! Two vaults may share a name, so the record says whose a folder is, not the name; and what
 //! could not be looked at is never taken for absent.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use ::confined_files::folded_name;
 
@@ -45,6 +47,8 @@ pub(super) struct CopyFolder {
     pub(super) path: PathBuf,
     pub(super) standing: Standing,
     pub(super) recorded: RecordedFolder,
+    /// The recorded hashes by folded path, made for the first path the record spells otherwise.
+    recorded_folded: OnceLock<HashMap<String, String>>,
 }
 
 /// A note against its copy.
@@ -53,11 +57,17 @@ pub(super) struct Comparison {
     /// The copy's sha256 when Atlas can vouch that nobody's words are lost by replacing it: it
     /// wrote those bytes, or the note holds the same.
     pub(super) vouched: Option<String>,
+    /// The sha256 of a copy nothing is recorded of: only the person may have it replaced.
+    pub(super) unrecorded: Option<String>,
 }
 
 impl Comparison {
     fn of(change: NoteVaultChange, vouched: Option<String>) -> Self {
-        Self { change, vouched }
+        Self {
+            change,
+            vouched,
+            unrecorded: None,
+        }
     }
 }
 
@@ -72,6 +82,7 @@ impl CopyFolder {
             name: name.to_string(),
             standing,
             recorded: recorded.unwrap_or_default(),
+            recorded_folded: OnceLock::new(),
         };
         let own_name = vault.copy_folder_name();
         if refuse_linked_folder(&sources).is_err() || refuse_linked_folder(&vaults).is_err() {
@@ -130,6 +141,21 @@ impl CopyFolder {
         matches!(self.standing, Standing::Ours | Standing::Recognised)
     }
 
+    /// What Atlas last wrote to the copy at `below`. A vault folder renamed in letter case alone still
+    /// reaches that copy on a disk that ignores case, while the record has the earlier spelling.
+    fn recorded_hash(&self, below: &str) -> Option<&String> {
+        let copies = &self.recorded.copies;
+        copies.get(below).or_else(|| {
+            let folded = self.recorded_folded.get_or_init(|| {
+                copies
+                    .iter()
+                    .map(|(below, hash)| (folded_name(below), hash.clone()))
+                    .collect()
+            });
+            folded.get(&folded_name(below))
+        })
+    }
+
     /// `/`-joined `below` under the folder, joined part by part for a Windows verbatim path.
     fn at(&self, below: &str) -> PathBuf {
         joined(&self.path, below)
@@ -169,20 +195,34 @@ impl CopyFolder {
         let Ok(copy_hash) = hash_path(&landed) else {
             return Comparison::of(NoteVaultChange::Changed, None);
         };
+        let recorded = self.recorded_hash(&note.below);
         let same_length = copy.len() == note.offer.length();
-        let note_hash = same_length.then(|| note_hash(&note.offer));
-        if note_hash.as_ref().and_then(Option::as_ref) == Some(&copy_hash) {
-            return Comparison::of(NoteVaultChange::Same, Some(copy_hash));
-        }
-        let recorded = self.recorded.copies.get(&note.below);
-        if recorded == Some(&copy_hash) {
+        if !same_length && recorded == Some(&copy_hash) {
             return Comparison::of(NoteVaultChange::Changed, Some(copy_hash));
         }
-        match note_hash {
+        // A length alone tells an unrecorded copy apart; only an edited one's note is read for more.
+        let note_hash = match (same_length || recorded.is_some()).then(|| note_hash(&note.offer)) {
             // The note could not be read, so nobody knows whether the copy differs.
-            Some(None) => Comparison::of(NoteVaultChange::Changed, None),
-            _ if recorded.is_some() => Comparison::of(NoteVaultChange::Edited, None),
-            _ => Comparison::of(NoteVaultChange::Unrecorded, None),
+            Some(None) if recorded != Some(&copy_hash) => {
+                return Comparison::of(NoteVaultChange::Changed, None);
+            }
+            read => read.flatten(),
+        };
+        if note_hash.as_ref() == Some(&copy_hash) {
+            return Comparison::of(NoteVaultChange::Same, Some(copy_hash));
+        }
+        match recorded {
+            Some(recorded) if *recorded == copy_hash => {
+                Comparison::of(NoteVaultChange::Changed, Some(copy_hash))
+            }
+            Some(recorded) if note_hash.as_ref() == Some(recorded) => {
+                Comparison::of(NoteVaultChange::Same, None)
+            }
+            Some(_) => Comparison::of(NoteVaultChange::Edited, None),
+            None => Comparison {
+                unrecorded: Some(copy_hash),
+                ..Comparison::of(NoteVaultChange::Unrecorded, None)
+            },
         }
     }
 

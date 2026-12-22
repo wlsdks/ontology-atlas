@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import type { NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { cn } from '@/shared/lib/cn';
 
-import { namesShown, type noteVaultKeptCopies, noteVaultLeftOut } from '../model/note-vault-flow';
+import { namesShown, noteVaultLeftOut } from '../model/note-vault-flow';
 
 /**
  * What the press will not bring though the vault holds it, before the press: why, how many and
@@ -12,19 +12,24 @@ import { namesShown, type noteVaultKeptCopies, noteVaultLeftOut } from '../model
 export function NoteVaultLeftOut({
   id,
   scan,
-  kept,
+  edited,
   className,
 }: {
   id: string;
   scan: NoteVaultScan;
-  kept: ReturnType<typeof noteVaultKeptCopies>;
+  /** Copies both sides changed, which stay as they are here. */
+  edited: readonly string[];
   className?: string;
 }) {
   const t = useTranslations('libraryImport.noteVault');
   const tReason = useTranslations('library.drop.skippedReasons');
   const rows = [
-    ...kept.map(({ change, names }) => ({ key: change as string, label: t(change), count: names.length, names })),
-    ...noteVaultLeftOut(scan).map(({ reason, count, names }) => ({ key: reason, label: tReason(reason), count, names })),
+    ...(edited.length > 0 ? [{ key: 'edited', label: t('edited'), count: edited.length, names: edited }] : []),
+    ...noteVaultLeftOut(scan).map(({ reason, count, names }) => ({
+      key: reason, label: tReason(reason), count,
+      // One entry may be a whole folder of notes, left out unlooked for its name.
+      names: names.map((name) => (name.endsWith('/') ? t('wholeFolder', { name: name.slice(0, -1) }) : name)),
+    })),
   ];
   if (rows.length === 0) return null;
   return (
@@ -43,7 +48,8 @@ export function NoteVaultLeftOut({
           </li>
         ))}
       </ul>
-      {kept.length > 0 ? <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('takeVaults')}</p> : null}
+      {scan.skippedCounts.secretName > 0 ? <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('secretNameHint')}</p> : null}
+      {edited.length > 0 ? <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('takeVaults')}</p> : null}
     </section>
   );
 }

@@ -30,6 +30,7 @@ const file = (relative: string, change: NoteVaultFile['change'] = 'new'): NoteVa
   path: `/Users/probe/obsidian-vault/${relative}`,
   relativePath: `obsidian/obsidian-vault/${relative}`,
   size: 40,
+  replacePath: change === 'unrecorded' ? `replace:${relative}` : null,
   change,
 });
 const row = (folder: string | null, files: NoteVaultFile[], broughtBefore = false): NoteVaultRow => ({ folder, broughtBefore, files });
@@ -119,7 +120,7 @@ describe('what a vault holds and Atlas will not bring', () => {
     draw({ droppedNoteVault: VAULT });
     await confirm();
     expect(leftOut()).toEqual([
-      ['secretName', 'Named like a password or key file7Tokens 0/, Tokens 1/, Tokens 2/, Tokens 3/, Tokens 4/ +2'],
+      ['secretName', 'Named like a password or key file7all of Tokens 0, all of Tokens 1, all of Tokens 2, all of Tokens 3, all of Tokens 4 +2'],
       ['agentInstructions', 'Instructions for agents, such as CLAUDE.md1CLAUDE.md'],
       ['unread', 'Not looked into: no access, a link, or too deep1Linked'],
     ]);
@@ -133,7 +134,7 @@ describe('what a vault holds and Atlas will not bring', () => {
     }));
     draw({ droppedNoteVault: VAULT });
     await confirm();
-    expect(leftOut()).toEqual([['secretName', 'Named like a password or key file1Design tokens/']]);
+    expect(leftOut()).toEqual([['secretName', 'Named like a password or key file1all of Design tokens']]);
   });
 
   it('is not mentioned when nothing is left out', async () => {
@@ -162,14 +163,50 @@ describe('a vault brought again', () => {
     ], { broughtBefore: true }));
     draw({ droppedNoteVault: VAULT });
     await confirm();
-    expect(leftOut()).toEqual([['edited', 'Edited here since the last bring, so your copy stays1Ideas.md']]);
+    const edited = [['edited', 'Also changed in the vault; your edited copy here stays1Ideas.md']];
+    expect(leftOut()).toEqual(edited);
+    expect(screen.getByTestId('library-import-note-vault-again')).toHaveTextContent('1 changed · 0 unchanged · 1 keeps the copy here');
+    expect(screen.queryByTestId('library-import-note-vault-unrecorded')).toBeNull();
     fireEvent.click(rowOf('Projects'));
-    expect(leftOut()).toEqual([
-      ['edited', 'Edited here since the last bring, so your copy stays1Ideas.md'],
-      ['unrecorded', 'Different here with no record of which side changed, so the copy here stays1Projects/Alpha.md'],
-    ]);
-    expect(screen.getByTestId('library-import-note-vault-left-out')).toHaveTextContent('delete its copy here and bring the vault again');
+    expect(leftOut()).toEqual(edited);
+    expect(screen.getByTestId('library-import-note-vault-again')).toHaveTextContent('1 changed · 0 unchanged · 2 keep the copy here');
+    expect(screen.getByTestId('library-import-note-vault-unrecorded')).toHaveTextContent('1 note differs from its copy here.');
+    expect(screen.getByTestId('library-import-note-vault-unrecorded')).toHaveTextContent('Projects/Alpha.md');
+    expect(screen.getByTestId('library-import-note-vault-left-out')).toHaveTextContent('Edits made here will be lost.');
     expect(copyButton()).toHaveTextContent('Bring 1 change');
+  });
+
+  it('replaces a copy nothing is recorded of only once the person says so', async () => {
+    native.scan.mockResolvedValue(scanOf([
+      row(null, [file('Ideas.md', 'edited'), file('Inbox.md', 'unrecorded')], true),
+    ], { broughtBefore: true }));
+    const { onCopyNoteVault } = draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(copyButton()).toBeDisabled();
+    const replace = screen.getByTestId('library-import-note-vault-replace-unrecorded');
+    expect(replace).not.toBeChecked();
+    fireEvent.click(replace);
+    expect(screen.getByTestId('library-import-note-vault-again')).toHaveTextContent('1 changed · 0 unchanged · 1 keeps the copy here');
+    fireEvent.click(copyButton());
+    expect(onCopyNoteVault).toHaveBeenCalledWith(expect.anything(), [{ ...file('Inbox.md', 'unrecorded'), path: 'replace:Inbox.md' }]);
+  });
+
+  it('never says nothing is new while a folder left unticked holds new notes', async () => {
+    native.scan.mockResolvedValue(scanOf([
+      row(null, [file('Inbox.md', 'same')], true),
+      row('Later', [file('Later/One.md'), file('Later/Two.pdf')]),
+    ], { broughtBefore: true }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    expect(copyButton()).toBeDisabled();
+    expect(copyButton()).not.toHaveTextContent('Nothing new');
+    expect(screen.getByTestId('library-import-note-vault-news-unticked')).toHaveTextContent('2 notes not brought yet are in folders you have not chosen.');
+    expect(screen.getAllByTestId('library-import-note-vault-new-row')).toHaveLength(1);
+    // Nothing is replaced, so nothing says so.
+    expect(screen.queryByText(/replace their earlier copies/)).toBeNull();
+    fireEvent.click(rowOf('Later'));
+    expect(screen.queryByTestId('library-import-note-vault-news-unticked')).toBeNull();
+    expect(copyButton()).toHaveTextContent('Bring 2 changes');
   });
 
   it('names instruction files an earlier bring already copied', async () => {

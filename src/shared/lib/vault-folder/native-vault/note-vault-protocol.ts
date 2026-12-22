@@ -29,7 +29,12 @@ path: string,
 /**
  * Where the copy lands under `sources/`: `obsidian/<vault>/…`.
  */
-relativePath: string, size: number, change: NoteVaultChange, };
+relativePath: string, size: number, change: NoteVaultChange,
+/**
+ * The offer that puts the note over an `unrecorded` copy as the scan saw it. The page sends it
+ * only where the person chose the vault's version; `null` for every other change.
+ */
+replacePath: string | null, };
 
 /**
  * The notes at the top of the vault (`folder` null) or under one first-level folder.

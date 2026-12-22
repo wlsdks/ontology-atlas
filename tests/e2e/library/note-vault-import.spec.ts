@@ -46,7 +46,7 @@ function scanOf({ inGitWorkTree }: { inGitWorkTree: boolean }): { scan: NoteVaul
     const path = `${VAULT_PATH}/${relative}`;
     bodies[path] = body;
     const row = rows.get(folder) ?? { folder, broughtBefore: false, files: [] };
-    row.files.push({ path, relativePath: `obsidian/${VAULT.name}/${relative}`, size: new TextEncoder().encode(body).length, change: "new" });
+    row.files.push({ path, relativePath: `obsidian/${VAULT.name}/${relative}`, size: new TextEncoder().encode(body).length, change: "new", replacePath: null });
     rows.set(folder, row);
   }
   const ordered = [...rows.values()].sort((left, right) =>
@@ -197,7 +197,7 @@ test.describe("an Obsidian vault comes in as sources", () => {
     const lines = confirm.getByTestId("library-import-note-vault-left-out-row");
     await expect(lines).toHaveCount(4);
     await expect(lines.nth(0)).toContainText("Projects/Project Alpha.md");
-    await expect(lines.nth(1)).toContainText("Design tokens/, People/passwords.md");
+    await expect(lines.nth(1)).toContainText("all of Design tokens, People/passwords.md");
     expect(await copiesAsked(page)).toBe(0);
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Bring 2 changes");
   });

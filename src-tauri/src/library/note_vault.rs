@@ -55,12 +55,14 @@ pub enum NoteVaultChange {
     /// The copy is as Atlas wrote it and the note now holds other bytes, or one of the two could
     /// not be read to tell.
     Changed,
+    /// Nothing to bring: the copy holds the note's bytes, or was edited here while the note stayed
+    /// as Atlas last brought it.
     Same,
-    /// The copy holds bytes Atlas has no record of writing there, so it may hold the person's
-    /// words: no bring replaces it.
+    /// Both sides changed since the last bring. The copy may hold the person's words, so no bring
+    /// replaces it.
     Edited,
     /// The copy differs and nothing says who changed which: Atlas has no record of writing it. It
-    /// may hold somebody's words, so no bring replaces it either.
+    /// may hold somebody's words, so a bring replaces it only through `replace_path`.
     Unrecorded,
 }
 
@@ -75,6 +77,9 @@ pub struct NoteVaultFile {
     #[cfg_attr(test, ts(type = "number"))]
     pub size: u64,
     pub change: NoteVaultChange,
+    /// The offer that puts the note over an `unrecorded` copy as the scan saw it. The page sends it
+    /// only where the person chose the vault's version; `null` for every other change.
+    pub replace_path: Option<String>,
 }
 
 /// The notes at the top of the vault (`folder` null) or under one first-level folder.
@@ -463,18 +468,35 @@ fn offered_rows(
             "{NOTE_VAULT_SOURCES_FOLDER}/{}/{}",
             folder.name, note.within
         );
-        let key = format!("{key_prefix}{}", note.offer.canonical.to_string_lossy());
+        let canonical = note.offer.canonical.to_string_lossy();
+        let key = format!("{key_prefix}{canonical}");
+        let replace_key = comparison
+            .unrecorded
+            .as_ref()
+            .map(|_| format!("{key_prefix}replace:{canonical}"));
         row.files.push(NoteVaultFile {
             path: key.clone(),
             relative_path: relative.clone(),
             size: note.offer.length(),
             change: comparison.change,
+            replace_path: replace_key.clone(),
         });
         let copy = NoteVaultCopy {
             bring: bring.clone(),
             below: note.below,
             replaces: comparison.vouched,
         };
+        if let Some(replace_key) = replace_key {
+            let over = NoteVaultCopy {
+                replaces: comparison.unrecorded,
+                ..copy.clone()
+            };
+            let offer = note.offer.clone();
+            offers.push((
+                replace_key,
+                offer.into_note_vault_copy(relative.clone(), over),
+            ));
+        }
         offers.push((key, note.offer.into_note_vault_copy(relative, copy)));
     }
     let rows = rows

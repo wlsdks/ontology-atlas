@@ -32,6 +32,7 @@ const file = (relative: string, change: 'new' | 'changed' | 'same') => ({
   path: `/notes/obsidian-vault/${relative}`,
   relativePath: `obsidian/obsidian-vault/${relative}`,
   size: 100,
+  replacePath: null,
   change,
 });
 const SCAN: NoteVaultScan = {

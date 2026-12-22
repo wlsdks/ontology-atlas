@@ -32,37 +32,54 @@ function tickedRows(scan: NoteVaultScan, ticked: ReadonlySet<string>): NoteVault
   return scan.rows.filter((row) => ticked.has(noteVaultRowKey(row)));
 }
 
+/** What the person ticked: the rows, and whether copies nothing is recorded of take the vault's version. */
+export interface NoteVaultChoice {
+  ticked: ReadonlySet<string>;
+  replaceUnrecorded: boolean;
+}
+
 /**
- * What the press copies: every new or changed file of the ticked rows. An unchanged copy is not
- * sent again, nor is one that may hold somebody's words, which Rust would refuse to replace; and a file of an
- * unticked row never reaches Rust.
+ * What the press copies: every new or changed file of the ticked rows, and an unrecorded one under
+ * its own offer once the person chose the vault's version. An unchanged copy is not sent again, nor
+ * is one both sides edited, which Rust would refuse to replace; and a file of an unticked row never
+ * reaches Rust.
  */
-export function noteVaultFilesToCopy(scan: NoteVaultScan, ticked: ReadonlySet<string>): NoteVaultFile[] {
-  return tickedRows(scan, ticked).flatMap((row) => row.files.filter((file) => file.change === 'new' || file.change === 'changed'));
+export function noteVaultFilesToCopy(scan: NoteVaultScan, { ticked, replaceUnrecorded }: NoteVaultChoice): NoteVaultFile[] {
+  return tickedRows(scan, ticked).flatMap((row) => row.files.flatMap((file) => {
+    if (file.change === 'new' || file.change === 'changed') return [file];
+    return replaceUnrecorded && file.replacePath !== null ? [{ ...file, path: file.replacePath }] : [];
+  }));
 }
 
 /** The ticked rows' files by how each stands against its copy, for the bring-again summary. */
 export function noteVaultChangeCounts(
   scan: NoteVaultScan,
-  ticked: ReadonlySet<string>,
-): Record<NoteVaultFile['change'], number> {
+  { ticked, replaceUnrecorded }: NoteVaultChoice,
+): Record<'new' | 'changed' | 'same' | 'kept', number> {
   const counts = { new: 0, changed: 0, same: 0, edited: 0, unrecorded: 0 };
   for (const row of tickedRows(scan, ticked)) for (const file of row.files) counts[file.change] += 1;
-  return counts;
+  const { edited, unrecorded, changed, ...rest } = counts;
+  return replaceUnrecorded ? { ...rest, changed: changed + unrecorded, kept: edited } : { ...rest, changed, kept: edited + unrecorded };
 }
 
-const KEPT_CHANGES = ['edited', 'unrecorded'] as const satisfies readonly NoteVaultFile['change'][];
+/** New and changed files in the rows left unticked, which a "nothing new" must not deny. */
+export function noteVaultNewsUnticked(scan: NoteVaultScan, ticked: ReadonlySet<string>): number {
+  const files = scan.rows.filter((row) => !ticked.has(noteVaultRowKey(row))).flatMap((row) => row.files);
+  return files.filter((file) => file.change === 'new' || file.change === 'changed').length;
+}
 
-/**
- * Copies in the ticked rows that differ from the vault and stay, by their paths below the copy
- * folder: edited here, or with no record of who changed what.
- */
-export function noteVaultKeptCopies(scan: NoteVaultScan, ticked: ReadonlySet<string>) {
-  const files = tickedRows(scan, ticked).flatMap((row) => row.files);
-  return KEPT_CHANGES.map((change) => ({
-    change,
-    names: files.filter((file) => file.change === change).map((file) => file.relativePath.split('/').slice(2).join('/')),
-  })).filter((kept) => kept.names.length > 0);
+/** Nothing of the row was ever copied here. */
+export const isNewNoteVaultRow = (row: NoteVaultRow): boolean => row.files.every((file) => file.change === 'new');
+
+/** Whether every one is a note; a bring takes PDFs and other documents too, and the count then says so. */
+export const areAllNotes = (files: readonly NoteVaultFile[]): boolean => files.every((file) => /\.(md|markdown)$/i.test(file.relativePath));
+
+/** Copies of the ticked rows that stand as `change`, by their paths below the copy folder. */
+export function noteVaultCopiesThat(scan: NoteVaultScan, ticked: ReadonlySet<string>, change: 'edited' | 'unrecorded'): string[] {
+  return tickedRows(scan, ticked)
+    .flatMap((row) => row.files)
+    .filter((file) => file.change === change)
+    .map((file) => file.relativePath.split('/').slice(2).join('/'));
 }
 
 const LEFT_OUT_REASONS = ['secretName', 'agentInstructions', 'unread'] as const satisfies readonly DiscoverySkipReason[];

@@ -656,8 +656,21 @@ fn a_rename_the_disk_folds_does_not_make_copies_gone() {
         // A file system that keeps both apart holds neither old path: both copies are gone.
         return;
     }
+    fs::write(
+        vault.join("people/Lee Jun.md"),
+        "# Lee Jun, edited in the vault\n",
+    )
+    .unwrap();
     let scan = scan_for(&root, &vault);
     assert_eq!(scan.gone, 0);
+    assert_eq!(
+        (
+            count(&scan, NoteVaultChange::Changed),
+            count(&scan, NoteVaultChange::Unrecorded)
+        ),
+        (1, 0),
+        "Atlas recorded the copy, under the folder's earlier letter case"
+    );
 }
 
 #[test]
@@ -831,13 +844,25 @@ fn a_copy_the_person_edited_is_never_replaced() {
     // `Projects/Index.md` is edited here only after the scan compared it.
     fs::write(vault.join("Projects/Index.md"), "# Projects, edited\n").unwrap();
     let again = scan_for(&root, &vault);
-    assert_eq!(count(&again, NoteVaultChange::Edited), 2);
+    let edited = again
+        .rows
+        .iter()
+        .flat_map(|row| &row.files)
+        .filter(|file| file.change == NoteVaultChange::Edited);
+    let edited: Vec<_> = edited.map(|file| file.relative_path.as_str()).collect();
+    assert_eq!(
+        edited,
+        ["obsidian/obsidian-vault/Ideas.md"],
+        "the vault holds nothing newer for a note edited here alone"
+    );
     assert_eq!(count(&again, NoteVaultChange::Changed), 1);
     fs::write(landing.join("Projects/Index.md"), words).unwrap();
 
     let results = bring(
         &root,
-        &paths_where(&again, |file| file.change != NoteVaultChange::Same),
+        &paths_where(&again, |file| {
+            file.change != NoteVaultChange::Same || file.relative_path.ends_with("/Home.md")
+        }),
     );
     let reasons: Vec<_> = results.iter().map(|row| row.reason.as_deref()).collect();
     assert_eq!(reasons, [Some("copy-changed-here"); 3]);
@@ -848,6 +873,57 @@ fn a_copy_the_person_edited_is_never_replaced() {
             "{edited} lost the person's words"
         );
     }
+}
+
+#[test]
+fn a_copy_nothing_is_recorded_of_is_replaced_only_where_the_person_chose_it() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-unrecorded-copy");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let landing = Path::new(&root).join(LANDING);
+    // An Atlas from before the record brought these copies.
+    fs::remove_file(Path::new(&root).join(COPIES_RECORD)).unwrap();
+    let newer = "# Newer in the vault\n";
+    for name in ["Home.md", "Ideas.md"] {
+        fs::write(vault.join(name), newer).unwrap();
+    }
+
+    let scan = scan_for(&root, &vault);
+    let files = || scan.rows.iter().flat_map(|row| &row.files);
+    assert_eq!(count(&scan, NoteVaultChange::Unrecorded), 2);
+    assert!(files().all(|file| {
+        file.replace_path.is_some() == (file.change == NoteVaultChange::Unrecorded)
+    }));
+    let before = fs::read_to_string(landing.join("Home.md")).unwrap();
+    let plain = bring(
+        &root,
+        &paths_where(&scan, |file| file.change == NoteVaultChange::Unrecorded),
+    );
+    assert!(
+        plain
+            .iter()
+            .all(|row| row.reason.as_deref() == Some("copy-changed-here"))
+    );
+    assert_eq!(
+        fs::read_to_string(landing.join("Home.md")).unwrap(),
+        before,
+        "the plain offer never replaces it"
+    );
+
+    // Words written after the scan are not what the person agreed to lose.
+    let words = "# Mine, after the scan\n";
+    fs::write(landing.join("Ideas.md"), words).unwrap();
+    let chosen: Vec<_> = files()
+        .filter_map(|file| file.replace_path.clone())
+        .collect();
+    bring(&root, &chosen);
+    assert_eq!(fs::read_to_string(landing.join("Home.md")).unwrap(), newer);
+    assert_eq!(fs::read_to_string(landing.join("Ideas.md")).unwrap(), words);
+
+    // What was replaced is recorded, so the vault's next version comes without asking.
+    fs::write(vault.join("Home.md"), "# Newer still\n").unwrap();
+    assert_eq!(count(&scan_for(&root, &vault), NoteVaultChange::Changed), 1);
 }
 
 /// Folders the walk cannot see into: `None` when this user can read every folder (root).

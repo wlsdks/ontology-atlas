@@ -389,3 +389,11 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
   and names the instruction files an earlier bring copied. The secret-name rule
   stays as wide for folders as for files. Decision: "Bringing a vault again
   keeps a copy the person edited" (2026-12-23).
+- 2026-12-23, after a planner's review and a usability run in the real app: a
+  copy edited here whose note did not change is `same`, so only a copy both
+  sides changed is listed as staying. Copies brought before the record existed
+  can be replaced with one tick, each only as the scan saw it. A folder never
+  brought is marked, and new notes in unticked folders are counted instead of
+  "nothing new". A folder renamed in letter case keeps its record where the disk
+  ignores case. A folder left out for its name reads as a whole folder. The
+  press stays in view under a long list.

@@ -7,11 +7,14 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import {
   allNoteVaultRowsTicked,
+  areAllNotes,
   isBringAgain,
+  isNewNoteVaultRow,
   namesShown,
   noteVaultChangeCounts,
+  noteVaultCopiesThat,
   noteVaultFilesToCopy,
-  noteVaultKeptCopies,
+  noteVaultNewsUnticked,
   noteVaultRowKey,
 } from '../model/note-vault-flow';
 import type { NoteVaultState } from '../model/use-note-vault';
@@ -32,6 +35,7 @@ export function ImportNoteVaultStep({
   onBack,
   onChooseAnother,
   onToggleRow,
+  onReplaceUnrecorded,
   onToggleAll,
   onCopy,
 }: {
@@ -44,6 +48,8 @@ export function ImportNoteVaultStep({
   onBack: () => void;
   onChooseAnother: () => void;
   onToggleRow: (key: string, ticked: boolean) => void;
+  /** The person chose the vault's version of the copies nothing is recorded of, or took it back. */
+  onReplaceUnrecorded: (replace: boolean) => void;
   onToggleAll: () => void;
   onCopy: () => void;
 }) {
@@ -66,14 +72,14 @@ export function ImportNoteVaultStep({
     );
   }
 
-  const { scan, ticked } = state;
+  const { scan, ticked, replaceUnrecorded } = state;
   if (scan.state !== 'ready') {
     return (
       <div data-testid={id} data-state={scan.state} className="mt-2 flex flex-col gap-4">
         <p role="status" data-testid={`${id}-${scan.state}`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
           {t(scan.state, { name: scan.vault })}
         </p>
-        <NoteVaultLeftOut id={id} scan={scan} kept={[]} />
+        <NoteVaultLeftOut id={id} scan={scan} edited={[]} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" onClick={onBack}>
             {tImport('back')}
@@ -87,8 +93,10 @@ export function ImportNoteVaultStep({
   }
 
   const again = isBringAgain(scan);
-  const files = noteVaultFilesToCopy(scan, ticked);
-  const counts = again ? noteVaultChangeCounts(scan, ticked) : null;
+  const files = noteVaultFilesToCopy(scan, state);
+  const counts = again ? noteVaultChangeCounts(scan, state) : null;
+  const newsUnticked = noteVaultNewsUnticked(scan, ticked);
+  const unrecorded = noteVaultCopiesThat(scan, ticked, 'unrecorded');
   const selectAllId = `${id}-select-all`;
   return (
     <div data-testid={id} data-state="ready" data-again={again} className="mt-1 flex flex-col">
@@ -101,7 +109,8 @@ export function ImportNoteVaultStep({
           <p data-testid={`${id}-again`} className="break-keep text-body leading-prose text-[color:var(--color-text-primary)] tabular-nums">
             {t('againSummary', counts)}
           </p>
-          <p className={NOTE}>{t('againReplace')}</p>
+          {newsUnticked > 0 ? <p data-testid={`${id}-news-unticked`} className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)] tabular-nums">{t('newsUnticked', { count: newsUnticked })}</p> : null}
+          {counts.changed > 0 ? <p className={NOTE}>{t('againReplace')}</p> : null}
         </div>
       ) : null}
       {/* Before the list, not under it: it changes what the press does to the repository. */}
@@ -147,7 +156,7 @@ export function ImportNoteVaultStep({
             label={null}
             className="order-first shrink-0 gap-0"
           />
-          <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)]">{t('countColumn')}</span>
+          <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)]">{t('countColumn', { only: areAllNotes(scan.rows.flatMap((row) => row.files)) ? 'notes' : 'mixed' })}</span>
         </li>
         {scan.rows.map((row) => {
           const key = noteVaultRowKey(row);
@@ -163,6 +172,7 @@ export function ImportNoteVaultStep({
                   <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
                     <span className={row.folder === null ? 'min-w-0 text-[color:var(--color-text-secondary)]' : 'min-w-0 [overflow-wrap:anywhere]'}>
                       {row.folder === null ? t('topLevel') : row.folder.normalize('NFC')}
+                      {again && isNewNoteVaultRow(row) ? <span data-testid={`${id}-new-row`} className="ml-2 text-label text-[color:var(--color-text-tertiary)]">{t('newRow')}</span> : null}
                     </span>
                     <span data-testid={`${id}-count`} className="shrink-0 text-label tabular-nums text-[color:var(--color-text-tertiary)]">
                       {t('folderCount', { count: row.files.length })}
@@ -175,7 +185,22 @@ export function ImportNoteVaultStep({
         })}
       </ul>
 
-      <NoteVaultLeftOut id={id} scan={scan} kept={noteVaultKeptCopies(scan, ticked)} className="mt-3" />
+      {unrecorded.length > 0 ? (
+        <div data-testid={`${id}-unrecorded`} className="mt-3 flex flex-col gap-1 rounded-card bg-[color:var(--color-overlay-2)] px-3.5 py-2.5 text-label leading-prose">
+          <p id={`${id}-unrecorded-why`} className="break-keep text-[color:var(--color-text-secondary)]">{t('unrecorded', { count: unrecorded.length })}</p>
+          <p className="text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{namesShown(unrecorded)}</p>
+          <Checkbox
+            data-testid={`${id}-replace-unrecorded`}
+            aria-describedby={`${id}-unrecorded-why`}
+            checked={replaceUnrecorded}
+            onChange={(event) => onReplaceUnrecorded(event.target.checked)}
+            className="mt-1"
+            label={t('replaceUnrecorded')}
+          />
+        </div>
+      ) : null}
+
+      <NoteVaultLeftOut id={id} scan={scan} edited={noteVaultCopiesThat(scan, ticked, 'edited')} className="mt-3" />
 
       <div className="mt-3 flex flex-col gap-2">
         {scan.instructionCopies.length > 0 ? (
@@ -198,7 +223,8 @@ export function ImportNoteVaultStep({
         ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+      {/* Over the dialog's own padding and always in view: a vault of many folders is longer than the dialog. */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 py-3">
         <Button variant="ghost" onClick={onBack}>
           {tImport('back')}
         </Button>
@@ -209,7 +235,7 @@ export function ImportNoteVaultStep({
           disabled={files.length === 0 || busyLine !== null}
           onClick={onCopy}
         >
-          {again ? t('bringChanges', { count: files.length }) : t('copy', { count: files.length })}
+          {again && (files.length > 0 || newsUnticked === 0) ? t('bringChanges', { count: files.length }) : t('copy', { count: files.length, only: areAllNotes(files) ? 'notes' : 'mixed' })}
         </Button>
       </div>
     </div>

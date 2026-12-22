@@ -12,7 +12,7 @@ import { initialNoteVaultTicks } from './note-vault-flow';
 export type NoteVaultState =
   | { phase: 'idle' }
   | { phase: 'reading'; vault: NoteVaultPick; files: number }
-  | { phase: 'scanned'; vault: NoteVaultPick; scan: NoteVaultScan; ticked: Set<string> };
+  | { phase: 'scanned'; vault: NoteVaultPick; scan: NoteVaultScan; ticked: Set<string>; replaceUnrecorded: boolean };
 
 const IDLE: NoteVaultState = { phase: 'idle' };
 
@@ -54,7 +54,7 @@ export function useNoteVault({ rootPath, pickTitle }: { rootPath: string | null;
       (answer) => {
         if (!live()) return;
         running.current = null;
-        setState(answer ? { phase: 'scanned', vault, scan: answer, ticked: initialNoteVaultTicks(answer) } : IDLE);
+        setState(answer ? { phase: 'scanned', vault, scan: answer, ticked: initialNoteVaultTicks(answer), replaceUnrecorded: false } : IDLE);
       },
       // A stopped walk was left on purpose; any other refusal returns to the tiles, says so and copies nothing.
       (error: unknown) => {
@@ -89,7 +89,11 @@ export function useNoteVault({ rootPath, pickTitle }: { rootPath: string | null;
     setState((current) => (current.phase === 'scanned' ? { ...current, ticked: next } : current));
   }, []);
 
+  const setReplaceUnrecorded = useCallback((replaceUnrecorded: boolean) => {
+    setState((current) => (current.phase === 'scanned' ? { ...current, replaceUnrecorded } : current));
+  }, []);
+
   useEffect(() => stop, [stop]);
 
-  return { state, failed, pick, scan, reset, setTicked };
+  return { state, failed, pick, scan, reset, setTicked, setReplaceUnrecorded };
 }
