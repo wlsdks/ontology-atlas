@@ -88,6 +88,7 @@ function renderAuthoring(
   // Built once, since the hook's effects key on these identities.
   const options = {
     setRouteState: vi.fn(),
+    selectedSlug: null,
     meaningEditorIntent: ask.meaningEditorIntent,
     meaningEditParam: ask.meaningEditParam,
     toast,
@@ -121,6 +122,7 @@ function renderAuthoring(
       expectRemoval: () => () => undefined,
       expectMade: vi.fn(),
       vaultIdentity: "local:fixture" as const,
+      placeRoot: null,
     },
   };
   const hook = renderHook(() => {

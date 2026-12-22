@@ -173,7 +173,7 @@ export function useTopologyKeyboard({
       combo: { key: "n" },
       onFire: () => {
         if (shortcutsSuppressed || !canCreateNode) return;
-        setRouteState((current) => ({ ...current, createNodeIntent: true }));
+        setRouteState((current) => ({ ...current, createNodeIntent: true }), { replace: true });
       },
     },
     {

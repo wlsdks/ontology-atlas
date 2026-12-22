@@ -1,7 +1,7 @@
 import type { useTopologyAuthoring } from "./use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { type CreateNodeKind } from "../../ui/create/CreateNodeForm";
 import { createDefaultsFromSelection } from "./create-defaults";
@@ -58,15 +58,16 @@ export function useTopologyCreateIntent({
     setCreateNodeOpen(true);
   };
   const openCreateFormRef = useLatestRef(openCreateForm);
+  const leaveIntents = useCallback(() => setRouteState((current) => ({
+    ...current,
+    createNodeIntent: false,
+    meaningEditorIntent: false,
+    meaningEditParam: null,
+  }), { replace: true }), [setRouteState]);
   const openCreateNode = useCallback((overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
     openCreateFormRef.current(overrides);
-    setRouteState((current) => ({
-      ...current,
-      createNodeIntent: true,
-      meaningEditorIntent: false,
-      meaningEditParam: null,
-    }));
-  }, [openCreateFormRef, setRouteState]);
+    leaveIntents();
+  }, [leaveIntents, openCreateFormRef]);
   const openCreateNodeWithKind = useCallback(
     (kind: CreateNodeKind) => openCreateNode({ kind, parent: "" }),
     [openCreateNode],
@@ -75,7 +76,7 @@ export function useTopologyCreateIntent({
   /*
    * The address asks for the form (`createNodeIntent`): it opens in the render that first reads the
    * ask with a folder able to take it, React's "adjusting state when a prop changes". Each ask opens
-   * it once, so a close the address has not caught up with yet does not reopen it.
+   * it once, and then leaves the address, so a Back never opens a card that was closed.
    */
   const createAsked = createNodeIntent && canCreateNode;
   const [answeredCreateAsk, setAnsweredCreateAsk] = useState(false);
@@ -83,6 +84,9 @@ export function useTopologyCreateIntent({
     setAnsweredCreateAsk(createAsked);
     if (createAsked && !createNodeOpen) openCreateForm();
   }
+  useEffect(() => {
+    if (createAsked) leaveIntents();
+  }, [createAsked, leaveIntents]);
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,
     topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, openSearch,

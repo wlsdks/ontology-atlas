@@ -38,6 +38,8 @@ describe('useTopologyCreateIntent', () => {
     expect(seen.at(-1)).toBe(false);
     view.rerender(<Page intent canCreate seen={seen} setRouteState={setRouteState} />);
     expect(seen.at(-1)).toBe(true);
-    expect(setRouteState).not.toHaveBeenCalled();
+    // The ask leaves the address, in place, so Back cannot make it again.
+    expect(setRouteState).toHaveBeenCalledTimes(1);
+    expect(setRouteState).toHaveBeenCalledWith(expect.any(Function), { replace: true });
   });
 });

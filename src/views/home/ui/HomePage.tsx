@@ -251,7 +251,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const requestVaultOpen = useCallback(() => {
     void openVault();
   }, [openVault]);
-  const topologyAuthoring = useTopologyAuthoring({ setRouteState, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences });
+  const topologyAuthoring = useTopologyAuthoring({ setRouteState, selectedSlug, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences });
   const {
     nodeEditTarget, agentActivityStatus, agentFocusNodeId, closeCreateNode,
   } = topologyAuthoring;

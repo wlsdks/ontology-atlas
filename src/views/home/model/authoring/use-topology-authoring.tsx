@@ -22,6 +22,7 @@ import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
+import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { useTopologyEdgeInteractions } from "./use-topology-edge-interactions";
 
 /** A concept's document as the edit read it. */
@@ -35,6 +36,7 @@ const nameOf = (node: ConceptEdit["node"]) => node.display ?? node.title;
 
 interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
+  selectedSlug: string | null;
   meaningEditorIntent: boolean;
   meaningEditParam: string | null;
   toast: ReturnType<typeof useToast>;
@@ -52,10 +54,11 @@ interface Options {
     | "documentLost"
     | "expectRemoval"
     | "expectMade"
+    | "placeRoot"
   >;
 }
-export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
-  const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade } = topologyVaultReadModel;
+export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
+  const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade, placeRoot } = topologyVaultReadModel;
   const { tMeaningEditor, t, relationVocabulary, relationRegister, activeLocale } = topologyPreferences;
   const { runManualWrite, undoLastManualWrite } = useManualWriteUndo({ vault, folder: vaultIdentity, expectRemoval, toast, t });
 
@@ -156,12 +159,14 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       relation?: MeaningEditRelation;
       targetId?: string | null;
     }) => {
+      // A choice of another concept is a step Back takes; the editor on it is not, so no Back reopens it.
+      setRouteState((current) => selectTopologyNodeRouteState(current, sourceId));
       setRouteState((current) => ({
-        ...selectTopologyNodeRouteState(current, sourceId),
+        ...current,
         createNodeIntent: false,
         meaningEditorIntent: true,
         meaningEditParam: targetId ? `${relation}:${targetId}` : null,
-      }));
+      }), { replace: true });
     },
     [setRouteState],
   );
@@ -172,7 +177,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       ...current,
       meaningEditorIntent: false,
       meaningEditParam: null,
-    }));
+    }), { replace: true });
   }, [setRouteState, setMeaningEditorState, setMeaningPreview]);
   /*
    * The editor follows the address's edit intent. What the address asks for is read while rendering,
@@ -237,7 +242,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   // The address is the router's: writing the intent out of it is the one step an effect takes.
   useEffect(() => {
     if (!editNeedsVault) return;
-    setRouteState((current) => ({ ...current, meaningEditorIntent: false, meaningEditParam: null }));
+    setRouteState((current) => ({ ...current, meaningEditorIntent: false, meaningEditParam: null }), { replace: true });
   }, [editNeedsVault, setRouteState]);
   // A relation another concept wrote about this one is changed in that concept's document.
   const applyMeaningEditor = useCallback(
@@ -299,13 +304,19 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     () => (agentFocusNodeId && recentChanges.recentNodeIds.has(agentFocusNodeId) ? agentFocusNodeId : null),
     [agentFocusNodeId, recentChanges],
   );
-  const [createNodeOpen, setCreateNodeOpen] = useState(false);
+  // The card stands where the person left it open, on the same concept, until this run ends; the
+  // address never holds it, so no Back reopens one that was closed.
+  const cardMemory = placeRoot && `${placeRoot}:create-card-open-on`;
+  const [createNodeOpen, setCreateNodeOpen] = useState(() => cardMemory !== null && readArrivalMemory<string | null>(cardMemory) === (selectedSlug ?? ""));
+  useEffect(() => {
+    if (cardMemory !== null) writeArrivalMemory(cardMemory, createNodeOpen ? selectedSlug ?? "" : null);
+  }, [cardMemory, createNodeOpen, selectedSlug]);
   const closeCreateNode = useCallback(() => {
     setCreateNodeOpen(false);
     setRouteState((current) => ({
       ...current,
       createNodeIntent: false,
-    }));
+    }), { replace: true });
   }, [setRouteState, setCreateNodeOpen]);
   const canCreateNode = vault.manifest !== null && !vault.example;
   const {
