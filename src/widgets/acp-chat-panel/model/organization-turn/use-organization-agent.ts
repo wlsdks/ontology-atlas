@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { keptPanels } from '../kept-panels';
 import { nextRequestNonce } from '../request-nonce';
 import { useRequestGivenBack } from '../left-request';
 import { useVaultAgentRuntime } from '../use-vault-agent-runtime';
@@ -35,6 +36,7 @@ export function useOrganizationAgent(vaultRoot: string | null) {
 
   /** Takes back a request that has not started, so it never sends. */
   const withdraw = useCallback((nonce: number) => {
+    keptPanels.settleRequest(nonce);
     setRequest((current) => (current?.nonce === nonce ? { ...current, text: '' } : current));
   }, []);
 
@@ -43,6 +45,11 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce } : null),
     [pressed],
   );
-  useRequestGivenBack(vaultRoot, runtime && vaultRoot ? `organization:${vaultRoot}:${runtime.id}` : null, openingRequest);
+  useRequestGivenBack({
+    vaultRoot,
+    keepKey: runtime && vaultRoot ? `organization:${vaultRoot}:${runtime.id}` : null,
+    request: openingRequest,
+    nameOf: (asked) => asked.shown,
+  });
   return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw };
 }

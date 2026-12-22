@@ -45,6 +45,22 @@ describe('a request of an organization screen', () => {
     expect(said.show).toHaveBeenCalledOnce();
   });
 
+  it('is given back when a second one takes its place, unless it is the same one pressed again', () => {
+    const screen = pressed();
+    act(() => screen.result.current.start('Read the sources in /acme.', 'Read 2 sources'));
+    expect(said.show).not.toHaveBeenCalled();
+    act(() => screen.result.current.start('Find the measures.', 'Find measures', 'find-measures'));
+    expect(said.show.mock.calls).toEqual([['requestNotSent.replaced', 'error', undefined, { description: 'Read 2 sources' }]]);
+  });
+
+  it('is given back beside one typed in its conversation', () => {
+    const screen = pressed();
+    keptPanels.seat(KEY, { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false });
+    keptPanels.typedReporter(KEY)({ text: 'Tidy the notes', lead: 'Tidy the notes', seatedDetail: null, runtimeId: 'claude', vaultRoot: '/acme' });
+    screen.unmount();
+    expect(said.show.mock.calls.map(([, , , said]) => said.description)).toEqual(['Read 2 sources', 'Tidy the notes']);
+  });
+
   it('is not given back once it was sent or taken back', () => {
     const sent = pressed();
     keptPanels.sentReporter(KEY)(sent.nonce);

@@ -22,7 +22,7 @@ it('numbers a request anew on each visit, and says so when the page goes before 
   };
   expect(press()).not.toBe(press());
   expect(said.show).toHaveBeenCalledTimes(2);
-  expect(said.show.mock.lastCall).toEqual(['connectStopped.body', 'error', undefined, undefined]);
+  expect(said.show.mock.lastCall).toEqual(['connectStopped.body', 'error', undefined, { description: 'emptyAskAgent' }]);
 });
 
 it('never hands a request to the next folder, and says it was not sent', () => {

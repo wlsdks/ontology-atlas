@@ -42,10 +42,18 @@ interface LeftLibraryRun {
   opening: LeftLibraryRequest | null;
 }
 
+/** Keeps a request that goes on behind a running turn for a Library that opens before that turn ends. */
+export function followLeftLibraryRequest({ vaultRoot, opening }: LeftLibraryRun): () => void {
+  if (opening) left.set(vaultRoot, opening);
+  return () => {
+    left.delete(vaultRoot);
+  };
+}
+
 /** Shows the waiting request on the app session's card until its turn starts and opens a run of its own. */
 export function beginLeftLibraryRequest(
   { vaultRoot, door, opening, ...run }: LeftLibraryRun,
-  stop: () => void,
+  { stop, unsent }: { stop: () => void; unsent: () => void },
 ): (end: LeftRequestEnd) => void {
   if (opening) left.set(vaultRoot, opening);
   const startedAt = Date.now();
@@ -58,9 +66,17 @@ export function beginLeftLibraryRequest(
     };
   }
   const id = workRuns.beginTurn({ ...run, door, startedAt });
-  workRuns.setTurnStop(id, stop);
-  return (end) => {
+  const card = `turn:${id}`;
+  // A folder switch presses the same Stop, but nobody took the request back.
+  workRuns.setTurnStop(id, () => {
+    const entry = workRuns.read().runs.get(card);
+    if (entry?.kind === "turn" && entry.run.switched) unsent();
+    else stop();
+  });
+  return () => {
     left.delete(vaultRoot);
-    workRuns.finishTurn(id, { outcome: end === "unsent" ? "failed" : "cancelled", events: [], vaultRoot }, Date.now());
+    workRuns.finishTurn(id, { outcome: "cancelled", events: [], vaultRoot }, Date.now());
+    // Its words are for a turn that began, and this one did not.
+    workRuns.closeRun(card);
   };
 }
