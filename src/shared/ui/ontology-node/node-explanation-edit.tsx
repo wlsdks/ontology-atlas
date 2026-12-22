@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, PencilLine, X } from "lucide-react";
+import { PencilLine } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
-import { controlClass } from '@/shared/ui/control-class';
+import { Button } from '@/shared/ui/controls/button';
 import { Textarea } from '@/shared/ui/fields/input';
 
 /**
@@ -23,6 +23,8 @@ export interface NodeExplanationEditLabels {
   placeholder: string;
   empty: string;
   saving: string;
+  /** Which keys save. */
+  keysHint: string;
 }
 
 export function NodeExplanationEdit({
@@ -65,6 +67,7 @@ export function NodeExplanationEdit({
     setSaving(true);
     try {
       await onSave(draft);
+      restoreFocus.current = true;
       setEditing(false);
     } catch {
       // The draft is still the person's, and the caller has reported the refusal.
@@ -77,19 +80,13 @@ export function NodeExplanationEdit({
     return (
       <div data-testid="node-explanation-read">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+          <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             {labels.heading}
           </span>
-          <button
-            ref={editButton}
-            type="button"
-            onClick={beginEdit}
-            aria-label={labels.edit}
-            data-testid="node-explanation-edit-button"
-            className={controlClass({ hoverInk: 'strong', hoverSurface: 'lift', shape: "icon", size: "xs", tone: "muted", className: "h-6 w-6 rounded-full" })}
-          >
+          <Button ref={editButton} variant="ghost" size="sm" className="-mr-2" onClick={beginEdit} data-testid="node-explanation-edit-button">
             <PencilLine size={ICON_SIZE.sm} aria-hidden />
-          </button>
+            {labels.edit}
+          </Button>
         </div>
         {/* Rendered, not transcribed: node bodies are Markdown. The textarea edits the source. */}
         {value ? (
@@ -113,33 +110,9 @@ export function NodeExplanationEdit({
 
   return (
     <div data-testid="node-explanation-edit">
-      <div className="flex items-center justify-between gap-2">
-        <span id={headingId} className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-          {labels.heading}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void commit()}
-            disabled={saving}
-            aria-label={labels.save}
-            data-testid="node-explanation-save"
-            className={controlClass({ shape: "icon", size: "xs", tone: "accent", className: "h-6 w-6 rounded-full border border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]" })}
-          >
-            <Check size={ICON_SIZE.sm} aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={saving}
-            aria-label={labels.cancel}
-            data-testid="node-explanation-cancel"
-            className={controlClass({ hoverInk: 'strong', shape: "icon", tone: "muted", className: "h-6 w-6 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset" })}
-          >
-            <X size={ICON_SIZE.sm} aria-hidden />
-          </button>
-        </div>
-      </div>
+      <span id={headingId} className="flex min-h-8 items-center text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+        {labels.heading}
+      </span>
       <Textarea
         labelledBy={headingId}
         className="mt-2 w-full"
@@ -154,8 +127,9 @@ export function NodeExplanationEdit({
         onKeyDown={(e) => {
           if (e.key === "Escape") e.stopPropagation();
           if (isImeComposing(e)) return;
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void commit();
-          else if (e.key === "Escape") {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            if (draft !== value) void commit();
+          } else if (e.key === "Escape") {
             e.preventDefault();
             if (draft === value) cancel();
             else closeKeepingUnsavedText(cancel);
@@ -163,6 +137,16 @@ export function NodeExplanationEdit({
         }}
         data-testid="node-explanation-input"
       />
+      {/* Under the text and in view while a long one is written, away from the window's own close button. */}
+      <div className="sticky bottom-0 flex items-center gap-2 bg-[color:var(--color-panel)] py-2">
+        <span className="mr-auto min-w-0 text-label text-[color:var(--color-text-tertiary)]">{labels.keysHint}</span>
+        <Button variant="ghost" size="sm" onClick={cancel} disabled={saving} data-testid="node-explanation-cancel">
+          {labels.cancel}
+        </Button>
+        <Button variant="primary" size="sm" onClick={() => void commit()} disabled={saving || draft === value} data-testid="node-explanation-save">
+          {saving ? labels.saving : labels.save}
+        </Button>
+      </div>
     </div>
   );
 }

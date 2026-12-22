@@ -6,7 +6,7 @@ import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { commandKey } from "../../lib/keyboard/command-key";
+import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";

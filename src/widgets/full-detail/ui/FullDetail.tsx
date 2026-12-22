@@ -10,6 +10,7 @@ import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
+import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
@@ -27,8 +28,9 @@ import { FullDetailReachPanel, type FullDetailReach } from "./FullDetailReachPan
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
- * The full-detail sheet, core first: a fixed header (kind, title, slug, freshness), then a
- * scrolling column of body, relations, reach, agent prompt, code locations and project source.
+ * The full-detail sheet, core first: a fixed header (kind, title, slug, freshness), then one
+ * scroller: the body beside its code locations and relations, and below both the reach, the agent
+ * prompt and the project source.
  * The host owns the frame; groups come from `buildFullDetailGroups` and reach from Rust's
  * `open_vault_reach`, so numbers cannot drift from the map.
  */
@@ -120,6 +122,8 @@ export interface FullDetailProps {
 
 const SHEET_PAD_X = "px-7";
 const SECTION_CLASS = "mt-6 border-t border-[color:var(--map-panel-border)] pt-5";
+/** Under two columns' width the relations follow the body, a line between them as between the other sections. */
+const SECTION_RULE_WHEN_STACKED = "border-t border-[color:var(--map-panel-border)] pt-5 @[44rem]:border-t-0 @[44rem]:pt-0";
 const SECTION_HEADING_CLASS = "text-body font-[var(--font-weight-signature)] text-[color:var(--map-panel-text-primary)]";
 const SHEET_LINK_CLASS = controlClass({
   shape: "link",
@@ -188,6 +192,7 @@ export function FullDetail({
       placeholder: t("body.placeholder"),
       empty: t("body.empty"),
       saving: t("body.saving"),
+      keysHint: t("body.keysHint", { key: commandKey() }),
     }),
     [t],
   );
@@ -315,10 +320,13 @@ export function FullDetail({
       <div
         data-fulldetail-scroll
         // The fade sits inside the bottom padding, so it only touches content that scrolls on.
-        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pt-5 pb-7 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]", SHEET_PAD_X)}
+        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pt-5 pb-7 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] has-[[data-testid=node-explanation-edit]]:[mask-image:none]", SHEET_PAD_X)}
       >
+        {/* What it is stands beside its code and relations. Two rows on the right: the code's own height, then the rest. */}
+        <div className="@container">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 @[44rem]:grid-cols-[minmax(0,1fr)_18rem] @[44rem]:grid-rows-[auto_1fr]">
         {/* A body's own `#` heading steps down one level so it never rivals the sheet's title. */}
-        <section data-fulldetail-body className="min-w-0 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
           {node.mtimeConflict ? (
             <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
               <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
@@ -347,8 +355,37 @@ export function FullDetail({
           )}
         </section>
 
+        {codePaths.length > 0 || changedEvidence ? (
+          <section data-fulldetail-code-locations className="order-first min-w-0 @[44rem]:order-none @[44rem]:col-start-2">
+            <h3 className={SECTION_HEADING_CLASS}>{t("codeLocations.heading")}</h3>
+            <ul className="-mx-1.5 mt-1.5 flex flex-col gap-1">
+              {codePaths.map((path) => (
+                <FullDetailCodeLocationRow
+                  key={path}
+                  path={path}
+                  copyLabel={t("codeLocations.copy")}
+                  copiedLabel={t("codeLocations.copied")}
+                />
+              ))}
+            </ul>
+            {changedEvidence ? (
+              <p
+                data-testid="full-detail-code-changed"
+                className="mt-1.5 flex min-w-0 items-start gap-2 text-label leading-label text-[color:var(--map-panel-text-secondary)]"
+              >
+                <span className="flex h-[1lh] shrink-0 items-center" aria-hidden>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
+                </span>
+                <span className="min-w-0 break-words">
+                  {tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
+                </span>
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         <FullDetailGroupsPanel
-          className={SECTION_CLASS}
+          className={cn("min-w-0 @[44rem]:col-start-2", SECTION_RULE_WHEN_STACKED)}
           groups={groups}
           onSelectNode={onSelectNode}
           labels={{
@@ -363,16 +400,32 @@ export function FullDetail({
             domainLinks: (count) => t("groups.domainLinks", { count }),
             caption: t("groups.caption"),
             empty: tDatasheet("noConnections"),
+            showAll: (count) => t("groups.showAll", { count }),
+            showFewer: t("groups.showFewer"),
           }}
+          action={
+            <Link
+              {...topologyMeaningEditorNodeAddress(node.id)}
+              onClick={onClose}
+              data-testid="full-detail-open-studio"
+              className={SHEET_LINK_CLASS}
+            >
+              {t("handoff.openStudio")}
+            </Link>
+          }
         />
+        </div>
+        </div>
 
         <FullDetailReachPanel
           className={SECTION_CLASS}
           reach={reach}
+          direct={groups.domainLevel ? null : { out: groups.dependsOn.total, in: groups.usedBy.total }}
           step={step}
           onChangeStep={setStep}
           labels={{
             summary: (depth, count, total) => t("reach.summary", { depth, count, total }),
+            direct: (counts) => t("reach.direct", counts),
             stepsAria: t("reach.stepsAria"),
             selfDomainLabel: t("reach.selfDomainLabel"),
             noDomainLabel: t("reach.noDomainLabel"),
@@ -408,49 +461,12 @@ export function FullDetail({
                   {t("handoff.openMentionDocument")}
                 </Link>
               ) : null}
-              <Link
-                {...topologyMeaningEditorNodeAddress(node.id)}
-                onClick={onClose}
-                data-testid="full-detail-open-studio"
-                className={SHEET_LINK_CLASS}
-              >
-                {t("handoff.openStudio")}
-              </Link>
             </div>
           </div>
           <code className="mt-3 block min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
             {handoffChain}
           </code>
         </section>
-
-        {codePaths.length > 0 || changedEvidence ? (
-          <section data-fulldetail-code-locations className={SECTION_CLASS}>
-            <h3 className={SECTION_HEADING_CLASS}>{t("codeLocations.heading")}</h3>
-            <ul className="-mx-1.5 mt-1.5 flex flex-col gap-1">
-              {codePaths.map((path) => (
-                <FullDetailCodeLocationRow
-                  key={path}
-                  path={path}
-                  copyLabel={t("codeLocations.copy")}
-                  copiedLabel={t("codeLocations.copied")}
-                />
-              ))}
-            </ul>
-            {changedEvidence ? (
-              <p
-                data-testid="full-detail-code-changed"
-                className="mt-1.5 flex min-w-0 items-start gap-2 text-label leading-label text-[color:var(--map-panel-text-secondary)]"
-              >
-                <span className="flex h-[1lh] shrink-0 items-center" aria-hidden>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
-                </span>
-                <span className="min-w-0 break-words">
-                  {tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
-                </span>
-              </p>
-            ) : null}
-          </section>
-        ) : null}
 
         {showProjectSource ? (
           <section
