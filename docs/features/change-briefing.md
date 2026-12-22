@@ -59,7 +59,8 @@ finished map check's file ([`automations.md`](automations.md)), so it makes no o
 - **Needs a decision**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
-  after its document's last commit.
+  after its document's last commit. A part that cites a missing file stands with the missing files,
+  whatever else it cites changed, and is settled one at a time.
 - **Could not be checked**: a cited file that could not be read.
 - **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
   was deleted when Git says; three files per concept are named and the rest counted.
