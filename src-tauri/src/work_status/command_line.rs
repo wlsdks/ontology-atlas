@@ -1,6 +1,6 @@
 //! One rule for a command an agent runs, whether it was read from a session file or from an Atlas
 //! conversation's request, so masking and cutting are the same everywhere: secret-named values
-//! become `••••` before anything else looks at the text; the lead-in (`cd … &&`, settings,
+//! become `••••` and the home folder `~` before anything else looks at the text; the lead-in (`cd … &&`, settings,
 //! `timeout` and the like) is dropped; the first command left is shown as whole arguments; a file
 //! written from a heredoc shows its program and the file's name; an inline script, loop or block
 //! shows its program and the agent's description, else its line count. Pure: nothing is run,
@@ -86,7 +86,7 @@ pub(crate) struct CommandLineRead {
 /// O(length of the command).
 pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandLineRead {
     let command = cut_bytes(command, INPUT_MAX_BYTES);
-    let masked = mask_secrets(command);
+    let masked = shown_text(command);
     let description = description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS));
     let tokens = tokenize(&masked);
     let commands = split_commands(&tokens);
@@ -121,7 +121,7 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
 /// Prose an agent wrote (a description, a question, a task) as one masked line of at most
 /// `max_chars`: a secret it quotes is masked as in a command, before it is cleaned and cut.
 pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
-    PlainText::line(&mask_secrets(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
+    PlainText::line(&shown_text(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
 }
 
 /// `text` with each run of white space one space: how the shown words are held against what was
@@ -134,8 +134,7 @@ fn single_spaced(text: &str) -> String {
 /// masked and cleaned, as one word. Only the session files read it, and they run on macOS alone.
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
-    let masked = mask_secrets(cut_bytes(target, INPUT_MAX_BYTES));
-    let word = clean_word(&masked);
+    let word = clean_word(&shown_text(cut_bytes(target, INPUT_MAX_BYTES)));
     StepLine {
         words: cut_words(
             &[word]
@@ -160,6 +159,41 @@ pub(crate) fn empty_line() -> StepLine {
         script_lines: None,
         kind: None,
     }
+}
+
+/// Any text an agent wrote, as a line may show it: secrets masked, the home folder as `~`.
+fn shown_text(text: &str) -> String {
+    let masked = mask_secrets(text);
+    match crate::home::home_folder() {
+        Some(home) => home_as_tilde(&masked, &home.to_string_lossy()),
+        None => masked,
+    }
+}
+
+/// `text` with the folder `home` written `~`, never a longer name that begins with it. O(length).
+fn home_as_tilde(text: &str, home: &str) -> String {
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.is_empty() {
+        return text.to_string();
+    }
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (at, _) in text.match_indices(home) {
+        let end = at + home.len();
+        let next = byte_at(bytes, end);
+        let goes_on = is_name_byte(next)
+            || !next.is_ascii()
+            || (next == b'.' && is_name_byte(byte_at(bytes, end + 1)));
+        if goes_on || (at > 0 && is_name_byte(byte_at(bytes, at - 1))) {
+            continue;
+        }
+        out.push_str(&text[copied..at]);
+        out.push('~');
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    out
 }
 
 fn cut_bytes(text: &str, max: usize) -> &str {
@@ -232,6 +266,8 @@ const TOKEN_PREFIXES: &[&str] = &[
     "AKIA",
     "AIza",
 ];
+/// How a JSON Web Token begins, and any other JSON object in base64.
+const JSON_TOKEN_START: &str = "eyJ";
 /// A token shape needs at least this many characters after its prefix.
 const TOKEN_MIN_TAIL: usize = 16;
 
@@ -255,12 +291,14 @@ fn ends_value(byte: u8) -> bool {
 
 /// The text with every secret-named value, URL password and token-shaped word replaced by
 /// `MASK`: `NAME=value`, `NAME: value`, `"name": "value"`, `--name value`, `--name=value`,
-/// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`. O(length).
+/// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`, `eyJ…`, and
+/// curl's `-u user:password`. O(length).
 pub(crate) fn mask_secrets(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut index = 0;
+    let mut after_curl = false;
     while index < bytes.len() {
         // `scheme://user:password@host`
         if bytes.get(index..).unwrap_or_default().starts_with(b"://")
@@ -295,6 +333,24 @@ pub(crate) fn mask_secrets(text: &str) -> String {
             index = end;
             continue;
         }
+        if let Some(from) = name.find(JSON_TOKEN_START).map(|offset| index + offset) {
+            let to = json_token_end(bytes, from);
+            if to - from >= JSON_TOKEN_START.len() + TOKEN_MIN_TAIL {
+                out.push_str(&text[copied..from]);
+                out.push_str(MASK);
+                copied = to;
+                index = to;
+                continue;
+            }
+        }
+        after_curl |= name == "curl";
+        if let Some((from, to)) = user_password(bytes, index, name, after_curl) {
+            out.push_str(&text[copied..from]);
+            out.push_str(MASK);
+            copied = to;
+            index = to;
+            continue;
+        }
         if !is_secret_name(name) {
             index = end;
             continue;
@@ -311,6 +367,70 @@ pub(crate) fn mask_secrets(text: &str) -> String {
     }
     out.push_str(&text[copied..]);
     out
+}
+
+/// Where a token starting at `from` ends: its base64 parts and the dots between them.
+fn json_token_end(bytes: &[u8], from: usize) -> usize {
+    let mut end = from;
+    while is_name_byte(byte_at(bytes, end))
+        || matches!(byte_at(bytes, end), b'.' | b'+' | b'/' | b'=')
+    {
+        end += 1;
+    }
+    end
+}
+
+/// curl's options without a value that may stand before `u` in one word, as in `-sSu`.
+const CURL_FLAGS: &[u8] = b"0123456#BGIJLNOSZafgijklnpqsv";
+
+/// The span of a password given as `--user name:password` or, after the word `curl`, as `-u`,
+/// alone, behind other flags or with its value in the same word (`-uname:password`); `-U` and
+/// `--proxy-user` alike. `option` is the word at `at`.
+fn user_password(
+    bytes: &[u8],
+    at: usize,
+    option: &str,
+    after_curl: bool,
+) -> Option<(usize, usize)> {
+    let mut value = if matches!(option, "--user" | "--proxy-user") {
+        at + option.len()
+    } else {
+        let short = option.strip_prefix('-').filter(|_| after_curl)?;
+        at + 2 + short.bytes().position(|flag| !CURL_FLAGS.contains(&flag))?
+    };
+    let own_word = value == at + option.len();
+    if !own_word && !matches!(byte_at(bytes, value - 1), b'u' | b'U') {
+        return None;
+    }
+    if own_word {
+        if !option.starts_with("--") && !option.ends_with(['u', 'U']) {
+            return None;
+        }
+        // Past what separates it from its value, in a shell or in a script's list of arguments.
+        loop {
+            match byte_at(bytes, value) {
+                b' ' | b'\t' | b'=' | b',' | b'"' | b'\'' => value += 1,
+                b'\\' if byte_at(bytes, value + 1) == b'\n' => value += 2,
+                _ => break,
+            }
+        }
+    }
+    let quote = Some(byte_at(bytes, value - 1)).filter(|byte| is_quote(*byte));
+    let ends = |byte: u8| match quote {
+        Some(quote) => byte == quote || byte == b'\n',
+        None => ends_value(byte),
+    };
+    let mut colon = None;
+    let mut end = value;
+    while end < bytes.len() && !ends(byte_at(bytes, end)) {
+        if byte_at(bytes, end) == b':' && colon.is_none() {
+            colon = Some(end);
+        }
+        end += 1;
+    }
+    colon
+        .map(|colon| (colon + 1, end))
+        .filter(|(from, to)| from < to)
 }
 
 /// After `://`: the span of a password in `user:password@`, as (the colon, the `@`).

@@ -1,6 +1,6 @@
 use super::{
-    FULL_MAX_CHARS, MASK, PushTarget, StepKind, WORDS_MAX_CHARS, is_secret_name, mask_secrets,
-    read_command, target_line,
+    FULL_MAX_CHARS, MASK, PushTarget, StepKind, WORDS_MAX_CHARS, home_as_tilde, is_secret_name,
+    mask_secrets, read_command, target_line,
 };
 
 fn words(command: &str) -> Vec<String> {
@@ -352,4 +352,84 @@ fn a_secret_in_a_description_is_masked() {
     let target = target_line("type-a", Some("Use API_TOKEN=marker"));
     let sent = serde_json::to_string(&target).expect("serializes");
     assert!(!sent.contains("marker"), "{sent}");
+}
+
+#[test]
+fn a_password_given_to_curl_beside_its_user_is_masked() {
+    for (command, expected) in [
+        (
+            "curl -u me:marker https://h/x",
+            "curl -u me:•••• https://h/x",
+        ),
+        ("curl -u 'me:marker x' h", "curl -u 'me:••••' h"),
+        ("curl -sSu \"me:marker\" h", "curl -sSu \"me:••••\" h"),
+        ("curl -ume@h.io:marker h", "curl -ume@h.io:•••• h"),
+        ("curl --user me:marker h", "curl --user me:•••• h"),
+        ("curl --user=me:marker h", "curl --user=me:•••• h"),
+        (
+            "curl -s \\\n  -u \\\n  me:marker h",
+            "curl -s \\\n  -u \\\n  me:•••• h",
+        ),
+        ("curl -x p -U me:marker h", "curl -x p -U me:•••• h"),
+        (
+            "[\"curl\", \"-u\", \"me:marker\"]",
+            "[\"curl\", \"-u\", \"me:••••\"]",
+        ),
+        ("curl -u me h:80", "curl -u me h:80"),
+        ("curl -o out:put h", "curl -o out:put h"),
+        ("git push -u origin a:b", "git push -u origin a:b"),
+        ("sort -u a:b", "sort -u a:b"),
+    ] {
+        assert_eq!(mask_secrets(command), expected, "{command}");
+    }
+}
+
+#[test]
+fn a_bare_json_token_is_masked_whole_wherever_it_stands() {
+    let token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9P";
+    for (command, expected) in [
+        (format!("decode {token} now"), "decode •••• now"),
+        (
+            format!("curl 'h/?s={token}&page=2'"),
+            "curl 'h/?s=••••&page=2'",
+        ),
+        (format!("curl h/?s%3D{token}"), "curl h/?s%3D••••"),
+        ("echo eyJ and keyJson".into(), "echo eyJ and keyJson"),
+    ] {
+        assert_eq!(mask_secrets(&command), expected);
+    }
+    let read = read_command(&format!("decode {token}"), Some(&format!("Decode {token}")));
+    let sent = serde_json::to_string(&read).expect("serializes");
+    assert!(!sent.contains("eyJ") && !sent.contains("dozjg"), "{sent}");
+}
+
+#[test]
+fn the_home_folder_shows_as_a_tilde() {
+    for (text, expected) in [
+        ("cat /Users/me/a.ts", "cat ~/a.ts"),
+        ("ls /Users/me", "ls ~"),
+        ("ls '/Users/me'", "ls '~'"),
+        ("A=/Users/me/x:/Users/me/y", "A=~/x:~/y"),
+        ("open file:///Users/me/x", "open file://~/x"),
+        (
+            "ls /Users/me2 /Users/me-old /Users/me.bak",
+            "ls /Users/me2 /Users/me-old /Users/me.bak",
+        ),
+        ("ls /Users/me가", "ls /Users/me가"),
+        ("ls /Volumes/a/Users/me", "ls /Volumes/a/Users/me"),
+    ] {
+        assert_eq!(home_as_tilde(text, "/Users/me/"), expected);
+    }
+    assert_eq!(home_as_tilde("ls /x", "/"), "ls /x");
+
+    let home = crate::home::home_folder().expect("a home folder");
+    let home = home.to_string_lossy();
+    let read = read_command(
+        &format!("cat {home}/a.ts"),
+        Some(&format!("Read {home}/a.ts")),
+    );
+    let sent = serde_json::to_string(&(&read, target_line(&format!("{home}/b.ts"), None)))
+        .expect("serializes");
+    assert!(!sent.contains(&*home), "{sent}");
+    assert_eq!(read.line.words, ["cat", "~/a.ts"]);
 }
