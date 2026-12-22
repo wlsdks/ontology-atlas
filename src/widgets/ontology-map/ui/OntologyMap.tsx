@@ -629,7 +629,9 @@ export function OntologyMap(props: OntologyMapProps) {
     role={canvasLabel ? "group" : undefined} aria-label={canvasLabel} tabIndex={canvasLabel ? 0 : undefined}
     // `cursor-grab` must be a class, not an inline style: an inline default is erased by `style.cursor
     // = ""` when a drag ends, while the class restores `grab` by cascade.
-    className="cursor-grab outline-none data-[keyboard-focus=true]:outline-2 data-[keyboard-focus=true]:outline-solid data-[keyboard-focus=true]:-outline-offset-2 data-[keyboard-focus=true]:outline-[color:var(--color-indigo-focus-ring)]" style={{
+    // The keyboard stands on the chosen concept, whose ring says so; only with none chosen is it on the
+    // whole map, and the frame says that.
+    className={focus.selectedSlug !== null ? "cursor-grab outline-none" : "cursor-grab outline-none data-[keyboard-focus=true]:outline-2 data-[keyboard-focus=true]:outline-solid data-[keyboard-focus=true]:-outline-offset-2 data-[keyboard-focus=true]:outline-[color:var(--color-indigo-focus-ring)]"} style={{
             display: "block",
             width: "100%",
             height: "100%",
