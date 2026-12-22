@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LARGE, SMALL, layOut, lightsOf, pathsOf, workOf, type LaidOut, type Lit } from "./monitor-field-fixture";
-import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
+import { FIVE, monitorWorld, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { bridgeCalls, failOnConsoleNoise, openWorkStatus, setField, setHidden, setLights } from "./work-status-bridge";
 
 /**
@@ -22,10 +22,11 @@ const lights = (page: Page) => page.getByTestId("field-lights");
 const card = (page: Page) => page.getByTestId("field-card");
 const rowOf = (page: Page, name: string) => page.getByTestId("monitor-row").filter({ hasText: name });
 
-/** Opens Monitor at 1440 x 900 on the five sessions, over a field that is laid out for its pane. */
-async function openField(page: Page, paths: readonly string[], lit: (nowMs: number) => Lit[], nowMs = Date.now()): Promise<LaidOut> {
-  const world = monitorWorld(nowMs, FIVE);
-  await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 1440, height: 900 });
+/** Opens Monitor at 1440 x 900 on `samples`, over a field that is laid out for its pane. */
+async function openField(page: Page, paths: readonly string[], lit: (nowMs: number) => Lit[], { samples = FIVE, width = 1440, height = 900 }: { samples?: readonly SampleSession[]; width?: number; height?: number } = {}): Promise<LaidOut> {
+  const nowMs = Date.now();
+  const world = monitorWorld(nowMs, samples);
+  await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width, height });
   const laid = await layAnew(page, paths, 50);
   await setLights(page, lightsOf(laid, lit(nowMs), nowMs));
   await readAgain(page);
@@ -34,7 +35,8 @@ async function openField(page: Page, paths: readonly string[], lit: (nowMs: numb
 }
 
 async function layAnew(page: Page, paths: readonly string[], generation: number): Promise<LaidOut> {
-  const area = (await page.getByTestId("field-area").boundingBox())!;
+  // Its own px, before the page's zoom.
+  const area = await page.getByTestId("field-area").evaluate((box: HTMLElement) => ({ width: box.offsetWidth, height: box.offsetHeight }));
   const laid = layOut(paths, area.width, area.height, generation);
   await setField(page, laid.read, Object.fromEntries(laid.namesOf));
   return laid;
@@ -138,6 +140,27 @@ test.describe("Monitor's field of files", () => {
     await file(NEAR).focus();
     await expect.poll(() => near(page, laid, NEAR), "the ring follows focus").toBe(true);
     await expect(file(NEAR)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("draws a command and a file name whole where they fit, on a page zoomed for a large window", async ({ page }) => {
+    // 7.8 px a character: 55 fit the 442 px of the list's line, and would not at 1.1 times the width.
+    const command = "pnpm vitest --run --reporter=dot --bail=1 --shard=12/40";
+    const samples = withSample(FIVE, 501, { steps: [{ words: command.split(" "), startedAgoS: 5, endedAgoS: null }], files: [] });
+    const paths = pathsOf(SMALL);
+    const at = paths.findIndex((path) => path.startsWith("app/panels/"));
+    const opened = (path: string) => () => [{ path, opened: [[501, 5]] as [number, number][] }];
+    const laid = await openField(page, paths, opened(paths[at]!), { samples, width: 2400, height: 1500 });
+    const line = rowOf(page, "First use, step by step").getByText(command, { exact: true });
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), "the list cuts nothing off").toBe(true);
+
+    const folder = laid.read.folders.find((plate) => plate.path === "app/panels")!;
+    const name = `${"longest-name-that-fits-its-folder-".repeat(9).slice(0, Math.floor((folder.w - 50) / 7.8) - 3)}.ts`;
+    const renamed = paths.with(at, `app/panels/${name}`);
+    const next = await layAnew(page, renamed, 51);
+    await setLights(page, lightsOf(next, opened(renamed[at]!)(), Date.now(), 2));
+    await readAgain(page);
+    await expect(page.locator("[data-testid=field-tag][data-session=k1]")).toHaveText(`1${name}`);
   });
 
   test("drops the lights of an older field, whose dots were other files", async ({ page }) => {
