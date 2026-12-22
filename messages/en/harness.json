@@ -3,9 +3,9 @@
   "explainer": "Shows what an agent reads in this repository, what stops it before it acts, and what checks its work afterwards.",
   "viewsAria": "Harness views",
   "tabs": {
-    "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
-    "problemsAria": "{label}, {problems} to fix",
-    "conflictsAria": "{label}, {count, plural, =0 {none} one {# pair collides} other {# pairs collide}}"
+    "improveAria": "{count, plural, =0 {{label}, nothing to review} one {{label} #, proposal to review} other {{label} #, proposals to review}}",
+    "problemsAria": "{label} {problems}, to fix",
+    "conflictsAria": "{count, plural, =0 {{label}, none} one {{label} #, pair collides} other {{label} #, pairs collide}}"
   },
   "views": {
     "context": "Context",

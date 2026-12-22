@@ -321,7 +321,7 @@ test.describe("the tab row and the rail", () => {
       await tab(page, "context").click();
       // An inventory total is not a thing to act on: Context has no problem, so its tab carries no count.
       await expect(tab(page, "context")).toHaveText("컨텍스트");
-      await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 고칠 것 1개");
+      await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일 1, 고칠 것");
       await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
       await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
       await page.getByRole("option", { name: "Codex", exact: true }).click();
