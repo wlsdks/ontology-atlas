@@ -9,6 +9,18 @@ decisions: [304ae050]
 
 # Git: what is unfinished, what a branch changed, and what landed while you were away
 
+**Narrowed on 2026-12-22.** [Git: one screen, two jobs](2026-12-22-git-one-screen-two-jobs.md) governs the screen: start there. It owns the tabs, the bar, the
+commit form, the Repository tab, the door, accounts and the order of work, and wins where the two differ. This spec still owns:
+
+| Here | Is now | Landing |
+|---|---|---|
+| Part 1 | the **Ontology** tab | 1b |
+| Part 3 | the list of unfinished work, in Repository | 2 |
+| Part 4 | one branch as one change, in Repository | 3 |
+| Part 6, discard | the way back for discarded text, on both tabs | 1a |
+| Part 6, delete | deleting a branch, and putting it back | 4 |
+| Parts 5 and 2 | who and collisions; what landed | 5 |
+
 **In one minute.** `/git` is rebuilt. The commits that changed the open folder are read in place, as changed words with their reason. Beside them stands one
 list of unfinished work in the repository, ordered, with the reason for the order on each row. A branch opens as one change against the branch it started from:
 concepts, then every file once, each opening to its lines. The screen never lets silence read as calm: where the folder was quiet and `main` was not, one line
@@ -69,14 +81,11 @@ understanding.
 | A general client: tree of branches, stashes, remotes; a graph in the middle | every command | the graph is the strongest wish found (766 reactions, P 10), but it answers "where did this come from", not "what is unfinished"; most kinds are empty here (0 stashes, 1 remote) |
 | **Folder commits, one list of work, a branch as one change** | all five questions | chosen |
 
-**Where this departs from the owner's idea.** The owner asked to manage branches, worktrees, stashes and remotes here. This slice shows and judges all
-unfinished work and removes what is finished; creating, switching, stashing and changing remotes come next. Evidence: the highest-ranked harms are lost work,
-wrong comparisons and unseen branches (P 1 to 3, UX 1 to 4), and none is cured by a create button. *Wrong if*, in the owner's first week, they open another Git
-program to create or switch a branch more often than they open a branch here.
+Creating, switching and stashing, once named here as next, are specified in [the governing spec](2026-12-22-git-one-screen-two-jobs.md).
 
 ## The parts
 
-Each ships in this order and is judged alone. A part removes what it replaces. None waits for the Monitor redesign.
+Each is judged alone, in the order the governing spec gives. A part removes what it replaces. None waits for the Monitor redesign.
 
 | Part | The person gets | Reads: exists → new | Writes |
 |---|---|---|---|
@@ -230,7 +239,7 @@ Website: every cell is `Out of scope — the website opens no folder; it shows t
 | No remote | Out of scope — as above | "Commits stay on this computer" once in the bar · Connect a remote; no Fetch or Pull |
 | Remote never checked, or offline | Out of scope — as above | "not checked yet" or the last time, "could not reach the remote" · Fetch again; nothing else waits |
 | Detached commit | Out of scope — as above | "On commit abc1234, no branch" · read and Restore; Commit and Push wait: commits here belong to no branch |
-| Merge or rebase stopped on a conflict | Out of scope — as above | documents in conflict, by name (both texts later) · Commit, Pull, Push, Restore, Discard wait; finish or abort in a terminal or ask an agent |
+| Merge or rebase stopped on a conflict | Out of scope — as above | documents in conflict, by name · Commit, Pull, Push, Restore, Discard wait; a merge is finished or aborted in Repository |
 | One branch, no worktree | Out of scope — as above | no list; the folder's commits take the width |
 | 60 branches; 200 worktrees | Out of scope — as above | five rows and "Show all branches · 55 more", then all with a search over names; "changes not read yet" until each folder is |
 | Reading; base not found | Out of scope — as above | frame at once, quiet rows; "Compared with nothing: no main branch found" · commits still open |
@@ -328,13 +337,11 @@ Rust tests run on planted repositories and prove what Git did; e2e specs in `tes
 
 ## Later
 
-1. **Create, switch with the changes named, rename, stash**: next. The drawn switch question leads with its consequence and is kept; the answer can be
-   remembered (P 8).
+1. **Create, switch, stash, and the graph**: moved to the governing spec.
 2. **Run `pre-push` hooks, then push any branch**: together, with a decision; until then Push says a hook is skipped where one exists.
 3. **Ask the agent whether a concept's sentence still holds** after its code changed: Part 4 already shows the sentence.
 4. **Hand a clash to the session that wrote it; go back to before a pull.**
-5. **A graph.** It moves up when the owner, or two other people, opens another program to see where a branch came from after Part 3 names the base.
-6. **Remotes, tags, creating worktrees, submodules**; **a weekend read by task**, which needs the request each session was given.
+5. **Remotes, tags, creating worktrees, submodules**; **a weekend read by task**, which needs the request each session was given.
 
 ## Owner question
 
@@ -351,3 +358,5 @@ None.
   commits, and the files a commit changed outside the folder, so the page takes no patch apart.
 - 2026-12-22: the branch page is drawn. Its one button answers the first that holds: a session is there (*Show in Monitor*), commits only on this computer (copy the push
   command: a clash can wait, the only copy cannot), a clash with another branch, a page on GitHub. A pushed branch says so on its row, as of the last check.
+- 2026-12-22: narrowed. The owner divided Git into the ontology's own and plain source control, and wants people to be able to use Atlas for Git alone. The
+  governing spec takes the frame, the order, creating, switching, stashing and the graph; Discard's put back comes forward to the first landing.
