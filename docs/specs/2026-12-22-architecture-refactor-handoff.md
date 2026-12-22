@@ -146,6 +146,22 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --locked --workspace --all-tar
 echo LINT-DONE
 ```
 
+**Without a container**, a Mac lints the whole workspace for Linux, the app included. Clippy never
+links, so three stand-ins are enough: a `cc` that writes an empty object to the path after `-o`
+(`clang --target=x86_64-unknown-linux-gnu -x c -c -` on empty input), an `ar` that creates the `.a`
+it is given, and a `pkg-config` that answers `99.0.0` to `--modversion` and an empty line otherwise.
+Run `rustup target add x86_64-unknown-linux-gnu` once, then:
+
+```sh
+CC_x86_64_unknown_linux_gnu=<cc> CXX_x86_64_unknown_linux_gnu=<cc> AR_x86_64_unknown_linux_gnu=<ar> \
+  PKG_CONFIG=<pkg-config> PKG_CONFIG_ALLOW_CROSS=1 cargo clippy --manifest-path src-tauri/Cargo.toml \
+  --locked --workspace --all-targets --keep-going --target x86_64-unknown-linux-gnu \
+  --target-dir <scratch> -- -D warnings
+```
+
+On 2026-12-22 it found a cast in the app crate that the Linux runner had not reached. No `pnpm`
+command runs it yet; one beside `rust:lint:windows` would stop the next red landing run.
+
 Tests in the same container:
 - set `RUSTFLAGS="-C target-feature=+fp16"` and `CARGO_TARGET_DIR=/target/fp16`, because
   `gemm-f16` needs it on aarch64;
@@ -316,8 +332,9 @@ sentences, the slow tests, the local build of the helper programs and the refusa
 numbers.
 
 1. **S04 part 2: Running's reads as fetches, with generated types** (section 4, commit 2). It replaces
-   the hand-written types of `src/shared/lib/work-status/tauri-work-status.ts`. `feat/port-rows` was
-   changing that file and `src-tauri/src/work_status/load/`; start after it is on `main`.
+   the hand-written types of `src/shared/lib/work-status/tauri-work-status.ts`. `feat/port-rows`,
+   which changed that file and `src-tauri/src/work_status/load/`, is on `main` (#4901), so it can
+   start.
 2. **S04 part 3b:** `pnpm operation:new`, `catalogue:find`, `catalogue:check`; tests T1 to T6, T15 to
    T18 and T20; the ratchets R1, R2 and R11; `scripts/harness/weakened-checks.mjs` sees `#[expect]`.
 3. **S28** (section 5), then **S29**, which keeps the files a newer Atlas wrote for the owners S25
@@ -339,6 +356,8 @@ numbers.
    - one case of the graph selection zoom test takes 6.3 s;
    - about ten tests leave temporary folders behind;
    - a `sonner` timer sometimes fires after `LibraryPage.conversation-answer.test.tsx` has ended.
+   - the `pre-push` hook builds a stale MCP program but not a stale `site-data`, so the vault script
+     tests refuse a push after a Rust edit until `node scripts/packaging/build-site-data.mjs` has run.
 7. **`main`'s whole browser suite** was red on 2026-12-22 (run 50948552884). Another session repairs it
    on `fix/red-browser-specs`. A stable release waits for it.
 8. **Worth doubting next:** the same checks run for a slice, again for the integration branch and again
