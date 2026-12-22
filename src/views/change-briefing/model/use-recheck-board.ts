@@ -12,7 +12,7 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
 import { canMarkStillTrue, changesBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
-import { documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
+import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
 
@@ -58,8 +58,6 @@ export interface RecheckBoard {
 function newPassId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
-
-const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const rowsOf = ({ first, tidy }: RecheckTriage) => [first, tidy].flatMap((tier) => tier.groups.flatMap((group) => group.rows));
 

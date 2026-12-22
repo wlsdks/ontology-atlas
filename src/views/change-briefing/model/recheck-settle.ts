@@ -53,7 +53,7 @@ export function stillTrueUndoMessage(slugs: readonly string[]): string {
 }
 
 export const documentPath = (slug: string) => `${slug}.md`;
-const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const detailOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const slugOf = (path: string) => path.replace(/\.md$/, '');
 
 /**
@@ -127,7 +127,7 @@ export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): 
   const paths = press.rows.map((row) => row.path);
   const result = await bridge
     .undo({ runCommit: press.commit, paths, message: stillTrueUndoMessage(paths.map(slugOf)) })
-    .catch((error: unknown) => ({ outcome: 'refused', detail: error instanceof Error ? error.message : String(error) }) as RecheckUndoResult);
+    .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckUndoResult);
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
   if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
   const undone = new Set(result.undone);
