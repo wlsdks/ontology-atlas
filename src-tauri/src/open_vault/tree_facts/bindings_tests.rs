@@ -14,6 +14,8 @@ use folder_answers::tree_facts::{
 };
 use ts_rs::{Config, TS};
 
+use crate::open_vault::picked_folder::OpenedFolder;
+
 const BINDINGS: &str = "src/shared/lib/open-vault/tree-facts-protocol.ts";
 const WRITE_ENV: &str = "TREE_FACTS_WRITE_BINDINGS";
 
@@ -51,6 +53,7 @@ fn generated_bindings() -> String {
         declaration::<MapKindCounts>(&config),
         declaration::<ListedFolder>(&config),
         declaration::<PickedFolder>(&config),
+        declaration::<OpenedFolder>(&config),
         declaration::<OutlineOf>(&config),
         declaration::<ProjectOutline>(&config),
         declaration::<OutlineFolder>(&config),

@@ -165,9 +165,9 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
     })
 }
 
-/// The folder Atlas made the vault in: `<project>/atlas`, as the ACP chat pins it
-/// (`projectRootForVault`), and only while that project is a granted source and not a position
-/// the picker refuses (home, a system folder). Without it the server finds the repository by
+/// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
+/// source and not a position the picker refuses (home, a system folder). `read_picked_folder`
+/// tells the page the same answer, which its permission rules go by. Without it the server finds the repository by
 /// itself, which for `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {

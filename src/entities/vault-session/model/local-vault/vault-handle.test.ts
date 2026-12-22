@@ -13,19 +13,20 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
-import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 import { resolveVaultHandle, savedNameOf } from './vault-handle';
 
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
-const picked = (rootPath: string, found: Partial<PickedFolder>) => {
+const picked = (rootPath: string, found: Partial<OpenedFolder>) => {
   installInvoke(tauriApiMock, ({ command, args }) => {
     if (command !== 'read_picked_folder') return null;
     // Asked of the folder the person granted, never of one inside it.
     if ((args as { rootPath: string }).rootPath !== rootPath) throw new Error('vault-root-not-granted');
-    return { map: null, isCode: false, atlasTaken: false, ...found };
+    return { map: null, isCode: false, atlasTaken: false, projectRoot: null, ...found };
   });
   return resolveVaultHandle(createTauriVaultHandle(rootPath), { detectCodeProject: true });
 };
@@ -55,4 +56,26 @@ it('opens a folder that cannot be read as it was picked', async () => {
   });
   const handle = createTauriVaultHandle('/work/locked');
   expect(await resolveVaultHandle(handle)).toMatchObject({ handle, redirectedFrom: null, codeProjectRoot: null });
+});
+
+it('knows the project around a map only by the app\'s answer for the map that opened', async () => {
+  await picked('/work/todo-shop', { map: 'atlas', projectRoot: '/work/todo-shop' });
+  expect(openedProjectOf('/work/todo-shop/atlas')).toBe('/work/todo-shop');
+  expect(openedProjectOf('/work/todo-shop')).toBeNull();
+
+  await picked('/work/todo-shop/atlas', { map: '', projectRoot: null });
+  expect(openedProjectOf('/work/todo-shop/atlas')).toBeNull();
+
+  await picked('/work/nested/atlas', { map: 'atlas', projectRoot: '/work/nested/atlas' });
+  await resolveVaultHandle(createTauriVaultHandle('/work/nested/atlas'), { followHeldMap: false });
+  expect(openedProjectOf('/work/nested/atlas')).toBeNull();
+});
+
+it('forgets the project of a folder that can no longer be read', async () => {
+  await picked('/work/gone/atlas', { map: '', projectRoot: '/work/gone' });
+  installInvoke(tauriApiMock, () => {
+    throw new Error('vault-root-not-granted');
+  });
+  await resolveVaultHandle(createTauriVaultHandle('/work/gone/atlas'));
+  expect(openedProjectOf('/work/gone/atlas')).toBeNull();
 });

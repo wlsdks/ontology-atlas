@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { useLocalVaultState } from '@/entities/vault-session';
-import { projectRootForVault } from '@/features/acp-session';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 /**
  * Whether the open folder has code the bundled server can read for Build from code: the project
@@ -13,7 +13,7 @@ export type ConnectedCode = 'connected' | 'none' | 'checking';
 
 export function useConnectedCode(vaultPath: string | null): ConnectedCode {
   const { handle } = useLocalVaultState('handle');
-  const inProject = vaultPath !== null && projectRootForVault(vaultPath) !== null;
+  const inProject = vaultPath !== null && openedProjectOf(vaultPath) !== null;
   const [bound, setBound] = useState<{ handle: FileSystemDirectoryHandle; value: boolean } | null>(null);
 
   useEffect(() => {
