@@ -8,7 +8,8 @@
 //!   `openat(O_NOFOLLOW)`, and the entry is removed with `unlinkat` on that open parent.
 //! - Windows: every folder from the vault root to the entry's parent is opened without following a
 //!   reparse point and held open without `FILE_SHARE_DELETE`, so none can be renamed or replaced
-//!   while the removal runs; a reparse point on the way is refused.
+//!   while the removal runs; a link or a junction on the way is refused. A cloud client's folder is
+//!   a reparse point too, and is the folder itself.
 
 use std::path::Path;
 
@@ -29,6 +30,34 @@ pub(super) fn remove_below(
     conflict: Conflict<'_>,
 ) -> Result<(), String> {
     platform::remove_below(root, parent_relative, name, conflict)
+}
+
+#[cfg(any(windows, test))]
+const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0000_0010;
+
+/// What a Windows name holds: a file or a folder, or a link or junction that names another one.
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Found {
+    File,
+    Folder,
+    LinkToFile,
+    LinkToFolder,
+}
+
+#[cfg(any(windows, test))]
+impl Found {
+    /// `names_another` is `FileType::is_symlink`, which on Windows is the check of
+    /// `confined-files`' `plain_file`: a reparse point whose tag is a name surrogate. A cloud
+    /// client's reparse point is none, and a tag that cannot be read is an error of the metadata.
+    fn of(attributes: u32, names_another: bool) -> Self {
+        match (names_another, attributes & FILE_ATTRIBUTE_DIRECTORY != 0) {
+            (false, false) => Self::File,
+            (false, true) => Self::Folder,
+            (true, false) => Self::LinkToFile,
+            (true, true) => Self::LinkToFolder,
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -81,25 +110,29 @@ mod platform {
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::path::{Component, Path};
 
-    use super::{Conflict, Entry, FOLDER_REFUSED};
+    use super::{Conflict, Entry, FOLDER_REFUSED, Found};
 
     const FILE_SHARE_READ: u32 = 0x0000_0001;
     const FILE_SHARE_WRITE: u32 = 0x0000_0002;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0000_0010;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+
+    fn found(metadata: &fs::Metadata) -> Found {
+        Found::of(
+            metadata.file_attributes(),
+            metadata.file_type().is_symlink(),
+        )
+    }
 
     /// A folder held open so it cannot be renamed or deleted (no `FILE_SHARE_DELETE`), refused
-    /// when it is a reparse point (a junction or a symbolic link).
+    /// when it is a junction or a symbolic link.
     fn pin_folder(path: &Path) -> io::Result<fs::File> {
         let folder = fs::OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
             .open(path)?;
-        let metadata = folder.metadata()?;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 || !metadata.is_dir() {
+        if found(&folder.metadata()?) != Found::Folder {
             return Err(io::Error::other(
                 "resolved path must stay inside the selected vault",
             ));
@@ -126,21 +159,18 @@ mod platform {
                 pinned.push(pin_folder(&path)?);
             }
             path.push(name);
-            let attributes = fs::symlink_metadata(&path)?.file_attributes();
-            let is_link = attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
-            let is_folder = attributes & FILE_ATTRIBUTE_DIRECTORY != 0;
-            if is_folder && !is_link {
-                return Ok(Some(FOLDER_REFUSED.into()));
-            }
-            if !is_link && let Some(conflict) = conflict(Entry { path: &path })? {
-                return Ok(Some(conflict));
-            }
-            // A directory junction or link is removed as the folder entry it is; the folder it
-            // names stays.
-            let removed = if is_folder {
-                fs::remove_dir(&path)
-            } else {
-                fs::remove_file(&path)
+            let removed = match found(&fs::symlink_metadata(&path)?) {
+                Found::Folder => return Ok(Some(FOLDER_REFUSED.into())),
+                Found::File => {
+                    if let Some(conflict) = conflict(Entry { path: &path })? {
+                        return Ok(Some(conflict));
+                    }
+                    fs::remove_file(&path)
+                }
+                Found::LinkToFile => fs::remove_file(&path),
+                // A directory junction or link is removed as the folder entry it is; the folder it
+                // names stays.
+                Found::LinkToFolder => fs::remove_dir(&path),
             };
             drop(pinned);
             removed.map(|()| None)
@@ -162,5 +192,24 @@ mod platform {
         _conflict: super::Conflict<'_>,
     ) -> Result<(), String> {
         Err(String::from("removing vault entries is not supported here"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FILE_ATTRIBUTE_DIRECTORY, Found};
+
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+
+    #[test]
+    fn a_cloud_clients_reparse_point_is_the_entry_itself_and_a_link_or_a_junction_never_is() {
+        let folder = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+        let file = FILE_ATTRIBUTE_REPARSE_POINT;
+        assert_eq!(Found::of(folder, false), Found::Folder);
+        assert_eq!(Found::of(file, false), Found::File);
+        assert_eq!(Found::of(folder, true), Found::LinkToFolder);
+        assert_eq!(Found::of(file, true), Found::LinkToFile);
+        assert_eq!(Found::of(FILE_ATTRIBUTE_DIRECTORY, false), Found::Folder);
+        assert_eq!(Found::of(0, false), Found::File);
     }
 }

@@ -5,7 +5,8 @@ import { useTranslations } from 'use-intl';
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 
-import { awayProps, keptPanels } from '../model/kept-panels';
+import { awayProps, keptPanels, onScreen } from '../model/kept-panels';
+import { useSayNotSent } from '../model/say-not-sent';
 
 type ChatPanelBody = typeof import('./AcpChatPanel').AcpChatPanelBody;
 type BodyLoad = { body: ChatPanelBody } | { failure: unknown };
@@ -58,6 +59,10 @@ export function AcpChatPanelKeeper() {
   const load = usePanelBody(panels.length > 0);
   const t = useTranslations('topology.widgetError');
   const parkingRef = useRef<HTMLDivElement>(null);
+  const sayNotSent = useSayNotSent();
+  useLayoutEffect(() => {
+    keptPanels.sayThrough(sayNotSent);
+  });
   // Once the panels as they now stand are committed, a panel left at rest that no seat took back goes.
   useEffect(() => {
     keptPanels.dropLeft();
@@ -66,6 +71,7 @@ export function AcpChatPanelKeeper() {
     keptPanels.park(parkingRef.current);
     return () => {
       keptPanels.park(null);
+      keptPanels.sayThrough(null);
       keptPanels.reset();
     };
   }, []);
@@ -95,6 +101,12 @@ export function AcpChatPanelKeeper() {
                   {...(panel.seated ? panel.props : awayProps(panel.props))}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
+                  onOpeningRequestStuck={keptPanels.stuckReporter(panel.key)}
+                  onTypedRequestChange={keptPanels.typedReporter(panel.key)}
+                  onTypedRequestSettled={keptPanels.typedSettledReporter(panel.key)}
+                  onStoppedRequest={keptPanels.stopReporter(panel.key)}
+                  handedRequests={onScreen(panel) ? panel.handed : undefined}
+                  takeHandedRequests={keptPanels.handedTaker(panel.key)}
                 />
               )}
             </ErrorBoundary>

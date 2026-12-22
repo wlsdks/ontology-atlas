@@ -5,11 +5,11 @@ import { Button, Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import type { RecheckRow } from '../../model/recheck';
-import { canMarkChecked, canMarkStillTrue } from '../../model/recheck-triage';
-import type { PressPlace, RecheckBoard } from '../../model/use-recheck-board';
+import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
+import type { PressPlace } from '../../model/recheck-desk';
+import type { RecheckBoard } from '../../model/use-recheck-board';
 import { checkedDay, shortDate, useKindLabel, useRowLine } from './recheck-copy';
 import { NoticeLine } from './NoticeLine';
-import { singleScope } from './TriageTiers';
 
 const SECONDARY = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'justify-center border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]' });
 const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
@@ -27,15 +27,16 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
   const rowLine = useRowLine(board.areaOf);
   if (!row) return <p className="p-[var(--card-pad)] text-body text-[color:var(--color-text-tertiary)]">{t('pickRow')}</p>;
   const area = board.areaOf(row);
-  const scope = singleScope(row);
+  const scope = rowScope(row);
   const notice = board.notices[scope];
-  const change = row.commit ? board.triage.changes.get(row.commit) : undefined;
+  const told = row.behind ?? row;
+  const change = told.commit ? board.triage.changes.get(told.commit) : undefined;
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">
     {area ? <p className="text-label text-[color:var(--color-text-tertiary)]">{area}</p> : null}
     <h3 className="mt-0.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{row.name}</h3>
     {row.path ? <>
       <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
-      <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{row.path}</p>
+      <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
       <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
         {row.pathGone ? t('fileGone') : change ? <>
           {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}
@@ -51,12 +52,12 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>
-      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={!board.steady || board.busy.has(scope)}
+      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={!board.steady || board.busy.has(scope) || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
       <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)] [word-break:keep-all]">{t('stillTrueNote')}</p>
     </> : null}
     <CheckedPart row={row} board={board} />
-    {notice && notice.kind !== 'edited' ? <NoticeLine notice={notice} className="mt-2" /> : null}
+    {notice ? <NoticeLine notice={notice} className="mt-2" /> : null}
   </div>;
 }
 

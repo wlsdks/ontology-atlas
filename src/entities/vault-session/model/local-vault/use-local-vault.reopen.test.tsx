@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 
 /**
  * Desktop regression — reopening a recent vault failed silently.
@@ -16,10 +16,10 @@ import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
  *     inside load.
  */
 
-const PLAIN = vi.hoisted((): PickedFolder => ({ map: null, isCode: false, atlasTaken: false }));
+const PLAIN = vi.hoisted((): OpenedFolder => ({ projectRoot: null, map: null, isCode: false, atlasTaken: false }));
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
-  readPickedFolder: vi.fn<(rootPath: string) => Promise<PickedFolder>>(async () => PLAIN),
+  readPickedFolder: vi.fn<(rootPath: string) => Promise<OpenedFolder>>(async () => PLAIN),
   createTauriVaultHandle: vi.fn((rootPath: string, name?: string) => ({
     kind: 'directory' as const,
     name: name ?? rootPath.split('/').pop() ?? rootPath,

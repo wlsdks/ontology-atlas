@@ -3,7 +3,7 @@ import { readPickedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-
 import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { noteCodeFolder, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
+import { noteCodeFolder, noteOpenedProject, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
 /**
  * Does the stored absolute path still resolve to a directory? `missing` means the folder moved or
@@ -60,13 +60,19 @@ export async function resolveVaultHandle(
   if (!pickedPath) return asPicked;
   // eslint-disable-next-line no-restricted-syntax -- a folder that cannot be read opens as picked, which reports its own access problem
   const folder = await readPickedFolder(pickedPath).catch(() => null);
-  if (!folder) return asPicked;
+  if (!folder) {
+    noteOpenedProject(pickedPath, null);
+    return asPicked;
+  }
   if (folder.map && followHeldMap) {
     const root = pickedPath.replace(/[/\\]+$/, '');
     const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
     const mapPath = [root, ...folder.map.split('/')].join(separator);
+    noteOpenedProject(mapPath, folder.projectRoot);
     return { ...asPicked, handle: createTauriVaultHandle(mapPath, lastSegment(root)), redirectedFrom: pickedPath };
   }
+  // The answer is about the map that opens; a map left unopened inside says nothing of this folder.
+  noteOpenedProject(pickedPath, folder.map ? null : folder.projectRoot);
   if (folder.isCode) {
     if (detectCodeProject && folder.map === null) return { ...asPicked, codeProjectRoot: pickedPath };
     noteCodeFolder(pickedPath);

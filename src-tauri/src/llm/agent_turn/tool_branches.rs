@@ -3,6 +3,8 @@
 //! the write gate and either goes at once, runs a preview the model asked for, or waits on the
 //! person's card with the server's own preview or its exact arguments. Nothing here writes a file.
 
+use std::borrow::Cow;
+
 use super::ordered_json::{self, Json};
 use super::protocol::{GateAnswer, ShownKind, ToolGate, ToolOutcome};
 use super::provider::{AgentTool, NormalizedToolCall};
@@ -11,6 +13,46 @@ use super::scope::counted_chars;
 const UNTRUSTED_OPEN: &str = "<untrusted_vault_content>\n";
 const UNTRUSTED_CLOSE: &str = "\n</untrusted_vault_content>";
 const HELD_MESSAGE: &str = "Nothing was written yet. The person sees this change on a card when your turn ends and decides. Do not send it again.";
+
+const OUTSIDE_OPENED_FOLDERS: &str = "path_outside_opened_folders";
+/// Beside that code when the call named no path: the map did, so the model has nothing to correct.
+const UNOPENED_SOURCE_MESSAGE: &str = "This map is connected to a code folder the person has not opened. Do not call this again yet. Tell the person that they have to choose that folder in the app first.";
+const ROOT_PATH_REQUIRED_MESSAGE: &str = "Nothing was connected. Call connect_project_source again with rootPath, the absolute folder that holds this project's code.";
+
+const CONNECT_TOOL: &str = "connect_project_source";
+
+/// A binding that leaves its folder to the server, which may keep one or infer any above the vault.
+fn binds_unnamed_folder(name: &str, args: &Json) -> bool {
+    name == CONNECT_TOOL
+        && match args.get("rootPath") {
+            None | Some(Json::Null) => true,
+            Some(Json::String(path)) => super::js_text::trim(path).is_empty(),
+            Some(_) => false,
+        }
+}
+
+/// The call as it is judged, shown and sent: a binding that names no folder names the one it means,
+/// when that is certain.
+pub(crate) fn naming_its_folder(
+    call: &NormalizedToolCall,
+    folder_to_connect: impl FnOnce(Option<&str>) -> Option<String>,
+) -> Cow<'_, NormalizedToolCall> {
+    if call.args_invalid || !call.args.is_object() || !binds_unnamed_folder(&call.name, &call.args)
+    {
+        return Cow::Borrowed(call);
+    }
+    let project = match call.args.get("projectSlug") {
+        Some(Json::String(project)) => Some(project.as_str()),
+        _ => None,
+    };
+    match folder_to_connect(project) {
+        Some(folder) => Cow::Owned(NormalizedToolCall {
+            args: call.args.with_key("rootPath", Json::String(folder)),
+            ..call.clone()
+        }),
+        None => Cow::Borrowed(call),
+    }
+}
 
 /// Folder prose stays visibly untrusted when it is sent back to a model.
 pub(crate) fn wrap_untrusted(text: &str) -> String {
@@ -45,7 +87,7 @@ pub(crate) struct ToolExecution {
     pub read_slugs: Vec<String>,
     /// Characters of folder content this result carries.
     pub vault_chars: usize,
-    /// A write sent without a card that the server answered.
+    /// A write sent without a card that the server answered, unless it said it wrote nothing.
     pub applied: bool,
 }
 
@@ -53,6 +95,8 @@ pub(crate) struct ToolExecution {
 pub(crate) struct ServerReply {
     pub text: String,
     pub is_error: bool,
+    /// The server said it changed no file.
+    pub wrote_nothing: bool,
 }
 
 /// A write that waits for the person, with the exact text the card shows.
@@ -195,11 +239,23 @@ fn error_json(code: &str) -> String {
     ordered_json::to_text(&Json::object(vec![("error", Json::str(code))]))
 }
 
+fn error_with_message(code: &str, message: &str) -> String {
+    ordered_json::to_text(&Json::object(vec![
+        ("error", Json::str(code)),
+        ("message", Json::str(message)),
+    ]))
+}
+
 /// A thrown call goes back to the model as its code alone: the thrown text may hold what a
 /// server answered, which no audit line names.
 pub(crate) fn failed_execution(name: &str, code: &str) -> ToolExecution {
+    let content = if code == OUTSIDE_OPENED_FOLDERS {
+        error_with_message(code, UNOPENED_SOURCE_MESSAGE)
+    } else {
+        error_json(code)
+    };
     ToolExecution {
-        content: error_json(code),
+        content,
         is_error: true,
         outcome: ToolOutcome::Error,
         target: String::new(),
@@ -271,6 +327,17 @@ impl<'a> ToolBranches<'a> {
             ));
         }
         let args = &call.args;
+        // Which folder the call means is not certain, so neither the gate nor a card can judge it.
+        if binds_unnamed_folder(&call.name, args) {
+            return CallEnd::Done(execution(
+                &call.name,
+                args,
+                error_with_message("root_path_required", ROOT_PATH_REQUIRED_MESSAGE),
+                ToolOutcome::ArgsInvalid,
+                true,
+                Vec::new(),
+            ));
+        }
         let question = GateQuestion {
             call_id: &call.id,
             name: &call.name,
@@ -298,7 +365,7 @@ impl<'a> ToolBranches<'a> {
                 return CallEnd::Done(execution(
                     &call.name,
                     args,
-                    error_json("path_outside_opened_folders"),
+                    error_json(OUTSIDE_OPENED_FOLDERS),
                     ToolOutcome::Error,
                     true,
                     Vec::new(),
@@ -316,7 +383,7 @@ impl<'a> ToolBranches<'a> {
         if !asks_preview && apply {
             return match ports.call_server(&call.name, args) {
                 Ok(reply) => CallEnd::Done(ToolExecution {
-                    applied: true,
+                    applied: !reply.wrote_nothing,
                     ..answered(&call.name, args, &reply)
                 }),
                 Err(message) => CallEnd::Failed(message),
@@ -349,11 +416,17 @@ impl<'a> ToolBranches<'a> {
                 shown_kind: ShownKind::Preview,
             }
         } else {
+            // Without `confirm: true` the server would only preview what the person applied.
+            let args = if tool.previews {
+                args.with_key("confirm", Json::Bool(true))
+            } else {
+                args.clone()
+            };
             HeldWrite {
                 held_id,
                 name: call.name.clone(),
-                args: args.clone(),
-                shown: ordered_json::to_pretty_text(args),
+                shown: ordered_json::to_pretty_text(&args),
+                args,
                 shown_kind: ShownKind::Arguments,
             }
         };

@@ -10,6 +10,9 @@ const tauri = vi.hoisted(() => ({
   readTauriVaultTextTail: vi.fn(async () => ''),
 }));
 
+const app = vi.hoisted(() => ({ running: false, invoke: vi.fn(async (_command: string) => undefined) }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({ ...(await importOriginal<object>()), invoke: app.invoke, isTauri: () => app.running }));
+
 const store = vi.hoisted(() => ({
   getLocalFsHandle: vi.fn<() => Promise<LocalFsHandleRecord | undefined>>(async () => undefined),
   listRecentLocalFsHandles: vi.fn(async () => [] as LocalFsHandleRecord[]),
@@ -136,6 +139,16 @@ describe('keeping an open vault current', () => {
     expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'absent' });
     tauri.readTauriVaultTextTail.mockRejectedValue('Operation not permitted (os error 1)');
     expect((await openVault()).result.current.agentActivityLog).toEqual({ kind: 'unreadable' });
+  });
+
+  it('reports a check that keeps failing once, not at every poll', async () => {
+    await openVault();
+    app.running = true;
+    heldOpens.check.mockRejectedValue('Operation not permitted (os error 1)');
+    await idleMinutes(10);
+    app.running = false;
+    expect(heldOpens.check).toHaveBeenCalledTimes(10);
+    expect(app.invoke.mock.calls.filter(([command]) => command === 'log_webview_error')).toHaveLength(1);
   });
 
   it('checks the folder when the app window regains focus', async () => {

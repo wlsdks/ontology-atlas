@@ -127,8 +127,8 @@ previews: boolean, } | { "kind": "toolResult", callId: string, name: string, arg
  */
 detail: string | null, });
 
-/** Rounds an ordinary turn may take. */
-export const AGENT_ROUND_CAP = 6;
+/** Requests an ordinary turn may send, the closing one included. */
+export const AGENT_ROUND_CAP = 7;
 
 /** How much of a next step fits on one chip, in UTF-16 code units. */
 export const NEXT_STEP_MAX_CHARS = 140;

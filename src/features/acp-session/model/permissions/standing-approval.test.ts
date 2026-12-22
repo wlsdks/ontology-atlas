@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
+
 import type { AcpPermissionRequest } from './permission-request';
-import { standingApproval, type StandingApprovalContext } from './standing-approval';
+import { atlasReadStaysInOpenedFolders, standingApproval, type StandingApprovalContext } from './standing-approval';
 
 const ON: StandingApprovalContext = { enabled: true, vaultRoot: '/Users/me/vault', vaultMcpServerName: 'atlas-vault' };
 const OPTIONS = [
@@ -40,6 +42,7 @@ const CODEX_CORRELATION = { status: 'verified', server: 'atlas-vault', tool: 'ad
 
 /** A vault Atlas made inside the project it maps, so both folders count as opened. */
 const IN_PROJECT: StandingApprovalContext = { ...ON, vaultRoot: '/Users/me/shop/atlas' };
+noteOpenedProject('/Users/me/shop/atlas', '/Users/me/shop');
 
 function atlasRead(tool: string, rawInput: Record<string, unknown>): AcpPermissionRequest {
   return edit({
@@ -50,6 +53,13 @@ function atlasRead(tool: string, rawInput: Record<string, unknown>): AcpPermissi
     pathVerdict: 'ask',
   });
 }
+
+it('trusts the folder around a map called atlas only once the app has answered that it is the project', () => {
+  const home = { rootPath: '/Users/lee' };
+  expect(atlasReadStaysInOpenedFolders(home, '/Users/lee/atlas')).toBe(false);
+  expect(standingApproval(atlasWrite('connect_project_source', { rawInput: { ...home, confirm: true } }), { ...ON, vaultRoot: '/Users/lee/atlas' })).toBeNull();
+  expect(atlasReadStaysInOpenedFolders({ rootPath: '/Users/lee/atlas' }, '/Users/lee/atlas')).toBe(true);
+});
 
 describe('a write applies without a card only inside its bounded scope', () => {
   it.each([

@@ -82,3 +82,20 @@ export function reportWebviewError(kind: WebviewErrorKind, error: unknown): void
     kind,
   });
 }
+
+const lasting = new Map<string, string>();
+
+/**
+ * For a read that repeats: a failure that lasts reaches the app log once, again only after
+ * `endLastingFailure` or for another reason, so it cannot use up the page's reports.
+ */
+export function reportLastingFailure(subject: string, error: unknown): void {
+  const { message } = describe(error);
+  if (lasting.get(subject) === message) return;
+  lasting.set(subject, message);
+  reportWebviewError('unhandledrejection', error);
+}
+
+export function endLastingFailure(subject: string): void {
+  lasting.delete(subject);
+}

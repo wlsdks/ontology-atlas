@@ -59,7 +59,12 @@ finished map check's file ([`automations.md`](automations.md)), so it makes no o
 - **Needs a decision**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
-  after its document's last commit.
+  after its document's last commit. A part that cites a missing file stands with the missing files,
+  whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
+  where a whole group is settled at once, only when every commit since its document was last checked,
+  on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git
+  cannot say, it stands with what to look at first. A part to look at first is grouped and told by the
+  newest change that did more than tidy, though tidy-ups came after it.
 - **Could not be checked**: a cited file that could not be read.
 - **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
   was deleted when Git says; three files per concept are named and the rest counted.
@@ -87,7 +92,18 @@ says it leaves the list once the document is committed.
 When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
 kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
 never marks the concept that has just come into the first one's place. A group settled in part or whole
-keeps its place, with its Undo there, and an undone row is listed again at once. A group beyond the seven named
+keeps its place, with one line and one Undo for each press, and an undone row is listed again at once. A settled row stays
+away only for the reason and the change it was settled for: a later change of its code, or a decision
+raised on it, lists the part again, and so does a branch without the mark: while a reading still names a
+settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
+commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
+part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
+the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
+first only shows what it read; the next one marks. A line that only
+marks another document is no such change. When a Git hook altered a marked document in the commit, the
+press says so beside its Undo, names files the hook committed too, which Undo leaves in, and offers no
+Undo for a document whose text on disk is not the committed one. One run at a time writes a folder's
+documents, the scheduled check's included. A group beyond the seven named
 ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 

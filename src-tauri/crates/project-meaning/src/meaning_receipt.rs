@@ -261,6 +261,19 @@ pub fn finalize_meaning_receipt(
     Ok(receipt)
 }
 
+/// When any project of the vault was last finalized; `None` when none was, or its receipts do not
+/// read.
+pub fn last_finalized_at(vault: &Path) -> Option<String> {
+    let StateRead::Current(receipts) = snapshot(vault).read else {
+        return None;
+    };
+    // Every one is spelled as `toISOString` spells it, so the newest is also the last as text.
+    receipts
+        .into_iter()
+        .map(|receipt| receipt.measured_at)
+        .max()
+}
+
 /// What the assessment of one project is read from.
 pub struct AssessedProject<'a> {
     pub project_slug: &'a str,

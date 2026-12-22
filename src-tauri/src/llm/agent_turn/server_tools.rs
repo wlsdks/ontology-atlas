@@ -9,7 +9,7 @@ use super::provider::AgentTool;
 use super::rounds::Server;
 use super::tool_branches::ServerReply;
 use crate::coded_error::coded;
-use crate::vault_agent_tools::{Conversations, Program, allowed_tools};
+use crate::vault_agent_tools::{Conversations, Program, allowed_tools, folder_to_connect};
 
 pub(super) struct BridgeServer<'a> {
     conversations: &'a Conversations,
@@ -60,6 +60,11 @@ impl Server for BridgeServer<'_> {
         Ok(ServerReply {
             text: reply.text,
             is_error: reply.is_error,
+            wrote_nothing: reply.wrote_nothing,
         })
+    }
+
+    fn folder_to_connect(&self, project: Option<&str>) -> Option<String> {
+        folder_to_connect(self.vault_path, project)
     }
 }

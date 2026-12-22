@@ -3,9 +3,9 @@ import { createElement, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 
-const found = vi.hoisted(() => ({ byPath: {} as Record<string, PickedFolder> }));
+const found = vi.hoisted(() => ({ byPath: {} as Record<string, OpenedFolder> }));
 
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -36,7 +36,7 @@ const deps = { openRecord: vi.fn(async () => undefined), handoff: vi.fn() };
 /** The hook with the words of a Korean screen. */
 const koreanScreen = (children: ReactNode) => ({ locale: 'ko', messages: ko, timeZone: 'UTC', children });
 
-const CODE: PickedFolder = { map: null, isCode: true, atlasTaken: false };
+const CODE: OpenedFolder = { projectRoot: null, map: null, isCode: true, atlasTaken: false };
 
 const renderBuild = () => renderHook(() => useBuildFromCode(deps), {
   wrapper: ({ children }: { children: ReactNode }) => createElement(IntlProvider, koreanScreen(children)),
@@ -47,7 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-async function offered(path: string, folder: PickedFolder) {
+async function offered(path: string, folder: OpenedFolder) {
   found.byPath[path] = folder;
   const { result } = renderBuild();
   await act(async () => {

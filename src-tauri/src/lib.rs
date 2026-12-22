@@ -595,6 +595,7 @@ pub fn run() {
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,
+            vault_agent_tools::code_reach::read_code_reach,
             open_vault::session::open_vault_start,
             open_vault::session::open_vault_resync,
             open_vault::session::open_vault_check,
