@@ -406,12 +406,16 @@ mod planted_programs {
     }
 
     /// The same name in the person's own config is theirs, also where the repository gives it a
-    /// driver of its own.
+    /// driver of its own. It merges, and does not start for a look at what a merge would do: that
+    /// calls the file one both sides changed.
     #[test]
-    fn a_driver_in_the_persons_own_config_keeps_merging() {
+    fn a_driver_in_the_persons_own_config_merges_and_does_not_start_for_a_look() {
         let folder = TempDir::new("global-driver");
         let own = folder.join("own.cfg");
-        std::fs::write(&own, "[merge \"mine\"]\n\tdriver = echo mine >%A\n").expect("own config");
+        let marker = folder.join("EXECUTED");
+        let driver = format!("{} && echo mine >%A", touch(&marker));
+        std::fs::write(&own, format!("[merge \"mine\"]\n\tdriver = {driver}\n"))
+            .expect("own config");
         let mut environment = isolated_environment();
         environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
         environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
@@ -422,15 +426,50 @@ mod planted_programs {
             if claimed {
                 append_config(&repo, driver_that_keeps_this_side("mine").as_bytes());
             }
-            let merged = try_hardened(&repo, &MERGE_TREE, environment.clone()).expect("runs");
-            assert_eq!(merged_note(&repo, &merged.stdout_text()), "mine\n");
+            let run = |args: &[&str]| try_hardened(&repo, args, environment.clone()).expect("runs");
+            let looked = run(&MERGE_TREE);
+            assert!(!marker.exists(), "started for a look");
+            assert_eq!(looked.code, Some(1), "{}", looked.stderr_text());
+            let tried = merged_note(&repo, &looked.stdout_text());
+            assert!(!tried.as_bytes().eq(OURS), "the merge may write the file");
+
+            let merged = run(&["pull", "--no-rebase", "--no-edit", ".", "theirs"]);
+            assert!(merged.success(), "{}", merged.stderr_text());
+            let note = std::fs::read_to_string(repo.join("note.md")).expect("note");
+            assert_eq!(note, "mine\n");
+            std::fs::remove_file(&marker).expect("the driver ran");
+        }
+    }
+
+    /// `git -c` cannot spell these names. The person's program runs in a merge all the same, but a
+    /// look that could not keep it off does not start.
+    #[test]
+    fn a_driver_of_the_persons_that_cannot_be_turned_off_stops_a_look_alone() {
+        let folder = TempDir::new("unspeakable-own");
+        let repo = two_sides(&folder, "repo", "", [BASE, OURS, THEIRS]);
+        for name in [&b"a=b"[..], b"a\xff"] {
+            let own = folder.join("own.cfg");
+            let config = [b"[merge \"", name, b"\"]\n\tdriver = exit 0\n"].concat();
+            std::fs::write(&own, config).expect("own config");
+            let mut environment = isolated_environment();
+            environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
+            environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+            let refused = try_hardened(&repo, &MERGE_TREE, environment.clone());
+            assert!(matches!(
+                refused,
+                Err(GitRunError::Hardening(
+                    HardeningError::ProgramNameUnspeakable
+                ))
+            ));
+            let status = try_hardened(&repo, &["status"], environment).expect("runs");
+            assert!(status.success());
         }
     }
 
     /// Like `git-lfs`, a filter of the person's that asks `git` for `lfs.extension.<name>.clean` and
-    /// runs it. The repository only names the extension.
+    /// runs it. The repository only names the extension, whose files are then not stored without it.
     #[test]
-    fn an_extension_of_the_persons_filter_does_not_run() {
+    fn an_extension_of_the_persons_filter_does_not_run_and_its_files_are_not_stored() {
         for name in ["extension.x", "Extension.X"] {
             let folder = TempDir::new("lfs-extension");
             let own = folder.join("own.cfg");
@@ -449,14 +488,31 @@ mod planted_programs {
             let marker = folder.join("EXECUTED");
             set(&repo, &key, &format!("{}; cat", touch(&marker)));
 
-            let added = try_hardened(&repo, &["add", "--", "a.bin"], environment).expect("runs");
-            assert!(added.success(), "{}", added.stderr_text());
-            assert!(!marker.exists(), "{name}: the extension ran");
-            assert_eq!(
-                plain_git(&repo, &["cat-file", "blob", ":a.bin"]),
-                "data\n",
-                "{name}: the person's own filter still ran, with an extension that changes nothing"
+            let run = |args: &[&str]| try_hardened(&repo, args, environment.clone());
+            let refused = run(&["add", "--", "a.bin"]);
+            assert!(
+                matches!(
+                    &refused,
+                    Err(GitRunError::Hardening(HardeningError::FilterReplaced(files)))
+                        if files == &["a.bin"]
+                ),
+                "{name}: {refused:?}"
             );
+            plain_git(&repo, &["add", "--intent-to-add", "a.bin"]);
+            let _ = std::fs::remove_file(&marker);
+            assert!(run(&["diff"]).expect("runs").success());
+            assert!(!marker.exists(), "{name}: the extension ran");
+
+            // The value `git-lfs` would be given, should a file change after that answer.
+            let command = hardened_git::hardened_command(
+                &repo,
+                &["commit", "-m", "x", "--", "beside.md"],
+                false,
+                Some(environment.clone()),
+            )
+            .expect("command");
+            let turned_off = format!("{key}=false");
+            assert!(command.get_args().any(|word| word == turned_off.as_str()));
         }
     }
 

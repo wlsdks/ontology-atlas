@@ -37,7 +37,7 @@ fn classify_git_error_names_a_pull_that_cannot_reconcile() {
 /// merge conflicts....Passed" on every run.
 #[test]
 fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
-    let cases: [(&str, &str, &str); 12] = [
+    let cases: [(&str, &str, &str); 17] = [
         (
             "Check for merge conflicts....Passed\nflake8....Failed\n- hook id: flake8",
             "commit",
@@ -90,6 +90,38 @@ fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
         ),
         ("fatal: repository not found", "fetch", "remote-unreachable"),
         ("fatal: Authentication failed", "push", "remote-auth"),
+        (
+            "git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+            "push",
+            "remote-auth",
+        ),
+        (
+            "sign_and_send_pubkey: signing failed for ED25519 \"k\" from agent: agent refused operation\n\
+             git@host: Permission denied (publickey).\n\
+             fatal: Could not read from remote repository.",
+            "push",
+            "remote-auth",
+        ),
+        // The agent refused one key and another one opened the door.
+        (
+            "sign_and_send_pubkey: signing failed for ED25519 \"k\" from agent: agent refused operation\n\
+             ERROR: Repository not found.\nfatal: Could not read from remote repository.",
+            "pull",
+            "remote-unreachable",
+        ),
+        // A pull's own merge commit, signed with the same kind of key.
+        (
+            "error: Couldn't sign message: agent refused operation?\nSigning /tmp/x failed: agent refused operation?\n\
+             fatal: failed to write commit object\nerror: signing failed: agent refused operation?",
+            "pull",
+            "gpg-sign-failed",
+        ),
+        (
+            "ssh: connect to host h port 22: Permission denied\n\
+             fatal: Could not read from remote repository.",
+            "push",
+            "remote-unreachable",
+        ),
     ];
     for (text, operation, code) in cases {
         assert_eq!(classify_git_error(text, operation).code, code, "{text}");

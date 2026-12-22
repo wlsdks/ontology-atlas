@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use support::{COMMITTED_S, Repository, git, plain};
+use worktree_conflicts::ConflictFileKind;
 
 struct Planted {
     repository: Repository,
@@ -112,6 +113,35 @@ fn no_planted_merge_driver_runs() {
     planted.config("merge.planted.driver", &planted.weapon("exit 1"));
     let root = planted.repository.root();
     planted.assert_only_plain_git_runs_it(&root, &["merge-tree", "--write-tree", "a", "b"]);
+}
+
+/// The person's own program merges in their terminal. Here nothing is merged, and it may write the
+/// file in the folder it runs in.
+#[test]
+fn no_merge_driver_of_the_persons_own_runs() {
+    let mut planted = colliding("f.txt merge=own\n");
+    let global = planted.repository.beside("global");
+    let driver = planted.weapon("echo merged > %P; cp %P %A");
+    let text = format!("[merge \"own\"]\n\tdriver = \"{driver}\"\n");
+    std::fs::write(&global, text).expect("config");
+    let own = |(name, _): &(std::ffi::OsString, std::ffi::OsString)| name == "GIT_CONFIG_GLOBAL";
+    planted.repository.environment.retain(|entry| !own(entry));
+    let entry = ("GIT_CONFIG_GLOBAL".into(), global.clone().into());
+    planted.repository.environment.push(entry);
+
+    let root = planted.repository.root();
+    let include = format!("include.path={}", global.display());
+    let trial = ["-c", &include, "merge-tree", "--write-tree", "a", "b"];
+    plain(&root, COMMITTED_S, &trial, b"");
+    assert!(planted.marker.exists(), "the fixture is live");
+    std::fs::remove_file(&planted.marker).expect("marker");
+    git(&root, &["checkout", "-q", "--", "."]);
+
+    let before = traces(&planted.repository);
+    let pairs = planted.repository.pairs();
+    assert_eq!(pairs[0].files[0].kind, ConflictFileKind::OwnProgram);
+    assert!(!planted.marker.exists(), "Atlas ran the person's program");
+    assert_eq!(before, traces(&planted.repository));
 }
 
 #[test]

@@ -1,0 +1,1171 @@
+[
+  {
+    "answer": {
+      "documentCount": 4,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "removed",
+                  "text": "- The receipt."
+                }
+              ],
+              "under": "Includes"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "- The hold on the stock"
+                },
+                {
+                  "kind": "added",
+                  "text": ", for ten minutes"
+                },
+                {
+                  "kind": "kept",
+                  "text": "."
+                }
+              ],
+              "under": "Includes"
+            }
+          ],
+          "path": "map/capabilities/place-an-order.md",
+          "places": 2,
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/place-an-order",
+          "stagedApart": false,
+          "status": "modified",
+          "title": "Place an order",
+          "unseenChange": false,
+          "words": {
+            "added": 3,
+            "removed": 2
+          }
+        },
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "A refund needs the order number"
+                },
+                {
+                  "kind": "removed",
+                  "text": " and a person of the support team"
+                },
+                {
+                  "kind": "added",
+                  "text": ", once"
+                },
+                {
+                  "kind": "kept",
+                  "text": "."
+                }
+              ],
+              "under": "Rule"
+            }
+          ],
+          "path": "map/capabilities/refund-an-order.md",
+          "places": 1,
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/refund-an-order",
+          "stagedApart": true,
+          "status": "modified",
+          "title": "Refund an order",
+          "unseenChange": false,
+          "words": {
+            "added": 1,
+            "removed": 7
+          }
+        },
+        {
+          "content": "secretName",
+          "kind": null,
+          "passages": [],
+          "path": "map/credentials/keys.md",
+          "places": 0,
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "credentials/keys",
+          "stagedApart": false,
+          "status": "modified",
+          "title": null,
+          "unseenChange": false,
+          "words": {
+            "added": 0,
+            "removed": 0
+          }
+        },
+        {
+          "content": "compared",
+          "kind": null,
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Track an order"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "A customer sees where the order is."
+                }
+              ],
+              "under": "Track an order"
+            }
+          ],
+          "path": "map/capabilities/track-an-order.md",
+          "places": 2,
+          "readAt": 1797912000000.0,
+          "renamedFrom": null,
+          "slug": "capabilities/track-an-order",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Track an order",
+          "unseenChange": false,
+          "words": {
+            "added": 10,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": null,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": null
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 2,
+      "documents": [
+        {
+          "content": "secretName",
+          "kind": null,
+          "passages": [],
+          "path": "map/credentials/keys.md",
+          "places": 0,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "credentials/keys",
+          "stagedApart": false,
+          "status": "added",
+          "title": null,
+          "unseenChange": false,
+          "words": {
+            "added": 0,
+            "removed": 0
+          }
+        },
+        {
+          "content": "compared",
+          "kind": null,
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "removed",
+                  "text": "# Old plan"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "removed",
+                  "text": "Try a phone line first."
+                }
+              ],
+              "under": "Old plan"
+            }
+          ],
+          "path": "map/notes/old-plan.md",
+          "places": 2,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "notes/old-plan",
+          "stagedApart": false,
+          "status": "deleted",
+          "title": "Old plan",
+          "unseenChange": false,
+          "words": {
+            "added": 0,
+            "removed": 7
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "domain",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "domains/"
+                },
+                {
+                  "kind": "removed",
+                  "text": "orders"
+                },
+                {
+                  "kind": "added",
+                  "text": "sales"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "removed",
+                  "text": "Orders"
+                },
+                {
+                  "kind": "added",
+                  "text": "Sales"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "removed",
+                  "text": "# Orders"
+                },
+                {
+                  "kind": "added",
+                  "text": "# Sales"
+                }
+              ],
+              "under": null
+            }
+          ],
+          "path": "map/domains/sales.md",
+          "places": 3,
+          "readAt": null,
+          "renamedFrom": "map/domains/orders.md",
+          "slug": "domains/sales",
+          "stagedApart": false,
+          "status": "renamed",
+          "title": "Sales",
+          "unseenChange": false,
+          "words": {
+            "added": 3,
+            "removed": 3
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "ff737f984eb91f6c1e1de3d859202c09d6ec62d9"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "5d0f3f3e-0004"
+                }
+              ],
+              "under": "uid"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capabilities/cancel-an-order"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capability"
+                }
+              ],
+              "under": "kind"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Cancel an order"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "주문 취소"
+                }
+              ],
+              "under": "display_ko"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# 주문 취소"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "손님이 배송 전에 주문을 취소하면 잡아 둔 재고를 바로 푼다."
+                }
+              ],
+              "under": "주문 취소"
+            }
+          ],
+          "path": "map/capabilities/cancel-an-order.md",
+          "places": 7,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/cancel-an-order",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Cancel an order",
+          "unseenChange": false,
+          "words": {
+            "added": 24,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "A refund needs the order number"
+                },
+                {
+                  "kind": "added",
+                  "text": " and a person of the support team"
+                },
+                {
+                  "kind": "kept",
+                  "text": "."
+                }
+              ],
+              "under": "Rule"
+            }
+          ],
+          "path": "map/capabilities/refund-an-order.md",
+          "places": 1,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/refund-an-order",
+          "stagedApart": false,
+          "status": "modified",
+          "title": "Refund an order",
+          "unseenChange": false,
+          "words": {
+            "added": 7,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "35aee887b1f54402a0f107b03d4acf92a084af3e"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "A customer pays for the basket"
+                },
+                {
+                  "kind": "removed",
+                  "text": " and gets "
+                },
+                {
+                  "kind": "added",
+                  "text": ", the stock is held, and "
+                },
+                {
+                  "kind": "kept",
+                  "text": "an order number"
+                },
+                {
+                  "kind": "added",
+                  "text": " comes back"
+                },
+                {
+                  "kind": "kept",
+                  "text": "."
+                }
+              ],
+              "under": "Place an order"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "- The hold on the stock."
+                }
+              ],
+              "under": "Includes"
+            }
+          ],
+          "path": "map/capabilities/place-an-order.md",
+          "places": 2,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/place-an-order",
+          "stagedApart": false,
+          "status": "modified",
+          "title": "Place an order",
+          "unseenChange": false,
+          "words": {
+            "added": 12,
+            "removed": 2
+          }
+        }
+      ],
+      "outsideFiles": 2,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "510f0c42e3f22cc39690584eb9984ab9c1115556"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "A refund needs the order number"
+                },
+                {
+                  "kind": "added",
+                  "text": " and a person of the support team"
+                },
+                {
+                  "kind": "kept",
+                  "text": "."
+                }
+              ],
+              "under": "Rule"
+            }
+          ],
+          "path": "map/capabilities/refund-an-order.md",
+          "places": 1,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/refund-an-order",
+          "stagedApart": false,
+          "status": "modified",
+          "title": "Refund an order",
+          "unseenChange": false,
+          "words": {
+            "added": 7,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "42d2e3cbad35725ad3fd2884c94cbb254017c2b0"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 4,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "5d0f3f3e-0001"
+                }
+              ],
+              "under": "uid"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capabilities/place-an-order"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capability"
+                }
+              ],
+              "under": "kind"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Place an order"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Place an order"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "A customer pays for the basket and gets an order number."
+                }
+              ],
+              "under": "Place an order"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "## Includes"
+                }
+              ],
+              "under": "Place an order"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "- The basket."
+                }
+              ],
+              "under": "Includes"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "- The receipt."
+                }
+              ],
+              "under": "Includes"
+            }
+          ],
+          "path": "map/capabilities/place-an-order.md",
+          "places": 9,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/place-an-order",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Place an order",
+          "unseenChange": false,
+          "words": {
+            "added": 29,
+            "removed": 0
+          }
+        },
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "5d0f3f3e-0002"
+                }
+              ],
+              "under": "uid"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capabilities/refund-an-order"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "capability"
+                }
+              ],
+              "under": "kind"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Refund an order"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Refund an order"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "The money for an order goes back to the card it was paid with."
+                }
+              ],
+              "under": "Refund an order"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "## Rule"
+                }
+              ],
+              "under": "Refund an order"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "A refund needs the order number."
+                }
+              ],
+              "under": "Rule"
+            }
+          ],
+          "path": "map/capabilities/refund-an-order.md",
+          "places": 8,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/refund-an-order",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Refund an order",
+          "unseenChange": false,
+          "words": {
+            "added": 34,
+            "removed": 0
+          }
+        },
+        {
+          "content": "compared",
+          "kind": "domain",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "5d0f3f3e-0003"
+                }
+              ],
+              "under": "uid"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "domains/orders"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "domain"
+                }
+              ],
+              "under": "kind"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Orders"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Orders"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "This area answers one question: what did a customer ask us for, and what do we still owe them?"
+                }
+              ],
+              "under": "Orders"
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Delivery is another area."
+                }
+              ],
+              "under": "Orders"
+            }
+          ],
+          "path": "map/domains/orders.md",
+          "places": 7,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "domains/orders",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Orders",
+          "unseenChange": false,
+          "words": {
+            "added": 30,
+            "removed": 0
+          }
+        },
+        {
+          "content": "compared",
+          "kind": null,
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Old plan"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Try a phone line first."
+                }
+              ],
+              "under": "Old plan"
+            }
+          ],
+          "path": "map/notes/old-plan.md",
+          "places": 2,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "notes/old-plan",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Old plan",
+          "unseenChange": false,
+          "words": {
+            "added": 7,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 1,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "ea090509a9662cfdd769a21748622637c2609c8b"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "domain",
+          "passages": [
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "5d0f3f3e-0005"
+                }
+              ],
+              "under": "uid"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "domains/delivery"
+                }
+              ],
+              "under": "slug"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "domain"
+                }
+              ],
+              "under": "kind"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "property",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "Delivery"
+                }
+              ],
+              "under": "title"
+            },
+            {
+              "cut": false,
+              "definition": false,
+              "part": "heading",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "# Delivery"
+                }
+              ],
+              "under": null
+            },
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "added",
+                  "text": "This area brings a packed order to the door."
+                }
+              ],
+              "under": "Delivery"
+            }
+          ],
+          "path": "map/domains/delivery.md",
+          "places": 6,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "domains/delivery",
+          "stagedApart": false,
+          "status": "added",
+          "title": "Delivery",
+          "unseenChange": false,
+          "words": {
+            "added": 16,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "031e1d5ca6eeddda01020f10707f60bde666b248"
+    }
+  },
+  {
+    "answer": {
+      "documentCount": 1,
+      "documents": [
+        {
+          "content": "compared",
+          "kind": "capability",
+          "passages": [
+            {
+              "cut": false,
+              "definition": true,
+              "part": "text",
+              "segments": [
+                {
+                  "kind": "kept",
+                  "text": "A customer pays for the basket, the stock is held, and an order number "
+                },
+                {
+                  "kind": "added",
+                  "text": "or a refusal "
+                },
+                {
+                  "kind": "kept",
+                  "text": "comes back."
+                }
+              ],
+              "under": "Place an order"
+            }
+          ],
+          "path": "map/capabilities/place-an-order.md",
+          "places": 1,
+          "readAt": null,
+          "renamedFrom": null,
+          "slug": "capabilities/place-an-order",
+          "stagedApart": false,
+          "status": "modified",
+          "title": "Place an order",
+          "unseenChange": false,
+          "words": {
+            "added": 3,
+            "removed": 0
+          }
+        }
+      ],
+      "outsideFiles": 0,
+      "parentNotFetched": false
+    },
+    "args": {
+      "commit": "f60db6561d936183aa7067d93e4efbdac3cfaad1"
+    }
+  }
+]

@@ -694,6 +694,65 @@ fn a_special_file_or_an_oversized_one_refuses_the_commit() {
     assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
 }
 
+/// Atlas stores the bytes as they are, so whoever names the filter, the file must not pass by it.
+#[test]
+fn a_file_git_would_filter_refuses_the_commit_and_is_in_no_object() {
+    let fixture = Fixture::with(|repo| {
+        write(repo, ".gitattributes", "*.key filter=shift\n");
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "attributes"]);
+    });
+    git(
+        &fixture.repo,
+        &["config", "filter.shift.clean", "tr a-z b-za"],
+    );
+    write(&fixture.worktree, "a.key", "a new secret\n");
+    let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
+    assert_eq!(
+        fixture.prepare().err().as_deref(),
+        Some("fix-not-committed:filtered:a.key")
+    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
+    let plain = git(&fixture.worktree, &["hash-object", "--no-filters", "a.key"]);
+    let objects = git(
+        &fixture.repo,
+        &[
+            "cat-file",
+            "--batch-all-objects",
+            "--batch-check=%(objectname)",
+        ],
+    );
+    assert!(!objects.contains(&plain), "{objects}");
+}
+
+/// A tool that takes the output out of a notebook as it is stored leaves the rest of a fix alone.
+/// `git` reads a file again on every run when it is not older than the index, as the files of a
+/// new worktree are; a time ahead of any index holds that state for every run of the commit.
+#[test]
+fn a_fix_beside_a_file_the_repository_filters_is_committed() {
+    let fixture = Fixture::with(|repo| {
+        write(repo, ".gitattributes", "*.ipynb filter=strip\n");
+        write(repo, "a.ipynb", "code\n");
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "a notebook"]);
+        git(repo, &["config", "filter.strip.clean", "sed /output/d"]);
+        git(repo, &["config", "filter.strip.smudge", "cat"]);
+    });
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    for step in ["one", "two", "three"] {
+        let notebook = fs::File::options()
+            .append(true)
+            .open(fixture.worktree.join("a.ipynb"))
+            .unwrap();
+        notebook.set_modified(ahead).unwrap();
+        git(&fixture.worktree, &["update-index", "-q", "--refresh"]);
+        write(&fixture.worktree, "src/map/step.md", step);
+        fixture.prepare().unwrap();
+        let committed = format!("{}:src/map/step.md", fixture.fix_id);
+        assert_eq!(git(&fixture.repo, &["show", &committed]), step);
+    }
+}
+
 /// The review's reproduction: a check conversation rewrites the base worktree's `.git` file to lead
 /// into the person's own repository. The next check and the judge must not run `git` there: the
 /// checked-out branch stays checked out, and the base is made again from the record.
