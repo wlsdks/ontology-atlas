@@ -83,6 +83,12 @@ last in its group with the day it was checked, and counts as settled; a review m
 deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
 says it leaves the list once the document is committed.
 
+When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
+kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
+never marks the concept that has just come into the first one's place. A group beyond the seven named
+ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
+press or its Undo writes is the app's own write, so no notice calls it a change made outside.
+
 The files a concept cites are looked for in one place: the code folder connected for its project, or
 the Git repository that holds the map when none is connected (`src-tauri/src/git/code_sources.rs`). A
 concept in no project takes the folder's only project's. Whether a file is gone, when it was deleted,

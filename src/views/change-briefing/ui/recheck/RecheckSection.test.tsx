@@ -30,10 +30,14 @@ const sample = buildRecheck({
   stalePaths: new Map(),
 });
 
+/** jsdom lays nothing out, so it has no such method. */
+const intoView = vi.fn();
+Element.prototype.scrollIntoView = intoView;
+
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -276,6 +280,54 @@ describe('Recheck', () => {
     fireEvent.click(within(screen.getByTestId('recheck-tier-tidy')).getAllByRole('button', { expanded: false })[0]);
     const schema = screen.getAllByTestId('recheck-row').find((row) => row.textContent?.startsWith('schema'))!;
     expect(schema).toHaveTextContent('This document changed after the list was read, so it was left as it is.');
+  });
+
+  /** Ten changes of one concept each: seven are named, and the last three stand under Other changes. */
+  const tenChanges = () => {
+    const name = (at: number) => `part ${at}`;
+    const commit = (at: number) => at.toString(16).padStart(40, '0');
+    const parts = Array.from({ length: 10 }, (_, at) => ({ id: `capability:p${at}`, title: name(at), kind: 'capability', projectIds: [], evidenceIds: [`capabilities/p${at}`] }));
+    const recheck = buildRecheck({ locale: 'en', nodes: parts as never, reviewRows: [], stalePaths: new Map(parts.map((part, at) => [part.id, { path: `src/p${at}.ts`, gone: false, commit: commit(at), changedAt: '2026-12-16T05:02:00Z' }])) });
+    const causes = new Map(parts.map((_, at) => [commit(at), { subject: `fix: change ${at}`, committedAt: `2026-12-${20 - at}T05:02:00Z` }]));
+    const board = (settled: readonly number[], extra: Partial<RecheckBoard> = {}) => boardFor(recheck, { ...extra, triage: triageRecheck(recheck, causes, 'en', new Set(settled.map((at) => `capability:p${at}`))) });
+    return { board, page: (settled: readonly number[], extra?: Partial<RecheckBoard>) => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board(settled, extra)) };
+  };
+  const paneName = () => within(screen.getByTestId('recheck-pane')).getByRole('heading').textContent;
+
+  it('names the change behind a row under Other changes, and never says Git was silent there', () => {
+    render(tenChanges().page([]));
+    fireEvent.click(screen.getByRole('button', { name: /^Other changes/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^part 9/ }));
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent('change 9 · 00000000 ·');
+    expect(screen.getByTestId('recheck-pane')).not.toHaveTextContent(en.changeBriefing.recheck.causeUnknown);
+  });
+
+  it('moves on to the row that followed the settled one, opens its group and brings it in sight', () => {
+    const { page } = tenChanges();
+    intoView.mockClear();
+    const { rerender } = render(page([]));
+    fireEvent.click(screen.getByRole('button', { name: /^change 4/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^part 4/ }));
+    expect(paneName()).toBe('part 4');
+    expect(intoView).not.toHaveBeenCalled();
+    rerender(page([4]));
+    expect(paneName()).toBe('part 5');
+    const row = screen.getByRole('button', { name: /^part 5/ });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(intoView).toHaveBeenCalledTimes(1);
+    expect(intoView.mock.contexts[0]).toContainElement(row);
+    rerender(page([4, 5]));
+    expect(paneName()).toBe('part 6');
+    rerender(page([4, 5, 6]));
+    rerender(page([4, 5, 6, 7, 8, 9]));
+    expect(paneName()).toBe('part 3');
+  });
+
+  it('takes no press while the list under it is still moving', () => {
+    const { page } = tenChanges();
+    render(page([4], { steady: false }));
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+    for (const press of screen.getAllByTestId('recheck-still-true')) expect(press).toBeDisabled();
   });
 
   it('says all is settled without claiming the map is right, and offers what was merged', () => {

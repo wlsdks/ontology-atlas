@@ -77,6 +77,14 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const chosenAt = useState(() => group.rows.findIndex((row) => rowKey(row) === selectedKey))[0];
   const [open, setOpen] = useState(defaultOpen || chosenAt >= 0);
   const [showAll, setShowAll] = useState(chosenAt >= ROWS_SHOWN);
+  // The selection moved on into this group, so its row is drawn, however the group stood.
+  const [shownKey, setShownKey] = useState(selectedKey);
+  if (shownKey !== selectedKey) {
+    setShownKey(selectedKey);
+    const at = group.rows.findIndex((row) => rowKey(row) === selectedKey);
+    if (at >= 0) setOpen(true);
+    if (at >= ROWS_SHOWN) setShowAll(true);
+  }
   const place: PressPlace = { groupKey: group.key, tier, title, meta };
   const markable = group.rows.filter(canMarkStillTrue);
   const bulk = tier === 'tidy' && markable.length > 0 && board.canWrite;
@@ -98,7 +106,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
         </span>
         {showsCount ? <span className="flex-none font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{group.rows.length}</span> : null}
       </button>
-      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
+      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={!board.steady || board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
         onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
     </div>
     {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === group.key ? title : press.names.join(', ')} meta="" />)}
@@ -124,7 +132,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
   const scope = singleScope(row);
   const markable = canMarkStillTrue(row) && board.canWrite;
   return <div data-testid="recheck-row" data-reason={row.reason} data-selected={selected || undefined}
-    className={cn('group/row relative pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
+    className={cn('group/row relative scroll-mt-32 scroll-mb-4 pr-3', selected && 'bg-[color:var(--color-indigo-a16)]')}>
     <div className={cn(ROW_GRID, 'min-h-[2.125rem]')}>
       <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
         className="col-span-2 grid min-h-[2.125rem] grid-cols-subgrid items-center gap-3 pl-9 text-left">
@@ -132,7 +140,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
         <span className="truncate text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]" title={row.path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
-        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={!board.steady || board.busy.has(scope)}
           hoverSurface="lift" hoverInk="strong"
           className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
           onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}

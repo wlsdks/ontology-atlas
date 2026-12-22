@@ -27,7 +27,7 @@ import {
   servicePlaces,
   vaultPlace,
 } from "@/entities/library-round";
-import { heldFolderOf, useAgentServer, useLocalVault, useRevisionPast } from "@/entities/vault-session";
+import { heldFolderOf, ownWrite, useAgentServer, useLocalVault, useRevisionPast } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import {
   type AcpTurnCompletion,
@@ -196,6 +196,7 @@ interface PassClaim {
 
 export function useRoundsRunner(): SchedulesRunnerValue {
   const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "status");
+  const { markSelfWrite, unmarkSelfWrite } = vault;
   const locale = useLocale();
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
@@ -1012,12 +1013,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     const chosen = run.recheck!.concepts.filter((concept) =>
       concept.outcome === "accurate" && !done.has(concept.path) && (!wanted || wanted.has(concept.path)));
     if (chosen.length === 0) return { outcome: "nothing", undone: [], skipped: [], detail: null };
-    const result = await gitRecheckUndo({
+    const undone = chosen.map((concept) => concept.path);
+    const result = await ownWrite({ markSelfWrite, unmarkSelfWrite }, undone, () => gitRecheckUndo({
       vaultPath: rootPath,
       runCommit,
-      paths: chosen.map((concept) => concept.path),
+      paths: undone,
       message: recheckUndoMessage(chosen.map((concept) => concept.slug)),
-    }).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error) }));
+    }), (answer) => answer?.undone).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error) }));
     if (!result) return null;
     let unrecorded = false;
     if (result.outcome === "undone" && result.undone.length > 0) {
@@ -1026,7 +1028,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       await refresh();
     }
     return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, ...(unrecorded ? { unrecorded } : {}) };
-  }, [entriesRef, ledger, refresh, rootPath]);
+  }, [entriesRef, ledger, markSelfWrite, refresh, rootPath, unmarkSelfWrite]);
 
   const runNow = useCallback((id: string) => {
     const round = findSchedule(id);
