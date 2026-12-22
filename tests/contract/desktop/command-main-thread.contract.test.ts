@@ -65,6 +65,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknown_counts', because: 'reads every concept document in the vault' },
   { file: 'vault/for_you.rs', fn: 'for_you_rows', because: 'reads every concept document in the vault' },
   { file: 'vault/for_you.rs', fn: 'for_you_row_count', because: 'reads every concept document in the vault' },
+  { file: 'vault/document_answers.rs', fn: 'document_answers', because: 'lists the vault and reads a document' },
   { file: 'vault/map_analysis_record.rs', fn: 'read_map_analysis_record', because: 'reads the end of the map analysis record' },
   { file: 'vault/last_place.rs', fn: 'last_place_read', because: 'resolves the folder and reads the last-places file' },
   { file: 'vault/last_place.rs', fn: 'last_place_write', because: 'syncs the last-places file before its rename' },

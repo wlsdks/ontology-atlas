@@ -28,6 +28,9 @@ export type UndoTurnStart = { ready: true; turnId: string } | { ready: false; re
 
 const openTurns = new Map<string, OpenUndoTurn>();
 const listeners = new Set<(conversationId: string) => void>();
+/** The folder of every undo turn from the ask for its snapshot until its record closed, by conversation. */
+const openRoots = new Map<string, string>();
+const openListeners = new Set<() => void>();
 
 function reasonOf(error: unknown): string {
   return failureCodeOf(error) ?? 'store-unavailable';
@@ -40,6 +43,31 @@ function announce(conversationId: string) {
 /** True once the snapshot of the conversation's current turn succeeded, until that turn ends. */
 export function isUndoReady(conversationId: string): boolean {
   return openTurns.has(conversationId);
+}
+
+function setOpenRoot(conversationId: string, rootPath: string | null) {
+  if (rootPath === null ? !openRoots.delete(conversationId) : openRoots.get(conversationId) === rootPath) return;
+  if (rootPath !== null) openRoots.set(conversationId, rootPath);
+  for (const listener of openListeners) listener();
+}
+
+/**
+ * Whether an agent's undo turn is open in this folder. The store takes one at a time, so another
+ * conversation's turn started now would have no undo. It sees the API-key conversation and the
+ * map's investigations, which report their turns nowhere else. It misses a turn whose snapshot
+ * failed: that one has no undo to protect, and asks before each write.
+ */
+export function undoTurnOpenIn(rootPath: string): boolean {
+  for (const open of openRoots.values()) if (open === rootPath) return true;
+  return false;
+}
+
+/** Calls `listener` whenever an undo turn opens or its record closes. */
+export function subscribeToOpenUndoTurns(listener: () => void): () => void {
+  openListeners.add(listener);
+  return () => {
+    openListeners.delete(listener);
+  };
 }
 
 /** Calls `listener` with the conversation whose changes moved: a turn ended or an undo ran. */
@@ -62,6 +90,7 @@ export async function beginUndoTurn(
   { writesThroughApp = false }: { writesThroughApp?: boolean } = {},
 ): Promise<UndoTurnStart> {
   openTurns.delete(conversationId);
+  setOpenRoot(conversationId, rootPath);
   try {
     const begun = await beginUndoTurnNative(rootPath, conversationId, writesThroughApp);
     openTurns.set(conversationId, {
@@ -73,8 +102,11 @@ export async function beginUndoTurn(
       toolStartedDuringScan: false,
       joinNext: false,
     });
+    // The close of this conversation's previous turn may have cleared it meanwhile.
+    setOpenRoot(conversationId, rootPath);
     return { ready: true, turnId: begun.turnId };
   } catch (error) {
+    setOpenRoot(conversationId, null);
     return { ready: false, reason: reasonOf(error) };
   }
 }
@@ -123,6 +155,8 @@ export async function endUndoTurn(conversationId: string): Promise<void> {
   try {
     await endUndoTurnNative(turn.rootPath, conversationId, turn.turnId, turn.joinNext);
   } finally {
+    // A turn of the same conversation may have opened while this one's record closed.
+    if (!openTurns.has(conversationId)) setOpenRoot(conversationId, null);
     announce(conversationId);
   }
 }

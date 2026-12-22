@@ -211,7 +211,6 @@ export const VOCABULARY = {
         'changeBriefing.recheck.title',
         'gitBriefing.title',
         'searchWidgets.shortcuts.rows.goTo_changes',
-        'forYou.consequence.answer',
       ],
     },
   },

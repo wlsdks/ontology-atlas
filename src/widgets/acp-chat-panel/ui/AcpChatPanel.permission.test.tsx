@@ -429,6 +429,32 @@ describe('chat panel: Running answers the open request through the card\'s own a
     expect(bridge.sent.filter((m) => m.id === 95 && 'result' in m)).toHaveLength(1);
   });
 
+  it('a turn that would end if answered away from its screen is opened there, and its own card still answers it', async () => {
+    await bootSession({ parksTurns: 'chosen' });
+    await startUserTurn('Refresh this page.');
+    emit(permissionRequest('/somewhere/else.md', 96, 'read'));
+    // Every request is published to open there until its card can allow it, so the card is ready first.
+    await waitFor(() => expect(screen.getByTestId('acp-permission-allow')).toBeEnabled());
+    expect(chatWaits.read().get('s-1:96')?.answer).toEqual({ kind: 'openThere' });
+    expect(chatWaits.respond('s-1:96', 'allow_once')).toBe('answeredThere');
+    expect(answerFor(96)).toBeUndefined();
+    fireEvent.click(await screen.findByTestId('acp-permission-allow'));
+    await waitFor(() => expect(answerFor(96)).toEqual({ outcome: 'selected', optionId: 'allow' }));
+  });
+
+  it.each([
+    ['a map turn', 97, {}],
+    ['a Library turn chosen to outlive its screen', 98, { parksTurns: 'chosen', turnOutlivesScreen: () => true }],
+    ['a read-only Library turn', 99, { parksTurns: 'chosen', turnReadOnly: () => true }],
+  ] as const)('%s runs on without its screen, so it is answered in place', async (_whose, id, props) => {
+    await bootSession(props);
+    await startUserTurn('Look at the shop.');
+    emit(permissionRequest('/somewhere/else.md', id, 'read'));
+    await waitFor(() => expect(chatWaits.read().get(`s-1:${id}`)?.answer).toEqual({ kind: 'outsideAccess', path: '/somewhere/else.md' }));
+    act(() => expect(chatWaits.respond(`s-1:${id}`, 'allow_once')).toBe('sent'));
+    await waitFor(() => expect(answerFor(id)).toEqual({ outcome: 'selected', optionId: 'allow' }));
+  });
+
   it('a write is opened there: Running has nothing to send', async () => {
     await bootSession();
     emit(permissionRequest('/somewhere/else.md', 92));
