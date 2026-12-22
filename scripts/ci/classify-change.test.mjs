@@ -251,7 +251,11 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
   const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
-  assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
+  assert.deepEqual(
+    gatesLaneCommands(full).filter((command) => compilesRust([command])),
+    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory'],
+    'one small test crate, and never the release program, compiles among the gates',
+  );
 });
 
 test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {

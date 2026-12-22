@@ -90,12 +90,12 @@ export const rules = [
   {
     order: 237,
     command: 'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
-    reason: 'shipped Rust, a crate manifest or the list of files changed — every file the app writes has its line in src-tauri/app-files.toml',
+    reason: 'shipped Rust, a crate\'s tests or manifest, or the list of files changed — every file the app writes has its line in src-tauri/app-files.toml',
     matches: [
       /^src-tauri\/app-files\.toml$/,
-      /^src-tauri\/(?:src|crates\/[^/]+\/src)\/.+\.rs$/,
+      // A crate's tests too: the list names the test that a newer build's file is kept.
+      /^src-tauri\/(?:src|crates\/[^/]+\/(?:src|tests))\/.+\.rs$/,
       /^src-tauri\/(?:crates\/[^/]+\/)?Cargo\.toml$/,
-      /^src-tauri\/crates\/act-door\/tests\//,
     ],
   },
   {
