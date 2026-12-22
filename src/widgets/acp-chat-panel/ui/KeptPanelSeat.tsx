@@ -8,12 +8,8 @@ import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
  * it starts and resumes nothing, and its Stop is that turn's.
  */
 export function useFolderBusy(keepKey: string, vaultRoot: string | null): AcpChatPanelProps['folderBusy'] {
-  const stop = useSyncExternalStore(
-    keptPanels.subscribe,
-    () => folderHolder(keepKey, vaultRoot)?.stop ?? null,
-    () => null,
-  );
-  return stop ? { stop } : null;
+  const holder = useSyncExternalStore(keptPanels.subscribe, () => folderHolder(keepKey, vaultRoot), () => null);
+  return holder?.stop ? { stop: holder.stop, waiting: holder.waiting } : null;
 }
 
 export function KeptPanelSeat({ keepKey, props }: { keepKey: string; props: AcpChatPanelProps }) {

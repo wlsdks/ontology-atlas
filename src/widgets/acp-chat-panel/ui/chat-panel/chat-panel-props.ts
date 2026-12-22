@@ -211,9 +211,9 @@ export interface AcpChatPanelProps {
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
   /**
    * Another conversation's turn holds this folder: this one starts no agent, resumes and sends
-   * nothing, and offers that turn's Stop until it ends.
+   * nothing, and offers that turn's Stop until it ends. `waiting`: that turn stands on its card.
    */
-  folderBusy?: { stop: () => void } | null;
+  folderBusy?: { stop: () => void; waiting: boolean } | null;
   captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
   meaningTransitionContext?: MeaningTransitionContext;
   /**
