@@ -210,7 +210,6 @@
     "spotlightNeedsFolderTooltip": "온톨로지 폴더를 열면 최근에 바뀐 개념이 여기에 표시돼요",
     "spotlightLabel": "최근 변경",
     "switchToMyDataLabel": "온톨로지 폴더 열기",
-    "switchToMyDataAriaLabel": "온톨로지 폴더를 열어 지도에 개념을 표시해요 (⌘O)",
     "switchToMyDataTooltip": "온톨로지 폴더 열기: 지도에 그 폴더의 개념이 표시돼요 (⌘O)",
     "changeAnnouncement": "개념 {count}개 갱신됨",
     "close": "닫기",
@@ -348,7 +347,6 @@
   "footprint": {
     "chipLabel": "방문 기록 · {count}",
     "heading": "방문 기록",
-    "triggerAriaLabel": "방문 기록 열기",
     "currentLabel": "지금 여기",
     "justNowLabel": "방금 전",
     "stepsAgoLabel": "{count}개 전",

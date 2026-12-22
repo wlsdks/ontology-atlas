@@ -210,7 +210,6 @@
     "spotlightNeedsFolderTooltip": "打开本体文件夹后，最近改动的概念会显示在这里",
     "spotlightLabel": "近期",
     "switchToMyDataLabel": "打开本体文件夹",
-    "switchToMyDataAriaLabel": "打开本体文件夹，并在地图上显示其中的概念（⌘O）",
     "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（⌘O）",
     "changeAnnouncement": "已更新 {count} 个概念",
     "close": "关闭",
@@ -348,7 +347,6 @@
   "footprint": {
     "chipLabel": "访问记录 · {count}",
     "heading": "访问记录",
-    "triggerAriaLabel": "打开访问记录",
     "currentLabel": "当前位置",
     "justNowLabel": "刚刚",
     "stepsAgoLabel": "{count} 个之前",

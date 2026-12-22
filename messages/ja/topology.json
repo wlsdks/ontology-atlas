@@ -210,7 +210,6 @@
     "spotlightNeedsFolderTooltip": "オントロジーフォルダを開くと、最近変更された概念がここに表示されます",
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
-    "switchToMyDataAriaLabel": "オントロジーフォルダを開いて、その概念をマップに表示します（⌘O）",
     "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
     "changeAnnouncement": "概念{count}件を更新しました",
     "close": "閉じる",
@@ -348,7 +347,6 @@
   "footprint": {
     "chipLabel": "訪問履歴 · {count}",
     "heading": "訪問履歴",
-    "triggerAriaLabel": "訪問履歴を開く",
     "currentLabel": "現在地",
     "justNowLabel": "たった今",
     "stepsAgoLabel": "{count}件前",
