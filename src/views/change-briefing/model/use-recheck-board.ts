@@ -42,6 +42,8 @@ export interface RecheckBoard {
   presses: DeskState['presses'];
   notices: DeskState['notices'];
   busy: DeskState['busy'];
+  /** The `rowKey` of each row Git is being asked about: what is behind it is not on the page yet. */
+  awaiting: ReadonlySet<string>;
   canWrite: boolean;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
@@ -58,6 +60,8 @@ export interface RecheckBoard {
 function newPassId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+
+const NO_ANSWER = 'Git did not answer';
 
 const rowsOf = ({ first, tidy }: RecheckTriage) => [first, tidy].flatMap((tier) => tier.groups.flatMap((group) => group.rows));
 
@@ -89,7 +93,7 @@ function tell(desk: RecheckDesk, scope: string, notice: BoardNotice | null): voi
 /** What `rows` stand on now, by `rowStand`; throws when Git does not say. O(rows). */
 async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Promise<Map<string, StandingRow>> {
   const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
-  if (!state?.standing) throw new Error('Git did not answer');
+  if (!state?.standing) throw new Error(NO_ANSWER);
   const { parts, changes = [] } = state.standing;
   const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes) }]));
   return new Map(rows.flatMap((row) => {
@@ -123,8 +127,9 @@ const unnamedOf = (commits: readonly string[], map: ReadonlyMap<string, RecheckC
  * Recheck's state over the folder's recheck list: the change behind each stale concept, read once
  * per commit; the two tiers; and the presses of Still true made here, kept on the folder's desk so
  * their Undo and the progress survive a visit to a document, made before or after the commit lands.
+ * `isMeasured`: Git has answered for this folder, so a row that is not in `recheck` is not stale.
  */
-export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>): RecheckBoard {
+export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>, isMeasured: boolean): RecheckBoard {
   const vault = useLocalVaultState('handle', 'manifest');
   const identity = useVaultSessionIdentityScope();
   const locale = useLocale();
@@ -164,13 +169,18 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [heldNow, readingCauses, rootPath, setHeld, unnamed]);
   const causeMap = known.map;
 
-  const [desk, { presses, notices, busy, listed: listedParts, returned }] = useRecheckDesk(identity);
+  const [desk, { presses, notices, busy, hidden, listed: listedParts, returned }] = useRecheckDesk(rootPath ?? identity);
   useEffect(() => (returned.length === 0 ? undefined : holdFor(() => desk.change(() => ({ returned: [] })), RETURNS_WITHIN_MS)), [desk, returned]);
   // What was read here is not told again on the next visit; what comes in the meantime is.
   useEffect(() => () => desk.change(() => ({ notices: {} })), [desk]);
 
   const settledRows = useMemo(() => settledRowsOf(presses), [presses]);
-  const hidden = useMemo(() => new Set(settledRows.map(rowStand)), [settledRows]);
+  const listedStands = useMemo(() => new Set(recheck.groups.flatMap((group) => group.rows.map(rowStand))), [recheck]);
+  const listedNow = useLatestRef(listedStands);
+  useEffect(() => {
+    if (!isMeasured || [...hidden].every((stand) => listedStands.has(stand))) return;
+    desk.change((now) => ({ hidden: new Set([...now.hidden].filter((stand) => listedStands.has(stand))) }));
+  }, [desk, hidden, isMeasured, listedStands]);
   const settledIn = useMemo(() => {
     const counts = new Map<string, number>();
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
@@ -201,6 +211,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const [unanswered, setUnanswered] = useState<ReadonlySet<string>>(new Set());
   const asked = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && !listedParts.has(rowStand(row)) && !unanswered.has(rowStand(row))), [listedParts, recheck, unanswered]);
   const readingStanding = bridge !== null && asked.length > 0;
+  const awaiting = useMemo(() => new Set(readingStanding ? asked.map(rowKey) : []), [asked, readingStanding]);
   useEffect(() => {
     if (!bridge || asked.length === 0) return;
     let live = true;
@@ -223,20 +234,25 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     if (!bridge || !steadyNow.current) return;
     void run(desk, scope, async () => {
       const settled = new Set(settledRowsOf(desk.read().presses).map(rowStand));
-      const waiting = rows.filter((row) => row.docSlug !== null && !settled.has(rowStand(row)));
-      if (waiting.length === 0) return;
-      const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
-      const unknown = waiting.filter((row) => !desk.read().listed.has(rowStand(row)));
+      const isSettled = (stand: string) => desk.read().hidden.has(stand) || (settled.has(stand) && !listedNow.current.has(stand));
+      const pressed = rows.filter((row) => row.docSlug !== null && !isSettled(rowStand(row)));
+      if (pressed.length === 0) return;
+      const known = desk.read().listed;
+      const unknown = pressed.filter((row) => !known.has(rowStand(row)));
       if (unknown.length > 0) {
         try {
           const found = await standingOf(bridge, unknown);
           desk.change(({ listed }) => ({ listed: new Map([...listed, ...found]) }));
+          setUnanswered((before) => new Set([...before].filter((stand) => !found.has(stand))));
+          for (const row of unknown) tell(desk, rowScope(row), found.has(rowStand(row)) ? { kind: 'read-now', name: row.name } : { kind: 'failed', detail: NO_ANSWER });
         } catch (error) {
           tell(desk, scope, { kind: 'failed', detail: detailOf(error) });
           return;
         }
       }
-      const { listed: known } = desk.read();
+      const waiting = pressed.filter((row) => known.has(rowStand(row)));
+      if (waiting.length === 0) return;
+      const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
       const targets = waiting.map((row) => {
         const part = known.get(rowStand(row))?.part;
         return { key: rowKey(row), docSlug: row.docSlug!, seen: part?.isListed ? part : null };
@@ -248,19 +264,23 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
         const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), alsoCommitted: outcome.alsoCommitted, listed, scope, place };
-        desk.change((now) => ({ presses: { ...now.presses, [id]: press } }));
+        desk.change((now) => ({
+          presses: { ...now.presses, [id]: press },
+          hidden: new Set([...now.hidden, ...listed.map(rowStand)]),
+        }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
         const unread = named(outcome.unread);
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
         for (const row of rowsBy(outcome.moved)) tell(desk, rowScope(row), { kind: 'code-moved', name: row.name });
-        const fellBehind = new Set(rowsBy([...outcome.moved, ...outcome.edited]).map(rowStand));
+        if (outcome.offBranch.length > 0) tell(desk, scope, { kind: 'head-moved' });
+        const fellBehind = new Set(rowsBy([...outcome.moved, ...outcome.offBranch, ...outcome.edited]).map(rowStand));
         if (fellBehind.size === 0) return;
         desk.change(({ listed }) => ({ listed: new Map([...listed].filter(([stand]) => !fellBehind.has(stand))) }));
         lookAtGitAgain();
       } else tell(desk, scope, outcome);
     });
-  }, [bridge, desk, steadyNow]);
+  }, [bridge, desk, listedNow, steadyNow]);
 
   const undo = useCallback((id: string) => {
     if (!bridge) return;
@@ -278,8 +298,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const names = listed.map((row) => row.name);
       const stillMarked = (name: string) => names.includes(name);
       const rest = { ...press, rows: left, listed, names, rewritten: press.rewritten.filter(stillMarked), diskDiffers: press.diskDiffers.filter(stillMarked) };
+      const taken = new Set(press.listed.filter((row) => undone.has(rowKey(row))).map(rowStand));
       desk.change((now) => ({
         returned: [...now.returned.filter((row) => !undone.has(rowKey(row))), ...press.listed.filter((row) => undone.has(rowKey(row)))],
+        hidden: new Set([...now.hidden].filter((stand) => !taken.has(stand))),
         presses: left.length > 0 ? { ...now.presses, [id]: rest } : without(now.presses, id),
       }));
       tell(desk, id, null);
@@ -304,5 +326,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, canWrite: bridge !== null, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, steady, settle, undo };
 }

@@ -170,7 +170,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
         <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={(row.behind ?? row).path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
-        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope) || board.awaiting.has(rowKey(row))}
           hoverSurface="lift" hoverInk="strong"
           className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
           onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}

@@ -94,9 +94,12 @@ kept in sight. For 0.6 seconds after the rows change no press there counts, so a
 never marks the concept that has just come into the first one's place. A group settled in part or whole
 keeps its place, with one line and one Undo for each press, and an undone row is listed again at once. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code, or a decision
-raised on it, lists the part again. A mark names the
+raised on it, lists the part again, and so does a branch without the mark, once a finished reading had
+left the part out. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
-part cites changed since, nothing is marked, the row says so and the list is read again. A line that only
+part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
+the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
+first only shows what it read; the next one marks. A line that only
 marks another document is no such change. When a Git hook altered a marked document in the commit, the
 press says so beside its Undo, names files the hook committed too, which Undo leaves in, and offers no
 Undo for a document whose text on disk is not the committed one. One run at a time writes a folder's

@@ -17,6 +17,8 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
         return notice.unread.length > 0 ? t('unread', { names: notice.unread.join(', ') }) : '';
       case 'code-moved':
         return t('codeMoved', { names: notice.name });
+      case 'read-now':
+        return t('readNow', { names: notice.name });
       case 'rewritten':
         return t('rewritten', { names: notice.names.join(', ') });
       case 'disk-differs':

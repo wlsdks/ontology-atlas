@@ -45,7 +45,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -368,6 +368,13 @@ describe('Recheck', () => {
     expect(said).toEqual([expect.stringContaining('schema changed while Git was committing'), expect.stringContaining('src/a.ts, src/b.ts, src/c.ts and 2 more files')]);
     expect(said[0]).not.toContain('Undo');
     expect(said[1]).toContain('Undo does not take them back');
+  });
+
+  it('offers no Still true on a row until Git has said what is behind it', () => {
+    const recheck = stalePage();
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { awaiting: new Set(['capability:parser']) }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+    expect(screen.getAllByTestId('recheck-still-true')[0]).toBeDisabled();
   });
 
   it('does not say Git refused a commit when the press stopped before one', () => {

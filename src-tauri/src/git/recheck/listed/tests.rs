@@ -269,6 +269,22 @@ fn a_part_that_cites_a_path_git_cannot_be_asked_about_is_no_tidy_up_and_can_stil
 }
 
 #[test]
+fn a_part_listed_on_another_branch_is_not_marked_with_a_commit_this_one_does_not_hold() {
+    let shop = Shop::new("listed-off-branch");
+    let moved = shop.commit(3, "fix: pay", &[("src/pay.ts", "pay(2);\n")]);
+    shop.scratch.git(&["checkout", "-qb", "side"]);
+    shop.commit(4, "docs: a note", &[("note.txt", "a note\n")]);
+    let seen = shop.seen(PAY, "src/pay.ts", &moved);
+    shop.scratch.git(&["checkout", "-q", "main"]);
+    let result = shop.press(PAY, std::slice::from_ref(&seen));
+    assert_eq!(result.outcome, "nothing");
+    assert_eq!(result.off_branch, [PAY]);
+    assert!(result.code_moved.is_empty() && result.changed_meanwhile.is_empty());
+    let again = shop.seen(PAY, "src/pay.ts", &moved);
+    assert_eq!(shop.press(PAY, &[again]).outcome, "committed");
+}
+
+#[test]
 fn a_part_that_cites_other_code_than_it_did_is_not_marked() {
     let shop = Shop::new("listed-cites");
     let moved = shop.commit(3, "fix: pay", &[("src/pay.ts", "pay(2);\n")]);

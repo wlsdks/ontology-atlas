@@ -77,7 +77,8 @@ const slugOf = (path: string) => path.replace(/\.md$/, '');
 
 /**
  * Marks each target's document with the commit it was listed at and commits just those documents on
- * the current `HEAD`. One whose code changed since is left as it is and named in `moved`. A document
+ * the current `HEAD`. One whose code changed since is left as it is and named in `moved`, and one listed
+ * on another branch in `offBranch`. A document
  * the mark cannot be added to by that line alone, or one with an edit Git has not committed, is left
  * as it is and named in `edited`; one that cannot be read, in `unread`. `refused` is Git's answer to
  * the commit; a press that stops before one is `failed`.
@@ -128,6 +129,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   if (!result) return { kind: 'failed', detail: 'Git did not answer' };
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   for (const path of result.codeMoved ?? []) moved.push(keyByPath.get(path)!);
+  for (const path of result.offBranch ?? []) left.offBranch.push(keyByPath.get(path)!);
   switch (result.outcome) {
     case 'committed': {
       const differs = new Set(result.diskDiffers);

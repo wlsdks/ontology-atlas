@@ -87,6 +87,8 @@ export interface RecheckCommitResult {
   rewritten: string[];
   /** Documents left as they are because their code is no longer what `seen` holds. */
   codeMoved?: string[];
+  /** Documents left as they are because they were listed at a commit this branch does not hold. */
+  offBranch?: string[];
   /** Of `rewritten`, those whose text on disk is not the committed one, so no undo takes them back. */
   diskDiffers?: string[];
   /** Files a hook put in the commit beside the documents, by their path in the repository. */

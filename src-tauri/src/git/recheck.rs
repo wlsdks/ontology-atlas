@@ -611,6 +611,10 @@ pub struct RecheckCommit {
     /// Documents of a page's press whose code is no longer what the person saw, left as they are.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     code_moved: Vec<String>,
+    /// Documents of a page's press that were listed at a commit this branch does not hold, left as
+    /// they are: nobody else could tell what such a mark names.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    off_branch: Vec<String>,
     /// Of `rewritten`, the documents whose text on disk is not the committed one, so no undo can
     /// take them back.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -994,6 +998,7 @@ fn commit_as_seen(
     let mut result = commit(pressed.as_seen)?;
     result.changed_meanwhile.extend(pressed.changed);
     result.code_moved = pressed.code_moved;
+    result.off_branch = pressed.off_branch;
     Ok(result)
 }
 

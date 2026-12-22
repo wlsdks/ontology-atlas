@@ -316,6 +316,8 @@ pub(super) struct Pressed {
     pub(super) changed: Vec<String>,
     /// The code the part cites differs, it cites other code, or nothing says what was seen.
     pub(super) code_moved: Vec<String>,
+    /// It was listed at a commit `head` does not hold, as after an amend or on another branch.
+    pub(super) off_branch: Vec<String>,
 }
 
 /// Compares each document and its code at `head`, which the commit is then made on, with what
@@ -330,6 +332,7 @@ pub(super) fn compare_with_seen(
     let code = CodeRoots::of(vault_path)?;
     let cited = cited_by_document(vault_path)?;
     let mut since = ChangedSince::default();
+    let mut on_branch: HashMap<&String, bool> = HashMap::new();
     let mut pressed = Pressed::default();
     for document in documents {
         let Some(part) = seen
@@ -340,6 +343,14 @@ pub(super) fn compare_with_seen(
             pressed.code_moved.push(document.path);
             continue;
         };
+        let is_on_branch = *on_branch.entry(&part.head).or_insert_with(|| {
+            let args = ["merge-base", "--is-ancestor", &part.head, head];
+            part.head == head || run_git(&vault.repo_root, &args).is_ok_and(|out| out.success)
+        });
+        if !is_on_branch {
+            pressed.off_branch.push(document.path);
+            continue;
+        }
         let then = vault.committed(&part.head, &vault.repo_path(&document.path)?);
         if then.is_none_or(|then| without_marks(&then) != without_marks(&document.before)) {
             pressed.changed.push(document.path);
