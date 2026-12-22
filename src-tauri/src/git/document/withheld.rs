@@ -363,7 +363,7 @@ fn branches_being_merged(repo_root: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// `read` of each item, [`READERS`] at a time: each waits for its own Git.
+/// `read` of each item in its order, [`READERS`] at a time: each waits for its own Git.
 fn read_together<T: Sync, R: Send>(
     items: &[T],
     read: impl Fn(&T) -> Result<R, String> + Sync,
@@ -373,13 +373,17 @@ fn read_together<T: Sync, R: Send>(
     std::thread::scope(|scope| {
         let readers: Vec<_> = items
             .chunks(share)
-            .map(|items| scope.spawn(move || items.iter().map(read).collect::<Vec<_>>()))
+            .map(|items| {
+                let reader = scope.spawn(move || items.iter().map(read).collect::<Vec<_>>());
+                (items.len(), reader)
+            })
             .collect();
-        let stopped = |_| vec![Err(coded("git-command-failed", "a reader stopped"))];
-        readers
-            .into_iter()
-            .flat_map(|reader| reader.join().unwrap_or_else(stopped))
-            .collect()
+        let stopped = || Err(coded("git-command-failed", "a reader stopped"));
+        let answers = readers.into_iter().flat_map(|(count, reader)| {
+            let read = reader.join();
+            read.unwrap_or_else(|_| std::iter::repeat_with(stopped).take(count).collect())
+        });
+        answers.collect()
     })
 }
 

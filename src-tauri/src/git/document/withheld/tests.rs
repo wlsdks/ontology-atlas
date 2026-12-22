@@ -1,5 +1,5 @@
-use super::is_secret_name;
 use super::raw_diff::{DiffedFile, moved_names};
+use super::{READERS, is_secret_name, read_together};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
@@ -226,4 +226,17 @@ fn a_change_too_large_to_compare_withholds_every_new_text() {
     assert_eq!(withheld(1_001, ".env"), 1_002);
     assert_eq!(withheld(1_000, ".env"), 1);
     assert_eq!(withheld(1_001, "a.md"), 0);
+}
+
+/// Each answer is matched to its commit by place, so one lost would leave the last commits unasked.
+#[test]
+fn a_reader_that_stops_answers_for_all_it_was_given() {
+    let items: Vec<usize> = (0..READERS * 3).collect();
+    let read = read_together(&items, |item| {
+        assert_ne!(*item, 4, "this reader stops");
+        Ok(*item)
+    });
+    assert_eq!(read.len(), items.len());
+    assert!(read[3..6].iter().all(Result::is_err));
+    assert_eq!(read.last(), Some(&Ok(items.len() - 1)));
 }
