@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AT_LEAST, check, enforcedRowProblems, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
+import { AT_LEAST, check, countProblems, enforcedRowProblems, ID_NOT_PRINTED_YET, jointProblems, lintIds, ownerStatements, packageProblems, printedIdProblems, printedIds, ruleText, rulebookRows, unprovenScripts } from './architecture-check.mjs';
 
 const RULEBOOK = 'docs/architecture/detail/rulebook.md';
 const ERRORS = 'docs/architecture/detail/errors.md';
@@ -54,6 +54,10 @@ test('a statement with no row, a row with no statement and a rule stated twice e
   const twice = files();
   twice[README] += '\n**R-ERR-1. A failure has a code.**\n';
   only(packageProblems(twice), /errors\.md:1: R-ERR-1 is stated in docs\/architecture\/README\.md:3 too|README\.md:3: R-ERR-1 is stated in .*errors\.md:1 too/);
+
+  const referred = files();
+  referred[README] += '\n| Rule | Why |\n|---|---|\n| **I1** | as above |\n';
+  only(packageProblems(referred), /README\.md:5: I1 is stated in .*README\.md:1 too, and a rule has one owner: if this only refers to the rule, take the bold off the id/);
 });
 
 test('a row of another shape and a second row of a rule fail', () => {
@@ -87,8 +91,38 @@ test('R-CHECK-1: an id a check prints is in the rulebook', () => {
   const unknown = ['R', 'NAME', '40'].join('-');
   const rows = rulebookRows(files()[RULEBOOK]);
   const checks = { 'a.rs': `${says('R-ERR-1')};\n// [${unknown}] in prose\n`, 'b.mjs': `\n${says(unknown)};` };
-  only(printedIdProblems(rows, checks), new RegExp(`^\\[R-CHECK-1\\] check prints \`\\[${unknown}\\]\`, which the rulebook does not hold: b\\.mjs:2$`));
+  only(printedIdProblems(rows, checks), new RegExp(`^\\[R-CHECK-1\\] check prints \`\\[${unknown}\\]\`, which the rulebook does not hold: b\\.mjs:2\\. Give the rule its row; where the text is data`));
   assert.deepEqual(printedIds('const pair = list[I1] ; [T1] => `${x[C1]} `').map(({ id }) => id), []);
+});
+
+test('R-CHECK-1: a text the code compares with, cites or comments on is no print', () => {
+  const text = `${'['}I1] a message`;
+  for (const data of [
+    `assert!("${text}".starts_with("${'['}I1] "));`,
+    `const cited = '${text}';\nparse(cited);`,
+    `for (const line of ['${text}']) parse(line);`,
+    `// expect(held, '${text}').toBe(true);`,
+    `/**\n * '${text}'\n */`,
+  ]) assert.deepEqual(printedIds(data), [], data);
+  for (const print of [
+    `assert!(held, "${text}");`,
+    `expect(held, '${text}').toBe(true);`,
+    `result.expect_err("${text}");`,
+    `const UNLISTED: &str = "${text}";\nformat!("{UNLISTED}: a file")`,
+    `const SAID = '${text}';\nexpect(held, SAID).toBe(true);`,
+    `return [\`${text}\`];`,
+  ]) assert.deepEqual(printedIds(print).map(({ id }) => id), ['I1'], print);
+});
+
+test('the count line and the table by area are the figures of the rows', () => {
+  const figures = (line, ...table) => `${line}\n\n| Area | enforced | ratcheted | planned | withdrawn | All |\n|---|---|---|---|---|---|\n${table.join('\n')}\n\n${rulebook(row('R-ERR-1', 'errors.md', 'enforced'), row('R-ERR-2', 'errors.md'), row('I1', 'errors.md'))}`;
+  const line = '3 rows: 1 enforced, 0 ratcheted, 2 planned, 0 withdrawn';
+  const [err, invariant] = ['| ERR | 1 | 0 | 1 | 0 | 2 |', '| invariant | 0 | 0 | 1 | 0 | 1 |'];
+  assert.deepEqual(countProblems(figures(line, err, invariant)), []);
+  only(countProblems(figures(line.replace('1 enforced', '0 enforced'), err, invariant)), /rulebook\.md:1: the count line says 3 rows: 0 enforced.* and the rows are 3 rows: 1 enforced/);
+  only(countProblems(figures(line, err.replace('1 | 0 | 1', '0 | 0 | 2'), invariant)), /rulebook\.md:5: the row of ERR says 0 \| 0 \| 2 \| 0 \| 2, and the rows are 1 \| 0 \| 1 \| 0 \| 2/);
+  only(countProblems(figures(line, err)), /the table by area has no row of invariant/);
+  only(countProblems(figures('', err, invariant)), /has no count line/);
 });
 
 const lints = (unwrap, { denies = true, reason = '[R-ERR-2] ask first' } = {}) =>
@@ -114,11 +148,27 @@ test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint t
   only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"'), {}), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
 });
 
-test('an id that waits for a file leaves the list once it is printed or its rule is not enforced', () => {
+test('an id that waits for its tests leaves the list once it is printed or its rule is not enforced', () => {
   const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced'), row('I2', 'errors.md')));
-  assert.deepEqual(enforcedRowProblems(rows, {}, [], { I1: 'a file' }), []);
-  only(enforcedRowProblems(rows, { 'a.rs': says('I1') }, [], { I1: 'a file' }), /I1 is in ID_NOT_PRINTED_YET and waits for nothing/);
-  only(enforcedRowProblems(rows, { 'a.rs': says('I1') }, [], { I2: 'a file' }), /I2 is in ID_NOT_PRINTED_YET and waits for nothing/);
+  const waits = { file: 'a.rs', tests: ['quit_ends'] };
+  const holding = '    #[test]\n    fn quit_ends() {}\n';
+  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': holding }, [], { I1: waits }), []);
+  only(enforcedRowProblems(rows, { 'a.rs': `${holding}${says('I1')}` }, [], { I1: waits }), /I1 is in ID_NOT_PRINTED_YET and waits for nothing/);
+  only(enforcedRowProblems(rows, { 'a.rs': `${holding}${says('I1')}` }, [], { I2: waits }), /I2 is in ID_NOT_PRINTED_YET and waits for nothing/);
+});
+
+test('an id that waits for its tests loses its exception with them', () => {
+  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced')));
+  const found = (text, waits = { file: 'a.rs', tests: ['quit_ends'] }) => enforcedRowProblems(rows, { 'a.rs': text }, [], { I1: waits });
+  for (const gone of ['', 'fn quit_ends() {}\n', '// #[test]\nfn quit_ends() {}\n', '#[test]\n#[ignore]\nfn quit_ends() {}\n', '#[test]\nfn quit_ends_late() {}\n']) {
+    only(found(gone), /^\[R-CHECK-1\] I1 is in ID_NOT_PRINTED_YET and its tests quit_ends no longer run in a\.rs/);
+  }
+  assert.deepEqual(found('#[test]\n#[cfg(unix)]\nfn quit_ends() {}\n'), []);
+  only(found('', 'later'), /I1 is in ID_NOT_PRINTED_YET and names no file with the tests that hold it/);
+});
+
+test('ID_NOT_PRINTED_YET only shrinks: a removal lowers this count, and nothing raises it', () => {
+  assert.equal(Object.keys(ID_NOT_PRINTED_YET).length, 1);
 });
 
 test('R-TEST-14: a check script that names a rule has a test beside it that names it', () => {

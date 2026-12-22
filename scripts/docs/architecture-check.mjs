@@ -23,11 +23,16 @@ const JOINTS = `${PACKAGE}/detail/joints.md`;
 export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, checkFiles: 1_000 });
 
 /**
- * Enforced rules whose check cannot carry the id yet, each with the file that waits. An entry leaves
- * with the change that adds the id; none is added for a rule that no check holds.
+ * Enforced rules whose tests cannot print the id yet, each with those tests, so the rule loses its
+ * exception when they go. An entry leaves with the change that adds the id, and the test beside this
+ * file holds how many are left; none is added.
  */
 export const ID_NOT_PRINTED_YET = Object.freeze({
-  'R-LIFE-2': 'the shutdown tests of src-tauri/src/lib.rs, which open branches change; S05 gives them the id with each stage its bound',
+  // Open branches change this file; S05 gives the tests the id with each stage its bound.
+  'R-LIFE-2': {
+    file: 'src-tauri/src/lib.rs',
+    tests: ['exit_stops_agents_and_waits_for_running_work', 'a_non_exit_event_leaves_work_running', 'the_event_loop_routes_every_event_through_the_shutdown_path'],
+  },
 });
 
 const MANIFEST = 'src-tauri/Cargo.toml';
@@ -105,12 +110,42 @@ export function packageProblems(files) {
     }
   }
   const owners = new Map();
+  const reference = 'if this only refers to the rule, take the bold off the id';
   for (const { id, file, line } of statements) {
     const at = `${file}:${line}`;
-    if (!seen.has(id)) problems.push(`${at}: ${id} is stated here and has no row in ${RULEBOOK}: add one`);
-    if (owners.has(id)) problems.push(`${at}: ${id} is stated in ${owners.get(id)} too: a rule has one owner`);
+    if (!seen.has(id)) problems.push(`${at}: ${id} is stated here and has no row in ${RULEBOOK}: add one, or ${reference}`);
+    if (owners.has(id)) problems.push(`${at}: ${id} is stated in ${owners.get(id)} too, and a rule has one owner: ${reference}; else keep one statement`);
     else owners.set(id, at);
   }
+  return problems;
+}
+
+const AREA_OF_FORM = { I: 'invariant', C: 'concurrency', T: 'test', R: 'ratchet' };
+const areaOf = (id) => /^R-([A-Z]+)-/.exec(id)?.[1] ?? AREA_OF_FORM[id[0]];
+
+/** The rulebook's own figures, its count line and its table by area, against its rows. */
+export function countProblems(text) {
+  const rows = rulebookRows(text).filter((row) => row.state);
+  const tally = (of) => STATES.map((state) => of.filter((row) => row.state === state).length);
+  const problems = [];
+  const holds = (line, what, written, counted) => {
+    if (written !== counted) problems.push(`${RULEBOOK}:${line}: ${what} says ${written}, and the rows are ${counted}: correct it`);
+  };
+  const all = tally(rows);
+  const line = /^\d+ rows: .*$/m.exec(text);
+  const counted = `${rows.length} rows: ${STATES.map((state, at) => `${all[at]} ${state}`).join(', ')}`;
+  if (line) holds(lineAt(text, line.index), 'the count line', line[0].trim(), counted);
+  else problems.push(`${RULEBOOK}: has no count line: write \`${counted}\``);
+  const areas = new Set(rows.map((row) => areaOf(row.id)));
+  const table = /^\| Area \| enforced \|.*\n\|[-|\s]+\|\n((?:\|.*\n)+)/m.exec(text);
+  const start = table ? lineAt(text, table.index) + 2 : 1;
+  (table?.[1].trimEnd().split('\n') ?? []).forEach((written, index) => {
+    const [area, ...figures] = cellsOf(written);
+    const own = rows.filter((row) => areaOf(row.id) === area);
+    areas.delete(area);
+    holds(start + index, `the row of ${area}`, figures.join(' | '), [...tally(own), own.length].join(' | '));
+  });
+  for (const area of areas) problems.push(`${RULEBOOK}: the table by area has no row of ${area}: add one`);
   return problems;
 }
 
@@ -129,9 +164,27 @@ export function jointProblems(text) {
   return { count: listed.length, problems };
 }
 
-/** The rule ids `text` prints: a string a check fails with starts with its id in brackets. */
+const COMMENT_BEFORE = /(?:^|\s)\/\/|^\s*\/?\*/;
+/** What stands right before a text that is compared, searched for or listed, and never a message. */
+const COMPARES = /(?:\b(?:starts_with|ends_with|strip_prefix|contains|split|startsWith|endsWith|includes|indexOf|toBe|toEqual|toContain|toMatch)\(|(?<!\breturn )\[)\s*$/;
+const NAMED_TEXT = /\b(?:const|let|static)\s+(\w+)(?:\s*:[^=;]*)?\s*=\s*$/;
+
+/** Whether the text of a constant goes into a message: into another text, or after a call's first argument. */
+const isPrintedByName = (text, name) => new RegExp(String.raw`\{${name}\}|,\s*&?${name}\s*[,)]`).test(text);
+
+/**
+ * The rule ids `text` prints: a string a check fails with starts with its id in brackets. One in a
+ * comment, one the code compares with or takes apart, and a constant no message takes are no print.
+ */
 export function printedIds(text) {
-  return [...text.matchAll(new RegExp(String.raw`["'\`](?:\\n)*\[(${ID})\] `, 'g'))].map((match) => ({ id: match[1], line: lineAt(text, match.index) }));
+  return [...text.matchAll(new RegExp(String.raw`(["'\`])(?:\\n)*\[(${ID})\] `, 'g'))].filter((match) => {
+    const before = text.slice(0, match.index);
+    if (COMMENT_BEFORE.test(before.slice(before.lastIndexOf('\n') + 1)) || COMPARES.test(before)) return false;
+    const end = text.indexOf(match[1], match.index + match[0].length);
+    if (end !== -1 && /^\.\w/.test(text.slice(end + 1, end + 3))) return false;
+    const name = NAMED_TEXT.exec(before.slice(-200))?.[1];
+    return !name || isPrintedByName(text, name);
+  }).map((match) => ({ id: match[2], line: lineAt(text, match.index) }));
 }
 
 /**
@@ -165,6 +218,16 @@ export function lintIds({ manifest, clippy, denies }) {
   });
 }
 
+/** The tests of an entry of `ID_NOT_PRINTED_YET` that no longer run, or `null` when it names none. */
+function goneTests(waits, checks) {
+  if (!waits.file || !waits.tests?.length) return null;
+  const text = checks[waits.file] ?? '';
+  return waits.tests.filter((name) => {
+    const marks = new RegExp(String.raw`^((?:[ \t]*#\[[^\n]*\]\n)+)[ \t]*fn ${name}\(`, 'm').exec(text)?.[1] ?? '';
+    return !/#\[test\]/.test(marks) || /#\[ignore\b/.test(marks);
+  });
+}
+
 /** R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. */
 export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTED_YET) {
   const held = new Set([...Object.values(checks).flatMap((text) => printedIds(text).map(({ id }) => id)), ...lints.filter((lint) => !lint.off).map(({ id }) => id)]);
@@ -178,6 +241,11 @@ export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTE
     ...Object.keys(waiting)
       .filter((id) => held.has(id) || rows.find((row) => row.id === id)?.state !== 'enforced')
       .map((id) => `[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and waits for nothing: remove its entry`),
+    ...Object.entries(waiting).flatMap(([id, waits]) => {
+      const gone = goneTests(waits, checks);
+      if (gone?.length === 0) return [];
+      return [`[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and ${gone ? `its tests ${gone.join(', ')} no longer run in ${waits.file}` : 'names no file with the tests that hold it'}: name the tests that hold the rule today, or correct the row's state`];
+    }),
   ];
 }
 
@@ -198,7 +266,7 @@ export function printedIdProblems(rows, checks) {
   return Object.entries(checks).flatMap(([file, text]) =>
     printedIds(text)
       .filter(({ id }) => !held.has(id))
-      .map(({ id, line }) => `[R-CHECK-1] check prints \`[${id}]\`, which the rulebook does not hold: ${file}:${line}`));
+      .map(({ id, line }) => `[R-CHECK-1] check prints \`[${id}]\`, which the rulebook does not hold: ${file}:${line}. Give the rule its row; where the text is data and no message, keep the bracket and the id apart in it (\`['[', '${id}] '].join('')\`)`));
 }
 
 function readPackage(root) {
@@ -235,7 +303,7 @@ export function check(files, checks, lints) {
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */

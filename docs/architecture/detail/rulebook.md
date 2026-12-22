@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 17 enforced, 13 ratcheted, 233 planned, 10 withdrawn
+273 rows: 20 enforced, 13 ratcheted, 230 planned, 10 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -27,7 +27,7 @@ from its rows:
 | DOC | 2 | 0 | 1 | 2 | 5 |
 | LINT | 2 | 0 | 3 | 1 | 6 |
 | FLAG | 0 | 0 | 4 | 0 | 4 |
-| CHECK | 0 | 0 | 3 | 1 | 4 |
+| CHECK | 1 | 0 | 2 | 1 | 4 |
 | VAL | 1 | 0 | 5 | 0 | 6 |
 | SER | 0 | 0 | 10 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
@@ -35,10 +35,10 @@ from its rows:
 | ERR | 2 | 2 | 9 | 0 | 13 |
 | LIFE | 1 | 1 | 6 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
-| PERS | 2 | 2 | 6 | 0 | 10 |
+| PERS | 3 | 2 | 5 | 0 | 10 |
 | STATE | 0 | 0 | 6 | 0 | 6 |
 | PAGE | 0 | 6 | 16 | 0 | 22 |
-| JOINT | 0 | 0 | 3 | 0 | 3 |
+| JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 0 | 0 | 11 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
 | PROC | 0 | 0 | 12 | 0 | 12 |
@@ -105,7 +105,7 @@ column; a row that names two slices is listed under both.
 | Slice | Rows whose check lands with it |
 |---|---|
 | S03 | R-LIFE-6, I5 |
-| S04 | R-NAME-4, R-NAME-6, R-NAME-7, R-NAME-16, R-FLAG-4, R-CHECK-1, R-CHECK-2, R-TEST-13, R-TEST-14, R-PERS-1, R-JOINT-1, I3, I11, T1, T2, T3, T4, T5, T6, T15, T16, T17, T18, T20, R1, R2, R11 |
+| S04 | R-NAME-4, R-NAME-6, R-NAME-7, R-NAME-16, R-FLAG-4, R-CHECK-2, R-TEST-13, R-TEST-14, I3, I11, T1, T2, T3, T4, T5, T6, T15, T16, T17, T18, T20, R1, R2, R11 |
 | S05 | R-NAME-1, R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-9, R-NAME-10, R-NAME-11, R-NAME-12, R-NAME-14, R-NAME-17, R-NAME-18, R-NAME-19, R-LINT-1, R-LINT-2, R-LINT-5, R-LINT-6, R-FLAG-1, R-FLAG-2, R-CHECK-4, R-VAL-1, R-VAL-2, R-VAL-3, R-VAL-4, R-SER-1, R-SER-2, R-SER-3, R-SER-4, R-SER-5, R-SER-6, R-SER-7, R-SER-8, R-SER-9, R-SER-10, R-TEST-1, R-TEST-2, R-TEST-3, R-TEST-4, R-TEST-5, R-TEST-6, R-TEST-10, R-TEST-11, R-ERR-2, R-ERR-3, R-ERR-6, R-ERR-8, R-ERR-10, R-LIFE-1, R-LIFE-2, R-LIFE-6, R-LIFE-7, R-OBS-2, R-OBS-5, R-OBS-6, R-PERS-6, R-STATE-6, R-PAGE-3, R-FACT-1, R-FACT-2, R-FACT-3, R-EVT-1, R-EVT-3, R-EVT-5, R-PROC-1, R-PROC-2, I1, I7, I10, I16, I17, C1, C2, C4, C5, C6, T8, T19, R4, R8, R15 |
 | S06 | R-FACT-7, R-FACT-8, I9 |
 | S07 | R-FACT-4, R-FACT-11 |
@@ -156,15 +156,16 @@ list. Computed from the rows whose Mechanism starts with "review".
 
 ## 5. How this file is checked
 
-The package check reads this file and every owner file. Slice S04 adds it to the repository as
-`pnpm architecture:check`, beside the rulebook's own test (R-CHECK-1), with the command table of
-`docs/DEVELOPMENT-CHECKS.md`; until then the review of a change to this package runs it.
+The package check, `pnpm architecture:check`, reads this file and every owner file, and holds the
+rulebook to the checks that exist (R-CHECK-1).
 
 | The package check fails when | Because |
 |---|---|
 | a rule id is bolded in an owner file and has no row here | a rule nobody can look up is a rule nobody follows |
 | a row here names no bolded owner statement | an index entry with no argued rule behind it is a second statement |
 | one id is bolded in two owner files | a rule has one owner |
+| the count line or the table by area differs from the rows | a figure kept by hand is wrong after the first row that changes |
+| a check prints an id with no row here, or no check prints the id of an `enforced` row | the rulebook and the checks are one list |
 
 Because no row copies its rule's sentence, a row cannot drift from its owner; the first version of
 this file kept a copy, and the review of 2026-12-22 found copies that had (I6 had lost its
@@ -217,7 +218,7 @@ commit.
 | R-FLAG-2 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-2] `std::env::var(\"X\")` in `y.rs` is not on the list: add it with its purpose, or pass the value in" | planned, S05 | all |
 | R-FLAG-3 | [conventions.md 6](conventions.md) | architecture test | "[R-FLAG-3] switch `RustProtocolRunner` names no slice: say which slice removes it" | planned, S14 | new |
 | R-FLAG-4 | [conventions.md 6](conventions.md) | T1 | that of T1: "`listening_ports.rs` is not registered: add `catalogue.query::<ListeningPorts>(facts.present());` to `operations.rs`" | planned, S04 | new |
-| R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | planned, S04 | new |
+| R-CHECK-1 | [conventions.md 7](conventions.md) | the rulebook's test | "[R-CHECK-1] check prints `[R-NAME-40]`, which the rulebook does not hold" | enforced (`scripts/docs/architecture-check.mjs`) | new |
 | R-CHECK-2 | [conventions.md 7](conventions.md) | T15 | that of T15: the extra file | planned, S04 | new |
 | R-CHECK-3 | [conventions.md 7](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-TEST-14 | none |
 | R-CHECK-4 | [conventions.md 7](conventions.md) | review: whether a pull request explains each weakening is a person's reading. The tool it relies on, `pnpm review:facts`, lists each new opt-out, list entry and switch; S05 adds `#[expect(` to the silenced patterns of `scripts/harness/weakened-checks.mjs`, so the tool sees opt-outs written under R-LINT-2 | none: held by review (section 4) | planned, S05 (the tool's `#[expect(` pattern); the rest held by review | all |
@@ -319,7 +320,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-PERS-1 | [persistence.md 2](persistence.md) | generated-and-compared (inventory test against `app-files.toml`) | "[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a kind: record, derived, log or scratch" | planned, S04 | new |
+| R-PERS-1 | [persistence.md 2](persistence.md) | generated-and-compared (inventory test against `app-files.toml`) | "[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a kind: record, derived, log or scratch" | enforced (`act-door/tests/app_files_inventory.rs`; the page's files: `page-written-records.contract.test.ts`) | new |
 | R-PERS-2 | [persistence.md 3](persistence.md) | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "[R-PERS-2] write through confined_files::write_atomically or the log port" | ratcheted, ps-1 | new, then touched |
 | R-PERS-3 | [persistence.md 3.1](persistence.md) | type (`write_atomically` takes an `Expectation`) | "[R-PERS-3] say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) | all |
 | R-PERS-4 | [persistence.md 3.2](persistence.md) | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "[R-PERS-4] build the whole line, then append once" | planned, S10 | new |
@@ -372,7 +373,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-JOINT-1 | [joints.md 1](joints.md) | the package check fails a joint of README's part list with no row in joints.md; an architecture test when the joints table gains its full rows | "[R-JOINT-1] a new joint has no row: add it to detail/joints.md with its status" | planned, S04 (the package check, `pnpm architecture:check`); the architecture test planned with the full rows | new |
+| R-JOINT-1 | [joints.md 1](joints.md) | the package check fails a joint of README's part list with no row in joints.md; an architecture test when the joints table gains its full rows | "[R-JOINT-1] a new joint has no row: add it to detail/joints.md with its status" | enforced (the package check, `pnpm architecture:check`); the architecture test planned with the full rows | new |
 | R-JOINT-2 | [joints.md 1](joints.md) | review: whether evidence supports the joint itself or only one side is a reading of the evidence | none: held by review (section 4) | planned, no check can hold it | new |
 | R-JOINT-3 | [joints.md 2](joints.md) | review: a second decider is a property of a design, not of a line; the door suite and the fleet gate hold the two named cases | none: held by review (section 4); the two named cases print the door suite's and the fleet gate's | planned, S10 | new |
 
