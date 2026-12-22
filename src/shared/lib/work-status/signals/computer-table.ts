@@ -17,9 +17,9 @@ export type ComputerHolder =
 
 /**
  * Why a row offers no Stop (`computer.keep.*`): `agent` the agent program itself, `inUse` a program
- * its agent runs, `notAgents` a program no agent started. `null` says nothing beyond the holder.
+ * its agent runs. `null` says nothing beyond the holder.
  */
-export type ComputerKeep = 'agent' | 'inUse' | 'notAgents' | null;
+export type ComputerKeep = 'agent' | 'inUse' | null;
 
 export interface ComputerRow {
   key: string;
@@ -69,7 +69,7 @@ export function computerRowsOf(read: LoadRead | null, agents: readonly RunningAg
     }
   }
   for (const group of read.outside) {
-    rows.push({ key: `outside:${group.tool}`, program: group.tool, holder: { kind: 'none' }, cores: group.cpuCores, memoryBytes: group.memoryBytes, processes: group.count, keep: 'notAgents' });
+    rows.push({ key: `outside:${group.tool}`, program: group.tool, holder: { kind: 'none' }, cores: group.cpuCores, memoryBytes: group.memoryBytes, processes: group.count, keep: null });
   }
   return rows.sort(byWeight);
 }

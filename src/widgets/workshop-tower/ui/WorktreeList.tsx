@@ -8,7 +8,7 @@ import { BranchName } from './BranchName';
 import { COMPUTER_TABLE_CLASS } from './table-columns';
 
 const CELL_CLASS = 'truncate text-[color:var(--color-text-tertiary)]';
-const STANDING_CLASS = 'col-span-2 truncate text-right tabular-nums text-[color:var(--color-text-tertiary)] max-[1199.98px]:col-span-2';
+const STANDING_CLASS = 'col-span-2 truncate text-right tabular-nums text-[color:var(--color-text-tertiary)]';
 function standingOf(row: WorktreeTableRow, t: ReturnType<typeof useTranslations<'workStatus'>>): string {
   if (row.missing) return t('worktree.missing');
   if (row.merged) return t('worktree.merged');
@@ -28,6 +28,9 @@ export function WorktreeList({ table, nowMs, agentNames }: { table: WorktreeTabl
     <ul className="mt-2 grid pr-5" style={{ paddingLeft: 'calc(16px + var(--work-run-figure-w) + var(--work-run-figure-gutter))' }}>
       {table.rows.map(row => {
         const agents = row.agentKeys.map(key => agentNames.get(key) ?? key);
+        const holder = agents.length > 0 ? agents.join(', ') : t('computer.holder.none');
+        const standing = standingOf(row, t);
+        const uncommitted = row.uncommitted ? t('row.notCommitted', { count: row.uncommitted }) : '';
         const age = row.lastChangeAtMs === null ? null : stepAgeOf(row.lastChangeAtMs, nowMs, nowMs - row.lastChangeAtMs < 60_000 ? 'active' : 'noSign').text;
         return (
           <li key={row.id} data-testid="running-worktree-row" data-worktree-id={row.id} className="grid h-6 grid-cols-[var(--work-run-time-col)_16px_minmax(0,1fr)] items-center text-body leading-body">
@@ -37,9 +40,9 @@ export function WorktreeList({ table, nowMs, agentNames }: { table: WorktreeTabl
               <span className={cn('min-w-0', agents.length > 0 ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                 <BranchName branch={row.branch ?? row.path} />
               </span>
-              <span className={cn(CELL_CLASS, agents.length > 0 && 'text-[color:var(--color-text-secondary)]')}>{agents.length > 0 ? agents.join(', ') : t('computer.holder.none')}</span>
-              <span className={STANDING_CLASS}>{standingOf(row, t)}</span>
-              <span className="truncate text-right tabular-nums text-[color:var(--color-text-tertiary)]">{row.uncommitted ? t('row.notCommitted', { count: row.uncommitted }) : ''}</span>
+              <span title={holder} className={cn(CELL_CLASS, agents.length > 0 && 'text-[color:var(--color-text-secondary)]')}>{holder}</span>
+              <span title={standing} className={STANDING_CLASS}>{standing}</span>
+              <span title={uncommitted} className="truncate text-right tabular-nums text-[color:var(--color-text-tertiary)]">{uncommitted}</span>
             </div>
           </li>
         );

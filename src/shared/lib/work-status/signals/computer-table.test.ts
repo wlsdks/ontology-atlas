@@ -56,7 +56,7 @@ describe('computer rows', () => {
     const rows = computerRowsOf(read, agentsOf(worktrees));
     expect(rows.map(row => [row.program, row.holder.kind, row.cores, row.keep])).toEqual([
       ['rust', 'agent', 2.8, 'inUse'],
-      ['gradleDaemon', 'none', 1.5, 'notAgents'],
+      ['gradleDaemon', 'none', 1.5, null],
       ['node', 'unknown', 0.5, null],
       ['agent', 'agent', 0.2, 'agent'],
     ]);
