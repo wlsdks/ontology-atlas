@@ -4,6 +4,7 @@ import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vau
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
+import { keptPanels } from '../kept-panels';
 import { useVaultAgentRuntime, type VaultAgentRuntime } from '../use-vault-agent-runtime';
 import { answerTurns } from './answer-turn-store';
 import type { ConversationReports } from './answer-turns';
@@ -77,6 +78,7 @@ export function useUnverifiedConversation(rootPath: string | null) {
   const ask = useCallback((text: string): number => (rootPath === null ? 0 : conversationRequests.ask(rootPath, text).nonce), [rootPath]);
   /** Takes back a request that has not started, so it never sends. */
   const withdraw = useCallback((nonce: number) => {
+    keptPanels.settleRequest(nonce);
     if (rootPath !== null) conversationRequests.drop(rootPath, nonce);
   }, [rootPath]);
   return { route, runtime, runtimes, setRuntimeId, mcpServers, dockProps, folder, ask, withdraw };
