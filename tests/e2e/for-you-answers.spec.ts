@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
-import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
+import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, INTO_THE_EXCLUDES_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
 import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
 import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
@@ -145,6 +145,19 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
   await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
 }
 
+/** From the map's own dock, a conversation of its own, asked one thing and not answered yet. */
+async function askOnMap(page: Page, { harness }: Opened, text: string) {
+  const before = await prompts(harness, page);
+  await page.getByTestId('topology-vault-agent-toggle').click();
+  const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByTestId('acp-chat-new').click();
+  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await chat.getByRole('textbox').fill(text);
+  await page.getByTestId('acp-chat-send').click();
+  await expect.poll(() => prompts(harness, page)).toBe(before + 1);
+}
+
 /** Claude's two events for an Atlas call as its adapter recorded them, made about one concept write. */
 const [CLAUDE_CALL, CLAUDE_CALL_DONE] = CLAUDE_HISTORY.filter((update) => update.toolCallId === 'toolu_1');
 function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>) {
@@ -168,7 +181,7 @@ async function finish(page: Page, { harness, documents }: Opened, trial: AnswerT
 test.describe('a question answered where it is read', () => {
   test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
-  test('stands written beside the words as typed, out of every count, and leaves once seen', async ({ page }) => {
+  test('stands written beside the words as typed, out of every count, and leaves once moved on from', async ({ page }) => {
     const opened = await openNeedsYou(page);
     await expect(badge(page)).toHaveText('2');
     await send(page, opened, LONG);
@@ -185,7 +198,7 @@ test.describe('a question answered where it is read', () => {
 
     await rowOf(page, LONG).click();
     await finish(page, opened, LONG);
-    await expect(turnLine(page)).toHaveText('Written into the document');
+    await expect(turnLine(page)).toHaveText('Written under “Covers”');
     await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(LONG.written);
     await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
     await expect(badge(page)).toHaveText('1');
@@ -193,11 +206,105 @@ test.describe('a question answered where it is read', () => {
     await expect(rowOf(page, SHORT)).toBeFocused();
     await expect(field(page)).toHaveValue(SHORT.typed);
 
-    // Seen, then left: only the open question is there on return.
+    // Moved on from, then left: only the open question is there on return.
     await leave(page);
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(rowOf(page, SHORT)).toBeVisible();
     await expect(rowOf(page, LONG)).toHaveCount(0);
+  });
+
+  test('stays for a person who opened the document to check it, with its Undo and out of every count', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await stageOf(page).getByTestId('for-you-open-document').click();
+    await expect(page.getByTestId('for-you')).toHaveCount(0);
+    // Every later return finds it too, not the first alone.
+    for (const comeBack of ['from the document', 'from the map']) {
+      await page.getByTestId('app-nav-rail-item-forYou').click();
+      await expect(rowOf(page, LONG), comeBack).toHaveAttribute('aria-current', 'true');
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+      await expect(stageOf(page).getByTestId('for-you-undo')).toBeEnabled();
+      await expect(badge(page)).toHaveText('1');
+      await expect(page.getByTestId('for-you-head')).toContainText('1 question waiting');
+      await leave(page);
+    }
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(badge(page)).toHaveText('2');
+    expect(opened.documents.texts.get(LONG.slug)).toBe(LONG.text);
+  });
+
+  for (const trial of [INTO_THE_COVERS_LIST, INTO_THE_EXCLUDES_LIST]) {
+    test(`opens the document at the line written: "${trial.written.slice(0, 32)}"`, async ({ page }) => {
+      const opened = await openNeedsYou(page, [trial]);
+      await send(page, opened, trial);
+      await finish(page, opened, trial);
+      await stageOf(page).getByTestId('for-you-open-document').click();
+      await expect(page.getByTestId('docs-reading-pane').getByText(trial.written)).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const { form, trial } of [{ form: 'a sheet', trial: LONG }, { form: 'a card', trial: SHORT }]) {
+    test(`holds the document still under ${form} while an answer is typed`, async ({ page }) => {
+      const opened = await openNeedsYou(page, [trial]);
+      const plan = stageOf(page).getByTestId('for-you-planned');
+      const heightOf = async (part: typeof plan) => (await part.boundingBox())!.height;
+      const top = async () => (await stageOf(page).getByTestId('for-you-definition').boundingBox())!.y;
+      await waitForAnimationsDone(page.locator('body'));
+      const [start, oneLine] = [await top(), await heightOf(plan)];
+      for (let typed = 10; typed <= trial.typed.length; typed += 10) {
+        await field(page).fill(trial.typed.slice(0, typed));
+        expect(await top(), `after ${typed} characters`).toBe(start);
+      }
+      expect(await heightOf(plan), 'the planned line never wrapped, so this proved nothing').toBeGreaterThan(oneLine);
+      // A card grows by the buttons of the turn it started; a sheet has their place.
+      if (trial === SHORT) return;
+      // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
+      await field(page).fill(`${trial.typed} `.repeat(5));
+      await field(page).press('ControlOrMeta+ArrowDown');
+      await field(page).pressSequentially('And one last line.');
+      expect(await top()).toBe(start);
+      const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {
+        const style = getComputedStyle(box);
+        const end = box.scrollHeight - parseFloat(style.paddingBottom);
+        const shown = box.scrollTop + box.clientHeight;
+        return { cut: end - shown, line: parseFloat(style.lineHeight), scrolled: box.scrollTop };
+      });
+      expect(typing.scrolled).toBeGreaterThan(0);
+      expect(typing.cut, 'the caret stands below the field').toBeLessThan(typing.line / 4);
+      const agentPane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
+      expect(await agentPane.evaluate((pane) => pane.scrollHeight > pane.clientHeight)).toBe(true);
+      await send(page, opened, trial);
+      await waitForAnimationsDone(page.locator('body'));
+      expect(await top()).toBe(start);
+      await finish(page, opened, trial);
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+      await waitForAnimationsDone(page.locator('body'));
+      expect(await top()).toBe(start);
+    });
+  }
+
+  test('shows a planned answer of two lines with both its notes, unscrolled', async ({ page }) => {
+    await openNeedsYou(page, [LONG], {}, 'ko');
+    await field(page).fill('셸 명령에는 따로 판정기를 두지 않고, 폴더를 읽을 때 한 번에 걸러내면 충분해요. 다른 길은 없어요.');
+    const pane = stageOf(page).getByTestId('for-you-agent').locator('[data-pane-scroll]');
+    const { lines, over } = await pane.evaluate((box) => ({
+      lines: new Set([...box.querySelector('ins')!.getClientRects()].map((rect) => Math.round(rect.top))).size,
+      over: box.scrollHeight - box.clientHeight,
+    }));
+    expect(lines).toBe(2);
+    expect(over).toBe(0);
+  });
+
+  test('says which list a line went into, whose heading is what makes it a no', async ({ page }) => {
+    const opened = await openNeedsYou(page, [INTO_THE_EXCLUDES_LIST], {}, 'ko');
+    await send(page, opened, INTO_THE_EXCLUDES_LIST);
+    await finish(page, opened, INTO_THE_EXCLUDES_LIST);
+    await expect(turnLine(page)).toHaveText('문서의 ‘다루지 않는 것’에 기록했어요');
+    await expect(stageOf(page).getByTestId('for-you-document-excludes').getByRole('heading')).toContainText('다루지 않는 것');
   });
 
   test('marks an answer among what the document covers, addresses it there, and never scrolls by itself', async ({ page }) => {
@@ -384,6 +491,103 @@ test.describe('a question answered where it is read', () => {
     await expect(page.getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
+  test('See the conversation opens it while it is written, once it is, and after an undo', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    const chat = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    const seeIt = async (says: string) => {
+      await stageOf(page).getByTestId('for-you-see-conversation').click();
+      await expect(chat).toContainText(says);
+      await expect(chat).toBeInViewport();
+      await page.getByTestId('app-nav-rail-item-forYou').click();
+      await expect(turnLine(page)).toBeVisible();
+    };
+    await send(page, opened, LONG);
+    await seeIt("Record a person's answer");
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await seeIt(`Edit a concept · ${LONG.slug}`);
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'undone');
+    await seeIt(`Edit a concept · ${LONG.slug}`);
+  });
+
+  test("See the conversation opens the answer's own, though a later one was begun on the map", async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await leave(page);
+    await askOnMap(page, opened, 'What is a launch?');
+    await opened.harness.answer(page, 'A day.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
+
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).not.toContainText('What is a launch?');
+  });
+
+  test('See the conversation leaves while the map works, ends nothing there, and comes back by itself', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    const link = stageOf(page).getByTestId('for-you-see-conversation');
+    await expect(link).toBeVisible();
+    await leave(page);
+    await askOnMap(page, opened, 'What is a launch?');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(link).toHaveCount(0);
+
+    await opened.harness.answer(page, 'A day.');
+    await expect(link).toBeVisible();
+    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'session/cancel')).toEqual([]);
+    await link.click();
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+  });
+
+  test("See the conversation opens the answer's own, though a later answer went on in another", async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG, SHORT], { listsConversations: true });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await leave(page);
+    await askOnMap(page, opened, 'What is a launch?');
+    await opened.harness.answer(page, 'A day.');
+    await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    // The second answer goes on in the map's conversation, whose panel then stays with no screen.
+    await send(page, opened, SHORT);
+    await finish(page, opened, SHORT);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+
+    await rowOf(page, LONG).click();
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
+    await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
+    await expect(dock).not.toContainText(`Edit a concept · ${SHORT.slug}`);
+    await expect(dock).not.toContainText('What is a launch?');
+  });
+
+  test('Done lets the only result go at once, and the page says nothing waits', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await expect(stageOf(page).getByTestId('for-you-done')).toHaveCount(0);
+    await page.keyboard.press('j');
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(stageOf(page).getByTestId('for-you-done')).toHaveText('DoneJ');
+    await expect(stageOf(page)).toContainText('You can undo it here until you press Done.');
+    await page.keyboard.press('j');
+    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+    await expect(rowOf(page, LONG)).toHaveCount(0);
+    await leave(page);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(page.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'calm');
+  });
+
   test('the request the answer waits on is a row here, answered on its card', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG, SHORT], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await send(page, opened, LONG);
@@ -418,6 +622,7 @@ test.describe('an answer, captured', () => {
   test.use({ colorScheme: 'dark' });
   const CAPTURES = [
     { name: 'written-covers', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written' },
+    { name: 'written-excludes', trial: INTO_THE_EXCLUDES_LIST, change: INTO_THE_EXCLUDES_LIST.write, stage: 'written' },
     { name: 'written-also', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written', also: ['capabilities/vault-conversation-agent.md', 'domains/customer-work.md', 'project.md'] },
     { name: 'written-paragraph', trial: A_SECOND_PARAGRAPH, change: A_SECOND_PARAGRAPH.write, stage: 'written' },
     { name: 'keptOpen', trial: UNDER_ITS_QUESTION, change: UNDER_ITS_QUESTION.write, stage: 'keptOpen' },
@@ -425,6 +630,20 @@ test.describe('an answer, captured', () => {
     { name: 'lost', trial: INTO_THE_COVERS_LIST, change: dropQuestion(INTO_THE_COVERS_LIST), stage: 'lost' },
     { name: 'notWritten', trial: INTO_THE_COVERS_LIST, change: null, stage: 'notWritten' },
   ] as const;
+  test('a long answer typed, and the conversation opened from its link, in ko at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const opened = await openNeedsYou(page, [LONG], { listsConversations: true }, 'ko');
+    await field(page).fill(`${LONG.typed} `.repeat(5));
+    await field(page).pressSequentially('마지막 줄이에요.');
+    await waitForAnimationsDone(page.locator('body'));
+    await page.screenshot({ path: `${SHOTS}/ko_typing-long@1440.png` });
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await stageOf(page).getByTestId('for-you-see-conversation').click();
+    await expect(page.getByTestId('unknowns-agent-dock')).toContainText('organization-folder');
+    await waitForAnimationsDone(page.locator('body'));
+    await page.screenshot({ path: `${SHOTS}/ko_conversation@1440.png` });
+  });
   for (const { locale, width, height } of [
     { locale: 'ko', width: 1040, height: 720 },
     { locale: 'ko', width: 1440, height: 900 },

@@ -286,9 +286,16 @@ function stopMapping(folder: string, reason: MappingStopCause) {
   mappingStops.get(folder)?.();
 }
 
-function settledScheduled(entry: SeatRun): boolean {
+function settledPast(entry: SeatRun): boolean {
   if (entry.kind === 'turn') return !isTurnActive(entry.run) && entry.run.card === 'closed' && !entry.run.unseen;
   return entry.kind === 'scheduled' && !isScheduledActive(entry.run) && entry.run.card === 'closed' && !entry.run.unseen;
+}
+
+/** Drops the runs with nothing left to say, but each conversation's latest turn: its door still opens that conversation. */
+function withoutPast(runs: ReadonlyMap<string, SeatRun>): Map<string, SeatRun> {
+  const latest = new Map<string, string>();
+  for (const entry of runs.values()) if (entry.kind === 'turn') latest.set(entry.run.owner, entry.key);
+  return new Map([...runs].filter(([key, entry]) => !settledPast(entry) || (entry.kind === 'turn' && latest.get(entry.run.owner) === key)));
 }
 
 /** A stage still mounted on a screen being left draws nothing the person will see, so the card carries the result. */
@@ -408,7 +415,7 @@ export const workRuns = {
 
   beginScheduled(input: { id: string; roundId: string; name: string; lane: ScheduledRunLane; folder: string | null; startedAt: number }): string {
     const key = scheduledKey(input.id);
-    const runs = new Map([...snapshot.runs].filter(([, entry]) => !settledScheduled(entry)));
+    const runs = withoutPast(snapshot.runs);
     runs.set(key, { kind: 'scheduled', key, run: beginScheduledRun(input) });
     publish({ runs });
     return key;
@@ -523,7 +530,7 @@ export const workRuns = {
   },
   beginTurn(input: { folder: string; folderName: string; owner: string; runtimeId: string; agent: string; door: TurnRunDoor; request: string; startedAt: number }): number {
     nextId += 1;
-    const runs = new Map([...snapshot.runs].filter(([, entry]) => !settledScheduled(entry)));
+    const runs = withoutPast(snapshot.runs);
     const run = beginTurnRun({ id: nextId, ...input });
     runs.set(turnKey(run.id), { kind: 'turn', key: turnKey(run.id), run });
     publish({ runs });

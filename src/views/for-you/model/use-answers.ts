@@ -3,17 +3,19 @@ import { useLocale } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { useAnswerDrafts } from '@/features/question-answer';
+import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import { answerTurnKey, answerTurns, useFolderAgents, useUnverifiedConversation, type AnswerTurn } from '@/widgets/acp-chat-panel';
+import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/acp-chat-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
-import { answerSectionOf, folderForAnswers, isUnderWay, questionStandingOf } from './answer-turn';
+import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
+import { conversationDoorOf } from './conversation-door';
 import { forYouRowAddress } from './for-you-row-address';
-import { forgetAnswer, keepSentRow } from './sent-answers';
+import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 
 /**
  * What the page answers questions with: the folder's Unverified conversation, the half-written
@@ -29,6 +31,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
+  const { runs } = useWorkRunSnapshot();
   const folder = folderForAnswers(useFolderAgents(rootPath), turns);
   const [drafts, changeDrafts] = useAnswerDrafts();
   /** Why the last press sent nothing, by its question. */
@@ -36,19 +39,19 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
   // The folder now says it itself, and will say when it is over.
   if (refused && folder === refused.why) setRefused(null);
 
-  // A result the person had open is seen: leaving the page lets it go. One that came meanwhile waits here.
-  const seen = useRef(new Map<string, AnswerTurn>());
+  // Leaving forgets only what the person moved on from: they leave to check a result, too. By turn, with its start.
+  const movedOn = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const turn of turns.values()) if (!isUnderWay(turn) && asksQuestion(selectedKey, turn)) seen.current.set(turn.key, turn);
+    for (const turn of turns.values()) if (asksQuestion(selectedKey, turn)) movedOn.current.delete(turn.key);
   }, [selectedKey, turns]);
   useEffect(() => {
-    const held = seen.current;
+    const done = movedOn.current;
     return () => {
-      for (const [key, turn] of held) {
+      for (const [key, startedAt] of done) {
         const now = answerTurns.read().get(key);
-        if (now?.startedAt === turn.startedAt && now.undo !== 'running') forgetAnswer(key);
+        if (now?.startedAt === startedAt && canLetGo(now)) forgetAnswer(key);
       }
-      held.clear();
+      done.clear();
     };
   }, []);
 
@@ -63,6 +66,16 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       followDraft(key, changeDrafts);
     } else setRefused({ key, why: result });
   };
+  /**
+   * The door to a row's conversation while opening it ends nothing: a dock takes the folder from any
+   * other conversation in it. An answer under way holds the folder itself, so nothing runs beside it.
+   */
+  const doorOf = (row: ForYouQuestionRow, now: { turns: typeof turns; folder: FolderAgents; runs: typeof runs }) => {
+    const turn = now.turns.get(keyOf(row));
+    if (!turn || (!isUnderWay(turn) && now.folder !== 'free')) return null;
+    // Until Atlas has looked for its agents, the tool is taken to be the turn's own.
+    return conversationDoorOf(now.runs, turn, conversation.route === 'checking' ? turn.keepKey : conversation.dockProps.keepKey);
+  };
   return {
     agent: conversation.route === 'agent' ? conversation.runtime?.label ?? null : null,
     checking: rootPath !== null && conversation.route === 'checking',
@@ -75,18 +88,34 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
     onSend: (row) => void send(row),
+    onMoveOn: (row) => {
+      const turn = turns.get(keyOf(row));
+      if (turn && !isUnderWay(turn)) movedOn.current.set(turn.key, turn.startedAt);
+    },
     onCancel: (turn) => answerTurns.cancel(turn.key),
     onStop: (turn) => answerTurns.stop(turn.key),
     onUndo: (turn) => void answerTurns.undo(turn.key),
     onOpenDocument: (row) => {
-      const turn = turns.get(keyOf(row)) ?? null;
-      // The page sends them to look, so the result and their words wait for them to come back.
-      if (turn && questionStandingOf(row, turn) === 'check') seen.current.delete(turn.key);
-      const section = answerSectionOf(row.document, turn?.passage ?? null);
+      const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
-    // A question gone from its document has no line for Unverified to stand on.
-    onOpenConversation: (row) => open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row)),
+    onDone: (row) => {
+      const turn = answerTurns.read().get(keyOf(row));
+      if (turn && canLetGo(turn)) forgetAnswer(turn.key);
+    },
+    conversationDoorOf: (row) => {
+      if (doorOf(row, { turns, folder, runs }) === null) return null;
+      return () => {
+        // Read again where the turns run: another can begin between this draw and the press.
+        const current = folderAnswersOf(answerTurns.read(), rootPath).turns;
+        const door = doorOf(row, { turns: current, folder: folderForAnswers(folderAgents(rootPath), current), runs: workRuns.read().runs });
+        if (door === null) return;
+        answerTurns.showConversation(keyOf(row));
+        workRuns.openTurnDoor(door);
+        // A question gone from its document has no line for Unverified to stand on.
+        open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row));
+      };
+    },
     onConnect: () => open(AGENTS_CHAT_ADDRESS),
   };
 }

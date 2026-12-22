@@ -1,4 +1,5 @@
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
+import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { linkSlugs } from './link-slugs';
 import type { AcpEvent, AcpSessionStatus } from '../use-acp-session';
 
@@ -76,7 +77,6 @@ const PRESENTATION_READ_TOOLS = new Set([
   'compile_ontology',
   'query_ontology',
 ]);
-const PRESENTATION_DISCOVERY_TOOLS = new Set(['ToolSearch', 'tool_search']);
 
 const LIMITED_PATTERN = /\b(?:partial|visible-gap|unknown)\b|부분적|부분만|미확인|불확실|알 수 없|근거(?:가|는)? 부족/iu;
 const HEADING_PATTERN = /^#{1,3}\s+(.+?)\s*$/;
@@ -226,7 +226,7 @@ export function buildAcpPresentationTrace({
   let atlasReadCalls = 0;
   let toolDiscoveryCalls = 0;
   for (const tool of tools) {
-    if (PRESENTATION_DISCOVERY_TOOLS.has(tool.title)) {
+    if (TOOL_LOOKUPS.has(tool.title)) {
       if (!new Set(['completed', 'failed']).has(tool.status)) {
         return {
           status: 'blocked',

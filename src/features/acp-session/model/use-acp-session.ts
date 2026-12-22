@@ -75,6 +75,11 @@ export interface UseAcpSessionOptions {
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
+  /**
+   * With `resumeLatest`: the conversation the first start opens instead of the latest. One the agent
+   * no longer lists gives way to the latest; one it lists and cannot load, to a blank one.
+   */
+  resumeFirst?: string | null;
   putAway?: boolean;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
@@ -127,6 +132,7 @@ export function useAcpSession({
   onToolSettled,
   systemPromptAppendix = null,
   resumeLatest = false,
+  resumeFirst = null,
   putAway = false,
   rememberChoices = false,
   fixId = null,
@@ -202,9 +208,11 @@ export function useAcpSession({
   // conversation cancel each other: a new conversation has to mean new.
   const freshRequestedRef = useRef(false);
   const resumeLatestRef = useRef(resumeLatest);
+  const resumeFirstRef = useRef(resumeFirst);
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
-  }, [resumeLatest]);
+    resumeFirstRef.current = resumeFirst;
+  }, [resumeLatest, resumeFirst]);
   // `clientRef` fills only after everything finishes, so it is late as a guard.
   const startingRef = useRef(false);
   // Incremented on every `stop()`. `start()` checks it after each await and, when stale, cleans up
@@ -373,7 +381,8 @@ export function useAcpSession({
   }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
-    if (!vaultRoot) return;
+    // A switch can end after its panel is gone, and nothing would stop an agent started then.
+    if (!vaultRoot || disposedRef.current) return;
     // Take the lock before the first await: `clientRef` fills only after spawn, so a second `start()`
     // (dev double invocation, a new `mcpServers` array each render) would start two adapters.
     if (clientRef.current || startingRef.current) return;
@@ -513,6 +522,7 @@ export function useAcpSession({
         isStale: stale,
         resumeIdRef,
         resumeLatestRef,
+        resumeFirstRef,
         freshRequestedRef,
         disposedRef,
         idleStoppedSessionIdRef,
@@ -600,9 +610,11 @@ export function useAcpSession({
     vaultRoot,
   ]);
 
-  /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */
-  const switchSession = useCallback(
+  /** Ends the process, with `sessionId`, or a blank conversation, for the next start to open. */
+  const leaveFor = useCallback(
     async (sessionId: string | null) => {
+      // At once: until the old agent has ended, a request pressed now must wait for the next one.
+      setStatusTracked('starting');
       await stopRef.current?.();
       updateEvents(() => []);
       shownSessionIdRef.current = null;
@@ -614,9 +626,32 @@ export function useAcpSession({
       // A person asked for a blank conversation, so the automatic resume stops; picking a past one restores it.
       freshRequestedRef.current = sessionId === null;
       setChoices(EMPTY_CHOICES);
+    },
+    [setApprovedOntologyWriteTracked, setChoices, setStatusTracked, updateEvents],
+  );
+
+  /** Ends the process and starts it again: swapping only the session splits "what is alive" across two places. */
+  const switchSession = useCallback(
+    async (sessionId: string | null) => {
+      await leaveFor(sessionId);
       await startRef.current?.();
     },
-    [setApprovedOntologyWriteTracked, setChoices, updateEvents],
+    [leaveFor],
+  );
+
+  /**
+   * Has the next start open `sessionId`, for a panel at rest on another conversation. Null when it
+   * already holds that one, or runs a turn or an open request, which this never ends.
+   */
+  const restOn = useCallback(
+    (sessionId: string): Promise<void> | null => {
+      if (activeTurnRef.current || openAsksRef.current > 0) return null;
+      if ((sessionIdRef.current ?? resumeIdRef.current) === sessionId) return null;
+      // At once: the process takes a moment to end, and the other conversation must not show meanwhile.
+      updateEvents(() => []);
+      return leaveFor(sessionId);
+    },
+    [leaveFor, updateEvents],
   );
 
   /** Does not change screen state first: if the adapter refuses (as claude does for models) the screen would pretend it changed. */
@@ -807,5 +842,6 @@ export function useAcpSession({
     stopTurn,
     stop,
     switchSession,
+    restOn,
   };
 }

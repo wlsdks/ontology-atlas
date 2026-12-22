@@ -2,30 +2,33 @@ import { act, renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { workRuns } from '@/features/work-run';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 import { questionKey } from './for-you-row';
 import { useAnswers } from './use-answers';
 
-const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
+const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/acp-chat-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
-  answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn() },
+  answerTurns: { read: () => panel.turns, subscribe: () => () => undefined, send: panel.send, forget: panel.forget, cancel: vi.fn(), stop: vi.fn(), undo: vi.fn(), showConversation: panel.show },
+  folderAgents: () => panel.folder,
   useFolderAgents: () => panel.folder,
-  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' } }),
+  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' }, dockProps: { keepKey: 'dock' } }),
 }));
 
 afterEach(() => {
   panel.folder = 'free';
   panel.turns = new Map();
+  workRuns.reset();
   vi.clearAllMocks();
 });
 
 const row: ForYouQuestionRow = { kind: 'question', slug: 'q', line: 4, statement: 'Shared?', name: null, domain: null, document: null };
 const other: ForYouQuestionRow = { ...row, slug: 'r' };
 const turnOf = (next: Partial<AnswerTurn>): AnswerTurn => ({
-  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
+  key: 'q:Shared?', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
 });
 
@@ -79,28 +82,103 @@ describe('sending from Needs you', () => {
   });
 });
 
-describe('a result the person has seen', () => {
-  const seen = (outcome: AnswerTurn['outcome'], left: boolean) => {
-    const page = answers(turnOf({ outcome }));
-    return { ...page, asked: { ...row, asSent: row, left } };
+describe('a result the person leaves on the page', () => {
+  /** The page with its answer's row open, and another beside it. */
+  const page = (next: Partial<AnswerTurn> = {}) => {
+    const turn = turnOf(next);
+    panel.turns = new Map([[turn.key, turn]]);
+    return renderHook(
+      ({ selected }: { selected: ForYouQuestionRow }) => useAnswers({ rootPath: '/v', turns: panel.turns as Map<string, AnswerTurn>, selectedKey: questionKey(selected), open: vi.fn(), onGone: vi.fn() }),
+      { initialProps: { selected: row }, wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider> },
+    );
   };
 
-  it('is let go when they leave the page', () => {
-    seen('lost', true).unmount();
-    expect(panel.forget).toHaveBeenCalledWith('q:Shared?');
+  it('waits for them, whatever became of the answer and wherever they went', () => {
+    for (const outcome of ['written', 'keptOpen', 'lost', 'partly', null] as const) {
+      const { result, rerender, unmount } = page({ outcome });
+      act(() => result.current.onOpenDocument({ ...row, asSent: row, left: true }));
+      // Another row picked by hand is no "next item".
+      rerender({ selected: other });
+      unmount();
+    }
+    expect(panel.forget).not.toHaveBeenCalled();
   });
 
-  it('waits, their words beside it, when they leave to check the document it sends them to', () => {
-    for (const outcome of ['lost', 'partly', null] as const) {
-      const { result: page, unmount, asked, open } = seen(outcome, true);
-      act(() => page.current.onOpenDocument(asked));
-      expect(open).toHaveBeenCalledTimes(1);
-      unmount();
-      expect(panel.forget, String(outcome)).not.toHaveBeenCalled();
-    }
-    const { result: page, unmount, asked } = seen('written', true);
-    act(() => page.current.onOpenDocument(asked));
+  it('goes with them once they moved on from it, unless they came back to it', () => {
+    const { result, rerender, unmount } = page();
+    act(() => result.current.onMoveOn(row));
+    rerender({ selected: other });
+    rerender({ selected: row });
     unmount();
-    expect(panel.forget).toHaveBeenCalledTimes(1);
+    expect(panel.forget).not.toHaveBeenCalled();
+    const again = page();
+    act(() => again.result.current.onMoveOn(row));
+    again.rerender({ selected: other });
+    expect(panel.forget).not.toHaveBeenCalled();
+    again.unmount();
+    expect(panel.forget.mock.calls).toEqual([['q:Shared?']]);
+  });
+
+  it('stays when it came after they moved on, or its undo still runs', () => {
+    for (const next of [{ phase: 'writing', endedAt: null, outcome: null }, { undo: 'running' }] as const) {
+      const { result, rerender, unmount } = page(next);
+      act(() => result.current.onMoveOn(row));
+      rerender({ selected: other });
+      unmount();
+    }
+    expect(panel.forget).not.toHaveBeenCalled();
+  });
+});
+
+describe('Done on a result', () => {
+  it('lets it go at once, and never one still running or being undone', () => {
+    for (const [next, gone] of [[{}, true], [{ outcome: 'partly' }, true], [{ phase: 'writing', outcome: null }, false], [{ phase: 'reading', outcome: null }, false], [{ undo: 'running' }, false]] as const) {
+      const { result, unmount } = answers(turnOf(next));
+      act(() => result.current.onDone(row));
+      expect(panel.forget.mock.calls).toEqual(gone ? [['q:Shared?']] : []);
+      unmount();
+      panel.forget.mockClear();
+    }
+  });
+});
+
+describe('the door to an answer\'s conversation', () => {
+  const withRun = (next: Partial<AnswerTurn> = {}) => {
+    workRuns.beginTurn({ folder: 'f', folderName: 'f', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1 });
+    return answers(turnOf(next));
+  };
+
+  it('is shut while anything else works or waits here, and opens again after it', () => {
+    const { result, rerender, open } = withRun();
+    for (const folder of ['working', 'stopped']) {
+      panel.folder = folder;
+      rerender();
+      expect(result.current.conversationDoorOf(row)).toBeNull();
+    }
+    panel.folder = 'free';
+    rerender();
+    act(() => result.current.conversationDoorOf(row)!());
+    expect(panel.show).toHaveBeenCalledWith('q:Shared?');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens nothing for a press that comes after another turn began, before the page drew it', () => {
+    const { result, open } = withRun();
+    const door = result.current.conversationDoorOf(row)!;
+    panel.folder = 'working';
+    act(() => door());
+    panel.folder = 'free';
+    panel.turns = new Map([...panel.turns, ['r:Shared?', turnOf({ key: 'r:Shared?', slug: 'r', phase: 'connecting', outcome: null })]]);
+    act(() => door());
+    expect(panel.show).not.toHaveBeenCalled();
+    expect(workRuns.read().turnDoor).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('stays open to the answer still being written, which is what works here', () => {
+    panel.folder = 'working';
+    const { result, open } = withRun({ phase: 'writing', endedAt: null, outcome: null });
+    act(() => result.current.conversationDoorOf(row)!());
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });
