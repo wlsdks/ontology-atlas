@@ -103,6 +103,10 @@ test.describe("keyboard path (trusted events)", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("map-detail-panel-action-edit")).toBeFocused();
     await page.keyboard.press("Enter");
+    // It opens on the concept's relations, and Add takes the keyboard to the field.
+    await expect(page.getByTestId("meaning-editor-panel")).toBeFocused();
+    await page.getByTestId("meaning-editor-add").focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByTestId("meaning-editor-target")).toBeFocused();
     await expect(async () => {
       await page.keyboard.press("Escape");

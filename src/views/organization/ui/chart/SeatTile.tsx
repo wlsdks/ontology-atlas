@@ -78,24 +78,18 @@ export function SeatTile({ seat }: { seat: ChartSeat }) {
         data-chart-item
         data-testid="organization-chart-seat-press"
         aria-pressed={pressed}
-        aria-label={[
-          seat.title,
-          status,
-          ...(seat.ask > 0 ? [t('chart.toAsk', { count: seat.ask })] : []),
-          ...(seat.pastDue ? [t('chart.daysPastDue', { days: seat.pastDue.daysLate })] : []),
-        ].join(' · ')}
         onClick={() => press(seatPress)}
         className="-mx-1 -mt-0.5 flex min-w-0 flex-col items-stretch rounded-chip px-1 py-0.5 text-left hover:bg-[color:var(--color-overlay-1)]"
       >
         <span className="flex min-w-0 items-center gap-1.5">
           <span className={cn('min-w-0 flex-1 truncate text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', seat.ended !== null && 'text-[color:var(--color-text-tertiary)] line-through')}>
             {seat.title}
-          </span>
-          {seat.pastDue ? <PastDueMark days={seat.pastDue.daysLate} /> : null}
+          </span>{' '}
+          {seat.pastDue ? <PastDueMark days={seat.pastDue.daysLate} /> : null}{' '}
           {seat.ask > 0 ? <AskMark count={seat.ask} /> : null}
-        </span>
-        {/* No holder is the dashed outline the legend names; its words stay in the label, so a held seat stands out. */}
-        {noHolder ? null : (
+        </span>{' '}
+        {/* No holder is the dashed outline the legend names; its words are only spoken, so a held seat stands out. */}
+        {noHolder ? <span className="sr-only">{status}</span> : (
           <span className={cn('min-w-0 truncate text-label leading-label', seat.ended === null ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
             {status}
           </span>

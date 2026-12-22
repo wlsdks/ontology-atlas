@@ -535,7 +535,7 @@ export function GlobalSearch({
     }
     if (search.behind) {
       event.preventDefault();
-      setEnterFor(inputKeyOf(query, selectedKinds, selectedProjectIds));
+      setEnterFor(inputKeyOf(query, selectedKinds, selectedProjectIds, narrowingKeyOf(narrowing)));
     }
   };
 

@@ -9,10 +9,11 @@ import { readArrivalMemory, writeArrivalMemory } from "./route-arrival-memory-st
  * the vault; `null` means do not remember.
  */
 
-/** A `useState` that survives the unmount a route change causes. A `null` key means do not remember, right while the vault path is not known yet. */
+/** A `useState` that survives the unmount a route change causes. A `null` key means do not remember, right while the vault path is not known yet. `holdsTypedWords` is for a value a person writes: while it says yes, quitting asks. */
 export function useArrivalMemory<T>(
   key: string | null,
   fallback: T,
+  holdsTypedWords?: (value: T) => boolean,
 ): [T, (next: T) => void] {
   const resolve = (forKey: string | null): T =>
     forKey === null ? fallback : (readArrivalMemory<T>(forKey) ?? fallback);
@@ -28,11 +29,12 @@ export function useArrivalMemory<T>(
    * side effects are forbidden (`tests/contract/architecture/pure-updater.contract.test.ts`).
    */
   const shownKey = useLatestRef(entry.key);
+  const typedWords = useLatestRef(holdsTypedWords);
   const set = useCallback((next: T) => {
     const forKey = shownKey.current;
-    if (forKey !== null) writeArrivalMemory(forKey, next);
+    if (forKey !== null) writeArrivalMemory(forKey, next, typedWords.current?.(next) ?? false);
     setEntry((previous) => ({ key: previous.key, value: next }));
-  }, [shownKey]);
+  }, [shownKey, typedWords]);
 
   /*
    * The key changed, so the value on screen describes something else. Deriving the new

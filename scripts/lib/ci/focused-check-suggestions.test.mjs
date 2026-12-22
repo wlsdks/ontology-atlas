@@ -506,6 +506,7 @@ describe('focused check suggestions', () => {
         'src/widgets/app-settings-menu/ui/AppSettingsMenu.tsx',
       'pnpm exec vitest run src/shared/lib/vault-folder/native-vault/tauri-vault-handle.test.ts',
       'pnpm exec vitest run src/views/root-entry/ui/RootEntryPage.test.tsx',
+      'pnpm test:walk',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',

@@ -9,7 +9,7 @@ export interface ProjectSourceStore {
 }
 
 /** A folder the app did not open has no binding file to read. */
-const NOTHING_BOUND: ProjectSourceBindings = { status: "missing", bindings: [] };
+const NOTHING_BOUND: ProjectSourceBindings = { status: "missing", bindings: [], gone: [] };
 
 export function createVaultFileProjectSourceStore(handle: FileSystemDirectoryHandle): ProjectSourceStore {
   const read = async () => {
@@ -19,8 +19,9 @@ export function createVaultFileProjectSourceStore(handle: FileSystemDirectoryHan
   return {
     read,
     list: async (projectSlug) => {
-      const { status, bindings } = await read();
-      return { status, bindings: bindings.filter((binding) => binding.projectSlug === projectSlug) };
+      const { status, bindings, gone } = await read();
+      const isOfProject = (record: { projectSlug: string }) => record.projectSlug === projectSlug;
+      return { status, bindings: bindings.filter(isOfProject), gone: gone.filter(isOfProject) };
     },
   };
 }

@@ -2,5 +2,12 @@
   "title": "変更を破棄しますか？",
   "body": "未保存の変更があります。このまま離れますか？",
   "keepEditing": "編集を続ける",
-  "discardAndLeave": "破棄して移動"
+  "discardAndLeave": "破棄して移動",
+  "quitTitle": "Atlasを終了しますか？",
+  "quitBody": "保存も送信もしていない文章があります。終了すると消えます。",
+  "restartTitle": "Atlasを再起動しますか？",
+  "restartBody": "保存も送信もしていない文章があります。再起動すると消えます。",
+  "keepWorking": "作業を続ける",
+  "discardAndQuit": "破棄して終了",
+  "discardAndRestart": "破棄して再起動"
 }

@@ -120,11 +120,11 @@ pub use vault_sidecar::{
     VaultSidecar,
 };
 pub use vault_walk::{
-    VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS, VAULT_NOTE_MAX_BYTES,
-    VAULT_SKIPPED_FOLDERS, VAULT_SKIPPED_PROBE_MAX_ENTRIES, VAULT_WALK_MAX_DEPTH,
-    VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkOutcome, WalkPartial, WalkedEntry, WalkedFile,
-    WalkedKind, vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault,
-    walk_vault_files, walked_kind,
+    ListedName, VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS,
+    VAULT_NOTE_MAX_BYTES, VAULT_SKIPPED_FOLDERS, VAULT_SKIPPED_PROBE_MAX_ENTRIES,
+    VAULT_WALK_MAX_DEPTH, VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkOutcome, WalkPartial,
+    WalkedEntry, WalkedFile, WalkedKind, vault_walk_lists, vault_walk_skips_folder,
+    vault_walk_skips_name, walk_vault, walk_vault_files, walked_kind,
 };
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,

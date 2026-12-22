@@ -23,7 +23,8 @@ export function ProjectHeader({
   name: string;
   description: string;
   descriptionEditable: boolean;
-  updated: string;
+  /** `null` while Git is asked for the date. */
+  updated: string | null;
   editable: boolean;
   onSaveName: (next: string) => Promise<void>;
   onSaveDescription: (next: string) => Promise<void>;
@@ -46,7 +47,7 @@ export function ProjectHeader({
             className={`min-w-0 truncate ${PAGE_TITLE}`}
           />
         </div>
-        <div className="mt-1.5 flex min-w-0 items-baseline gap-3">
+        <div className="mt-1.5 flex min-w-0 items-baseline gap-x-3 gap-y-1 @max-[50rem]/project-page:flex-wrap">
           {description || descriptionEditable ? (
             <span title={authoredWords(description) || undefined} className="min-w-0 max-w-[var(--measure-prose)] has-[textarea]:flex-1">
               <InlineEditable

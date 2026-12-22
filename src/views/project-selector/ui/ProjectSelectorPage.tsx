@@ -29,6 +29,7 @@ import { resolveAuthoredDescription } from "../lib/authored-description";
 import { resolveRiseBaseline, slugsToRise, type ShownProjects } from "../lib/rise-rule";
 import { resolveRecentActivityAgo, type RecentActivityAgo } from "../lib/recent-activity";
 import { useProjects, useSelectedProjectSlug, useVaultDocs } from "@/features/project-data-source";
+import { useVaultDocDates } from "@/features/vault-ontology";
 import { ProjectCardArtwork } from "./ProjectCardArtwork";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
@@ -64,6 +65,7 @@ function ProjectSelectorContent() {
   const selectedSlug = dataSourceMode === "no-folder" ? null : selection;
   const orderedProjects = useMemo(() => selectedFirst(projects, selectedSlug), [projects, selectedSlug]);
   const docs = useVaultDocs();
+  const dates = useVaultDocDates();
   const vault = useLocalVaultState("example", "handle", "status");
   const tSwitch = useTranslations("vaultSwitch");
   const navRailSettingsSlot = useMemo(
@@ -177,6 +179,7 @@ function ProjectSelectorContent() {
                   >
                     <ProjectCard
                       project={project}
+                      changedAt={dates.index.get(project.noteSlug) ?? (dates.reading ? null : project.updatedAt)}
                       description={resolveAuthoredDescription(doc, project)}
                       selected={project.slug === selectedSlug}
                       t={t}
@@ -206,11 +209,14 @@ function selectedFirst(projects: FolderProject[], selectedSlug: string | null): 
 
 function ProjectCard({
   project,
+  changedAt,
   description,
   selected,
   t,
 }: {
   project: Project;
+  /** As documents are dated (`useVaultDocDates`); null while Git is asked. */
+  changedAt: Date | string | null;
   description: string | null;
   selected: boolean;
   t: SelectorTranslator;
@@ -218,7 +224,7 @@ function ProjectCard({
   const locale = useLocale();
   const name = projectDisplayName(project, locale);
   const detailAddress = projectDetailAddress(project.slug);
-  const ago = formatAgo(resolveRecentActivityAgo(project.updatedAt, new Date()), t);
+  const ago = changedAt === null ? null : formatAgo(resolveRecentActivityAgo(new Date(changedAt), new Date()), t);
 
   return (
     /* The name's link stretches over the card; the footer doors stand above it on `z-[1]`. */
@@ -270,8 +276,8 @@ function ProjectCard({
         </p>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-[color:var(--color-divider)] px-[var(--card-pad)] py-3">
-        <span className="mr-auto text-label text-[color:var(--color-text-tertiary)]">
-          {t("cardUpdatedPrefix")} {ago}
+        <span data-testid="project-selector-updated" className="mr-auto text-label text-[color:var(--color-text-tertiary)]">
+          {ago === null ? null : <>{t("cardUpdatedPrefix")} {ago}</>}
         </span>
         <Link
           {...topologyProjectNodeAddress(project.slug)}

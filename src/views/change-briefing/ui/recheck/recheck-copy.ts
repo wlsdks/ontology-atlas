@@ -1,6 +1,7 @@
 import { useLocale, useNow, useTranslations } from 'use-intl';
 import type { RecheckRow } from '../../model/recheck';
 import type { TriageGroup } from '../../model/recheck-triage';
+import type { RecheckReading } from '../../model/use-recheck';
 
 /** Commit types the digest names a kind of work for; any other reads as Other. */
 const NAMED_KINDS = new Set(['feat', 'fix', 'docs', 'chore', 'refactor', 'perf', 'test', 'style', 'design', 'build', 'ci', 'revert']);
@@ -31,6 +32,17 @@ export function shortDate(locale: string, at: Date): string {
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(at);
 }
 
+/** The day a review names (`2026-12-19`), which is that day in every time zone. */
+export function checkedDay(locale: string, day: string): string {
+  return shortDate(locale, new Date(`${day.slice(0, 10)}T00:00`));
+}
+
+/** The tab's name with how many rows it lists, or the name alone until they are known: never a 0 nobody counted. */
+export function useRecheckTabLabel({ unread }: Pick<RecheckReading, 'unread'>, total: number): string {
+  const t = useTranslations('changeBriefing.tabs');
+  return unread ? t('recheckUncounted') : t('recheck', { count: total });
+}
+
 export function useKindLabel(): (type: string | null | undefined) => string {
   const kind = useTranslations('changeDigest.kind');
   return (type) => kind(type && NAMED_KINDS.has(type) ? (type as 'feat') : 'other', { count: 1 });
@@ -58,6 +70,7 @@ const REASON_TITLES = { raised: 'raisedHeader', 'changed-since-review': 'changed
 /** A row's one plain line: where it sits on the map, when its code changed and which file, or the note a person left. */
 export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: RecheckRow) => string {
   const t = useTranslations('changeBriefing.recheck');
+  const locale = useLocale();
   const when = useWhen();
   return (row) => {
     switch (row.reason) {
@@ -71,6 +84,7 @@ export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: Re
         if (!row.path) return '';
         const area = areaOf(row);
         const file = fileName(row.path);
+        if (row.checkedOn !== undefined) return [t('checkedOn', { date: checkedDay(locale, row.checkedOn) }), area, file].filter(Boolean).join(' · ');
         if (row.pathGone) return [area, file, t('fileGone')].filter(Boolean).join(' · ');
         return area ? t('rowLine', { area, when: when(row.changedAt), file }) : t('rowLinePlain', { when: when(row.changedAt), file });
       }

@@ -10,7 +10,7 @@ import {
   useState,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { axesAt, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import {
   type SpringOffset,
@@ -20,13 +20,14 @@ import { armTierAssembly, carryTierAssembly, claimTierAssembly, FLAT_TIER_TIMING
 import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
 import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
-import { sameCameraTarget } from "../../../model/camera/flat-selection-camera";
+import { sameCameraTarget, type SelectionCamera } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
 import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea } from "../../camera/target/fit-targets";
 import { layoutSizeOf } from "../../camera/use-topology-viewport-lifecycle";
 import type { UseTopologyLoopArgs } from "../../loop/topology-loop-contract";
 import {
   overviewBoundsFor,
+  foldedPanelTokens,
   overviewFitTokens
 } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
@@ -56,6 +57,7 @@ import type { DialLabels, DialWorld, DialWorldInput } from "../../../dial/dial-s
 import { holdFor, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenIdle } from "@/shared/lib/scheduling/when-idle";
 import type { HeldCameraSeam } from "../../camera/held-camera";
+import { leftViewStands } from "../../camera/left-view";
 
 interface Dependencies {
   worldRef: RefObject<TopologyWorld | null>;
@@ -116,15 +118,10 @@ interface Dependencies {
   onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
   /** The reopened camera every automatic fit lands on until the person moves the map. */
   heldCamera: HeldCameraSeam;
-}
-
-/** A camera standing still on `target`. */
-function axesAt(target: CameraTarget): CameraAxes {
-  return {
-    x: { value: target.tx, velocity: 0 },
-    y: { value: target.ty, velocity: 0 },
-    scale: { value: target.tscale, velocity: 0 },
-  };
+  selectionCameraRef: RefObject<SelectionCamera | null>;
+  cameraGestureRevisionRef: RefObject<number>;
+  focusLeashPxRef: RefObject<{ x: number; y: number } | null>;
+  canvasRef: RefObject<HTMLCanvasElement | null>;
 }
 
 /** The settle after the tier assembly before the drag simulation is built. */
@@ -261,6 +258,10 @@ export function useTopologyWorldLifecycle({
   view3dRef,
   onArrangeFailureChange,
   heldCamera,
+  selectionCameraRef,
+  cameraGestureRevisionRef,
+  focusLeashPxRef,
+  canvasRef,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
   const arrivingRef = useRef(arriving);
@@ -330,9 +331,15 @@ export function useTopologyWorldLifecycle({
       hasInitializedRef.current = true;
       return;
     }
+    // A map the person comes back to opens on the camera they left, and one reopened on its stored camera.
+    const left = heldCamera.left();
+    const back = left !== null && leftViewStands(left, { width, height, concepts: world.nodes.length }) ? left : null;
+    if (back === null) heldCamera.forgetLeft();
     const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
-    const measuredTokens = overviewFitTokens(cameraTokens(tokens));
-        const dialFit = dialOverviewFit(world);
+    const measured = overviewFitTokens(cameraTokens(tokens));
+    // Coming back to a selection finds its panel open: the overview it returns to is the one without it.
+    const measuredTokens = back?.slug ? foldedPanelTokens(tokens, measured, canvasRef.current) : measured;
+    const dialFit = dialOverviewFit(world);
     const overview = computeOverviewCameraTarget(
       fitBounds,
       width,
@@ -340,11 +347,14 @@ export function useTopologyWorldLifecycle({
       measuredTokens,
       world.nodes.length,
       dialFit);
-    // A reopened map opens on the camera the person left.
-    const target = heldThatShows(world, width, height) ?? overview;
+    const target = back?.camera ?? heldThatShows(world, width, height) ?? overview;
     cameraRef.current = axesAt(target);
     cameraTargetRef.current = target;
-    userDrivenCameraRef.current = false;
+    userDrivenCameraRef.current = back?.userDriven ?? false;
+    if (back !== null) {
+      focusLeashPxRef.current = back.leash;
+      selectionCameraRef.current = back.selection && { ...back.selection.memory, gesture: back.selection.untouched ? cameraGestureRevisionRef.current : -1 };
+    }
     overviewScaleRef.current = computeOverviewFitScale(
       fitBounds,
       width,
@@ -357,7 +367,7 @@ export function useTopologyWorldLifecycle({
     if (pendingSpotlightFitRef.current && runSpotlightFitRef.current?.()) {
       pendingSpotlightFitRef.current = false;
     }
-  }, [cameraAngularFreqRef, cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, hasInitializedRef, heldThatShows, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
+  }, [cameraAngularFreqRef, cameraGestureRevisionRef, cameraRef, canvasRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, focusLeashPxRef, hasInitializedRef, heldCamera, heldThatShows, selectionCameraRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
 
   /** The camera target that fits `world`'s overview in the free map, and the scale that anchors zoom there. */
   const overviewFitOf = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, width: number, height: number) => {
@@ -501,7 +511,9 @@ export function useTopologyWorldLifecycle({
       const size = measured.width > 0 && measured.height > 0 ? measured : container ? layoutSizeOf(container) : null;
       if (!size || size.width <= 0 || size.height <= 0) return null;
       const pad = graph.paint.domainNamePx;
-      return overviewEntryArea(size.width, size.height, overviewFitTokens(cameraTokens(tokens)), { padPx: { left: pad, right: pad, top: pad, bottom: pad } });
+      // A concept's panel does not count: a map built beside one is the map the person sees once it closes.
+      const area = foldedPanelTokens(tokens, overviewFitTokens(cameraTokens(tokens)), canvasRef.current);
+      return overviewEntryArea(size.width, size.height, area, { padPx: { left: pad, right: pad, top: pad, bottom: pad } });
     };
     const reportFailure = (failure: ArrangeFailure | null) => latest.current.onArrangeFailureChange(failure);
     let outcome: FlatLayoutReply["outcome"] = "settled";

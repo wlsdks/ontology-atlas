@@ -1,12 +1,12 @@
-import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates, useReviewRows } from "@/features/vault-ontology";
+import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
-import { useProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
-import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
+import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
+import { recheckLineState } from "./recheck-line-counts";
+import { useToReviewCounts } from "./use-to-review-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
@@ -16,51 +16,44 @@ const NO_NODES: readonly KnowledgeGraphNode[] = [];
  * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
  * what is due and opens Changes, but has no code folder to connect.
  */
-export function MapRecheckLine({ nodes, vaultHandle, onSelectNode }: {
+export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: {
   nodes: readonly KnowledgeGraphNode[] | undefined;
   vaultHandle: FileSystemDirectoryHandle | null;
+  readiness: ProjectSourceReadiness;
   onSelectNode: (nodeId: string) => void;
 }) {
   const t = useTranslations("topology.recheckLine");
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
-  const review = useReviewRows();
-  const counts = useMemo(
-    () => (review.reading ? null : recheckLineCounts(nodes ?? NO_NODES, review.rows, evidence.stalePaths)),
-    [nodes, review, evidence.stalePaths],
-  );
-  const state = recheckLineState(counts, evidence.availability);
+  const counts = useToReviewCounts(nodes, evidence);
+  const state = recheckLineState(counts, evidence.availability, readiness.state);
   if (state.kind === "hidden") return null;
-  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
+  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
   const full = t("due", { ...state.counts });
   return (
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}
       aria-label={full}
-      title={full}
+      title={`${full}. ${t("raisedHint")}`}
       data-testid="topology-recheck-line"
       data-recheck-state="due"
       data-recheck-total={state.counts.total}
       icon={<ListChecks aria-hidden />}
       tone="secondary"
     >
-      <ToolbarWidthText full={full} short={t("dueShort", { total: state.counts.total })} least={String(state.counts.total)} />
+      <FoldingText word={t("dueShort", { total: state.counts.total })} least={String(state.counts.total)} />
     </ChromeSegment>
   );
 }
 
-/**
- * Opens the project whose code folder is not connected, where its source picker sits; mounted only
- * while the line asks for it, so the map pays the sidecar read only then.
- */
-function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNode }: {
+/** Opens the project whose code folder is not connected, where its source picker sits. */
+function ConnectCodeFolderSegment({ full, short, nodes, readiness, onSelectNode }: {
   full: string;
   short: string;
   nodes: readonly KnowledgeGraphNode[];
-  vaultHandle: FileSystemDirectoryHandle;
+  readiness: ProjectSourceReadiness;
   onSelectNode: (nodeId: string) => void;
 }) {
-  const readiness = useProjectSourceReadiness({ vaultHandle, nodes });
   const target = readiness.unbound?.nodeId ?? nodes.find((node) => node.kind === "project")?.id ?? null;
   if (target === null) return null;
   return (
@@ -73,23 +66,20 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
       icon={<FolderCode aria-hidden />}
       tone="secondary"
     >
-      <ToolbarWidthText full={full} short={short} least={null} />
+      <FoldingText word={short} least={null} />
     </ChromeSegment>
   );
 }
 
 /**
- * The whole line where the toolbar has room for it beside the agent surface, a short form where it has
- * less, and only the count (or the icon) where it has least. It never hides: it is the map's entry to
- * Changes. Below 44rem the search label has folded to its icon, which frees the count's room, so the
- * agent surface keeps the top row at the app's smallest window with the concept list open.
+ * The line's short words, and only the count (or the icon) once the toolbar folds them. It never
+ * hides: it is the map's entry to Review.
  */
-function ToolbarWidthText({ full, short, least }: { full: string; short: string; least: string | null }) {
+function FoldingText({ word, least }: { word: string; least: string | null }) {
   return (
     <>
-      <span aria-hidden className="hidden @min-[60rem]/map-toolbar:inline">{full}</span>
-      <span aria-hidden className="hidden @min-[50rem]/map-toolbar:inline @min-[60rem]/map-toolbar:hidden">{short}</span>
-      {least !== null ? <span aria-hidden className="tabular-nums @min-[50rem]/map-toolbar:hidden">{least}</span> : null}
+      <span aria-hidden className="group-data-[toolbar-folded~=recheck-word]/map-toolbar:hidden">{word}</span>
+      {least !== null ? <span aria-hidden className="hidden tabular-nums group-data-[toolbar-folded~=recheck-word]/map-toolbar:inline">{least}</span> : null}
     </>
   );
 }

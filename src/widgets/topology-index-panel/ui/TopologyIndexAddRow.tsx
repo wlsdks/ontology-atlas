@@ -13,6 +13,7 @@ export type IndexAddConcept = (parent: KnowledgeGraphNode, kind: IndexAddKind, t
 export const ADD_KINDS_BY_GROUP: Readonly<Record<string, readonly IndexAddKind[]>> = {
   project: ["domain"],
   domain: ["capability", "element"],
+  capability: ["element"],
 };
 
 /** Keys the tree walks rows with; inside the name field they move the caret instead. */

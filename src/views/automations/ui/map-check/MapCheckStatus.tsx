@@ -7,6 +7,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 
 import { useUnrecordedText, WARNING_INK } from '../AutomationRunHistory';
+import { NothingComparedStep } from './NothingComparedStep';
 import { useMapCheckSentences } from './use-map-check-sentences';
 
 /**
@@ -31,6 +32,7 @@ export function MapCheckStatus({ row }: { row: MapCheckRow }) {
           {inProgress === null && said ? said.notes.map((note) => (
             <p key={note} data-map-check-note className="break-words text-pretty text-body text-[color:var(--color-text-tertiary)]">{note}</p>
           )) : null}
+          {inProgress === null && last?.outcome.kind === 'nothingCompared' ? <NothingComparedStep /> : null}
           {last && row.unrecordedFiles.length > 0 ? (
             <p className={`break-words text-body ${WARNING_INK}`}>{unrecordedText({ endedAt: last.endedAt, files: row.unrecordedFiles })}</p>
           ) : null}

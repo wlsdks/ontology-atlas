@@ -1,6 +1,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from './first-run-starter-dismiss';
 
 interface MockVault {
@@ -22,8 +24,8 @@ const mocks = vi.hoisted(() => ({
   requestAgentChat: vi.fn(),
   /** `null` is a cancel, which must never be a failure. */
   pickedProject: '/Users/dana/my-product' as string | null,
-  /** Decides "create" versus "continue in". */
-  projectEntries: ['src', 'package.json'] as string[],
+  /** What Rust finds in the picked folder: decides "create" versus "continue". */
+  found: { map: null, isCode: true, atlasTaken: false } as PickedFolder,
   ensureChildDir: vi.fn(async (_root: string, _name: string) => undefined),
   openRecent: vi.fn(async (_record: { desktopRootPath?: string }) => undefined),
 }));
@@ -43,9 +45,12 @@ vi.mock('@/shared/lib/agent-chat/agent-chat-intent', () => ({
   requestAgentChat: (...args: unknown[]) => mocks.requestAgentChat(...args),
 }));
 
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readPickedFolder: async () => mocks.found,
+}));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
-  listTauriDirectoryNames: async () => mocks.projectEntries,
   ensureTauriChildDirectory: (root: string, name: string) => mocks.ensureChildDir(root, name),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', async (importOriginal) => ({
@@ -260,7 +265,7 @@ describe('build a map from my code', () => {
     mocks.noFolderSettled = true;
     mocks.rootPath = '/Users/dana/my-product';
     mocks.pickedProject = '/Users/dana/my-product';
-    mocks.projectEntries = ['src', 'package.json'];
+    mocks.found = { map: null, isCode: true, atlasTaken: false };
     mocks.requestAgentChat.mockClear();
     mocks.ensureChildDir.mockClear();
     mocks.openRecent.mockClear();
@@ -316,6 +321,7 @@ describe('build a map from my code', () => {
 
   it('moves up one level when the atlas folder itself was chosen and says so', async () => {
     mocks.pickedProject = '/Users/dana/my-product/atlas';
+    mocks.found = { map: '', isCode: false, atlasTaken: false };
     const { result } = renderHook(() => useFirstRunStarter());
     await act(async () => {
       await result.current.build.chooseProject();
@@ -329,7 +335,7 @@ describe('build a map from my code', () => {
   });
 
   it('does not claim to create an atlas folder that already exists', async () => {
-    mocks.projectEntries = ['src', 'atlas', 'package.json'];
+    mocks.found = { map: 'atlas', isCode: true, atlasTaken: false };
     const { result } = renderHook(() => useFirstRunStarter());
     await act(async () => {
       await result.current.build.chooseProject();

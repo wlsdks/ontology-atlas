@@ -19,11 +19,11 @@
       "off": "关"
     },
     "status": "为了显示哪些会话在等你回复，Atlas 会读取 {tool} 自己的会话列表。工作状态页面打开期间，它每 10 秒运行一次 <code>{command}</code>，并在 {tool} 会话开始或结束 1 秒后再运行一次，不联网。Atlas 不写入任何内容。",
-    "off": "Atlas 不运行 {tool}，所以任何房间都无法显示会话是在等你回复还是已经回复完。",
+    "off": "Atlas 不读取 {tool} 的会话列表，所以无法知道哪个会话在等你回复，哪个已经回复完。",
     "unreadable": "无法读取 {tool} 会话列表。{reason}",
-    "fallback": "在能读取之前，任何房间都无法显示会话是否在等你回复。Atlas 会在 10 秒内重试。",
+    "absent": "这台电脑上没有 {tool}。",
+    "fallback": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在 10 秒内重试。",
     "reason": {
-      "notFound": "在 Atlas 查找的文件夹里没有找到 {tool}。",
       "timedOut": "{tool} 在 5 秒内没有应答。",
       "failed": "{tool} 出错结束。",
       "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。"
@@ -62,8 +62,8 @@
     }
   },
   "names": {
-    "status": "房间会显示 {tool} 给每个会话起的名称，方便你找到它所在的终端或窗口。名称可能是 {tool} 根据你的对话写的标题。Atlas 把最后读到的名称保存在内存中，直到你关闭名称显示或会话列表，或退出应用；从不写入文件或日志，不发送到任何地方，也不交给代理。",
-    "off": "Atlas 不读取会话名称。房间用工具和编号来称呼会话，例如 {example}。",
+    "status": "显示 {tool} 给每个会话起的名称，方便你找到它所在的终端或窗口。名称可能是 {tool} 根据你的对话写的标题。Atlas 把最后读到的名称保存在内存中，直到你关闭名称显示或会话列表，或退出应用；从不写入文件或日志，不发送到任何地方，也不交给代理。",
+    "off": "Atlas 不读取会话名称。它用工具和编号来称呼会话，例如 {example}。",
     "needsList": "会话名称来自会话列表，而会话列表已关闭。"
   },
   "pulse": {
@@ -86,9 +86,9 @@
   },
   "unreadable": "未能读取 {repo}",
   "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
-  "choose": {
-    "title": "选择你的代理工作的 Git 仓库",
-    "action": "选择仓库文件夹"
+  "noAgentHere": {
+    "title": "这台电脑上还没有编程智能体",
+    "action": "准备智能体"
   },
   "empty": {
     "body": "在 {repo} 的某个文件夹中启动 Claude Code 或 Codex，它正在做的事会显示在这里。"
@@ -194,10 +194,9 @@
   },
   "preview": {
     "title": "一眼看到智能体在哪里工作",
-    "chooseBody": "选择智能体工作的 Git 仓库，即可看到每个工作树里是哪个智能体在改什么。",
+    "chooseBody": "连接代码文件夹后，即可看到每个工作树里是哪个智能体在改什么。",
     "ungrantedBody": "在这台电脑上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
-    "chooseNamed": "选择 {name}",
-    "chooseOther": "选择其他仓库"
+    "chooseNamed": "选择 {name}"
   },
   "cleanup": {
     "button": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并}}",

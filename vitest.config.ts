@@ -185,6 +185,7 @@ const domUnitFiles = [
   'src/widgets/project-drawer/lib/drawer-interaction.test.ts',
   'src/widgets/vault-agent-panel/model/panel-dismissal.test.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.test.ts',
+  'src/widgets/topology-controls/model/start-steps-dismiss.test.ts',
 ];
 /*
  * `unit-node` runs its files in one module graph per worker thread, so a module, a global, the
@@ -204,6 +205,7 @@ const isolatedUnitFiles = [
   'src/entities/meaning-transition/lib/meaning-transition-coordinator.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
   'src/entities/vault-session/model/held-folder/held-open.test.ts',
+  'src/entities/vault-session/model/local-vault/vault-handle.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter-scaffold.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter.test.ts',
   'src/entities/vault-session/model/use-summary-freshness.test.ts',

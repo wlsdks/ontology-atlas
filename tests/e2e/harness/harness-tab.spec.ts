@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
+import { clippedText, setTextSize, SMALLEST_WINDOW } from "../page-fit";
 
 // The installed app's content security policy refuses the inline axe script this spec injects.
 test.use({ bypassCSP: true });
@@ -90,3 +91,29 @@ test.describe("harness tab", () => {
     });
   });
 });
+
+for (const locale of ["en", "ko"]) {
+  test(`the smallest window with larger text keeps file and stage names whole, in ${locale}`, async ({ page }) => {
+    await page.setViewportSize(SMALLEST_WINDOW);
+    await setTextSize(page, "larger");
+    await installHarnessRuntime(page);
+    await mountHarnessVault(page);
+    await page.goto(`/${locale}/architecture/?view=context`);
+    const instructions = section(page, "context").locator('[data-harness-item$="AGENTS.md"] bdi, [data-harness-item$="CLAUDE.md"] bdi');
+    await expect(instructions).not.toHaveCount(0, { timeout: 30_000 });
+    // The name's box is the cut; the `bdi` inside keeps the width the name needs.
+    const cut = await instructions.evaluateAll((names) => names.filter((name) => name.getBoundingClientRect().width > name.parentElement!.getBoundingClientRect().width + 1).map((name) => name.textContent));
+    expect(cut, "file names cut in Context").toEqual([]);
+
+    await page.goto(`/${locale}/architecture/?view=checks`);
+    const band = page.getByTestId("checks-path-band");
+    await expect(band).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("checks-detail")).toBeVisible();
+    expect((await clippedText(page)).filter((line) => /checks-path-band|checks-detail/.test(line)), "text cut in Hooks & CI").toEqual([]);
+    const outside = await band.evaluate((element) => {
+      const right = element.getBoundingClientRect().right;
+      return [...element.querySelectorAll("[data-checks-stage-label] span")].filter((label) => label.getBoundingClientRect().right > right).map((label) => label.textContent);
+    });
+    expect(outside, "stage words past the band's edge").toEqual([]);
+  });
+}

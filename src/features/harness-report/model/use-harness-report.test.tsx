@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  gone: vi.fn(async (): Promise<Array<{ projectSlug: string }>> => []),
   scan: vi.fn(),
 }));
 
@@ -12,6 +13,7 @@ vi.mock('@/shared/lib/project-source/tauri-agent-file-scan', () => ({ scanAgentF
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: (handle: FileSystemDirectoryHandle) => ({
     list: (slug: string) => mocks.list(handle, slug),
+    read: async () => ({ status: 'ok', bindings: [], gone: await mocks.gone() }),
   }),
 }));
 
@@ -141,6 +143,15 @@ describe('useHarnessReport request identity', () => {
     const vault = handle('/repo/docs');
     const { result } = renderHook(() => useHarnessReport(vault, ['one']));
     await waitFor(() => expect(result.current.status).toBe('no-source'));
+    expect(mocks.scan).not.toHaveBeenCalled();
+  });
+
+  it('names the project whose recorded folder is gone, and scans nothing in its place', async () => {
+    mocks.list.mockResolvedValue({ status: 'ok', bindings: [] });
+    mocks.gone.mockResolvedValueOnce([{ projectSlug: 'two' }]);
+    const vault = handle('/repo/atlas');
+    const { result } = renderHook(() => useHarnessReport(vault, ['one', 'two']));
+    await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: 'two' }));
     expect(mocks.scan).not.toHaveBeenCalled();
   });
 

@@ -9,6 +9,7 @@ pub mod graph;
 pub mod library;
 pub mod listed_folder;
 pub mod note_texts;
+pub mod picked_folder;
 pub mod tree_facts;
 pub mod validation;
 

@@ -33,6 +33,7 @@
     "hint": "An online store · read only, so nothing is created on this computer",
     "chip": "Example · Online store",
     "openMine": "Open my folder",
+    "close": "Close the example",
     "loadFailed": "The example did not load. Try again, or open your own folder.",
     "retry": "Try again",
     "readOnlyLabel": "Example · read only",

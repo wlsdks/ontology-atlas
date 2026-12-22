@@ -32,3 +32,8 @@ export function nativePlaceOf(handle: FileSystemHandle, name = ''): NativePlace 
 export function getTauriVaultRootPath(handle: FileSystemDirectoryHandle): string | undefined {
   return (handle as unknown as { rootPath?: string }).rootPath;
 }
+
+/** The folder's own name on disk. `handle.name` is what screens call it, which for a map is its project. */
+export function folderNameOnDisk(handle: FileSystemDirectoryHandle): string {
+  return getTauriVaultRootPath(handle)?.split(/[\\/]+/).filter(Boolean).at(-1) ?? handle.name;
+}

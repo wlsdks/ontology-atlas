@@ -12,6 +12,7 @@
   "empty": {
     "title": "Nothing from Claude Code for this repository yet",
     "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here.",
+    "bodyNowhere": "This computer has no memory notes and no sessions from the last 30 days yet. They show here once Claude Code works in this repository.",
     "waitingTitle": "Claude Code is still working in this repository",
     "waitingBody": "Atlas found only sessions still running in {paths}. It reads each one at the first check after it has been idle for 30 minutes."
   },

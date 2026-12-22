@@ -1,6 +1,5 @@
 {
   "ariaLabel": "Edit {name} relations",
-  "editBody": "Relations this concept declares, and those other concepts declare toward it.",
   "relation": "Relation type",
   "relationHelp": "Saved as one line in the Markdown. Folder validation warns if its target goes missing; it never blocks a write.",
   "target": "Connected concept",
@@ -26,7 +25,6 @@
   "close": "Close relation editor",
   "saveError": "Could not write. Check whether the file changed, then try again.",
   "noChanges": "Nothing changed. Update the relation or its reason first.",
-  "listHeading": "Relations",
   "listEmpty": "No relations yet.",
   "outgoing": {
     "dependsOn": "Depends on {name}",
@@ -40,7 +38,6 @@
     "contains": "{name} contains this",
     "isA": "{name} is a kind of this"
   },
-  "edit": "Edit",
   "add": "Add a relation",
   "searchPlaceholder": "Search by name",
   "targetNoMatch": "No concept with that name can take this relation.",
@@ -56,10 +53,16 @@
   "thatOne": "that one",
   "nextTarget": "Choose the concept it connects to.",
   "nextWhy": "Write the reason to save.",
-  "keysHint": "Enter saves.",
   "written": {
     "added": "Relation added: {source} → {target}",
     "changed": "Relation changed: {source} → {target}",
     "removed": "Relation removed: {source} → {target}"
-  }
+  },
+  "back": "Relations",
+  "editOne": "Change a relation",
+  "count": "{count, plural, one {# relation} other {# relations}}",
+  "writtenHere": "Written in this concept · {count}",
+  "writtenElsewhere": "Written in other concepts · {count}",
+  "writtenIn": "Written in {name}",
+  "unsaved": "Not saved"
 }

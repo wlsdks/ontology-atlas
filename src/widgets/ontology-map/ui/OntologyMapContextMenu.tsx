@@ -1,35 +1,16 @@
-import { useCallback, useEffect, useRef } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
-import { Copy, FileText, GitBranch, Maximize2, Route } from "lucide-react";
-import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass, RowButton, Surface } from "@/shared/ui";
 import { currentFloatingRightBound } from "@/shared/lib/overlays/right-dock-reserve";
-import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import type { DetailActionItem } from "./detail-panel/DetailActionMenu";
 
 /**
- * Node right-click context menu, opened only when the right-click hit a node (`onContextMenuNode`): the popover (click) is information, this menu is
- * actions (the detail panel's 4 rows plus the opt-in "full detail" link). Hand-rolled like `ShortcutSheet` and `SearchPalette`, since a cursor-anchored
- * menu of 5 static items needs no new dependency. The caller owns closing; this reports Escape, Tab and an outside press.
+ * Node right-click context menu, opened only when the right-click hit a node (`onContextMenuNode`): the panel is information and acts, this menu is
+ * the same acts by the same names, and the path action, which starts from the map. Hand-rolled like `ShortcutSheet` and `SearchPalette`, since a
+ * cursor-anchored menu of static items needs no new dependency. The caller owns closing; this reports Escape, Tab and an outside press.
  */
-interface OntologyMapContextMenuLabels {
-  actionDocument: string;
-  /**
-   * The label used instead of `actionDocument` for a node with no `.md` of its
-   * own (a concept named only in another document's relation key). The link goes
-   * not to "this concept's document" but to "the document that wrote this concept
-   * down", so the label has to say that.
-   */
-  actionMentionDocument: string;
-  /** The hover one-liner for the item above — why it goes to a different document. */
-  actionMentionDocumentTip: string;
-  actionEditRelations: string;
-  actionCopyHandoff: string;
-  actionPath: string;
-  openFullDetail: string;
-}
-
 export interface OntologyMapContextMenuProps {
   /**
    * Whether it is open. **Closing is not an immediate unmount** — `Surface` opens
@@ -40,31 +21,23 @@ export interface OntologyMapContextMenuProps {
   onExited?: () => void;
   /** Viewport-space anchor (the right-click's `clientX`/`clientY`). */
   position: { x: number; y: number };
-  /** **This node's own** document. null when it has no `.md` of its own. */
-  documentAddress: AppAddress | null;
-  /** With no document of its own, another document that wrote this node down. Rendered under an honest label when present. */
-  mentionDocumentAddress?: AppAddress | null;
-  meaningEditAddress: AppAddress | null;
-  labels: OntologyMapContextMenuLabels;
-  onCopyHandoff: () => void;
-  onSetPathSource: () => void;
-  onOpenFullDetail: () => void;
+  /** What can be done with the node, a line between two groups; an empty group is not drawn. */
+  groups: readonly (readonly DetailActionItem[])[];
   onClose: () => void;
   /** The menu's accessible name — it names the node the actions apply to. */
   ariaLabel: string;
 }
 
-/** Static estimate of the menu's own footprint (5 items + 1 divider, `p-1` padding) — good enough for the edge clamp below without a measure-then-reposition double-render. */
-const MENU_WIDTH = 200;
-const MENU_HEIGHT_ESTIMATE = 210;
+const MENU_WIDTH = 220;
 const VIEWPORT_MARGIN = 8;
 
-export function clampContextMenuPosition(
+function clampContextMenuPosition(
   position: { x: number; y: number },
   viewport: { width: number; height: number },
+  menuHeight: number,
 ): { x: number; y: number } {
   const maxX = Math.max(VIEWPORT_MARGIN, viewport.width - MENU_WIDTH - VIEWPORT_MARGIN);
-  const maxY = Math.max(VIEWPORT_MARGIN, viewport.height - MENU_HEIGHT_ESTIMATE - VIEWPORT_MARGIN);
+  const maxY = Math.max(VIEWPORT_MARGIN, viewport.height - menuHeight - VIEWPORT_MARGIN);
   return {
     x: Math.min(Math.max(position.x, VIEWPORT_MARGIN), maxX),
     y: Math.min(Math.max(position.y, VIEWPORT_MARGIN), maxY),
@@ -77,14 +50,9 @@ export function clampContextMenuPosition(
  */
 const MENU_ITEM_LOCAL =
   "rounded-chip text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)]";
-/** For the `<Link>`/`<span>` siblings — must be byte-identical to what `<RowButton>` emits. */
+/** For the `<Link>` siblings — must be byte-identical to what `<RowButton>` emits. */
 const MENU_ITEM_CLASS = controlClass({ shape: "row", size: "md", className: MENU_ITEM_LOCAL });
-// `<Link>`/`<span>` cannot take the `disabled:` variant, so the dimming is
-// written directly — at the same step as the value layer's disabled dim (the 55
-// in `CONTROL_DISABLED_CLASS`). This is where it had drifted to 40.
-const MENU_ITEM_DISABLED_CLASS = "pointer-events-none opacity-55";
-
-const ENABLED_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
+const ITEM_SELECTOR = '[role="menuitem"]';
 
 /**
  * The next item for a menu key, or null when the key is not the menu's. Roving is
@@ -107,24 +75,20 @@ function nextContextMenuItemIndex(key: string, current: number, count: number): 
 }
 
 function focusFirstItem(menu: HTMLElement | null) {
-  menu?.querySelector<HTMLElement>(ENABLED_ITEM_SELECTOR)?.focus({ preventScroll: true });
+  menu?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus({ preventScroll: true });
 }
 
 export function OntologyMapContextMenu({
   open,
   onExited,
   position,
-  documentAddress,
-  mentionDocumentAddress = null,
-  meaningEditAddress,
-  labels,
-  onCopyHandoff,
-  onSetPathSource,
-  onOpenFullDetail,
+  groups,
   onClose,
   ariaLabel,
 }: OntologyMapContextMenuProps) {
   const menuRef = useRef<HTMLElement | null>(null);
+  // Its rows grow with the text size, so its height is read as it mounts, before it is painted.
+  const [height, setHeight] = useState(0);
 
   /*
    * Focus moves to the first item on open so arrow keys belong to the menu; otherwise the canvas's
@@ -134,6 +98,7 @@ export function OntologyMapContextMenu({
    */
   const attachMenu = useCallback((menu: HTMLElement | null) => {
     menuRef.current = menu;
+    if (menu) setHeight(menu.offsetHeight);
     focusFirstItem(menu);
   }, []);
   useEffect(() => {
@@ -151,7 +116,7 @@ export function OntologyMapContextMenu({
         onClose();
         return;
       }
-      const items = [...menu.querySelectorAll<HTMLElement>(ENABLED_ITEM_SELECTOR)];
+      const items = [...menu.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
       const current = items.findIndex((item) => item === document.activeElement);
       const next = nextContextMenuItemIndex(event.key, current, items.length);
       if (next === null) return;
@@ -181,6 +146,7 @@ export function OntologyMapContextMenu({
     return () => document.removeEventListener("pointerdown", handlePointerDown, true);
   }, [onClose, open]);
 
+  const shown = groups.filter((group) => group.length > 0);
   const anchor =
     typeof window === "undefined"
       ? position
@@ -191,7 +157,7 @@ export function OntologyMapContextMenu({
            */
           width: currentFloatingRightBound(),
           height: window.innerHeight,
-        });
+        }, height);
 
   return (
     // It grows from the cursor — the anchor is the menu's top-left, so the entry
@@ -205,86 +171,38 @@ export function OntologyMapContextMenu({
       role="menu"
       aria-label={ariaLabel}
       data-testid="map-context-menu"
-      className="fixed z-50 flex w-[200px] flex-col gap-0.5 rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
+      className="fixed z-50 flex max-h-[calc(100dvh-1rem)] w-[220px] flex-col gap-0.5 overflow-y-auto rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
       style={{ left: anchor.x, top: anchor.y }}
     >
-      {documentAddress ? (
-        <Link
-          {...documentAddress}
-          role="menuitem"
-          data-testid="map-context-menu-document"
-          className={MENU_ITEM_CLASS}
-        >
-          <FileText size={ICON_SIZE.md} aria-hidden="true" />
-          {labels.actionDocument}
-        </Link>
-      ) : mentionDocumentAddress ? (
-        // A node with no document of its own — deleting the link would lose
-        // "where is this concept written down". It stays, under a label that
-        // names its destination.
-        <Link
-          {...mentionDocumentAddress}
-          role="menuitem"
-          title={labels.actionMentionDocumentTip}
-          data-testid="map-context-menu-mention-document"
-          className={MENU_ITEM_CLASS}
-        >
-          <FileText size={ICON_SIZE.md} aria-hidden="true" />
-          {labels.actionMentionDocument}
-        </Link>
-      ) : (
-        <span
-          role="menuitem"
-          aria-disabled="true"
-          data-testid="map-context-menu-document"
-          className={[MENU_ITEM_CLASS, MENU_ITEM_DISABLED_CLASS].join(" ")}
-        >
-          <FileText size={ICON_SIZE.md} aria-hidden="true" />
-          {labels.actionDocument}
-        </span>
-      )}
-      {meaningEditAddress ? (
-        <Link
-          {...meaningEditAddress}
-          role="menuitem"
-          data-testid="map-context-menu-edit"
-          className={MENU_ITEM_CLASS}
-        >
-          <GitBranch size={ICON_SIZE.md} aria-hidden="true" />
-          {labels.actionEditRelations}
-        </Link>
-      ) : null}
-      <RowButton
-        role="menuitem"
-        size="md"
-        onClick={onCopyHandoff}
-        data-testid="map-context-menu-handoff"
-        className={MENU_ITEM_LOCAL}
-      >
-        <Copy size={ICON_SIZE.md} aria-hidden="true" />
-        {labels.actionCopyHandoff}
-      </RowButton>
-      <RowButton
-        role="menuitem"
-        size="md"
-        onClick={onSetPathSource}
-        data-testid="map-context-menu-path"
-        className={MENU_ITEM_LOCAL}
-      >
-        <Route size={ICON_SIZE.md} aria-hidden="true" />
-        {labels.actionPath}
-      </RowButton>
-      <div className="my-0.5 border-t border-[color:var(--map-panel-divider)]" />
-      <RowButton
-        role="menuitem"
-        size="md"
-        onClick={onOpenFullDetail}
-        data-testid="map-context-menu-full-detail"
-        className={MENU_ITEM_LOCAL}
-      >
-        <Maximize2 size={ICON_SIZE.md} aria-hidden="true" />
-        {labels.openFullDetail}
-      </RowButton>
+      {shown.map((group, index) => (
+        <Fragment key={group[0]!.testId}>
+          {index > 0 ? <div className="my-0.5 border-t border-[color:var(--map-panel-divider)]" /> : null}
+          {group.map((item) =>
+            item.address ? (
+              <Link key={item.testId} {...item.address} role="menuitem" title={item.title} data-testid={item.testId} className={MENU_ITEM_CLASS}>
+                {item.icon}
+                <span className="min-w-0 truncate">{item.label}</span>
+              </Link>
+            ) : (
+              <RowButton
+                key={item.testId}
+                role="menuitem"
+                size="md"
+                title={item.title}
+                onClick={() => {
+                  onClose();
+                  item.onSelect?.();
+                }}
+                data-testid={item.testId}
+                className={MENU_ITEM_LOCAL}
+              >
+                {item.icon}
+                <span className="min-w-0 truncate">{item.label}</span>
+              </RowButton>
+            ),
+          )}
+        </Fragment>
+      ))}
     </Surface>
   );
 }

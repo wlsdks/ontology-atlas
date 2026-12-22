@@ -68,6 +68,7 @@ export function ProjectDrawer({
           // eslint-disable-next-line no-restricted-syntax -- an edge drawer; Dialog has no edge variant yet
           role="dialog"
           aria-modal="true"
+          data-opened-by-address
           aria-label={t("ariaLabelWithName", { name: project.name })}
           aria-describedby={`project-drawer-summary-${project.slug}`}
           initial={{ x: "100%", opacity: 0 }}

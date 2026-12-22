@@ -215,7 +215,7 @@ test.describe("harness conflicts", () => {
     await expect(tab(page)).toBeVisible({ timeout: 30_000 });
     expect(await page.getByTestId("harness-views").getByRole("tab").last().getAttribute("id")).toBe("harness-tab-conflicts");
     // The pair nobody works on is listed, and stays out of the count.
-    await expect(tab(page)).toHaveAccessibleName("Conflicts, 1 pair collides");
+    await expect(tab(page)).toHaveAccessibleName("Conflicts 1, pair collides");
     await tab(page).click();
     await expect(page).toHaveURL(/view=conflicts/);
     await expect(title(page)).toContainText("2 pairs of branches collide");

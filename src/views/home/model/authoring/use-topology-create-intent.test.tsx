@@ -14,9 +14,9 @@ function Page({ intent, canCreate, seen, setRouteState }: {
   const [, setDocsDrawerOpen] = useState(false);
   const [, setFullDetailSlug] = useState<string | null>(null);
   useTopologyCreateIntent({
-    createNodeIntent: intent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen, setShortcutsOpen,
+    placeRoot: null, createNodeIntent: intent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen, setShortcutsOpen,
     setDocsDrawerOpen, setRouteState, topologyCanvasFocus: { setFullDetailSlug },
-    topologyAuthoring: { canCreateNode: canCreate, createNodeOpen, setCreateNodeOpen, createSelection: null },
+    topologyAuthoring: { canCreateNode: canCreate, createNodeOpen, setCreateNodeOpen, createSelection: null, firstKindToMake: null },
   });
   useLayoutEffect(() => {
     seen.push(createNodeOpen && !ontologySearchOpen);
@@ -38,6 +38,8 @@ describe('useTopologyCreateIntent', () => {
     expect(seen.at(-1)).toBe(false);
     view.rerender(<Page intent canCreate seen={seen} setRouteState={setRouteState} />);
     expect(seen.at(-1)).toBe(true);
-    expect(setRouteState).not.toHaveBeenCalled();
+    // The ask leaves the address, in place, so Back cannot make it again.
+    expect(setRouteState).toHaveBeenCalledTimes(1);
+    expect(setRouteState).toHaveBeenCalledWith(expect.any(Function), { replace: true });
   });
 });

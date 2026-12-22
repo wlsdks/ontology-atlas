@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "../page-fit";
 import { waitForPageSettled } from "../settle";
 
 /*
@@ -165,4 +166,35 @@ test.describe("rail destinations", () => {
       expect(new Set(measured.map((m) => m.top)).size, `At ${width}px the title y differs: ${report}`).toBe(1);
     }
   });
+
+  for (const locale of ["en", "ko"]) {
+    for (const size of TEXT_SIZES) {
+      test(`every entry keeps its label in the smallest window, ${locale} at ${size} text`, async ({ page }) => {
+        await page.setViewportSize(SMALLEST_WINDOW);
+        await setTextSize(page, size);
+        await installDesktopRailRuntime(page);
+        await mountDesktopVault(page, locale);
+        await page.goto(`/${locale}/agents/`);
+        await expect(page.getByTestId("app-nav-rail-item-agents")).toHaveAttribute("data-active", "true");
+        const outOfSight = () => page.getByTestId("app-nav-rail").locator("nav").evaluate((nav) => {
+          const pane = nav.getBoundingClientRect();
+          return [...nav.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].flatMap((entry) =>
+            [...entry.children].filter((part) => {
+              const box = part.getBoundingClientRect();
+              return box.top < pane.top || box.bottom > pane.bottom;
+            }).map(() => entry.textContent));
+        });
+        await expect.poll(outOfSight).toEqual([]);
+        // The usage tile, which stands above Settings once an agent has reported, takes this much of the rail.
+        await page.getByTestId("app-nav-rail-utility-tier").evaluate((tier) => {
+          const usage = document.createElement("div");
+          usage.style.cssText = "flex: none; width: 1px; height: var(--app-nav-rail-tile-height)";
+          tier.prepend(usage);
+        });
+        await expect.poll(outOfSight, "beside the usage tile").toEqual([]);
+        await expect.poll(async () => (await readIndicator(page))?.offsetY, "the mark stays on its tile").toBe(0);
+        await page.screenshot({ path: test.info().outputPath("rail.png") });
+      });
+    }
+  }
 });

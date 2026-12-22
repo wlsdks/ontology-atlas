@@ -43,6 +43,9 @@ export interface DocFrontmatterBlockProps {
   resolveRef?: (token: string) => string | null;
   agentActivityStatus?: AgentActivityStatus | null;
   selfEditTimestamps?: ReadonlyMap<string, number>;
+  /** For a document without a kind: its line on the page asked for the kind form, which stays open until `onKindChosen`. */
+  choosingKind?: boolean;
+  onKindChosen?: () => void;
 }
 
 export function DocFrontmatterBlock({
@@ -56,6 +59,8 @@ export function DocFrontmatterBlock({
   resolveRef,
   agentActivityStatus = null,
   selfEditTimestamps,
+  choosingKind = false,
+  onKindChosen,
 }: DocFrontmatterBlockProps) {
   const t = useTranslations("docsVault.frontmatterBlock");
   const tProvenance = useTranslations("editProvenance");
@@ -63,7 +68,7 @@ export function DocFrontmatterBlock({
   const kindLabel = useOntologyKindLabel();
   const failureSentence = useFailureSentence();
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [patching, setPatching] = useState(false);
   const [saving, setSaving] = useState(false);
   // `sentence` is the reader's language and the only half on the page; `detail` is the
   // machine's English for `data-failure-detail` (`use-failure-sentence.ts`).
@@ -100,6 +105,7 @@ export function DocFrontmatterBlock({
     selfEditTimestamps: resolvedSelfEditTimestamps,
   });
   const currentKind = formatValue(doc.frontmatter?.kind);
+  const editing = patching || (choosingKind && !currentKind);
   const currentDomain = formatValue(doc.frontmatter?.domain) ?? "";
   const currentTitle = formatValue(doc.frontmatter?.title) ?? doc.title;
   const nameLocales = nameLocalesFor(locale, doc.frontmatter);
@@ -184,7 +190,7 @@ export function DocFrontmatterBlock({
   const diagnosticOnly = !kindValue;
   // A wiki page has no `kind:` by contract (the page check flags one), so no diagnosis.
   if (isWikiPage(doc)) return null;
-  if (diagnosticOnly && problems.issues.length + problems.dangling.length === 0) return null;
+  if (diagnosticOnly && !editing && problems.issues.length + problems.dangling.length === 0) return null;
   if (!diagnosticOnly && fields.length === 0 && codeLocations.length === 0 && !definitionLede) {
     return null;
   }
@@ -192,13 +198,23 @@ export function DocFrontmatterBlock({
   const canQuickPatch =
     canEdit && Boolean(onPatch) && (kindValue == null || isEditableKind(kindValue));
 
-  function startEditing() {
+  function resetDraft() {
     setDraftKind(currentKind ?? "");
     setDraftDomain(currentDomain);
     setDraftTitle(currentTitle);
     setDraftNames(currentNames);
     setError(null);
-    setEditing(true);
+  }
+
+  function closeForm() {
+    setPatching(false);
+    resetDraft();
+    if (choosingKind) onKindChosen?.();
+  }
+
+  function startEditing() {
+    resetDraft();
+    setPatching(true);
     setOpen(true);
   }
 
@@ -215,7 +231,7 @@ export function DocFrontmatterBlock({
       if (Object.keys(patch).length > 0) {
         await onPatch(patch);
       }
-      setEditing(false);
+      closeForm();
     } catch (caughtError) {
       setError(
         caughtError instanceof VaultConflictError
@@ -236,13 +252,13 @@ export function DocFrontmatterBlock({
     />
   );
 
-  const quickPatchSection = canQuickPatch ? (
+  // Without a kind, the line above the text says what is missing and opens this form.
+  const quickPatchSection = canQuickPatch && (editing || !diagnosticOnly) ? (
     <QuickPatchSection
       docSlug={doc.slug}
       editing={editing}
       saving={saving}
       error={error}
-      diagnosticOnly={diagnosticOnly}
       draftKind={draftKind}
       onDraftKind={setDraftKind}
       draftDomain={draftDomain}
@@ -257,7 +273,7 @@ export function DocFrontmatterBlock({
       kindChangeRows={kindChangeRows}
       onStartEditing={startEditing}
       onSave={() => void handleSave()}
-      onCancel={() => setEditing(false)}
+      onCancel={closeForm}
     />
   ) : null;
 
@@ -270,12 +286,6 @@ export function DocFrontmatterBlock({
         className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
       >
         <div className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3">
-          <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-            {t("notOnMapTitle")}
-          </p>
-          <p className="mt-1 text-label text-[color:var(--color-text-tertiary)]">
-            {t("notOnMapBody")}
-          </p>
           {issueRows}
           {quickPatchSection}
         </div>

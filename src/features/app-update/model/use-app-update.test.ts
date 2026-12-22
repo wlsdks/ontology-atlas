@@ -24,9 +24,8 @@ vi.mock('@tauri-apps/plugin-updater', () => ({
   check: (...args: unknown[]) => check(...args),
 }));
 
-vi.mock('@tauri-apps/plugin-process', () => ({
-  relaunch: vi.fn(),
-}));
+const relaunch = vi.fn();
+vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: () => relaunch() }));
 
 /** Rust's progress channel: the test reads what the page would hear. */
 vi.mock('@tauri-apps/api/core', () => ({
@@ -721,5 +720,23 @@ describe('a Linux build', () => {
     });
     expect(downloadAndInstall).toHaveBeenCalledTimes(1);
     expect(result.current.phase).toEqual({ kind: 'ready', version: '2.11.0' });
+  });
+});
+
+describe('restarting for a new version', () => {
+  it('restarts at once with nothing typed, and only on the answer while words are held', async () => {
+    const words = await import('@/shared/lib/navigation/unsaved-text');
+    const { holdWords } = await import('@/shared/lib/navigation/kept-words');
+    relaunch.mockReset();
+    const { result } = mount();
+    await result.current.restart();
+    expect(relaunch).toHaveBeenCalledTimes(1);
+
+    holdWords('place', true);
+    await result.current.restart();
+    expect(words.askedEnding()).toBe('restart');
+    expect(relaunch).toHaveBeenCalledTimes(1);
+    words.answerAskedClose(true);
+    expect(relaunch).toHaveBeenCalledTimes(2);
   });
 });

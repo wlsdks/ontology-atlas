@@ -47,11 +47,12 @@ export interface LastPlaceRecord {
 
 type AddressSearch = Readonly<Partial<Record<string, string | undefined>>>;
 
-const MAP_ADDRESS_KEYS: readonly string[] = Object.values(HOME_QUERY_KEYS);
+/** What a person can ask the map's address for: `view` and `index` only repeat preferences the map writes there itself. */
+const ASKED_KEYS: readonly string[] = Object.values(HOME_QUERY_KEYS).filter((key) => key !== HOME_QUERY_KEYS.view && key !== HOME_QUERY_KEYS.index);
 
-/** Whether the map's address names nothing: no key the map reads, so nothing the person asked for. */
+/** Whether the map's address asks for nothing the person chose. */
 export function isBareMapAddress(search: AddressSearch): boolean {
-  return MAP_ADDRESS_KEYS.every((key) => search[key] === undefined || search[key] === "");
+  return ASKED_KEYS.every((key) => search[key] === undefined || search[key] === "");
 }
 
 /**
@@ -72,11 +73,10 @@ const FOLDER_KEYS: readonly string[] = [
   HOME_QUERY_KEYS.edit,
 ];
 
-/** The address without another folder's concepts: their keys, a path mode and an open editor go. */
+/** The address without another folder's place: its concepts, its lens and window, and an open editor go. */
 export function withoutFolderKeys(search: AddressSearch): Partial<Record<string, string | undefined>> {
   const kept: Partial<Record<string, string | undefined>> = { ...search };
-  for (const key of FOLDER_KEYS) delete kept[key];
-  if (kept[HOME_QUERY_KEYS.mode] === "path") delete kept[HOME_QUERY_KEYS.mode];
+  for (const key of [...FOLDER_KEYS, ...LAST_PLACE_KEYS]) delete kept[key];
   if (kept[HOME_QUERY_KEYS.workbench] === "edit") delete kept[HOME_QUERY_KEYS.workbench];
   return kept;
 }

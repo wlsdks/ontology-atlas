@@ -207,9 +207,9 @@ export function McpPress({
 }
 
 /** An MCP path in words: the file the agent reads, then its state; a file handed over by hand says so. */
-export function McpLaneLabel({ lane }: { lane: McpLane }) {
+export function McpLaneLabel({ lane, agentName }: { lane: McpLane; agentName: string }) {
   const t = useTranslations('agents.board.mcp');
-  const word = t(lane.reason);
+  const word = t(lane.reason, { agent: agentName });
   return (
     <span className="min-w-0 truncate">
       {lane.path && FILE_REASONS.has(lane.reason) ? <span className="font-mono">{lane.path} </span> : null}

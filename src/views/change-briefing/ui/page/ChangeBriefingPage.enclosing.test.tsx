@@ -49,7 +49,7 @@ describe('Changes page on a folder inside a project', () => {
     const runtime = await open({ root: PROJECT, untrackedProject: null });
     const digest = await screen.findByTestId('change-digest');
     expect(screen.queryByTestId('briefing-stage')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Change repository' })).toHaveTextContent('storefront');
+    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('storefront');
     await waitFor(() => expect(within(digest).getAllByRole('link', { name: 'Checkout' })[0]).toBeVisible());
     expect(runtime.calls.filter(call => call.command === 'git_enclosing_repository').map(call => call.args)).toEqual([{ vaultPath: VAULT, projectSlug: 'storefront' }]);
     expect(runtime.calls.some(call => call.command === 'git_source_briefing' && call.args.sourcePath === PROJECT)).toBe(true);
@@ -67,7 +67,7 @@ describe('Changes page on a folder inside a project', () => {
     await waitFor(() => expect(screen.getByTestId('briefing-status')).toHaveTextContent('No commits yet'));
     const waiting = screen.getByTestId('briefing-status');
     expect(within(waiting).getByRole('button')).toHaveTextContent('Refresh');
-    expect(screen.getByRole('button', { name: 'Change repository' })).toHaveTextContent('storefront');
+    expect(screen.getByRole('button', { name: /Change repository$/ })).toHaveTextContent('storefront');
     runtime.unborn = false;
     press(within(waiting).getByRole('button', { name: 'Refresh' }));
     await screen.findByTestId('change-digest');

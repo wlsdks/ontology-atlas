@@ -1,10 +1,11 @@
+import { isGuardedRuntime } from '@/features/acp-session';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, type ChatLane, type ChatReason } from './agent-paths';
 
 /**
- * The chat tab's list: every registry agent, split by whether it is on this computer, each with
- * the chat lane its detail draws. Pure; O(runtimes + clients).
+ * The chat tab's list: every registry agent, the ones a chat can open for split by whether they are
+ * on this computer, each with the chat lane its detail draws. Pure; O(runtimes + clients).
  */
 export interface ChatAgentEntry {
   /** The registry id: the key the chat, the doctor and the test ids share. */
@@ -14,11 +15,15 @@ export interface ChatAgentEntry {
   runtime: AcpRuntimeStatus;
   client: AgentClient | null;
   lane: ChatLane;
+  /** Whether this app opens a chat with it once it is installed and signed in. */
+  chats: boolean;
 }
 
 export interface ChatAgentList {
   here: ChatAgentEntry[];
   available: ChatAgentEntry[];
+  /** Agents no install or sign-in brings into a chat here. */
+  notHere: ChatAgentEntry[];
 }
 
 /** Found on this computer: the program answers, though it may still need a sign-in or a runtime. */
@@ -39,7 +44,7 @@ export function isHere(runtime: AcpRuntimeStatus): boolean {
 }
 
 /**
- * On this computer first, then the rest; in each group the MCP targets' agents lead in their own
+ * On this computer first, then the ones to install, then the ones this app cannot chat with; in each group the MCP targets' agents lead in their own
  * order, then the agents people ask for by name, then the registry's order.
  */
 export function chatAgentListOf(
@@ -58,23 +63,27 @@ export function chatAgentListOf(
     .sort((left, right) => left.rank - right.rank || left.order - right.order)
     .map(({ runtime }): ChatAgentEntry => {
       const client = clientOf.get(runtime.id) ?? null;
+      const chats = isGuardedRuntime(runtime.id, runtime.isolated);
       return {
         id: runtime.id,
         label: client?.name ?? runtime.label,
         runtime,
         client,
-        lane: chatLaneOf(runtime, loginChecked, client !== null),
+        // Installing or signing in brings no chat here, so neither is offered as its next step.
+        lane: chats ? chatLaneOf(runtime, loginChecked, client !== null) : { state: 'none', reason: client ? 'noInAppChat' : 'noInAppChatYet', action: null },
+        chats,
       };
     });
   return {
-    here: entries.filter((entry) => isHere(entry.runtime)),
-    available: entries.filter((entry) => !isHere(entry.runtime)),
+    here: entries.filter((entry) => entry.chats && isHere(entry.runtime)),
+    available: entries.filter((entry) => entry.chats && !isHere(entry.runtime)),
+    notHere: entries.filter((entry) => !entry.chats),
   };
 }
 
 /** The selection that survives a new detection: the same agent, else the first on this computer, else the first. */
 export function selectedEntryOf(list: ChatAgentList, selectedId: string | null): ChatAgentEntry | null {
-  const all = [...list.here, ...list.available];
+  const all = [...list.here, ...list.available, ...list.notHere];
   return all.find((entry) => entry.id === selectedId) ?? all[0] ?? null;
 }
 

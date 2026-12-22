@@ -21,17 +21,21 @@ async function topmostAtNinePoints(card: Locator) {
   });
 }
 
-/** Buttons of the map's first-run card that something else is drawn over at their centre. */
-function coveredStartButtons(page: Page) {
-  return page.evaluate(() => {
-    const stack = document.querySelector('[data-testid="vault-start-steps"], [data-testid="map-start-stack-layer"] [role="status"]');
-    if (!stack) return ["no first-run card"];
-    return [...stack.querySelectorAll<HTMLElement>("button, a[href]")].flatMap((button) => {
-      const box = button.getBoundingClientRect();
-      if (box.width === 0) return [];
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return hit && button.contains(hit) ? [] : [`${button.textContent?.trim()}: ${hit?.getAttribute("data-testid") ?? hit?.tagName ?? "nothing"}`];
-    });
+/** Controls a person can reach outside the card whose centre the card is drawn over; a closed dock's are inert. */
+function controlsUnderCard(card: Locator) {
+  return card.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [role='button'], [role='tab']")]
+      .filter((control) => !element.contains(control) && !control.closest("[inert], [aria-hidden='true']"))
+      .flatMap((control) => {
+        const rect = control.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return [];
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
+        const hit = document.elementFromPoint(x, y);
+        return hit && element.contains(hit) ? [`${control.getAttribute("data-testid") ?? control.textContent?.trim() ?? control.tagName}`] : [];
+      });
   });
 }
 
@@ -60,7 +64,7 @@ test.describe("the work card in the shell's notice seat", () => {
       await expect(card).toHaveAttribute("data-state", "open");
       await waitForAnimationsDone(card);
       expect(await topmostAtNinePoints(card), "something covers the card").toEqual([]);
-      await expect.poll(() => coveredStartButtons(page), { message: "the card covers a first-run button" }).toEqual([]);
+      await expect.poll(() => controlsUnderCard(card), { message: "the card covers a control of the map" }).toEqual([]);
       await expect(page.getByTestId("app-update-toast")).toHaveCount(0);
 
       await harness.mutateSource(page, "wiki/alpha.md", "---\ntitle: Alpha\n---\n\nEdited elsewhere.\n");
@@ -73,6 +77,7 @@ test.describe("the work card in the shell's notice seat", () => {
       await page.getByTestId("work-run-hide").click();
       await expect(card).toHaveCount(0);
       await expect(page.getByTestId("app-update-toast"), "the update notice takes the seat once the card is put away").toBeVisible();
+      await expect.poll(() => controlsUnderCard(page.getByTestId("app-update-toast")), { message: "the update notice covers a control of the map" }).toEqual([]);
     });
   }
 
@@ -118,10 +123,8 @@ test.describe("the work card in the shell's notice seat", () => {
 
 type ProbeWindow = { __atlasWorkRuns?: typeof workRuns };
 
-const MAPPING_FILES = {
-  "project.md": "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n",
-  "wiki/architecture.md": "---\ntitle: Architecture\n---\n\n## Summary\n\nHow the launch is built.\n",
-};
+/** A folder whose map holds no concept yet, where the start steps stand under the card. */
+const MAPPING_FILES = { "README.md": "# Launch\n\nHow the launch is built.\n" };
 
 /**
  * Opens the folder with `?e2e`, so the session's runs answer the test, and plants a mapping run on
@@ -148,24 +151,6 @@ async function plantMappingRun(page: Page, locale = "en") {
   });
 }
 
-/** Controls a person can reach outside the card whose centre the card is drawn over; a closed dock's are inert. */
-function controlsUnderCard(card: Locator) {
-  return card.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [role='button'], [role='tab']")]
-      .filter((control) => !element.contains(control) && !control.closest("[inert], [aria-hidden='true']"))
-      .flatMap((control) => {
-        const rect = control.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return [];
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom) return [];
-        const hit = document.elementFromPoint(x, y);
-        return hit && element.contains(hit) ? [`${control.getAttribute("data-testid") ?? control.textContent?.trim() ?? control.tagName}`] : [];
-      });
-  });
-}
-
 test.describe("a mapping run in the notice seat", () => {
   for (const size of SIZES) {
     test(`at ${size.width}×${size.height} covers no control while it runs and once a request put nothing new on the map`, async ({ page }) => {
@@ -178,7 +163,7 @@ test.describe("a mapping run in the notice seat", () => {
       // cover still holds transitions off; read what lies under the card once they rest.
       await waitForBoxStill(page.getByTestId("vault-start-steps"));
       expect(await topmostAtNinePoints(card), "something covers the card").toEqual([]);
-      expect(await controlsUnderCard(card), "the running card covers a control").toEqual([]);
+      await expect.poll(() => controlsUnderCard(card), { message: "the running card covers a control" }).toEqual([]);
 
       await page.evaluate((key) => {
         const runs = (window as unknown as ProbeWindow).__atlasWorkRuns!;

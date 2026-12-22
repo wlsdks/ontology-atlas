@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +112,7 @@ describe('the node form', () => {
     const onClose = vi.fn();
     render(intl(
       <div style={{ position: 'relative' }}>
-        <AddNodePopover at={{ x: 100, y: 100 }} defaultType="role" onSubmit={onSubmit} onClose={onClose} onShowTaken={() => {}} documentOf={documentOf} />
+        <AddNodePopover folder={null} at={{ x: 100, y: 100 }} defaultType="role" onSubmit={onSubmit} onClose={onClose} onShowTaken={() => {}} documentOf={documentOf} />
       </div>,
     ));
     return { onSubmit, onClose, title: screen.getByTestId('organization-map-add-node-title') };
@@ -140,12 +140,24 @@ describe('the node form', () => {
   it('names the document a taken title belongs to and offers to show it', async () => {
     const onSubmit = vi.fn().mockResolvedValue({ sentence: 'titleTaken', field: 'title', code: null, taken: LEDGER.slug });
     const onShowTaken = vi.fn();
-    render(intl(<AddNodePopover at={null} defaultType="system" onSubmit={onSubmit} onClose={() => {}} onShowTaken={onShowTaken} documentOf={documentOf} />));
+    render(intl(<AddNodePopover folder={null} at={null} defaultType="system" onSubmit={onSubmit} onClose={() => {}} onShowTaken={onShowTaken} documentOf={documentOf} />));
     const title = screen.getByTestId('organization-map-add-node-title');
     fireEvent.change(title, { target: { value: 'Ledger' } });
     fireEvent.keyDown(title, { key: 'Enter' });
     expect((await screen.findByTestId('organization-map-hand-refusal')).textContent).toContain('A System named Ledger already exists.');
     fireEvent.click(screen.getByTestId('organization-map-hand-show-taken'));
     expect(onShowTaken).toHaveBeenCalledWith(LEDGER.slug);
+  });
+
+  it('keeps a half-typed name for the next opening, and lets it go once it is written', async () => {
+    const form = () => intl(<AddNodePopover folder="/shop" at={null} defaultType="role" onSubmit={vi.fn().mockResolvedValue(null)} onClose={() => {}} onShowTaken={() => {}} documentOf={documentOf} />);
+    const title = () => screen.getByTestId<HTMLInputElement>('organization-map-add-node-title');
+    render(form());
+    fireEvent.change(title(), { target: { value: 'Billing' } });
+    cleanup();
+    render(form());
+    expect(title().value).toBe('Billing');
+    fireEvent.keyDown(title(), { key: 'Enter' });
+    await waitFor(() => expect(title().value).toBe(''));
   });
 });

@@ -47,4 +47,18 @@ describe('UnknownDetail', () => {
     fireEvent.submit(screen.getByTestId('unknowns-answer-form'));
     expect(onAnswer).not.toHaveBeenCalled();
   });
+
+  it('says what stops an answer before it is typed, with the press that ends it', () => {
+    const connect = vi.fn();
+    renderDetail({ answerBlockedReason: 'Saving an answer needs a coding agent.', answerUnblock: { label: 'Connect a coding agent', onPress: connect } });
+    const reason = screen.getByText('Saving an answer needs a coding agent.');
+    expect(reason.compareDocumentPosition(screen.getByLabelText('Your answer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a coding agent' }));
+    expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it('puts a person who came to answer straight into the field', () => {
+    renderDetail({ answerOnArrival: true });
+    expect(screen.getByLabelText('Your answer')).toHaveFocus();
+  });
 });

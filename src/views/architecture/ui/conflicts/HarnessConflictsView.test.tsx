@@ -46,12 +46,12 @@ describe('HarnessConflictsView without a collision', () => {
     [2, [branch('feat/a'), branch('feat/b')], '브랜치 2개를 서로, 그리고 main 브랜치와 비교했어요. 커밋한 변경만 비교해요.'],
     [3, [branch('feat/a'), branch('feat/b'), branch('feat/c')], '브랜치 3개를 서로, 그리고 main 브랜치와 비교했어요. 커밋한 변경만 비교해요.'],
   ])('says with %i compared branches whom each was compared with', (_count, compared, sentence) => {
-    inKorean(<HarnessConflictsView conflicts={conflictsOf(read(compared))} />);
+    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf(read(compared))} />);
     expect(screen.getByText(sentence)).toBeTruthy();
   });
 
   it('names the time of the comparison alone, with no count beside it and no hollow dot', () => {
-    inKorean(<HarnessConflictsView conflicts={conflictsOf(read([branch('feat/a')]))} />);
+    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf(read([branch('feat/a')]))} />);
     const status = screen.getByTestId('harness-conflicts-status');
     expect(status.textContent).toMatch(/^오후 6:14에 비교$/);
     expect(document.querySelector('[data-state-dot="fine"]')).toBeNull();
@@ -59,7 +59,7 @@ describe('HarnessConflictsView without a collision', () => {
 
   it('lists each compared branch with its folder, its agent, its commits ahead and no conflict with the base', () => {
     const compared = [branch('feat/a', { agent: 'codex', ahead: 3 }), branch('detached 1234567', { path: null, ahead: null })];
-    inKorean(<HarnessConflictsView conflicts={conflictsOf(read(compared))} />);
+    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf(read(compared))} />);
     const list = screen.getByTestId('harness-conflicts-compared');
     expect(within(list).getByRole('heading').textContent).toBe('비교한 브랜치2');
     const [first, second] = within(list).getAllByTestId('harness-conflicts-compared-row');
@@ -74,7 +74,7 @@ describe('HarnessConflictsView without a collision', () => {
   it('claims no conflict with the base only for a branch whose pair with it was compared', () => {
     const answer = read([branch('feat/a'), branch('feat/b')]);
     const untried = [{ id: 'u', a: 'feat/b', b: 'main', files: ['src/a.ts'], reason: 'uncommitted' as const, branch: 'feat/b' }];
-    inKorean(<HarnessConflictsView conflicts={conflictsOf({ ...answer, clean: [{ id: 'c', a: 'feat/a', b: 'feat/b', files: [] }], untried })} />);
+    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf({ ...answer, clean: [{ id: 'c', a: 'feat/a', b: 'feat/b', files: [] }], untried })} />);
     const rows = within(screen.getByTestId('harness-conflicts-compared')).getAllByTestId('harness-conflicts-compared-row');
     const row = (name: string) => rows.find((entry) => entry.dataset.branch === name)!;
     expect(row('feat/a').textContent).toContain('main 브랜치와 충돌 없음');
@@ -86,7 +86,7 @@ describe('HarnessConflictsView without a collision', () => {
     const answer = read([branch('feat/a')]);
     const side = (name: string, path: string | null) => ({ branch: name, path, head: 'abc', committedAtMs: 0, agent: null, inProgress: false, uncommittedFiles: 0 });
     const pair = { id: 'p', a: side('feat/a', '/work/feat/a'), b: side('main', null), bIsBase: true, quiet: [], files: [] };
-    inKorean(<HarnessConflictsView conflicts={conflictsOf({ ...answer, pairs: [pair] })} />);
+    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf({ ...answer, pairs: [pair] })} />);
     expect(screen.queryByTestId('harness-conflicts-compared')).toBeNull();
     expect(screen.getByTestId('harness-conflicts-pane')).toBeTruthy();
   });

@@ -335,6 +335,17 @@
     "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
     "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。",
     "nothingCompared": "没有一个概念可以对照，所以这次检查不计入。",
+    "next": {
+      "link": {
+        "body": "还没有概念写明代码文件。为概念关联代码文件并提交后，下次检查就会对照。",
+        "action": "关联代码文件",
+        "prompt": "这张地图上没有一个概念写明代码文件。请阅读已连接的代码，为每个概念找到承担其工作的文件，并用 patch_concept 记录为代码位置。代码中看不出来的概念保持原样。完成后运行 validate_vault，并告诉我哪个概念关联了哪个文件。"
+      },
+      "commit": {
+        "body": "检查只对照已提交的文档和代码。提交后，下次检查就会对照。",
+        "action": "打开 Git"
+      }
+    },
     "outcomeStopped": "已停止",
     "outcomeNotCompared": "未对照",
     "unread": "Atlas 无法读取 {file}，所以地图检查的计划不会显示，也不会运行。其他计划不受影响。"
@@ -356,8 +367,8 @@
       "lede": "从下面任选一个开始。添加后，它会作为一个可以阅读和修改的文件放进 automations/。",
       "others": "其他起点"
     },
-    "add": "添加到这个文件夹",
-    "adding": "正在添加…",
+    "add": "保存为计划（还不会运行）",
+    "adding": "正在保存…",
     "added": "已添加为 {path}",
     "addFailed": "无法添加，请重试。",
     "alreadyThere": "这个文件夹里已经有 {path}，因此保持原样。",

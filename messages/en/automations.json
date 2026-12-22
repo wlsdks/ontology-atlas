@@ -335,6 +335,17 @@
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to review.",
     "nothingCompared": "None of the concepts could be compared, so this check does not count.",
+    "next": {
+      "link": {
+        "body": "No concept names a code file yet. Link one and commit it, and the next check will compare it.",
+        "action": "Link a code file",
+        "prompt": "No concept on this map names a code file. Read the connected code, find the file that does each concept's work, and record it as the concept's code location with patch_concept. Leave a concept as it is when the code does not show it. Then run validate_vault and tell me which file you linked to which concept."
+      },
+      "commit": {
+        "body": "A check compares only documents and code that are committed. Commit them and the next check will compare them.",
+        "action": "Open Git"
+      }
+    },
     "outcomeStopped": "Stopped",
     "outcomeNotCompared": "Not compared",
     "unread": "Atlas could not read {file}, so the map check's schedule is not shown and does not run. Other schedules are not affected."
@@ -356,8 +367,8 @@
       "lede": "Start from one of these. Adding one writes it to automations/ as a file you can read and change.",
       "others": "Other starting points"
     },
-    "add": "Add to this folder",
-    "adding": "Adding…",
+    "add": "Save as a plan (does not run yet)",
+    "adding": "Saving…",
     "added": "Added as {path}",
     "addFailed": "It could not be added. Try again.",
     "alreadyThere": "This folder already has {path}, so it was kept as it is.",

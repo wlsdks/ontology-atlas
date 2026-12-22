@@ -13,12 +13,13 @@ use confined_files::{SourceFiles, names_hidden_or_credential_file};
 use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository};
 use serde::Serialize;
 use source_scan::{
-    DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_folder,
+    CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_crowded_folders,
     date_paths,
 };
 use vault_document::LoadedDocument;
 use vault_document::schema::KNOWN_KINDS;
 
+use crate::code_baselines::CodeBaselines;
 use crate::evidence_drift::{
     Changes, EvidenceConcept, EvidenceHistory, change_of, cosmetic_pairs, evidence_concepts,
     judge_concept, named,
@@ -121,6 +122,47 @@ const VAULT_README: &str = "vault-readme";
 
 type ChangeByPath = HashMap<String, PathChange>;
 
+/// A connected code folder: its own repository, and the commit it is read from.
+pub struct ConnectedCode<'a> {
+    pub history: EvidenceHistory<'a>,
+    pub from: CommitId,
+}
+
+/// Where the code of the concepts is. The repository around the map is place 0 and `connected[n]`
+/// place n + 1; a connected folder that cannot be read is `None`, and no other place answers for it.
+#[derive(Default)]
+pub struct MapCode<'a> {
+    pub connected: Vec<Option<ConnectedCode<'a>>>,
+    /// The place of a concept's code by its document's path; one not named here is at 0.
+    pub place_of: HashMap<String, usize>,
+}
+
+impl MapCode<'_> {
+    fn place(&self, concept: &EvidenceConcept) -> usize {
+        self.place_of.get(&concept.doc_path).copied().unwrap_or(0)
+    }
+
+    /// Every place that can be read, with the commit it is read from.
+    fn read<'b>(
+        &'b self,
+        around: &'b EvidenceHistory<'b>,
+        from: &'b CommitId,
+    ) -> impl Iterator<Item = (usize, &'b EvidenceHistory<'b>, &'b CommitId)> {
+        let connected = self.connected.iter().enumerate().filter_map(|(at, code)| {
+            let code = code.as_ref()?;
+            Some((at + 1, &code.history, &code.from))
+        });
+        std::iter::once((0, around, from)).chain(connected)
+    }
+
+    fn at(&self, place: usize, concepts: &[EvidenceConcept]) -> Vec<EvidenceConcept> {
+        let held = concepts
+            .iter()
+            .filter(|concept| self.place(concept) == place);
+        held.cloned().collect()
+    }
+}
+
 /// The date of every one of `wanted`, in order. A folder that holds more of them than one page is
 /// asked as a folder first; what that leaves open, because the folder's history is too long to be
 /// read whole, goes in pages by name with the rest.
@@ -129,62 +171,30 @@ fn date_every(
     from: &CommitId,
     wanted: &[WantedPath],
 ) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
-    let mut by_folder: HashMap<&str, Vec<(usize, WantedPath)>> = HashMap::new();
-    let mut by_name: Vec<(usize, WantedPath)> = Vec::new();
-    for (place, path) in wanted.iter().enumerate() {
-        if let Some((folder, _)) = path.resolved.as_str().rsplit_once('/') {
-            by_folder.entry(folder)
-        } else {
-            by_name.push((place, path.clone()));
-            continue;
-        }
-        .or_default()
-        .push((place, path.clone()));
-    }
-    let mut by_place: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
-    let mut keep = |places: Vec<usize>, dated: Vec<Option<DatingCommit>>| {
-        for (place, date) in places.into_iter().zip(dated) {
-            if let Some(slot) = by_place.get_mut(place) {
-                *slot = date;
-            }
-        }
-    };
-    for (folder, held) in by_folder {
-        let crowded = held.len() > MAX_DATED_PATHS;
-        let Some(folder) = RepoPath::from_parts(folder.split('/')).filter(|_| crowded) else {
-            by_name.extend(held);
-            continue;
-        };
-        // As many commits as the folder's pages by name would read together.
-        let window = DATING_WINDOW_COMMITS * held.len().div_ceil(MAX_DATED_PATHS);
-        let (places, paths): (Vec<usize>, Vec<WantedPath>) = held.into_iter().unzip();
-        match date_folder(repository, Some(from), &folder, &paths, window) {
-            Ok(Some(dated)) => keep(places, dated),
-            Ok(None) | Err(GitReadError::Run(GitRunError::OutputTooLarge)) => {
-                by_name.extend(places.into_iter().zip(paths));
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    // The order of a map is chance; pages of neighbours cost Git the least.
-    by_name.sort_unstable_by(|(_, one), (_, other)| {
-        one.resolved.as_str().cmp(other.resolved.as_str())
-    });
-    let (places, paths): (Vec<usize>, Vec<WantedPath>) = by_name.into_iter().unzip();
+    let CrowdedDates { mut dates, open } = date_crowded_folders(repository, from, wanted)?;
+    let paths: Vec<WantedPath> = open
+        .iter()
+        .filter_map(|place| wanted.get(*place).cloned())
+        .collect();
     let dated = in_pages(&paths, &|page| {
         date_paths(repository, Some(from), page, DATING_WINDOW_COMMITS)
     })?;
-    keep(places, dated);
-    Ok(by_place)
+    for (place, date) in open.into_iter().zip(dated) {
+        if let Some(slot) = dates.get_mut(place) {
+            *slot = date;
+        }
+    }
+    Ok(dates)
 }
 
-/// The dates of every concept document and of every cited path, page by page.
+/// The dates of the documents of `documents` and of every path `citing` cites, page by page.
 fn date_everything(
     history: &EvidenceHistory<'_>,
     from: &CommitId,
-    concepts: &[EvidenceConcept],
+    documents: &[EvidenceConcept],
+    citing: &[EvidenceConcept],
 ) -> Result<(ChangeByPath, ChangeByPath), GitReadError> {
-    let mut wanted: Vec<WantedPath> = concepts
+    let mut wanted: Vec<WantedPath> = documents
         .iter()
         .filter_map(|concept| {
             Some(WantedPath {
@@ -196,7 +206,7 @@ fn date_everything(
         .collect();
     let document_count = wanted.len();
     let mut cited: HashSet<&str> = HashSet::new();
-    for path in concepts.iter().flat_map(|concept| &concept.evidence_paths) {
+    for path in citing.iter().flat_map(|concept| &concept.evidence_paths) {
         if cited.insert(path)
             && let Some(resolved) = askable(path, history.repo_scope)
         {
@@ -220,6 +230,60 @@ fn date_everything(
         .collect();
     let cited = changes.split_off(document_count).into_iter().collect();
     Ok((changes.into_iter().collect(), cited))
+}
+
+/// What one place says of the paths cited in it.
+struct PlaceChanges<'a> {
+    place: usize,
+    history: &'a EvidenceHistory<'a>,
+    from: &'a CommitId,
+    /// The documents, each with the commit of this place its files are compared from.
+    documents: ChangeByPath,
+    cited: ChangeByPath,
+}
+
+impl PlaceChanges<'_> {
+    fn changes(&self) -> Changes<'_> {
+        Changes {
+            documents: &self.documents,
+            cited: &self.cited,
+        }
+    }
+}
+
+/// Dates every document, and every cited path in the place its concept's code is.
+fn date_places<'a>(
+    code: &'a MapCode<'a>,
+    around: &'a EvidenceHistory<'a>,
+    from: &'a CommitId,
+    concepts: &[EvidenceConcept],
+) -> Result<Vec<PlaceChanges<'a>>, GitReadError> {
+    let mut places: Vec<PlaceChanges<'a>> = Vec::new();
+    for (place, history, from) in code.read(around, from) {
+        let citing = code.at(place, concepts);
+        let (documents, cited) = match places.first() {
+            None => date_everything(history, from, concepts, &citing)?,
+            Some(around) => {
+                let (_, cited) = date_everything(history, from, &[], &citing)?;
+                let mut documents = around.documents.clone();
+                let baselines = CodeBaselines::read(history.repository, from, documents.values())?;
+                for document in documents.values_mut() {
+                    let written = document.last_commit.take();
+                    document.last_commit =
+                        written.and_then(|commit| baselines.of(&commit).map(ToString::to_string));
+                }
+                (documents, cited)
+            }
+        };
+        places.push(PlaceChanges {
+            place,
+            history,
+            from,
+            documents,
+            cited,
+        });
+    }
+    Ok(places)
 }
 
 /// The files each concept's text names that have no file now and that Git says were deleted.
@@ -343,6 +407,48 @@ fn descriptions_behind(
     .collect()
 }
 
+/// The cited files of `concepts`, all of one place, that changed or are gone; `compared` takes the
+/// concepts whose files say which.
+fn judge_place(
+    read: &PlaceChanges<'_>,
+    concepts: &[EvidenceConcept],
+    compared: &mut HashSet<String>,
+    findings: &mut Vec<MapCheckFinding>,
+) {
+    let changes = read.changes();
+    let unchanged = cosmetic_pairs(read.history, concepts, changes);
+    for concept in concepts {
+        let judged = judge_concept(concept, changes, unchanged.as_ref());
+        // Its other findings stand: what the text names and what the area lists need no folder.
+        let only_a_folder_changed =
+            judged.verdict == Verdict::Unknown && judged.reason == Some("folder-only");
+        if !only_a_folder_changed {
+            compared.insert(concept_id(concept).to_string());
+        }
+        let finding = |rule, path: String, changed_at: Option<&str>| MapCheckFinding {
+            rule,
+            concept_id: concept_id(concept).to_string(),
+            path,
+            date: changed_at.and_then(utc),
+            days_behind: None,
+        };
+        findings.extend(judged.moved.into_iter().map(|moved| {
+            finding(
+                MapCheckRule::CodeChanged,
+                moved.path,
+                Some(&moved.changed_at),
+            )
+        }));
+        findings.extend(judged.gone.into_iter().map(|path| {
+            let gone_at = read
+                .cited
+                .get(&path)
+                .and_then(|change| change.last_changed_at.as_deref());
+            finding(MapCheckRule::CitedFileGone, path, gone_at)
+        }));
+    }
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
@@ -350,16 +456,17 @@ fn descriptions_behind(
 /// The check of `documents` against the history that ends at `from`, the commit `HEAD` names;
 /// `None` before the first commit, when nothing can be dated. `unreadable` names the notes that are
 /// there and could not be read: each is counted as a concept that was not compared, and so is one
-/// that cites a file through it. `history.repository` carries the
-/// stop: once it says so the answer is [`GitRunError::Stopped`] and no part of it is kept.
+/// that cites a file through it. The files a concept cites and names are looked for where `code` puts
+/// them. `history.repository`, and each one connected, carries the stop: once it says so the answer is [`GitRunError::Stopped`] and no part of it is kept.
 ///
 /// O(concepts + cited and named paths) beside sorting the findings: one Git walk for each
-/// [`MAX_DATED_PATHS`] paths or crowded folder, and two short runs for each project and domain.
+/// 512 paths or crowded folder, and two short runs for each project and domain.
 pub fn check_map(
     documents: &[LoadedDocument],
     unreadable: &[String],
     history: &EvidenceHistory<'_>,
     from: Option<&CommitId>,
+    code: &MapCode<'_>,
 ) -> Result<MapCheck, GitReadError> {
     let mut concepts = concepts_of(documents);
     let mut left_out: Vec<String> = concepts
@@ -381,18 +488,21 @@ pub fn check_map(
             findings: Vec::new(),
         });
     };
-    let (dated_documents, dated_cited) = date_everything(history, from, &concepts)?;
+    let places = date_places(code, history, from, &concepts)?;
     let is_dated = |changes: &ChangeByPath, path: &String| {
         changes
             .get(path)
             .is_some_and(|change| change.last_commit.is_some())
     };
+    let dated_documents = places.first().map(|around| &around.documents);
     concepts.retain(|concept| {
-        is_dated(&dated_documents, &concept.doc_path)
+        let place = code.place(concept);
+        let cited = places.iter().find(|read| read.place == place);
+        dated_documents.is_some_and(|documents| is_dated(documents, &concept.doc_path))
             && concept
                 .evidence_paths
                 .iter()
-                .all(|path| is_dated(&dated_cited, path))
+                .all(|path| cited.is_some_and(|read| is_dated(&read.cited, path)))
     });
     let by_path: HashMap<String, &LoadedDocument> = documents
         .iter()
@@ -409,7 +519,25 @@ pub fn check_map(
         })
         .map(|document| format!("{}.md", document.slug()))
         .collect();
-    let mut findings = named_files_gone(history, from, &concepts, &by_path, &mut unread)?;
+    let mut findings = Vec::new();
+    for read in &places {
+        let concepts = code.at(read.place, &concepts);
+        let (history, from) = (read.history, read.from);
+        findings.extend(named_files_gone(
+            history,
+            from,
+            &concepts,
+            &by_path,
+            &mut unread,
+        )?);
+    }
+    // What a text names in a folder that cannot be read is not known to be there or gone.
+    unread.extend(concepts.iter().filter_map(|concept| {
+        let is_read = places.iter().any(|read| read.place == code.place(concept));
+        let body = by_path.get(&concept.doc_path)?.body();
+        let names_a_file = body.is_ok_and(|body| named_files(&body).next().is_some());
+        (!is_read && names_a_file).then(|| concept.doc_path.clone())
+    }));
     findings.extend(descriptions_behind(
         history,
         from,
@@ -420,40 +548,20 @@ pub fn check_map(
     concepts.retain(|concept| !unread.contains(&concept.doc_path));
     findings.retain(|finding| !unread.contains(&format!("{}.md", finding.concept_id)));
 
-    let changes = Changes {
-        documents: &dated_documents,
-        cited: &dated_cited,
-    };
-    let unchanged = cosmetic_pairs(history, &concepts, changes);
-    let mut compared: HashSet<&str> = HashSet::new();
-    for concept in &concepts {
-        let judged = judge_concept(concept, changes, unchanged.as_ref());
-        // Its other findings stand: what the text names and what the area lists need no folder.
-        let only_a_folder_changed =
-            judged.verdict == Verdict::Unknown && judged.reason == Some("folder-only");
-        if !only_a_folder_changed {
-            compared.insert(concept_id(concept));
-        }
-        let finding = |rule, path: String, changed_at: Option<&str>| MapCheckFinding {
-            rule,
-            concept_id: concept_id(concept).to_string(),
-            path,
-            date: changed_at.and_then(utc),
-            days_behind: None,
-        };
-        findings.extend(judged.moved.into_iter().map(|moved| {
-            finding(
-                MapCheckRule::CodeChanged,
-                moved.path,
-                Some(&moved.changed_at),
-            )
-        }));
-        findings.extend(judged.gone.into_iter().map(|path| {
-            let gone_at = dated_cited
-                .get(&path)
-                .and_then(|change| change.last_changed_at.as_deref());
-            finding(MapCheckRule::CitedFileGone, path, gone_at)
-        }));
+    // What is left at a place that cannot be read cites and names no file.
+    let is_unread =
+        |concept: &&EvidenceConcept| !places.iter().any(|read| read.place == code.place(concept));
+    let nothing_to_find = concepts.iter().filter(is_unread);
+    let mut compared: HashSet<String> = nothing_to_find
+        .map(|concept| concept_id(concept).to_string())
+        .collect();
+    for read in &places {
+        judge_place(
+            read,
+            &code.at(read.place, &concepts),
+            &mut compared,
+            &mut findings,
+        );
     }
     // A read that a stop cut short answers with gaps, not with an error, in the steps above.
     if history.repository.is_stopped() {

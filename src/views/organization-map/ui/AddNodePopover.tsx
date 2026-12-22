@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Button, controlClass, Surface } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -16,13 +17,16 @@ import { HandRefusalText } from './HandRefusalText';
 /** The gap between the pressed place and the form, and between the form and the map's edges. */
 const GAP_PX = 12;
 
+const holdsWords = (title: string) => title.trim() !== '';
+
 /**
  * The compact form a new node is made in, at the pressed place (or the middle of the map): the
  * seven types as tiles, a name, Enter. Nothing is written until Enter or Add; Escape and a press
- * outside close it, and the focus goes back where it was.
+ * outside close it, the focus goes back where it was, and a name typed so far stands when it opens again.
  */
 export function AddNodePopover({
   at,
+  folder,
   defaultType,
   onSubmit,
   onClose,
@@ -31,6 +35,8 @@ export function AddNodePopover({
 }: {
   /** Pixels from the map's top left; `null` centres the form on the map. */
   at: { x: number; y: number } | null;
+  /** The folder whose half-typed name is kept. */
+  folder: string | null;
   defaultType: OrganizationMapDocumentType;
   /** Writes the node; a refusal keeps the form open with what was typed. */
   onSubmit: (type: OrganizationMapDocumentType, title: string) => Promise<HandRefusal | null>;
@@ -40,12 +46,13 @@ export function AddNodePopover({
 }) {
   const t = useTranslations('organization');
   const [type, setType] = useState(defaultType);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useArrivalMemory<string>(folder === null ? null : `${folder}:organization-add-node`, '', holdsWords);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<HandRefusal | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const kindLineId = useId();
   const group = useRovingRadioGroup({ value: type, values: DOCUMENT_TYPES, onChange: setType });
 
   // Placed once its size is known: below the pressed place, above it when there is no room, and
@@ -94,6 +101,7 @@ export function AddNodePopover({
     try {
       const refused = await onSubmit(type, title.trim());
       if (refused) setRefusal(refused);
+      else setTitle('');
     } finally {
       setSaving(false);
     }
@@ -130,7 +138,7 @@ export function AddNodePopover({
       data-testid="organization-map-add-node"
       className="flex flex-col gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-3 shadow-[var(--shadow-elevation-2)]"
     >
-      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} className="grid grid-cols-7 gap-1">
+      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} aria-describedby={kindLineId} className="grid grid-cols-4 gap-1">
         {DOCUMENT_TYPES.map((choice, index) => (
           <button
             key={choice}
@@ -145,6 +153,9 @@ export function AddNodePopover({
           </button>
         ))}
       </div>
+      <p id={kindLineId} data-testid="organization-map-add-node-kind" className="min-h-[2lh] px-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+        {t(`map.hand.kinds.${type}`)}
+      </p>
       <div className="flex items-start gap-2">
         <Input
           ref={inputRef}

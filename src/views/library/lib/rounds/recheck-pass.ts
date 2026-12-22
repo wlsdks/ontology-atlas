@@ -36,9 +36,10 @@ export interface RecheckPassPorts {
   gitState(): Promise<RecheckGitState | null>;
   /** Stale concepts of every kind, as `validate_vault` judges them; `null` when Git history cannot be read. */
   staleCandidates(): Promise<RecheckCandidate[] | null>;
-  uncommitted(vaultPaths: readonly string[], repoPaths: readonly string[]): Promise<string[] | null>;
+  /** `codePaths` are in `source`, a connected code folder, or with `null` in the repository around the folder. */
+  uncommitted(vaultPaths: readonly string[], codePaths: readonly string[], source: string | null): Promise<string[] | null>;
   readDocument(path: string): Promise<string | null>;
-  diffs(requests: readonly { commit: string; path: string }[], maxLines: number): Promise<RecheckDiff[] | null>;
+  diffs(requests: readonly { commit: string; path: string; source: string | null }[], maxLines: number): Promise<RecheckDiff[] | null>;
   agentTurn(brief: string): Promise<RecheckTurn>;
   commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
 }
@@ -120,7 +121,7 @@ function unmarked(concepts: readonly RecheckConcept[]): RecheckConcept[] {
 
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 
-/** Reads under the repository's own root count; a read of another folder says nothing here. */
+/** Reads under the root of the repository the code is in count; a read of another folder says nothing here. */
 function readsUnder(reads: readonly SourceRead[], repoRoot: string | null): Set<string> {
   const trim = (path: string) => path.replace(/[\\/]+$/, "");
   const root = repoRoot ? trim(repoRoot) : null;
@@ -160,14 +161,10 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
 
   const candidates = await ports.staleCandidates();
   if (!candidates) throw new Error("Git history could not be read");
-  const uncommitted = await ports.uncommitted(
-    candidates.map((candidate) => candidate.path),
-    [...new Set(candidates.flatMap((candidate) => candidate.moved))],
-  );
-  if (!uncommitted) throw new Error("Git status could not be read");
+  const isUncommitted = await readUncommitted(ports, candidates);
   const { ordered, skippedUncommitted } = chooseRecheckCandidates({
     candidates,
-    uncommitted: new Set(uncommitted),
+    isUncommitted,
     raised: input.raised,
     left: leftBefore(input.previous, input.roundId),
   });
@@ -191,7 +188,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   const brief = buildRecheckBrief({
     vaultRoot: input.vaultRoot,
     locale: input.locale,
-    concepts: sent.map((item) => ({ slug: item.candidate.slug, text: item.text, files: item.files })),
+    concepts: sent.map((item) => ({ slug: item.candidate.slug, text: item.text, source: item.candidate.source, files: item.files })),
   });
   record.sentBytes = byteLength(brief);
   const turn = await ports.agentTurn(brief);
@@ -204,9 +201,9 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     text: item.text,
     files: item.files.map((file) => ({ path: file.path, cut: file.cut })),
     basis: item.candidate.basis,
+    read: readsUnder(turn.sourceReads, item.candidate.source ?? state.repoRoot),
   }));
-  const sourceReads = readsUnder(turn.sourceReads, state.repoRoot);
-  const applied = turn.failed ? null : await applyRecheckReply({ taken: takenConcepts, reply: turn.reply, sourceReads, commit: head });
+  const applied = turn.failed ? null : await applyRecheckReply({ taken: takenConcepts, reply: turn.reply, commit: head });
   if (!applied) {
     record.error = "reply-unreadable";
     return finish("failed", { ...toolFacts, checked });
@@ -255,6 +252,19 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   return finish("failed", { ...toolFacts, checked, ...(committed.left.length > 0 ? { leftAsIs: committed.left } : {}) });
 }
 
+/** Which candidates have uncommitted changes, each repository asked for its own files. */
+async function readUncommitted(ports: RecheckPassPorts, candidates: readonly RecheckCandidate[]): Promise<(candidate: RecheckCandidate) => boolean> {
+  const bySource = new Map<string | null, ReadonlySet<string>>();
+  for (const source of new Set<string | null>([null, ...candidates.map((candidate) => candidate.source)])) {
+    const documents = source === null ? candidates.map((candidate) => candidate.path) : [];
+    const code = candidates.filter((candidate) => candidate.source === source).flatMap((candidate) => candidate.moved);
+    const uncommitted = await ports.uncommitted(documents, [...new Set(code)], source);
+    if (!uncommitted) throw new Error("Git status could not be read");
+    bySource.set(source, new Set(uncommitted));
+  }
+  return ({ path, moved, source }) => bySource.get(null)!.has(path) || moved.some((file) => bySource.get(source)!.has(file));
+}
+
 interface SizedCandidate {
   candidate: RecheckCandidate;
   text: string;
@@ -278,9 +288,12 @@ async function takeCandidates(ports: RecheckPassPorts, ordered: readonly Recheck
   let sentCount = 0;
   for (const candidate of ordered) {
     if (taken.length >= limit) break;
+    const { source, comparedFrom } = candidate;
+    // The code's repository has no commit as old as the document, so there is no change to show.
+    if (comparedFrom === null) continue;
     const found = new Map<string, RecheckDiff>();
     for (let start = 0; start < candidate.moved.length; start += DIFF_REQUEST_CAP) {
-      const requests = candidate.moved.slice(start, start + DIFF_REQUEST_CAP).map((path) => ({ commit: candidate.docCommit, path }));
+      const requests = candidate.moved.slice(start, start + DIFF_REQUEST_CAP).map((path) => ({ commit: comparedFrom, path, source }));
       for (const diff of (await ports.diffs(requests, RECHECK_DIFF_MAX_LINES)) ?? []) found.set(diff.path, diff);
     }
     const refused = candidate.moved.find((path) => found.get(path)?.refused);
@@ -295,7 +308,7 @@ async function takeCandidates(ports: RecheckPassPorts, ordered: readonly Recheck
     if (files.length !== candidate.moved.length) continue;
     const text = await ports.readDocument(candidate.path);
     if (text === null) continue;
-    const size = byteLength(recheckBriefSection({ slug: candidate.slug, text, files }, sentCount)) + 1;
+    const size = byteLength(recheckBriefSection({ slug: candidate.slug, text, source, files }, sentCount)) + 1;
     if (size > budget) {
       taken.push({ candidate, text: "", files: [], refusedPath: null, tooLarge: true });
       continue;

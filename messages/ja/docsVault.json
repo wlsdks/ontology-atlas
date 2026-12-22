@@ -109,11 +109,8 @@
     "codeLocationsCopyAriaLabel": "パス{path}をコピー",
     "issueSeverityError": "エラー",
     "issueSeverityWarning": "警告",
-    "setKindAction": "種類を設定",
     "editKindUnset": "未設定",
-    "diagnosticAriaLabel": "この文書がマップにない理由",
-    "notOnMapTitle": "この文書はマップにありません。種類が設定されていません",
-    "notOnMapBody": "種類を設定すると、この文書はマップ上の概念になり、エージェントが引用できるようになります。"
+    "diagnosticAriaLabel": "この文書がマップにない理由"
   },
   "readingAids": {
     "backToTop": "先頭へ戻る",
@@ -373,7 +370,7 @@
     "noHeadings": "この文書にはh2/h3の見出しがありません。",
     "notLocalFile": "この文書はローカルフォルダのファイルではありません。",
     "tocFailed": "目次を挿入できませんでした。もう一度お試しください。",
-    "vaultConflict": "このファイルは外部（別のエディタやエージェント）で変更されました。更新してからもう一度保存してください。",
+    "vaultConflict": "保存していません。このファイルは先に外部（別のエディタやエージェント）で変更されました。変更を確認して、もう一度お試しください。",
     "moveFailed": "ファイルを移動できませんでした。もう一度お試しください。",
     "notRendered": "この文書はまだ描画されていません。もう一度お試しください。",
     "renameAlreadyExists": "文書はすでにあります：{slug}",
@@ -384,7 +381,11 @@
   },
   "proofHealthOpenQueue": "オントロジー文書を開く",
   "review": {
-    "writeFailed": "レビューをファイルに保存できませんでした。何も変更されていません。"
+    "writeFailed": "レビューをファイルに保存できませんでした。何も変更されていません。",
+    "conflict": "その後に文書が変わったため、確認の印はそのままにしました。",
+    "confirmed": "確認済みにしました。",
+    "released": "決定済みにしました。",
+    "undo": "元に戻す"
   },
   "workspace": {
     "title": "文書",
@@ -392,9 +393,21 @@
     "conceptDocuments": "概念の文書",
     "conceptSets": "概念セット",
     "backToMap": "マップに戻る",
+    "backToReview": "レビューに戻る",
+    "backToDomains": "ドメインに戻る",
     "allDocuments": "すべての文書"
   },
   "tree": {
     "kindFolder": "{kind} {folder}"
+  },
+  "emptyFolder": {
+    "title": "このフォルダにはまだ文書がありません",
+    "body": "書いた内容はMarkdownファイルとしてこのフォルダに残ります。",
+    "create": "文書を作成",
+    "starter": "スターター文書を作成",
+    "starterBody": "エージェントなしで始めるときに使います。このフォルダに基本の文書5件とエージェントの設定ファイルを作成します。あとで編集や削除もできます。",
+    "starterBusy": "作成中…",
+    "starterFailed": "開始用ドキュメントをすべて作成できませんでした。保存済みのファイルは残っています。フォルダーの書き込み権限と空き容量を確認してから、もう一度お試しください。既存のファイルは上書きしません。",
+    "retry": "再試行"
   }
 }

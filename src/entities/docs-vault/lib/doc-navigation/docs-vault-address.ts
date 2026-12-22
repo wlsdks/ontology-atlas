@@ -7,6 +7,17 @@ interface DocsVaultAddressInput {
   via?: string | null;
 }
 
+/** `via` for a document opened from Review; Review itself remembers its tab and its chosen row. */
+export const OPENED_FROM_REVIEW = 'review';
+
+const OPENED_FROM_PROJECT = /^project:(.+)$/;
+
+/** `via` for a document opened from a project's Domains page. */
+export const openedFromProject = (slug: string) => `project:${slug}`;
+
+/** The project whose Domains page `via` names, or null. */
+export const parseOpenedFromProject = (via: string | null | undefined): string | null => OPENED_FROM_PROJECT.exec(via ?? '')?.[1] ?? null;
+
 /** A document in the reader at `/docs/`, the map's Documents view. */
 export function docsVaultAddress({
   slug,

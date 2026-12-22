@@ -87,7 +87,7 @@ function renderActions() {
       vault: { manifest: { docs: [doc], backlinkSources: {} }, docsBySlug: new Map([[SLUG, doc]]), selectedSlug: SLUG, selectedDoc: doc } as never,
       src: { recentKey: 'local', rememberRecent: vi.fn(), replaceInLists: vi.fn() } as never,
       appTouchedSlugsRef: { current: new Set<string>() } as never,
-      access: { canEditCurrent: true } as never,
+      access: { canEditCurrent: true, setWriteOnOpen: () => undefined } as never,
       setAdvancedOpen: vi.fn(),
       closePopovers: vi.fn(),
     }),
@@ -216,7 +216,7 @@ describe('a write that takes the open document off the folder', () => {
       const src = { recentKey: 'local', vaultScopeSettled: true, rememberRecent: vi.fn(), replaceInLists: vi.fn() } as never;
       const { missingQuerySlug, appTouchedSlugsRef } = useQuerySlugVerdict({ address, vault, src });
       const actions = useDocWriteActions({
-        address, vault, src, appTouchedSlugsRef, access: { canEditCurrent: true } as never, setAdvancedOpen: vi.fn(), closePopovers: vi.fn(),
+        address, vault, src, appTouchedSlugsRef, access: { canEditCurrent: true, setWriteOnOpen: () => undefined } as never, setAdvancedOpen: vi.fn(), closePopovers: vi.fn(),
       });
       return { actions, missingQuerySlug, query, setSlugs };
     });

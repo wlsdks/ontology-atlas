@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { lost, parseKey, parseWalkStep } from "./drive.mjs";
+import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
+import { parseWalkArgs, walkConfig } from "./walk.mjs";
+
+test("a step keeps every colon after its name, so a selector and a script pass whole", () => {
+  assert.deepEqual(parseWalkStep("click:css=nav a:last-child"), { name: "click", argument: "css=nav a:last-child" });
+  assert.deepEqual(parseWalkStep("settle"), { name: "settle", argument: "" });
+  assert.throws(() => parseWalkStep("clik:Save"), /no step "clik"; the steps are click/);
+});
+
+test("a key names its modifiers, and an unknown one says what there is", () => {
+  assert.deepEqual(parseKey("Meta+k"), { chars: "k", code: 40, flags: 1 << 20 });
+  assert.deepEqual(parseKey("Escape"), { chars: "\x1b", code: 53, flags: 0 });
+  assert.throws(() => parseKey("Cmd+k"), /no modifier Cmd/);
+  assert.throws(() => parseKey("Return"), /no key Return/);
+  assert.throws(() => parseKey("Meta+v"), /clipboard belongs to the person/);
+});
+
+test("a return reports only what it lost", () => {
+  const left = { place: "/ko/git", typed: ["half a mess"], scrolled: ["steps:300"] };
+  assert.deepEqual(lost(left, { ...left, scrolled: [] }), { scrolled: { was: ["steps:300"], is: [] } });
+  assert.deepEqual(lost(left, structuredClone(left)), {});
+});
+
+test("every question to the page is a function body that parses", () => {
+  for (const body of [findControl("Save"), findControl("css=nav a[href='/']"), shownText(10), CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS]) {
+    assert.doesNotThrow(() => new Function(body));
+  }
+});
+
+test("a walker's name cannot leave the folder of walkers", () => {
+  assert.equal(parseWalkArgs(["--", "start", "first-pass"]).walker, "first-pass");
+  assert.throws(() => parseWalkArgs(["start", "../other"]), /needs a walker's name/);
+  assert.throws(() => parseWalkArgs(["build", "--reff=x"]), /unknown argument/);
+});
+
+test("the hidden app has its own identity and a window that never shows or takes focus", () => {
+  const config = walkConfig({ app: { windows: [{ label: "main", width: 1440, minWidth: 1040 }] } });
+  assert.equal(config.identifier, "dev.jinan.ontology-atlas.walk");
+  const [window] = config.app.windows;
+  assert.equal(window.minWidth, 1040);
+  assert.equal(window.visible, false);
+  assert.equal(window.focus, false);
+});

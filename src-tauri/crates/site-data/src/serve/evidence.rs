@@ -7,11 +7,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use folder_answers::evidence::{
-    self, CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
-    EvidenceRows, GitFacts, cited_by,
+    self, AROUND, CitingNotes, CodeFacts, CodeSource, DocDatesQuestion, DocDatesReply,
+    EvidenceQuestion, EvidenceReply, EvidenceRows, GitFacts, SourceChoice, cited_by,
 };
 use serde::Deserialize;
 use vault_validation::{PathChange, is_same_code};
+
+/// The repository a made-up history is of.
+const REPOSITORY: &str = "/repository";
 
 /// What a `open_vault_evidence_states` line carries beside `at`.
 #[derive(Debug, Deserialize)]
@@ -91,13 +94,22 @@ impl GitNow {
                 .documents()
                 .map(|path| (path.to_string(), change(&said.documents, path)))
                 .collect(),
-            cited: cited
-                .into_iter()
-                .map(|path| {
-                    let change = change(&said.cited, &path);
-                    (path, change)
-                })
-                .collect(),
+            code: vec![CodeFacts {
+                source: CodeSource {
+                    root: REPOSITORY.to_string(),
+                    connected: false,
+                    reached: true,
+                    cited: false,
+                },
+                cited: cited
+                    .into_iter()
+                    .map(|path| {
+                        let change = change(&said.cited, &path);
+                        (path, change)
+                    })
+                    .collect(),
+                baselines: None,
+            }],
             uncommitted: Some(
                 self.uncommitted
                     .as_ref()
@@ -130,17 +142,17 @@ pub(super) fn evidence_states(
         EvidenceQuestion::CitedBy { paths, project } => {
             return cited_by(rows, paths, project.as_deref());
         }
-        EvidenceQuestion::States => CitingNotes::of_concepts(rows),
-        EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows),
+        EvidenceQuestion::States => CitingNotes::of_concepts(rows, &SourceChoice::default()),
+        EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows, &SourceChoice::default()),
     };
-    let cited = citing.cited_paths();
+    let cited = citing.cited_paths(AROUND);
     if cited.is_empty() && *question == EvidenceQuestion::States {
         return EvidenceReply::NoPaths;
     }
     let Some(git) = git else {
         return EvidenceReply::Unreadable;
     };
-    let (facts, unchanged) = (git.facts(rows, cited), git.unchanged());
+    let (facts, unchanged) = (git.facts(rows, cited), [git.unchanged()]);
     if *question == EvidenceQuestion::StaleNotes {
         citing.stale_notes(&facts, &unchanged)
     } else {

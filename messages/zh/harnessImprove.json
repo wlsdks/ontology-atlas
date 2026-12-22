@@ -12,6 +12,7 @@
   "empty": {
     "title": "此仓库还没有来自 Claude Code 的内容",
     "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。",
+    "bodyNowhere": "这台电脑上还没有记忆笔记，也没有过去 30 天的会话。Claude Code 在此仓库中工作后，会显示在这里。",
     "waitingTitle": "Claude Code 仍在此仓库中工作",
     "waitingBody": "Atlas 在 {paths} 中只找到了进行中的会话。会话空闲 30 分钟后，之后的第一次检查会读取它。"
   },

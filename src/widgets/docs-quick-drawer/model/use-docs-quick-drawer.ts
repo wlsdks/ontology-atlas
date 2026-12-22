@@ -10,6 +10,7 @@ import { useLocalVaultState, useOpenFolderManifest } from "@/entities/vault-sess
 import { useRelatedDocs, type RelatedDoc } from "@/features/vault-ontology";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
+import { folderNameOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import {
   buildFlatDocs,
   buildTagIndex,
@@ -74,7 +75,7 @@ export function useDocsQuickDrawer({
   const activeManifest = useOpenFolderManifest();
   const scope = vaultScopeKey({
     isLocalLoaded,
-    handleName: localVault.handle?.name ?? null,
+    handleName: localVault.handle ? folderNameOnDisk(localVault.handle) : null,
   });
   const pinnedKey = pinnedDocsStorageKey(scope);
   const recentKey = recentDocsStorageKey(scope);

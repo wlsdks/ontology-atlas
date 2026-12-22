@@ -45,13 +45,13 @@ const waitsOf = (waits: ReadonlyMap<string, ChatWait>): readonly RunningWait[] =
     : [...waits].map(([key, wait]) => ({ key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null, agentPid: wait.agentPid ?? null }));
 
 const trimSlash = (path: string) => path.replace(/[\\/]+$/, '');
-/** Whether the open map is of this repository: the folder it reads lies in one of its worktrees. */
-export function mapOfRepository(vaultRoot: string | null, worktreePaths: readonly string[]): MapOfRepository {
+/** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */
+export function mapOfRepository(vaultRoot: string | null, codeFolder: string | null, worktreePaths: readonly string[]): MapOfRepository {
   if (!vaultRoot) return 'none';
-  const vault = trimSlash(vaultRoot);
+  const folders = [vaultRoot, ...(codeFolder ? [codeFolder] : [])].map(trimSlash);
   return worktreePaths.some(path => {
     const root = trimSlash(path);
-    return vault === root || vault.startsWith(`${root}/`);
+    return folders.some(folder => folder === root || folder.startsWith(`${root}/`));
   })
     ? 'same'
     : 'other';
@@ -134,11 +134,13 @@ export interface MonitorRead {
   snapshot: WorkStatusSnapshot | null;
   /** The open folder, whose map may be of this repository. */
   vaultRoot: string | null;
+  /** The code folder connected to its project, which may be this repository too. */
+  codeFolder: string | null;
   search: MonitorSearch;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -227,7 +229,7 @@ export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): 
     hold: setHeld,
   }), [answers, claimFocus, navigate]);
 
-  const map = useMemo(() => mapOfRepository(vaultRoot, worktrees.map(worktree => worktree.path)), [vaultRoot, worktrees]);
+  const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const platform = platformOf(snapshot);
   const reading = snapshot === null || sessionList.status === 'pending';
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);

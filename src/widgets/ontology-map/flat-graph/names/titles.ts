@@ -3,6 +3,7 @@ import type { Box, DialLabels, DialModel } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { domainPartners } from "../../dial/domain-partners";
 import type { FlatGraphTitle } from "../flat-graph-shapes";
+import type { HubBlock } from "../line-bow";
 import type { NameInput, NamePiece, PlacedName } from "./placed-name";
 
 export function font(weight: number, px: number, family: string): string {
@@ -137,6 +138,15 @@ export function hubBlockReachPx(input: Pick<NameInput, "model" | "tokens">): num
   const nameTop = t.projectDiscPx + t.nameGapPx + t.projectNamePx + t.namePadPx;
   const captionBottom = t.projectDiscPx + t.nameGapPx + 2 * t.captionPx + t.captionGapPx + t.namePadPx;
   return Math.max(nameTop, captionBottom);
+}
+
+/** The project's name and disc about its centre, what the lines between domains pass beside; null without a named project. */
+export function hubBlockOf(input: Pick<NameInput, "model" | "layout" | "tokens" | "measureText" | "fontFamily" | "discRadius">): HubBlock | null {
+  const { model, layout, tokens: t, measureText, fontFamily } = input;
+  const at = model.projectId === null ? undefined : layout.positions.get(model.projectId);
+  if (at === undefined || !model.projectLabel) return null;
+  const r = input.discRadius(model.projectId!);
+  return { at, halfWidthPx: measureText(model.projectLabel, font(FONT_WEIGHT.strong, t.projectNamePx, fontFamily)) / 2, upPx: r + t.nameGapPx + t.projectNamePx, downPx: r };
 }
 
 export function projectName(input: NameInput): PlacedName | null {

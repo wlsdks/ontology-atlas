@@ -36,13 +36,17 @@ otherwise; decision ecf008f2), then asks again and reads the new history. No fil
 committed. The page also asks again when the window regains focus, for a person who started Git in
 a terminal.
 
-Without a chosen repository, or with a recorded one this Mac has not granted
+Merged reads the code folder connected to the project, the record the map, Harness and Running
+read, looked up by the project's own slug. Without one, or with a recorded one this Mac has not granted
 (`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
 `specimen="merge"`): a plate labelled Sample draws one made-up day of merges
 dropping onto a time axis and then joining the concepts they touched, then the
 words and one action. With a recorded repository the stage names it and its
 action chooses that folder, whose picker grants the read and reads again at
-once; "Connect another repository" sits beside it. The plate contains no
+once; "Choose another folder" sits beside it. Without a record the action is the shared **Connect code
+folder** offer (`useCodeFolderOffer`): the open folder's own repository first, then another folder;
+either is recorded for every screen. A record whose folder is not on the disk any more is no record
+here: the same offer names the old path, and its press replaces it. The plate contains no
 repository results. Cancelling the picker restores focus to the action.
 
 ## To review
@@ -72,8 +76,40 @@ compares nothing, it offers none. Each group draws 40 rows and adds 40 at a pres
 the first one added; the section's total counts each concept once across all groups.
 
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
-(the map focused on that concept with its compact panel). With nothing due the section says so;
-while no code was compared (no cited paths, or Git unreadable) it says code is not compared yet.
+(the map focused on that concept with its compact panel). The pane's one filled press answers the row:
+**Still true** where code moved, **Mark as checked** where a person was asked or the cited file is gone.
+Mark as checked is the Documents view's own press (`useReviewMark`): it says what it did, with Undo in the
+message and, while the review stands as written, on the pane. A concept whose file is gone stays listed,
+last in its group with the day it was checked, and counts as settled; a review made before the file was
+deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
+says it leaves the list once the document is committed.
+
+When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
+kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
+never marks the concept that has just come into the first one's place. A group settled in part or whole
+keeps its place, with its Undo there, and an undone row is listed again at once. A group beyond the seven named
+ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
+press or its Undo writes is the app's own write, so no notice calls it a change made outside.
+
+The files a concept cites are looked for in one place: the code folder connected for its project, or
+the Git repository that holds the map when none is connected (`src-tauri/src/git/code_sources.rs`). A
+concept in no project takes the folder's only project's. Whether a file is gone, when it was deleted,
+whether it moved, the change it is grouped under and the commit a recheck compares from all come from
+that place, on the map, here and in the nightly check. A document's own commit names nothing in another
+repository, so its files are compared there from the commit the code's branch stood at when the document
+was written. A connected folder that cannot be read says nothing of its files: the section names it and
+offers **Connect code folder**, and no other place is searched instead.
+
+When every row is there only for a missing file, the headline says so and names the folder the files were
+looked for in. When more concepts miss their file than have it and no code folder is connected, the
+section first asks whether this is the right folder, with **Open another folder**: the files are looked
+for in the repository that holds the map, so opening the right folder is what changes the answer.
+
+Until the folder has opened and its reviews and its Git have answered for the first time, the tab stands
+without a number and the section says only that it is reading.
+
+With nothing due the section says so. While no concept names a code file it says that and opens the map;
+where Git cannot be read it says so and offers another folder.
 The map's top chrome counts the first four groups in one line that opens this page
 ([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Domains page's To check and the
 Documents review queue each became one counted row that opens it. The section stays above the

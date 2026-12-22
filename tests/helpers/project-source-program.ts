@@ -1,4 +1,5 @@
 import type {
+  ProjectSourceBindings,
   ProjectSourceMeasurement,
   ProjectSourceReading,
   ProposedProjectSource,
@@ -12,14 +13,19 @@ import { answerProjectSource } from '../../scripts/design/look/project-source-pr
 
 /**
  * The connected-code commands over an in-memory folder, answered by the Rust the app runs. `inspect`
- * stands in for the walk of a code folder, and is asked with the folder the command would walk.
+ * stands in for the walk of a code folder, and is asked with the folder the command would walk;
+ * `gone` and `unreadable` may be changed between two commands, as a disk may.
  */
 export function projectSourceProgram(input: {
   files: Map<string, string>;
   inspect: (rootPath: string) => Promise<ProjectSourceInspection | null>;
+  gone?: string[];
+  unreadable?: string[];
 }) {
-  const { files, inspect } = input;
+  const { files, inspect, gone = [], unreadable = [] } = input;
   const folder = {
+    gone,
+    unreadable,
     readText: async (path: string) => files.get(path) ?? null,
     writeText: async (path: string, text: string) => files.set(path, text),
     inspect,
@@ -27,6 +33,7 @@ export function projectSourceProgram(input: {
   };
   return {
     files,
+    list: () => answerProjectSource('read_project_source_bindings', { vaultPath: '' }, folder) as Promise<ProjectSourceBindings>,
     read: (question: ProjectSourceQuestion) =>
       answerProjectSource('read_project_source', question, folder) as Promise<ProjectSourceReading>,
     propose: (question: ProjectSourceQuestion) =>

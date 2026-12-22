@@ -5,6 +5,7 @@ pub(crate) mod base_line;
 pub(crate) mod briefing;
 mod changes;
 mod classify;
+pub(crate) mod code_sources;
 pub(crate) mod commits;
 pub(crate) mod document;
 pub(crate) mod enclosing;
@@ -21,7 +22,7 @@ pub(crate) mod snapshot;
 pub(crate) mod status;
 pub(crate) mod summary_freshness;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
 #[cfg(test)]

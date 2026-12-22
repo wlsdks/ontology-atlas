@@ -435,32 +435,10 @@ describe('i18n message catalog', () => {
 
   it('keeps Korean empty ontology start state concrete and low-jargon', async () => {
     const ko = await readJson(path.join(MESSAGES_DIR, 'ko.json'));
-    const startCopy = [
-      ko.featuresMisc.starterCta.emptyAriaLabel,
-      ko.featuresMisc.starterCta.emptyTitle,
-      ko.featuresMisc.starterCta.emptyBodyLine1,
-      ko.featuresMisc.starterCta.emptyBodyLine2,
-      ko.featuresMisc.starterCta.definitionLabel,
-      ko.featuresMisc.starterCta.definitionBody,
-      ko.featuresMisc.starterCta.proofLocalLabel,
-      ko.featuresMisc.starterCta.proofGraphLabel,
-      ko.featuresMisc.starterCta.proofAgentLabel,
-      ko.featuresMisc.starterCta.proofLocalBody,
-      ko.featuresMisc.starterCta.proofGraphBody,
-      ko.featuresMisc.starterCta.proofAgentBody,
-      ko.featuresMisc.starterCta.verifyAriaLabel,
-      ko.featuresMisc.starterCta.verifyStepMcp,
-      ko.featuresMisc.starterCta.copyPromptLabel,
-      ko.featuresMisc.starterCta.emptyCta,
-      ko.featuresMisc.starterCta.secondaryTitle,
-      ko.featuresMisc.starterCta.secondaryCopyTitle,
-      ko.featuresMisc.starterCta.secondaryLabel,
-    ].join('\n');
+    const startCopy = Object.values(ko.docsVault.emptyFolder).join('\n');
 
-    assert.equal(ko.featuresMisc.starterCta.emptyAriaLabel, '시작 파일');
-    assert.equal(ko.featuresMisc.starterCta.proofLocalLabel, '로컬 파일');
-    assert.equal(ko.featuresMisc.starterCta.proofGraphLabel, '연결 검사');
-    assert.equal(ko.featuresMisc.starterCta.proofAgentLabel, '먼저 읽기');
+    assert.equal(ko.docsVault.emptyFolder.title, '이 폴더에는 아직 문서가 없어요');
+    assert.equal(ko.docsVault.emptyFolder.create, '문서 만들기');
     assert.doesNotMatch(
       startCopy,
       /ontology\s*가|다음 \d+ 단계|첫 트리|ontology starter|starter|시작 시드|codebase ontology|typed relation|graph proof|agent loop|AI agent|agent 검증|CLI proof|JSON gate|fallback self-check|read-first/,

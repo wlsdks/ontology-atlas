@@ -35,6 +35,12 @@ export const rules = [
     matches: [/^scripts\/design\/persona-ask(?:\.test)?\.mjs$/, /^docs\/design\/persona-panel\.md$/],
   },
   {
+    order: 108,
+    command: 'pnpm test:walk',
+    reason: 'the hidden walk app is built from edits that must fit this source and close every way to the screen',
+    matches: [/^scripts\/walk\//, /^src-tauri\/src\/.*\.rs$/, /^src-tauri\/Cargo\.toml$/],
+  },
+  {
     order: 110,
     command: 'pnpm test:ui:audit',
     reason: 'the rendered audit collector, its numerical judge, the screen count or the value view changed',

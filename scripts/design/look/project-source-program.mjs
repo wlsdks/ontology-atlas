@@ -9,8 +9,9 @@ const COMMANDS = ["read_project_source_bindings", "read_project_source", "propos
 
 /**
  * The fake's folder: `readText` answers `null` for a file that is not there, and `inspect` answers
- * what `inspect_project_source` does, or `null` for a folder it cannot walk.
- * @typedef {{ readText(path: string): Promise<string | null>, writeText?(path: string, text: string): Promise<unknown>, inspect(rootPath: string): Promise<unknown>, measuredAt?: string }} ProjectSourceFolder
+ * what `inspect_project_source` does, or `null` for a folder it cannot walk. `gone` names the code
+ * folders that are not on the disk, and `unreadable` those there that the app may not read.
+ * @typedef {{ gone?: string[], unreadable?: string[], readText(path: string): Promise<string | null>, writeText?(path: string, text: string): Promise<unknown>, inspect(rootPath: string): Promise<unknown>, measuredAt?: string }} ProjectSourceFolder
  * @typedef {{ vaultPath: string, projectSlug?: string, scope?: { documents: { slug: string }[] }, rootPath?: string | null }} ProjectSourceArgs
  */
 
@@ -34,13 +35,15 @@ export async function answerProjectSource(command, { vaultPath, projectSlug, sco
   const files = Object.fromEntries(
     paths.flatMap((path, at) => (texts[at] === null ? [] : [[path, Buffer.from(texts[at]).toString("base64")]])),
   );
-  const bindings = await ask({ command: "read_project_source_bindings", files });
+  const { gone = [], unreadable = [] } = folder;
+  const bindings = await ask({ command: "read_project_source_bindings", files, gone });
   if (command === "read_project_source_bindings") return bindings;
-  const held = bindings.bindings.filter((binding) => binding.projectSlug === projectSlug);
+  const held = [...bindings.bindings, ...bindings.gone].filter((binding) => binding.projectSlug === projectSlug);
   const bound = held.length === 1 ? held[0].rootPath : null;
   const walked = command === "propose_project_source" ? vaultPath : (rootPath ?? bound);
-  const inspection = walked === null ? null : await folder.inspect(walked);
-  const about = { command, files, projectSlug, scope, inspection };
+  const isWalked = walked !== null && !gone.includes(walked) && !unreadable.includes(walked);
+  const inspection = isWalked ? await folder.inspect(walked) : null;
+  const about = { command, files, projectSlug, scope, inspection, gone, unreadable };
   if (command !== "measure_project_source") return ask(about);
   const measuredAt = folder.measuredAt ?? new Date().toISOString();
   const { reply, state } = await ask({ ...about, rootPath, measuredAt });
@@ -55,9 +58,10 @@ const served = new WeakSet();
  * walk the runtime itself serves. Call it after the script that installs the runtime, and again
  * after one that changes what the runtime serves.
  * @param {Pick<import("@playwright/test").Page, "exposeBinding" | "addInitScript">} page
+ * @param {string[]} [gone] The recorded code folders that are not on the fake's disk.
  */
-export async function serveProjectSource(page) {
-  if (!served.has(page)) await exposeAnswers(page);
+export async function serveProjectSource(page, gone = []) {
+  if (!served.has(page)) await exposeAnswers(page, gone);
   served.add(page);
   await page.addInitScript((commands) => {
     const runtime = window.__TAURI_INTERNALS__;
@@ -68,12 +72,13 @@ export async function serveProjectSource(page) {
   }, COMMANDS);
 }
 
-async function exposeAnswers(page) {
+async function exposeAnswers(page, gone) {
   await page.exposeBinding("__answerProjectSource", ({ frame }, command, args) => {
     const inner = (name, input) =>
       frame.evaluate(([asked, sent]) => window.__projectSourceFolder(asked, sent), [name, input]);
     const rootPath = args.vaultPath;
     return answerProjectSource(command, args, {
+      gone,
       readText: async (relativePath) => {
         const file = await inner("read_vault_text_file", { rootPath, relativePath }).catch(() => null);
         return file?.text ?? null;

@@ -6,6 +6,7 @@ import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import { cn } from "@/shared/lib/cn";
+import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { stepRowMotionClass, stepRowUsesStagger } from "../lib/step-row-motion";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
@@ -96,16 +97,20 @@ export function StepListScroller({
   hasMore,
   busy,
   onMore,
+  scrollKey,
   className,
   children,
 }: {
   hasMore: boolean;
   busy: boolean;
   onMore: () => void;
+  /** Names the list, so a person who leaves Git finds it where they left it; `null` keeps nothing. */
+  scrollKey: string | null;
   className?: string;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const kept = useKeptScroll(scrollKey, ref);
   const [roomy, setRoomy] = useState(false);
   /*
    * Which edges hide rows; each such edge fades by `--tabbar-edge-fade`, the mask other
@@ -150,7 +155,7 @@ export function StepListScroller({
           : undefined;
   return (
     <div
-      ref={ref}
+      ref={kept}
       data-testid="atlas-git-steps-scroll"
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}

@@ -369,6 +369,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         <div className="mt-4 grid gap-3 text-body-lg text-[color:var(--color-text-secondary)]">
           <p>{tSwitch('choose.bodyDesktop')}</p>
           <p>{tSwitch('choose.releaseValve')}</p>
+          <p>{tSwitch('choose.kept')}</p>
           <p>{t('trustLine')}</p>
         </div>
         <div className="mt-6 flex justify-end"><Button variant="outline" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>

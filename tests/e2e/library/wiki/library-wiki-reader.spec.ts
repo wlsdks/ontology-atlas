@@ -231,6 +231,20 @@ test('a link opens its page in place, and Back returns to the scroll it left, wi
   if (PERF_BARS) expect(Math.max(...gaps), 'the longest frame interval').toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
 });
 
+test('the rail comes back to the line being read, and another page still opens at its top', async ({ page }) => {
+  await openWikiTab(page, folder());
+  await openPage(page, 'wiki/returns');
+  await scroller(page).evaluate((element) => { element.scrollTop = 500; });
+  await expect.poll(() => scroller(page).evaluate((element) => element.scrollTop)).toBe(500);
+  await page.getByTestId('app-nav-rail-item-git').click();
+  await expect(reader(page)).toBeHidden();
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(reader(page).locator('[data-docs-viewer]')).toBeVisible();
+  expect(await scroller(page).evaluate((element) => element.scrollTop)).toBe(500);
+  await openPage(page, 'wiki/settlement-reconciliation-check');
+  await expect.poll(() => scroller(page).evaluate((element) => element.scrollTop)).toBe(0);
+});
+
 test('a desk row opens the page at its claim, marked, and the home row returns to the results as they were', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 901 });
   await openWikiTab(page, folder());

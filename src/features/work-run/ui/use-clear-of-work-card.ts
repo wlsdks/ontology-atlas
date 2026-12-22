@@ -1,29 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useWorkRunSnapshot, workCardHoldsSeat } from '../model/use-work-run';
-import { SEAT_GUTTER_PX } from './use-seat-step-aside';
+import { SEAT_GUTTER_PX, restingBox } from '@/shared/ui/toast/use-corner-seat';
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
 export const WORK_CARD_ATTRIBUTE = 'data-work-run-card';
 
-/** How far `translate` on the element and its ancestors moves it from where it is laid out. */
-function translatedPx(element: Element) {
-  let x = 0;
-  let y = 0;
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    const [dx = '0', dy = '0'] = (getComputedStyle(node).translate || 'none').split(' ');
-    if (dx === 'none') continue;
-    x += Number.parseFloat(dx) || 0;
-    y += Number.parseFloat(dy) || 0;
-  }
-  return { x, y };
-}
-
-/** The box an element is laid out in, without the translate its entry or a lift draws it at for now. */
-function restingBox(element: Element) {
-  const box = element.getBoundingClientRect();
-  const shift = translatedPx(element);
-  return { left: box.left - shift.x, right: box.right - shift.x, top: box.top - shift.y, bottom: box.bottom - shift.y };
+/** Where the card lands: its corner moved by the seat's own translate, whatever its glide draws now. */
+function landedCardBox(card: HTMLElement) {
+  const box = restingBox(card);
+  const [x = 0, y = 0] = card.style.translate.split(' ').map((part) => Number.parseFloat(part) || 0);
+  return { left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y };
 }
 
 /**
@@ -64,7 +51,7 @@ export function useLiftClearOfWorkCard(target: () => HTMLElement | null): number
       observe(stack);
       observe(card);
       const box = restingBox(stack);
-      const seat = restingBox(card);
+      const seat = landedCardBox(card);
       const meets = box.left < seat.right && box.right > seat.left && box.bottom > seat.top;
       setLiftPx(meets ? Math.round(Math.max(0, Math.min(box.bottom - seat.top + SEAT_GUTTER_PX, box.top - SEAT_GUTTER_PX))) : 0);
     };

@@ -20,12 +20,19 @@ describe("the map's recheck line", () => {
 
   it("shows due items, else asks for the code folder while code was never compared, else hides", () => {
     const counts = recheckLineCounts(nodes, reviewRows, new Map());
-    expect(recheckLineState(counts, "no-paths")).toEqual({ kind: "due", counts });
+    expect(recheckLineState(counts, "no-paths", "unbound")).toEqual({ kind: "due", counts });
     const none = recheckLineCounts(nodes, [], new Map());
-    expect(recheckLineState(none, "no-paths")).toEqual({ kind: "unmeasured" });
-    expect(recheckLineState(none, "unreadable")).toEqual({ kind: "unmeasured" });
-    expect(recheckLineState(none, "measured")).toEqual({ kind: "hidden" });
-    expect(recheckLineState(none, "reading")).toEqual({ kind: "hidden" });
-    expect(recheckLineState(null, "measured")).toEqual({ kind: "hidden" });
+    expect(recheckLineState(none, "no-paths", "unbound")).toEqual({ kind: "unmeasured" });
+    expect(recheckLineState(none, "unreadable", "unbound")).toEqual({ kind: "unmeasured" });
+    expect(recheckLineState(none, "measured", "unbound")).toEqual({ kind: "hidden" });
+    expect(recheckLineState(none, "reading", "unbound")).toEqual({ kind: "hidden" });
+    expect(recheckLineState(null, "measured", "unbound")).toEqual({ kind: "hidden" });
+  });
+
+  it("stops asking for the code folder once it is connected, although no concept names a file yet", () => {
+    const none = recheckLineCounts(nodes, [], new Map());
+    expect(recheckLineState(none, "no-paths", "bound")).toEqual({ kind: "hidden" });
+    expect(recheckLineState(none, "no-paths", "loading"), "asks, then takes it back").toEqual({ kind: "hidden" });
+    expect(recheckLineState(none, "unreadable", "bound"), "a connected folder that cannot be read is chosen again").toEqual({ kind: "unmeasured" });
   });
 });

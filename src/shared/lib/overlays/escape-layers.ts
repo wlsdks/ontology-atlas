@@ -73,14 +73,39 @@ export function answerEscapeInLayer(event: ReactKeyboardEvent): void {
   if (answerUnusedPress(event.nativeEvent)) event.stopPropagation();
 }
 
+const layerWatchers = new Set<() => void>();
+const tellLayerWatchers = () => layerWatchers.forEach((watcher) => watcher());
+
+export function subscribeOpenLayers(watcher: () => void): () => void {
+  layerWatchers.add(watcher);
+  return () => layerWatchers.delete(watcher);
+}
+
+export const hasOpenLayer = (): boolean => layers.length > 0;
+
+/** A modal whose own opening is a step of the address (`data-opened-by-address`) closes by that step. */
+export const modalStands = (): boolean => document.querySelector('[aria-modal="true"]:not([data-opened-by-address]):not([inert], [inert] *)') !== null;
+
+/**
+ * Back while a modal stands over the screen closes the front layer, as Escape does, and the screen
+ * behind stays where it is. False when no modal stands or no layer answers.
+ */
+export function closeFrontLayerOnBack(): boolean {
+  if (!modalStands()) return false;
+  const press = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+  return layers.toReversed().some((layer) => takes(layer, press));
+}
+
 function listen(to: Listener[], listener: Listener): () => void {
   if (screens.length + layers.length === 0) {
     window.addEventListener('keydown', answerPressFromBehind, true);
     window.addEventListener('keydown', answerUnusedPress);
   }
   to.push(listener);
+  tellLayerWatchers();
   return () => {
     to.splice(to.indexOf(listener), 1);
+    tellLayerWatchers();
     if (screens.length + layers.length > 0) return;
     window.removeEventListener('keydown', answerPressFromBehind, true);
     window.removeEventListener('keydown', answerUnusedPress);

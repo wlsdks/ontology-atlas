@@ -82,6 +82,9 @@ export default defineConfig(({ command, mode }) => ({
   server: {
     host: '127.0.0.1',
     strictPort: true,
+    // The server a browser test starts (`playwright.config.ts`) watches no file: a save during the run would swap
+    // modules under the open page, and one that reaches the folder's provider drops a folder that is still opening.
+    ...(process.env.ATLAS_DEV_SERVER_WATCH === 'off' ? { watch: null } : {}),
   },
   preview: {
     host: '127.0.0.1',

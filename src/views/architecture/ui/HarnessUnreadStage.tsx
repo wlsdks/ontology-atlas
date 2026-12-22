@@ -1,15 +1,7 @@
 import type { ReactNode } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { PreviewStage } from '@/shared/ui';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-
-/** The privacy line under a connect action: where the connection is written, and that nothing leaves. */
-export function HarnessConnectNote() {
-  const t = useTranslations('harness');
-  return <><ShieldCheck size={ICON_SIZE.md} aria-hidden className="shrink-0" />{t('connectReadsNote')}</>;
-}
 
 /**
  * Why nothing was read: no code folder connected, one connected that this app may not read yet, or
