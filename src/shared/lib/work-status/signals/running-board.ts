@@ -616,7 +616,8 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const runs = (session?.subagents?.status === 'read' ? session.subagents.running : []).toSorted((a, b) => a.number - b.number);
   const allSubagents = runs.map(run => subagentOf(run, nowMs, leadBusy, run.number === waitingNumber));
 
-  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, candidate.startedAtMs, candidate.wait?.since);
+  // Its start is a sign only where its steps are read: without them, a long life says nothing of the last ten minutes.
+  const ownSign = newest(recordSignOf(recent), cpuAtMs.at(-1), fileSign, steps ? candidate.startedAtMs : null, candidate.wait?.since);
   const lastSignAtMs = newest(ownSign, ...runs.map(run => newest(recordSignOf(run.steps?.recent), run.lastRecordAtMs)));
   let activity = activityOfAge(lastSignAtMs, nowMs);
   // A running command whose every program is gone is quiet after two minutes, however recent its record.

@@ -132,6 +132,13 @@ describe('activity', () => {
     expect(quiet.line).toMatchObject({ kind: 'quiet', sinceMs: NOW - 10 * MIN });
   });
 
+  it('is never quiet on its long life alone while its steps are not read', () => {
+    const read = session(10, 'a', []);
+    expect(only({ worktrees: tree, sessions: [read] }).state).toBe('quiet');
+    expect(only({ worktrees: tree, sessions: [{ ...read, steps: undefined }] })).toMatchObject({ state: 'working', line: { kind: 'programs' } });
+    expect(only({ worktrees: tree, sessions: [] }).state).toBe('working');
+  });
+
   it('says no CPU beside a running step with no new sign', () => {
     expect(stalled(3 * MIN).line).toMatchObject({ kind: 'step', noCpuSinceMs: NOW - 3 * MIN });
   });
