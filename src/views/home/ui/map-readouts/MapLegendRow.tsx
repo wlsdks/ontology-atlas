@@ -20,8 +20,16 @@ interface MapLegendRowProps {
   pending?: boolean;
   /** A lens owns the map and keys its own marks in its panel: the legend steps out, the camera stays. */
   folded?: boolean;
+  /** A panel stands at the map's right: the legend keeps to the map it leaves, and the camera's end to its place. */
+  besidePanel?: boolean;
   className?: string;
 }
+
+/** The width of the panels that take the map's right, with the row's own gap before them. */
+const BESIDE_PANEL = {
+  row: "mr-[calc(var(--map-panel-width)+0.75rem)]",
+  camera: "absolute bottom-0 right-[calc((var(--map-panel-width)+0.75rem)*-1)]",
+} as const;
 
 function horizontalChromePx(element: HTMLElement): number {
   const style = getComputedStyle(element);
@@ -45,7 +53,7 @@ function keysOnOneLinePx(slot: HTMLElement): number {
  * the scope line and the coverage fact each stand whole on the row or are not drawn at all, never
  * clipped, so the keys keep to one line. The fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
-export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, folded = false, className }: MapLegendRowProps) {
+export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, pending = false, folded = false, besidePanel = false, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -69,13 +77,14 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
       const zoom = legend.offsetWidth > 0 ? legend.getBoundingClientRect().width / legend.offsetWidth : 1;
       const scope = cameraRef.current?.querySelector<HTMLElement>("[data-camera-scope]") ?? null;
       const scopePx = scope?.getBoundingClientRect().width ?? 0;
-      const cameraWhole = cameraRef.current?.getBoundingClientRect().width ?? 0;
+      // Beside a panel the group stands outside the row, so the legend has it whole.
+      const cameraWhole = besidePanel ? 0 : cameraRef.current?.getBoundingClientRect().width ?? 0;
       // Hidden, the scope line is out of flow and the group is already measured without it.
       const scopeInFlow = scope !== null && getComputedStyle(scope).position !== "absolute";
       const room = bottomRowRoom({
         rowPx: row.clientWidth,
         rowGapPx: Number.parseFloat(getComputedStyle(row).columnGap) || 0,
-        cameraPx: cameraWhole - (scopeInFlow ? scopePx : 0),
+        cameraPx: Math.max(0, cameraWhole - (scopeInFlow ? scopePx : 0)),
         scopePx,
         legendChromePx: horizontalChromePx(legend) * zoom,
         keysPx: keysOnOneLinePx(slot) * zoom,
@@ -96,7 +105,7 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
       resize.disconnect();
       keys.disconnect();
     };
-  }, [hasCoverage]);
+  }, [hasCoverage, besidePanel]);
 
   const coverageShown = hasCoverage && coverageFits;
   useLayoutEffect(() => {
@@ -109,11 +118,12 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
       ref={rowRef}
       data-testid="map-bottom-row"
       data-scope-fits={scopeFits ? "true" : "false"}
-      className={cn("group/bottom-row pointer-events-none flex items-end gap-3", className)}
+      className={cn("group/bottom-row pointer-events-none flex items-end gap-3", besidePanel && BESIDE_PANEL.row, className)}
     >
       <div
         ref={legendRef}
         data-testid="map-legend"
+        data-toast-wall="bottom"
         data-chrome-group="legend-coverage"
         data-map-name-obstacle=""
         data-coverage-shown={coverageShown ? "true" : "false"}
@@ -146,7 +156,7 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         <div ref={attachSlot} className="flex min-w-0" />
       </div>
       {/* The camera group keeps the row's right end with no legend beside it too. */}
-      <div ref={cameraRef} className="ml-auto flex shrink-0 items-center">{camera}</div>
+      <div ref={cameraRef} className={cn("ml-auto flex shrink-0 items-center", besidePanel && BESIDE_PANEL.camera)}>{camera}</div>
     </div>
   );
 }

@@ -488,8 +488,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     },
   }), [topologyNavigationActions, selectLensConcept]);
   // The lens's place inspector and the card that adds a concept stand where the concept panel does, so
-  // each takes the right rail as that panel does: the top row recentres in the map left over (below xl
-  // it steps aside) and the right-hand tiles step aside.
+  // each takes the right rail as that panel does: the top row recentres in the map left over and the
+  // right-hand tiles step aside.
   const cardOwnsRightRail =
     (workaroundsLens.lensProps?.selectedPlaceId != null || topologyAuthoring.createNodeOpen) && !acpDockFrameOpen;
   const chromeInspectorState = useMemo(
@@ -498,8 +498,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         ? {
             ...topologyInspectorState,
             inspectorOwnsRightRail: true,
-            // Below xl the top row steps aside for it too, as for the concept panel.
-            selectedNodeFocusActive: true,
             topologyUtilityChromeState: "selected-node-inspector" as const,
             topologyUtilityLaneSuppressionContract: "selected-node-inspector-owns-right-rail" as const,
           }
@@ -657,6 +655,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           heldLocalGraphStack={heldLocalGraphStack}
           topologyVisibleCount={topologyVisibleCount}
           readoutStepsAside={readoutStepsAside}
+          rightPanelOpen={chromeInspectorState.inspectorOwnsRightRail || topologyAuthoring.createNodeOpen}
           requestVaultOpen={requestVaultOpen}
           topologyCanvasFocus={topologyCanvasFocus}
           topologySceneControls={topologySceneControls}

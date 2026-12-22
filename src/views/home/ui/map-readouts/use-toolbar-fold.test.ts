@@ -20,5 +20,6 @@ describe("how many pieces the map's toolbar folds", () => {
   it("lets where you have been go first and what you count before how you look", () => {
     expect(TOOLBAR_FOLDS[0]).toBe("history-word");
     expect(TOOLBAR_FOLDS.indexOf("recheck-word")).toBeLessThan(TOOLBAR_FOLDS.indexOf("search-word"));
+    expect(TOOLBAR_FOLDS.at(-1)).toBe("menu-mark");
   });
 });

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { TEXT_SIZE_ROOT_PERCENT } from "../../../../src/shared/lib/preferences/text-size";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { answerWorkarounds, serveFakeWorkarounds } from "../../fake-workarounds-commands";
+import { SMALLEST_WINDOW } from "../../page-fit";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 
@@ -23,7 +24,7 @@ const REPORT = {
 async function openMap(page: Page, locale: string, textSize: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true, writable: true });
   await page.addInitScript((size) => window.localStorage.setItem("atlas.appearance.text-size", size), textSize);
   await serveFakeWorkarounds(page);
   await openMapOnApp(page, `/${locale}/topology/?guides=off&e2e=1`);
@@ -116,3 +117,52 @@ test("the View menu fits the smallest window, and its history row opens the list
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("topology-view-3d")).toBeFocused();
 });
+
+/** The menu's box against the panel's, once both have settled. */
+async function expectMenuInsidePanel(page: Page, trigger: string, where: string) {
+  await page.getByTestId(trigger).click();
+  const menu = page.getByTestId("map-detail-panel").locator('[role="menu"]');
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(300);
+  const [inner, outer] = [(await menu.boundingBox())!, (await page.getByTestId("map-detail-panel").boundingBox())!];
+  expect(inner.x, `the menu starts inside the panel, ${where}`).toBeGreaterThanOrEqual(outer.x);
+  expect(inner.x + inner.width, `the menu ends inside the panel, ${where}`).toBeLessThanOrEqual(outer.x + outer.width);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+}
+
+for (const locale of ["en", "ko"]) {
+  for (const textSize of TEXT_SIZES) {
+    test(`beside a panel in the smallest window the folder, search, view and legend stay clear of it, ${locale} at ${TEXT_SIZE_ROOT_PERCENT[textSize]}% text`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openMap(page, locale, textSize);
+      await page.setViewportSize(SMALLEST_WINDOW);
+      const expectClearOf = async (panelId: string, where: string) => {
+        const panel = page.getByTestId(panelId);
+        await expect(panel).toBeVisible();
+        await page.waitForTimeout(500);
+        const read = await expectOneRow(page, where);
+        // Folder, search and View: three segments, each its own press.
+        expect(read.segments.length, `every command stands, ${where}`).toBeGreaterThanOrEqual(3);
+        const edge = (await panel.boundingBox())!.x;
+        const legend = (await page.getByTestId("map-legend").boundingBox())!;
+        expect(legend.x + legend.width, `the legend ends before the panel, ${where}`).toBeLessThanOrEqual(edge);
+        for (const [index, segment] of read.segments.entries()) {
+          expect(segment.width, `segment ${index} is wide enough to press, ${where}`).toBeGreaterThanOrEqual(24);
+          expect(segment.right, `segment ${index} ends before the panel, ${where}`).toBeLessThanOrEqual(edge);
+          if (index > 0) expect(segment.left, `segment ${index} clears the one before it, ${where}`).toBeGreaterThanOrEqual(read.segments[index - 1]!.right - 0.5);
+        }
+      };
+      await page.getByTestId("topology-index-row").nth(1).click();
+      await expectClearOf("map-detail-panel", "a concept chosen");
+      await expectMenuInsidePanel(page, "map-detail-panel-edit-menu-trigger", "Edit");
+      await expectMenuInsidePanel(page, "map-detail-panel-more-menu-trigger", "More");
+      await page.getByTestId("topology-index-tab").click();
+      await expectClearOf("map-detail-panel", "a concept chosen and the list opened again");
+      await page.getByTestId("map-detail-panel-close").click();
+      await page.getByTestId("ontology-map-canvas").focus();
+      await page.keyboard.press("n");
+      await expectClearOf("create-node-form", "the create card open");
+    });
+  }
+}
