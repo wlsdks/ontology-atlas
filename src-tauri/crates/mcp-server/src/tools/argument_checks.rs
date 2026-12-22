@@ -66,25 +66,32 @@ pub fn optional_non_negative_number(
         .transpose()
 }
 
-fn whole_number(value: &Value) -> Option<f64> {
+/// The count a JSON number states: a whole number from zero up, written as `5` or `5.0`. The one
+/// place a sent number becomes a count.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "whole and not negative, checked here; past 2^53 it is the double the client's own \
+              JavaScript would hold, and past every count the largest one"
+)]
+fn whole_count(value: &Value) -> Option<usize> {
     value
         .as_f64()
-        .filter(|number| number.is_finite() && number.fract() == 0.0)
+        .filter(|number| number.is_finite() && number.fract() == 0.0 && *number >= 0.0)
+        .map(|number| number as usize)
 }
 
 /// A whole number from zero up, and at most `max` when one is given.
 pub fn optional_non_negative_integer(
     arguments: &Arguments,
     name: &str,
-    max: Option<f64>,
-) -> Result<Option<f64>, ToolError> {
+    max: Option<usize>,
+) -> Result<Option<usize>, ToolError> {
     argument(arguments, name)?
         .map(|value| {
-            let number = whole_number(&value)
-                .filter(|number| *number >= 0.0)
-                .ok_or_else(|| {
-                    ToolError::invalid(format!("{name} must be a non-negative integer."))
-                })?;
+            let number = whole_count(&value).ok_or_else(|| {
+                ToolError::invalid(format!("{name} must be a non-negative integer."))
+            })?;
             within_maximum(number, name, max)
         })
         .transpose()
@@ -94,24 +101,24 @@ pub fn optional_non_negative_integer(
 pub fn optional_positive_integer(
     arguments: &Arguments,
     name: &str,
-    max: Option<f64>,
-) -> Result<Option<f64>, ToolError> {
+    max: Option<usize>,
+) -> Result<Option<usize>, ToolError> {
     argument(arguments, name)?
-        .map(|value| {
-            let number = whole_number(&value)
-                .filter(|number| *number > 0.0)
-                .ok_or_else(|| ToolError::invalid(format!("{name} must be a positive integer.")))?;
-            within_maximum(number, name, max)
-        })
+        .map(|value| positive_integer(&value, name, max))
         .transpose()
 }
 
-fn within_maximum(number: f64, name: &str, max: Option<f64>) -> Result<f64, ToolError> {
+/// `value` as a whole number from one up, and at most `max` when one is given.
+pub fn positive_integer(value: &Value, name: &str, max: Option<usize>) -> Result<usize, ToolError> {
+    let number = whole_count(value)
+        .filter(|number| *number > 0)
+        .ok_or_else(|| ToolError::invalid(format!("{name} must be a positive integer.")))?;
+    within_maximum(number, name, max)
+}
+
+fn within_maximum(number: usize, name: &str, max: Option<usize>) -> Result<usize, ToolError> {
     match max {
-        Some(max) if number > max => Err(ToolError::invalid(format!(
-            "{name} must be <= {}.",
-            answer_format::number::text(max)
-        ))),
+        Some(max) if number > max => Err(ToolError::invalid(format!("{name} must be <= {max}."))),
         _ => Ok(number),
     }
 }
@@ -226,7 +233,7 @@ mod tests {
             "b must be a non-negative integer."
         );
         assert_eq!(
-            refusal(optional_positive_integer(&sent, "c", Some(500.0))),
+            refusal(optional_positive_integer(&sent, "c", Some(500))),
             "c must be <= 500."
         );
         assert_eq!(
@@ -249,6 +256,20 @@ mod tests {
             optional_positive_integer(&sent, "missing", None).expect("absent is fine"),
             None
         );
+    }
+
+    #[test]
+    fn a_count_past_what_a_double_holds_is_the_nearest_one_it_does() {
+        for (sent, count) in [
+            ("3.0", 3),
+            ("-0.0", 0),
+            ("9007199254740993", 9_007_199_254_740_992),
+            ("1e300", usize::MAX),
+        ] {
+            let sent = arguments(&format!(r#"{{"offset":{sent}}}"#));
+            let read = optional_non_negative_integer(&sent, "offset", None).expect("a count");
+            assert_eq!(read, Some(count));
+        }
     }
 
     #[test]

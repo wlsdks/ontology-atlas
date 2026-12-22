@@ -100,15 +100,6 @@ fn unreadable_document(path: &str, format: &str, error: &UnitsError) -> ToolErro
     ))
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the arguments were checked to be whole numbers of at least one"
-)]
-fn count(number: f64) -> usize {
-    number as usize
-}
-
 fn read_bytes(root: &VaultRoot, path: &RawSourcePath) -> Result<Vec<u8>, ToolError> {
     root.read_raw_source(path, SOURCE_MAX_BYTES)
         .map_err(|refusal| read_refusal(path.as_str(), &refusal))
@@ -117,15 +108,15 @@ fn read_bytes(root: &VaultRoot, path: &RawSourcePath) -> Result<Vec<u8>, ToolErr
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
     let typed = required_non_blank_text(arguments, "path")?;
     let from = optional_positive_integer(arguments, "from", None)?;
-    let limit = optional_positive_integer(arguments, "limit", Some(MAX_UNIT_LIMIT as f64))?;
+    let limit = optional_positive_integer(arguments, "limit", Some(MAX_UNIT_LIMIT))?;
     let sheet = optional_positive_integer(arguments, "sheet", None)?;
     let path = RawSourcePath::parse(&typed).map_err(path_refusal)?;
     let root = open_root(context)?;
     let bytes = read_bytes(&root, &path)?;
     let window = UnitWindow {
-        from: from.map_or(1, count),
-        limit: limit.map_or(DEFAULT_UNIT_LIMIT, count),
-        sheet: sheet.map(count),
+        from: from.unwrap_or(1),
+        limit: limit.unwrap_or(DEFAULT_UNIT_LIMIT),
+        sheet,
     };
     let extension = path.extension();
     let cut = read_units(&bytes, &extension, &window).map_err(|error| {
