@@ -4,7 +4,7 @@ import type { RunningAgent, RunningSubagent } from '@/shared/lib/work-status/sig
 
 import { monitorOf, sessionOf } from '../../model/monitor-fixture';
 import type { MonitorSession } from '../../model/monitor-view';
-import { inOrderOf, listRowsOf, shownSubagents, undrawnWaits } from './list-layout';
+import { inOrderOf, listRowsOf, shownSubagents } from './list-layout';
 
 const waiting = (number: number, sinceMs: number) =>
   sessionOf(number, { group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', sinceMs } as RunningAgent['ask'] });
@@ -34,15 +34,6 @@ describe('listRowsOf', () => {
     const after = [sessionOf(1), sessionOf(2, { group: 'trouble', state: 'failed' })];
     expect(numbers(listRowsOf(board(after), after))).toEqual([2, 1]);
     expect(numbers(inOrderOf(listRowsOf(board(after), after), before.map(row => row.key)))).toEqual([1, 2]);
-  });
-});
-
-describe('undrawnWaits', () => {
-  it('names a wait whose row still stands where it worked', () => {
-    const held = [sessionOf(1), sessionOf(2)];
-    expect(numbers(undrawnWaits([waiting(2, 5)], listRowsOf(board(held), held)))).toEqual([2]);
-    const drawn = [sessionOf(1), waiting(2, 5)];
-    expect(undrawnWaits([waiting(2, 5)], listRowsOf(board(drawn), drawn))).toEqual([]);
   });
 });
 

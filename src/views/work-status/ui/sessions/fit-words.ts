@@ -34,3 +34,6 @@ export function fitWords(words: readonly string[], room: number): string {
   const withFile = `${folded.slice(0, before).join(' ')} ${file}`;
   return withFile.length <= room ? withFile : `${folded.slice(0, plain).join(' ')} ${MORE}`;
 }
+
+/** A path in at most `room` characters when folding its middle folders is enough. */
+export const fitPath = (path: string, room: number): string => (path.length <= room ? path : foldMiddle(path));

@@ -4,7 +4,7 @@ import type { MonitorSession } from '../../model/monitor-view';
 
 export type ListSize = 's' | 'm' | 'w';
 
-interface ListForm {
+export interface ListForm {
   /** The pane's width in px. */
   width: number;
   /** Air above and below a row, in px. */
@@ -64,12 +64,6 @@ export function inOrderOf(rows: readonly ListRow[], keys: readonly string[]): Li
   const at = (row: ListRow) => place.get(row.key) ?? keys.length;
   return rows.toSorted((a, b) => at(a) - at(b));
 }
-
-/** The waits the list does not show as waiting rows, longest first. */
-export const undrawnWaits = (waits: readonly MonitorSession[], rows: readonly ListRow[]): MonitorSession[] => {
-  const drawn = new Set(rows.filter(row => row.group === 'needsYou').map(row => row.key));
-  return waits.filter(wait => !drawn.has(wait.key));
-};
 
 /** The subagent lines a row has room for: those that wait, failed or are quiet first, then those with a step running. */
 export function shownSubagents(subagents: readonly RunningSubagent[], room: number): { shown: RunningSubagent[]; more: number } {

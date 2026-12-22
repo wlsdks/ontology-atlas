@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FocusEvent, type RefObject } from 'react';
+import { useEffect, useState, type FocusEvent, type RefObject } from 'react';
 
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 /** Rows that waited for the pointer take their places this long after it leaves. */
 export const RELEASE_AFTER_MS = 1000;
@@ -10,9 +11,6 @@ export interface ListHold {
   /** Lets the rows take their places once now, though the pointer is still here. */
   release: () => void;
   handlers: {
-    onPointerEnter: () => void;
-    onPointerMove: () => void;
-    onPointerLeave: () => void;
     onFocus: () => void;
     onBlur: (event: FocusEvent<HTMLElement>) => void;
   };
@@ -20,36 +18,55 @@ export interface ListHold {
 
 /**
  * Whether the person's pointer or focus is in the list, so no row may move; it ends a second after
- * both have left. `report` tells the page, which holds the rows' groups and lines.
+ * both have left. `report` tells the page, which holds the rows' groups and words.
  */
 export function useListHold(list: RefObject<HTMLElement | null>, report: (held: boolean) => void): ListHold {
   const [pointer, setPointer] = useState(false);
   const [focus, setFocus] = useState(false);
   const [held, setHeld] = useState(false);
   const inside = pointer || focus;
-  const set = useCallback((next: boolean) => {
+  const hold = (next: boolean) => {
     setHeld(next);
     report(next);
-  }, [report]);
-
+  };
+  // After a release under the hand the list holds again as soon as the rows have moved.
+  useTimeout(() => hold(inside), inside === held ? null : { after: inside ? 0 : RELEASE_AFTER_MS });
+  useEffect(() => () => report(false), [report]);
+  // The element's own events: React misses a leave when what was under the pointer has been removed.
+  const latestHold = useLatestRef(hold);
   useEffect(() => {
-    if (inside && !held) set(true);
-  }, [held, inside, set]);
-  useTimeout(() => set(false), held && !inside ? { after: RELEASE_AFTER_MS } : null);
+    const element = list.current;
+    if (!element) return;
+    const enter = () => {
+      setPointer(true);
+      latestHold.current(true);
+    };
+    const leave = () => setPointer(false);
+    element.addEventListener('pointerenter', enter);
+    element.addEventListener('pointerleave', leave);
+    return () => {
+      element.removeEventListener('pointerenter', enter);
+      element.removeEventListener('pointerleave', leave);
+    };
+  }, [latestHold, list]);
   // A focused button that leaves the page sends no blur.
   useEffect(() => {
-    if (focus && !list.current?.contains(document.activeElement)) setFocus(false);
-  });
-  useEffect(() => () => report(false), [report]);
+    if (!focus || !list.current) return;
+    const watch = new MutationObserver(() => {
+      if (!list.current?.contains(document.activeElement)) setFocus(false);
+    });
+    watch.observe(list.current, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [focus, list]);
 
   return {
     held,
-    release: () => set(false),
+    release: () => hold(false),
     handlers: {
-      onPointerEnter: () => setPointer(true),
-      onPointerMove: () => setPointer(true),
-      onPointerLeave: () => setPointer(false),
-      onFocus: () => setFocus(true),
+      onFocus: () => {
+        setFocus(true);
+        hold(true);
+      },
       onBlur: event => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false);
       },
