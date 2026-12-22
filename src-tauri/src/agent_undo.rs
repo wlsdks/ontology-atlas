@@ -57,12 +57,13 @@ fn store_key(relative_path: &str) -> Option<String> {
 }
 
 /// Runs a person's write command (`write`) so the open agent turn, if any, leaves it out of its
-/// groups. A vault without a store, or a path the store cannot name, just writes.
-pub(crate) fn person_write<T>(
+/// groups; an `Err` says it changed nothing. A vault without a store, or a path the store cannot
+/// name, just writes.
+pub(crate) fn person_write<T, E>(
     root_path: &str,
     relative_path: &str,
-    write: impl FnOnce() -> Result<T, String>,
-) -> Result<T, String> {
+    write: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
     match (store_of(root_path), store_key(relative_path)) {
         (Ok((store, _)), Some(relative)) => store.person_write(&relative, write),
         _ => write(),
@@ -372,6 +373,56 @@ mod tests {
             "the person's\n"
         );
         assert!(!vault.join("b.md").exists());
+    }
+
+    /// Every command that found the agent's bytes there and wrote nothing leaves them the turn's.
+    #[test]
+    fn a_refused_command_leaves_the_agent_s_files_the_turn_s_to_undo() {
+        use tauri::async_runtime::block_on;
+
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-refused");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
+        for name in ["saved.md", "removed.md"] {
+            std::fs::write(vault.join(name), "before\n").unwrap();
+        }
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        initialize(base.join("stores"));
+        let root_path = vault.to_string_lossy().into_owned();
+        let (store, _) = store_of(&root_path).unwrap();
+        let turn = store.begin_turn("refusing", false).unwrap().turn_id;
+        for name in ["saved.md", "removed.md", "created.md"] {
+            std::fs::write(vault.join(name), "the agent's\n").unwrap();
+        }
+        let over = || crate::vault::save_over::SaveOver::Text("before\n".into());
+        block_on(crate::vault::write::write_vault_text_file(
+            root_path.clone(),
+            "saved.md".into(),
+            "the person's\n".into(),
+            over(),
+        ))
+        .unwrap_err();
+        block_on(crate::vault::write::remove_vault_entry(
+            root_path.clone(),
+            "removed.md".into(),
+            over(),
+        ))
+        .unwrap_err();
+        let created = block_on(crate::vault::create::create_vault_text_file(
+            root_path.clone(),
+            "created.md".into(),
+            "the person's\n".into(),
+        ));
+        assert_eq!(created, Ok(false));
+        store.end_turn("refusing", &turn, false).unwrap();
+        store
+            .undo("refusing", None, &PersonWriter { root_path })
+            .unwrap();
+        let left = |name: &str| std::fs::read_to_string(vault.join(name)).ok();
+        assert_eq!(left("saved.md").as_deref(), Some("before\n"));
+        assert_eq!(left("removed.md").as_deref(), Some("before\n"));
+        assert_eq!(left("created.md"), None);
     }
 
     #[test]

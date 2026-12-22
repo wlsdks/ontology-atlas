@@ -8,7 +8,7 @@ taken and does the writing.
 
 | File | Owns |
 |---|---|
-| `src/sections.rs` | Splitting at `##` headings, with fenced code never a heading |
+| `src/sections.rs` | Splitting at `##` headings, with frontmatter and fenced code never a heading |
 | `src/section_class.rs` | Rule, architecture or neither, with a confidence |
 | `src/injection_scan.rs` | The named instruction-hijack and destructive-command phrasings |
 | `src/slug_choice.rs` | The slug an absorbed section gets, and the next free one |

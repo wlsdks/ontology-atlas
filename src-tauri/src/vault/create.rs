@@ -18,16 +18,30 @@ pub(crate) async fn create_vault_text_file(
     content: String,
 ) -> Result<bool, String> {
     run_blocking(move || {
-        crate::agent_undo::person_write(&root_path, &relative_path, || {
-            create_vault_text_file_after_validation(
-                &root_path.clone(),
-                &relative_path.clone(),
+        let written = crate::agent_undo::person_write(&root_path, &relative_path, || {
+            match create_vault_text_file_after_validation(
+                &root_path,
+                &relative_path,
                 &content,
                 || {},
-            )
-        })
+            ) {
+                Ok(true) => Ok(()),
+                Ok(false) => Err(NotCreated::NameTaken),
+                Err(error) => Err(NotCreated::Failed(error)),
+            }
+        });
+        match written {
+            Ok(()) => Ok(true),
+            Err(NotCreated::NameTaken) => Ok(false),
+            Err(NotCreated::Failed(error)) => Err(error),
+        }
     })
     .await
+}
+
+enum NotCreated {
+    NameTaken,
+    Failed(String),
 }
 
 fn create_vault_text_file_after_validation(
