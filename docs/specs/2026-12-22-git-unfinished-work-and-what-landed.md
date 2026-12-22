@@ -120,8 +120,8 @@ uncommitted file; else 7 when the last commit and edit are over 2 weeks old; els
 | 1 | Waiting for you | session state | 5 |
 | 2 | Failed | session state | 5 |
 | 3 | Only copy: uncommitted files in this folder, or commits only on this computer | Git; processes | 3 |
-| 4 | Finished its turn | session state | 5 |
-| 5 | Not in the base, no open session seen | Git | 3 |
+| 4 | Idle | session state | 5 |
+| 5 | No word: not in the base, and no open session seen, which only the branch page says | Git | 3 |
 | 6 | Working; before Part 5, and for Codex: a session is open | processes; session state | 3, 5 |
 | 7 | No commit or edit for 2 weeks | Git | 3 |
 | 8 | Nothing to add to the base | trial merge | 3 |
@@ -177,7 +177,7 @@ first reflog line; a name taken since is refused by name. A ref past 30 days goe
 
 **Part 6, discard.** The question stays (`019004eb`), and Put back stands beside the result. Text removed by Discard, and uncommitted text a Restore overwrites,
 is kept in Rust memory, 8 MB in all, on no disk: a person who throws text away has not asked for a copy. Nothing held is dropped for a new one. A text that does
-not fit is not held, and its question says it cannot be recovered; otherwise it says "while Atlas stays open". Put back writes only while the document still
+not fit is not held, and its question says it cannot be recovered; otherwise it says "until you close Atlas". Put back writes only while the document still
 equals what Discard left; else it offers the text to copy.
 
 ## Facts on a row and on a branch
@@ -191,7 +191,7 @@ equals what Discard left; else it offers the text to copy.
 | Nothing to add; clash with base | `merge-tree`, kept per pair of commits | either commit moves | **Mac** 16 ms; **bench** 200 in 0.7 s, 2.4 s of CPU; after first paint | needs Git 2.38, or it failed: said, never as clean |
 | Clash with other work | Harness's trial merges, 200 a read, worktree branches only | its fingerprint, at most once in 10 s | none new while kept | "not compared"; only then "changed the same files" as a hint: in 79 of 167 measured clashes no file was shared (P 6) |
 | Concepts touched | `cited_by` over the open folder | folder watch | in memory | no citation: files only, no word about concepts |
-| An agent is there | the third exception's process listing | 90 s of credit after its last sign | shared | "no open session seen"; Windows: the row names no agent |
+| An agent is there | the third exception's process listing | 90 s of credit after its last sign | shared | nothing on the row; "no open session seen" on the branch page; Windows: the row names no agent |
 | Its state | `claude agents --json` | up to 10 s late | one call per 10 s, shared | the agent's name and "open" |
 | Who wrote it | author and `Co-authored-by` of the last commit | fingerprint | with commits | author only |
 
@@ -240,7 +240,8 @@ Website: every cell is `Out of scope — the website opens no folder; it shows t
 | Branch with only uncommitted files; missing folder | Out of scope — as above | its text; "its folder is gone" · open in Monitor |
 | Remote only; branch gone while open | Out of scope — as above | "Only on the remote", no agent · read, comparison page; "no longer exists", last picture kept · Back |
 | Discarded | Out of scope — as above | what went · Put back while Atlas stays open; refused: the reason, Copy text |
-| Deleted; after a restart | Out of scope — as above | the row, "for 30 days"; then "Removed branches · N" under the list · Put back; name taken: the reason |
+| Deleted; after a restart | Out of scope — as above | the row with the last day it can be put back; then `putBack.list` under the list · Put back; name taken: the reason |
+| Commit refused | Out of scope — as above | Git's own words under the pressed button, the last 12 lines at most; the title stays and has the focus · Commit again |
 | Staged text differs from the file | Out of scope — as above | `stagedDiffers` · Discard and Restore wait; Commit's confirm says it takes the file's text |
 | Git older than 2.38 | Out of scope — as above | the list, without "nothing to add"; one line says which Git it needs |
 | Worktree Git reads elsewhere | Out of scope — as above | its name and "Git reads another folder here" · nothing opens |
@@ -252,14 +253,14 @@ the content-designer.
 
 | Key | Where | English |
 |---|---|---|
-| `putBack.branch`, `putBack.list` | deleted branch; line under the list | Can be put back for 30 days. · Removed branches · {count} |
-| `putBack.text` | beside a discarded change, and in its question | Can be put back while Atlas stays open. |
+| `putBack.branch`, `putBack.list` | deleted branch, the date being 30 days on; line under the list | Deleted · can be put back until {date} · Show {count} deleted {branch/branches} |
+| `putBack.text` | beside a discarded change, and in its question | You can put it back until you close Atlas. |
 | `discardConfirmBody`, `restoreConfirmPending` | question, when the text cannot be held, and before Part 6 | {count} uncommitted {change/changes} go, and cannot be recovered. |
 | `stagedDiffers` | in place of Discard and Restore | This document has staged text that differs from its file. Choose which to keep in a terminal. |
 | `branch.onlyHere` | beside Delete | {count} {commit/commits} exist only on this computer. |
 | `git.needs`, `work.readsElsewhere` | list; row | Finding what is already in {base} needs Git 2.38 or newer. · Git reads another folder here, so Atlas does not open it. |
 | `branch.checksElsewhere` | beside the link | Atlas does not read check results. See them on GitHub. |
-| `state.finishedTurn`, `list.changesUnread`, `list.notCompared` | row; branch | Finished its turn · Changes not read yet · Not compared with other branches |
+| `state.idle`, `list.changesUnread`, `list.notCompared` | row; branch | Idle, the word Monitor uses (such a session may never have been asked anything) · Changes not read yet · Not compared with other branches |
 | `next.copyPush`, `strip.scale` | branch; strip | Copy the push command · Tallest bar: {count} words |
 
 ## Edge cases
@@ -295,7 +296,7 @@ Rust tests run on planted repositories and prove what Git did; e2e specs in `tes
    in the base's line. The mark stays on a refresh, a 5 s visit, **a map move after it was set**, 9 folders and a restart; it moves after 10 s and leaving.
    Checked: `src-tauri/src/git/landed/tests.rs`, `src-tauri/src/vault/last_place/tests.rs`, `landed.spec.ts`.
 4. **Which first (Parts 3, 5; a).** Rust orders one planted row per reason as the table says. A squashed branch reads 8 alone, 6 with a busy session, never 8
-   with an uncommitted file; one unpushed for 3 weeks reads 7 and "only on this computer". A fact not read never shows as none; count equals rows plus "N more".
+   with an uncommitted file; one unpushed for 3 weeks reads 7 and "only on this computer". A fact not read never shows as none; rows drawn plus "N more" equal the work found.
    With Git answering 2.35 the list stands and says what it lacks. Checked: `src-tauri/src/git/work/tests.rs`; no row moves under the pointer,
    `work-list.spec.ts`.
 5. **A branch can be judged, and leaks nothing (Part 4; b).** Totals equal `git diff --numstat <merge base> <tip>`; `b`, begun on unfinished `a` and rebased
@@ -345,3 +346,4 @@ None.
 - 2026-12-22: revised after an independent review (15 faults). Discard keeps its question; deleted branches come back for 30 days from one ref each; reason 8
   and 7 are decided before 3 and 5; the base needs a shared unfinished commit; reads check the folder, both names and links; counting no longer needs a newer
   Git; criteria carry the planted cases; seven claims about today corrected.
+- 2026-12-22: round 5 of the drawing: a refused commit's state, the put-back date, the words of `copy.md` sections 15 and 16; the list's heading carries no count. The lead settled the state words: *needs my answer*, *needs my approval*, *idle*. A branch on a remote and here says no place: a place stands only where work could be lost or is missing here.
