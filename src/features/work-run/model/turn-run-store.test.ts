@@ -148,8 +148,8 @@ describe('a turn that ends early with work still open', () => {
     ['patch_concept', { slug: 'capabilities/a' }],
     ['add_concepts', { concepts: [{ slug: 'capabilities/a' }] }],
     ['add_relations', { relations: [{ from: 'capabilities/a', to: 'capabilities/b' }] }],
-    ['rename_concept', { oldSlug: 'capabilities/a', newSlug: 'capabilities/b' }],
-    ['merge_concepts', { fromSlug: 'capabilities/a', intoSlug: 'capabilities/b' }],
+    ['rename_concept', { oldSlug: 'capabilities/a', newSlug: 'capabilities/b', confirm: true }],
+    ['merge_concepts', { fromSlug: 'capabilities/a', intoSlug: 'capabilities/b', confirm: true }],
   ])('names the concept of an unfinished %s', (tool, input) => {
     expect(stoppedWith([concept(tool, input)])).toMatchObject({ partial: ['capabilities/a'], card: 'open' });
   });
@@ -165,6 +165,13 @@ describe('a turn that ends early with work still open', () => {
 
   it('names a write still in flight before one that had already failed', () => {
     expect(stoppedWith([write('wiki/a.md', 'failed'), write('wiki/b.md', 'pending')]).partial).toEqual(['wiki/b.md', 'wiki/a.md']);
+  });
+
+  it('drops a write that a later completed call of the same name finished, and keeps one that came after it', () => {
+    const retried = concept('patch_concept', { slug: 'capabilities/a' });
+    const landed = { ...concept('add_concepts', { concepts: [{ slug: 'capabilities/b' }, { slug: 'capabilities/a' }] }), status: 'completed' };
+    expect(stoppedWith([write('wiki/a.md', 'failed'), write('wiki/a.md'), retried, landed]).partial).toEqual([]);
+    expect(stoppedWith([write('wiki/a.md'), write('wiki/a.md', 'failed')]).partial).toEqual(['wiki/a.md']);
   });
 
   it('does not say a completed turn wrote nothing when a command of it failed', () => {

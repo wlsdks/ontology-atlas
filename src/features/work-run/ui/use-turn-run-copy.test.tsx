@@ -19,10 +19,17 @@ describe('the card of a turn that ended when the folder was switched', () => {
   const detailOf = (facts: Partial<TurnRun>) =>
     renderHook(() => useTurnRunCopy({ ...run, ...facts }, null, null, marks), { wrapper }).result.current.detail;
 
+  const note = en.workCard.turn.beyond.replace('{agent}', 'Claude Agent');
+  const cut = en.workCard.turn.partial.replace('{file}', 'wiki/a');
+
   it.each([
-    ['a command ran', { beyond: true }, en.workCard.turn.beyond.replace('{agent}', 'Claude Agent')],
-    ['a write was cut off', { partial: ['wiki/a.md'] }, en.workCard.turn.partial.replace('{file}', 'wiki/a')],
-  ])('never says only that no file was written when %s', (_name, facts, sentence) => {
-    expect(detailOf(facts)).toBe(sentence);
+    ['a command ran', { beyond: true }, note],
+    ['a write did not finish', { partial: ['wiki/a.md'] }, cut],
+  ])('names the folder left, then what Atlas does not know, when %s', (_name, facts, sentence) => {
+    expect(detailOf(facts)).toBe(`Claude Agent was working in launch. ${sentence}`);
+  });
+
+  it('counts the files written there when nothing is left open', () => {
+    expect(detailOf({})).toBe('Claude Agent was working in launch. No file was written there before it ended.');
   });
 });

@@ -83,6 +83,8 @@ const CONCEPT_WRITE_TOOLS = new Set([
 ]);
 const CONCEPT_NAME_KEYS = ['slug', 'oldSlug', 'fromSlug', 'from'] as const;
 const GIVEN_UP = new Set(['failed', 'cancelled']);
+/** The server writes nothing for these without `confirm: true` (`mcp-server/surface/tools.json`). */
+const PREVIEWS_UNLESS_CONFIRMED = new Set(['remove_relation', 'rename_concept', 'merge_concepts', 'delete_concept', 'absorb_document']);
 
 /** The screens besides the Library that start a writing turn of their own. */
 export type TurnScreen = 'library' | 'unverified' | 'organization' | 'measures' | 'flow' | 'deliverables';
@@ -129,15 +131,16 @@ export function insideFolder(path: string, vaultRoot: string): string | null {
   return relative.normalize('NFC');
 }
 
-function conceptName(input: Record<string, unknown> | null): string | null {
+function conceptNames(input: Record<string, unknown> | null): string[] {
   const batch = input?.concepts ?? input?.relations;
-  const named = Array.isArray(batch) ? record(batch[0]) : input;
-  const value = CONCEPT_NAME_KEYS.map((key) => named?.[key]).find((name) => typeof name === 'string' && name.trim() !== '');
-  return typeof value === 'string' ? value : null;
+  return (Array.isArray(batch) ? batch.map(record) : [input]).flatMap((row) => {
+    const value = CONCEPT_NAME_KEYS.map((key) => row?.[key]).find((name) => typeof name === 'string' && name.trim() !== '');
+    return typeof value === 'string' ? [value] : [];
+  });
 }
 
-/** `shown` names the write to the person; null when the call does not say what it writes. */
-type ToolChange = { kind: 'write'; name: string; shown: string | null } | { kind: 'beyond' } | null;
+/** `shown` names the write to the person; empty when the call does not say what it writes. */
+type ToolChange = { kind: 'write'; name: string; shown: string[] } | { kind: 'beyond' } | null;
 
 /**
  * What one call changes if it lands. Atlas's own tools are known by name before the call's kind is
@@ -149,7 +152,8 @@ function toolChange(event: TurnToolEvent, vaultRoot: string): ToolChange {
   const { input } = envelope;
   const atlasTool = parseAtlasToolCall(event.title, event.rawInput)?.name ?? null;
   if (atlasTool && CONCEPT_WRITE_TOOLS.has(atlasTool)) {
-    return { kind: 'write', name: typeof input?.slug === 'string' ? input.slug : `${atlasTool}:${event.id}`, shown: conceptName(input) };
+    if (PREVIEWS_UNLESS_CONFIRMED.has(atlasTool) && input?.confirm !== true) return null;
+    return { kind: 'write', name: typeof input?.slug === 'string' ? input.slug : `${atlasTool}:${event.id}`, shown: conceptNames(input) };
   }
   if (kind === 'execute' && !atlasTool) return { kind: 'beyond' };
   const mcpTool = atlasTool ?? envelope.mcpTool;
@@ -157,7 +161,7 @@ function toolChange(event: TurnToolEvent, vaultRoot: string): ToolChange {
   if (path && (WRITE_KINDS.has(kind) || mcpTool !== null)) {
     if (!WRITE_KINDS.has(kind) && !mcpTool?.includes('write')) return null;
     const relative = insideFolder(path, vaultRoot);
-    return relative ? { kind: 'write', name: relative, shown: relative } : { kind: 'beyond' };
+    return relative ? { kind: 'write', name: relative, shown: [relative] } : { kind: 'beyond' };
   }
   return WRITE_KINDS.has(kind) && !path ? { kind: 'beyond' } : null;
 }
@@ -169,16 +173,21 @@ export function turnToolFact(event: TurnToolEvent, vaultRoot: string): TurnToolF
   return event.status === 'completed' ? { kind: 'write', name: change.name } : null;
 }
 
-/** Writes never reported completed, those still in flight first: the card names only one. */
-function unfinishedWrites(events: readonly TurnToolEvent[], vaultRoot: string): (string | null)[] {
-  const names = events
-    .filter((event) => event.status !== 'completed')
-    .sort((a, b) => Number(GIVEN_UP.has(a.status)) - Number(GIVEN_UP.has(b.status)))
-    .flatMap((event) => {
-      const change = toolChange(event, vaultRoot);
-      return change?.kind === 'write' ? [change.shown] : [];
-    });
-  return [...new Set(names)];
+/** Writes with no completed call after them, those still in flight first: the card names only one. */
+function unfinishedWrites(events: readonly TurnToolEvent[], vaultRoot: string): { names: string[]; unnamed: boolean } {
+  const givenUp = new Map<string, boolean>();
+  let unnamed = false;
+  for (const event of events) {
+    const change = toolChange(event, vaultRoot);
+    if (change?.kind !== 'write') continue;
+    if (event.status === 'completed') {
+      for (const name of change.shown) givenUp.delete(name);
+      continue;
+    }
+    unnamed ||= change.shown.length === 0;
+    for (const name of change.shown) givenUp.set(name, GIVEN_UP.has(event.status) && givenUp.get(name) !== false);
+  }
+  return { names: [...givenUp.keys()].sort((a, b) => Number(givenUp.get(a)) - Number(givenUp.get(b))), unnamed };
 }
 
 export function beginTurnRun(input: Omit<TurnRun, 'endedAt' | 'phase' | 'line' | 'ask' | 'written' | 'beyond' | 'partial' | 'switched' | 'unseen' | 'card'>): TurnRun {
@@ -259,9 +268,9 @@ export function finishTurnRun(
       : end.outcome === 'failed'
         ? 'ended'
         : next.written.length > 0 ? 'written' : 'answered';
-  const unfinished = phase === 'stopped' || phase === 'ended' || phase === 'switched' ? unfinishedWrites(end.events, end.vaultRoot) : [];
-  const partial = unfinished.filter((name) => name !== null);
-  if (unfinished.includes(null)) next = observeTurnTool(next, { kind: 'beyond' });
+  const unfinished = phase === 'stopped' || phase === 'ended' || phase === 'switched' ? unfinishedWrites(end.events, end.vaultRoot) : null;
+  const partial = unfinished?.names ?? [];
+  if (unfinished?.unnamed) next = observeTurnTool(next, { kind: 'beyond' });
   const quiet = phase === 'stopped' && next.written.length === 0 && !next.beyond && partial.length === 0;
   const card: WorkRunCardState = quiet || (stageVisible && phase !== 'switched') ? 'closed' : 'open';
   return { ...next, phase, partial, ask: null, endedAt: at, card, unseen: card === 'open' && phase !== 'stopped' && phase !== 'switched' };

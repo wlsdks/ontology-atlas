@@ -294,7 +294,7 @@ Short names: `turn.*` is `workCard.turn.*`, `check.*` is `library.check.*`, `per
 | Stop pressed, turn not yet ended | Out of scope — as above | `turn.stoppingTitle`, `turn.stoppingBody`; no button answers anything |
 | Stopped after writing | Out of scope — as above | `turn.stoppedTitle`; `turn.stoppedBody`, or `turn.beyond`; `turn.partial` per cut-off write; `check.openConversation`, `workCard.close`. Stopped with nothing written and nothing run: no card |
 | Agent ended early | Out of scope — as above | `turn.endedTitle`, `turn.endedBody`; `check.openConversation`, `workCard.close`. A list open on its request shows `turn.requestClosed` and no answer buttons |
-| Folder switched or closed | Out of scope — as above | The turn is stopped as in Flow 10. Once, in the new folder: `turn.switchedTitle`, `turn.switchedBody`; `workCard.close`. No ring or badge carries over |
+| Folder switched or closed | Out of scope — as above | The turn is stopped as in Flow 10. Once, in the new folder: `turn.switchedTitle`, then `turn.switchedBody`, or `turn.switchedNote` with `turn.partial` or `turn.beyond` as its note; `workCard.close`. No ring or badge carries over |
 | A conversation opened elsewhere for the same folder | Out of scope — as above | It shows `acpChat.folderBusy` with `workCard.stop`. It starts no agent, resumes no conversation and sends nothing until the turn ends |
 | A question-desk answer, a report or an answer refresh when Library is left | Out of scope — as above | Ends with the screen, as today; no card. Out of scope below says why |
 
@@ -323,16 +323,17 @@ New keys. `turn.*` goes under `workCard` in `messages/<locale>/workCard.json`; `
 | `workCard.turn.openPage` | card button | Open the page |
 | `workCard.turn.answeredTitle` | card | The answer is ready |
 | `workCard.turn.answeredBody` | card | {agent} wrote no file. The conversation has its answer. |
-| `workCard.turn.beyond` | card, Runs list | {agent} also ran a tool or wrote outside this folder. Atlas cannot see what that changed. |
+| `workCard.turn.beyond` | card, Runs list | {agent} may have run a tool or written outside its folder. Atlas cannot see what that changed. |
 | `workCard.turn.stoppingTitle` | card | Stopping {agent} |
 | `workCard.turn.stoppingBody` | card | No further write is allowed. If {agent} has not ended in 5 seconds, Atlas ends it. |
 | `workCard.turn.stoppedTitle` | card | {count, plural, =0 {Stopped} one {Stopped after # file} other {Stopped after # files}} |
 | `workCard.turn.stoppedBody` | card | The files already written stay as they are. Nothing else was changed. |
-| `workCard.turn.partial` | card, Runs list | {file} may be incomplete: the write was cut off. Open it before you rely on it. |
+| `workCard.turn.partial` | card, Runs list | A write to {file} did not finish, so it may not be what you expect. Open it before you rely on it. |
 | `workCard.turn.endedTitle` | card | {agent} ended early |
 | `workCard.turn.endedBody` | card | {written, plural, =0 {No file was written} one {# file was written} other {# files were written}} before it ended. The conversation shows how far it got. |
 | `workCard.turn.switchedTitle` | card | Ended when you switched folders |
 | `workCard.turn.switchedBody` | card | {agent} was working in {folder}. {written, plural, =0 {No file was written} one {# file was written} other {# files were written}} there before it ended. |
+| `workCard.turn.switchedNote` | card | {agent} was working in {folder}. {note} |
 | `workCard.railWaiting` | rail tile name | {destination}: waiting for your permission |
 | `workCard.railWaitingAndFinished` | rail tile name | {destination}: waiting for your permission · {count, plural, one {# finished run to read} other {# finished runs to read}} |
 | `workCard.moreWaiting` | card button | {count, plural, other {# more waiting}} |
@@ -344,7 +345,7 @@ New keys. `turn.*` goes under `workCard` in `messages/<locale>/workCard.json`; `
 
 ### Edge cases
 
-- **What "files written" counts.** Distinct paths inside the folder named by the turn's Edit, Delete and Move tool calls that the agent reported completed, plus one per ontology change a person allowed and the agent reported completed. It is the agent's report, not a reading of the disk. A Run tool call, or a write to a path outside the folder, is never counted and never passed over: `turn.beyond` replaces "wrote no file" and "Nothing else was changed".
+- **What "files written" counts.** Distinct paths inside the folder named by the turn's Edit, Delete and Move tool calls that the agent reported completed, plus one per ontology change a person allowed and the agent reported completed. It is the agent's report, not a reading of the disk. A preview, a call to remove, rename, merge, delete or absorb without `confirm: true`, is neither counted nor open. A Run tool call, however it ended, or a write to a path outside the folder, is never counted and never passed over: `turn.beyond` replaces "wrote no file" and "Nothing else was changed".
 - **Which requests draw the size line.** Only a request to change a file. It is computed from the request's own arguments and, for an edit, from that file inside the folder. Atlas reads no file outside the folder and none under a dot path for it: `changeUnknown` there. Delete, Move, Run, Read and an ontology change draw none.
 - **Zero, one, most.** No file written: the answered state, never "0 files written". One: the singular and **Open the page**. Most: a compile names at most 10 sources and no count of files per turn is measured; the card shows a count and one name, so any count fits. Criterion 7 runs 10 sources.
 - **First run.** A pressed door is a run from the press: the card reads "Connecting" (`acpChat.status.starting`) and the request is sent when the agent is ready, whichever screen is open.
@@ -354,7 +355,7 @@ New keys. `turn.*` goes under `workCard` in `messages/<locale>/workCard.json`; `
 - **Two presses; two places.** The first answer settles its card, and the next request's buttons take no press for 600 ms. A request is shown in one place: the Runs list while open, otherwise the turn's conversation; a route change closes the list without answering.
 - **Two runs waiting.** A waiting run takes the card over a running one; among waiting runs, the one that asked first. Answering one moves the list to the next. The badge stays until none waits.
 - **Window hidden; app quit.** Hidden: the request waits with no limit, and Atlas shows no system notification (held, 2026-08-24). Quit: agents stop by the existing rule, a waiting request closes unanswered, and nothing is written for it.
-- **Stop and a write in flight.** Atlas does not undo a write. One the agent reports finished is counted; one it reports failed or cancelled, or that was open when Atlas ended the process, is named by `turn.partial`. An allowed request the agent had not started is not run.
+- **Stop and a write in flight.** Atlas does not undo a write. One the agent reports finished is counted; one it reports failed or cancelled, or that was open when Atlas ended the process, is named by `turn.partial`, unless a later call of the same name finished; a write that names nothing draws `turn.beyond`. An allowed request the agent had not started is not run. A request the person refused reaches the run as a failed call and is named the same way.
 - **The agent switched in Library mid-turn.** The turn keeps running under the agent that started it; the newly chosen agent's conversation shows `acpChat.folderBusy` and starts nothing. A parked wiki check still finishes beside a writing turn, as slice 1 decided, and is the only second agent a folder may have.
 - **Offline.** The agent's own failure arrives as ended early; Atlas adds no network call.
 - **Moru and motion.** Moru uses rows the check's card already uses: his work rows while the turn runs, the held neutral pose while it waits or is stopping, the success row for files written or an answer, the pondering row when it stopped or ended. The card's box never moves; the ring and the bar stop where they are when the turn starts waiting and go on from there when it is answered.
@@ -431,3 +432,4 @@ None. Decided: a request ends up answered in the Runs list, once, with the conve
 - 2026-12-21: `AppNavRail.test.tsx` was removed in the rendered-test trim (decision e8d44581); the badge is checked in the browser specs, the waiting result by `LibraryPage.checks.test.tsx`.
 - 2026-12-22: a parked turn that has waited on its permission card is no longer ended when another conversation of the folder opens; in every dock it holds the folder until it ends, and the newcomer says so and starts nothing (decision 96e77b50). "Which conversations wait" and the check's rival-dock edge case say so.
 - 2026-12-22: a question-desk answer, report or refresh waiting on its card is answered only in its Library conversation: Running and Needs you offer to open it, since an answer given there would end the turn (`AcpChatPanel.permission.test.tsx`).
+- 2026-12-23: a turn that ends early counts every write not reported finished unless a later call of the same name finished, and never a preview; `turn.partial` and `turn.beyond` were reworded so both hold for a call that may not have run, and the folder-switch card names the folder before them (`turn.switchedNote`). A refused call still reaches the run as a failed one.
