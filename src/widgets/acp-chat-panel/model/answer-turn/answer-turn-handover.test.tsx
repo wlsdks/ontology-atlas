@@ -3,13 +3,29 @@
  * dock seating it. The panel, its keeper and the session are real; the agent and the document are not.
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { StrictMode, type ReactNode } from 'react';
+import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bridge, permissionRequest, emit, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import type { DocumentAnswers } from '@/features/question-answer';
 
 const disk = vi.hoisted(() => ({ document: null as unknown }));
+/** Makes the body of the panel that has the folder throw as it renders. */
+const body = vi.hoisted(() => ({ crash: () => {} }));
+
+vi.mock('../../ui/AcpChatPanel', async (original) => {
+  const real = await original<typeof import('../../ui/AcpChatPanel')>();
+  const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
+    const [broken, setBroken] = useState(false);
+    const hasFolder = !props.folderBusy;
+    useEffect(() => {
+      if (hasFolder) body.crash = () => setBroken(true);
+    }, [hasFolder]);
+    if (broken) throw new Error('render crash');
+    return <real.AcpChatPanelBody {...props} />;
+  };
+  return { ...real, AcpChatPanelBody };
+});
 
 vi.mock('./question-answer', async (original) => {
   const real = await original<typeof import('./question-answer')>();
@@ -243,6 +259,62 @@ describe('the one conversation of Needs you and Unverified', () => {
     act(() => keptPanels.reset());
     expect(turnOf(ASKED[0]!)).toBeNull();
     expect(conversationRequests.read(ROOT)).toBeNull();
+  });
+
+  describe('when its panel throws', () => {
+    const map = (
+      <AcpChatPanel keepKey="project:/vault:claude-acp" runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest={false} />
+    );
+    const runPhases = () => [...workRuns.read().runs.values()].map(({ run }) => run.phase);
+    const crash = () => act(async () => body.crash());
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('mid-turn, fails the answer, reads its document and lets the waiting dock start', async () => {
+      const view = render(<App><NeedsYou /></App>);
+      await send(ASKED[0]!);
+      await agentConnects();
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      view.rerender(<App><NeedsYou />{map}</App>);
+      await waitFor(() => expect(keptPanels.read().map((panel) => Boolean(panel.props.folderBusy))).toEqual([false, true]));
+
+      await crash();
+      await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'unchanged' }));
+      expect(runPhases()).toEqual(['ended']);
+      expect(bridge.stopped).toHaveLength(1);
+      expect(keptPanels.read().map((panel) => panel.key)).toEqual(['project:/vault:claude-acp']);
+      await waitFor(() => expect(bridge.starts).toBe(2));
+    });
+
+    it('while the agent connects, fails the answer at once and sends nothing', async () => {
+      render(<App><NeedsYou /></App>);
+      await send(ASKED[0]!);
+      await waitFor(() => expect(bridge.sent.some((message) => message.method === 'initialize')).toBe(true));
+      await crash();
+      await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'unchanged' }));
+      expect(runPhases()).toEqual(['ended']);
+      expect(keptPanels.read()).toEqual([]);
+      expect(conversationRequests.read(ROOT)).toBeNull();
+      expect(prompts()).toHaveLength(0);
+      // The next answer starts a panel of its own.
+      expect(await send(ASKED[1]!)).toBe('sent');
+      await waitFor(() => expect(bridge.starts).toBe(2));
+    });
+
+    it('in a dock on screen, holds the folder no longer and keeps the failure with its Retry there', async () => {
+      render(<App><Review /></App>);
+      await send(ASKED[0]!);
+      await agentConnects();
+      await waitFor(() => expect(prompts()).toHaveLength(1));
+      await crash();
+      await waitFor(() => expect(turnOf(ASKED[0]!)).toMatchObject({ phase: 'settled', outcome: 'unchanged' }));
+      expect(keptPanels.read()).toMatchObject([{ seated: true, busy: false, stop: null, withdraw: null }]);
+      expect(screen.getByTestId('review').querySelector('button')).not.toBeNull();
+    });
   });
 
   it('is not ended while it writes by a dock of another conversation, which waits', async () => {
