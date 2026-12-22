@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Independently reviews a diff or a routed decision for correctness, security and contracts, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, or a diff on a path pnpm checks:changed calls a security surface, including such a change the lead wrote. Never edits; not for a design verdict or mockup (product-designer), writing a spec (product-planner), or re-running checks that already passed.
+description: Independently reviews a diff or a routed decision for correctness, security and contracts, as an agent that did not write the change. Use only for a one-way change (the `AGENTS.md` workflow table), a new or removed primary surface, a diff on a path pnpm checks:changed calls a security surface, or one that makes Atlas write, commit, delete or send something new, including such a change the lead wrote. Never edits; not for a design verdict or mockup (product-designer), writing a spec (product-planner), or re-running checks that already passed.
 model: opus
 effort: high
 maxTurns: 150
@@ -153,6 +153,9 @@ hunks skip it:
 Verdict first. Then each finding, most severe first: the lens, file:line or
 artifact path, the defect in one sentence, the concrete input or moment that
 breaks it, and the smallest alternative. A style preference is not a finding.
+Mark each `high` when it loses or misstates a person's data, sends or exposes
+something they did not agree to, or blocks them; `medium` when it misleads them
+or costs them work; else `low`.
 For a one-way decision, end with the strongest argument against your own verdict
 and the one observation that would prove it wrong. No finding: state the
 verdict and stop.

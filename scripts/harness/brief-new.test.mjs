@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { main, suggestedChecks } from './brief-new.mjs';
+import { main, suggestedChecks, suggestedModel } from './brief-new.mjs';
 
 async function run(argv, extra = {}) {
   let out = '';
@@ -77,4 +77,15 @@ test('a brief lists only slice checks: the repo-wide lanes wait for the integrat
   for (const repoWide of [/^pnpm knip\b/, /^pnpm build\b/, /^pnpm test:mcp:/, /playwright test/]) {
     assert.ok(!checks.some((command) => repoWide.test(command)), `${repoWide} must not be a slice's must-stay-green line`);
   }
+});
+
+test('the lead is told a cheaper model only for screen code that is no security surface', async () => {
+  const cheaper = (owns) => suggestedModel(owns).startsWith('model: sonnet, effort: high');
+  assert.ok(cheaper(['src/widgets/work-run/', 'messages/en/workRun.json', 'docs/specs/2026-11-20-long-work-in-background.md']));
+  assert.ok(!cheaper(['src/widgets/work-run/', 'src-tauri/crates/agent-undo/src/']), 'one Rust folder is enough');
+  assert.ok(!cheaper(['scripts/harness/brief-new.mjs']));
+  assert.match(suggestedModel(['src/features/acp-session/']), /effort: high; src\/features\/acp-session\/model\/\S+ is a security surface/);
+  const brief = await run(['--slug=fix/x', '--owns=src/widgets/work-run/']);
+  assert.match(brief.err, /^\[brief-new\] Call it on: model: sonnet, effort: high/);
+  assert.doesNotMatch(brief.out, /sonnet/, 'the brief itself says nothing about the model');
 });

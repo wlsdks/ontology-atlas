@@ -22,9 +22,9 @@
   },
   "code-reviewer": {
     "brief": ".claude/agents/code-reviewer.md",
-    "blob": "e4314bde9877d7b492e6bd654cce45c9a2933ad9",
+    "blob": "e6f2ea47b216996c2944ffc37464757a62e77598",
     "date": "2026-12-22",
     "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 1749755
+    "contextTokens": 1773908
   }
 }
