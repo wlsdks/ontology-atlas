@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Checkbox, RowDisclosure } from "@/shared/ui";
@@ -56,7 +57,7 @@ export function CommitForm({
   const intent = useFocusIntent();
   const isRunning = run !== null;
   const showsRun = run?.isShown === true;
-  const waits: Waits | null = isRunning ? "run" : isDetached ? "branch" : ticked === 0 ? "files" : stalePaths.length > 0 ? "stale" : name.isMissing ? "name" : null;
+  const waits: Waits | null = isRunning ? "run" : isDetached ? "branch" : ticked === 0 ? "files" : stalePaths.length > 0 ? "stale" : name.isMissing || name.isUnset ? "name" : null;
   const isTitleNeeded = waits === null && title.trim() === "" && (needsTitle || (said?.kind === "answered" && said.answer.state === "noSubject"));
 
   const press = () => {
@@ -65,8 +66,11 @@ export function CommitForm({
         return onChooseFiles();
       case "stale":
         return formRef.current?.querySelector<HTMLElement>("[data-read-again]")?.focus();
-      case "name":
-        return formRef.current?.querySelector<HTMLElement>(`[data-testid="git-name-${name.words.name.trim() ? "email" : "name"}"]`)?.focus();
+      case "name": {
+        const { name: who, email } = name.words;
+        const at = name.isUnset && who.trim() && email.trim() ? "set" : who.trim() ? "email" : "name";
+        return formRef.current?.querySelector<HTMLElement>(`[data-testid="git-name-${at}"]`)?.focus();
+      }
       case "run":
       case "branch":
         return undefined;
@@ -165,6 +169,7 @@ export function CommitForm({
         <Textarea
           ref={bodyRef}
           rows={3}
+          leads
           aria-label={t("commit.body")}
           placeholder={t("commit.body")}
           data-testid="git-commit-description"
@@ -174,14 +179,14 @@ export function CommitForm({
         />
       </RowDisclosure>
       {offersBody ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{addBody}</div> : null}
-      {/* The three do not fit beside each other under 1100 in every language, and the time must not be cut. */}
-      {showsRun ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
+      {/* Under 1100 the three do not fit beside each other, so the words take the row *Add description* leaves. */}
+      {showsRun && description === null ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
       <div className="mt-3 flex h-8 items-center gap-3.5">
         <Button size="sm" waiting={waits !== null && !(waits === "run" && !showsRun)} data-testid="git-commit" onClick={press} className="shrink-0">
           {ticked === 0 ? t("confirmButton") : t("files.commit", { count: ticked })}
         </Button>
         {showsRun ? (
-          <span className="flex min-w-0 flex-1 @max-[1036px]/git:hidden">{running}</span>
+          <span className={cn("flex min-w-0 flex-1", description === null && "@max-[1036px]/git:hidden")}>{running}</span>
         ) : canPush ? (
           <Checkbox
             label={t("pushOptIn")}

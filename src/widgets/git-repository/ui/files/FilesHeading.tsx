@@ -21,7 +21,7 @@ export function FilesHeading({ ticked, leftOut, isLeftOutOnly, onToggleAll, onLe
         onChange={onToggleAll}
       />
       <h2 className="shrink-0 text-body font-[var(--font-weight-emphasis)] whitespace-nowrap text-[color:var(--color-text-primary)]">{t("files.title")}</h2>
-      {leftOut > 0 || isLeftOutOnly ? (
+      {(ticked > 0 && leftOut > 0) || isLeftOutOnly ? (
         <button
           type="button"
           data-testid="git-left-out-only"

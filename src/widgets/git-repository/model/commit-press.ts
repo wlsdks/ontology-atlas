@@ -74,12 +74,12 @@ export function commit(
   });
 }
 
-/** Pushes the commit whose push was held back or refused. */
-export function pushCommitted(vaultPath: string, way: PushWay): Promise<void> {
+/** Sends the commit whose push was held back or refused, and what a pull laid on it: `head` as the bar shows it. */
+export function pushCommitted(vaultPath: string, head: string, way: PushWay): Promise<void> {
   return runPress(vaultPath, { step: "push", pushesOnly: true, runsHooks: false, listed: [] }, async () => {
     const { said } = nextCommitOf(vaultPath);
     if (said?.kind !== "answered" || said.answer.state !== "committed") return said;
-    return { ...said, push: await push(vaultPath, said.answer.hash, way) };
+    return { ...said, push: await push(vaultPath, head, way) };
   });
 }
 

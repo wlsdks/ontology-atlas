@@ -61,7 +61,7 @@ function Question({ question, isActing, onDiscard, onCancel }: {
         <h4 id={`${id}-title`} className="text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h4>
         <p id={`${id}-body`} className="mt-1 text-body text-[color:var(--color-text-secondary)]">{body()}</p>
         <div className="mt-3 flex items-center gap-3.5">
-          <Button variant={isLost ? "danger" : "primary"} size="sm" waiting={isWaiting} data-testid="git-discard-confirm" onClick={onDiscard}>
+          <Button variant={isLost ? "danger" : "primary"} size="sm" waiting={isWaiting} data-confirm-step data-testid="git-discard-confirm" onClick={onDiscard}>
             {asks.goes !== "lastCommit" ? t("discard.moveToTrash") : bringsBack ? t("discard.bringBack") : t("discardButton")}
           </Button>
           <Button variant="outline" size="sm" data-focus="cancel" onClick={onCancel}>

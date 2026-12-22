@@ -9,7 +9,7 @@ import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { refreshChangedFileCount, RepositoryTab, useKnownChangedFileCount } from "@/widgets/git-repository";
+import { refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -52,11 +52,16 @@ export function GitPage({ search }: { search: GitSearch }) {
     if (vaultPath) void refreshChangedFileCount(vaultPath);
     return refresh();
   }, [vaultPath, refresh]);
+  const [barActs, setBarActs] = useState(0);
+  const refreshAfterAct = useCallback(async () => {
+    setBarActs((before) => before + 1);
+    return refreshAll();
+  }, [refreshAll]);
   const { running, wordsFor, message, run, tell } = useSyncActs({
     vaultPath,
     state,
     firstSend: remoteState === "never-sent",
-    refresh: refreshAll,
+    refresh: refreshAfterAct,
     failureLookup,
   });
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
@@ -84,8 +89,9 @@ export function GitPage({ search }: { search: GitSearch }) {
             : status.initialized
               ? "ready"
               : "not-initialized";
+  const remoteAhead = useIsRemoteAhead(vaultPath, status?.headHash);
   const bar =
-    stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running }) : null;
+    stage === "ready" && status ? readSyncBar({ status, remoteState, changedFiles, lastFetchMs: state?.lastFetchMs, running, remoteAhead }) : null;
   const skipsHook = usePushSkipsHook(vaultPath, bar?.presses != null && bar.presses.push.waits === null);
 
   const lastFetchMs = state?.lastFetchMs ?? null;
@@ -211,7 +217,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab vaultPath={vaultPath} status={status} onActed={refreshAll} />
+            <RepositoryTab vaultPath={vaultPath} status={status} barActs={barActs} onActed={refreshAll} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

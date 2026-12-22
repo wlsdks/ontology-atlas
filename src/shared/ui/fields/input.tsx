@@ -96,7 +96,7 @@ function FieldShell({
 export type InputProps = FieldCommonProps &
   FieldNameProps &
   Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "aria-label"> & {
-    /** The one field a page cannot go on without, such as a commit's subject: its edge stands out. */
+    /** A field of the one form a page is for, such as a commit's subject: its edge stands out. */
     leads?: boolean;
   };
 
@@ -128,11 +128,13 @@ export type TextareaProps = FieldCommonProps &
      * from `scrollHeight` on every value change.
      */
     autoGrow?: boolean;
+    /** As on `Input`; three lines high, its text in line with a leading title over it. */
+    leads?: boolean;
     maxRows?: number;
   };
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { label, labelledBy, size, frame, hint, error, className, id: idProp, autoGrow = false, maxRows, ...rest },
+  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, autoGrow = false, maxRows, ...rest },
   ref,
 ) {
   const { id, hintId, errorId, describedBy } = useFieldWiring(idProp, hint, error);
@@ -169,7 +171,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         aria-labelledby={labelledBy}
         aria-invalid={error != null ? true : undefined}
         aria-describedby={describedBy}
-        className={fieldClass({ multiline: true, size, frame })}
+        className={fieldClass({ multiline: true, size, frame, leads })}
         {...rest}
       />
     </FieldShell>

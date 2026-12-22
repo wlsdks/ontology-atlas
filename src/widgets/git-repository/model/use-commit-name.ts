@@ -60,6 +60,8 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
     isMissing: identity !== null && !(identity.name && identity.email),
     words: draft ?? standing,
     isChanging: draft !== null,
+    /** Another name stands typed than the one a commit would carry now. */
+    isUnset: draft !== null && (draft.name !== standing.name || draft.email !== standing.email),
     isSetting,
     said,
     read,

@@ -5,7 +5,7 @@ import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
 import { commit, pushCommitted, type PushWay } from "./commit-press";
-import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
+import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
 import { isTicked, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
@@ -103,14 +103,26 @@ it("pushes only a commit that holds what was shown and was not stopped", async (
   expect(git.push).not.toHaveBeenCalled();
 
   git.push.mockResolvedValue({ pushed: true, upstreamSet: true, message: null, guidance: null });
-  await pushCommitted(REPO, way);
+  await pushCommitted(REPO, "after a pull", way);
   read();
-  expect(git.push).toHaveBeenCalledExactlyOnceWith(REPO, "main", "abc", "origin/main", false);
+  expect(git.push).toHaveBeenCalledExactlyOnceWith(REPO, "main", "after a pull", "origin/main", false);
   expect(nextCommitOf(REPO).said).toMatchObject({ answer: { state: "committed" }, push: { state: "done" } });
 
   git.commit.mockResolvedValueOnce(made());
   await press(true);
   expect(git.push).toHaveBeenCalledTimes(2);
+});
+
+it("asks for a pull only while the refused commit is the last one", async () => {
+  git.commit.mockResolvedValueOnce(made());
+  git.push.mockRejectedValueOnce("push-non-fast-forward: To /work/origin.git");
+  await press(true);
+  read();
+  const { said: refused } = nextCommitOf(REPO);
+  expect(isRemoteAhead(refused, "abc")).toBe(true);
+  expect(isRemoteAhead(refused, "the merge on top")).toBe(false);
+  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, "abc")).toBe(false);
+  expect(isRemoteAhead(null, "abc")).toBe(false);
 });
 
 it("keeps what was typed since when only the push runs", async () => {
@@ -119,7 +131,7 @@ it("keeps what was typed since when only the push runs", async () => {
   read();
   changeNextCommit(REPO, { title: "The next one" });
   git.push.mockRejectedValueOnce("push-state-changed");
-  await pushCommitted(REPO, way);
+  await pushCommitted(REPO, "after a pull", way);
   read();
   expect(nextCommitOf(REPO)).toMatchObject({ title: "The next one", said: { push: { state: "failed", why: "push-state-changed" } } });
 });

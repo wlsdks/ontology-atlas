@@ -72,7 +72,7 @@
   "remoteToggle": "リモートを接続",
   "stepSelectHint": "押すと、このコミットの正確な値が表示されます",
   "copyFailed": "コピーに失敗しました：クリップボードがブロックされました",
-  "remotePush": "Push",
+  "remotePush": "プッシュ",
   "remoteBusy": "フェッチしています…",
   "remoteDoneFetch": "フェッチしました。",
   "remoteDonePull": "{count, plural, =0 {すでに最新です。取り込む変更はありません。} other {プルしました。リポジトリのファイルが#件変わりました。}}",
@@ -143,18 +143,18 @@
   "docReaderLong": "文書が長いため、変更部分のみ表示しています",
   "docReaderInfoBoxUnchanged": "プロパティ · 変更行なし",
   "track": {
-    "pullLabel": "Pull",
+    "pullLabel": "プル",
     "pull": {
       "title": "リモートだけにあるコミット{count}件",
       "pullingFrom": "{upstream}から受け取り中…",
-      "body": "ほかのコンピュータや人が{upstream}にPushしたコミットです。内容はPullの後に一覧に現れます。",
-      "whole": "リポジトリ全体 · Pullが変えうる場所",
+      "body": "ほかのコンピュータや人が{upstream}にプッシュしたコミットです。内容はプルの後に一覧に現れます。",
+      "whole": "リポジトリ全体 · プルが変えうる場所",
       "outside": "このフォルダの外のファイル",
       "outsideNote": "Atlasは開きません",
       "commits": "コミット{count}",
-      "after": "Pullの後の順番",
+      "after": "プルの後の順番",
       "afterCommit": "編集した文書{count}をコミット",
-      "afterPush": "コミット{count}をPush",
+      "afterPush": "コミット{count}をプッシュ",
       "afterSame": "{upstream}と同じ"
     },
     "remoteBare": "リモート",
@@ -170,7 +170,7 @@
       "commits": "コミット"
     },
     "row": {
-      "remoteNote": "Pullすると内容が見えます",
+      "remoteNote": "プルすると内容が見えます",
       "outside": "このフォルダ外のファイルだけを変えたコミット{count}件",
       "today": "今日",
       "yesterday": "昨日 · {date}"
@@ -223,7 +223,7 @@
       "patches": "パッチの適用"
     }
   },
-  "remoteFetch": "Fetch",
+  "remoteFetch": "フェッチ",
   "files": {
     "title": "未コミットの変更",
     "commit": "{count, number}件をコミット",
@@ -302,12 +302,12 @@
     "changedSince": "コミットしていません。表示した後に変更されたファイル：{name}{more, plural, =0 {} other {ほか#件}}",
     "waitsStale": "表示した後に変更されたファイル：{name}{more, plural, =0 {} other {ほか#件}}",
     "branchMoved": "コミットしていません。このフォルダのブランチが「{shown}」から「{branch}」に切り替わりました。もう一度押すと「{branch}」にコミットします。",
-    "alsoHeld": "うち{count, number}件はコミット中に変更または追加されました：{names}",
+    "alsoHeld": "うち{count, number}件はコミット中に変更または追加されました：<names></names>",
     "seeLines": "変更された行を見る",
     "done": "ファイル{count, number}件をコミットしました。",
     "donePushed": "ファイル{count, number}件をコミットしてプッシュしました。",
     "view": "コミットを見る",
-    "pushHeld": "まだプッシュしていません。これらのファイルを確認してから、Pushを押してください。",
+    "pushHeld": "まだプッシュしていません。これらのファイルを確認してから、プッシュを押してください。",
     "stillStaged": "Gitが使用中だったため、まだステージ済みに見えることがあります：{names}",
     "copyUnstage": "ステージ解除コマンドをコピー",
     "running": "コミット中 · {time}",
@@ -316,7 +316,7 @@
     "chosenFiles": "選んだファイル{count, number}件"
   },
   "messageLabel": "コミットの件名",
-  "confirmButton": "Commit",
+  "confirmButton": "コミット",
   "pushOptIn": "コミットしてプッシュ",
   "identity": {
     "line": "作成者：{name} · {email}",
@@ -331,7 +331,7 @@
     "scope": "このリポジトリではターミナルとエージェントもこれを使います。これまでのコミットは変わりません。",
     "set": "このリポジトリに設定",
     "settingsElsewhere": "何も書き込んでいません。このリポジトリの設定ファイルがリポジトリの外にあります：{path}",
-    "settingsVariable": "何も書き込んでいません。環境変数 {name} の値が優先されるため、ここで変えても反映されません。",
+    "settingsVariable": "何も書き込んでいません。環境変数{name}の値が優先されるため、ここで変えても反映されません。",
     "settingsOverruled": "何も書き込んでいません。別の設定ファイルの値が優先されるため、ここで変えても反映されません：{path}",
     "setTwice": "このリポジトリの設定に名前またはメールアドレスが2回書かれています。Gitは最後のものを使います。"
   },

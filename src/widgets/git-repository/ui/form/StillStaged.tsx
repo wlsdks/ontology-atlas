@@ -25,7 +25,7 @@ export function StillStaged({ paths }: { paths: readonly string[] }) {
         </SentencePress>
       }
     >
-      {t("commit.stillStaged", { names: more > 0 ? `${names} ${t("moreSlugs", { count: more })}` : names })}
+      {t("commit.stillStaged", { names: `${names.join(", ")}${more > 0 ? ` ${t("moreSlugs", { count: more })}` : ""}` })}
     </FormSentence>
   );
 }

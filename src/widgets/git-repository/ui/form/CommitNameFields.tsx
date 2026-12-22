@@ -8,6 +8,7 @@ import { Button } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
 
 import type { CommitName, NameWords } from "../../model/use-commit-name";
+import { nameNotes } from "./CommitNameLine";
 import { FormSentence } from "./FormSentence";
 
 const NOT_WRITTEN: Record<GitSettingsElsewhere["why"], "settingsElsewhere" | "settingsVariable" | "settingsOverruled"> = {
@@ -27,6 +28,7 @@ export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; 
   };
   const field = (part: keyof NameWords) => (
     <Input
+      leads
       label={t(`identity.${part}`)}
       data-testid={`git-name-${part}`}
       autoComplete="off"
@@ -59,6 +61,7 @@ export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; 
         {field("email")}
       </div>
       <FormSentence>{t("identity.scope")}</FormSentence>
+      {isMissing ? null : nameNotes(name.identity, t).map((note) => <FormSentence key={note} ink="tertiary">{note}</FormSentence>)}
       <div role="alert" className="contents">
         {said?.kind === "elsewhere" ? (
           <FormSentence ink="warning">{t(`identity.${NOT_WRITTEN[said.why]}`, { path: said.file, name: said.file })}</FormSentence>
@@ -67,7 +70,7 @@ export function CommitNameFields({ name, onCancel, onSet }: { name: CommitName; 
         ) : null}
       </div>
       <div className="flex items-center gap-2">
-        <Button size="sm" variant="outline" waiting={waits} onClick={set}>
+        <Button size="sm" variant="outline" waiting={waits} data-testid="git-name-set" onClick={set}>
           {t("identity.set")}
         </Button>
         {isMissing ? null : (

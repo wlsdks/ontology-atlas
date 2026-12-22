@@ -15,7 +15,7 @@ import { begin, isLate, isTicked, keepListed, setTick, toggleAll, type Ticks } f
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
-import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
+import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
@@ -47,12 +47,16 @@ interface OpenedCommit {
 const NONE_MEANWHILE: readonly string[] = [];
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
-export function RepositoryTab({ vaultPath, status, onActed }: {
+export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   vaultPath: string;
   /** The repository as the bar shows it: where a push goes, and what is pushed. */
   status: GitStatusResult;
   /** An act of this tab changed the repository; settles once the bar shows it. */
   onActed: () => Promise<unknown>;
+  /** How many acts the bar has finished since the person arrived. */
+  barActs: number;
+  /** The bar's own Pull. */
+  onPull: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -94,11 +98,25 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   };
 
   const [search, setSearch] = useState("");
-  const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search);
+  const [acts, setActs] = useState(0);
+  const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts);
   const name = useCommitName(vaultPath, shown?.head);
   const [opened, setOpened] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
 
   const sectionRef = useRef<HTMLElement | null>(null);
+  /** After any act, wherever it was pressed: the files, the name and the commits, under what the person reads. */
+  const readAgain = async () => {
+    await Promise.all([refresh(true), name.read()]);
+    setActs((before) => before + 1);
+  };
+  const readAfterBar = useEffectEvent(() => void readAgain());
+  const barActsRead = useRef(barActs);
+  useEffect(() => {
+    if (barActsRead.current === barActs) return;
+    barActsRead.current = barActs;
+    readAfterBar();
+  }, [barActs]);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
   const commitsRef = useRef<HTMLDivElement | null>(null);
@@ -190,7 +208,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   /** Lands what a press came to only after the files and the bar are read again, whoever pressed it and when. */
   const landWhenRead = useEffectEvent(async (isOver: () => boolean) => {
     const hadFocus = placeRef.current?.contains(document.activeElement) ?? false;
-    await Promise.all([refresh(true), onActed(), name.read()]);
+    await Promise.all([readAgain(), onActed()]);
     if (isOver()) return;
     const landed = landRun(nextCommitOf(vaultPath));
     changeNextCommit(vaultPath, landed);
@@ -221,7 +239,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
     canPress: run === null,
     stampOf: shownStamp,
     chosenOf: (row) => (ticks.begun || ticks.byHand.has(row.path) ? isTicked(ticks, row) : null),
-    readAgain: () => Promise.all([refresh(true), onActed()]),
+    readAgain: () => Promise.all([readAgain(), onActed()]),
     linesRef,
     sectionRef,
     onOpen: openFile,
@@ -255,14 +273,18 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
     });
   };
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
-  const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push } : null;
+  const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch } : null;
   const madeWords = made ? (
     <CommitMade
       made={made.answer}
       push={made.push}
-      isPushed={made.push.state === "done" || (status.headHash === made.answer.hash && status.upstream !== null && status.ahead === 0)}
+      // With nothing left to push on this branch the bar, or a pull and a push, sent it too.
+      isPushed={made.push.state === "done" || (status.branch === made.branch && status.upstream !== null && status.ahead === 0)}
+      needsPull={isRemoteAhead(said, status.headHash)}
+      onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
-      onPush={() => void pushCommitted(vaultPath, way)}
+      // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
+      onPush={() => void pushCommitted(vaultPath, (made.push.state === "failed" ? status.headHash : null) ?? made.answer.hash, way)}
     />
   ) : null;
 

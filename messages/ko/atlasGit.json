@@ -302,7 +302,7 @@
     "changedSince": "커밋하지 않았어요. 화면에 보인 뒤에 바뀐 파일: {name}{more, plural, =0 {} other { 외 #개}}",
     "waitsStale": "화면에 보인 뒤에 바뀐 파일: {name}{more, plural, =0 {} other { 외 #개}}",
     "branchMoved": "커밋하지 않았어요. 이 폴더가 {shown}에서 {branch} 브랜치로 전환됐어요. 다시 누르면 {branch} 브랜치에 커밋해요.",
-    "alsoHeld": "그중 {count, number}개는 커밋하는 동안 바뀌거나 더해졌어요: {names}",
+    "alsoHeld": "그중 {count, number}개는 커밋하는 동안 바뀌거나 더해졌어요: <names></names>",
     "seeLines": "바뀐 줄 보기",
     "done": "파일 {count, number}개를 커밋했어요.",
     "donePushed": "파일 {count, number}개를 커밋하고 푸시했어요.",

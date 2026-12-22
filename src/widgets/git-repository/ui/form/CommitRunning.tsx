@@ -19,10 +19,16 @@ export function CommitRunning({ run }: { run: CommitRun }) {
     return t(run.runsHooks ? "commit.hooks" : "commit.running", { time: clock(atMs - run.sinceMs) });
   };
   const [startedAtMs] = useState(nowMs);
+  const whole = wordsAt(nowMs);
+  const timeAt = run.step === "push" ? -1 : whole.lastIndexOf(" · ");
   return (
-    <span data-testid="git-commit-running" className="min-w-0 flex-1 truncate text-body text-[color:var(--color-text-secondary)] tabular-nums">
+    <span data-testid="git-commit-running" title={whole} className="min-w-0 flex-1 text-body text-[color:var(--color-text-secondary)] tabular-nums">
       <span role="status" className="sr-only">{wordsAt(startedAtMs)}</span>
-      <span aria-hidden>{wordsAt(nowMs)}</span>
+      {/* The words give way where there is little room, the time never. */}
+      <span aria-hidden className="flex min-w-0">
+        <span className="truncate">{timeAt === -1 ? whole : whole.slice(0, timeAt)}</span>
+        {timeAt === -1 ? null : <span className="shrink-0 whitespace-pre">{whole.slice(timeAt)}</span>}
+      </span>
     </span>
   );
 }

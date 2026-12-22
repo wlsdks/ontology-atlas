@@ -69,6 +69,18 @@ export function landRun(next: NextCommit): NextCommit {
   return !run.pushesOnly && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(next.ticks, run.listed) } : landed;
 }
 
+/** The push of this commit was refused because the remote holds commits this computer does not. */
+export function isRemoteAhead(said: CommitSaid | null, headHash: string | null | undefined): boolean {
+  if (said?.kind !== "answered" || said.answer.state !== "committed" || said.push.state !== "failed") return false;
+  // A pull puts another commit on top, and then there is something to push.
+  return parseNativeError(said.push.why).code === "push-non-fast-forward" && headHash === said.answer.hash;
+}
+
+export function useIsRemoteAhead(vaultPath: string | null, headHash: string | null | undefined): boolean {
+  const [{ said }] = useNextCommit(vaultPath ?? "");
+  return isRemoteAhead(said, headHash);
+}
+
 /** What a person does next puts an answer out of date: a plain result always, one they still have to act on never. */
 export function saidAfterAnEdit(said: CommitSaid | null): CommitSaid | null {
   if (said?.kind !== "answered") return said;

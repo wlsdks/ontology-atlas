@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslations } from "use-intl";
 
 import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
@@ -11,13 +12,16 @@ import { GitsWords } from "./GitsWords";
 import { FILES_NAMED, StillStaged } from "./StillStaged";
 
 /** A commit that was made: what it holds, what else went in, and where its push stands. */
-export function CommitMade({ made, push, isPushed, onOpen, onPush }: {
+export function CommitMade({ made, push, isPushed, needsPull, onOpen, onPush, onPull }: {
   made: Extract<GitCommitAnswer, { state: "committed" }>;
   push: PushStanding;
   /** The remote has it by now, by whichever press. */
   isPushed: boolean;
+  /** The remote went on without this commit: nothing can be pushed before a pull. */
+  needsPull: boolean;
   onOpen: () => void;
   onPush: () => void;
+  onPull: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const lookup = useFailureLookup();
@@ -30,24 +34,40 @@ export function CommitMade({ made, push, isPushed, onOpen, onPush }: {
   return (
     <div data-testid="git-commit-made" className="flex flex-col gap-2">
       <FormSentence
-        title={others.length > 0 ? others.join("\n") : undefined}
         press={
           others.length > 0 ? null : made.stopped ? (waitsForPush ? pushPress : null) : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>
         }
       >
         {done}
-        {/* A full-width stop brings its own room. */}
-        {others.length > 0 ? `${done.endsWith("。") ? "" : " "}${t("commit.alsoHeld", { count: others.length, names: more > 0 ? `${names} ${t("moreSlugs", { count: more })}` : names })}` : null}
       </FormSentence>
       {others.length > 0 ? (
-        <div>
-          <SentencePress onClick={onOpen}>{t("commit.seeLines")}</SentencePress>
+        <div className="-mt-1">
+          <FormSentence ink="warning" title={others.join("\n")} press={<SentencePress onClick={onOpen}>{t("commit.seeLines")}</SentencePress>}>
+            {t.rich("commit.alsoHeld", {
+              count: others.length,
+              names: () => (
+                <>
+                  {names.map((name, index) => (
+                    <Fragment key={name}>
+                      {/* A name breaks only where the column is narrower than it. */}
+                      <span className="inline-block max-w-full">{index < names.length - 1 ? `${name},` : name}</span>{" "}
+                    </Fragment>
+                  ))}
+                  {more > 0 ? t("moreSlugs", { count: more }) : null}
+                </>
+              ),
+            })}
+          </FormSentence>
         </div>
       ) : null}
-      {waitsForPush && others.length > 0 ? <FormSentence press={pushPress}>{t("commit.pushHeld")}</FormSentence> : null}
+      {waitsForPush && others.length > 0 ? (
+        <div className="mt-1">
+          <FormSentence press={pushPress}>{t("commit.pushHeld")}</FormSentence>
+        </div>
+      ) : null}
       {!isPushed && push.state === "failed" ? (
         <div>
-          <FormSentence ink="warning" press={pushPress}>
+          <FormSentence ink="warning" press={needsPull ? <SentencePress onClick={onPull}>{t("track.pullLabel")}</SentencePress> : pushPress}>
             {failed.sentence}
           </FormSentence>
           {failed.code === null && failed.detail ? <GitsWords lines={[failed.detail]} /> : null}

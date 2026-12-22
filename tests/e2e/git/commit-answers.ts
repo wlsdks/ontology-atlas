@@ -94,6 +94,12 @@ export async function answerCommits(page: Page, answers: CommitAnswers): Promise
           if (answer.pushed) status = { ...status, ahead: 0 };
           return answer;
         }
+        case "git_pull": {
+          const answer = await fallback(command, args);
+          // What the remote held lies over the commit now.
+          if (status.headHash) status = { ...status, headHash: "9".repeat(40) };
+          return answer;
+        }
         case "git_commit_stop":
           stop?.();
           return true;
@@ -103,7 +109,8 @@ export async function answerCommits(page: Page, answers: CommitAnswers): Promise
         }
         case "git_repository_commit": {
           const own = made.find((each) => (each as { hash: string }).hash === args.commit);
-          if (!own) return fallback(command, args);
+          const known = await fallback(command, args);
+          if (!own || known) return known;
           const base = (await fallback("git_repository_history", { from: null, skip: 0, query: null })) as { commits: { hash: string }[] };
           return { ...((await fallback(command, { ...args, commit: base.commits[0]!.hash })) as object), ...own };
         }

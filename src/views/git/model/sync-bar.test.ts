@@ -38,6 +38,11 @@ describe("readSyncBar", () => {
     expect(bar({ ahead: 104, behind: 1221 })).toEqual({ facts: ["to-pull 1221", "to-push 104"], presses: ["acts", "calls", "pull-first"] });
   });
 
+  it("calls Pull when the remote refused a commit for others that no fetch has brought yet", () => {
+    expect(bar({ ahead: 1 }, { remoteAhead: true })).toEqual({ facts: ["to-push 1"], presses: ["acts", "calls", "pull-first"] });
+    expect(bar({ ahead: 1 }, { remoteAhead: true, running: "pull" }).presses).toEqual(["running", "running", "running"]);
+  });
+
   it("invents no count Git could not read, and lets the press find out", () => {
     expect(bar({ ahead: null, behind: null })).toEqual({ facts: [], presses: ["acts", "acts", "acts"] });
   });

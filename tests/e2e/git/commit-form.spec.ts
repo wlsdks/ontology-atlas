@@ -195,7 +195,8 @@ test("a push waits when something else went in, and goes with the press beside t
   await alsoPush(page).check();
   await commit(page).click();
   const said = page.getByTestId("git-commit-made");
-  await expect(said).toContainText("Committed 4 files. 1 of them was changed or added while committing: hook.ts");
+  await expect(said).toContainText("Committed 4 files.");
+  await expect(said).toContainText("1 of them was changed or added while committing: hook.ts");
   await expect(said).toContainText("Not pushed yet.");
   expect(await gitActs(page)).toEqual([]);
   await expect(alsoPush(page)).toBeChecked();
@@ -226,11 +227,16 @@ test("a push from the bar ends what the form still waited for", async ({ page })
   await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
 });
 
-test("pushes with the commit when it holds what was shown, and says why when the remote refuses", async ({ page }) => {
+test("pushes with the commit when it holds what was shown, and pulls first when the remote refuses", async ({ page }) => {
   await openForm(
     page,
     { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
-    { git: { push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward: To /work/origin.git", guidance: "git pull" } } } },
+    {
+      git: {
+        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward: To /work/origin.git", guidance: "git pull" } },
+        pull: { answer: { updated: true, message: null, guidance: null } },
+      },
+    },
   );
   await title(page).fill("fix(shop): count refunds");
   await alsoPush(page).check();
@@ -239,9 +245,13 @@ test("pushes with the commit when it holds what was shown, and says why when the
   await expect(said).toContainText("Committed 3 files.");
   await expect(said).toContainText("Pull first, then push again.");
   await expect(said).not.toContainText("/work/origin.git");
-  await said.getByRole("button", { name: "Push" }).click();
-  await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_push_only"]);
   await expect(title(page)).toHaveValue("");
+  const inBar = (name: string) => page.getByTestId("git-bar").getByRole("button", { name });
+  await expect(inBar("Push")).toHaveAttribute("aria-disabled", "true");
+  await expect(inBar("Pull")).not.toHaveAttribute("aria-disabled", "true");
+  await said.getByRole("button", { name: "Pull" }).click();
+  await said.getByRole("button", { name: "Push" }).click();
+  await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_pull", "git_push_only"]);
 });
 
 test("a branch that moved is named, and the next press goes to it; on none, Commit waits", async ({ page }) => {
@@ -323,6 +333,62 @@ test("the name that may be the wrong one stands before the press, and says where
   await page.getByRole("button", { name: "Set for this repository" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Nothing was written." })).toContainText("/planted/kept/config");
   await expect(page.getByTestId("git-name-email")).toHaveValue("kim@home.example");
+});
+
+test("a commit never carries the old name while another stands typed", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }], identity: identityWhere({ email: "kim@work.example" }) });
+  await title(page).fill("fix(shop): count refunds");
+  await page.getByTestId("git-name-change").click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  const email = page.getByTestId("git-name-email");
+  await email.fill("kim@home.example");
+  await expect(commit(page)).toHaveAttribute("aria-disabled", "true");
+  const set = page.getByRole("button", { name: "Set for this repository" });
+  await pressWaiting(page);
+  await expect(set).toBeFocused();
+  await title(page).press("Meta+Enter");
+  await expect(set).toBeFocused();
+  expect(await sent(page)).toEqual([]);
+
+  await page.getByTestId("git-name-fields").getByRole("button", { name: "Cancel" }).click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  await page.getByTestId("git-name-change").click();
+  await email.fill("kim@home.example");
+  await set.click();
+  await expect(commit(page)).not.toHaveAttribute("aria-disabled", "true");
+  await commit(page).click();
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+});
+
+test("a pull that leaves as many files changed still shows what it brought, and moves nothing", async ({ page }) => {
+  const many = Array.from({ length: 60 }, (_, index) => rowLike("src/app.ts", `src/file-${String(index).padStart(2, "0")}.ts`, { added: 1, removed: 1 }));
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed") }] },
+    { changes: changesWith(many, { branch: "main" }), git: { status: { ahead: 0, behind: 1 }, pull: { answer: { updated: true, message: null, guidance: null }, then: { behind: 0 }, ms: 200 } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await tickOf(page, "src/file-01.ts").click();
+  const column = page.getByTestId("git-column");
+  await column.evaluate((element) => element.scrollTo(0, 400));
+  const firstSeen = () => column.evaluate((element) => {
+    const top = element.getBoundingClientRect().top + 120;
+    const row = [...element.querySelectorAll<HTMLElement>("[data-path]")].find((each) => each.getBoundingClientRect().top >= top)!;
+    return `${row.dataset.path} ${Math.round(row.getBoundingClientRect().top)}`;
+  });
+  const reading = await firstSeen();
+  const historyReads = (await repositoryCalls(page, "git_repository_history")).length;
+
+  const after = many.map((row, index) => (index === 14 ? { ...row, added: 77, stamp: "from the pull" } : row));
+  await nowAnswers(page, changesWith(after, { branch: "main" }));
+  await page.getByTestId("git-bar").getByRole("button", { name: "Pull" }).click();
+  await expect(page.locator('[data-testid="git-file-row"][data-path="src/file-14.ts"]')).toContainText("+77");
+  await expect.poll(async () => (await repositoryCalls(page, "git_repository_history")).length).toBeGreaterThan(historyReads);
+  expect(await firstSeen()).toBe(reading);
+  await expect(title(page)).toHaveValue("fix(shop): count refunds");
+  await expect(commit(page)).toHaveText("Commit 59 files");
+  await column.evaluate((element) => element.scrollTo(0, 0));
+  await expect(tickOf(page, "src/file-01.ts")).not.toBeChecked();
 });
 
 test("a name everybody here already knows is not drawn", async ({ page }) => {
