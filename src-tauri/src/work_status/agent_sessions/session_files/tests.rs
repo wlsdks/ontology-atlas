@@ -1135,11 +1135,9 @@ fn a_secret_in_a_subagents_task_is_masked() {
 }
 
 mod steps_lease {
-    use std::time::{Duration, Instant};
-
     use serde_json::Value;
 
-    use super::super::super::{Reader, STEPS_LEASE, SessionRow};
+    use super::super::super::{Reader, SessionRow};
     use super::{Plants, SESSION_ID};
     use super::{SESSIONS, joined, listed, payload, plant, read_at, rows};
 
@@ -1169,18 +1167,12 @@ mod steps_lease {
     fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {
         let plants = plant("lease-alternate");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        assert_eq!(reader.steps_for_ask(true, start), (true, false));
+        assert_eq!(reader.steps_for_ask(true), (true, false));
         assert!(read_at(&plants, &mut reader.follower, plants.now_ms));
         let counts = answer(&plants, &reader, true)["toolUses"].clone();
         for ask in 1..60u64 {
             let steps_ask = ask % 2 == 0;
-            let now = start + Duration::from_secs(2 * ask);
-            assert_eq!(
-                reader.steps_for_ask(steps_ask, now),
-                (true, false),
-                "ask {ask}"
-            );
+            assert_eq!(reader.steps_for_ask(steps_ask), (true, false), "ask {ask}");
             assert!(
                 !read_at(&plants, &mut reader.follower, plants.now_ms),
                 "ask {ask}: the cursors held, nothing read again"
@@ -1195,34 +1187,31 @@ mod steps_lease {
         }
     }
 
-    /// Ten seconds with no steps ask, stepless asks or none, drop every step held.
+    /// What the lease does 10 s after the last steps ask, whether another ask came or none.
     #[test]
-    fn ten_seconds_with_no_steps_ask_drop_the_steps() {
+    fn the_lease_ending_drops_the_steps_with_no_ask_at_all() {
         let plants = plant("lease-ends");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        reader.steps_for_ask(true, start);
+        reader.steps_for_ask(true);
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         let serial = reader.serial;
-        for second in [2, 4, 6, 8] {
-            let now = start + Duration::from_secs(second);
-            assert_eq!(reader.steps_for_ask(false, now), (true, false));
-        }
-        assert_eq!(
-            reader.steps_for_ask(false, start + STEPS_LEASE),
-            (false, true),
-            "the lease ran out"
-        );
+        assert_eq!(reader.steps_for_ask(false), (true, false));
+        reader.end_steps();
         assert_eq!(reader.serial, serial + 1);
         assert!(!has_steps(&answer(&plants, &reader, true)), "nothing held");
+        assert_eq!(
+            reader.steps_for_ask(false),
+            (false, true),
+            "the counts are read again at once"
+        );
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(
             !has_steps(&answer(&plants, &reader, true)),
             "read without steps"
         );
         assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(12)),
+            reader.steps_for_ask(true),
             (true, true),
             "a steps ask renews it"
         );
@@ -1233,8 +1222,7 @@ mod steps_lease {
     fn the_switch_going_off_drops_the_steps_at_once() {
         let plants = plant("lease-switch");
         let mut reader = Reader::default();
-        let start = Instant::now();
-        reader.steps_for_ask(true, start);
+        reader.steps_for_ask(true);
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
         reader.switch_steps(false);
@@ -1243,15 +1231,96 @@ mod steps_lease {
             "dropped at once"
         );
         assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(1)),
-            (false, false),
+            reader.steps_for_ask(true),
+            (false, true),
             "a steps ask cannot turn it back on"
         );
         reader.switch_steps(true);
-        assert_eq!(
-            reader.steps_for_ask(true, start + Duration::from_secs(2)),
-            (true, true)
-        );
+        assert_eq!(reader.steps_for_ask(true), (true, true));
+    }
+
+    /// Your turn asks without steps on its own clock and may be the one that reads the files each
+    /// time; the steps ask after it, with no file due, still answers what was read.
+    #[test]
+    fn a_steps_ask_answers_the_trail_when_another_ask_read_the_files() {
+        use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+        use crate::work_status::agent_sessions::{READER, ReadStatus, sessions_read};
+        use crate::work_status::step_trail;
+        let plants = plant("trail-starved");
+        plants
+            .scratch
+            .write(&plants.repo.join(".git/HEAD"), "ref: refs/heads/main\n");
+        for folder in ["objects", "refs"] {
+            std::fs::create_dir_all(plants.repo.join(".git").join(folder)).expect("folder");
+        }
+        let process = AgentProcess {
+            pid: super::PID,
+            tool: AgentTool::ClaudeCode,
+            started_at: SESSIONS[0].1,
+            folder: plants.repo.clone(),
+            terminal: None,
+        };
+        let mut guard = READER.lock().expect("the reader");
+        let reader = guard.insert(Reader::default());
+        let now = std::time::Instant::now();
+        reader.take(ReadStatus::Read, listed(&plants.repo, SESSION_ID));
+        assert!(reader.pace.take_turn(now, &SESSIONS));
+        reader.pace.read_ended(now);
+        reader.steps_for_ask(true);
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        reader.records_pace.read_at(now);
+        drop(guard);
+        let ask = |steps| {
+            sessions_read(
+                &plants.repo,
+                std::slice::from_ref(&process),
+                &plants.repo,
+                None,
+                steps,
+            )
+        };
+        assert!(ask(false).is_some());
+        assert!(step_trail::read(&plants.repo, None).is_none());
+        assert!(ask(true).is_some());
+        let read = step_trail::read(&plants.repo, None).expect("a trail");
+        assert_eq!(read.hands.len(), 5);
+    }
+
+    /// With a page that asks nothing more, the lease's own end empties the reader and the trail.
+    #[test]
+    fn the_lease_ending_with_no_ask_empties_the_trail() {
+        use crate::work_status::agent_sessions::{READER, end_steps, known_hands};
+        use crate::work_status::step_trail;
+        let plants = plant("lease-trail");
+        let listed = listed(&plants.repo, SESSION_ID);
+        let worktrees = [(plants.repo.clone(), "main".to_string())];
+        let hold = || {
+            let mut guard = READER.lock().expect("the reader");
+            let reader = guard.insert(Reader::default());
+            assert_eq!(reader.steps_for_ask(true), (true, false));
+            read_at(&plants, &mut reader.follower, plants.now_ms);
+            let joined = joined(&listed, &SESSIONS, &worktrees);
+            step_trail::publish(
+                &plants.repo,
+                known_hands(&joined, &reader.follower),
+                plants.now_ms,
+            );
+            drop(guard);
+            let read = step_trail::read(&plants.repo, None).expect("a trail");
+            assert!(!read.hands.is_empty());
+        };
+        let holds_none = || {
+            let guard = READER.lock().expect("the reader");
+            let reader = guard.as_ref().expect("a reader");
+            let hands = reader.follower.known_hands(&super::key(), super::PID);
+            hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
+        };
+        hold();
+        end_steps();
+        assert!(holds_none());
+        hold();
+        crate::work_status::agent_sessions::set_steps_read(false);
+        assert!(holds_none(), "the switch going off does the same");
     }
 }
 
@@ -1524,5 +1593,70 @@ fn all_sessions_together_hold_at_most_5000_steps() {
     assert!(
         follower.sessions.is_empty(),
         "nothing held with the switch off"
+    );
+}
+
+/// Acceptance criterion 4, from the files to the page's answer: a session and its subagent, the
+/// tracked files their steps opened, and nothing planted, no whole command and no tool-use id.
+#[test]
+fn a_trail_answers_each_hand_and_carries_nothing_planted() {
+    use crate::work_status::step_trail::Held;
+    use crate::work_status::tracked_files::TrackedFiles;
+    let plants = plant("trail");
+    let input = json!({"command": "cat src/lib.rs notes.txt", "description": "Show it"});
+    plants.scratch.append(
+        &plants.session_file,
+        &(tool_use(&plants.repo, plants.now_ms - 400, "Bash", input.clone())
+            + &tool_result(
+                &plants.repo,
+                plants.now_ms,
+                &tool_use_id("Bash", &input),
+                false,
+            )),
+    );
+    let mut follower = Follower::default();
+    read_at(&plants, &mut follower, plants.now_ms);
+    let hands = follower.known_hands(&key(), PID);
+    assert_eq!(hands.len(), 5, "the lead and the four running");
+    let mut held = Held::new();
+    held.publish(&plants.repo, hands, plants.now_ms);
+    let tracked = TrackedFiles::from_names(vec![(
+        plants.repo.clone(),
+        "main".into(),
+        vec!["src/lib.rs".into(), "src/a.rs".into()],
+    )]);
+    let read = held.read(&plants.repo, &tracked, None).expect("a trail");
+    let text = format!(
+        "{} {read:?}",
+        serde_json::to_string(&read).expect("serializes")
+    );
+    for secret in [
+        PLANTED,
+        SESSION_ID,
+        "toolu_",
+        "notes.txt\",\"worktreeId",
+        "full",
+    ] {
+        assert!(!text.contains(secret), "{secret} reached {text}");
+    }
+    assert!(
+        !text.contains(&*plants.scratch.0.to_string_lossy()),
+        "{text}"
+    );
+    let lead = serde_json::to_value(&read.hands[0]).expect("serializes");
+    assert_eq!(lead["subagent"], Value::Null);
+    let last = lead["steps"]
+        .as_array()
+        .and_then(|steps| steps.last())
+        .expect("a step");
+    assert_eq!(
+        last["files"],
+        json!([{"worktreeId": "main", "path": "src/lib.rs", "act": "read"}]),
+        "the one Git tracks"
+    );
+    let printed = format!("{:?}", follower.known_hands(&key(), PID));
+    assert!(
+        !printed.contains("lib.rs") && !printed.contains("git"),
+        "{printed}"
     );
 }

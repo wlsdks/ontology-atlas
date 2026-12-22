@@ -13,6 +13,7 @@ use super::{
     BLOCK_WORDS, INPUT_MAX_BYTES, LEAD_IN, LOOPS, Operator, RedirectKind, Token, WRAPPERS,
     is_assignment, mask_secrets, tokenize, value_of, without_wrappers,
 };
+use crate::work_status::tracked_files::Act;
 
 /// The most files one step names.
 pub(crate) const FILES_MAX: usize = 20;
@@ -21,8 +22,8 @@ pub(crate) const FILES_MAX: usize = 20;
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct NamedFile {
     pub(crate) path: PathBuf,
-    /// The program writes it; `false`: it only reads.
-    pub(crate) changes: bool,
+    /// `Change`: the program writes it.
+    pub(crate) act: Act,
 }
 
 /// A program that opens the files it is given, and the options known to leave that certain.
@@ -202,11 +203,12 @@ fn certain_files(tokens: &[Token], folder: Option<&Path>) -> Option<Vec<NamedFil
                         folder = Some(from_folder(folder.as_deref(), to)?);
                     }
                     Effect::Files(named) if runs => {
-                        for (path, changes) in named {
+                        for (path, act) in named {
                             let path = from_folder(folder.as_deref(), path)?;
                             match files.iter_mut().find(|file| file.path == path) {
-                                Some(file) => file.changes |= changes,
-                                None => files.push(NamedFile { path, changes }),
+                                Some(file) if act == Act::Change => file.act = act,
+                                Some(_) => {}
+                                None => files.push(NamedFile { path, act }),
                             }
                         }
                     }
@@ -277,8 +279,8 @@ fn chains(tokens: &[Token]) -> Option<Vec<Vec<Link<'_>>>> {
 enum Effect<'a> {
     /// `cd` to a literal path.
     Folder(&'a str),
-    /// The paths it opens, and whether it writes them.
-    Files(Vec<(&'a str, bool)>),
+    /// The paths it opens, and what it does to them.
+    Files(Vec<(&'a str, Act)>),
     Nothing,
 }
 
@@ -340,10 +342,20 @@ fn may_answer_no(command: &[Token]) -> bool {
     program_of(command).is_some_and(|program| ANSWERS_NO.contains(&program))
 }
 
+/// Leaves out the path, so no log line, error or panic message can carry it.
+impl std::fmt::Debug for NamedFile {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NamedFile")
+            .field("act", &self.act)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Opener {
     /// The files `args` name; `None` for an argument that leaves a doubt, a folder, or no file at
     /// all with nothing piped in, which reads a folder or waits for the keyboard.
-    fn files<'a>(&self, args: &[&'a Token], piped: bool) -> Option<Vec<(&'a str, bool)>> {
+    fn files<'a>(&self, args: &[&'a Token], piped: bool) -> Option<Vec<(&'a str, Act)>> {
         let mut args = args
             .iter()
             .map(|token| literal(token))
@@ -352,7 +364,7 @@ impl Opener {
             .peekable();
         let mut operands = vec![];
         let mut scripts = vec![];
-        let mut changes = false;
+        let mut act = Act::Read;
         let mut stops_early = false;
         let mut options_ended = false;
         while let Some(arg) = args.next() {
@@ -376,7 +388,7 @@ impl Opener {
                 for (at, flag) in arg.char_indices().skip(1) {
                     let rest = arg.get(at + flag.len_utf8()..).unwrap_or_default();
                     if self.name == "sed" && flag == 'i' {
-                        changes = true;
+                        act = Act::Change;
                         // BSD's sed takes the backup suffix as the next word, GNU's never does.
                         if rest.is_empty()
                             && args
@@ -416,7 +428,7 @@ impl Opener {
         {
             return None;
         }
-        Some(files.into_iter().map(|path| (path, changes)).collect())
+        Some(files.into_iter().map(|path| (path, act)).collect())
     }
 }
 

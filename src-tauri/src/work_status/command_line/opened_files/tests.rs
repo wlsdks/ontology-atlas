@@ -1,13 +1,14 @@
 use std::path::Path;
 
 use super::{FILES_MAX, files_opened};
+use crate::work_status::tracked_files::Act;
 
 /// The files named in `/w`, a changed one with a `*` behind it.
 fn named(command: &str) -> Vec<String> {
     files_opened(command, Some(Path::new("/w")))
         .iter()
         .map(|file| {
-            let mark = if file.changes { "*" } else { "" };
+            let mark = if file.act == Act::Change { "*" } else { "" };
             format!("{}{mark}", file.path.display())
         })
         .collect()

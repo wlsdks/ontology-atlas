@@ -22,6 +22,7 @@ use serde::Serialize;
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
 use super::worktree_of;
+use crate::work_status::step_trail::{HandKey, KnownHand};
 use file_read::FileRead;
 use records::Record;
 use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids, transcript_path};
@@ -208,6 +209,27 @@ impl Follower {
         self.sessions.get(key)?.facts.as_ref()
     }
 
+    /// The steps of a session's lead and of its running subagents, for the step trail; none before
+    /// its file was found.
+    pub(crate) fn known_hands(&self, key: &SessionKey, pid: u32) -> Vec<KnownHand> {
+        let Some(followed) = self.sessions.get(key) else {
+            return vec![];
+        };
+        let Some(lead) = followed.accepted() else {
+            return vec![];
+        };
+        let mut hands = vec![lead.file.known_hand(HandKey {
+            pid,
+            subagent: None,
+        })];
+        hands.extend(followed.running.iter().filter_map(|id| {
+            let subagent = Some(followed.numbers.of(id));
+            let file = &followed.subagents.get(id)?.file;
+            Some(file.known_hand(HandKey { pid, subagent }))
+        }));
+        hands
+    }
+
     pub(crate) fn clear(&mut self) {
         self.sessions.clear();
     }
@@ -218,6 +240,8 @@ struct Followed {
     /// One per config home whose `projects/` holds a folder of the session's name.
     files: Vec<SessionFile>,
     subagents: HashMap<String, Subagent>,
+    /// Ids of the subagents the last read found running.
+    running: Vec<String>,
     /// Each subagent's number, in start order from 1, kept while the session is followed.
     numbers: Numbers,
     facts: Option<SessionFacts>,
@@ -260,10 +284,7 @@ impl Followed {
         reading: &Reading,
     ) -> bool {
         let mut budget = SESSION_READ_CAP_BYTES;
-        let has_accepted = self
-            .files
-            .iter()
-            .any(|file| file.verdict == Verdict::Accepted);
+        let has_accepted = self.accepted().is_some();
         if !has_accepted {
             let cwd = target.cwd.to_string_lossy();
             for folder in homes::project_folders(homes, &cwd) {
@@ -291,11 +312,12 @@ impl Followed {
         let facts = match accepted {
             None => {
                 self.subagents.clear();
+                self.running.clear();
                 SessionFacts::unknown()
             }
             Some(file) => {
                 let folder = file.folder.join(target.key.file_stem()).join("subagents");
-                let found = follow_subagents(
+                let mut found = follow_subagents(
                     &mut self.subagents,
                     &mut self.numbers,
                     file,
@@ -320,17 +342,26 @@ impl Followed {
                     &mut self.first_reads_bytes,
                     reading,
                 );
-                SessionFacts {
+                found.drop_ended(file);
+                let facts = SessionFacts {
                     model: file.model.clone(),
                     tool_uses: file.file.tool_uses.read(reading.now_ms),
-                    subagents: found.read(&self.subagents, &self.numbers, file, reading),
+                    subagents: found.read(&self.subagents, &self.numbers, reading),
                     steps: reading.steps.then(|| file.file.trail.steps(true)),
-                }
+                };
+                self.running = found.running;
+                facts
             }
         };
         let changed = self.facts.as_ref() != Some(&facts);
         self.facts = Some(facts);
         changed
+    }
+
+    fn accepted(&self) -> Option<&SessionFile> {
+        self.files
+            .iter()
+            .find(|file| file.verdict == Verdict::Accepted)
     }
 
     fn file_reads(&mut self) -> impl Iterator<Item = &mut FileRead> {
@@ -587,33 +618,29 @@ struct FoundSubagents {
 }
 
 impl FoundSubagents {
-    /// What the row says of them: one whose end was found reading back is gone, and one ended by
-    /// a notification with a status Atlas does not know is unknown.
+    /// One whose end was found reading back is gone, and one ended by a notification with a
+    /// status Atlas does not know is unknown.
+    fn drop_ended(&mut self, file: &SessionFile) {
+        self.running.retain(|id| !file.ended.contains(id));
+        let running = self.running.len();
+        self.running.retain(|id| !file.odd.contains(id));
+        self.unknown += running - self.running.len();
+    }
+
+    /// What the row says of them.
     fn read(
-        mut self,
+        &self,
         followed: &HashMap<String, Subagent>,
         numbers: &Numbers,
-        file: &SessionFile,
         reading: &Reading,
     ) -> SubagentsRead {
-        let mut runs = vec![];
-        for id in &self.running {
-            if file.ended.contains(id) {
-                continue;
-            }
-            if file.odd.contains(id) {
-                self.unknown += 1;
-                continue;
-            }
-            runs.extend(
-                followed
-                    .get(id)
-                    .and_then(|subagent| subagent.run(numbers.of(id), reading)),
-            );
-        }
+        let runs = self.running.iter().filter_map(|id| {
+            let subagent = followed.get(id)?;
+            subagent.run(numbers.of(id), reading)
+        });
         SubagentsRead {
             status: self.status,
-            running: in_order(runs),
+            running: in_order(runs.collect()),
             unknown: self.unknown,
         }
     }

@@ -10,6 +10,7 @@ mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -19,13 +20,13 @@ use crate::work_status::command_line::{
     DESCRIPTION_MAX_CHARS, NamedFile, StepLine, empty_line, files_opened, masked_line,
     read_command, target_line,
 };
+use crate::work_status::step_trail::{KnownStep, TrailLine, WINDOW_MS};
+use crate::work_status::tracked_files::Act;
 
 /// The steps an opened agent lists.
 pub(crate) const RECENT_KEPT: usize = 8;
 /// Background commands still running, the newest kept.
 pub(crate) const BACKGROUND_KEPT: usize = 4;
-/// How far back steps are kept; the last `RECENT_KEPT` and any still running stay past it.
-pub(crate) const WINDOW_MS: i64 = 15 * 60 * 1000;
 /// The most steps kept of one agent, the oldest out first.
 pub(crate) const STEPS_KEPT: usize = 200;
 /// Numbers left free before the steps that follow a stretch passed over: more than any stretch
@@ -61,17 +62,30 @@ pub(crate) struct AgentSteps {
 
 struct Held {
     id: String,
-    step: AgentStep,
+    /// Shared with what the trail answers from, so a step that did not change is the same one.
+    step: Arc<KnownStep>,
+    /// The whole command, masked, while a row may show it.
+    full: Option<String>,
     question: Option<PlainText>,
-    /// What it opened unless it failed; which of them Git tracks is not known here.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "read by the step trail once its command is wired in"
-        )
-    )]
-    files: Vec<NamedFile>,
+}
+
+impl Held {
+    fn shown(&self) -> AgentStep {
+        let step = &*self.step;
+        AgentStep {
+            tool: step.tool.clone(),
+            line: StepLine {
+                words: step.line.words.clone(),
+                full: self.full.clone(),
+                description: step.line.description.clone(),
+                script_lines: step.line.script_lines,
+                kind: step.line.kind,
+            },
+            started_at_ms: step.started_at_ms,
+            ended_at_ms: step.ended_at_ms,
+            failed: step.failed,
+        }
+    }
 }
 
 struct Background {
@@ -169,8 +183,11 @@ impl Trail {
 
     fn end(&mut self, id: &str, at_ms: i64, is_error: bool) {
         if let Some(held) = self.steps.values_mut().find(|held| held.id == id) {
-            held.step.ended_at_ms.get_or_insert(at_ms);
-            held.step.failed |= is_error;
+            if held.step.ended_at_ms.is_none() || (is_error && !held.step.failed) {
+                let step = Arc::make_mut(&mut held.step);
+                step.ended_at_ms.get_or_insert(at_ms);
+                step.failed |= is_error;
+            }
         } else if let Some(unmatched) = &mut self.unmatched {
             unmatched.results.insert(id.to_string(), (at_ms, is_error));
         }
@@ -191,18 +208,29 @@ impl Trail {
             .unmatched
             .as_mut()
             .and_then(|unmatched| unmatched.results.remove(&tool_use.id));
-        let step = AgentStep {
-            tool,
-            line: line_of(tool_use, cwd),
-            started_at_ms: at_ms,
-            ended_at_ms: end.map(|(ended_ms, _)| ended_ms),
-            failed: end.is_some_and(|(_, is_error)| is_error),
+        let line = line_of(tool_use, cwd);
+        let held = Held {
+            id: tool_use.id.clone(),
+            step: Arc::new(KnownStep {
+                tool,
+                line: TrailLine {
+                    words: line.words,
+                    description: line.description,
+                    script_lines: line.script_lines,
+                    kind: line.kind,
+                },
+                started_at_ms: at_ms,
+                ended_at_ms: end.map(|(ended_ms, _)| ended_ms),
+                failed: end.is_some_and(|(_, is_error)| is_error),
+                named: files_of(tool_use, cwd),
+            }),
+            full: line.full,
+            question: (tool_use.name == QUESTION_TOOL)
+                .then_some(tool_use.input.question.as_deref())
+                .flatten()
+                .and_then(|text| masked_line(text, QUESTION_MAX_CHARS)),
         };
-        let question = (tool_use.name == QUESTION_TOOL)
-            .then_some(tool_use.input.question.as_deref())
-            .flatten()
-            .and_then(|text| masked_line(text, QUESTION_MAX_CHARS));
-        let still_runs = !step.failed
+        let still_runs = !held.step.failed
             && !self
                 .unmatched
                 .as_ref()
@@ -212,7 +240,7 @@ impl Trail {
                 id: tool_use.id.clone(),
                 step: AgentStep {
                     ended_at_ms: None,
-                    ..step.clone()
+                    ..held.shown()
                 },
             };
             self.background.insert(seq, running);
@@ -220,15 +248,7 @@ impl Trail {
                 self.background.pop_first();
             }
         }
-        self.steps.insert(
-            seq,
-            Held {
-                id: tool_use.id.clone(),
-                step,
-                question,
-                files: files_of(tool_use, cwd),
-            },
-        );
+        self.steps.insert(seq, held);
     }
 
     /// Lets go of steps that ended before the window and of the oldest past `STEPS_KEPT`, and of
@@ -243,7 +263,7 @@ impl Trail {
                     .is_none_or(|ended_ms| ended_ms >= now_ms - WINDOW_MS)
         });
         for held in self.steps.range_mut(..first_recent).map(|(_, held)| held) {
-            held.step.line.full = None;
+            held.full = None;
         }
         while self.steps.len() > STEPS_KEPT {
             self.steps.pop_first();
@@ -272,6 +292,19 @@ impl Trail {
         self.steps
             .range(self.first_recent()..)
             .map(|(_, held)| held)
+    }
+
+    /// Every step held, by its number.
+    pub(crate) fn known_steps(&self) -> BTreeMap<i64, Arc<KnownStep>> {
+        self.steps
+            .iter()
+            .map(|(seq, held)| (*seq, Arc::clone(&held.step)))
+            .collect()
+    }
+
+    /// The number the next step takes.
+    pub(crate) fn next_seq(&self) -> i64 {
+        self.next_seq
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -309,7 +342,7 @@ impl Trail {
     pub(crate) fn opened(&self) -> Vec<std::path::PathBuf> {
         self.steps
             .values()
-            .flat_map(|held| held.files.iter().map(|file| file.path.clone()))
+            .flat_map(|held| held.step.named.iter().map(|file| file.path.clone()))
             .collect()
     }
 
@@ -324,7 +357,7 @@ impl Trail {
             })
             .flatten();
         AgentSteps {
-            recent: self.recent().map(|held| held.step.clone()).collect(),
+            recent: self.recent().map(Held::shown).collect(),
             background: self
                 .background
                 .values()
@@ -340,16 +373,16 @@ impl Trail {
 /// command left running in the background names none, since its failure would not be seen.
 fn files_of(tool_use: &ToolUse, cwd: Option<&Path>) -> Vec<NamedFile> {
     let input = &tool_use.input;
-    let (path, changes) = match tool_use.name.as_str() {
+    let (path, act) = match tool_use.name.as_str() {
         "Bash" if !input.run_in_background => {
             return input
                 .command
                 .as_deref()
                 .map_or_else(Vec::new, |command| files_opened(command, cwd));
         }
-        "Read" => (&input.file_path, false),
-        "Edit" | "Write" | "MultiEdit" => (&input.file_path, true),
-        "NotebookEdit" => (&input.notebook_path, true),
+        "Read" => (&input.file_path, Act::Read),
+        "Edit" | "Write" | "MultiEdit" => (&input.file_path, Act::Change),
+        "NotebookEdit" => (&input.notebook_path, Act::Change),
         _ => return vec![],
     };
     let path = path.as_deref().map(Path::new).and_then(|path| {
@@ -358,7 +391,7 @@ fn files_of(tool_use: &ToolUse, cwd: Option<&Path>) -> Vec<NamedFile> {
         }
         Some(cwd?.join(path))
     });
-    path.map(|path| NamedFile { path, changes })
+    path.map(|path| NamedFile { path, act })
         .into_iter()
         .collect()
 }

@@ -95,7 +95,10 @@ fn git_spelling(relative: &Path) -> Option<String> {
 }
 
 /// The lists held now; empty until read, and 10 s after the last ask.
-#[expect(dead_code, reason = "no read lists tracked names yet")]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "no read lists tracked names yet")
+)]
 pub(super) fn current(_root: &Path) -> Arc<TrackedFiles> {
     Arc::default()
 }

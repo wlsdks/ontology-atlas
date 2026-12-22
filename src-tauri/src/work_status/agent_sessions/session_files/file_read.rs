@@ -10,7 +10,8 @@ use super::Reading;
 use super::records::{Record, read_record};
 use super::steps::ToolUseSteps;
 use super::tail::{Cursor, READ_CAP_BYTES, read_back, read_within};
-use super::trail::{Trail, WINDOW_MS};
+use super::trail::Trail;
+use crate::work_status::step_trail::{HandKey, KnownHand, WINDOW_MS};
 
 #[derive(Default)]
 pub(crate) struct FileRead {
@@ -37,6 +38,21 @@ struct Gap {
 impl FileRead {
     pub(crate) fn known_from_ms(&self) -> Option<i64> {
         self.known_from_ms
+    }
+
+    /// What the step trail answers from for this file's session or subagent.
+    pub(crate) fn known_hand(&self, hand: HandKey) -> KnownHand {
+        let steps = self.trail.known_steps();
+        let first_seq = steps.keys().next().copied();
+        KnownHand {
+            hand,
+            known_since_ms: self
+                .known_from_ms
+                .max(self.trail.cut_ms())
+                .unwrap_or_default(),
+            first_seq: first_seq.unwrap_or_else(|| self.trail.next_seq()),
+            steps,
+        }
     }
 
     /// Records before `ms` were read and not used.
