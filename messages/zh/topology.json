@@ -163,7 +163,7 @@
     "kindMeaningDomain": "像支付或登录这样长期存在的职责范围，把其中的能力归在一起。",
     "kindMeaningCapability": "人或其他系统能察觉到的、产品能做的事，例如：处理退款。",
     "kindMeaningElement": "让某项能力运作、职责明确的一部分代码，例如：令牌签名器。",
-    "parentLabel": "放入的领域",
+    "parentLabel": "放入位置",
     "parentNoMatch": "没有这个名字的领域。",
     "placeNoMatch": "没有这个名字的能力或领域。",
     "descriptionLabel": "一句话说明（可选）",
@@ -441,7 +441,7 @@
   },
   "manualWrite": {
     "undo": "撤销",
-    "undone": "已撤销，文件恢复原样。",
+    "undone": "已撤销对“{name}”的更改，文件恢复原样。",
     "undoChanged": "未撤销：那次更改之后，磁盘上的文件已被修改。",
     "undoNotLatest": "只能撤销最近的一次更改。",
     "undoOtherFolder": "未撤销：该更改是在另一个文件夹中做的。",

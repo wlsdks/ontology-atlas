@@ -172,7 +172,7 @@
     "vault": "いまはドキュメントの質問を読めませんでした。理由は<link>{place}</link>で確認できます。"
   },
   "notReadPlace": {
-    "sessions": "実行中画面",
+    "sessions": "実行中画面の「この画面が読むもの」",
     "harness": "ハーネス",
     "vault": "未検証"
   },

@@ -15,6 +15,8 @@ interface ManualWriteRequest {
   slug: string;
   /** A write that answers `false` changed nothing: no Undo is kept and no toast shows. */
   write: () => Promise<unknown>;
+  /** The concept changed, as the person knows it once the write is undone: the Undo notice names it. */
+  name: string;
   /** What the toast says; a function is read once the write is done. */
   message: string | (() => string);
   /** What the write left, when the caller knows it; a function is read once the write is done. */
@@ -106,7 +108,7 @@ export function useManualWriteUndo({
         }
         lastWriteRef.current = null;
         withdrawUndoToast();
-        toast.show(t("manualWrite.undone"), "info");
+        toast.show(t("manualWrite.undone", { name: write.name }), "info");
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
@@ -116,7 +118,7 @@ export function useManualWriteUndo({
   );
 
   const runManualWrite = useCallback(
-    async ({ slug, write, message, written, alsoSlug }: ManualWriteRequest) => {
+    async ({ slug, name, write, message, written, alsoSlug }: ManualWriteRequest) => {
       // A file that is not UTF-8 is refused here, before its write: Undo would put back replacement characters.
       const before = await readText(slug);
       const alsoBefore = alsoSlug === undefined ? null : await readText(alsoSlug);
@@ -131,7 +133,7 @@ export function useManualWriteUndo({
         const alsoAfter = await readText(alsoSlug);
         if (alsoAfter !== alsoBefore) files.push({ slug: alsoSlug, before: alsoBefore, after: alsoAfter });
       }
-      lastWriteRef.current = { id, folder: folderRef.current, files };
+      lastWriteRef.current = { id, name, folder: folderRef.current, files };
       undoToastIdRef.current = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
       return true;
     },

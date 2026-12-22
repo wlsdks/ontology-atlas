@@ -163,7 +163,7 @@
     "kindMeaningDomain": "決済やログインのように長く続く責任の範囲です。中のケイパビリティをまとめます。",
     "kindMeaningCapability": "人や別のシステムから見える、製品ができることです。例：返金を処理する。",
     "kindMeaningElement": "ケイパビリティを動かす、役割のはっきりしたコードの部分です。例：トークン署名器。",
-    "parentLabel": "入れるドメイン",
+    "parentLabel": "入れる場所",
     "parentNoMatch": "その名前のドメインはありません。",
     "placeNoMatch": "その名前のケイパビリティやドメインはありません。",
     "descriptionLabel": "一文の説明（任意）",
@@ -441,7 +441,7 @@
   },
   "manualWrite": {
     "undo": "元に戻す",
-    "undone": "元に戻しました。ファイルは前の状態です。",
+    "undone": "「{name}」の変更を元に戻しました。ファイルは前の状態です。",
     "undoChanged": "元に戻していません。その後ディスク上でファイルが変わりました。",
     "undoNotLatest": "元に戻せるのは最新の変更だけです。",
     "undoOtherFolder": "元に戻していません。別のフォルダーで行った変更です。",

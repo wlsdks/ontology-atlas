@@ -88,6 +88,18 @@ describe("CreateNodeForm", () => {
     );
   });
 
+  it("does not warn about the concept it has just made", async () => {
+    let finish = () => {};
+    renderCard({ onCreate: vi.fn(() => new Promise<boolean>((done) => { finish = () => done(true); })) });
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Enter" });
+    const { request, answer } = asked.at(-1)!;
+    await act(async () => answer({ stamp: request.stamp, found: { position: 0 } } as SimilarTitleReply));
+    expect(screen.queryByText(COPY.createAnyway)).toBeNull();
+    await act(async () => finish());
+  });
+
   it("keeps the field focused while an option is pressed, so WebKit's blur cannot close the list before the click", () => {
     renderCard();
     const parent = screen.getByTestId("create-node-parent");

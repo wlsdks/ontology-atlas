@@ -160,7 +160,10 @@ export function CreateNodeForm({
   const chosenPlace = places.find((place) => place.value === chosenParent);
   const parent = chosenPlace && !parentOptions.includes(chosenPlace) ? (chosenPlace.domain ?? "") : chosenParent;
   const parentLabel = parentOptions.find((option) => option.value === parent)?.label ?? parent;
-  const similar = useSimilarConcept(title, kind);
+  const similarNow = useSimilarConcept(title, kind);
+  // The new concept is on disk before the card leaves, and would be warned about as its own twin.
+  const [similarAtCreate, setSimilarAtCreate] = useState<KnowledgeGraphNode | null>(null);
+  const similar = creating ? similarAtCreate : similarNow;
   const parentMatches = useMemo(() => {
     if (parentQuery === null) return [];
     const needle = parentQuery.trim().toLowerCase();
@@ -170,6 +173,7 @@ export function CreateNodeForm({
   const submit = async (keepOpen: boolean) => {
     if (!canCreate) return;
     setCreating(true);
+    setSimilarAtCreate(similarNow);
     try {
       const created = await onCreate(
         {

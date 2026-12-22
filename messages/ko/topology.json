@@ -163,7 +163,7 @@
     "kindMeaningDomain": "결제나 로그인처럼 오래 가는 책임 영역이에요. 그 안의 기능을 묶어요.",
     "kindMeaningCapability": "사람이나 다른 시스템이 알아챌 수 있는, 제품이 하는 일이에요. 예: 환불 처리.",
     "kindMeaningElement": "기능이 돌아가게 하는, 맡은 일이 분명한 코드 부분이에요. 예: 토큰 서명기.",
-    "parentLabel": "들어갈 도메인",
+    "parentLabel": "들어갈 곳",
     "parentNoMatch": "그 이름의 도메인이 없어요.",
     "placeNoMatch": "그 이름의 기능이나 도메인이 없어요.",
     "descriptionLabel": "한 문장 설명 (선택)",
@@ -441,7 +441,7 @@
   },
   "manualWrite": {
     "undo": "되돌리기",
-    "undone": "되돌렸어요. 파일이 이전 그대로예요.",
+    "undone": "“{name}” 변경을 되돌렸어요. 파일이 이전 그대로예요.",
     "undoChanged": "되돌리지 않았어요. 그 뒤에 디스크에서 파일이 바뀌었어요.",
     "undoNotLatest": "가장 최근 변경만 되돌릴 수 있어요.",
     "undoOtherFolder": "되돌리지 않았어요. 다른 폴더에서 한 변경이에요.",

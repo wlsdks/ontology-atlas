@@ -172,7 +172,7 @@
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
-    "sessions": "실행 중 화면",
+    "sessions": "실행 중 화면의 ‘이 화면이 읽는 것’",
     "harness": "하네스",
     "vault": "미검증"
   },
