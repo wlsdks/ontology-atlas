@@ -56,15 +56,6 @@ export interface GitChangeEntry {
   readAt: number | null;
 }
 
-/** Rust `SnapshotCounts`. */
-interface GitSnapshotCounts {
-  added: number;
-  modified: number;
-  deleted: number;
-  renamed: number;
-  total: number;
-}
-
 /** Rust `GitStatusResult`. */
 export interface GitStatusResult {
   initialized: boolean;
@@ -97,7 +88,7 @@ export interface GitStatusResult {
   aheadWithoutMerges?: number;
   /** Of those, the ones touching the vault folder, as `gitHistory` lists it; absent with them. */
   aheadInFolder?: number;
-  /** Already-staged paths outside the vault; the snapshot leaves them alone (informational). */
+  /** Already-staged paths outside the vault (informational). */
   stagedOutsideVault: string[];
   /**
    * Whether a remote named `origin` exists, read locally. Absent means unknown, never "no remote": an
@@ -110,21 +101,14 @@ export interface GitStatusResult {
   headShortHash?: string | null;
   /** Full HEAD identity for a push bound to this status read. */
   headHash?: string | null;
-  /**
-   * A merge or rebase git stopped in the middle of; Commit, Pull and Push wait until it is finished
-   * in a terminal. Absent means none, or an older bridge.
-   */
-  operation?: "merge" | "rebase" | null;
+  /** An act git stopped in the middle of; Pull and Push wait until it ends. Absent means none, or an older bridge. */
+  operation?: GitOperation | null;
 }
 
-/** Rust `PushOutcome` — a failed push is guidance, not a crash: the commit is already local. */
-interface GitPushOutcome {
-  pushed: boolean;
-  remoteUrl: string | null;
-  message: string | null;
-  guidance: string | null;
-}
+/** An act git can stop in the middle of. `patches` is `git am`. */
+export type GitOperation = "merge" | "rebase" | "patches" | "cherry-pick" | "revert" | "bisect";
 
+/** Rust `PushOutcome`: a failed push is guidance, not a crash, since the commits are already local. */
 interface GitPushOnlyOutcome {
   pushed: boolean;
   upstreamSet: boolean;
@@ -144,21 +128,6 @@ export async function gitPushOnly(
   return invoke ? invoke<GitPushOnlyOutcome>('git_push_only', {
     vaultPath, expectedBranch, expectedHead, expectedUpstream, setUpstream,
   }) : null;
-}
-
-/** Rust `GitSnapshotResult`. */
-export interface GitSnapshotResult {
-  committed: boolean;
-  /** `"no-changes"`, or `null` when a commit was made. */
-  reason: string | null;
-  commitHash: string | null;
-  subject: string | null;
-  summary: string | null;
-  counts: GitSnapshotCounts;
-  files: GitChangeEntry[];
-  stagedOutsideVault: string[];
-  /** Populated only when push was opted into. */
-  push: GitPushOutcome | null;
 }
 
 /** Rust `GitCommitInfo`. */
@@ -293,7 +262,7 @@ export async function gitInit(vaultPath: string): Promise<GitInitResult | null> 
 
 /**
  * Pass only a URL the user typed; never suggest or detect one. Registering sends nothing: a push
- * needs another press through `gitSnapshot({ push: true })`.
+ * needs another press through `gitPushOnly`.
  */
 export async function gitSetRemote(
   vaultPath: string,
@@ -404,25 +373,6 @@ export async function gitInitProject(vaultPath: string, projectSlug: string): Pr
   return invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug });
 }
 
-/**
- * Commits the vault scope only, and only after an explicit click. With nothing to record, a push
- * still sends recorded steps. `setUpstream` is only for an explicit "send this branch" press;
- * never derive it from a missing upstream alone.
- */
-export async function gitSnapshot(
-  vaultPath: string,
-  options: { message?: string | null; push?: boolean; setUpstream?: boolean } = {},
-): Promise<GitSnapshotResult | null> {
-  const invoke = nativeInvoke();
-  if (!invoke) return null;
-  return invoke<GitSnapshotResult>('git_snapshot', {
-    vaultPath,
-    message: options.message ?? null,
-    push: options.push ?? false,
-    setUpstream: options.setUpstream ?? false,
-  });
-}
-
 export async function gitHistory(
   vaultPath: string,
   limit = 10,
@@ -473,6 +423,29 @@ export async function gitFetch(vaultPath: string): Promise<GitFetchResult | null
   const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitFetchResult>('git_fetch', { vaultPath });
+}
+
+/**
+ * When the branch this one follows was last fetched, by any program: milliseconds, or `null` when no
+ * fetch is on record. The one fact the bar takes from `git_incoming`.
+ */
+export async function gitLastFetch(vaultPath: string): Promise<number | null> {
+  const incoming = await nativeInvoke()?.<{ lastCheck: number | null }>('git_incoming', { vaultPath });
+  return incoming?.lastCheck ?? null;
+}
+
+/**
+ * Whether the repository has a `pre-push` hook. `git_push_only` starts no hook, so a push from Atlas
+ * leaves it out. The one fact the bar takes from `git_repository_changes`.
+ */
+export async function gitPushSkipsHook(vaultPath: string): Promise<boolean> {
+  const changes = await nativeInvoke()?.<{ hooks: { prePush: boolean } }>('git_repository_changes', { vaultPath });
+  return changes?.hooks.prePush ?? false;
+}
+
+/** Changed files of the whole repository; `null` while Git cannot count them, as under a lock. */
+export async function gitChangedFileCount(vaultPath: string): Promise<number | null> {
+  return (await nativeInvoke()?.<number | null>('git_changed_file_count', { vaultPath })) ?? null;
 }
 
 /**

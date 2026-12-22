@@ -1,49 +1,36 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { describeChangePath, parseUnifiedDiff, splitConceptChanges } from "@/shared/lib/git/atlas-git-record";
-import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import {
   isCanonicalConcept,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
-import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
+import type { RemoteAction } from "../lib/remote-state";
 import { buildConceptEgo, matchNodeId } from "../model/build-concept-ego";
 import { useFollowVaultChanges } from "../model/use-follow-vault-changes";
-import { useGitInit } from "../model/use-git-init";
-import { useGitProbe } from "../model/use-git-probe";
-import { useGitRemote } from "../model/use-git-remote";
 import { useGitRestore } from "../model/use-git-restore";
-import { useGitSnapshot } from "../model/use-git-snapshot";
 import { useGitWorkspace } from "../model/use-git-workspace";
 import { useWorkbenchSelection } from "../model/use-workbench-selection";
 import type { ChangedDocument } from "./PendingDocumentPane";
-import { DesktopBody, type GitStage } from "./DesktopBody";
-import { NoVaultSetup } from "./setup-panels";
+import { GitWorkbench } from "./GitWorkbench";
 import { cn } from "@/shared/lib/cn";
-import { PageHeaderBar, WaitStage } from "@/shared/ui";
+import { WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 
-/**
- * Git's body is a work area, so it wears the title bar's own gutter: the track, the columns and the
- * bar's folder name share one left x and one right x, and a wider window adds equal margins. A
- * gutter rather than a centred column, so the body still scrolls at the window's edge.
- */
+/** The tab wears the title bar's own gutter, so the columns and the bar share one left and one right x. */
 const GIT_BODY_GUTTER_X = PAGE_HEADER_FRAMES.page;
 
 /**
- * Atlas Git, the body of the history destination: setup mode until the screen can record,
- * then one workbench of step list, commit dock and the selection's detail. Trust charter:
- * mount-time queries are read-only, and writes run only from their own button's click.
+ * The documents of the open folder in Git: what is not committed, every commit, and the reader of the
+ * one that is picked. Mount-time queries are read-only; Discard and Restore run only from their own
+ * confirm.
  */
-
 export interface AtlasGitPanelProps {
-  /** Absolute path of the open folder; null or undefined shows the no-folder stage. */
-  vaultPath?: string | null;
-  /** What changed since this session's baseline; null until that is known. */
-  sessionChangeset?: GraphChanges | null;
+  /** Absolute path of the open folder, inside a repository. */
+  vaultPath: string;
   /**
    * The vault graph, used to map a step's files onto concepts. Passed in rather than read through
    * `useOntologyInsight`, so tests of this widget need no provider.
@@ -51,16 +38,30 @@ export interface AtlasGitPanelProps {
   graph?: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
   /** Concepts whose code changed after their document, from the map's evidence walk. */
   staleIds?: ReadonlySet<string>;
+  /** Fetch, Pull or Push while it runs from the page's bar: documents wait, one write at a time. */
+  remoteBusy?: RemoteAction | null;
+  /** When the followed branch was last fetched; `null` or absent when that is not known. */
+  lastFetchMs?: number | null;
+  /** Names where the branch stands; when it changes, the folder is read again. */
+  standing?: string;
+  /** A document was discarded or restored, so what the page reads of the repository is old. */
+  onWritten?: () => void;
+  /** What stands here when the folder's changes cannot be read. */
+  unreadable: (reason: string | null, retry: () => void) => ReactNode;
   className?: string;
 }
 
 const NO_STALE: ReadonlySet<string> = new Set();
 
 export function AtlasGitPanel({
-  vaultPath = null,
-  sessionChangeset = null,
+  vaultPath,
   graph = null,
   staleIds = NO_STALE,
+  remoteBusy = null,
+  lastFetchMs = null,
+  standing = "",
+  onWritten,
+  unreadable,
   className,
 }: AtlasGitPanelProps) {
   const t = useTranslations("atlasGit");
@@ -76,17 +77,10 @@ export function AtlasGitPanel({
     [tKinds],
   );
 
-  // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
-  const hydrated = useHydrated();
-
-  const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const {
     status,
     remoteState,
-    setOriginJustSaved,
-    currentBranch,
     changes,
-    predictedSubject,
     statusCounts,
     diffText,
     diffTooLarge,
@@ -190,6 +184,7 @@ export function AtlasGitPanel({
     focusedConceptId,
     setFocusedConceptId,
   } = useWorkbenchSelection({
+    vaultPath,
     history,
     historyHasMore,
     historyShort,
@@ -200,247 +195,112 @@ export function AtlasGitPanel({
     hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
-  // Before hydration (the server's HTML, the first client render) nothing is known yet, which is
-  // the loading stage.
-  const stage: GitStage = !hydrated
-    ? "loading"
-    : !vaultPath
-      ? "no-vault"
-      /*
-       * Missing git is its own state, not an error: it shows the `gitInstallGuide()` guidance
-       * under `surfaces.md`'s degradation-card contract.
-       */
-      : gitInstalled === false
-        ? "not-installed"
-      : loadState === "error"
-        ? "error"
-        : !status
-          ? "loading"
-          : status.initialized
-            ? "workbench"
-            : "not-initialized";
-
-  const {
-    confirming,
-    setConfirming,
-    pushOptIn,
-    setPushOptIn,
-    snapshotting,
-    snapshotResult,
-    snapshotError,
-    snapshotPushFailure,
-    snapshotMessage,
-    setSnapshotMessage,
-    confirmSnapshot,
-  } = useGitSnapshot({
-    vaultPath,
-    remoteState,
-    refresh,
-    failureLookup,
-    setSelectionChoice,
-    setSelectedPath,
-    setFollowed,
-  });
-  const { initRunning, initError, initCopyState, copyInitCommand, startTracking } = useGitInit({
-    vaultPath,
-    refresh,
-    failureLookup,
-  });
   const { restoreBusy, restoreNotice, restoreError, restoreDocument } = useGitRestore({
     vaultPath,
     t,
-    refresh,
+    refresh: async () => {
+      await refresh();
+      onWritten?.();
+    },
     failureLookup,
     setSelectionChoice,
     setSelectedPath,
     setJumpHash,
     setFollowed,
   });
-  const {
-    remoteOpen,
-    setRemoteOpen,
-    remoteUrl,
-    setRemoteUrl,
-    remoteRunning,
-    remoteError,
-    remoteNotice,
-    remoteBusy,
-    remoteActionNotice,
-    remoteActionError,
-    checkedAtMs,
-    runRemote,
-    submitRemote,
-  } = useGitRemote({
-    vaultPath,
-    t,
-    refresh,
-    failureLookup,
-    hasChanges,
-    setConfirming,
-    setPushOptIn,
-    remoteState,
-    currentBranch,
-    headHash: status?.headHash ?? null,
-    upstream: status?.upstream ?? null,
-    setOriginJustSaved,
-  });
-  useFollowVaultChanges({
-    vaultPath,
-    refresh,
-    followBusy: snapshotting || initRunning || remoteRunning || remoteBusy !== null || restoreBusy,
-  });
+  useFollowVaultChanges({ vaultPath, refresh, followBusy: remoteBusy !== null || restoreBusy });
+  const stood = useRef(standing);
+  const readAgain = useEffectEvent(() => void refresh());
+  useEffect(() => {
+    if (stood.current === standing) return;
+    stood.current = standing;
+    readAgain();
+  }, [standing]);
+  /* A Pull shows what it touches while it runs: the remote stretch's scope pane. */
+  const showPull = useEffectEvent(() => selectStep({ kind: "remote" }));
+  useEffect(() => {
+    if (remoteBusy === "pull") showPull();
+  }, [remoteBusy]);
 
-  const checkedAgo = useMemo(() => {
-    if (checkedAtMs === null) return null;
+  const lastFetch = useMemo(() => {
+    if (lastFetchMs === null) return null;
     try {
-      return format.relativeTime(new Date(checkedAtMs), Math.max(historyNowMs, checkedAtMs));
+      return t("bar.lastFetch", { when: format.relativeTime(new Date(lastFetchMs), Math.max(historyNowMs, lastFetchMs)) });
     } catch {
       return null;
     }
-  }, [checkedAtMs, format, historyNowMs]);
-  const branchRef =
-    stage === "workbench" && status?.branch ? (
-      <span
-        data-testid="atlas-git-location-ref"
-        title={status.upstream ? `${status.branch} → ${status.upstream}` : status.branch}
-        className="inline-flex min-w-0 items-center gap-1.5 font-mono text-label leading-label text-[color:var(--color-text-tertiary)]"
-      >
-        <span className="truncate">{remoteState === "detached" ? (status.headShortHash ?? status.branch) : status.branch}</span>
-        {status.upstream ? (
-          <span className="truncate text-[color:var(--color-text-quaternary)]">→ {status.upstream}</span>
-        ) : null}
-      </span>
-    ) : null;
+  }, [lastFetchMs, format, historyNowMs, t]);
+  const stage = loadState === "error" ? "error" : status?.initialized ? "workbench" : "loading";
 
   return (
     <section
       aria-label={t("title")}
       data-testid="atlas-git-panel"
       data-stage={stage}
-      // No border or background: GitPage owns the frame, so a card shell here would double it.
-      className={cn("flex w-full min-h-0 flex-col", className)}
+      className={cn(
+        "relative flex w-full min-h-0 flex-col",
+        GIT_BODY_GUTTER_X,
+        stage === "workbench" ? "overflow-hidden" : cn("overflow-y-auto", PAGE_STAGE_FILL),
+        className,
+      )}
     >
-      <PageHeaderBar
-        frame="page"
-        title={t("title")}
-        titleAs={stage === "workbench" ? "h1" : "p"}
-        meta={branchRef}
-      />
-      <div
-        className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-y-auto",
-          GIT_BODY_GUTTER_X,
-          stage === "workbench"
-            ? // Below `lg` the bottom tab bar overlays the page, so the last surface reserves
-              // its height (design.md touch contract).
-              "pt-7 overflow-hidden"
-            : PAGE_STAGE_FILL,
-        )}
-      >
-        {stage === "loading" ? (
-          <WaitStage
-            mark="reading"
-            title={t("loading")}
-            detail={t("scopeNotice")}
-            delayed
-            data-testid="atlas-git-loading"
-            className={PAGE_WAIT_LIFT}
-          />
-        ) : stage === "workbench" ||
-          stage === "not-installed" ||
-          stage === "not-initialized" ||
-          stage === "error" ? (
-          <DesktopBody
-            snapshotMessage={snapshotMessage}
-            setSnapshotMessage={setSnapshotMessage}
-            hostPlatformHint={
-              typeof navigator === "undefined"
-                ? ""
-                : navigator.platform || navigator.userAgent
+      {stage === "error" ? (
+        unreadable(loadErrorText, () => void refresh())
+      ) : stage === "loading" || !status ? (
+        <WaitStage
+          mark="reading"
+          title={t("loading")}
+          detail={t("scopeNotice")}
+          delayed
+          data-testid="atlas-git-loading"
+          className={PAGE_WAIT_LIFT}
+        />
+      ) : (
+        <GitWorkbench
+          t={t}
+          vaultPath={vaultPath}
+          status={status}
+          documents={documents}
+          otherChanges={others}
+          statusCounts={statusCounts}
+          changeCount={changes.length}
+          selection={selection}
+          setSelection={selectStep}
+          diffFiles={diffFiles}
+          diffTooLarge={diffTooLarge}
+          history={localizedHistory}
+          historyHasMore={historyHasMore}
+          historyMoreBusy={historyShort}
+          historyNowMs={historyNowMs}
+          onMoreHistory={loadMoreHistory}
+          onRestoreDocument={restoreDocument}
+          onJumpToCommit={jumpToCommit}
+          followed={followed}
+          whenOf={(isoTime: string) => {
+            const instant = new Date(isoTime);
+            if (Number.isNaN(instant.getTime())) return isoTime;
+            try {
+              return format.relativeTime(instant, historyNowMs);
+            } catch {
+              return isoTime;
             }
-            onRecheckGit={() => {
-              void probeGit();
-              void refresh();
-            }}
-            key={stage}
-            t={t}
-            vaultPath={vaultPath ?? null}
-            stage={stage}
-            loadErrorText={loadErrorText}
-            status={status}
-            documents={documents}
-            otherChanges={others}
-            statusCounts={statusCounts}
-            changeCount={changes.length}
-            predictedSubject={predictedSubject}
-            hasChanges={hasChanges}
-            confirming={confirming}
-            setConfirming={setConfirming}
-            pushOptIn={pushOptIn}
-            setPushOptIn={setPushOptIn}
-            snapshotting={snapshotting}
-            snapshotResult={snapshotResult}
-            snapshotPushFailure={snapshotPushFailure}
-            snapshotError={snapshotError}
-            confirmSnapshot={confirmSnapshot}
-            onRetry={refresh}
-            selection={selection}
-            setSelection={selectStep}
-            diffFiles={diffFiles}
-            diffTooLarge={diffTooLarge}
-            history={localizedHistory}
-            historyHasMore={historyHasMore}
-            historyMoreBusy={historyShort}
-            onMoreHistory={loadMoreHistory}
-            onRestoreDocument={restoreDocument}
-            onJumpToCommit={jumpToCommit}
-            followed={followed}
-            whenOf={(isoTime: string) => {
-              const instant = new Date(isoTime);
-              if (Number.isNaN(instant.getTime())) return isoTime;
-              try {
-                return format.relativeTime(instant, historyNowMs);
-              } catch {
-                return isoTime;
-              }
-            }}
-            restoreBusy={restoreBusy}
-            restoreNotice={restoreNotice}
-            restoreError={restoreError}
-            selectedPath={selectedPath}
-            setSelectedPath={setSelectedPath}
-            initRunning={initRunning}
-            initError={initError}
-            initCopyState={initCopyState}
-            onInit={startTracking}
-            onCopyInitCommand={copyInitCommand}
-            remoteOpen={remoteOpen}
-            setRemoteOpen={setRemoteOpen}
-            remoteUrl={remoteUrl}
-            setRemoteUrl={setRemoteUrl}
-            remoteRunning={remoteRunning}
-            remoteError={remoteError}
-            remoteNotice={remoteNotice}
-            onSetRemote={submitRemote}
-            remoteState={remoteState}
-            remoteBusy={remoteBusy}
-            onRemoteAction={(kind) => void runRemote(kind)}
-            remoteActionNotice={remoteActionNotice}
-            remoteActionError={remoteActionError}
-            checkedAgo={checkedAgo}
-            historyNowMs={historyNowMs}
-            staleIds={staleIds}
-            sessionChangeset={sessionChangeset}
-            concepts={conceptsByHash}
-            egoFor={egoFor}
-            kindLabel={kindLabel}
-            focusedConceptId={focusedConceptId}
-            setFocusedConceptId={setFocusedConceptId}
-          />
-        ) : (
-          <NoVaultSetup key={stage} t={t} />
-        )}
-      </div>
+          }}
+          restoreBusy={restoreBusy}
+          restoreNotice={restoreNotice}
+          restoreError={restoreError}
+          selectedPath={selectedPath}
+          setSelectedPath={setSelectedPath}
+          remoteState={remoteState}
+          remoteBusy={remoteBusy}
+          lastFetch={lastFetch}
+          concepts={conceptsByHash}
+          staleIds={staleIds}
+          egoFor={egoFor}
+          kindLabel={kindLabel}
+          focusedConceptId={focusedConceptId}
+          setFocusedConceptId={setFocusedConceptId}
+        />
+      )}
     </section>
   );
 }

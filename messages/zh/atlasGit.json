@@ -8,8 +8,8 @@
   "notInitialized": "此文件夹还不是 Git 仓库",
   "notInitializedHint": "此文件夹已作为地图打开。将它设为 Git 仓库后，每次编辑都可以提交、查看和回退。",
   "noUpstream": "还没有远程仓库",
-  "neverSent": "此分支从未推送到 origin",
-  "sendBranchHint": "首次将 {branch} 推送到 origin。此后推送和拉取会跟随 origin/{branch}。仅在你点击时执行。",
+  "neverSent": "{branch} 还没有对应的远程分支",
+  "sendBranchHint": "将此分支的提交推送到 origin/{branch}。此后推送和拉取都使用它。",
   "detachedHead": "当前检出的是某个提交，不是分支。推送需要分支。",
   "upstreamUnknown": "此分支尚未设置上游",
   "statusAdded": "新增 {count} 个",
@@ -96,8 +96,8 @@
   "remotePushUnknownHint": "还不知道要推送的提交数。按“重新检查”读取。",
   "remotePushNoneHint": "相对于上次检查的远程状态，没有要推送的提交。",
   "remotePushCommitsFirstHint": "{count, plural, other {# 处更改}}尚未提交。点击会先打开提交步骤，确认前不会推送。",
-  "remoteBusy": "正在检查…",
-  "remoteDoneFetch": "已获取：{summary}",
+  "remoteBusy": "正在获取…",
+  "remoteDoneFetch": "已获取。",
   "remoteDonePull": "{count, plural, =0 {已是最新，没有可拉取的更改。} other {已拉取。仓库中有 # 个文件发生了更改。}}",
   "remoteDonePullUncounted": "已拉取。",
   "remotePullInWay": "未拉取。请先移走拉取会覆盖的文件：{names}",
@@ -206,9 +206,9 @@
     "check": "重新检查",
     "checkedAgo": "{when} 检查",
     "same": "与这台电脑相同",
-    "pulling": "正在接收…",
+    "pulling": "正在拉取…",
     "pullingWhole": "正在接收… 整个仓库",
-    "pushing": "正在发送…",
+    "pushing": "正在推送…",
     "nothingEdited": "没有已编辑的文档",
     "busyWait": "正在进行的操作结束后可以按",
     "orderStep": "第 {order} 步",
@@ -242,5 +242,44 @@
     "rebaseWait": "等待变基完成",
     "unpushedUnknown": "不确定是否已推送"
   },
-  "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作状态中清理"
+  "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作状态中清理",
+  "tabs": {
+    "repository": "仓库",
+    "ontology": "本体",
+    "documents": "文档"
+  },
+  "calm": {
+    "clean": "没有要提交的更改"
+  },
+  "bar": {
+    "toPull": "{count, number} 个待拉取的提交",
+    "toPush": "{count, number} 个未推送的提交",
+    "lastFetch": "上次获取：{when}",
+    "noFetch": "没有获取记录",
+    "noRemote": "提交保存在这台电脑上",
+    "noBranch": "不在分支上",
+    "pushSkipsHook": "Atlas 会跳过 pre-push 钩子。",
+    "pullInWay": "未拉取。请先移走拉取会覆盖的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
+    "pushSkipsHookShort": "跳过 pre-push 钩子",
+    "wait": {
+      "nothingToPush": "没有要推送的提交",
+      "pullFirst": "先拉取，然后才能推送。",
+      "detached": "切换到分支后即可操作"
+    }
+  },
+  "merge": {
+    "title": "合并未完成"
+  },
+  "stopped": {
+    "title": "未完成的操作：{operation}",
+    "body": "请在终端中完成或中止。",
+    "operation": {
+      "rebase": "变基",
+      "cherryPick": "拣选（cherry-pick）",
+      "revert": "还原（revert）",
+      "bisect": "二分查找（bisect）",
+      "patches": "应用补丁"
+    }
+  },
+  "remoteFetch": "Fetch"
 }

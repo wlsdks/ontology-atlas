@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { GitPage } from '@/views/git';
+import { GitPage, gitSearch } from '@/views/git';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -10,13 +10,17 @@ const head: ScreenHead = {
   description: { namespace: 'metadata', key: 'descriptions.git' },
 };
 
-export const Route = createFileRoute('/$locale/_app/git')({ staticData: { head }, component: GitRoute });
+export const Route = createFileRoute('/$locale/_app/git')({
+  staticData: { head },
+  validateSearch: gitSearch,
+  component: GitRoute,
+});
 
 function GitRoute() {
   return (
     <>
       <ScreenTitle head={head} />
-      <GitPage />
+      <GitPage search={Route.useSearch()} />
     </>
   );
 }

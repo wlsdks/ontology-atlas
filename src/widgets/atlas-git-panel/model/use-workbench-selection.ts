@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import { HISTORY_PAGE } from "./git-workspace-read";
 import type { DocumentFollow } from "../lib/document-follow";
@@ -7,7 +8,9 @@ export type WorkbenchSelection = { kind: "pending" } | { kind: "commit"; hash: s
 
 export type FollowedStep = DocumentFollow & { hash: string };
 
+/** What a person had open here, remembered per folder so leaving the screen and coming back finds it. */
 export function useWorkbenchSelection({
+  vaultPath,
   history,
   historyHasMore,
   historyShort,
@@ -17,6 +20,7 @@ export function useWorkbenchSelection({
   hasChanges,
   hasRemoteOnly,
 }: {
+  vaultPath: string;
   history: readonly GitCommitInfo[];
   historyHasMore: boolean;
   historyShort: boolean;
@@ -27,19 +31,22 @@ export function useWorkbenchSelection({
   /** Commits wait on the upstream, so the remote stretch has a row to select. */
   hasRemoteOnly: boolean;
 }) {
-  const [focusedConceptId, setFocusedConceptId] = useState<string | null>(null);
+  const [focusedConceptId, setFocusedConceptId] = useArrivalMemory<string | null>(`${vaultPath}:git-concept`, null);
   /*
    * The workbench selection, instead of tabs: the list's position already separates
    * uncommitted from committed. `null` lets `selection` below decide from state.
    */
-  const [selectionChoice, setSelectionChoice] = useState<WorkbenchSelection | null>(null);
+  const [selectionChoice, setSelectionChoice] = useArrivalMemory<WorkbenchSelection | null>(
+    `${vaultPath}:git-selection`,
+    null,
+  );
 
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [selectedPath, setSelectedPath] = useArrivalMemory<string | null>(`${vaultPath}:git-document`, null);
   /**
    * The document a jump from its own history is following, and the step it jumped to. Only that
    * step's detail reads it (`CommitDetail`'s `follow`); any other selection ends it.
    */
-  const [followed, setFollowed] = useState<FollowedStep | null>(null);
+  const [followed, setFollowed] = useArrivalMemory<FollowedStep | null>(`${vaultPath}:git-followed`, null);
   /**
    * Jump to a step named by a document's history, reading further pages until its row exists.
    * The focused concept and the document's path go with the jump, or the step would open, and
@@ -54,13 +61,13 @@ export function useWorkbenchSelection({
       setJumpHash(loaded ? null : hash);
       if (!loaded && historyHasMore && !historyShort) setHistoryLimit(historyLimit + HISTORY_PAGE);
     },
-    [history, historyHasMore, historyShort, historyLimit, setHistoryLimit, setJumpHash],
+    [history, historyHasMore, historyShort, historyLimit, setHistoryLimit, setJumpHash, setSelectionChoice, setFollowed, setFocusedConceptId],
   );
   const selectStep = useCallback((next: WorkbenchSelection) => {
     setSelectionChoice(next);
     setJumpHash(null);
     setFollowed(null);
-  }, [setJumpHash]);
+  }, [setSelectionChoice, setFollowed, setJumpHash]);
 
   /*
    * Default: the first changed document while anything is edited, else the newest commit, so the

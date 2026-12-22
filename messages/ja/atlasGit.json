@@ -8,8 +8,8 @@
   "notInitialized": "このフォルダはまだGitリポジトリではありません",
   "notInitializedHint": "このフォルダはすでにマップとして開いています。Gitリポジトリにすると、編集のたびにコミットとして残り、読み返すことも元に戻すこともできます。",
   "noUpstream": "リモートリポジトリはまだありません",
-  "neverSent": "このブランチはまだoriginにプッシュしていません",
-  "sendBranchHint": "{branch}を初めてoriginにプッシュします。以降、プッシュとプルはorigin/{branch}に従います。押したときだけ実行されます。",
+  "neverSent": "{branch}に対応するリモートブランチはまだありません",
+  "sendBranchHint": "このブランチのコミットをorigin/{branch}にプッシュします。以降のプッシュとプルもそこに対して行います。",
   "detachedHead": "ブランチではなくコミットをチェックアウトしています。プッシュにはブランチが必要です。",
   "upstreamUnknown": "このブランチのアップストリームは未設定です",
   "statusAdded": "追加{count}件",
@@ -96,8 +96,8 @@
   "remotePushUnknownHint": "プッシュするコミット数はまだ分かりません。「もう一度確認」を押すと読み込みます。",
   "remotePushNoneHint": "最後に確認したリモートと比べてプッシュするコミットはありません。",
   "remotePushCommitsFirstHint": "未コミットの変更が{count}件あります。押すとまずコミットの手順が開き、確認するまで何もプッシュされません。",
-  "remoteBusy": "確認しています…",
-  "remoteDoneFetch": "フェッチしました：{summary}",
+  "remoteBusy": "フェッチしています…",
+  "remoteDoneFetch": "フェッチしました。",
   "remoteDonePull": "{count, plural, =0 {すでに最新です。取り込む変更はありません。} other {プルしました。リポジトリのファイルが#件変わりました。}}",
   "remoteDonePullUncounted": "プルしました。",
   "remotePullInWay": "プルしていません。プルで上書きされるファイルを先に移動してください：{names}",
@@ -206,9 +206,9 @@
     "check": "もう一度確認",
     "checkedAgo": "{when}に確認",
     "same": "このコンピュータと同じです",
-    "pulling": "受け取り中…",
+    "pulling": "プルしています…",
     "pullingWhole": "受け取り中… リポジトリ全体",
-    "pushing": "送信中…",
+    "pushing": "プッシュしています…",
     "nothingEdited": "編集した文書はありません",
     "busyWait": "実行中の作業が終わると押せます",
     "orderStep": "手順{order}",
@@ -242,5 +242,44 @@
     "rebaseWait": "リベースが終わるまで待機中",
     "unpushedUnknown": "プッシュ済みか不明"
   },
-  "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業状況で片付ける"
+  "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業状況で片付ける",
+  "tabs": {
+    "repository": "リポジトリ",
+    "ontology": "オントロジー",
+    "documents": "文書"
+  },
+  "calm": {
+    "clean": "コミットする変更なし"
+  },
+  "bar": {
+    "toPull": "プルするコミット{count, number}件",
+    "toPush": "未プッシュのコミット{count, number}件",
+    "lastFetch": "最後のフェッチ：{when}",
+    "noFetch": "フェッチの記録なし",
+    "noRemote": "コミットはこのコンピュータに残ります",
+    "noBranch": "ブランチなし",
+    "pushSkipsHook": "Atlasはpre-pushフックを実行しません。",
+    "pullInWay": "プルしていません。プルで上書きされるファイルを先に移動してください：{name}{more, plural, =0 {} other {ほか#件}}",
+    "pushSkipsHookShort": "pre-pushフックは実行なし",
+    "wait": {
+      "nothingToPush": "プッシュするコミットはありません",
+      "pullFirst": "プッシュはプルした後にできます。",
+      "detached": "ブランチに切り替えるとできます"
+    }
+  },
+  "merge": {
+    "title": "マージが完了していません"
+  },
+  "stopped": {
+    "title": "完了していない操作：{operation}",
+    "body": "ターミナルで完了するか中止してください。",
+    "operation": {
+      "rebase": "リベース",
+      "cherryPick": "チェリーピック",
+      "revert": "リバート",
+      "bisect": "二分探索（bisect）",
+      "patches": "パッチの適用"
+    }
+  },
+  "remoteFetch": "Fetch"
 }

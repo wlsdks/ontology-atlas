@@ -11,7 +11,7 @@ export function useGitInit({
   failureLookup,
 }: {
   vaultPath: string | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   failureLookup: FailureLookup;
 }) {
   const [initRunning, setInitRunning] = useState(false);

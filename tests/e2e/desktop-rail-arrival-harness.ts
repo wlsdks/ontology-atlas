@@ -1057,6 +1057,28 @@ export async function installDesktopRailRuntime(
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
             return slow(status);
+          case "git_incoming":
+            return slow({
+              upstream: status.upstream,
+              lastCheck: status.upstream ? Date.now() - 12 * 60_000 : null,
+              total: status.behind,
+              inFolder: status.behind,
+              commits: [],
+              shared: [],
+            });
+          case "git_changed_file_count":
+            return slow(status.changedCount);
+          case "git_repository_changes":
+            return slow({
+              branch: status.branch,
+              head: null,
+              detached: false,
+              rows: [],
+              total: status.changedCount,
+              hooks: { commit: false, prePush: false },
+              operation: null,
+              tookMs: 1,
+            });
           case "git_history": {
             const path = typeof args.path === "string" ? args.path : null;
             if (!path || !input.scopeHistoryByPath) return slow(commits);

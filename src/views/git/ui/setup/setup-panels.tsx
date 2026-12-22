@@ -5,12 +5,12 @@ import {
   FolderOpen,
   ShieldCheck,
 } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { buttonVariants, FeatureStage } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
-import type { Translator } from "../lib/translator";
 import { GitHistoryArtwork } from "./GitHistoryArtwork";
 
 export const SETUP_ACTION_PLACEMENT = "shrink-0";
@@ -33,7 +33,8 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
  * The connect flow: three steps, since a remote is optional and a local-only history is a
  * complete state.
  */
-function ConnectLadder({ t, current }: { t: Translator; current: SetupStep }) {
+function ConnectLadder({ current }: { current: SetupStep }) {
+  const t = useTranslations("atlasGit");
   const steps = [t("stepApp"), t("stepFolder"), t("stepStart")];
   return (
     <ol data-testid="atlas-git-ladder" className="mt-6 flex w-full max-w-md items-start justify-center">
@@ -94,7 +95,6 @@ function ConnectLadder({ t, current }: { t: Translator; current: SetupStep }) {
  * h1, the connect steps and this state's action.
  */
 export function SetupFrame({
-  t,
   step,
   state,
   title,
@@ -103,7 +103,6 @@ export function SetupFrame({
   note,
   children,
 }: {
-  t: Translator;
   step: SetupStep | null;
   state: string;
   title: string;
@@ -112,6 +111,7 @@ export function SetupFrame({
   note?: string;
   children?: React.ReactNode;
 }) {
+  const t = useTranslations("atlasGit");
   return (
     <FeatureStage
       data-testid="atlas-git-setup"
@@ -121,7 +121,7 @@ export function SetupFrame({
       art={(motionState) => figure ? <div className="flex justify-center">{figure}</div> : <GitHistoryArtwork {...motionState} />}
       title={<span className="block text-balance">{title}</span>}
       body={body}
-      alert={step ? <ConnectLadder t={t} current={step} /> : undefined}
+      alert={step ? <ConnectLadder current={step} /> : undefined}
       action={children ? <div className="flex w-full flex-col items-center gap-4">{children}</div> : undefined}
       note={note ? <><ShieldCheck size={ICON_SIZE.sm} aria-hidden className="shrink-0" /><span>{note}</span></> : undefined}
     />
@@ -133,14 +133,13 @@ export function SetupFrame({
  * baseline, which survives a reload. Until that is known it claims neither changes nor none.
  */
 export function SessionChangeSummary({
-  t,
   changeset,
   title,
 }: {
-  t: Translator;
   changeset: GraphChanges | null;
   title: string;
 }) {
+  const t = useTranslations("atlasGit");
   const rows = changeset
     ? (
         [
@@ -177,10 +176,10 @@ export function SessionChangeSummary({
 }
 
 /** The app is open without a folder: the next step is choosing one, never getting the app. */
-export function NoVaultSetup({ t }: { t: Translator }) {
+export function NoVaultSetup() {
+  const t = useTranslations("atlasGit");
   return (
     <SetupFrame
-      t={t}
       step={2}
       state="no-vault"
       title={t("noVaultTitle")}
