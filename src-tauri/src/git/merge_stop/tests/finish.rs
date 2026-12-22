@@ -265,3 +265,30 @@ fn every_conflict_is_listed_where_a_name_breaks_the_line() {
     }
     assert_as_committed(&planted);
 }
+
+/// Another program finishes the merge once Atlas has checked it. The commit is that one's, and
+/// nothing of the merge comes back.
+#[cfg(unix)]
+#[test]
+fn a_merge_that_another_program_finished_first_is_not_finished_again() {
+    let planted = usual("finish-overtaken");
+    with_a_name(&planted);
+    // In an editor, so that the press itself stages it.
+    planted.write("a.txt", "settled\n");
+    let shown = stopped(&planted);
+    let work = planted.work.display();
+    let finishes = format!(
+        "case \" $* \" in *' commit '*) git -C '{work}' commit -qm 'by another program';; esac"
+    );
+    let answer = {
+        let _finishing = with_git(&planted, "2.54.0", &finishes);
+        finish_as_shown(&planted, &shown)
+    };
+    assert_eq!(answer, json!({"state": "changed", "paths": []}));
+    let subjects = planted.git(&["log", "--first-parent", "--format=%s"]);
+    assert_eq!(subjects, "by another program\nours\ncommon");
+    assert_eq!(parents(&planted), 2);
+    assert_eq!(planted.git(&["ls-files", "--unmerged"]), "");
+    assert_eq!(text(&planted, "a.txt").as_deref(), Some("settled\n"));
+    assert_as_committed(&planted);
+}
