@@ -830,7 +830,6 @@ fn named_in_another_file(base: &TempDir, file: &str) -> (PathBuf, PathBuf) {
     (repo, mark)
 }
 
-#[cfg(unix)]
 fn is_unread_setting(answer: &Result<GitOutput, GitRunError>) -> bool {
     matches!(
         answer,
@@ -841,7 +840,7 @@ fn is_unread_setting(answer: &Result<GitOutput, GitRunError>) -> bool {
 /// A setting of the repository that holds in the new checkout, and not where it was looked for.
 #[cfg(unix)]
 #[test]
-fn no_worktree_is_made_or_looked_through_under_settings_nobody_read() {
+fn no_worktree_is_made_under_settings_nobody_read() {
     for (condition, behind) in [
         ("gitdir:**/worktrees/**", false),
         ("gitdir:**/worktrees/**", true),
@@ -876,17 +875,71 @@ fn no_worktree_is_made_or_looked_through_under_settings_nobody_read() {
         let asked = filtered_files(&repo, &[], question, Some(isolated_environment()));
         assert_eq!(asked, Err(HardeningError::ConditionalSettings));
 
-        // `git` looks for changes in a worktree it is to remove, unless it is told not to.
-        plain_git(&repo, &add);
-        let _ = std::fs::remove_file(&mark);
-        write(Path::new(new), "open.md", "open\n");
-        let answer = run(&repo, &["worktree", "remove", new]);
-        assert!(is_unread_setting(&answer), "{condition}: {answer:?}");
-        succeeds(&repo, &["worktree", "list"]);
-        succeeds(&repo, &["status"]);
-        succeeds(&repo, &["worktree", "remove", "--force", new]);
         assert!(!mark.exists(), "{condition}: the program ran");
     }
+}
+
+/// `git` looks for changes in a worktree it is to remove, by the settings of that worktree.
+#[cfg(unix)]
+#[test]
+fn a_worktree_is_removed_without_a_program_that_only_its_own_settings_name() {
+    for names_it in ["its own settings", "a condition", "the person elsewhere"] {
+        let base = TempDir::new("setting-removed");
+        let (repo, mark) = named_in_another_file(&base, ".git/named.cfg");
+        let new = base.join("new");
+        let path = new.to_str().expect("text");
+        let mut environment = isolated_environment();
+        plain_git(&repo, &["worktree", "add", "-q", "-b", "new", path]);
+        if names_it == "a condition" {
+            let setting = "includeIf.onbranch:new.path";
+            plain_git(&repo, &["config", setting, "named.cfg"]);
+        } else {
+            plain_git(&repo, &["config", "extensions.worktreeConfig", "true"]);
+            let included = repo.join(".git/named.cfg");
+            let included = included.to_str().expect("text");
+            plain_git(&new, &["config", "--worktree", "include.path", included]);
+        }
+        if names_it == "the person elsewhere" {
+            // Their filter of that name holds in the folder the run starts in, not in this one.
+            let own = base.join("own.cfg");
+            std::fs::write(&own, "[filter \"mark\"]\n\tclean = tr o b\n").expect("own settings");
+            let text = format!(
+                "[includeIf \"gitdir:**/repo/.git\"]\n\tpath = {}\n",
+                own.display()
+            );
+            environment = with_global_config(&base, &text);
+        }
+        write(&new, "open.md", "open\n");
+        plain_git(&new, &["status"]);
+        assert!(mark.exists(), "{names_it}: a terminal starts it");
+        std::fs::remove_file(&mark).expect("mark");
+
+        write(&new, "open.md", "open two\n");
+        let remove = ["worktree", "remove", path];
+        let output = run_in(&repo, &remove, environment.clone()).expect("git starts");
+        assert!(!output.success() && new.exists(), "{names_it}: an edit");
+        write(&new, "open.md", "open\n");
+        let output = run_in(&repo, &remove, environment).expect("git starts");
+        assert!(output.success(), "{names_it}: {}", output.stderr_text());
+        assert!(!new.exists() && !mark.exists(), "{names_it}");
+    }
+}
+
+/// `git` takes a name for any worktree whose path ends in it, so which one it means is not known.
+#[test]
+fn a_worktree_is_removed_only_by_its_whole_path() {
+    let base = TempDir::new("setting-removed-name");
+    let repo = new_repository(&base, "repo");
+    commit(&repo, &[("open.md", "open\n")]);
+    let new = base.join("new");
+    let path = new.to_str().expect("text");
+    plain_git(&repo, &["worktree", "add", "-q", "-b", "new", path]);
+    for named in ["new", "../new"] {
+        let answer = run(&repo, &["worktree", "remove", named]);
+        assert!(is_unread_setting(&answer), "{named}: {answer:?}");
+    }
+    succeeds(&repo, &["worktree", "remove", path]);
+    assert!(!new.exists());
 }
 
 /// `git worktree add` copies the settings of this one checkout, and a file they include is then

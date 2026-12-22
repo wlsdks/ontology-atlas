@@ -6,7 +6,7 @@
 //! reads last. The keys are those of gitattributes(5), git-hook(1),
 //! git-config(1) and git-lfs-config(5) (`crate::program_keys`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::HardeningError;
 use crate::argv::{subcommand_at, subcommand_of};
@@ -39,11 +39,25 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
     args: &[S],
     environment: &Environment,
 ) -> Result<ConfigOverrides, HardeningError> {
-    let place = Place::of(cwd, args);
+    let mut place = Place::of(cwd, args);
     let reach = reach_of(subcommand_of(args));
-    let programs = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
-    if programs.included == Included::FilesOfThisCheckout && reads_another_checkout(args) {
-        return Err(HardeningError::ConditionalSettings);
+    let mut programs = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
+    match OtherCheckout::of(args) {
+        OtherCheckout::None => {}
+        OtherCheckout::New if programs.included != Included::FilesOfThisCheckout => {}
+        // Without a repository there `git` looks for no change.
+        OtherCheckout::At(folder) if std::fs::symlink_metadata(folder.join(".git")).is_err() => {}
+        OtherCheckout::At(folder) => {
+            // What a name comes to is asked there as well: the run itself passes no file through a
+            // filter, only the `git status` it starts does.
+            place = Place::CheckedOut(folder);
+            let reach = Reach::CheckedOut;
+            let there = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
+            programs.merge(&there, "");
+        }
+        OtherCheckout::New | OtherCheckout::Unknown => {
+            return Err(HardeningError::ConditionalSettings);
+        }
     }
     let content = ContentUse::of(cwd, args);
     overrides_for(
@@ -55,16 +69,30 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
     )
 }
 
-/// Whether the run starts a `git` in a checkout other than the one its settings are read for: the
-/// new one of `git worktree add`, or the one `git worktree remove` looks for changes in first,
-/// unless it is forced.
-fn reads_another_checkout<S: AsRef<str>>(args: &[S]) -> bool {
-    let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
-    let words: Vec<&str> = words.map(AsRef::as_ref).collect();
-    match words.as_slice() {
-        ["worktree", "list" | "lock" | "unlock" | "prune", ..]
-        | ["worktree", "remove", "--force", _] => false,
-        words => words.first() == Some(&"worktree"),
+/// The checkout, other than the one the run starts in, where it has a `git` read the settings.
+enum OtherCheckout {
+    None,
+    /// The one `git worktree add` makes.
+    New,
+    /// The one `git worktree remove` looks for changes in, unless it is forced.
+    At(PathBuf),
+    /// The same, where the words do not say which one it is.
+    Unknown,
+}
+
+impl OtherCheckout {
+    fn of<S: AsRef<str>>(args: &[S]) -> Self {
+        let words = args.iter().skip(subcommand_at(args).unwrap_or(args.len()));
+        let words: Vec<&str> = words.map(AsRef::as_ref).collect();
+        match words.as_slice() {
+            ["worktree", "list" | "lock" | "unlock" | "prune", ..]
+            | ["worktree", "remove", "--force", _] => Self::None,
+            // `git` takes any other name for each worktree whose path ends in it.
+            ["worktree", "remove", path] if Path::new(path).is_absolute() => Self::At(path.into()),
+            ["worktree", "remove", ..] => Self::Unknown,
+            ["worktree", ..] => Self::New,
+            _ => Self::None,
+        }
     }
 }
 

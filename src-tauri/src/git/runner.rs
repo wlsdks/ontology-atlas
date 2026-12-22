@@ -112,8 +112,8 @@ fn refused(error: hardened_git::HardeningError) -> String {
 /// The code of a refusal over documents that only this repository's own config passes through a
 /// program, to encrypt them for example. Atlas never starts that program (`hardened_git`).
 pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
-/// The code of a refusal to make or remove a worktree where some settings of the repository's own
-/// hold only under a condition: nobody read what they would name there.
+/// The code of a refusal to make a worktree where some settings of the repository's own hold only
+/// under a condition: nobody read what they would name there.
 pub(crate) const CONDITIONAL_SETTINGS: &str = "git-conditional-settings";
 /// The code of a refusal where Git could not say which documents such a program covers.
 const FILTERS_UNREAD: &str = "git-filters-unread";
