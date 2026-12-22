@@ -1,4 +1,5 @@
 import { vaultIdentityScope, type VaultIdentityScope } from '@/entities/docs-vault';
+import { folderNameOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useDataSourceMode } from './use-data-source-mode';
 import { useLocalVaultState } from '../vault-provider/LocalVaultProvider';
 
@@ -25,7 +26,8 @@ export function useVaultIdentityScope(): VaultIdentityScope {
 
   return vaultIdentityScope({
     isLocalLoaded: mode === 'local' && localVault.status === 'loaded',
-    handleName: localVault.handle?.name ?? null,
+    // It is part of saved keys, which a new shown name must not lose.
+    handleName: localVault.handle ? folderNameOnDisk(localVault.handle) : null,
   });
 }
 
