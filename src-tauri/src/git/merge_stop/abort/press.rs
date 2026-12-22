@@ -132,7 +132,8 @@ impl Press<'_> {
                 return false;
             }
         }
-        // What is seen from now on is what the question was about.
+        // What is seen from now on is what the question was about. One that waits was never handed
+        // out, so nothing equals it.
         let asked = self
             .plan
             .question(self.repo_root, self.stopped, self.merged);

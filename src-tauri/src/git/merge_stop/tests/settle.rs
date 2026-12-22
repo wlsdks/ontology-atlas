@@ -177,6 +177,21 @@ fn a_folder_where_the_file_was_is_never_replaced() {
     );
 }
 
+/// A file where the path needs a folder: Git would delete it to make one.
+#[test]
+fn a_file_where_the_folder_was_is_never_replaced() {
+    let planted = three("settle-file-for-folder");
+    planted.remove("folder/lost.txt");
+    let _ = fs::remove_dir(planted.work.join("folder"));
+    planted.write("folder", "mine\n");
+    let before = Whole::of(&planted);
+    assert_eq!(
+        choose(&planted, "folder/lost.txt", Choice::Keep),
+        json!({"state": "changed"})
+    );
+    assert_eq!(Whole::of(&planted), before);
+}
+
 #[test]
 fn a_choice_leaves_every_other_file_and_entry_alone() {
     let planted = three("settle-others");
@@ -310,6 +325,36 @@ mod on_unix {
             assert!(answer.is_err(), "{refused}");
             assert_eq!(Whole::of(&planted), before, "{refused}");
         }
+        assert_eq!(held(&planted), 0);
+    }
+
+    /// Written by another program after the press read the file and before it took it away.
+    #[test]
+    fn a_write_during_the_press_stops_it_and_stands() {
+        let planted = three("settle-write-during");
+        planted.write("a.png", b"\0by hand");
+        let before = Whole::of(&planted);
+        let picture = planted.work.join("a.png");
+        let read = planted.work.with_file_name("read");
+        let writes = format!(
+            "case \" $* \" in *' hash-object '*) touch '{read}';; \
+             *' ls-files '*) [ -e '{read}' ] && printf 'agent' > '{picture}';; esac",
+            read = read.display(),
+            picture = picture.display()
+        );
+        let stamp = file(&planted, "a.png")["stamp"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let answer = {
+            let _writing = with_git(&planted, "2.54.0", &writes);
+            let path = "a.png".to_string();
+            git_conflict_settle(planted.vault(), path, stamp, Choice::Theirs, None)
+        };
+        assert_eq!(bytes(&planted, "a.png"), b"agent");
+        assert_eq!(json!(answer.unwrap()), json!({"state": "changed"}));
+        let after = Whole::of(&planted);
+        assert_eq!((after.index, after.marks), (before.index, before.marks));
         assert_eq!(held(&planted), 0);
     }
 

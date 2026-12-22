@@ -52,6 +52,51 @@ fn work_that_is_not_the_merges_stands_on_disk_after_it() {
     assert_eq!(after.merge_head, None);
 }
 
+/// On a disk that takes both names for one, the last commit's name comes back and an edit stays held.
+#[test]
+fn a_file_the_merge_renamed_in_letter_case_alone_has_its_name_back() {
+    for is_edited in [false, true] {
+        let planted = Planted::unborn("abort-letter-case");
+        planted.write("a.txt", COMMON);
+        planted.write("Name.txt", "the same\n");
+        planted.commit_all("common");
+        planted.git(&["switch", "-qc", "side"]);
+        planted.git(&["mv", "Name.txt", "name.txt"]);
+        planted.write("a.txt", THEIRS);
+        planted.commit_all("theirs");
+        planted.git(&["switch", "-q", "main"]);
+        planted.write("a.txt", OURS);
+        planted.commit_all("ours");
+        assert!(!planted.tries(&["merge", "side"]));
+        let names =
+            |planted: &Planted| -> Vec<String> { Whole::of(planted).files.into_keys().collect() };
+        assert_eq!(names(&planted), ["a.txt", "name.txt"]);
+        if is_edited {
+            planted.write("name.txt", "edited\n");
+        }
+        let question = asked(&planted);
+        let answer = aborted(&planted, &question);
+        assert_eq!(answer["state"], "aborted", "{question} {answer}");
+        assert_eq!(
+            names(&planted),
+            ["Name.txt", "a.txt"],
+            "{question} {answer}"
+        );
+        assert_eq!(text(&planted, "Name.txt").as_deref(), Some("the same\n"));
+        assert_as_committed(&planted);
+        assert_eq!(answer["putBack"].is_u64(), is_edited, "{question}");
+        if is_edited {
+            // Where both names are one file, the last commit's stands and the edit can be copied.
+            let is_one_file = planted.work.join("NAME.TXT").exists();
+            let back = put_back(&planted, &answer);
+            let state = if is_one_file { "changedSince" } else { "back" };
+            assert_eq!(back["state"], state);
+            assert!(!is_one_file || back["canCopy"] == true);
+            assert_eq!(text(&planted, "Name.txt").as_deref(), Some("the same\n"));
+        }
+    }
+}
+
 /// Staged as a name alone (`git add -N`), staged as gone, and staged as a move.
 #[test]
 fn other_ways_to_stage_ones_own_work_lose_nothing_either() {

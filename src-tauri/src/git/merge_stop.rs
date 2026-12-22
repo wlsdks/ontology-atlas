@@ -353,9 +353,6 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
         return Ok(GitAbortAnswer::Changed);
     };
     let plan = Plan::read(repo_root, &stopped, merged)?;
-    if !plan.waits.is_empty() || plan.question(repo_root, &stopped, merged) != question {
-        return Ok(GitAbortAnswer::Changed);
-    }
     Ok(
         match abort::abort(repo_root, &stopped, merged, &plan, question)? {
             Aborted::Done { put_back } => GitAbortAnswer::Aborted {
