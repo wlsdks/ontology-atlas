@@ -36,7 +36,8 @@ export const rules = [
   },
   {
     order: 5212,
-    command: 'pnpm exec playwright test tests/e2e/git',
+    command:
+      'pnpm exec playwright test tests/e2e/git/git-bar.spec.ts tests/e2e/git/git-commit-detail.spec.ts tests/e2e/git/git-page-box.spec.ts',
     reason: 'the Git screen, its bar or the reader of a commit changed',
     matches: [
       /^src\/views\/git\/(?:ui|model)\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w-]+\.tsx?$/,

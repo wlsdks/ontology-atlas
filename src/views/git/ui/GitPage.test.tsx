@@ -6,7 +6,7 @@ import koMessages from "../../../../messages/ko.json";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 
-import { gitSearch } from "../lib/git-search";
+import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -196,6 +196,19 @@ describe("the bar over both tabs", () => {
     expect(called("git_push_only")).toHaveLength(1);
     await act(async () => finish({ pushed: true, upstreamSet: true, message: null, guidance: null }));
     await waitFor(() => expect(told()).toHaveTextContent(koMessages.atlasGit.remoteDonePush));
+  });
+
+  it("says git's reason when a push reached no remote, and keeps the commits to push", async () => {
+    answerWith({
+      git_status: { ...TRACKING, ahead: 2 },
+      git_push_only: { pushed: false, upstreamSet: false, message: "remote-unreachable: fatal: could not read from remote repository.", guidance: null },
+    });
+    await openPage();
+    await press("push");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("원격 저장소에 닿지 못했어요");
+    expect(screen.getByTestId("git-answer")).toHaveTextContent("could not read from remote repository");
+    expect(await facts()).toContain("푸시 안 한 커밋 2개");
+    expect(told()).toBeEmptyDOMElement();
   });
 
   it("a merge the Pull left open is said, and holds Pull and Push with its own words", async () => {

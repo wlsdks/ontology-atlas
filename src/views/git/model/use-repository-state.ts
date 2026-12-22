@@ -39,21 +39,23 @@ export function useRepositoryState(vaultPath: string | null, failureLookup: Fail
   /** Reads overlap and Git answers in any order: only the newest may land. */
   const asked = useRef(0);
 
-  const refresh = useCallback(async (): Promise<RepositoryState | null> => {
-    if (!vaultPath) return null;
+  const refresh = useCallback((): Promise<RepositoryState | null> => {
+    if (!vaultPath) return Promise.resolve(null);
     asked.current += 1;
     const mine = asked.current;
-    try {
-      const next = await readRepositoryState(vaultPath);
-      if (mine === asked.current) {
-        setUnreadable(null);
-        if (next) remember(next);
-      }
-      return next;
-    } catch (error) {
-      if (mine === asked.current) setUnreadable(gitErrorMessage(error, failureLookup));
-      return null;
-    }
+    return readRepositoryState(vaultPath).then(
+      (next) => {
+        if (mine === asked.current) {
+          setUnreadable(null);
+          if (next) remember(next);
+        }
+        return next;
+      },
+      (error: unknown) => {
+        if (mine === asked.current) setUnreadable(gitErrorMessage(error, failureLookup));
+        return null;
+      },
+    );
   }, [vaultPath, remember, failureLookup]);
 
   const read = useEffectEvent(() => void refresh());

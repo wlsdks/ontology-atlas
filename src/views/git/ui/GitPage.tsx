@@ -3,6 +3,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
+import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
@@ -10,7 +11,6 @@ import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { refreshChangedFileCount, RepositoryTab, useKnownChangedFileCount } from "@/widgets/git-repository";
 
-import type { GitSearch } from "../lib/git-search";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";

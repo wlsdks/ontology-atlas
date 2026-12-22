@@ -1,9 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
-import type { GraphChanges } from "@/shared/lib/open-vault/graph-protocol";
 import { AtlasGitPanel, type AtlasGitPanelProps } from "./AtlasGitPanel";
 
 // No router mounts here; the link is an anchor whose href names the address it opens.

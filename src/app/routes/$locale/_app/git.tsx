@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { GitPage, gitSearch } from '@/views/git';
+import { gitSearch } from '@/shared/lib/navigation/screen-searches';
+import { GitPage } from '@/views/git';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
