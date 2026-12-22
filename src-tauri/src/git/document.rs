@@ -319,7 +319,8 @@ pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     if trimmed == "HEAD" {
         return Ok(trimmed.into());
     }
-    let hex = (7..=40).contains(&trimmed.len()) && trimmed.chars().all(|c| c.is_ascii_hexdigit());
+    // A repository of Git's second hash names a commit with 64 digits.
+    let hex = (7..=64).contains(&trimmed.len()) && trimmed.chars().all(|c| c.is_ascii_hexdigit());
     if hex {
         Ok(trimmed.to_ascii_lowercase())
     } else {
@@ -459,8 +460,11 @@ pub fn git_restore_file(
             return Err(coded("restore-staged-differs", ""));
         }
 
+        // Git restores everything below a folder's name, past the checks made for one document.
+        let is_file =
+            is_file_at(&repo_root, &src, &repo_rel).is_ok_and(|found| found == Some(true));
         let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
-        if !show.success {
+        if !is_file || !show.success {
             return Err(coded("restore-source-missing", ""));
         }
         match fs::read_to_string(&file) {

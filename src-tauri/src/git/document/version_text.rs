@@ -18,12 +18,12 @@ use vault_document::Document;
 use super::super::changes::{file_time, get_porcelain_status};
 use super::super::commits::{LOG_WITH_FILES, log_records};
 use super::super::passages::document_change::document_change;
-use super::super::passages::versions::{Text, Wanted, texts_at};
+use super::super::passages::versions::{Text, Wanted, is_document, texts_at};
 use super::super::passages::{CommitChanges, SentChange, text_on_disk};
 use super::super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::super::runner::{run_git, validate_vault_dir};
-use super::withheld::GuardedChange;
-use super::{NamedCommit, is_file_at, validate_restore_source, vault_document_path};
+use super::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
+use super::{NamedCommit, is_file_at, read_identity, validate_restore_source, vault_document_path};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -197,19 +197,28 @@ impl Folder {
     }
 
     /// The file as it is now, unread when the uncommitted change gave it a secret file's text.
-    fn text_now(&self, path: &str) -> Result<Option<Text>, String> {
-        if !get_porcelain_status(&self.repo_root, path)?.is_empty() {
+    fn text_now(&self, path: &str, at_head: Option<&Text>) -> Result<Option<Text>, String> {
+        let is_clean = get_porcelain_status(&self.repo_root, path)?.is_empty();
+        if !is_clean {
             let guard =
                 GuardedChange::uncommitted(&self.repo_root, &self.vault_dir, &self.vault_spec)?;
             if guard.withheld().contains(path) {
                 return Ok(Some(Text::SecretName));
             }
         }
-        Ok(text_on_disk(
-            &self.repo_root.join(path),
-            path,
-            &self.vault_dir,
-        ))
+        let now = text_on_disk(&self.repo_root.join(path), path, &self.vault_dir);
+        // Git checks a file out with the line breaks the repository asks for: no change of its text.
+        let committed = at_head.and_then(Text::as_read);
+        let is_checked_out = is_clean
+            && now
+                .as_ref()
+                .and_then(Text::as_read)
+                .is_some_and(|now| Some(now.replace("\r\n", "\n").as_str()) == committed);
+        Ok(if is_checked_out {
+            at_head.cloned()
+        } else {
+            now
+        })
     }
 
     /// `old` as the document at `source`, with what restoring it would take away.
@@ -239,7 +248,7 @@ impl Folder {
         };
         // Before the text, so a restore refuses what is written after it.
         let read_at = file_time(&file);
-        let now = self.text_now(&path)?;
+        let now = self.text_now(&path, at_head.as_ref())?;
         let leaving = match head {
             Some(head) if at_head != old => self.leaving(&source, &head, &path)?,
             _ => LeavingCommits::default(),
@@ -255,17 +264,52 @@ impl Folder {
         })))
     }
 
-    /// Whether a document of the folder names the `uid` that `text` declares, as its own or among
-    /// those merged into it. One search by Git, untracked documents included.
+    /// Whether a document of the folder declares the `uid` that `text` declares, as its own or among
+    /// those merged into it. Git finds the files that hold it, untracked ones included, and a
+    /// mention in prose is none.
     fn holds_identity_of(&self, text: &str) -> Result<bool, String> {
         let document = Document::from_text(text);
         let uid = document.frontmatter().text("uid");
         let Some(uid) = uid.filter(|uid| !uid.is_empty()) else {
             return Ok(false);
         };
-        let search = ["grep", "--quiet", "--untracked", "-F", "-e", uid, "--"];
-        let search = [&search[..], &[self.vault_spec.as_str()]].concat();
-        Ok(run_git(&self.repo_root, &search)?.success)
+        // A repository set to search its submodules refuses `--untracked` without the third word.
+        let search = [
+            "grep",
+            "--untracked",
+            "--no-recurse-submodules",
+            "--files-with-matches",
+            "-z",
+            "-F",
+            "-e",
+            uid,
+            "--",
+            &self.vault_spec,
+        ];
+        let found = run_git(&self.repo_root, &search)?;
+        // No match is a failure too, and a silent one.
+        if !found.success && !found.stderr.trim().is_empty() {
+            return Err(coded("git-command-failed", found.stderr));
+        }
+        let mut holding = found.stdout.split('\0').filter(|path| is_document(path));
+        Ok(holding.any(|path| self.declares(path, uid)))
+    }
+
+    /// A file that is not read could be the one: the caller then offers no restore.
+    fn declares(&self, path: &str, uid: &str) -> bool {
+        let file = self.repo_root.join(path);
+        if is_secret_name(path) {
+            return true;
+        }
+        match read_without_links(&self.vault_dir, &file, u64::MAX) {
+            FileOnDisk::Read(bytes) => {
+                let identity = read_identity(&String::from_utf8_lossy(&bytes));
+                identity.uid.as_deref() == Some(uid)
+                    || identity.merged_uids.iter().any(|merged| merged == uid)
+            }
+            FileOnDisk::Missing => false,
+            FileOnDisk::NotAFile | FileOnDisk::TooLarge | FileOnDisk::Unreadable => true,
+        }
     }
 
     fn leaving(&self, source: &str, head: &str, path: &str) -> Result<LeavingCommits, String> {
