@@ -6,6 +6,7 @@ import { draftAfter } from './answer-draft-return';
 import { asksQuestion, forYouRowKey, type ForYouQuestionRow } from './for-you-row';
 import { folderAnswersOf } from './sent-answers';
 import { answeredSince } from './use-for-you-count';
+import { shownRunOwner } from './use-shown-work';
 
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 10, endedAt: 20,
@@ -63,5 +64,20 @@ describe('the answers of the open folder', () => {
     expect(asksQuestion(forYouRowKey({ ...row, copy: 2 }), row)).toBe(true);
     expect(asksQuestion(forYouRowKey({ ...row, statement: 'Shared? Always?' }), row)).toBe(false);
     expect(asksQuestion(null, row)).toBe(false);
+  });
+});
+
+describe('the run card this page stands in for', () => {
+  type Snapshot = Parameters<typeof shownRunOwner>[0];
+  const runs = (...rows: { startedAt: number; owner?: string; door?: string }[]) =>
+    ({ runs: new Map(rows.map((run, at) => [`turn:${at}`, { kind: 'turn', key: `turn:${at}`, run: { owner: 'unknowns:/v:claude', door: 'answer', ...run } }])) }) as unknown as Snapshot;
+
+  it("is the open item's own, and never while a later run of the conversation needs its card", () => {
+    const shown = turn({ startedAt: 10 });
+    expect(shownRunOwner(runs({ startedAt: 10 }), shown)).toBe('unknowns:/v:claude');
+    expect(shownRunOwner(runs({ startedAt: 10 }, { startedAt: 30 }), shown)).toBeNull();
+    expect(shownRunOwner(runs({ startedAt: 10 }, { startedAt: 30, door: 'settle' }), shown)).toBeNull();
+    expect(shownRunOwner(runs({ startedAt: 10 }, { startedAt: 30, owner: 'library' }), shown)).toBe('unknowns:/v:claude');
+    expect(shownRunOwner(runs({ startedAt: 10 }), null)).toBeNull();
   });
 });

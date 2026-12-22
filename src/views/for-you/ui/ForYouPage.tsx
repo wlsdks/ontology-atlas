@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui';
 import { forYouRowAddress } from '../model/for-you-row-address';
 import { forYouRowKey, type ForYouRow } from '../model/for-you-row';
 import { useAnswers } from '../model/use-answers';
+import { useShownWork } from '../model/use-shown-work';
 import { useLatestPress } from '../model/use-latest-press';
 import { useForYouSources, vaultRowsOf, type ForYouSourceReads } from '../model/use-for-you-sources';
 import { ForYouView, type ForYouState } from './ForYouView';
@@ -66,6 +67,7 @@ export function ForYouPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt);
   const nowMs = useNow();
 
@@ -93,25 +95,23 @@ export function ForYouPage() {
     [locale, navigate, press, t, toast],
   );
   const open = useCallback((address: AppAddress) => void navigate(address), [navigate]);
-  const selected = useRef<string | null>(null);
   const answers = useAnswers({
     rootPath,
     turns,
-    selected: () => selected.current,
+    selectedKey,
     open,
     onGone: () => {
       toast.show(t('gone'), 'info');
       setSettledAt(Date.now());
     },
   });
-  const { onSeen } = answers;
+  useShownWork(selectedKey, turns);
   const onSelect = useCallback(
     (row: { key: string; index: number }) => {
       lastSelection = { rootPath, ...row };
-      selected.current = row.key;
-      onSeen();
+      setSelectedKey(row.key);
     },
-    [onSeen, rootPath],
+    [rootPath],
   );
 
   const loading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');

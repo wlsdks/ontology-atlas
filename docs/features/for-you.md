@@ -63,6 +63,8 @@ Needs input), and the waiting count stays on its tile.
   conversation opens it there. The item
   shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
   the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+  While that question, or the request its agent waits on, is open here, the page is that run's notice
+  and the run card stays away; beside another item, or on another screen, the card stands.
 - What became of the answer is read from the document, never from what the agent says: written, with
   the passage beside the words as typed and marked in the document below; still open, with the answer
   under it and the agent's reason quoted; not written, with the words back in the field; gone with no
@@ -131,7 +133,8 @@ Needs input), and the waiting count stays on its tile.
   which commands show whole, `model/use-press-guard.ts` holds a press off the item that replaced the
   one it was meant for, `ui/AskStage.tsx` draws a request,
   `ui/question/` draws a question with its answer, `model/answer-turn.ts` says what its item shows and
-  where it stands, `model/use-answers.ts` sends, follows and undoes it, `model/sent-answers.ts` keeps
+  where it stands, `model/use-answers.ts` sends, follows and undoes it, `model/use-shown-work.ts` keeps the
+  run card off what the page shows, `model/sent-answers.ts` keeps
   an answered question on the page after its document let it go, `ui/ForYouView.tsx`
   holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
   `ui/ForYouStage.tsx` and `ui/ForYouCalm.tsx` draw them, and

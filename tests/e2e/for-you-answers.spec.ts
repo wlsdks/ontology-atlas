@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
-import { installLibraryWorkHarness, type LibraryWorkHarness } from './library-work-harness';
+import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
+import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 
@@ -109,6 +110,7 @@ const rowOf = (page: Page, asked: AnswerTrial) => page.locator('[data-testid="fo
 const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
 const field = (page: Page) => stageOf(page).getByTestId('answer-field');
 const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
+const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
 const badge = (page: Page) => page.getByTestId('app-nav-rail-badge-forYou');
 
 interface Opened {
@@ -141,9 +143,23 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
   await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
 }
 
-/** The agent changes the document, or does not, and closes with the same words either way. */
+/** Claude's two events for an Atlas call as its adapter recorded them, made about one concept write. */
+const [CLAUDE_CALL, CLAUDE_CALL_DONE] = CLAUDE_HISTORY.filter((update) => update.toolCallId === 'toolu_1');
+function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>) {
+  const named = { toolCallId, _meta: { claudeCode: { toolName: 'mcp__atlas-vault__patch_concept' } } };
+  const call = { ...CLAUDE_CALL, ...named, name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', rawInput };
+  return [call, { ...CLAUDE_CALL_DONE, ...named }].map((update) => update as unknown as LibraryWorkToolCall);
+}
+
+/** The agent changes the document through Atlas's tool, or does not, and closes with the same words either way. */
 async function finish(page: Page, { harness, documents }: Opened, trial: AnswerTrial, change: ((text: string) => string) | null = trial.write) {
-  if (change !== null) await harness.mutateSource(page, `${trial.slug}.md`, documents.write(trial.slug, change));
+  if (change !== null) {
+    const next = documents.write(trial.slug, change);
+    const [called, done] = conceptWrite(`write-${trial.slug}`, { slug: trial.slug, body: next });
+    await harness.tool(page, called!);
+    await harness.mutateSource(page, `${trial.slug}.md`, next);
+    await harness.tool(page, done!);
+  }
   await harness.answer(page, trial.reply);
 }
 
@@ -293,14 +309,48 @@ test.describe('a question answered where it is read', () => {
     await expect(rowOf(page, LONG).getByTestId('for-you-mark')).toHaveText('Written');
   });
 
+  test('keeps the run card off its own item, and shows it beside any other', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, LONG);
+    await expect(runCard(page)).toHaveCount(0);
+    await rowOf(page, SHORT).click();
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'running');
+    await rowOf(page, LONG).click();
+    await expect(runCard(page)).toHaveCount(0);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(runCard(page)).toHaveCount(0);
+    // Read here, so the card has nothing left to say beside another item.
+    await rowOf(page, SHORT).click();
+    await expect(field(page)).toBeVisible();
+    await expect(runCard(page)).toHaveCount(0);
+  });
+
+  test('the card on another screen names the document Claude wrote, and opens the conversation', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await leave(page);
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'running');
+    await finish(page, opened, LONG);
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'written');
+    await expect(runCard(page).getByTestId('work-run-title')).toHaveText('1 file written');
+    await expect(runCard(page).getByTestId('work-run-detail')).toContainText('organization-folder');
+    await runCard(page).getByTestId('work-run-open-conversation').click();
+    await expect(page.getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+  });
+
   test('the request the answer waits on is a row here, answered on its card', async ({ page }) => {
-    const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
+    const opened = await openNeedsYou(page, [LONG, SHORT], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await send(page, opened, LONG);
     await opened.harness.read(page);
     await opened.harness.wait(page);
     await expect(turnLine(page)).toHaveText('Codex needs your permission');
     await stageOf(page).getByTestId('for-you-see-request').click();
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveAttribute('aria-current', 'true');
+    // Shown here, so no card asks it a second time; beside another item the card asks it.
+    await expect(runCard(page)).toHaveCount(0);
+    await rowOf(page, SHORT).click();
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'asking');
   });
 
   test('sends nothing when the document cannot be read first, and keeps the words', async ({ page }) => {

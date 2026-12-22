@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
@@ -18,15 +18,15 @@ import { forgetAnswer, keepSentRow } from './sent-answers';
 /**
  * What the page answers questions with: the folder's Unverified conversation, the half-written
  * answers, and the turns the page draws. `onGone` runs when a question left its document
- * before its answer went; `selected` answers which row the person has open.
+ * before its answer went; `selectedKey` is the row the person has open.
  */
-export function useAnswers({ rootPath, turns, selected, open, onGone }: {
+export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
   rootPath: string | null;
   turns: ReadonlyMap<string, AnswerTurn>;
-  selected: () => string | null;
+  selectedKey: string | null;
   open: (address: AppAddress) => void;
   onGone: () => void;
-}): ForYouAnswers & { onSeen: () => void } {
+}): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
   const folder = useFolderAgents(rootPath);
@@ -35,16 +35,9 @@ export function useAnswers({ rootPath, turns, selected, open, onGone }: {
 
   // A result the person had open is seen: leaving the page lets it go. One that came meanwhile waits here.
   const seen = useRef(new Map<string, AnswerTurn>());
-  const latest = useRef({ turns, selected });
   useEffect(() => {
-    latest.current = { turns, selected };
-  });
-  const onSeen = useCallback(() => {
-    for (const turn of latest.current.turns.values()) {
-      if (!isUnderWay(turn) && asksQuestion(latest.current.selected(), turn)) seen.current.set(turn.key, turn);
-    }
-  }, []);
-  useEffect(onSeen, [onSeen, turns]);
+    for (const turn of turns.values()) if (!isUnderWay(turn) && asksQuestion(selectedKey, turn)) seen.current.set(turn.key, turn);
+  }, [selectedKey, turns]);
   useEffect(() => {
     const held = seen.current;
     return () => {
@@ -90,6 +83,5 @@ export function useAnswers({ rootPath, turns, selected, open, onGone }: {
     // A question gone from its document has no line for Unverified to stand on.
     onOpenConversation: (row) => open(row.left ? DESTINATION_ADDRESS.unverified : forYouRowAddress(row)),
     onConnect: () => open(AGENTS_CHAT_ADDRESS),
-    onSeen,
   };
 }
