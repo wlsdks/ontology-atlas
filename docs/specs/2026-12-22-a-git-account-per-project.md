@@ -1,0 +1,247 @@
+---
+title: A Git account per project
+doc_type: spec
+status: draft
+area: git
+date: 2026-12-22
+decisions: [304ae050]
+---
+
+# A Git account per project
+
+**The bar, set by the owner:** type an account in once, choose it for a project, done. No setting name, config line or command stands in the main path.
+
+An account is the name and email on a commit, and the way Push, Pull and Fetch sign in. The host decides who that is; Atlas knows only what it sends.
+
+This is landing **1d** of [Git: one screen, two jobs](2026-12-22-git-one-screen-two-jobs.md), whose screen, evidence marks and *The name on the next commit* it
+uses. It needs landing 1a only.
+
+## Person and moment
+
+The owner, who works on several projects under different Git accounts, 2026-12-22: they want to manage more than one account, have each project work under its
+own, and set it by typing it in and choosing, very simply, in the app. The moment: a commit is about to go out of a new project under the wrong name.
+
+**From nothing to a first Push under a second account**, for a GitHub repository cloned over HTTPS, the browser signed in to that account:
+
+| | Typed | Presses |
+|---|---|---|
+| **Today** | 7 terminal commands holding 7 values: the email twice, the name, the key's path three times, the remote's address | 2 empty passphrases and 1 host question answered; then Atlas still refuses Push |
+| **New, first time** | **1 field**, the email | **6 in Atlas**: Change, Add account, Save, Open GitHub, Check, Push. 2 at GitHub: paste, Add key |
+| **New, the next repository of that owner** | **0** | **2**: Use Work here, Push |
+
+Counted from the steps, not observed. Writing the commit is left out of all three rows, and so is finding GitHub's page for keys today. GitHub may ask for a
+password. Choosing a key one already has adds the system's file window.
+
+## Today
+
+- Nothing shows the name a commit will carry, or which account a Push uses.
+- Atlas refuses Fetch, Pull and Push when the repository's own settings name a program (`src-tauri/src/git/runner.rs:176-181`), so an account set per project by
+  `core.sshCommand` works in a terminal and not here.
+- A refused SSH key reads as "could not reach the remote": its text holds both phrases, and `src-tauri/src/git/classify.rs:104` is asked before `:115`.
+
+## Patterns that already worked
+
+| Pattern | Why it worked, how it fails | Borrowed, and what is new |
+|---|---|---|
+| Settings per repository (Git's own `config`) | every program obeys them; hard to see and to undo | the place; new: one press, a sentence before it, Undo after |
+| Several users at one host ([Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/multiple-users.md)) | a user name per address picks the sign-in; fails with a helper that keeps one active account | the user name per repository; new: *Check* says who the host saw |
+
+## Problem and alternatives
+
+A person without a key or a saved sign-in must be served too, or the bar is met only for those who need it least.
+
+| Way | Presses, typing | Trust | Rules and records |
+|---|---|---|---|
+| **Atlas makes a new key** with the system's `ssh-keygen` (chosen) | as counted above; works at every host that takes SSH keys | a secret file comes to exist because of a press here. It has no passphrase, since asking for one would pass a secret through Atlas; any person or program that can open the person's files, an agent too, can use it, and the form says so | writes two files and one `known_hosts` line in `~/.ssh`; a new exception and record **R5** |
+| The host's own tool, where installed | GitHub's `gh` signs in through the browser | none in Atlas | GitHub only, and it hands Git [only the account active in `gh`](https://github.com/cli/cli/blob/trunk/pkg/cmd/auth/gitcredential/helper.go): two projects cannot use two accounts at once, which is the whole wish |
+| Stay out: say to use a terminal | 7 commands | none | none; fails the owner's bar |
+
+**Atlas making a key went beyond the owner's first words, so they were asked**, told that the key has no passphrase and that other programs and agents on this
+computer can use it, and said yes on 2026-12-22. The form states that cost every time, before *Save*.
+
+*Save* makes `~/.ssh/atlas_<label>_ed25519` and its `.pub`, readable only by the person; the label is cut to letters, digits and hyphens for it. It never
+writes over a file: a taken name gets a number. Atlas reads **only the `.pub` it has just made**, copies it, and *Open GitHub* opens the host's page for
+adding a key. Removing the account leaves both files and says where. With Git Credential Manager as the person's helper, *A sign-in already saved* may open
+that program's own browser sign-in; this was not tested.
+
+### Register once
+
+**Settings › Git accounts** holds the list and one short form; *Add account* in the commit form opens the same form, and there *Save* also chooses the account
+for this repository.
+
+| Field | Filled in with |
+|---|---|
+| Email | nothing for a new account; for the first, what Git already uses on this computer |
+| Name | the name Git already uses |
+| Label | from the email: the first word of its domain (*Work*), or the part before the @ at a shared mail host |
+| Signs in with | *Make a new key* for a second account; *As this computer does now* for the first; else *A key I have* or *A sign-in already saved* (a user name at a host) |
+
+The first account is one press: it stands ready as *Kim, kim@personal.example, found in Git on this computer* with *Save*. A repository that already has its
+own name, email or key offers those the same way. The list is a preference on this computer and holds no secret.
+
+### Choose for a project
+
+The commit form's line of landing 1a stands always once two accounts are saved. *Change* opens the short list, this computer's default first. **One press
+chooses.** Before it stands what will be true: *Commits here will carry kim@work.example. Push, Pull and Fetch will sign in as Work. Terminals and agents here
+use it too.* With a key it says instead that they will try Work's key first, and for an account that signs in as this computer does, that; and when the
+remote's address changes, either way, it says so there and not only behind *Show what changes*, where the exact lines are. Undo stands beside the result and
+restores every value. Unpushed commits under another email are counted and named as unchanged.
+
+**A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
+for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
+and *Not here* ends it for that repository. This makes a rule for a whole folder (`includeIf`) unnecessary for repositories opened in Atlas: it would save one
+press. It does not cover commits an agent makes in a fresh clone before Atlas has opened it. *Wrong if* that happens to the owner once.
+
+### Check
+
+One press, *Check*, runs up to three things against this remote and sends no commit: over SSH the host's greeting, where it gives one (GitHub's names [the
+user](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection)); a Fetch; then `git push --dry-run`. A Fetch alone
+cannot answer: any account can fetch a public repository. A dry run asks for the right to push and left the other side unchanged (**bench**). A refusal only
+for being behind still means the account may push; a protected branch can refuse the real one. No hook runs, as in every Git command here but the commit.
+
+| What came back | Shown | The one next thing |
+|---|---|---|
+| All worked | *GitHub knows you as kim-work. You can fetch and push here.* | Push |
+| The greeting names another user than before, or than the person expects | the name GitHub gave | *Open GitHub*: the key was added to that account |
+| `Permission to a/b denied to kim` ([GitHub](https://docs.github.com/en/authentication/troubleshooting-ssh/error-permission-to-userrepo-denied-to-other-user)) | *kim can read acme/app but not push to it.* | Ask for push access, or choose another account |
+| `Repository not found` ([means either](https://docs.github.com/en/repositories/creating-and-managing-repositories/troubleshooting-cloning-errors)) | *acme/app does not exist, or this account cannot see it.* | Choose another account |
+| `Permission denied (publickey)` | *GitHub did not accept this key.* | *Copy key and open GitHub*; for a picked key, that it may be locked by a passphrase |
+| `Host key verification failed` | first contact, below | *Trust and check* |
+| The host's key differs from the known one | that this can be an attack | none here; Atlas never replaces a known key |
+| `could not read Password` | *No sign-in is saved for kim at github.com.* | *Make a new key* |
+| No answer | the remote could not be reached | Check again |
+
+**First contact.** `ssh` refuses a host it has never met, and Atlas shows no prompt. *Check* then asks that host for its key. For GitHub, GitLab and Bitbucket
+Atlas ships the published keys ([GitHub's](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)) and
+adds the line to `~/.ssh/known_hosts` **only when the key presented equals the shipped one**, and says so; if not, it adds nothing and tells it as a changed
+key. For any other host it shows the fingerprint and asks: one press more. A host is letters, digits, dots and hyphens and starts with no hyphen; anything
+else is refused before a program starts, since `127.0.0.1,github.com` would put one server's key under another's name. Only a line for exactly the host asked
+is written.
+
+### What is written, and what is refused
+
+All of it stands in **the repository's own Git settings**, which agents, terminals and every linked worktree read and which move with the folder (**bench**). A
+rule in the person's own settings (`includeIf "gitdir:"`) falls back to the default account without a word when a repository moves, and catches any clone inside
+the folder; an account kept by Atlas is unseen by agents.
+
+The checks before a write, and Undo by value, are those of *The name on the next commit* in the screen's spec.
+
+| Choice | Lines, shown behind *Show what changes* |
+|---|---|
+| Every account | `user.name`, `user.email`; a signing key's name if the account has one |
+| A key | `core.sshCommand = ssh -i '<path>' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none`: no default key and no shared connection stands in for it. A key `~/.ssh/config` sets for that host is still offered after it, so the sentence promises only that this one goes **first**. The path is absolute, without `%`, `$`, `'`, a backslash or a control character, or it is refused with the reason, a picked file's too: `ssh` rewrites some of these, and would open another key than the one shown |
+| `origin`, with a key | an HTTPS address of GitHub, GitLab or Bitbucket becomes the SSH one; another host's form asks for that address. **An address that holds a password is left as it is**, whichever way of signing in was chosen; only name and email change, and Atlas says why: it may neither keep nor lose that text |
+| A saved sign-in | `credential.https://<host>.username`: Git asks the person's own helper for that name (**bench**) |
+| This computer's default | removes the lines Atlas wrote and gives `origin` its earlier address back |
+
+Atlas writes nothing to the person's own Git settings; what they set there through `includeIf` is shown with its file and left alone. It adds no login, never
+opens a private key, and never reads, copies or keeps a token or password.
+
+**A repository that already names a program.** The person sees that this repository names its own way to sign in and that Atlas has not started it. If the
+value is exactly the line above, for a file that exists, and it is the **only** program named, *Use this key* accepts it, with the key's path and the host beside
+it. The reader keeps only the first program it finds today (`named_programs.rs`), so it must return all. Rust builds the command from the path; the
+repository's text never reaches a shell. **Rust keeps the acceptance**, as repository and exact value, where it keeps its grants, not the page; any change asks
+again. Everything else stays refused, and *Choose an account* replaces it. Atlas never offers a command built from a repository's own value to copy.
+
+**Which account does this repository really use?** The line and *Show what changes* give the name, email and sign-in, and the file that sets each. An
+environment variable that wins (`GIT_AUTHOR_EMAIL`, `GIT_SSH_COMMAND`) is named. Who the host sees is known only from *Check*, with its time.
+
+**Signed commits.** If signing is on and its key comes from another setting than the email, the form says the host may show the commit as unverified. A signing
+program that fails is a refused commit; Atlas never turns signing off.
+
+**An account removed from the list** changes no repository: each keeps its lines and goes on working. The question says so.
+
+## Flow
+
+1. When the person opens *Change* and has no second account, Atlas offers *Add account*, a form with only the email empty.
+2. When they press Save, Atlas keeps the account, sets it for this repository and says so, with Undo.
+3. When they made a key, Atlas has copied its public half and offers *Open GitHub*, then *Check*.
+4. When they press *Check*, Atlas says who the host saw and whether this account can push, or the one next thing to do.
+5. When they open another repository of that owner, Atlas proposes the account; one press sets it.
+6. When Atlas cannot tell who the host saw, it says only what worked.
+
+## States
+
+Website, every row: `Out of scope — the website opens no folder`.
+
+| State | Web | macOS app: what is seen · what can be done |
+|---|---|---|
+| No account saved; one; several | Out of scope — as above | the first stands filled in; the line follows its rule; always the line · Save; Change; one press to choose |
+| Account proposed for this owner | Out of scope — as above | `account.proposed` · Use it here; Not here |
+| Key made, not yet at the host | Out of scope — as above | `account.keyCopied` · Open GitHub; Copy again; Check |
+| Checking; checked; refused; first contact | Out of scope — as above | what runs; the *Check* table, with its time · the one next thing |
+| Key file gone; its name taken | Out of scope — as above | `account.keyGone`; a number is added · Make a new key; Choose another account |
+| Settings name a program | Out of scope — as above | `account.program` · Use this key; Choose an account |
+| The address holds a password; the key's path is refused | Out of scope — as above | `account.addressPassword`; `account.pathRefused` · the name still changes; Choose another file |
+
+## Copy
+
+English and Korean stand in the task's `repository-strings.json` and enter `messages/` with the slice that draws them. The content-designer has the last word.
+
+| Key | Where | English |
+|---|---|---|
+| `account.effect`; `account.effectKey` | before the press: a saved sign-in; a key | Commits here will carry {email}. Push, Pull and Fetch will sign in as {label}, or try {label}'s key first. Terminals and agents here use it too. |
+| `account.effectNameOnly` | instead, for an account that signs in as this computer does | Commits here will carry {email}. Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here use it too. |
+| `account.addressChanges` | beside either, only when true | The remote's address changes from {HTTPS/SSH} to {SSH/HTTPS}. |
+| `account.proposed` | commit form | You use {label} for {owner}. Use it here · Not here |
+| `account.keyWarning` | under Make a new key | This key has no passphrase. Any person or program that can open your files on this computer can use it. |
+| `account.keyCopied` | after Save | Public key copied. Add it at {host}, signed in there as this account. |
+| `account.works` | after Check, with its time | {host} knows you as {user}. You can fetch and push here. |
+| `account.program`, `account.useKey` | beside Push, Pull, Fetch | This repository names its own way to sign in, and Atlas has not started it. · Use this key |
+| `account.addressPassword`, `account.pathRefused` | in place of the press, or beside it | The remote's address holds a password, so Atlas leaves the address as it is. · Atlas cannot use a key at this path: {path} |
+| `account.readOnly`, `account.readOnlyNoName` | after Check | {user}, or This account, can read {repository} but not push to it. Ask for push access or choose another account. |
+| `account.notFound`, `account.keyRefused` | after Check | {repository} does not exist, or this account cannot see it. Choose another account. · {host} did not accept this key. Add it there, then check again. |
+| `account.hostChanged` | after Check | {host} has a different key than before. Someone may be intercepting the connection, so Atlas did not connect. Check with the host first. |
+
+## Edge cases
+
+- **A submodule** has its own settings: the account set here does not reach it, and *Change* says so when one exists.
+- **An alias host** in the address (`git@github-work:`) is the other common way to keep two accounts, and already works. Choosing an account there sets the
+  name and email and leaves the address and the sign-in alone, and says so.
+- **A second address for pushing** (`pushurl`), or several remotes: only `origin` is changed; with a `pushurl` the choice sets the name and email and says why.
+- **`GIT_SSH_COMMAND` in Atlas's environment** beats every setting; the form names it as the source.
+
+## Out of scope
+
+- **Logging in, tokens, passphrases, replacing or deleting a key**: a secret would pass through Atlas, or one other projects use would go.
+- **Adding the key through a host's API**: a new way out of the computer, and a sign-in.
+- **Writing to the person's own Git settings**: every project depends on that file.
+
+## Acceptance criteria
+
+1. **An account in one field, and no planted program (1d).** From an empty list to a chosen account takes the presses and the one field counted above; the
+   next repository of that owner one press; no config key or command is on screen until *Show what changes*. Then the owner sets a second account in the
+   installed app without help and pushes with it. Checked: `accounts/tests.rs`, `classify/tests.rs`, `accounts.spec.ts`, against a real `sshd` over a pipe
+   with throwaway keys, since a stand-in `ssh` sees only the words of a command. Paths are under `src-tauri/src/git/`.
+
+   | Given | Then |
+   |---|---|
+   | the chosen key refused, or its file gone, with a default key the server accepts; an open shared connection | refused; no sign-in by the other key |
+   | a `core.sshCommand` with an added word, `;`, `$( )`, a newline, or a path with `%h`, picked in the file window too; the fixed form beside a second program; an accepted value later changed; an acceptance only the page claims | nothing starts; the planted marker never appears |
+   | the host `127.0.0.1,github.com`; one starting with a hyphen; a server presenting another key for a shipped host | `known_hosts` is byte-identical |
+   | `origin` as `https://kim:token@…` | the address is unchanged, and the token is in no payload, log or preference |
+   | *Check*, for each answer in its table | told as there; a refused key is never "could not reach"; the remote's refs are byte-identical |
+   | making a key twice; a label `../x`; the form with *Make a new key* chosen | the first is unchanged, and nothing is written outside `~/.ssh`; no payload, log or Atlas file holds a private key's text; the warning stands before *Save* |
+
+## Risks
+
+1. **An account is set and the wrong one still signs in**: a helper, an environment variable or a key set for the host wins, or the key was pasted into the
+   account the browser was signed in to. In 1d: the fixed form, and *Check* shows the user the host names. Probe: the owner's two real accounts, in the first
+   week.
+2. **The form feels like the terminal it replaces**, because a person has to choose between four ways to sign in. In 1d: one is chosen for them, the others are
+   folded. Probe: criterion 1's walk, with the presses counted.
+3. **A planted repository gets a program started or a trust entry written.** In 1d: one fixed form, built by Rust. Probe: criterion 1's planted cases.
+
+## Later
+
+1. **An account for a whole folder of projects** (`includeIf`): when an agent has committed under the wrong email in a clone Atlas had not opened.
+
+## Owner question
+
+None.
+
+## Revisions
+
+- 2026-12-22: written as a part of the screen's spec, first with a list and a terminal for signing in; then to the owner's bar: register once, choose, done.
+- 2026-12-22, after an independent review: the longer fixed form; Rust keeps an acceptance; host names, key paths and addresses are narrowed; a shipped host
+  key is written only when it equals the one presented. Made its own spec the same day. The owner allowed making a key; it is a normal part of 1d.
