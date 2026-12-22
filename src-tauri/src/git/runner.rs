@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use hardened_git::GitRunError;
+use hardened_git::{GitOutput, GitRunError};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
@@ -48,6 +48,16 @@ pub(super) struct GitRun {
     pub(super) success: bool,
     pub(super) stdout: String,
     pub(super) stderr: String,
+}
+
+impl From<GitOutput> for GitRun {
+    fn from(output: GitOutput) -> Self {
+        Self {
+            success: output.success(),
+            stdout: output.stdout_text(),
+            stderr: output.stderr_text(),
+        }
+    }
 }
 
 /// A Dock or Finder launch hands the app a minimal PATH, so a commit hook that runs
@@ -213,7 +223,7 @@ const NETWORK_GIT_DEADLINE: Duration = Duration::from_secs(120);
 /// or push answer, and any report a hook prints.
 const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
-/// Spawns so the wait has a deadline and the whole attempt is killed on expiry.
+/// Spawns so the wait has a deadline and the whole attempt is ended on expiry.
 ///
 /// Every run that reaches a remote starts here. It is refused when the repository's own config, or
 /// a submodule's, would start a program in it: one to connect, sign in, sign or move large files
@@ -229,56 +239,97 @@ pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, Strin
     // Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not
     // run a hostile `post-merge`/`post-checkout` hook just because the user clicked it); they keep
     // transports and lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
-    run_in_own_group(cwd, args, true, NETWORK_GIT_DEADLINE, "git-network-timeout")
+    let terms = RunTerms {
+        network: true,
+        deadline: Some(NETWORK_GIT_DEADLINE),
+    };
+    run_in_own_group(cwd, args, terms)
+        .map(GitRun::from)
+        .map_err(|failed| failed.into_code(args, "git-network-timeout"))
 }
 
 /// A local command that may run the user's hooks (a commit) and so may never return: on Unix
-/// it runs in its own process group, and on expiry the group is killed with every hook it started.
+/// it runs in its own process group, and on expiry the group is ended with every hook it started.
 pub(super) fn run_git_with_deadline(
     cwd: &Path,
     args: &[&str],
     deadline: Duration,
 ) -> Result<GitRun, String> {
-    run_in_own_group(cwd, args, false, deadline, "git-timeout")
+    let terms = RunTerms {
+        network: false,
+        deadline: Some(deadline),
+    };
+    match run_in_own_group(cwd, args, terms) {
+        Ok(output) => Ok(output.into()),
+        Err(failed) => Err(failed.into_code(args, "git-timeout")),
+    }
 }
 
-/// Ends the process group `group` names, the one a run started `git` in.
-fn kill_group(group: u32) {
+/// What a run gets beside its arguments, and what ends it early.
+#[derive(Clone, Copy)]
+struct RunTerms {
+    network: bool,
+    deadline: Option<Duration>,
+}
+
+/// Why a run gave no output, and the deadline it had.
+struct FailedRun(GitRunError, Option<Duration>);
+
+impl FailedRun {
+    /// The failure as the coded string the page reads; `timeout_code` names an expired run.
+    fn into_code(self, args: &[&str], timeout_code: &str) -> String {
+        let label = hardened_git::subcommand_of(args).unwrap_or("command");
+        match self.0 {
+            GitRunError::Hardening(error) => refused(error),
+            GitRunError::Spawn(error) => coded("git-not-runnable", error),
+            GitRunError::TimedOut | GitRunError::Stopped => {
+                let deadline = self.1.unwrap_or_default().as_secs();
+                coded(
+                    timeout_code,
+                    format!("git {label} did not finish within {deadline}s"),
+                )
+            }
+            GitRunError::OutputTooLarge => coded(
+                "git-command-failed",
+                format!(
+                    "git {label} printed more than {} MiB",
+                    DEADLINE_RUN_MAX_OUTPUT >> 20
+                ),
+            ),
+        }
+    }
+}
+
+/// Ends the process group `git` leads, so that it takes its locks away first.
+fn end_group(git: &mut std::process::Child) {
     #[cfg(unix)]
-    let _ = crate::child_process::signal::signal_group(
-        group,
-        crate::child_process::signal::Signal::KILL,
-    );
+    crate::child_process::signal::end_group(git, crate::child_process::signal::GROUP_END_WAIT);
     #[cfg(not(unix))]
-    let _ = group;
+    let _ = git;
 }
 
-/// One run through `hardened_git::run_git` in a process group of its own, killed with the group
-/// at `deadline`; a process it leaves running cannot hold the answer. On Windows the group is a
-/// job `git` is placed in before its first instruction ([`TreeJob`]): a run that times out or is
-/// stopped ends the job and every program in it, and any other run leaves what it started running,
-/// as the Unix group is left.
+/// One run through `hardened_git::run_git` in a process group of its own, ended with the group
+/// at the deadline; a process it leaves running cannot hold the answer. On Windows the
+/// group is a job `git` is placed in before its first instruction ([`TreeJob`]): a run that times
+/// out or is stopped ends the job and every program in it, and any other run leaves what it started
+/// running, as the Unix group is left. A job ends at once, so there a `git` that held a lock leaves
+/// it on disk.
 ///
 /// [`TreeJob`]: crate::child_process::job::TreeJob
-fn run_in_group(
-    cwd: &Path,
-    args: &[&str],
-    network: bool,
-    deadline: Duration,
-) -> Result<hardened_git::GitOutput, GitRunError> {
+fn run_in_own_group(cwd: &Path, args: &[&str], terms: RunTerms) -> Result<GitOutput, FailedRun> {
     let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
     let mut invocation = hardened_git::GitInvocation::new(cwd, &owned);
-    invocation.network = network;
+    invocation.network = terms.network;
     invocation.max_output = DEADLINE_RUN_MAX_OUTPUT;
-    invocation.timeout = Some(deadline);
-    invocation.kill_group = Some(&kill_group);
+    invocation.timeout = terms.deadline;
+    invocation.end_group = Some(&end_group);
     let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
     let (name, value) = untranslated(args);
     environment.retain(|(present, _)| present != name);
     environment.push((name.into(), value.into()));
     invocation.environment = Some(environment);
     #[cfg(windows)]
-    {
+    let answer = {
         use crate::child_process::job::TreeJob;
         let job = std::cell::OnceCell::new();
         let hold = |git: &std::process::Child| {
@@ -297,40 +348,10 @@ fn run_in_group(
             }
         }
         answer
-    }
+    };
     #[cfg(not(windows))]
-    hardened_git::run_git(invocation)
-}
-
-/// [`run_in_group`] with the failure as the coded string the page reads.
-fn run_in_own_group(
-    cwd: &Path,
-    args: &[&str],
-    network: bool,
-    deadline: Duration,
-    timeout_code: &str,
-) -> Result<GitRun, String> {
-    let label = hardened_git::subcommand_of(args).unwrap_or("command");
-    match run_in_group(cwd, args, network, deadline) {
-        Ok(output) => Ok(GitRun {
-            success: output.success(),
-            stdout: output.stdout_text(),
-            stderr: output.stderr_text(),
-        }),
-        Err(GitRunError::Hardening(error)) => Err(refused(error)),
-        Err(GitRunError::Spawn(error)) => Err(coded("git-not-runnable", error)),
-        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(coded(
-            timeout_code,
-            format!("git {label} did not finish within {}s", deadline.as_secs()),
-        )),
-        Err(GitRunError::OutputTooLarge) => Err(coded(
-            "git-command-failed",
-            format!(
-                "git {label} printed more than {} MiB",
-                DEADLINE_RUN_MAX_OUTPUT >> 20
-            ),
-        )),
-    }
+    let answer = hardened_git::run_git(invocation);
+    answer.map_err(|error| FailedRun(error, terms.deadline))
 }
 
 /// How long one local Git read may run before its process group is ended.
@@ -360,7 +381,11 @@ pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalR
     let deadline = stand_in::deadline().unwrap_or(LOCAL_GIT_READ_DEADLINE);
     #[cfg(not(test))]
     let deadline = LOCAL_GIT_READ_DEADLINE;
-    match run_in_group(cwd, args, false, deadline) {
+    let terms = RunTerms {
+        network: false,
+        deadline: Some(deadline),
+    };
+    match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
         Ok(_) | Err(GitRunError::Hardening(_)) => Err(LocalReadFailure::Refused),
         Err(GitRunError::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {

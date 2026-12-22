@@ -9,8 +9,8 @@ use rustix::process::Pid;
 #[cfg(target_os = "macos")]
 use rustix::process::{WaitId, WaitIdOptions};
 use std::io;
-#[cfg(target_os = "macos")]
 use std::process::Child;
+use std::time::{Duration, Instant};
 
 pub(crate) use rustix::process::Signal;
 
@@ -47,6 +47,33 @@ pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
 /// Sends `signal` to every process in the group `group`.
 pub(crate) fn signal_group(group: u32, signal: Signal) -> io::Result<()> {
     rustix::process::kill_process_group(pid(group)?, signal).map_err(io::Error::from)
+}
+
+/// How long [`end_group`] leaves a group to end by itself: a `git` told to end removes its locks and
+/// a hook puts back what it moved, in milliseconds even on a busy computer.
+pub(crate) const GROUP_END_WAIT: Duration = Duration::from_secs(5);
+
+/// Ends every process of the group `leader` leads: `TERM`, up to `wait` for the group to empty,
+/// then `KILL` for what is left: a process that does not listen, or one that was just being started
+/// and so was not reached. `TERM` goes out once, since a second one can cut a clean-up short. `KILL`
+/// alone would leave the lock files of a `git` on disk, and every later `git` would refuse to run
+/// beside them.
+pub(crate) fn end_group(leader: &mut Child, wait: Duration) {
+    let group = leader.id();
+    let _ = signal_group(group, Signal::TERM);
+    let until = Instant::now() + wait;
+    // An error says that no process is left which this one may signal.
+    while probe_group(group).is_ok() {
+        if Instant::now() >= until {
+            let _ = signal_group(group, Signal::KILL);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        // Linux counts an exited leader as a member until it is collected. Its number stays the
+        // group's own while a member is left. macOS counts it out, so there it keeps its number.
+        #[cfg(not(target_os = "macos"))]
+        let _ = leader.try_wait();
+    }
 }
 
 /// Signal 0: whether `pid` exists and may be signalled. `EPERM` means it exists but belongs
@@ -86,6 +113,62 @@ mod tests {
             );
         }
         assert!(process_is_signallable(std::process::id()));
+    }
+
+    /// `script` as the leader of a group of its own, once it has said it is ready.
+    fn group_of(script: &str) -> Child {
+        use std::io::Read;
+        use std::os::unix::process::CommandExt;
+        let mut leader = std::process::Command::new("/bin/sh")
+            .args(["-c", script])
+            .process_group(0)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("the shell starts");
+        let mut ready = [0; 1];
+        let mut said = leader.stdout.take().expect("piped");
+        said.read_exact(&mut ready).expect("the script is ready");
+        leader
+    }
+
+    #[test]
+    fn a_group_told_to_end_cleans_up_and_is_not_waited_for_past_that() {
+        let folder = tempfile::tempdir().expect("folder");
+        let lock = folder.path().join("lock");
+        std::fs::write(&lock, "").expect("file");
+        let mut leader = group_of(&format!(
+            "trap 'rm \"{}\"; exit' TERM; echo r; while :; do sleep 0.05; done",
+            lock.display()
+        ));
+        let group = leader.id();
+        let started = Instant::now();
+
+        end_group(&mut leader, Duration::from_secs(60));
+
+        assert!(!lock.exists(), "the group was killed before it cleaned up");
+        assert!(started.elapsed() < Duration::from_secs(30));
+        let _ = leader.wait();
+        assert!(probe_group(group).is_err());
+    }
+
+    /// The leader ends at once; a program it started does not hear `TERM`.
+    #[test]
+    fn a_member_that_does_not_end_is_killed_after_the_wait() {
+        let mut leader =
+            group_of("(trap '' TERM; echo r; while :; do sleep 0.05; done) & sleep 60");
+        let group = leader.id();
+
+        end_group(&mut leader, Duration::from_millis(300));
+
+        let _ = leader.wait();
+        let killed = Instant::now();
+        while probe_group(group).is_ok() {
+            assert!(
+                killed.elapsed() < Duration::from_secs(10),
+                "a member outlived its group"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[cfg(target_os = "macos")]

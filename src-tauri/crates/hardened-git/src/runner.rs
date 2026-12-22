@@ -46,10 +46,11 @@ pub struct GitInvocation<'a> {
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
-    /// On Unix, `git` starts in a process group of its own, and a run ended by its timeout or its
-    /// stop is ended by calling this with that group's id, so every hook, `ssh` or helper it
-    /// started ends with it. `None` keeps `git` in the caller's group and kills `git` alone.
-    pub kill_group: Option<&'a dyn Fn(u32)>,
+    /// On Unix, `git` starts as the leader of a process group of its own, and a run ended by its
+    /// timeout or its stop is ended by calling this, so every hook, `ssh` or helper it started ends
+    /// with it. The call ends the group whole and returns; it should let `git` remove its locks
+    /// first (`TERM` before `KILL`). `None` keeps `git` in the caller's group and kills `git` alone.
+    pub end_group: Option<&'a dyn Fn(&mut Child)>,
     /// Called with `git` as soon as it is spawned ([`ResumeSuspended`]).
     pub on_spawn: Option<ResumeSuspended<'a>>,
     /// The environment to start from. `None` is this process's own; callers that must not
@@ -68,7 +69,7 @@ impl<'a> GitInvocation<'a> {
             timeout: None,
             stop: None,
             stdin: None,
-            kill_group: None,
+            end_group: None,
             on_spawn: None,
             environment: None,
         }
@@ -198,11 +199,11 @@ impl StreamReader {
 /// when the run can end that group, on Windows suspended when a spawn hook will place it.
 fn prepare_tree(
     command: &mut Command,
-    kill_group: Option<&dyn Fn(u32)>,
+    end_group: Option<&dyn Fn(&mut Child)>,
     on_spawn: Option<ResumeSuspended<'_>>,
 ) {
     #[cfg(unix)]
-    if kill_group.is_some() {
+    if end_group.is_some() {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
@@ -214,9 +215,9 @@ fn prepare_tree(
     #[cfg(unix)]
     let _ = on_spawn;
     #[cfg(windows)]
-    let _ = kill_group;
+    let _ = end_group;
     #[cfg(not(any(unix, windows)))]
-    let _ = (command, kill_group, on_spawn);
+    let _ = (command, end_group, on_spawn);
 }
 
 /// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
@@ -265,7 +266,7 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    prepare_tree(&mut command, invocation.kill_group, invocation.on_spawn);
+    prepare_tree(&mut command, invocation.end_group, invocation.on_spawn);
     let mut child = command.spawn().map_err(GitRunError::Spawn)?;
     if let Some(Err(error)) = invocation
         .on_spawn
@@ -310,8 +311,8 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         };
         if let Some(ended) = ended {
             // Off Unix git has no group of its own: what holds its tree there is the spawn hook's.
-            if let Some(kill_group) = invocation.kill_group.filter(|_| cfg!(unix)) {
-                kill_group(child.id());
+            if let Some(end_group) = invocation.end_group.filter(|_| cfg!(unix)) {
+                end_group(&mut child);
             }
             let _ = child.kill();
             let _ = child.wait();

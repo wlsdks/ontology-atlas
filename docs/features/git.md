@@ -88,6 +88,9 @@ Git can pass a file through a program when it stores it and again when it writes
 - The same holds for a scheduled recheck and its undo (held before any document is rewritten), a workaround fix (no worktree is made; its commit refuses a file with any filter, the person's own too, since it stores bytes as they are) and Workshop's cleanup (a worktree holding such a file is kept, since Put back could not make it again).
 - A filter in the person's own global Git config runs as in a terminal, and Push sends what is already committed. The check is one place, `hardened-git/src/replaced_filters.rs`: every Git run Atlas starts passes through it, and a verb it does not know is refused over any such file.
 
+#### A commit that does not end (2026-12-22)
+- **A commit that does not finish** within five minutes, a hook that waits for example, is ended with every process it started. Git is told to end and has five seconds, in which it takes its own lock files away; what is left is then killed. Before, it was killed at once, and the `index.lock` it left made every later Git command fail, a terminal's too. Atlas removes no lock itself. On Windows the run's job ends at once, so a lock can stay there.
+
 #### One document's own timeline (2026-09-19)
 A commit's detail lists **the other steps that changed the focused document** — under the restore door in the concept lens and under the file list in the files lens — read from `git_history` scoped to that path (its optional `path` argument, bounded to the vault like every path the screen hands back). Twelve are read plus one more, so the list can say when older steps exist. Pressing a row jumps to that step; when the step lies below the depth the list has read, the list reads on a page at a time until the row exists, then selects it and scrolls it into view. Before this, "when else did this concept change" meant scanning every row for the concept's name.
 

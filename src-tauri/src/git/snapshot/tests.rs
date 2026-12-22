@@ -682,7 +682,7 @@ fn a_snapshot_records_a_name_with_a_space_and_reads_its_concept() {
 
 /// A pre-commit hook that never finishes left the snapshot waiting with it. Past the deadline the
 /// commit is stopped with every process the hook started, nothing is recorded, and the person is
-/// told Git did not finish in time.
+/// told Git did not finish in time. Git took its locks away, so the next commit works.
 #[cfg(unix)]
 #[test]
 fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
@@ -701,6 +701,7 @@ fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
     );
     assert!(error.starts_with("git-timeout"), "{error}");
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
+    assert_eq!(scratch.locks(), Vec::<String>::new());
     let hook = scratch.written_pid("hook-pid");
     let gone = std::time::Instant::now();
     while crate::child_process::signal::process_is_signallable(hook) {
@@ -710,6 +711,13 @@ fn a_hook_that_does_not_finish_is_stopped_at_the_deadline() {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+
+    scratch.hook("pre-commit", "exit 0");
+    assert!(
+        git_snapshot(scratch.vault(), None, None, None)
+            .unwrap()
+            .committed
+    );
 }
 
 /// Git's own words for a commit it could not sign are still classified while the commit keeps the

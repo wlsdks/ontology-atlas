@@ -785,12 +785,12 @@ mod processes_git_leaves {
         let mut invocation = GitInvocation::new(&repo, &args);
         invocation.environment = Some(isolated_environment());
         invocation.timeout = Some(Duration::from_secs(5));
-        let kill_group = |group: u32| {
+        let end_group = |git: &mut std::process::Child| {
             let _ = Command::new("kill")
-                .args(["-KILL", "--", &format!("-{group}")])
+                .args(["-KILL", "--", &format!("-{}", git.id())])
                 .status();
         };
-        invocation.kill_group = Some(&kill_group);
+        invocation.end_group = Some(&end_group);
 
         assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
         let hook = written_pid(&repo, "hook");
