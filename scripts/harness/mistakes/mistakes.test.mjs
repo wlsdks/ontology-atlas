@@ -45,7 +45,7 @@ test('fixes that did little harm do not stop the search', () => {
   assert.deepEqual(scope, ['src/views']);
 });
 
-test('a brief gets the moments and questions of the serious fixes only, and nothing where there are none', () => {
+test('the given files get the moments and questions of the serious fixes only, and nothing where there are none', () => {
   const rows = [...many(20), ...many(30, { moment: 'tight-room', cause: 'one-picture-judged', harm: 'looks-or-reads-badly' }, 20), row('x', { cause: 'platform-assumed', moment: 'other-setup' })];
   const touching = () => new Set(rows.map((r) => r.commit));
   const lines = pastMistakes(['src/views'], { rows, touching });

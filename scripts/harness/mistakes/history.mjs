@@ -55,7 +55,7 @@ export function mistakesIn(paths, { rows = readLabels(), cwd = REPO, touching = 
 
 const often = (rows, column) => tally(rows, column).filter(([, n]) => n >= 2 && n / rows.length >= 0.1).slice(0, 4);
 
-/** The lines a brief carries about its files: when serious mistakes showed there, and what to ask. */
+/** When serious mistakes showed in these files, and what to ask about them. */
 export function pastMistakes(paths, options) {
   const { scope, found } = mistakesIn(paths, options);
   const serious = found.filter(isSerious);
