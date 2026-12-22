@@ -110,6 +110,24 @@ describe('useRecheckBoard', () => {
     }
   });
 
+  it('lists an undone row at once, before the folder is read again, and once the reading lists it too', async () => {
+    git.causes.mockImplementation(named);
+    git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: C, undone: ['capabilities/a.md'], skipped: [], detail: null });
+    const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA) } });
+    await waitFor(() => expect(groupsOf(result.current)).toEqual(['change a']));
+    await waitFor(() => expect(result.current.steady).toBe(true));
+    act(() => result.current.settle('g', listOf(SHA).groups[0].rows, { groupKey: SHA, tier: 'first', title: '', meta: '' }));
+    await waitFor(() => expect(result.current.triage.total).toBe(0));
+    rerender({ list: listOf() });
+    act(() => result.current.undo('g'));
+    await waitFor(() => expect(result.current.presses.g).toBeUndefined());
+    expect(result.current.triage.first.groups.map((group) => group.rows.map((row) => row.name))).toEqual([['a']]);
+    rerender({ list: listOf(SHA) });
+    expect(result.current.triage.total).toBe(1);
+  });
+
   it('marks what Still true and its Undo write as the app’s own, and nothing they left alone', async () => {
     git.causes.mockImplementation(named);
     git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });

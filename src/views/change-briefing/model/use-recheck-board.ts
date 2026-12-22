@@ -10,7 +10,7 @@ import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { rowKey, triageRecheck, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
+import { rowKey, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
 import { settleStillTrue, undoStillTrue, type SettleBridge, type SettledPress } from './recheck-settle';
 import { domainTitles } from './use-change-digest';
 
@@ -22,6 +22,9 @@ const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
  */
 const STANDS_FOR_MS = 600;
 const NO_PRESSES: Record<string, ScopedPress> = {};
+const NO_ROWS: readonly RecheckRow[] = [];
+/** How long an undone row stands on its own word: longer than the list takes to be read again, which then lists it. */
+const RETURNS_WITHIN_MS = 30_000;
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
 export interface PressPlace {
@@ -35,6 +38,8 @@ export interface PressPlace {
 /** A press that committed, kept under the row or group it was made from so its Undo stays there. */
 export interface ScopedPress extends SettledPress {
   names: string[];
+  /** The rows it settled, so its Undo lists them at once. */
+  listed: readonly RecheckRow[];
   place: PressPlace;
 }
 
@@ -149,11 +154,18 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   useEffect(() => {
     pressesRef.current = presses;
   }, [presses]);
+  const [returned, setReturned] = useArrivalMemory(`${identity}:recheck-returned`, NO_ROWS);
+  useEffect(() => (returned.length === 0 ? undefined : holdFor(() => setReturned(NO_ROWS), RETURNS_WITHIN_MS)), [returned, setReturned]);
   const [notices, setNotices] = useState<Record<string, BoardNotice>>({});
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   const hidden = useMemo(() => new Set(Object.values(presses).flatMap((press) => press.rows.map((row) => row.key))), [presses]);
-  const triage = useMemo(() => triageRecheck(recheck, causeMap, locale, hidden), [recheck, causeMap, locale, hidden]);
+  const settledIn = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
+    return counts;
+  }, [presses]);
+  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, hidden, settledIn), [recheck, returned, causeMap, locale, hidden, settledIn]);
 
   const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
   const steadyNow = useLatestRef(steady);
@@ -196,11 +208,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
     if (!bridge || !steadyNow.current) return;
     const targets = rows.filter((row) => row.docSlug !== null).map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
-    const nameOf = new Map(rows.map((row) => [rowKey(row), row.name]));
+    const byKey = new Map(rows.map((row) => [rowKey(row), row]));
     void run(scope, async () => {
       const outcome = await settleStillTrue(bridge, targets, newPassId());
       if (outcome.kind === 'settled') {
-        const press = { ...outcome.press, names: outcome.press.rows.map((row) => nameOf.get(row.key) ?? row.key), place };
+        const listed = outcome.press.rows.flatMap(({ key }) => byKey.get(key) ?? []);
+        const press = { ...outcome.press, names: listed.map((row) => row.name), listed, place };
         setPresses({ ...pressesRef.current, [scope]: press });
       }
       const edited = outcome.kind === 'settled' || outcome.kind === 'edited' ? outcome.edited : [];
@@ -220,10 +233,11 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       }
       const { [scope]: _undone, ...rest } = pressesRef.current;
       const left = press.rows.filter((row) => !outcome.keys.includes(row.key));
+      setReturned(press.listed.filter((row) => outcome.keys.includes(rowKey(row))));
       setPresses(left.length > 0 ? { ...rest, [scope]: { ...press, rows: left } } : rest);
       notice(scope, null);
     });
-  }, [bridge, notice, run, setPresses]);
+  }, [bridge, notice, run, setPresses, setReturned]);
 
   const docOf = useCallback((row: RecheckRow) => (row.docSlug === null ? undefined : docs.find((doc) => doc.slug === row.docSlug)), [docs]);
   const { confirm, undo: undoReview, undoable, marks } = reviews;

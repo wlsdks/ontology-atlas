@@ -42,6 +42,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
 import { hasCoverageFact, MapCoverageFactLine } from "./MapCoverageFact";
 import { MapRecheckLine } from "./MapRecheckLine";
+import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
@@ -55,6 +56,7 @@ import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarou
 const VIEW_MENU_RECENT_SETS = 2;
 
 interface TopologyCommandChromeProps {
+  projectSourceReadiness: ProjectSourceReadiness;
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
   mapAnalysis: MapAnalysisChipModel | null | undefined;
   coverageHidden: boolean;
@@ -137,7 +139,7 @@ interface TopologyCommandChromeProps {
 }
 
 export function TopologyCommandChrome({
-  mapAnalysis, coverageHidden, grayAreaAction, selectedDocumentAddress,
+  projectSourceReadiness, mapAnalysis, coverageHidden, grayAreaAction, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
   setGrowthReplayToken, growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
@@ -357,6 +359,7 @@ export function TopologyCommandChrome({
                 <MapRecheckLine
                   nodes={ontologyInsight?.nodes}
                   vaultHandle={vault.handle ?? null}
+                  readiness={projectSourceReadiness}
                   onSelectNode={(nodeId) => handleSelect(nodeId)}
                 />
               ) : undefined

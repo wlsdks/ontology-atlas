@@ -563,6 +563,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         <>
           <TopologyCommandChrome
+            projectSourceReadiness={projectSourceReadiness}
             mapAnalysis={mapAnalysis}
             coverageHidden={!coverageShown}
             grayAreaAction={grayArea.action}

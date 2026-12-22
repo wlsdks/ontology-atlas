@@ -1874,6 +1874,7 @@ dependencies = [
  "ontology-graph",
  "open-folder",
  "serde",
+ "tempfile",
  "ts-rs",
  "vault-document",
  "vault-validation",

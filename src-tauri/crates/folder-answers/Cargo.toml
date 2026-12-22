@@ -37,5 +37,8 @@ icu_properties = { version = "=2.4.0", default-features = false, features = ["co
 # MIT; the copy the app's own test build links.
 ts-rs = { version = "12.0.1", optional = true }
 
+[dev-dependencies]
+tempfile = "3"
+
 [lints]
 workspace = true

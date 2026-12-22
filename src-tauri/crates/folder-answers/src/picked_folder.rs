@@ -114,7 +114,17 @@ fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
         })
         .copied()
         .or_else(|| holds_records(root, "").then_some(""))
+        .or_else(|| is_waiting_for_a_map(root, top).then_some(MAP_PLACES[0]))
         .map(str::to_string)
+}
+
+/// An empty `atlas` is the folder Create made, before its first note: picking the project again goes
+/// on in it.
+fn is_waiting_for_a_map(root: &VaultRoot, top: &[ListedName]) -> bool {
+    let stands = top
+        .iter()
+        .any(|entry| entry.is_folder && entry.name == MAP_PLACES[0]);
+    stands && names_in(root, MAP_PLACES[0]).is_empty()
 }
 
 /// A map with no concept yet, once opened, holds only the app's records.
@@ -302,6 +312,16 @@ mod tests {
         assert_eq!(map_of(&project), Some("docs/ontology".to_string()));
         let map = [("domains/pay.md", CONCEPT), ("atlas/naming.md", CONCEPT)];
         assert_eq!(map_of(&map), Some(String::new()));
+    }
+
+    #[test]
+    fn the_empty_folder_create_made_is_gone_on_in() {
+        let project = tempfile::tempdir().expect("a folder");
+        std::fs::write(project.path().join("package.json"), "{}").expect("a build file");
+        let root = VaultRoot::open(project.path()).expect("a root");
+        assert_eq!(read_picked_folder(&root).map, None);
+        std::fs::create_dir(project.path().join("atlas")).expect("the map's folder");
+        assert_eq!(read_picked_folder(&root).map.as_deref(), Some("atlas"));
     }
 
     #[test]

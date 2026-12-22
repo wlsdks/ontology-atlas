@@ -38,9 +38,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   tauriVaultPathExists: async () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
-  createTauriVaultHandle: (rootPath: string) => {
+  createTauriVaultHandle: (rootPath: string, name?: string) => {
     mocks.createdHandles.push(rootPath);
-    return { name: rootPath };
+    return { name: name ?? rootPath, rootPath };
   },
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
@@ -51,8 +51,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   vaultRootRejectionReason: () => null,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  getTauriVaultRootPath: (handle: { __picked?: boolean; name?: string } | null) =>
-    handle?.__picked ? mocks.pickedPath : (handle?.name ?? null),
+  getTauriVaultRootPath: (handle: { __picked?: boolean; rootPath?: string } | null) =>
+    handle?.__picked ? mocks.pickedPath : (handle?.rootPath ?? null),
+  folderNameOnDisk: (handle: { rootPath?: string } | null) => (handle?.rootPath ?? mocks.pickedPath)?.split('/').at(-1),
 }));
 
 vi.mock('@/entities/local-fs-handle', async () => {
