@@ -14,6 +14,9 @@ const UNTRUSTED_OPEN: &str = "<untrusted_vault_content>\n";
 const UNTRUSTED_CLOSE: &str = "\n</untrusted_vault_content>";
 const HELD_MESSAGE: &str = "Nothing was written yet. The person sees this change on a card when your turn ends and decides. Do not send it again.";
 
+const OUTSIDE_OPENED_FOLDERS: &str = "path_outside_opened_folders";
+/// Beside that code when the call named no path: the map did, so the model has nothing to correct.
+const UNOPENED_SOURCE_MESSAGE: &str = "This map is connected to a code folder the person has not opened. Do not call this again yet. Tell the person that they have to choose that folder in the app first.";
 const ROOT_PATH_REQUIRED_MESSAGE: &str = "Nothing was connected. Call connect_project_source again with rootPath, the absolute folder that holds this project's code.";
 
 const CONNECT_TOOL: &str = "connect_project_source";
@@ -236,19 +239,23 @@ fn error_json(code: &str) -> String {
     ordered_json::to_text(&Json::object(vec![("error", Json::str(code))]))
 }
 
-/// Which folder the call means is not certain, so neither the gate nor a card can judge it.
-fn must_name_its_folder() -> String {
+fn error_with_message(code: &str, message: &str) -> String {
     ordered_json::to_text(&Json::object(vec![
-        ("error", Json::str("root_path_required")),
-        ("message", Json::str(ROOT_PATH_REQUIRED_MESSAGE)),
+        ("error", Json::str(code)),
+        ("message", Json::str(message)),
     ]))
 }
 
 /// A thrown call goes back to the model as its code alone: the thrown text may hold what a
 /// server answered, which no audit line names.
 pub(crate) fn failed_execution(name: &str, code: &str) -> ToolExecution {
+    let content = if code == OUTSIDE_OPENED_FOLDERS {
+        error_with_message(code, UNOPENED_SOURCE_MESSAGE)
+    } else {
+        error_json(code)
+    };
     ToolExecution {
-        content: error_json(code),
+        content,
         is_error: true,
         outcome: ToolOutcome::Error,
         target: String::new(),
@@ -320,11 +327,12 @@ impl<'a> ToolBranches<'a> {
             ));
         }
         let args = &call.args;
+        // Which folder the call means is not certain, so neither the gate nor a card can judge it.
         if binds_unnamed_folder(&call.name, args) {
             return CallEnd::Done(execution(
                 &call.name,
                 args,
-                must_name_its_folder(),
+                error_with_message("root_path_required", ROOT_PATH_REQUIRED_MESSAGE),
                 ToolOutcome::ArgsInvalid,
                 true,
                 Vec::new(),
@@ -357,7 +365,7 @@ impl<'a> ToolBranches<'a> {
                 return CallEnd::Done(execution(
                     &call.name,
                     args,
-                    error_json("path_outside_opened_folders"),
+                    error_json(OUTSIDE_OPENED_FOLDERS),
                     ToolOutcome::Error,
                     true,
                     Vec::new(),

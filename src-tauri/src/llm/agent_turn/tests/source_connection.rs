@@ -205,6 +205,33 @@ fn a_project_bound_to_another_repository_keeps_it_when_the_call_names_no_folder(
     close("connect-bound", "c1");
 }
 
+/// The map names a folder the person never opened; the model has to be able to say what helps.
+#[test]
+fn a_finalize_refused_for_an_unopened_folder_tells_the_model_what_the_person_must_do() {
+    let folder = vault("finalize-unopened");
+    bind(&folder, &[("projects/p", Path::new("../private"))]);
+    let provider = FakeProvider::start(vec![
+        Reply::ok(&anthropic_tool_use(&[(
+            "toolu_end",
+            "finalize_project_meaning",
+            json!({"projectSlug": "projects/p"}),
+        )])),
+        Reply::ok(&anthropic_text("Refused.")),
+    ]);
+    let mut run = start(
+        "finalize-unopened",
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        vendor_deps(provider.address),
+        Arc::new(move |_: &Value| Some(APPLY)),
+    );
+    assert_eq!(run.ends_with()["kind"], "done");
+    let told = provider.received().pop().expect("a second request").body;
+    assert!(told.contains("path_outside_opened_folders"), "{told}");
+    assert!(told.contains("choose that folder in the app"), "{told}");
+    assert!(!told.contains("../private"), "the map's text was passed on");
+    close("finalize-unopened", "c1");
+}
+
 fn apply(window: &str, folder: &Path, held_id: &str) -> Result<(), String> {
     crate::vault_agent_tools::conversations()
         .apply_held(

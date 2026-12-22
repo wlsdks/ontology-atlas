@@ -520,7 +520,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     await act(async () => { await result.current.send('Fix it'); });
     await act(async () => { await result.current.apply(); });
     expect(result.current.approval?.status).toBe('failed');
-    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
+    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed', sourceAccessRequired: 'choose it' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
     expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
   });
 

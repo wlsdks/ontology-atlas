@@ -62,6 +62,7 @@ export function AgentStageBody({
   onClose: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
+  const tGrayArea = useTranslations('grayArea');
   const failureLookup = useFailureLookup();
   switch (stage.kind) {
     case 'no-folder':
@@ -125,7 +126,9 @@ export function AgentStageBody({
           {agent.approval ? (
             <AgentToolApprovalCard
               approval={agent.approval}
-              outcome={approvalOutcome(agent.approval.failures, { lookup: failureLookup, callFailed: t('approval.callFailed') })}
+              outcome={approvalOutcome(agent.approval.failures, {
+                lookup: failureLookup, callFailed: t('approval.callFailed'), sourceAccessRequired: tGrayArea('sourceAccessRequired'),
+              })}
               onApply={() => {
                 onDecide();
                 void agent.apply();
