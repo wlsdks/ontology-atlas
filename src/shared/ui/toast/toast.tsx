@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
@@ -226,6 +227,19 @@ export function ToastProvider({
       />
     </ToastAnchorContext.Provider>
   );
+}
+
+/**
+ * An offer in a notice (Undo, Open document) belongs to the folder it was made in, so it leaves when
+ * another one opens. What the next folder's own arrival says is newer than `scope` and stays.
+ */
+export function useOffersLeaveWith(scope: string | null): void {
+  const { toasts } = useSonner();
+  const stood = useRef<{ scope: string | null; offers: (string | number)[] }>({ scope, offers: [] });
+  useEffect(() => {
+    if (stood.current.scope !== scope) for (const id of stood.current.offers) sonnerToast.dismiss(id);
+    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => shown.id) };
+  }, [scope, toasts]);
 }
 
 /** sonner keeps its own store, so a call outside the provider still works. */

@@ -569,7 +569,9 @@ function InPlaceEditor({
   onDone: () => void;
 }) {
   const t = useTranslations("conceptPanel.edit");
-  const [value, setValue] = useState(initial);
+  // Null until something is typed: an untouched field follows a change from outside instead of writing the old words back.
+  const [typed, setValue] = useState<string | null>(null);
+  const value = typed ?? initial;
   const [saving, setSaving] = useState(false);
   const releaseUnsaved = useUnsavedText(value !== initial, REPLACED_BY);
   const save = async () => {

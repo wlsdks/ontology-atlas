@@ -209,3 +209,16 @@ it('holds an edit nothing saved yet, so quitting asks, and lets it go when it is
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
   expect(endingLosesWords()).toBe(false);
 });
+
+describe('InlineEditable — the value changes from outside while the field is open', () => {
+  it('writes nothing back when nothing was typed', () => {
+    const onSave = vi.fn();
+    const { rerender } = render(<InlineEditable value="old" editable onSave={onSave} dataTestId="field" />);
+    fireEvent.click(screen.getByTestId('field'));
+    rerender(<InlineEditable value="from outside" editable onSave={onSave} dataTestId="field" />);
+    expect(screen.getByTestId('field')).toHaveValue('from outside');
+    fireEvent.blur(screen.getByTestId('field'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByTestId('field')).toHaveTextContent('from outside');
+  });
+});

@@ -8,9 +8,11 @@ import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/ca
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import { neuralGraphOf } from "../../model/dome-view/neural/neural-graph";
+import { leftDomeOf } from "../../model/dome-view/left-dome";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import type { LeftCanvasView } from "../camera/left-view";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { createDomeFrameStage, type DomeFrameStageSources } from "./topology-dome-frame-stage";
 import { buildTopologyWorld } from "../world/drained-world.fixture";
@@ -193,6 +195,59 @@ describe("dome frame stage: a Neural cloud on its way from Rust", () => {
     expect(sources.domeModelBuildRef.current).toBeNull();
     expect(sources.beginCameraTween).toHaveBeenCalledTimes(1);
     expect(dome.rampClock).toBe(reducedMotion ? DOME_ASSEMBLE_TOTAL_MS : 1000 / 60);
+  });
+
+  /** A stage for a person coming back, who left a turned cloud with the camera on `camera`. */
+  async function comingBack(camera: CameraTarget) {
+    const world = neuralWorld();
+    const dome = await stage(world).enter();
+    const left: LeftCanvasView = {
+      view: "neural", slug: null, fitted: { width: 1400, height: 860, concepts: world.nodes.length }, camera, userDriven: true, selection: null, leash: null,
+      dome: leftDomeOf(dome, { yaw: 2, pitch: 0.5 }),
+    };
+    const back = stage(world);
+    const forgetLeft = vi.fn(() => void (back.sources.heldCamera.left = () => null));
+    back.sources.heldCamera = { ...back.sources.heldCamera, left: () => left, forgetLeft };
+    // The stage reads its sources once, so it is made again with the view that was left.
+    const run = createDomeFrameStage(back.sources);
+    return { ...back, left, forgetLeft, step: () => run(nextFrameMs(), 1 / 60, tokens, world, 1400, 860) };
+  }
+
+  it("shows a person coming back no flat map on the way: bare ground, then the assembled cloud under the camera they left", async () => {
+    const { sources, step, left } = await comingBack({ tx: 40, ty: -30, tscale: 1.5 });
+    expect(step(), "nothing is drawn while the cloud is asked for").toBe(false);
+    await betweenFrames();
+    expect(step()).toBe(true);
+    const dome = sources.domeRuntimeRef.current!;
+    expect(dome.rampClock).toBe(DOME_ASSEMBLE_TOTAL_MS);
+    expect({ yaw: dome.yaw, pitch: dome.pitch }).toEqual({ yaw: 2, pitch: 0.5 });
+    expect(sources.cameraTargetRef.current).toBe(left.camera);
+    expect(sources.userDrivenCameraRef.current).toBe(true);
+    expect(sources.beginCameraTween).not.toHaveBeenCalled();
+  });
+
+  it("gives a person coming back the flat map when Rust refuses the cloud", async () => {
+    const { sources, step } = await comingBack({ tx: 40, ty: -30, tscale: 1.5 });
+    // The page keeps the newest cloud; another folder's takes its place, so this one is asked for again.
+    await stage(neuralWorld(5)).enter();
+    const held = holdRequests();
+    expect(step()).toBe(false);
+    held[0]!.refuse("layout-failed");
+    await betweenFrames();
+    expect(step(), "the flat map is drawn and used").toBe(true);
+    expect(sources.domeRuntimeRef.current).toBeNull();
+    expect(sources.onCloudFailureChange).toHaveBeenLastCalledWith(expect.objectContaining({ code: "layout-failed" }));
+  });
+
+  it("fits the cloud as on a first arrival when the camera a person left would see none of it", async () => {
+    const { sources, step, forgetLeft } = await comingBack({ tx: 1e6, ty: 0, tscale: 1 });
+    step();
+    await betweenFrames();
+    step();
+    expect(forgetLeft).toHaveBeenCalledTimes(1);
+    expect(sources.domeRuntimeRef.current!.rampClock).toBeLessThan(DOME_ASSEMBLE_TOTAL_MS);
+    expect(sources.beginCameraTween).toHaveBeenCalledTimes(1);
+    expect(sources.userDrivenCameraRef.current).toBe(false);
   });
 
   it("settles the cloud into its rest pose and never turns it by itself", async () => {

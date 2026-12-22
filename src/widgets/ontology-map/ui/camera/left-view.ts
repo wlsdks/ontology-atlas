@@ -5,7 +5,7 @@ import type { BoardSelectionMove, KeptHexCamera } from "../../model/board/hex-ca
 import type { HexCamera as Camera } from "../../morph/hex-marks";
 import type { Rect } from "../../interaction/free-area";
 import type { SelectionCamera } from "../../model/camera/flat-selection-camera";
-import type { DomeRuntime } from "../../model/dome-view/runtime";
+import type { LeftDome } from "../../model/dome-view/left-dome";
 
 /**
  * How one folder's map stood when the person went to another screen: coming back in the same run
@@ -23,8 +23,8 @@ export interface LeftCanvasView {
   /** The view the selection moved from and settled on; `untouched` while the person had not moved it since. */
   selection: { memory: SelectionCamera; untouched: boolean } | null;
   leash: { x: number; y: number } | null;
-  /** Neural's turn and tilt, and the step it took off the panel. */
-  dome: { yaw: number; pitch: number; nudgeReturn: DomeRuntime["nudgeReturn"] } | null;
+  /** Neural's cloud; null on Flat, and in Neural until its cloud is drawn. */
+  dome: LeftDome | null;
 }
 
 /** How the hex board was left, in px of a board `size` large; `kept` says the same against the board's rest, for any other size. */

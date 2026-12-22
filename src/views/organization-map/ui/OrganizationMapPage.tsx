@@ -1,6 +1,6 @@
 import { notFound } from '@tanstack/react-router';
 import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -19,12 +19,13 @@ import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type Map
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
 import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
 
+import { clearPlace } from '../model/clear-place';
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder } from '../model/of-open-folder';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
-import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
+import { heldPositionsOf, holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
 import { useMapWay } from '../model/use-map-way';
 import { wayCardOf } from '../model/way-card';
 import { AddNodePopover } from './AddNodePopover';
@@ -162,13 +163,20 @@ export function OrganizationMapPage() {
     setAdding(null);
     if (returnFocus?.isConnected) intent.focus(() => returnFocus, { preventScroll: true });
   }, [intent, returnFocus]);
-  const addFromHeader = () => openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 });
+  /** Where a document made without a pressed place goes: the middle of what is shown, clear of what stands there. */
+  const newPlace = () => {
+    const places = new Map((documents ?? []).map((document) => [document.slug, { x: document.x, y: document.y }]));
+    for (const { slug, x, y } of rootPath ? heldPositionsOf(rootPath) : []) if (places.has(slug)) places.set(slug, { x, y });
+    return clearPlace(controls.current?.centre() ?? { x: 0, y: 0 }, [...places.values()]);
+  };
+  const addFromHeader = () => openAdd(null, newPlace());
   // "Add by hand" on another screen lands here with the form open on the kind that screen lacks.
+  const askedPlace = useEffectEvent(newPlace);
   const formReady = state === 'empty' || state === 'ready';
   useEffect(() => {
     if (!rootPath || !formReady) return;
     const kind = takeHandRequest(rootPath);
-    if (kind) openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 }, kind);
+    if (kind) openAdd(null, askedPlace(), kind);
   }, [formReady, openAdd, rootPath]);
   const submitNode = async (type: OrganizationMapDocumentType, title: string): Promise<HandRefusal | null> => {
     if (!adding) return null;
@@ -547,7 +555,8 @@ export function OrganizationMapPage() {
           )}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center">
+        // The add form stands where the stage's words do, so the stage steps back while it is open.
+        <div className={`flex flex-1 items-center justify-center transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none ${adding ? 'opacity-0' : ''}`} data-stepped-back={adding ? true : undefined}>
           <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
@@ -561,6 +570,7 @@ export function OrganizationMapPage() {
       {adding ? (
         <AddNodePopover
           at={adding.at}
+          folder={rootPath}
           defaultType={adding.kind ?? typeToMake()}
           onSubmit={submitNode}
           onClose={closeAdd}

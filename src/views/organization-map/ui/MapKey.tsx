@@ -36,6 +36,7 @@ export function MapKey({ lit = false, leftPx, rightPx }: { lit?: boolean; leftPx
   return (
     <div
       data-testid="organization-map-key"
+      data-toast-wall="bottom"
       data-lit={lit}
       className="pointer-events-none absolute bottom-3 z-10 flex justify-center text-label leading-label text-[color:var(--color-text-tertiary)]"
       style={{ left: leftPx, right: rightPx }}

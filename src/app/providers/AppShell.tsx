@@ -13,7 +13,7 @@ import { FolderTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { FolderOpen } from "lucide-react";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { useToast } from "@/shared/ui";
+import { useOffersLeaveWith, useToast } from "@/shared/ui";
 import { useTranslations } from "use-intl";
 import {
   AppNavRail,
@@ -301,6 +301,7 @@ function AppNavRailSlot() {
   // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
   const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
 
+  useOffersLeaveWith(rootPath);
   const toast = useToast();
   const tShortcutRows = useTranslations("searchWidgets.shortcuts.rows");
 
