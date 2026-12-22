@@ -869,6 +869,35 @@ describe('Answering a question', () => {
     }
   });
 
+  it('files a partly changed document by whether it still asks: waiting on one side, to check on the other', () => {
+    const heading = () => within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 });
+    const answers = withTurn({ outcome: 'partly', undo: 'ready' });
+    const { update } = renderView(reads(asked), { answers });
+    expect(heading()).toHaveTextContent(/^Questions to answer1$/);
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to answer');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
+    update(reads({ ...asked, asSent: asked, left: true }), answers);
+    expect(heading()).toHaveTextContent(/^Questions to check$/);
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to check');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
+  });
+
+  it('says an answer did not go when its document could not be read, and lets it go again', () => {
+    const onSend = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, unreadOf: () => true, onSend }) });
+    const send = within(stage()).getByTestId('for-you-record');
+    expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked.unread);
+    expect(field()).toHaveValue(typed);
+    fireEvent.click(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no agent to connect while it still looks for one', () => {
+    renderView(reads(asked), { answers: answersOf({ agent: null, checking: true, draftOf: () => typed }) });
+    expect(within(stage()).queryByTestId('for-you-connect')).toBeNull();
+    expect(within(stage()).getByTestId('for-you-record')).toBeDisabled();
+  });
+
   it('says why an undo was refused, and offers the document instead of a second Undo', () => {
     renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo: { refused: 'edited' } }) });
     expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent('Not undone: capabilities/cache.md.');

@@ -22,6 +22,7 @@
   "groupStopped": "멈춰서 기다리는 에이전트",
   "groupQuestions": "답을 기다리는 질문",
   "groupAnswered": "답한 질문",
+  "groupCheck": "확인할 질문",
   "groupHarness": "Claude Code 메모리 제안",
   "groupAgeAll": "모두 {age} 전 점검에서",
   "groupAgeStopped": "멈춘 지",
@@ -86,7 +87,8 @@
   "blocked": {
     "working": "에이전트가 끝나면 보낼 수 있어요. 쓴 답은 남아 있어요.",
     "stopped": "멈춘 에이전트에 먼저 답해 주세요. 쓴 답은 남아 있어요.",
-    "noAgent": "답을 적을 에이전트가 없어요. 쓴 답은 연결하고 돌아와도 남아 있어요."
+    "noAgent": "답을 적을 에이전트가 없어요. 쓴 답은 연결하고 돌아와도 남아 있어요.",
+    "unread": "문서를 읽지 못해 보내지 않았어요. 쓴 답은 남아 있어요."
   },
   "connectAgent": "에이전트 연결",
   "mark": {

@@ -5,7 +5,7 @@ import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
-import { addedWords, answerStageOf, isAnswered, isPaired, isQuestionGone, isUnderWay, type AnswerTurn } from '../../model/answer-turn';
+import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf, type AnswerTurn } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { conceptLineOf } from '../ForYouQueue';
@@ -17,10 +17,14 @@ import { DocumentHead } from './DocumentHead';
 export interface ForYouAnswers {
   /** The agent that writes the answer; `null` when none is connected. */
   agent: string | null;
+  /** Atlas is still looking for an agent, so it offers neither sending nor connecting one. */
+  checking?: boolean;
   /** What Atlas's agents do in this folder: an answer goes only while they are `free`. */
   folder: 'free' | 'working' | 'stopped';
   turnOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => AnswerTurn | null;
   draftOf: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => string;
+  /** The last press sent nothing, since the question's document could not be read first. */
+  unreadOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => boolean;
   onDraft: (row: ForYouQuestionRow, text: string) => void;
   onSend: (row: ForYouQuestionRow) => void;
   onCancel: (turn: AnswerTurn) => void;
@@ -87,7 +91,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
 
   const head = (
     // The concept's name stands over its definition; without one the head carries it.
-    <DocumentHead row={row} detail={row.document?.definition ? row.domain : conceptLineOf(row)} answered={isAnswered(row, turn)} />
+    <DocumentHead row={row} detail={row.document?.definition ? row.domain : conceptLineOf(row)} standing={questionStandingOf(row, turn)} />
   );
   const question = (
     <h2
@@ -131,7 +135,10 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
       describedBy={`${id}-agent`}
     />
   );
-  const sendSays = answers.folder === 'working' ? t('blocked.working') : answers.folder === 'stopped' ? t('blocked.stopped') : t('answer.does', { agent: answers.agent ?? '' });
+  let sendSays: string | null = null;
+  if (answers.folder !== 'free') sendSays = t(`blocked.${answers.folder}`);
+  else if (answers.unreadOf?.(row)) sendSays = t('blocked.unread');
+  else if (answers.agent !== null) sendSays = t('answer.does', { agent: answers.agent });
   const next = onNext ? (
     <Button variant="outline" size="sm" className={cn(KEYED, QUIET_BUTTON)} data-testid="for-you-next" onClick={onNext}>
       {t('turn.next')}
@@ -143,7 +150,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
     personActs = <>{next}{stage === 'written' ? <Says>{t('turn.leaves')}</Says> : null}</>;
   } else if (underWay) {
     personActs = stage === 'asking' ? null : <Says>{t('turn.meanwhile')}</Says>;
-  } else if (answers.agent === null) {
+  } else if (answers.agent === null && !answers.checking) {
     personActs = (
       <>
         <Button variant="primary" size="sm" className="flex-none" data-testid="for-you-connect" onClick={answers.onConnect}>{t('connectAgent')}</Button>
@@ -157,7 +164,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
           {tAnswer('answerAction')}
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>
-        <Says id={`${id}-send`}>{sendSays}</Says>
+        <Says id={`${id}-send`} live>{sendSays}</Says>
       </>
     );
   }
@@ -254,6 +261,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   );
 }
 
-function Says({ id, children }: { id?: string; children: ReactNode }) {
-  return <p id={id} className={cn('min-w-0 break-keep', TERTIARY)}>{children}</p>;
+/** `live` speaks a line that changes under the person's hand. */
+function Says({ id, live = false, children }: { id?: string; live?: boolean; children: ReactNode }) {
+  return <p id={id} role={live ? 'status' : undefined} className={cn('min-w-0 break-keep', TERTIARY)}>{children}</p>;
 }

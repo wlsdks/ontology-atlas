@@ -10,7 +10,7 @@ import { AgeFigure } from '@/shared/ui/measure';
 
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
-import type { RowMark } from '../model/answer-turn';
+import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
 import { useRowPresence, type RowPhase } from './row-presence';
 import { AGE_SLOT, AroundAge } from './stage-parts';
 
@@ -108,14 +108,17 @@ export function QueueGroupSection({
   nowMs,
   markOf,
   answered = 0,
+  toCheck = false,
   onSelect,
   onMore,
 }: {
   group: QueueGroup;
   /** How far the person's answer to a question has come. */
   markOf: (row: ForYouQuestionRow) => RowMark | null;
-  /** Rows of the group the person has answered, which wait for nothing. */
+  /** Rows of the group whose question its document no longer asks, or whose answer is being written. */
   answered?: number;
+  /** One of them left its document with no answer Atlas could find. */
+  toCheck?: boolean;
   selectedKey: string | null;
   nowMs: number;
   onSelect: (key: string) => void;
@@ -138,7 +141,7 @@ export function QueueGroupSection({
       <section aria-labelledby={`for-you-group-${group.id}`} data-testid={`for-you-group-${group.id}`} className="flex min-w-0 flex-col pb-7">
         <h2 id={`for-you-group-${group.id}`} className="flex flex-wrap items-baseline justify-between gap-x-2 pr-8 pb-1.5 pl-3 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
           <span>
-            {t(allAnswered ? 'groupAnswered' : label[group.id])}
+            {t(allAnswered ? QUESTION_GROUP[toCheck ? 'check' : 'answered'] : label[group.id])}
             {allAnswered ? null : <span className="ml-2 font-normal tabular-nums">{asked || present.length}</span>}
           </span>
           {tail ? (

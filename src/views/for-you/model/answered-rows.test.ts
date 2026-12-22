@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { statementKey } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
-import { addedWords, answerStageOf, isAnswered, rowMarkOf, type AnswerTurn } from './answer-turn';
+import { addedWords, answerStageOf, questionStandingOf, rowMarkOf, type AnswerTurn } from './answer-turn';
 import { withAnsweredRows } from './answered-rows';
 import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouQuestionRow } from './for-you-row';
 
@@ -37,7 +37,7 @@ describe('answered questions', () => {
   it('takes a question out of the count from the press until its document still asks it', () => {
     const count = (answer: AnswerTurn, left?: boolean) => {
       const groups = forYouGroups({ asks: [], sessions: [], kept: [], questions: [question('Other?'), { ...sent, left }], proposals: [] });
-      return forYouHead(groups, 0, (row) => row.kind === 'question' && row.statement === 'Shared?' && isAnswered(row, answer)).questions;
+      return forYouHead(groups, 0, (row) => row.kind === 'question' && row.statement === 'Shared?' && questionStandingOf(row, answer) !== 'asked').questions;
     };
     for (const phase of ['connecting', 'writing', 'asking', 'stopping', 'reading'] as const) expect(count(turn({ phase, outcome: null }))).toBe(1);
     expect(count(turn({ outcome: 'written' }))).toBe(1);
@@ -45,6 +45,17 @@ describe('answered questions', () => {
     for (const outcome of ['keptOpen', 'notWritten', 'unchanged', 'partly', null] as const) expect(count(turn({ outcome }))).toBe(2);
     expect(count(turn({ outcome: 'partly' }), true)).toBe(1);
     expect(count(turn({ phase: 'undone' }))).toBe(2);
+  });
+
+  it('names a question by its document, not by its turn', () => {
+    const of = (outcome: AnswerTurn['outcome'], left = false) => questionStandingOf({ left }, turn({ outcome }));
+    // Still asked: it waits, whatever the turn did.
+    for (const outcome of ['keptOpen', 'notWritten', 'unchanged', 'partly', null] as const) expect(of(outcome), `${outcome}`).toBe('asked');
+    // Gone with no answer Atlas could find is never called answered.
+    for (const outcome of ['partly', 'lost', 'notWritten', 'unchanged', null] as const) expect(of(outcome, true), `${outcome}`).toBe('check');
+    expect(of('written')).toBe('answered');
+    expect(of('written', true)).toBe('answered');
+    expect(questionStandingOf({ left: true }, turn({ phase: 'undone' }))).toBe('asked');
   });
 
   it('marks a row with its draft until a turn has more to say', () => {

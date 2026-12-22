@@ -15,7 +15,7 @@ import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { isAnswered, rowMarkOf, type AnswerTurn } from '../model/answer-turn';
+import { questionStandingOf, rowMarkOf, type AnswerTurn } from '../model/answer-turn';
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouRow, type RequestChoice } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { usePressGuard, type PressGuard } from '../model/use-press-guard';
@@ -250,7 +250,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, respond, a
   const { answered, failed, answer } = useAnsweredHere(reads.asks, respond, guard);
   const keepOffered = reads.ledger?.keepOffered ?? false;
   const groups = useMemo(() => groupsOfReads(reads, setAside, answered), [reads, setAside, answered]);
-  const answeredRow = (row: ForYouRow) => row.kind === 'question' && isAnswered(row, answers.turnOf(row));
+  const answeredRow = (row: ForYouRow) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) !== 'asked';
   const head = forYouHead(groups, nowMs, answeredRow);
   const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
   const calm = head.count === 0;
@@ -587,6 +587,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
                     nowMs={nowMs}
                     markOf={(row) => rowMarkOf(answers.turnOf(row), answers.draftOf(row))}
                     answered={groups[group.id].filter(isAnsweredRow).length}
+                    toCheck={groups[group.id].some((row) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) === 'check')}
                     onSelect={select}
                     onMore={() => setShown((was) => ({ ...was, [group.id]: was[group.id] + GROUP_PAGE }))}
                   />

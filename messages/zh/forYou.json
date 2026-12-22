@@ -22,6 +22,7 @@
   "groupStopped": "停下来等你的智能体",
   "groupQuestions": "等你回答的问题",
   "groupAnswered": "已回答的问题",
+  "groupCheck": "需要确认的问题",
   "groupHarness": "Claude Code 记忆提议",
   "groupAgeAll": "都来自 {age} 前的检查",
   "groupAgeStopped": "已停",
@@ -86,7 +87,8 @@
   "blocked": {
     "working": "智能体完成后即可发送。你写的内容会保留。",
     "stopped": "请先回答停下的智能体。你写的内容会保留。",
-    "noAgent": "没有可以写入回答的智能体。连接后回来，你写的内容仍会保留。"
+    "noAgent": "没有可以写入回答的智能体。连接后回来，你写的内容仍会保留。",
+    "unread": "无法读取文档，因此没有发送。你写的内容仍保留着。"
   },
   "connectAgent": "连接智能体",
   "mark": {

@@ -22,6 +22,7 @@
   "groupStopped": "Agents stopped for you",
   "groupQuestions": "Questions to answer",
   "groupAnswered": "Answered",
+  "groupCheck": "Questions to check",
   "groupHarness": "Claude Code memory proposals",
   "groupAgeAll": "All from the check {age} ago",
   "groupAgeStopped": "Stopped",
@@ -86,7 +87,8 @@
   "blocked": {
     "working": "You can send when the agent finishes. Your text stays.",
     "stopped": "Answer the stopped agent first. Your text stays.",
-    "noAgent": "No agent is connected to write it. Your text stays while you connect one."
+    "noAgent": "No agent is connected to write it. Your text stays while you connect one.",
+    "unread": "Atlas could not read the document, so nothing was sent. Your answer is still here."
   },
   "connectAgent": "Connect an agent",
   "mark": {

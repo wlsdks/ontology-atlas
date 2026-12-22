@@ -54,9 +54,23 @@ export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
 /** Whether the question has left its document. */
 export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
 
-/** The person has dealt with the question, so it waits for nothing and no count holds it. */
-export function isAnswered(row: { left?: boolean }, turn: AnswerTurn | null): boolean {
-  return row.left === true || isUnderWay(turn) || isQuestionGone(answerStageOf(turn));
+/**
+ * Where a question stands by its document, not by its turn: `asked` while the document asks it, so
+ * it waits and counts; `answered` while its answer is being written or stands there; `check` when
+ * it is gone and Atlas cannot say the answer took its place.
+ */
+export type QuestionStanding = 'asked' | 'answered' | 'check';
+
+/** What a question's group and its item are called, by where it stands. */
+export const QUESTION_GROUP = { asked: 'groupQuestions', answered: 'groupAnswered', check: 'groupCheck' } as const satisfies Record<QuestionStanding, string>;
+
+export function questionStandingOf(row: { left?: boolean }, turn: AnswerTurn | null): QuestionStanding {
+  const stage = answerStageOf(turn);
+  if (isUnderWay(turn) || stage === 'written') return 'answered';
+  if (stage === 'lost') return 'check';
+  // An undone question is back in its document, whether or not the rows were read again yet.
+  if (!row.left || stage === 'undone') return 'asked';
+  return stage === 'keptOpen' ? 'answered' : 'check';
 }
 
 export type RowMark = 'draft' | 'writing' | 'asking' | 'written' | 'keptOpen';
