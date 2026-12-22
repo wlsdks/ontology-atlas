@@ -21,7 +21,7 @@ import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
 
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
-import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
+import { ofOpenFolder } from '../model/of-open-folder';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
@@ -36,6 +36,7 @@ import { MapZoomControls } from './MapZoomControls';
 import { useMapRoom } from '../model/use-map-room';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
 import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
@@ -84,12 +85,18 @@ export function OrganizationMapPage() {
   const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
-  const [selected, setSelected] = useState<MapSelection | null>(null);
+  // The chosen document waits for the person's return, as the code map's concept does.
+  const [chosen, setChosen] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-map-document`, null);
+  // Chosen by keyboard, so the panel's title takes the focus; never on a return.
+  const [focusPanelOf, setFocusPanelOf] = useState<string | null>(null);
   const documents = read.value?.map.documents;
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
   const select = useCallback(
-    (slug: string | null, via?: 'keyboard') => setSelected(slug ? { rootPath, slug, focusPanel: via === 'keyboard' } : null),
-    [rootPath],
+    (slug: string | null, via?: 'keyboard') => {
+      setChosen(slug);
+      setFocusPanelOf(via === 'keyboard' ? slug : null);
+    },
+    [setChosen],
   );
   const walkTo = useCallback((slug: string) => select(slug, 'keyboard'), [select]);
   const onMoved = useCallback((positions: MapPosition[]) => {
@@ -99,10 +106,8 @@ export function OrganizationMapPage() {
   const relationLabel = useCallback((says: string) => labelOfRelation(says, relationWords), [relationWords]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
-  const shown = shownSelection(selected, rootPath, mapDocuments);
-  const selectedSlug = shown?.slug ?? null;
-  // A re-read that removed or renamed the selected document lets the selection go with it.
-  if (selected && !shown && read.value && selected.rootPath === rootPath) setSelected(null);
+  // A document that a re-read removed or renamed is not chosen.
+  const selectedSlug = chosen !== null && mapDocuments.has(chosen) ? chosen : null;
   const selectedDocument = selectedSlug ? mapDocuments.get(selectedSlug) ?? null : null;
   const detail = selectedSlug && read.value ? read.value.details.get(selectedSlug) ?? null : null;
   const connections = useMemo(
@@ -440,12 +445,6 @@ export function OrganizationMapPage() {
               </Tooltip>
             </div>
           )}
-          {/* The map has no title bar, so the open folder's switcher leads the free map's top line; below `lg` no chrome names the folder. */}
-          {folderChip ? (
-            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: topLineLeft }}>
-              {folderChip}
-            </div>
-          ) : null}
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
             <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
@@ -522,7 +521,7 @@ export function OrganizationMapPage() {
               connections={connections}
               relationLabel={relationLabel}
               panelRef={panelRef}
-              takeFocus={shown?.focusPanel === true}
+              takeFocus={focusPanelOf === selectedDocument.slug}
               onSelect={walkTo}
               onClose={closePanel}
               onDrawRelation={canWrite ? (via) => (picking ? leavePicking() : startPicking(selectedDocument.slug, via)) : undefined}
@@ -552,6 +551,13 @@ export function OrganizationMapPage() {
           <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
+      {state === 'ready' ? null : <TitleBarDragStrip place="map" />}
+      {/* The map has no title bar, so the open folder's switcher leads the free map's top line, or the stage's corner while no map is drawn; below `lg` no chrome names the folder. */}
+      {folderChip ? (
+        <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX }}>
+          {folderChip}
+        </div>
+      ) : null}
       {adding ? (
         <AddNodePopover
           at={adding.at}

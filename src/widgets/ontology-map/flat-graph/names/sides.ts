@@ -275,3 +275,33 @@ export function fannedNames(input: NameShape, id: string, text: string, offset: 
   const dy = x + t.elementNamePx / 2;
   return [...rows, [{ id, role: "element", text, font: f, dx: 0, dy, align: "center", box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: dy - half, maxY: dy + half } }]];
 }
+
+/** How many rows off its mark a lit line's far end may take its name when every nearer place is taken. */
+const FAR_ROWS = 8;
+/** How far aside of its row's place, in name heights, a far end's name may stand too, nearer places first. */
+const FAR_ASIDE = [0, 3, 6] as const;
+
+/**
+ * The places a far end's name takes when no side beside its mark is clear: from two rows off it
+ * outward, on the side `beside` takes before the other, over and under, each tied to the mark by a leader. `beside` is the name on
+ * its mark's row. O(`FAR_ASIDE` × `FAR_ROWS`).
+ */
+export function farNames(beside: PlacedName, tokens: Pick<FlatGraphPaintTokens, "namePadPx">): PlacedName[][] {
+  const pad = tokens.namePadPx;
+  const w = beside.box.maxX - beside.box.minX - 2 * pad;
+  const half = (beside.box.maxY - beside.box.minY) / 2;
+  const sides = beside.dx < 0 ? ([-1, 1] as const) : ([1, -1] as const);
+  const out: PlacedName[][] = [];
+  for (const aside of FAR_ASIDE) for (let row = 2; row <= FAR_ROWS; row += 1) {
+    const x = Math.abs(beside.dx) + aside * 2 * half;
+    for (const dy of [-row * 2 * half, row * 2 * half]) {
+      for (const side of sides) {
+        out.push([{
+          ...beside, dx: side * x, dy, align: side === 1 ? "left" : "right", leader: true, backed: false,
+          box: { minX: side === 1 ? x - pad : -x - w - pad, maxX: side === 1 ? x + w + pad : -x + pad, minY: dy - half, maxY: dy + half },
+        }]);
+      }
+    }
+  }
+  return out;
+}

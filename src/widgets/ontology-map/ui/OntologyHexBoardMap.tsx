@@ -19,7 +19,7 @@ import type { HexBoard, HexTile } from "../model/board/hex-board-shapes";
 import { hexBandFor, hexGutter, HEX_BAND_NAMES, HEX_BAND_TILES, HEX_MAX_RADIUS, HEX_MIN_RADIUS, type HexBand } from "../model/board/face/hex-bands";
 import { hexLineSpills, hexTileLines, minNamesRadius } from "../model/board/face/hex-tile-text";
 import { hexNeighborInDirection, type HexWalkDirection } from "../model/board/hex-walk";
-import { cameraOfKept, clampHexCamera, focusShift, keptOfCamera, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera, type KeptHexCamera, type RouteFrame } from "../model/board/hex-camera";
+import { cameraOfKept, clampHexCamera, focusShift, keptOfCamera, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera, type BoardSelectionMove, type KeptHexCamera, type RouteFrame } from "../model/board/hex-camera";
 import { computeFocusPlan, type FocusJob } from "../model/board/hex-focus-plan";
 import { rankCheckFirst, tallyTrust, tileTrust, type TileTrust, type TrustTally } from "../model/board/trust-board";
 import { pickFlatTile, placeHexTooltip } from "../model/board/hex-hover";
@@ -45,7 +45,9 @@ import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 import { HexBoardFooter } from "./hex-board/HexBoardFooter";
 import type { HexBoardLabels } from "./hex-board/hex-board-labels";
 import { HexTileList } from "./hex-board/HexTileList";
+import { keepLeftView, leftBoardViewOf } from "./camera/left-view";
 import { useHeldLayout } from "./use-held-layout";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { afterRest, type CancelDelay } from "@/shared/lib/scheduling/delays";
 import { whenChromeSettles } from "@/shared/lib/map-canvas/chrome-settled";
 
@@ -153,6 +155,8 @@ export function OntologyHexBoardMap({
   useInsertionEffect(() => {
     heldRef.current = heldCamera;
   }, [heldCamera]);
+  /** Where the selection moved the board from, until the person moves it themselves. */
+  const selectionMoveRef = useRef<BoardSelectionMove | null>(null);
   const animRef = useRef<{ from: Camera; to: Camera; start: number } | null>(null);
   const zoomRef = useRef<{ from: Camera; toR: number; ax: number; ay: number; startMs: number } | null>(null);
   const pinchWheelRef = useRef(createPinchWheelStream());
@@ -335,10 +339,24 @@ export function OntologyHexBoardMap({
     [clampCamera, roomCentre],
   );
 
+  /** Where the person left this board for another screen, with the selection it holds; null when they left it elsewhere, or at rest. */
+  const backToLeft = useCallback(
+    (rest: Camera): Camera | null => {
+      const left = arrivalKey === null || heldRef.current ? null : leftBoardViewOf(arrivalKey, selectedRef.current);
+      const centre = roomCentre();
+      if (!left || !size || !centre) return null;
+      if (left.size.w !== size.w || left.size.h !== size.h) return clampCamera(cameraOfKept(left.kept, rest, centre));
+      selectionMoveRef.current = left.selection;
+      return left.camera;
+    },
+    [arrivalKey, clampCamera, roomCentre, size],
+  );
+
   /** The person moved the board to `to`: a reopened camera goes, and the move is reported. */
   const reportMove = useCallback(
     (to: Camera, settled: boolean) => {
       heldRef.current = null;
+      selectionMoveRef.current = null;
       const rest = restRef.current;
       const centre = roomCentre();
       if (rest && centre) onFreeCameraMove?.(keptOfCamera(to, rest, centre), settled);
@@ -669,7 +687,7 @@ export function OntologyHexBoardMap({
     const previousRest = restRef.current;
     restRef.current = rest;
     if (!camRef.current) {
-      const first = restOrHeld(rest);
+      const first = backToLeft(rest) ?? restOrHeld(rest);
       camRef.current = first;
       frameRoutes(first);
     } else if (!selectedRef.current) {
@@ -677,7 +695,7 @@ export function OntologyHexBoardMap({
       else moveCamera(restOrHeld(rest));
     }
     requestDraw();
-  }, [restCamera, requestDraw, frameRoutes, moveCamera, restOrHeld]);
+  }, [restCamera, requestDraw, frameRoutes, moveCamera, restOrHeld, backToLeft]);
 
   /* The toolbar's Fit: the board's rest, and no reopened camera any more. */
   const fitSeenRef = useRef(fitViewToken);
@@ -685,6 +703,7 @@ export function OntologyHexBoardMap({
     if (fitViewToken === fitSeenRef.current) return;
     fitSeenRef.current = fitViewToken;
     heldRef.current = null;
+    selectionMoveRef.current = null;
     if (restRef.current) moveCamera(restRef.current);
   }, [fitViewToken, moveCamera]);
 
@@ -706,11 +725,12 @@ export function OntologyHexBoardMap({
       // the whole document, and a re-read that moves the size would run this again.
       if (before && before.selectedId === null && before.staleOnly === staleOnly) return;
       if (restRef.current && camRef.current && !staleOnly) {
-        const cur = camRef.current;
-        // A reopened board returns to the camera the person left; otherwise to rest, if the reader
-        // had not zoomed away on their own.
+        // A reopened board returns to the camera the person left; otherwise to where the selection
+        // moved it from, unless the reader has moved it since.
+        const moved = selectionMoveRef.current;
         if (heldRef.current) moveCamera(restOrHeld(restRef.current));
-        else if (Math.abs(cur.R - restRef.current.R) < 0.5) moveCamera(restRef.current);
+        else if (moved) moveCamera(moved.atRest ? restRef.current : moved.before);
+        selectionMoveRef.current = null;
       }
       chromeRef.current = null;
       // A room read with a selection's chrome up is not the map at rest: read it again once
@@ -725,7 +745,11 @@ export function OntologyHexBoardMap({
       const view = viewOf();
       const shift = focusShift(layout, cam, free, view, selectedId, focus.lit ?? [], liftPx);
       if (!shift) return;
-      if (shift.dx !== 0 || shift.dy !== 0) moveCamera(clampCamera({ R: cam.R, ox: cam.ox + shift.dx, oy: cam.oy + shift.dy / Math.cos(view.pitch) }));
+      if (shift.dx !== 0 || shift.dy !== 0) {
+        const settled = animRef.current?.to ?? cam;
+        selectionMoveRef.current ??= { before: settled, atRest: restRef.current !== null && sameHexCamera(settled, restRef.current) };
+        moveCamera(clampCamera({ R: cam.R, ox: cam.ox + shift.dx, oy: cam.oy + shift.dy / Math.cos(view.pitch) }));
+      }
       // The chrome changed with the selection (inspector in, INDEX folded) even when the
       // camera did not move: lay the routes in the free map as it is now.
       else frameRoutes(animRef.current?.to ?? cam);
@@ -743,7 +767,20 @@ export function OntologyHexBoardMap({
   }, [layout, onDrawnCountChange]);
 
 
+  const arrivalKeyRef = useLatestRef(arrivalKey);
   const snapshotRef = useRef<() => void>(() => {});
+  /** Keeps how the board stands as the person leaves the map's screen; a board at rest with nothing selected fits itself again. */
+  const keepRef = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    keepRef.current = () => {
+      const camera = animRef.current?.to ?? camRef.current;
+      const rest = restRef.current;
+      const centre = roomCentre();
+      if (arrivalKey === null || !camera || !rest || !centre || !size) return;
+      const asFitted = selectedId === null && sameHexCamera(camera, rest);
+      keepLeftView(arrivalKey, asFitted ? null : { view: "hex", slug: selectedId, size, camera, kept: keptOfCamera(camera, rest, centre), selection: selectionMoveRef.current });
+    };
+  }, [arrivalKey, roomCentre, selectedId, size]);
   useLayoutEffect(() => {
     snapshotRef.current = () => {
       const T = readHexBoardTokensOrNull();
@@ -758,9 +795,15 @@ export function OntologyHexBoardMap({
   }, [layout, focus.lit, staleOnly, viewOf, liftPx]);
   useLayoutEffect(
     () => () => {
-      if (isMapLayoutMorphArmed()) snapshotRef.current();
+      if (!isMapLayoutMorphArmed()) {
+        keepRef.current();
+        return;
+      }
+      // A switch to another view carries the picture across itself.
+      if (arrivalKeyRef.current !== null) keepLeftView(arrivalKeyRef.current, null);
+      snapshotRef.current();
     },
-    [],
+    [arrivalKeyRef],
   );
 
   /* ── input ──────────────────────────────────────────────────────────── */
@@ -965,6 +1008,7 @@ export function OntologyHexBoardMap({
       e.preventDefault();
       if (zoomIntent.kind === "fit") {
         heldRef.current = null;
+        selectionMoveRef.current = null;
         if (restRef.current) moveCamera(restRef.current);
         onFreeCameraMove?.(null, true);
         return;

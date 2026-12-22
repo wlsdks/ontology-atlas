@@ -77,7 +77,7 @@ export function ChangedList({
                 )}
               >
                 <OntologyMapKindGlyph kind={row.kind} size={row.kind === "element" ? 11 : 12} tone="recent" />
-                <span className="min-w-0 flex-1 truncate text-[color:var(--color-text-primary)]">{row.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[color:var(--color-text-primary)]">{row.name}</span>{" "}
                 {row.agoDays !== visible[index - 1]?.agoDays ? (
                   <span data-testid="project-detail-changed-age" className="shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
                     {ageOf(row.agoDays)}

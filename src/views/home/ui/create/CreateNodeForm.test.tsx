@@ -40,6 +40,7 @@ const COPY = koMessages.topology.createNode;
 
 function renderCard(overrides: Partial<ComponentProps<typeof CreateNodeForm>> = {}) {
   const props: ComponentProps<typeof CreateNodeForm> = {
+    folder: "/work/shop",
     defaultKind: "capability",
     defaultParent: "",
     places: [
@@ -85,6 +86,18 @@ describe("CreateNodeForm", () => {
       },
       { keepOpen: false },
     );
+  });
+
+  it("does not warn about the concept it has just made", async () => {
+    let finish = () => {};
+    renderCard({ onCreate: vi.fn(() => new Promise<boolean>((done) => { finish = () => done(true); })) });
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Enter" });
+    const { request, answer } = asked.at(-1)!;
+    await act(async () => answer({ stamp: request.stamp, found: { position: 0 } } as SimilarTitleReply));
+    expect(screen.queryByText(COPY.createAnyway)).toBeNull();
+    await act(async () => finish());
   });
 
   it("keeps the field focused while an option is pressed, so WebKit's blur cannot close the list before the click", () => {
@@ -157,5 +170,40 @@ describe("CreateNodeForm", () => {
     fireEvent.change(screen.getByTestId("create-node-title-secondary"), { target: { value: "Invoicing" } });
     expect(screen.getByRole("alert")).toHaveTextContent(COPY.primaryLocaleRequired);
     expect(screen.getByTestId("create-node-submit")).toBeDisabled();
+  });
+
+  it("keeps what was typed until the card returns, and only its words when it opens somewhere else", () => {
+    renderCard({ defaultParent: "domains/billing" });
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "정산" } });
+    fireEvent.change(screen.getByTestId("create-node-description"), { target: { value: "하루치를 맞춘다." } });
+    fireEvent.click(screen.getByTestId("create-node-kind-element"));
+    fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Escape" });
+    cleanup();
+
+    renderCard({ defaultParent: "domains/billing" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("정산");
+    expect(screen.getByTestId("create-node-description")).toHaveValue("하루치를 맞춘다.");
+    expect(screen.getByTestId("create-node-form")).toHaveAttribute("data-create-kind", "element");
+    cleanup();
+
+    renderCard({ defaultParent: "domains/auth" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("정산");
+    expect(screen.getByTestId("create-node-form")).toHaveAttribute("data-create-kind", "capability");
+    expect(screen.getByTestId("create-node-parent")).toHaveValue("인증");
+    cleanup();
+
+    renderCard({ folder: "/work/other" });
+    expect(screen.getByTestId("create-node-title")).toHaveValue("");
+  });
+
+  it("opens empty after what was typed became a concept", async () => {
+    const props = renderCard();
+    fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "정산" } });
+    fireEvent.click(screen.getByTestId("create-node-submit"));
+    await waitFor(() => expect(props.onCreate).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    cleanup();
+    renderCard();
+    expect(screen.getByTestId("create-node-title")).toHaveValue("");
   });
 });

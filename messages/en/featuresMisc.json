@@ -19,6 +19,8 @@
     "digestKindOther": "{count} other",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": ", "
+    "digestJoin": ", ",
+    "outside": "Changed outside: {changes}",
+    "open": "Open document"
   }
 }

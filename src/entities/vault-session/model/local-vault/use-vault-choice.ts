@@ -36,6 +36,7 @@ import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
+import { hasUnsavedText, leaveUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
 
@@ -143,6 +144,9 @@ export function useVaultChoice({
         setPickedCodeProject(resolvedHandle.codeProjectRoot);
         return NOT_OPENED;
       }
+      // Another folder replaces every screen, so text nothing else keeps is asked about first.
+      if (hasUnsavedText() && !(await leaveUnsavedText())) return NOT_OPENED;
+      if (!isCurrent()) return NOT_OPENED;
       setState((s) => ({
         ...s,
         status: 'opening',
@@ -202,6 +206,8 @@ export function useVaultChoice({
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
+      if (hasUnsavedText() && !(await leaveUnsavedText())) return NOT_OPENED;
+      if (!mountedRef.current) return NOT_OPENED;
       pickerSequenceRef.current += 1;
       const session = beginVaultReadSession(record.handle);
       const isCurrent = () => mountedRef.current && vaultReadSessionRef.current === session;

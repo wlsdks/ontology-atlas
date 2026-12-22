@@ -1,3 +1,4 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,6 +12,7 @@ import {
   settleRouteCrossfade,
   subscribeRouteCrossfade,
 } from "./route-crossfade";
+import { useUnsavedText } from "./unsaved-text";
 
 const FROM = { currentPathname: "/en/topology/" };
 const root = document.documentElement;
@@ -70,6 +72,15 @@ describe("route crossfade — the pane leaves, the route changes, the next pane 
     vi.runAllTimers();
     expect(navigate).not.toHaveBeenCalled();
     expect(isRouteCrossfadeRunning()).toBe(false);
+  });
+
+  it("empties nothing while a move would drop unsaved text, whose question stands over that text", () => {
+    const { unmount } = renderHook(() => useUnsavedText(true));
+    const navigate = vi.fn();
+    expect(navigateWithCrossfade("/architecture/", navigate, FROM)).toBe("direct");
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(phase()).toBeNull();
+    unmount();
   });
 
   it("ignores a fade that ends inside the pane", () => {

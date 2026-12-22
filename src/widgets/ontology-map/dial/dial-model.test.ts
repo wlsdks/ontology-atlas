@@ -71,6 +71,11 @@ describe("the map's model", () => {
 });
 
 describe("dialEvidenceView", () => {
+  it("counts a domain's stale elements beside its capabilities, never the domain itself", () => {
+    const evidence = new Map<string, DialEvidence>([["c1", "stale"], ["e1", "stale"], ["d1", "stale"]]);
+    expect([...dialEvidenceView(fixture(), evidence).staleByDomain]).toEqual([["d1", 2]]);
+  });
+
   it("is unmeasured without evidence and caches by map identity", () => {
     const m = fixture();
     const none = dialEvidenceView(m, null);

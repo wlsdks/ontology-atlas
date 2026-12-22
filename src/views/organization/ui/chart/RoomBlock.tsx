@@ -130,7 +130,7 @@ export function RoomBlock({ room, depth, folding }: { room: ChartRoom; depth: nu
           <Building2 size={12} strokeWidth={1.75} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
           <span className={cn('min-w-0 truncate text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]', ended && 'text-[color:var(--color-text-tertiary)] line-through')}>
             {unit.title}
-          </span>
+          </span>{' '}
           {unit.partOfDiffers ? <span aria-hidden className="flex-none text-caption leading-caption font-[var(--font-weight-strong)] text-[color:var(--color-organization-tension)]">≠</span> : null}
           {ended ? <span className="flex-none text-caption leading-caption text-[color:var(--color-text-tertiary)]">{endedWords(unit.ended!)}</span> : null}
           {seatCount > 0 ? (

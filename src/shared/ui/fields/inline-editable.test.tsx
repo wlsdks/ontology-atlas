@@ -121,6 +121,23 @@ describe('InlineEditable — editable', () => {
     expect(container.querySelector('input')).toBeNull();
   });
 
+  it('saves what was typed when the screen goes away without a blur, and nothing after Escape', () => {
+    const onSave = vi.fn();
+    const open = (typed: string) => {
+      const view = render(<InlineEditable value="원본" editable onSave={onSave} />);
+      fireEvent.click(view.container.firstElementChild as HTMLElement);
+      const input = view.container.querySelector('input') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: typed } });
+      return { ...view, input };
+    };
+    open('반쯤 쓴 말').unmount();
+    expect(onSave.mock.calls).toEqual([['반쯤 쓴 말']]);
+    const cancelled = open('취소될 값');
+    fireEvent.keyDown(cancelled.input, { key: 'Escape' });
+    cancelled.unmount();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it('empty value with allowEmpty=false cancels (no onSave)', async () => {
     const onSave = vi.fn();
     const { container } = render(

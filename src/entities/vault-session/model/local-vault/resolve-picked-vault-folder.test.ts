@@ -37,6 +37,14 @@ describe('finding the map inside a picked folder: a person picks a project and e
     expect(result.redirected).toBe(false);
   });
 
+  it('opens a map kept in docs/ontology, but not pages that only write about one', async () => {
+    const repository = '/Users/dana/my-product';
+    const map = vaultInside({ [`${repository}/docs/ontology`]: ['project.md', 'domains', 'capabilities'] });
+    expect(await resolvePickedVaultFolder(repository, map)).toEqual({ rootPath: `${repository}/docs/ontology`, redirected: true });
+    const pages = vaultInside({ [`${repository}/docs/ontology`]: ['what-is-an-ontology.md', 'images'] });
+    expect(await resolvePickedVaultFolder(repository, pages)).toEqual({ rootPath: repository, redirected: false });
+  });
+
   it('does not treat an empty atlas folder as a map either', async () => {
     const read = vaultInside({ '/Users/dana/my-product/atlas': [] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product', read);

@@ -16,6 +16,7 @@ test("a key names its modifiers, and an unknown one says what there is", () => {
   assert.deepEqual(parseKey("Escape"), { chars: "\x1b", code: 53, flags: 0 });
   assert.throws(() => parseKey("Cmd+k"), /no modifier Cmd/);
   assert.throws(() => parseKey("Return"), /no key Return/);
+  assert.throws(() => parseKey("Meta+v"), /clipboard belongs to the person/);
 });
 
 test("a return reports only what it lost", () => {

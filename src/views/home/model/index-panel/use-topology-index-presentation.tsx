@@ -4,12 +4,10 @@ import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { readFirstRunStarterDismissed, writeFirstRunStarterDismissed } from "@/features/first-run-starter";
 import { useSurfaceSwap } from "@/shared/lib/render-timing/use-presence";
-import { VAULT_START_STEPS_DISMISSED_KEY } from "@/widgets/topology-controls";
+import { skipStartSteps, startStepsSkipped } from "@/widgets/topology-controls";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { FLAT_SELECTION_KEEPS_INDEX_FROM_PX, resolveContextualIndexState } from "../../lib/index-panel/resolve-contextual-index-state";
-import { useFlatMapView } from "@/shared/lib/preferences/map-view-preferences";
+import { SELECTION_KEEPS_INDEX_FROM_PX, resolveContextualIndexState } from "../../lib/index-panel/resolve-contextual-index-state";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useIndexSelectionOverride } from "./use-index-selection-override";
 import type { NodeDatasheetDerivation } from "../inspector/use-node-datasheet-model";
@@ -24,7 +22,7 @@ interface Options {
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "selectedEdge">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "placeRoot">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
     | "setIndexPreference"
@@ -42,20 +40,19 @@ export function useTopologyIndexPresentation({
 }: Options) {
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
-  const { ontologyInsight } = topologyVaultReadModel;
+  const { ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
   const { canCreateNode, selectedEdge } = topologyAuthoring;
 
-  // Bound to the datasheet being shown, so after the first Esc (popover closed, selection kept)
-  // INDEX returns. An open edge panel docks in the same slot, so INDEX yields to it too.
+  // Bound to the datasheet being shown, so when Neural's ✕ folds it and keeps the selection INDEX
+  // returns. An open edge panel docks in the same slot, so INDEX yields to it too.
   const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null;
-  const flatMap = useFlatMapView();
-  const belowFlatKeepWidth = useViewportBelow(FLAT_SELECTION_KEEPS_INDEX_FROM_PX);
+  const belowKeepWidth = useViewportBelow(SELECTION_KEEPS_INDEX_FROM_PX);
   const {
     manualExpand: indexManualExpandDuringSelection,
     markManualExpand: markIndexManualExpandDuringSelection,
     beginExpandedSelection: beginExpandedIndexSelection,
-  } = useIndexSelectionOverride(topologySelectionActive, !flatMap || !belowFlatKeepWidth);
+  } = useIndexSelectionOverride(topologySelectionActive, !belowKeepWidth);
   // The analysis rail owns the slot only in a non-overview mode, so returning to overview gives it
   // back.
   const { state: codeReaderRoomState, withdraw: withdrawCodeReaderRoom } = codeReaderRoom;
@@ -96,7 +93,6 @@ export function useTopologyIndexPresentation({
     positioner.style.setProperty("--topology-chrome-in-origin", `${ox}px ${oy}px`);
   }, [lastCanvasPointerRef, nodePopoverPositionerRef, nodePopoverSlug]);
   const topologyGraphEmpty = (ontologyInsight?.nodes.length ?? 0) === 0;
-  const flatSelectionKeepsIndex = flatMap && !belowFlatKeepWidth;
   // The agent dock applies the same session demotion, or the map becomes a corridor between two
   // panels.
   // The stored preference is untouched; a URL ask intent follows the same rule from its first
@@ -105,17 +101,16 @@ export function useTopologyIndexPresentation({
     acpDockFrameOpen ||
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
-  const [startStepsDismissed, setStartStepsDismissed] = useState(() =>
-    readFirstRunStarterDismissed(VAULT_START_STEPS_DISMISSED_KEY),
-  );
-  /** Session scoped, so reopening the app shows the guidance again. */
+  // Another folder has its own answer, read before its first frame.
+  const [startSteps, setStartSteps] = useState(() => ({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) }));
+  if (startSteps.folder !== placeRoot) setStartSteps({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) });
   const dismissStartSteps = useCallback(() => {
-    writeFirstRunStarterDismissed(VAULT_START_STEPS_DISMISSED_KEY);
-    setStartStepsDismissed(true);
-  }, []);
+    skipStartSteps(placeRoot);
+    setStartSteps({ folder: placeRoot, skipped: true });
+  }, [placeRoot]);
 
   const startStepsVisible =
-    canCreateNode && !startStepsDismissed && !agentDockRequestedOpen;
+    canCreateNode && !startSteps.skipped && !agentDockRequestedOpen;
 
   const renderedIndexState = resolveContextualIndexState({
     baseState: baseRenderedIndexState,
@@ -124,7 +119,7 @@ export function useTopologyIndexPresentation({
     // `?index=expanded` is an explicit deep-link contract that redirects carry.
     selectionManualExpand:
       indexManualExpandDuringSelection || indexState === "expanded",
-    selectionKeepsIndex: flatSelectionKeepsIndex,
+    selectionKeepsIndex: !belowKeepWidth,
     graphEmpty: topologyGraphEmpty,
     emptyManualExpand: indexManualExpandWhileEmpty,
     agentDockOpen: agentDockRequestedOpen,

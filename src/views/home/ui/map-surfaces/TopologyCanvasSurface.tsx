@@ -178,8 +178,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           key={localGraphRoot ?? '__root__'}
           className="absolute inset-0 animate-[topologyFade_var(--motion-base)_var(--motion-ease)]"
         >
-          {/* With 0-1 visible nodes a lone dot reads as broken; an empty vault never mounts the
-             engine at all. */}
+          {/* An empty vault never mounts the engine at all. */}
           {(topologyOverlayState.kind === "structural-empty" || starterRecoveryActive) && !createNodeOpen ? (
             <StartStackClearOfWorkCard>
             {/* A writable vault gets the progressive start checklist, its first step the agent's
@@ -187,6 +186,9 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             {startStepsVisible ? (
               <SilentSuspense>
                 <VaultStartSteps
+                  // A folder opened next starts at its own first step.
+                  key={placeRoot}
+                  folder={placeRoot}
                   agentConnected={agentConnect.status.kind === "connected"}
                   agentPending={acpRuntimesPending}
                   documentCount={plainDocumentCount(vault.manifest)}
@@ -221,7 +223,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               <SilentSuspense>
                 <TopologyEmptyState
                   conceptCount={emptyTopologyNodeCount}
-                  reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
                   documentCount={plainDocumentCount(vault.manifest)}

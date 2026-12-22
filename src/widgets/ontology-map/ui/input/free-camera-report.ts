@@ -17,7 +17,7 @@ interface Sources {
 }
 
 /** Where a dome the hand turned is heading: the landing a release aims at, or the pose the drag commands. */
-function headingOf(dome: DomeRuntime): { yaw: number; pitch: number } {
+export function headingOf(dome: DomeRuntime): { yaw: number; pitch: number } {
   if (dome.orbiting) return { yaw: dome.yawTarget, pitch: clampDomePitch(dome.pitchTarget) };
   return {
     yaw: dome.yawSnap ?? projectOrbitLanding(dome.yaw, dome.yawVel),

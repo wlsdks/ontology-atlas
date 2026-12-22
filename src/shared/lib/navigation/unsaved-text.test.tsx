@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { answerAskedClose, askedClose, closeKeepingUnsavedText, dropUnsavedText, hasUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
+import { answerAskedClose, askedClose, closeKeepingUnsavedText, dropUnsavedText, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
@@ -64,6 +64,20 @@ describe('closing a surface that is no move of the router', () => {
     act(() => closeKeepingUnsavedText(close));
     act(() => answerAskedClose(true));
     expect(close).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedText()).toBe(false);
+  });
+
+  it('answers what replaces every screen: at once with nothing unsaved, no when the person stays, yes when they leave', async () => {
+    await expect(leaveUnsavedText()).resolves.toBe(true);
+    render(<Form unsaved />);
+    const first = leaveUnsavedText();
+    const second = leaveUnsavedText();
+    await expect(first, 'a later question takes its place').resolves.toBe(false);
+    act(() => answerAskedClose(false));
+    await expect(second).resolves.toBe(false);
+    const third = leaveUnsavedText();
+    act(() => answerAskedClose(true));
+    await expect(third).resolves.toBe(true);
     expect(hasUnsavedText()).toBe(false);
   });
 });

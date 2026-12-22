@@ -279,6 +279,14 @@ describe("drawBoard at pitch 0", () => {
     expect(calls.filter((c) => c.op === "createLinearGradient" || c.op === "createRadialGradient")).toHaveLength(1);
   });
 
+  it("names what a choice lights below the names zoom, and no other tile", () => {
+    const chosen = caps[0]!;
+    const lit = new Set([chosen.id, caps[1]!.id]);
+    const drawn = (over: Partial<HexDrawState>) => new Set(paint({ band: "tiles", R: 43, lit, ...over }).textBoxes.map((box) => box.id));
+    expect(drawn({ selectedId: chosen.id })).toEqual(lit);
+    expect(drawn({ selectedId: null }).size).toBe(0);
+  });
+
   it("reads the minified token forms the static build ships", () => {
     const ground = [10, 10, 13] as const;
     expect(cssOf(solid("#8890e038", ground))).toBe(cssOf(solid("rgba(136, 144, 224, 0.22)", ground)));

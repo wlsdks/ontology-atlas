@@ -1,13 +1,14 @@
 import { projectDomeEdgeControl } from "../../../model/dome-view/dome-edge";
-import { isNeuralDependency, neuralCellIsStale, neuralFocusSets } from "../../../model/dome-view/neural/neural-cells";
+import { isNeuralDependency, neuralCellIsStale, neuralDomainPartners, neuralFocusSets } from "../../../model/dome-view/neural/neural-cells";
 import { neuralGraphOf, type NeuralGraph } from "../../../model/dome-view/neural/neural-graph";
-import { isOutwardHop, type NeuralImpact } from "../../../model/dome-view/neural/impact-spread";
+import { impactOfDependents, isOutwardHop, type NeuralImpact } from "../../../model/dome-view/neural/impact-spread";
 import { isPathLensEdge } from "../../../model/visibility/path-lens";
 import type { NeuralTokens } from "../../../tokens/read-neural-tokens";
 import { radiusForKind } from "../../world/geometry/node-radius";
 import { litDrawnStateCounts, passState } from "../frame-state";
 import type { FrameInputs } from "../frame-begin";
 import type { FrameFocus } from "../frame-focus";
+import type { WorldEdge } from "../../world/topology-world";
 import { impactStrength, lastLit, neuralSpreadFrame } from "./neural-spread";
 import { NEURAL_CELL, neuralRadiusScale, neuralTokens, neuralTractsFor, zoomGrowthOf } from "./paint-neural";
 
@@ -161,6 +162,33 @@ function axonEnds(edges: readonly { sourceId: string; targetId: string }[], keys
   return { needs, usedBy };
 }
 
+const NO_EDGES: readonly WorldEdge[] = [];
+/** Two domains that need each other show two lines: each leans this far off their shared route, to its own side. */
+const BOTH_WAYS_PX = 14;
+
+/** The lines of a focused domain, one per partner and direction, between the two domains' cells as they stand. O(partners). */
+function partnerEdgesOf(world: FrameInputs["world"], domainId: string, sets: { needs: ReadonlySet<string>; usedBy: ReadonlySet<string> }): WorldEdge[] {
+  const out: WorldEdge[] = [];
+  const add = (sourceId: string, targetId: string) => {
+    const a = world.nodeById.get(sourceId);
+    const b = world.nodeById.get(targetId);
+    if (a && b) out.push({ id: `domains:${sourceId}>${targetId}`, sourceId, targetId, kind: "depends", relationType: "depends_on",
+      ax: a.x, ay: a.y, bx: b.x, by: b.y, controlX: (a.x + b.x) / 2, controlY: (a.y + b.y) / 2, t: 0, level: 0, declaredBySlug: null });
+  };
+  for (const id of sets.needs) add(domainId, id);
+  for (const id of sets.usedBy) add(id, domainId);
+  return out;
+}
+
+const domainImpacts = new WeakMap<object, NeuralImpact>();
+
+/** A chosen domain lights the domains that need it as one hop: its reach is known here, and Rust answers concepts'. */
+function impactOfDomain(domainId: string, sets: { usedBy: ReadonlySet<string> }): NeuralImpact {
+  let impact = domainImpacts.get(sets);
+  if (!impact) domainImpacts.set(sets, (impact = impactOfDependents(domainId, sets.usedBy.size > 0 ? [[...sets.usedBy]] : [])));
+  return impact;
+}
+
 const nodeIndexes = new WeakMap<readonly { id: string }[], Map<string, number>>();
 function nodeIndexOf(nodes: readonly { id: string }[]): ReadonlyMap<string, number> {
   let index = nodeIndexes.get(nodes);
@@ -239,7 +267,6 @@ export function buildNeuralFrame(frame: NeuralFrameInputs, camera: ScreenCamera)
   const graph = neuralGraphOf(world.edges);
   const n = world.nodes.length;
   ensureCells(f, n);
-  ensureAxons(f, world.edges.length);
   const { cellX: sx, cellY: sy, cellR: sr, cellU: su, cellAlpha: sa, cellRestAlpha: restAlpha } = f;
 
   const hoverRamp = hoveredNodeId !== null ? Math.min(1, emphasisById.get(hoveredNodeId) ?? 0) : 0;
@@ -247,10 +274,15 @@ export function buildNeuralFrame(frame: NeuralFrameInputs, camera: ScreenCamera)
   const litAxons = hoverRamp > 0.001 ? null : litAxonKeys(frame);
   const focusId = hoverRamp > 0.001 ? hoveredNodeId : litAxons !== null ? null : colorFocusedNodeId;
   const ramp = litAxons !== null ? 1 : focusId === null ? 0 : focusId === hoveredNodeId ? hoverRamp : Math.min(1, Math.max(0, focusRampById.get(focusId) ?? 0));
-  const sets = litAxons !== null ? axonEnds(world.edges, litAxons) : focusId !== null && ramp > 0.001 ? neuralFocusSets(world.edges, focusId) : null;
+  // A domain needs and serves other domains through its members, so its lines run heart to heart.
+  const domainId = focusId !== null && graph.clusterOf.get(focusId) === focusId ? focusId : null;
+  const sets = litAxons !== null ? axonEnds(world.edges, litAxons) : focusId === null || ramp <= 0.001 ? null
+    : domainId !== null ? neuralDomainPartners(world.edges, graph, domainId) : neuralFocusSets(world.edges, focusId);
+  const partnerEdges = domainId !== null && sets !== null ? partnerEdgesOf(world, domainId, sets) : NO_EDGES;
+  ensureAxons(f, world.edges.length + partnerEdges.length);
   const indexOf = nodeIndexOf(world.nodes);
   const { impact, hopOf, spread, travel } = neuralSpreadFrame({ nodes: world.nodes, indexOf, focusId, focusedNodeId: frame.focusedNodeId,
-    hoveredNodeId, sets, selectionImpact: frame.dial?.selectionImpact ?? null, litAxons, now, reducedMotion }, t);
+    hoveredNodeId, sets, selectionImpact: domainId !== null && sets !== null ? impactOfDomain(domainId, sets) : frame.dial?.selectionImpact ?? null, litAxons, now, reducedMotion }, t);
   const veilCell = 1 - (1 - t.veil) * ramp;
   const veilAxon = 1 - (1 - t.axonVeil) * ramp;
 
@@ -282,7 +314,7 @@ export function buildNeuralFrame(frame: NeuralFrameInputs, camera: ScreenCamera)
   }
 
   buildPools(f, frame, graph, n);
-  buildAxons(f, frame, camera, { graph, indexOf, litAxons, focusId, sets, hopOf, spread });
+  buildAxons(f, frame, camera, { graph, indexOf, litAxons, focusId, sets, hopOf, spread, partnerEdges });
   for (let group = 0; group < REST_GROUPS; group += 1) {
     const tone = Math.floor(group / 2) % DEPTH_TONES;
     const cross = Math.floor(group / 2 / DEPTH_TONES);
@@ -409,19 +441,22 @@ interface AxonLight {
   sets: { needs: ReadonlySet<string>; usedBy: ReadonlySet<string> } | null;
   hopOf: Int32Array | null;
   spread: number;
+  /** A focused domain's own lines, drawn after the world's. */
+  partnerEdges: readonly WorldEdge[];
 }
 
 /** The axons on screen, each in a rest batch or lit, and the lit list in edge order. */
 function buildAxons(f: NeuralFrame, frame: NeuralFrameInputs, camera: ScreenCamera, light: AxonLight): void {
   const { world, domeFrame, viewportWidth: width, viewportHeight: height, reducedMotion, neural } = frame;
   const { camX, camY, camScale, halfW, halfH } = camera;
-  const { graph, indexOf, litAxons, focusId, sets, hopOf, spread } = light;
+  const { graph, indexOf, litAxons, focusId, sets, hopOf, spread, partnerEdges } = light;
   const { cellX: sx, cellY: sy, cellU: su, cellAlpha: sa, axonAX: ax, axonAY: ay, axonCX: acx, axonCY: acy, axonBX: abx, axonBY: aby } = f;
   const tracts = domeFrame === null ? null : neuralTractsFor(world, domeFrame, null);
   let axons = 0;
   let litCount = 0;
-  for (let edgeIndex = 0; edgeIndex < world.edges.length; edgeIndex += 1) {
-    const edge = world.edges[edgeIndex];
+  const own = world.edges.length;
+  for (let edgeIndex = 0; edgeIndex < own + partnerEdges.length; edgeIndex += 1) {
+    const edge = edgeIndex < own ? world.edges[edgeIndex] : partnerEdges[edgeIndex - own];
     if (!isNeuralDependency(edge)) continue;
     const s = indexOf.get(edge.sourceId);
     const e = indexOf.get(edge.targetId);
@@ -430,6 +465,12 @@ function buildAxons(f: NeuralFrame, frame: NeuralFrameInputs, camera: ScreenCame
     const control = projectDomeEdgeControl(edge, domeFrame, camScale, reducedMotion ? undefined : neural, tracts);
     ax[axons] = sx[s]; ay[axons] = sy[s]; abx[axons] = sx[e]; aby[axons] = sy[e];
     acx[axons] = (control.x - camX) * camScale + halfW; acy[axons] = (control.y - camY) * camScale + halfH;
+    const partner = edgeIndex < own ? null : edge.sourceId === focusId ? edge.targetId : edge.sourceId;
+    if (partner !== null && sets !== null && sets.needs.has(partner) && sets.usedBy.has(partner)) {
+      const length = Math.hypot(abx[axons] - ax[axons], aby[axons] - ay[axons]) || 1;
+      acx[axons] -= (aby[axons] - ay[axons]) / length * BOTH_WAYS_PX;
+      acy[axons] += (abx[axons] - ax[axons]) / length * BOTH_WAYS_PX;
+    }
     const minX = Math.min(ax[axons], abx[axons], acx[axons]);
     const maxX = Math.max(ax[axons], abx[axons], acx[axons]);
     const minY = Math.min(ay[axons], aby[axons], acy[axons]);
@@ -463,6 +504,7 @@ function buildAxons(f: NeuralFrame, frame: NeuralFrameInputs, camera: ScreenCame
   f.axonCount = axons;
   f.litCount = litCount;
   lastLit.edges = world.edges;
+  lastLit.partnerEdges = partnerEdges;
   lastLit.litCount = litCount;
   lastLit.litEdge = f.litEdge;
   lastLit.litHop = f.litHop;

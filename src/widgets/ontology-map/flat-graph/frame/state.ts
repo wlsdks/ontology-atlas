@@ -1,6 +1,7 @@
 import type { Box, DialChordLight, DialEvidenceView, DialFrameInput, DialFrameResult, DialModel, DialPick, DialRowPick, Point } from "../../dial/dial-shapes";
 import type { GraphAttention, GraphLineKind } from "../attention";
 import { emptyArcPath, type ArcPath } from "../marks";
+import type { HubBlock } from "../line-bow";
 import type { GraphMotion } from "../motion";
 import type { PlacedName } from "../names/placed-name";
 import type { OpenedElements } from "../open";
@@ -165,6 +166,8 @@ interface FrameState {
   screen: Map<string, StampedPoint>;
   radii: Map<string, number>;
   orphans: ReadonlySet<string>;
+  /** The project's name and disc where this frame draws them, what the lines between domains pass beside. */
+  hub: HubBlock | null;
   dotAlpha: number;
   /** World distance between neighbouring elements of one fan. */
   elementPitch: number;

@@ -33,6 +33,13 @@ test("no file panel and no other program can open from a hidden walk", () => {
   assert.deepEqual(left, []);
 });
 
+test("what a walk copies never reaches the clipboard the person uses", () => {
+  const entry = editedText("src/app/main.tsx", read("src/app/main.tsx"));
+  assert.ok(entry.indexOf("walkCopied") > 0 && entry.indexOf("walkCopied") < entry.indexOf("createAtlasRouter({"));
+  const native = rustSources().filter((file) => /clipboard|NSPasteboard|pbcopy/i.test(read(file)));
+  assert.deepEqual(native, [], "native code that reaches the clipboard needs an edit of its own");
+});
+
 test("a line the source no longer has stops the build with its name", () => {
   assert.throws(() => editedText("src-tauri/src/library/reveal.rs", "fn reveal() {}"), /reveal\.rs: expected once, found 0 times: Command::new\("open"\)/);
 });

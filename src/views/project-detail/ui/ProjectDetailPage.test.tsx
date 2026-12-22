@@ -280,9 +280,9 @@ describe("ProjectDetailPage", () => {
     const blocks = screen.getAllByTestId("project-detail-domain-block");
     expect(blocks.map((block) => block.getAttribute("data-domain-id"))).toEqual(["domain:views", "domain:storage"]);
     expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
-    expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, capability, 1 component"]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, 1 component, capability"]);
     // One tile per concept: the capability's element under it, then the domain's own element in a group with no capability.
-    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2${detail.tileNoPath}`, `CLI${detail.tileNoPath}`]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2 ${detail.tileNoPath}`, `CLI ${detail.tileNoPath}`]);
     expect(within(blocks[0]).getAllByTestId("project-detail-group").map((group) => group.getAttribute("data-cell-id"))).toEqual(["capability:mcp-server", "domain:views#loose"]);
     expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("Sync");
     expect(within(blocks[1]).getByTestId("project-detail-element-tile")).toHaveTextContent("Queue");
@@ -526,7 +526,7 @@ describe("ProjectDetailPage", () => {
     const { unmount } = renderPage();
     const empty = screen.getByTestId("project-detail-composition-empty");
     expect(empty).toHaveTextContent(detail.domainEmptyTitle);
-    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?workbench=create");
+    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?p=project%3Aontology-atlas&workbench=create");
     expect(within(empty).getByTestId("project-detail-empty-copy-prompt")).toHaveTextContent(detail.emptyCopyPrompt);
     expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-detail-drift")).not.toBeInTheDocument();

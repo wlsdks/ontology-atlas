@@ -72,6 +72,7 @@ interface TopologyInspectorSurfacesProps {
     | "selectedOntologyNode"
     | "gitVaultPath"
     | "ontologyInsight"
+    | "placeRoot"
   >;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
@@ -182,7 +183,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -335,6 +336,7 @@ export function TopologyInspectorSurfaces({
       <div className="w-[var(--map-panel-width)]">
         <CreateNodeForm
           key={createNodeDefaults.opening}
+          folder={placeRoot}
           defaultKind={createNodeDefaults.kind}
           defaultParent={createNodeDefaults.parent}
           places={createNodePlaces}

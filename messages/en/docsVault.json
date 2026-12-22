@@ -370,7 +370,7 @@
     "noHeadings": "This document has no h2/h3 headings.",
     "notLocalFile": "This document is not a local folder file.",
     "tocFailed": "Could not insert the table of contents. Try again.",
-    "vaultConflict": "This file was changed elsewhere (another editor or an agent). Refresh and save again.",
+    "vaultConflict": "Not saved: this file was changed elsewhere (another editor or an agent) first. Check the change, then try again.",
     "moveFailed": "Could not move the file. Try again.",
     "notRendered": "This document has not been drawn yet. Try again.",
     "renameAlreadyExists": "Document already exists: {slug}",

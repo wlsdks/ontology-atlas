@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import type { RoundRecord } from '@/entities/library-round';
 import type { ServiceList } from '@/features/library-rounds';
+
+import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
 
 import { AutomationBuilder, type AutomationBuilderProps } from './AutomationBuilder';
 
@@ -197,6 +199,23 @@ describe('AutomationBuilder', () => {
     fireEvent.click(screen.getByTestId('automation-save'));
     await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: 'service',
       places: [{ kind: 'vault', paths: ['wiki'] }, expect.objectContaining({ kind: 'service', connectorId: 'c1' })] })));
+  });
+
+  it('asks before Escape or Cancel drops what was set, and closes at once while nothing was', () => {
+    const untouched = renderBuilder();
+    fireEvent.keyDown(screen.getByTestId('automation-builder'), { key: 'Escape' });
+    expect(untouched.onClose).toHaveBeenCalledOnce();
+    cleanup();
+
+    const props = renderBuilder();
+    fireEvent.change(screen.getByTestId('automation-name'), { target: { value: 'Every morning' } });
+    fireEvent.keyDown(screen.getByTestId('automation-builder'), { key: 'Escape' });
+    expect(props.onClose).not.toHaveBeenCalled();
+    act(() => answerAskedClose(false));
+    expect(screen.getByTestId('automation-name')).toHaveValue('Every morning');
+    fireEvent.click(screen.getByTestId('automation-cancel'));
+    act(() => answerAskedClose(true));
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 
   it('says a new source check runs as soon as it is saved, or waits while another run holds the turn', () => {

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { History } from "lucide-react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
-import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { placeAnchoredPopover } from "@/shared/lib/overlays/anchored-popover";
+import { focusWithoutTooltip } from "@/shared/ui/hints/tooltip";
 
 import {
-  CHROME_STATUS_CHIP_CLASS,
+  ChromeChip,
   CompactCopyButton,
   Surface,
   OntologyMapKindGlyph,
@@ -15,7 +16,6 @@ import {
   type FootprintTrailEntry,
   type TrailStepCaption,
 } from "../../lib/trail/footprint-trail";
-import { resolveLanePopoverAlign, type LanePopoverAlign } from "./lane-popover-align";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
 export interface TopologyTrailChipLabels {
@@ -30,17 +30,24 @@ export interface TopologyTrailChipLabels {
   copyCopiedAriaLabel: string;
   clearLabel: string;
   clearConfirmLabel: string;
-  clearAriaLabel: string;
 }
 
 const CLEAR_CONFIRM_RESET_MS = 4000;
 
 const TRAIL_POPOVER_WIDTH = 248;
+const TRAIL_POPOVER_GAP = 8;
+
+/** Where the open list hangs from: the chip, or the View segment whose menu opened it. */
+export type TrailOpener = "chip" | "view";
 
 export interface TopologyTrailChipProps {
   label: string;
-  /** Below a 35rem toolbar only the count shows; `label` stays the tooltip and accessible name. */
-  compactLabel?: string;
+  /** What the history is, under the pointer and on focus. */
+  hint: string;
+  opener: TrailOpener | null;
+  onOpenerChange: (next: TrailOpener | null) => void;
+  /** The View segment: the list hangs from it when its menu opened the list, or when the chip has folded away. */
+  viewSegmentRef: RefObject<HTMLElement | null>;
   /**
    * Oldest to newest; the popover reverses it so recent targets land on the first screen, like
    * every time-ordered list in the app.
@@ -62,13 +69,17 @@ export interface TopologyTrailChipProps {
 }
 
 /**
- * The walked-trail chip: a mini timeline popover, newest on top with relative-step captions, like
- * every time-ordered list in the app. A self-closing anchored popover owning its own Escape, so the
+ * The History chip: a mini timeline popover, newest on top with relative-step captions, like
+ * every time-ordered list in the app. It is the first piece the toolbar folds (`use-toolbar-fold.ts`),
+ * and the View menu opens the same list. A self-closing anchored popover owning its own Escape, so the
  * global Esc ladder does not fire twice.
  */
 export function TopologyTrailChip({
   label,
-  compactLabel,
+  hint,
+  opener,
+  onOpenerChange,
+  viewSegmentRef,
   entries,
   stepCaptions,
   currentId,
@@ -80,12 +91,11 @@ export function TopologyTrailChip({
   onLensChange,
   onHoverEntry,
 }: TopologyTrailChipProps) {
-  const [open, setOpen] = useState(false);
-  // A session trail is not in the URL and cannot be rebuilt, so both clear controls arm first and
-  // the second press discards.
+  const open = opener !== null;
+  // A session trail is not in the URL and cannot be rebuilt, so Clear arms first and the second press discards.
   const [clearArmed, setClearArmed] = useState(false);
-  // Chosen on open against the toolbar box, or a right-hung popover lands under INDEX.
-  const [align, setAlign] = useState<LanePopoverAlign>("end");
+  // Set on open against the toolbar box, which already keeps clear of INDEX and the detail panel.
+  const [place, setPlace] = useState<{ left: number; top: number; originX: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -98,11 +108,34 @@ export function TopologyTrailChip({
     [entries, stepCaptions],
   );
 
+  const anchorOf = useCallback(() => {
+    const chip = triggerRef.current;
+    return opener === "chip" && chip && chip.offsetWidth > 0 ? chip : viewSegmentRef.current;
+  }, [opener, viewSegmentRef]);
+
   const close = useCallback((returnFocus: boolean) => {
-    setOpen(false);
+    onOpenerChange(null);
     setClearArmed(false);
-    if (returnFocus) triggerRef.current?.focus();
-  }, []);
+    if (returnFocus) focusWithoutTooltip(anchorOf());
+  }, [anchorOf, onOpenerChange]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const toolbar = rootRef.current?.closest<HTMLElement>("[data-popover-boundary]");
+    if (!toolbar) return;
+    const hang = () => {
+      const trigger = anchorOf()?.getBoundingClientRect();
+      if (!trigger) return;
+      const boundary = toolbar.getBoundingClientRect();
+      const placed = placeAnchoredPopover({ trigger, boundary, width: TRAIL_POPOVER_WIDTH, inset: 0, gap: TRAIL_POPOVER_GAP });
+      setPlace({ left: placed.left - boundary.left, top: placed.top - boundary.top, originX: placed.originX });
+    };
+    hang();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(hang);
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [open, anchorOf]);
 
   // Off on unmount too, or the map freezes dimmed.
   useEffect(() => {
@@ -136,90 +169,48 @@ export function TopologyTrailChip({
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || (opener === "view" && viewSegmentRef.current?.contains(target))) return;
       close(false);
     };
     document.addEventListener("mousedown", handlePointerDown);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [open, close]);
+  }, [open, opener, close, viewSegmentRef]);
 
   return (
     <div
       ref={rootRef}
-      className="relative shrink-0"
+      // No box of its own: the list hangs from the toolbar, so it opens where the chip has folded away.
+      className="contents"
       data-testid="topology-trail-chip"
       // The toolbar reads this (`has-[[data-lane-popover=open]]`) to rise above INDEX.
       data-lane-popover={open ? "open" : undefined}
     >
-      <div className={CHROME_STATUS_CHIP_CLASS}>
-        <Sparkles size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => {
-            if (open) {
-              close(false);
-              return;
-            }
-            setAlign(resolveLanePopoverAlign(rootRef.current, TRAIL_POPOVER_WIDTH));
-            setOpen(true);
-          }}
-          aria-haspopup="true"
-          aria-expanded={open}
-          aria-label={label}
-          title={label}
-          data-testid="topology-trail-chip-trigger"
-          className={controlClass({
-            shape: "link",
-            tone: "strong",
-            truncate: true,
-            className: "min-w-6 text-center font-[var(--font-weight-signature)]",
-          })}
-        >
-          {compactLabel ? (
-            // Keyed to the toolbar width (`@container/map-toolbar`), not the density flag, which a
-            // selection also sets.
-            <>
-              <span className="hidden @min-[35rem]/map-toolbar:inline">{label}</span>
-              <span className="@min-[35rem]/map-toolbar:hidden">{compactLabel}</span>
-            </>
-          ) : (
-            label
-          )}
-        </button>
-        {/* Armed: the tone steps up and the ✕ becomes a bin, since the shape says "this press
-           deletes".
-           aria-label alone let a sighted person discard with a second press. */}
-        <button
-          type="button"
-          onClick={handleClearPress}
-          aria-label={clearArmed ? labels.clearConfirmLabel : labels.clearAriaLabel}
-          data-testid="topology-trail-chip-clear"
-          data-armed={clearArmed ? "true" : undefined}
-          className={controlClass({
-            shape: "icon",
-            size: "sm",
-            tone: clearArmed ? "strong" : "muted",
-            className: clearArmed ? "-mr-1" : "-mr-1 hover:text-[color:var(--color-text-primary)]",
-          })}
-        >
-          {clearArmed ? (
-            <Trash2 size={ICON_SIZE.md} aria-hidden />
-          ) : (
-            <X size={ICON_SIZE.md} aria-hidden />
-          )}
-        </button>
-      </div>
+      <ChromeChip
+        ref={triggerRef}
+        className="topology-chrome-in pointer-events-auto shrink-0 tabular-nums group-data-[toolbar-folded~=history-chip]/map-toolbar:hidden"
+        icon={<History aria-hidden />}
+        active={opener === "chip"}
+        onClick={() => (open ? close(false) : onOpenerChange("chip"))}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={label}
+        title={hint}
+        data-testid="topology-trail-chip-trigger"
+      >
+        <span className="group-data-[toolbar-folded~=history-word]/map-toolbar:hidden">{label}</span>
+        <span className="hidden group-data-[toolbar-folded~=history-word]/map-toolbar:inline">{entries.length}</span>
+      </ChromeChip>
       <Surface
         open={open}
-        origin={align === "end" ? "top right" : "top left"}
-        data-align={align}
+        origin={place ? `${place.originX}px top` : "top left"}
+        style={place ? { left: place.left, top: place.top } : undefined}
         role="group"
         aria-label={labels.heading}
         data-testid="topology-trail-chip-popover"
-        className={`absolute ${align === "end" ? "right-0" : "left-0"} top-[calc(100%+8px)] z-30 w-[248px] rounded-card border border-[color:var(--topology-floating-panel-border)] bg-[color:var(--topology-floating-panel-surface)] shadow-[var(--topology-floating-panel-shadow)]`}
+        className="pointer-events-auto absolute z-30 w-[248px] rounded-card border border-[color:var(--topology-floating-panel-border)] bg-[color:var(--topology-floating-panel-surface)] shadow-[var(--topology-floating-panel-shadow)]"
       >
           <div className="flex items-center justify-between gap-2 border-b border-[color:var(--topology-floating-panel-divider)] px-3 py-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
             <span className="min-w-0 flex-1 truncate">{labels.heading}</span>

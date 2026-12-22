@@ -3,6 +3,8 @@ import { useInsertionEffect, useRef, useState, type RefObject } from "react";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { FlatCamera, NeuralCamera } from "@/shared/lib/navigation/last-place";
 
+import { leftCanvasViewOf, type LeftCanvasView } from "./left-view";
+
 /**
  * The free cameras a reopened map stands on, flat and Neural, until the person moves the map or
  * presses Fit. While one is held, every automatic fit of its view (the first frame, the progressive
@@ -35,6 +37,9 @@ export interface HeldCameraSeam {
   neural(): NeuralCamera | null;
   /** Lets the view drawn go: the person moved it, or it showed nothing. */
   letGo(): void;
+  /** How the person left this map for another screen, until they move it or select anew; null while a held camera stands. */
+  left(): LeftCanvasView | null;
+  forgetLeft(): void;
 }
 
 /**
@@ -42,16 +47,27 @@ export interface HeldCameraSeam {
  * let a view go after Fit); a let-go here holds until then, so a render in between cannot bring a
  * camera back the person already moved away from.
  */
-export function useHeldCamera(held: HeldMapCamera | null, view3dRef: RefObject<boolean>): HeldCameraSeam {
+export function useHeldCamera(held: HeldMapCamera | null, view3dRef: RefObject<boolean>, dataSourceKey: string | null, slug: string | null): HeldCameraSeam {
   const heldRef = useRef(held);
+  /** Undefined until the folder is named: the first answer is the one that counts. */
+  const leftRef = useRef<LeftCanvasView | null | undefined>(undefined);
   useInsertionEffect(() => {
     heldRef.current = held;
   }, [held]);
+  useInsertionEffect(() => {
+    if (dataSourceKey !== null && leftRef.current === undefined) leftRef.current = leftCanvasViewOf(dataSourceKey, view3dRef.current ? "neural" : "flat", slug);
+    if (leftRef.current && leftRef.current.slug !== slug) leftRef.current = null;
+  }, [dataSourceKey, slug, view3dRef]);
   const [seam] = useState<HeldCameraSeam>(() => ({
     target: () => heldTargetOf(heldRef.current, view3dRef.current),
     neural: () => heldRef.current?.neural ?? null,
     letGo: () => {
       heldRef.current = withoutHeldView(heldRef.current, view3dRef.current);
+      leftRef.current = null;
+    },
+    left: () => (heldTargetOf(heldRef.current, view3dRef.current) === null ? leftRef.current ?? null : null),
+    forgetLeft: () => {
+      leftRef.current = null;
     },
   }));
   return seam;

@@ -487,13 +487,14 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       topologyNavigationActions.handleSelect(slug, options);
     },
   }), [topologyNavigationActions, selectLensConcept]);
-  // The lens's place inspector stands where the concept panel does, so it takes the right rail as
-  // that panel does: the top row recentres in the map left over (below xl it steps aside) and the
-  // right-hand tiles step aside.
-  const lensPlaceOwnsRightRail = workaroundsLens.lensProps?.selectedPlaceId != null && !acpDockFrameOpen;
+  // The lens's place inspector and the card that adds a concept stand where the concept panel does, so
+  // each takes the right rail as that panel does: the top row recentres in the map left over (below xl
+  // it steps aside) and the right-hand tiles step aside.
+  const cardOwnsRightRail =
+    (workaroundsLens.lensProps?.selectedPlaceId != null || topologyAuthoring.createNodeOpen) && !acpDockFrameOpen;
   const chromeInspectorState = useMemo(
     () =>
-      lensPlaceOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
+      cardOwnsRightRail && !topologyInspectorState.inspectorOwnsRightRail
         ? {
             ...topologyInspectorState,
             inspectorOwnsRightRail: true,
@@ -503,13 +504,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyUtilityLaneSuppressionContract: "selected-node-inspector-owns-right-rail" as const,
           }
         : topologyInspectorState,
-    [lensPlaceOwnsRightRail, topologyInspectorState],
+    [cardOwnsRightRail, topologyInspectorState],
   );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
-    topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
+    topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
   });
   const topologySceneControls = useTopologySceneControls({

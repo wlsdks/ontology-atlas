@@ -5,12 +5,8 @@ export interface TopologyEscLadderInput {
   realmActive?: boolean;
   selectedEdgeActive?: boolean;
   selectedRelationActive: boolean;
+  /** A chosen concept and its panel are one state: one press lets both go, in every view. */
   hasSelection: boolean;
-  /**
-   * Escape#1 closes only the popover and keeps ego focus; Escape#2 then deselects.
-   * False for a selected project, a dismissed popover or the Flat map, which deselect in one press.
-   */
-  nodePopoverOpen: boolean;
   hasLocalGraphRoot: boolean;
 }
 
@@ -19,14 +15,13 @@ export type TopologyEscLadderAction =
   | "close-realm"
   | "close-edge-popover"
   | "close-relation-lens"
-  | "close-node-popover"
   | "deselect"
   | "pop-local-graph"
   | "none";
 
 /**
- * What one Escape undoes on the map itself: workbench, realm, edge popover, relation lens, node
- * popover, deselect, local-graph pop, nothing. A menu, sheet, dialog or form open over the map is
+ * What one Escape undoes on the map itself: workbench, realm, edge popover, relation lens, the
+ * chosen concept with its panel, local-graph pop, nothing. A menu, sheet, dialog or form open over the map is
  * never here; it answers first (`escape-layers.ts`).
  */
 export function resolveTopologyEscLadderAction(
@@ -37,7 +32,6 @@ export function resolveTopologyEscLadderAction(
   if (input.realmActive) return "close-realm";
   if (input.selectedEdgeActive) return "close-edge-popover";
   if (input.selectedRelationActive) return "close-relation-lens";
-  if (input.hasSelection && input.nodePopoverOpen) return "close-node-popover";
   if (input.hasSelection) return "deselect";
   if (input.hasLocalGraphRoot) return "pop-local-graph";
   return "none";

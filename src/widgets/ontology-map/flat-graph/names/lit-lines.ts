@@ -1,5 +1,6 @@
 import type { Box } from "../../dial/dial-shapes";
 import type { GraphLine } from "../attention";
+import { bowPastHub, type HubBlock } from "../line-bow";
 import { arcPathInto, emptyArcPath, litLineTrimsInto, type ArcPath } from "../marks";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../flat-graph-shapes";
 import type { PlacedName } from "./placed-name";
@@ -12,15 +13,16 @@ const lineTrims = new Float64Array(2);
 
 /** The focus's lines as world polylines of the curves the frame draws at `scale`, trimmed alike. */
 export function linePolylines(
-  lines: readonly GraphLine[], layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, scale: number, growth: number, discRadius: (id: string) => number,
+  lines: readonly GraphLine[], layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, scale: number, discRadius: (id: string) => number, hub: HubBlock | null,
 ): Float64Array[] {
   const out: Float64Array[] = [];
   for (const line of lines) {
     const from = layout.positions.get(line.from) ?? layout.itemAt.get(line.from);
     const to = layout.positions.get(line.to) ?? layout.itemAt.get(line.to);
     if (!from || !to) continue;
-    litLineTrimsInto(lineTrims, layout, line, Math.hypot(to.x - from.x, to.y - from.y) * scale, scale, growth, discRadius(line.from), discRadius(line.to), tokens);
-    if (!arcPathInto(linePath, from, to, tokens.lineBow, lineTrims[0]! / scale, lineTrims[1]! / scale)) continue;
+    litLineTrimsInto(lineTrims, line.kind, discRadius(line.from), discRadius(line.to), tokens);
+    const betweenDomains = layout.clusterByDomain.has(line.from) && layout.clusterByDomain.has(line.to);
+    if (!arcPathInto(linePath, from, to, betweenDomains ? bowPastHub(from, to, scale, hub, tokens.lineBow) : tokens.lineBow, lineTrims[0]! / scale, lineTrims[1]! / scale)) continue;
     const { a, c, b } = linePath;
     const pts = new Float64Array((LINE_SAMPLES + 1) * 2);
     for (let k = 0; k <= LINE_SAMPLES; k += 1) {

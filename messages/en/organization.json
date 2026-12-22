@@ -696,7 +696,7 @@
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
       "failed": "The note was not kept: {reason}",
-      "what": "Enter keeps it as a note; the next “{read}” takes it into the records."
+      "what": "Enter keeps it as a note; “{read}” in Organization then takes it into the records."
     },
     "risks": {
       "title": "To check first",

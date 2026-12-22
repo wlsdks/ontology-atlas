@@ -487,7 +487,7 @@ export function ProjectDetailPage({
                   )}
                   <Link
                     to="/$locale/topology/"
-                    search={{ workbench: "create" }}
+                    search={{ p: `project:${project.slug}`, workbench: "create" }}
                     data-testid="project-detail-composition-empty-action"
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >

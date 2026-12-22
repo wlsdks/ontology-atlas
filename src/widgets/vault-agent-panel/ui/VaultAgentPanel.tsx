@@ -16,6 +16,7 @@ import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
@@ -104,7 +105,7 @@ export function VaultAgentPanel({
   const tChat = useTranslations('acpChat');
   const tKinds = useTranslations('kinds');
   const navigate = useNavigate({ from: '/$locale' });
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useArrivalMemory(vaultPath && `${vaultPath}:direct-chat-draft`, '');
   const [moreOpen, setMoreOpen] = useState(false);
   // The two side branches open one at a time and collapse through `useHeldValue`.
   const [meta, setMeta] = useState<AgentMetaBranch | null>(null);

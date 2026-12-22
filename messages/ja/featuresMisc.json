@@ -19,6 +19,8 @@
     "digestKindOther": "その他{count}件",
     "digestKindPlain": "{count}件",
     "digestKindJoin": " · ",
-    "digestJoin": "、"
+    "digestJoin": "、",
+    "outside": "外部で変更：{changes}",
+    "open": "文書を開く"
   }
 }

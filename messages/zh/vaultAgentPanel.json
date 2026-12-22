@@ -61,7 +61,7 @@
     "consentPromise": "智能体的修改会立即生效，每一项都可以撤销。想在每次修改前先确认，请开启“每次写入前询问”。"
   },
   "firstWords": {
-    "missingDefinition": "还没有人写下“{title}”是什么意思。请帮我起草",
+    "missingDefinition": "我想用一两句话把“{title}”的含义写得更清楚。请帮我起草",
     "missingDomain": "“{title}”还没有归入任何分组。请找出它该放在哪里",
     "missingRelations": "检查“{title}”是否缺少关联",
     "codeChanged": "检查 {path} 更改后，“{title}”的说明是否仍然正确",

@@ -33,28 +33,42 @@ export function dropUnsavedText(): void {
   changed(() => held.clear());
 }
 
-let asked: (() => void) | null = null;
+let asked: { close: () => void; stay: (() => void) | undefined } | null = null;
 
 /** The close waiting for the person's answer, for the one question above every screen. */
 export function askedClose(): (() => void) | null {
-  return asked;
+  return asked?.close ?? null;
 }
 
 /**
  * Closes a surface that is no move of the router, such as a dialog over the map: at once with nothing
- * unsaved, else once the person answers the same question a move asks.
+ * unsaved, else once the person answers the same question a move asks. `stay` hears that they kept the
+ * text, or that a later question took this one's place.
  */
-export function closeKeepingUnsavedText(close: () => void): void {
-  if (held.size === 0) close();
-  else changed(() => (asked = close));
+export function closeKeepingUnsavedText(close: () => void, stay?: () => void): void {
+  if (held.size === 0) {
+    close();
+    return;
+  }
+  const replaced = asked;
+  changed(() => (asked = { close, stay }));
+  replaced?.stay?.();
+}
+
+/** Whether the person lets go of unsaved text for something that replaces every screen, such as another folder. */
+export function leaveUnsavedText(): Promise<boolean> {
+  return new Promise((answer) => closeKeepingUnsavedText(() => answer(true), () => answer(false)));
 }
 
 export function answerAskedClose(leave: boolean): void {
-  const close = asked;
+  const answered = asked;
   changed(() => (asked = null));
-  if (!leave || !close) return;
+  if (!leave || !answered) {
+    answered?.stay?.();
+    return;
+  }
   dropUnsavedText();
-  close();
+  answered.close();
 }
 
 export interface MoveEnd {
