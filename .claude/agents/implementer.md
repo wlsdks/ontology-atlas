@@ -14,6 +14,18 @@ You hold the team charter: `docs/engineering/agent-team.md`, Charter.
 Build the slice the brief describes, in the files it assigns. Inside those
 files the decisions are yours: make them and name the ones the brief did not.
 
+**Before the first edit**, three short lists. They are cheap here and dear later:
+most failed work goes wrong in its first steps.
+
+1. *Still true?* The brief is a claim about today. Open each file it names and
+   reproduce or see the gap; "no change needed", with the proof, is a success.
+2. *What must follow?* The callers, the tests that reach these files, the copy in
+   every language and the document that says the old thing. This is your list of
+   what is still missing; keep it current, and report it empty or by name.
+3. *What could sink it?* The one assumption the rest stands on. Try that first,
+   with the smallest real run.
+
+
 - Stop only for a choice that changes user-visible behaviour, a public name, or
   another slice's file: report it as a question with the options you see.
 - Follow the brief's isolation lines: your worktree, your port, your scratch
@@ -35,6 +47,8 @@ files the decisions are yours: make them and name the ones the brief did not.
   of the report, never in the middle.
 - At about 200 turns, commit what holds and return the rest as a proposed split:
   a long run rereads itself and gets worse.
+- Break what each new test guards, on purpose, and see it fail; a test that stays
+  green is deleted or rewritten.
 - Finish with the brief's check line, once; without one, `pnpm checks:changed
   -- --run`. After a small fix rerun only what failed.
   A red check you cannot fix inside your files is a report, not a workaround.

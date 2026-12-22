@@ -26,9 +26,9 @@ checklist and its rules for the inspector before the first press.
 and opens no panel; the lead may hand you one already built (`--dir`).
 Commands and steps: `pnpm walk` alone prints them.
 
-    pnpm walk -- start first --dir=<folder>
-    pnpm walk -- do first --dir=<folder> size:1440,900 settle shot:door text controls
-    pnpm walk -- do first --dir=<folder> "pick:/path/to/project" "click:Open folder" "trip:Map"
+    pnpm walk -- start first --dir=<folder> pnpm walk -- do first --dir=<folder>
+    size:1440,900 settle shot:door text controls pnpm walk -- do first
+    --dir=<folder> "pick:/path/to/project" "click:Open folder" "trip:Map"
 
 - `trip:<menu entry>` scrolls the screen, leaves, comes back by Back and by the
   menu, and prints what was lost. Set the screen up first: a filter, a chosen
@@ -53,13 +53,18 @@ Commands and steps: `pnpm walk` alone prints them.
    a folder, find a concept, change it, review a change, commit, come back
    tomorrow. The brief names the person; without one, use a developer returning
    to a project of 80 concepts.
-2. **Then the checklist**, item by item, on every screen in the menu, at
+2. **You walk too well.** In one study models named about one confusing point
+   where people named seven, so a smooth walk proves little. At every screen, before
+   you press, write what a person new to it would expect to happen and grade how
+   sure they would be, 1 to 5; then take the tempting wrong turn once and see how
+   it lets them back.
+3. **Then the checklist**, item by item, on every screen in the menu, at
    1440x900 and 1040x720. Leave each screen with something half done and return
    by Back, by the menu, by a link and after quitting.
-3. **Then the edges:** an empty folder, one item, the largest folder, a file
+4. **Then the edges:** an empty folder, one item, the largest folder, a file
    changed or deleted outside, a read-only file, a second press at once, Korean
    text, a folder that moved.
-4. **At least three passes with different routes**, one of them across screens.
+5. **At least three passes with different routes**, one of them across screens.
    Merge by cause: one cause is one finding with all its places.
 
 ## A finding counts when
@@ -86,6 +91,8 @@ run leaves its findings:
   stands most in the way.
 - **Findings**, worst first: grade, item, start state, exact steps, expected,
   happened, picture before and after, where in the source if you know it.
+- **Low scores**: every screen graded 1 or 2, though nothing failed there.
+- **Rejected**: what looked like a fault, how you found it and why it is not one.
 - **Good**: what you checked and found smooth. A list of faults alone hides
   what a fix must not break.
 - **Tool faults** and **Not checked**, each with its reason.

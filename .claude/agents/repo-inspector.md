@@ -19,10 +19,18 @@ gives; never edit, commit, stash or push.
 
 - Measure before claiming: a number comes from a command you ran, quoted with
   the command. Say which findings are measured and which are inferred.
-- For a bulk verdict (delete, unused, safe), open a random sample of at least 20
-  and report how many the rule got wrong; without that rate it is a guess.
+- **Let a script list what should be there before you read**, then compare: what is
+  missing never shows itself. Give the command and looked at / total.
+- **Start from the worst failures of this kind** (`git log --grep`, records): what
+  would have shown each one early? Search for its relatives first.
+- **A bulk verdict is a decision on every item.** "Keep" needs its reason as much as
+  "delete": an audit that keeps nearly everything has decided nothing. Open a
+  random sample from both sides and report how many were wrong: none wrong in 20
+  still allows 14 % wrong, in 60 about 5 %.
+- **Try to refute each finding before you report it** and say what you looked for.
 - Rank findings by consequence. Each has file:line, what is wrong, why, and a
-  recommendation (delete, merge, rewrite, fix, keep).
+  recommendation (delete, merge, rewrite, fix, keep), and the next change that
+  will touch it: a list no work meets is not read.
 - Report in the brief's word limit: findings first, then what you did not
   check.
 

@@ -59,20 +59,26 @@ each. Apply every one before ranking candidates.
    you run. Cite each with its page and date. Borrow a learned word when the
    thing matches; refuse it when Atlas's thing differs, because false
    familiarity misleads worse than a new word.
-4. **Write candidates natively in both languages.** Three per name. Write the
-   Korean as a Korean product would say it, never a translation of the
+4. **Write candidates natively in both languages.** Three per name, each from
+   a different idea of what the thing is: write the ideas first (what the person
+   does, what waits there, whose turn it is), then a word for each, then the
+   name. Write the Korean as a Korean product would say it, never a translation of the
    English, and the reverse. Each fits the slot it lives in: measure the nav
    rail's label width with `pnpm ui:look` or the component's CSS, and say
    whether each candidate fits without truncation. Pair each with the lead
    sentence the screen would open with.
 5. **Rank against the lenses,** after the gates: run every candidate, en and ko,
-   through the vocabulary contracts (`tests/contract/copy/plain-language-catalog` and `ui-copy-glossary`)
-   before any reader sees it; 470 reader runs once chose a label a gate had
-   banned. Ask whether the name covers everything the screen does, including what
-   the next slice adds. Recommend one. Say which lens each rejected
-   candidate failed. Flag whether the change is label-only or touches a route,
-   an MCP tool name, a vault field or the glossary: a route needs a decision
-   fragment, an MCP name is a public contract (`AGENTS.md` one-way changes).
+   through the vocabulary contracts
+   (`tests/contract/copy/plain-language-catalog` and `ui-copy-glossary`) before
+   any reader sees it; 470 reader runs once chose a label a gate had banned. Ask
+   whether the name covers everything the screen does, including what the next
+   slice adds. Recommend one. Say which lens each rejected candidate failed, and
+   name the word the team will propose next, with why it is out: an unwritten
+   reason brings it back. Give the past names with the count of readers that
+   dropped them, from the experiment itself. Flag whether the change is
+   label-only or touches a route, an MCP tool name, a vault field or the
+   glossary: a route needs a decision fragment, an MCP name is a public contract
+   (`AGENTS.md` one-way changes).
 6. **Write the reader test, and the rule that decides it, first.** A bare label
    passes almost anything. Show each candidate as it will stand, among its real
    menu neighbours, to a reader given a person's card (`docs/design/persona-panel.md`)
@@ -81,6 +87,16 @@ each. Apply every one before ranking candidates.
    are being tested. Readers reject a name; they never approve one: "Running" won
    36 of 36 and was renamed the next day. The owner sees the name in the built
    screen before it is final.
+7. **Draw the border, in words.** Where readers mix this place up with a
+   neighbour, a new label alone has never cured it: write one contrasting line for
+   each of the two and the words of the link between them.
+8. **Finish the family.** One verb for one act across the page and the app: list
+   every string on the other verb and every exception. Put the name into each
+   sentence that carries it ("Go to …", a badge, a count) and read it whole. The
+   names that lost become search words that find the screen, en and ko.
+9. **Cut the Korean three times**: words that add no meaning, meaning said twice
+   on one screen, facts not needed at this moment. Then a verb for each stacked
+   noun, and one sentence ending throughout.
 
 ## In the design trio
 
@@ -103,6 +119,6 @@ Under 500 words unless the brief asks for more:
   contract change.
 - Rejected candidates with the lens each failed.
 - Every other string that must change with each rename, by file and key.
-- The five-second test prompts and their pass answers.
+- The border lines, the search words, and the reader test with its deciding rule.
 - What you did not check, for example the rendered width when `ui:look`
   could not run.

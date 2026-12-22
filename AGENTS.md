@@ -75,7 +75,7 @@ media the product ships
 | Any other product behavior or copy | Build it for a named person and verify the behavior |
 | UI, interaction, topology, responsive, motion, or macOS workbench | The design trio (`/ui-build` §0-P) draws it from real data before the build and judges the result, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
 | A new or changed automated gate | `/gate-probe` |
-| A cost that leaves nothing behind, or a cause that came back | `/cut-waste` |
+| Waste, or a cause that came back | `/cut-waste` |
 | Initial ontology or explicit rebuild | `/ontology-bootstrap`; general code analysis alone does not request construction |
 | Meaningful code change in an existing vault | `/ontology-sync` |
 | Requested extraction from prose or wiki | `/ontology-extract`; a wiki page only through the user's registered third-party MCP |

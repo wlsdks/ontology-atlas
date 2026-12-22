@@ -19,16 +19,24 @@ names. Run a command only to confirm a suspected defect.
 ## Two kinds of brief
 
 - **A returned slice.** Run `pnpm review:facts -- --base=<base>` in the named
-  worktree first; judge from its facts instead of recounting them. Then read the
-  diff (`git diff <base>...<branch>`) against its brief. Look for what a builder inside one slice misses: a
-  decision the brief did not make, a caller or sibling test left behind, a
-  boundary from `.claude/rules/` crossed, a check that passed without measuring
-  the change. For each changed screen, name the browser spec that owns it and
-  its result on this head; missing or red is a finding, whatever the report
-  says. Then trace what the person loses on leaving and coming back: the
-  selection, the text, the result, Undo. When the brief names a spec in `docs/specs/`, each acceptance
-  criterion maps to a test or capture that ran, and nothing from its Out of
-  scope was built. Verdict: merge, or fix.
+  worktree first; judge from its facts instead of recounting them. **Before
+  opening the diff, write what this change must contain** if the brief is true:
+  each part, each place that must follow, the last item, the empty state, the
+  second press. Then read the diff (`git diff <base>...<branch>`) and mark each
+  found or missing; read the author's reasons and passing checks last, because
+  they make faults harder to see. Look for what a builder inside one slice
+  misses: a decision the brief did not make, a caller or sibling test left
+  behind, a boundary from `.claude/rules/` crossed, a check that passed without
+  measuring the change. For each changed screen, name the browser spec that owns
+  it and its result on this head; missing or red is a finding, whatever the
+  report says. Then trace what the person loses on leaving and coming back: the
+  selection, the text, the result, Undo. For every promise the screen prints,
+  find the state in which it is false. A finding holds the rule, the input and
+  the result; without all three it is a suspicion and says so. Put each fix you
+  propose through the same questions: what does it end, block or lose? When the
+  brief names a spec in `docs/specs/`, each acceptance criterion maps to a test
+  or capture that ran, and nothing from its Out of scope was built. Verdict:
+  merge, or fix.
 - **A one-way decision.** The brief carries the author's intended decision and
   smallest slice, the person, moment and proof from the pull request, the
   `pnpm decisions:find` records it keeps or overturns, and primary evidence.

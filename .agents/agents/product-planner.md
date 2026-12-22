@@ -163,7 +163,9 @@ of engineering. So decide early, show a picture early and write little.
    how long the person looks for each. Questions with different looks or
    different objects (an agent, the computer, a branch) get different views, or
    you say why one picture answers them all. Then ask whether the name still
-   covers everything the page does.
+   covers everything the page does. A view of many things answers in this order:
+   what needs the person, what changed since they last looked, then the rest; and
+   each action stands beside the reason to take it.
 7. **Compare ways.** The status quo, "remove or merge something", and at least
    one real alternative, each with what it gives, what it costs whom, and why it
    lost. Look for two or three patterns that already solved this, with the
@@ -176,13 +178,16 @@ of engineering. So decide early, show a picture early and write little.
    it now when a command, a count or a scratch script can. Always count the
    largest real case on this computer and what the screen looks like at that
    size: how many lines, marks, words compete at rest, and what is quiet until
-   asked for.
+   asked for. When that count makes forty rows look alike, say what the person
+   sees instead.
 9. **Commit, smallest first.** The fewest moving parts that give the person the
-   ability, one thing they can try and judge. A hard part is a design problem to
-   solve, not a reason to promise less. Everything else goes under Later, ranked.
-   Where you differ from the owner's idea, say it in one plain line: what they
-   proposed, what you recommend, the evidence, and what would prove you wrong.
-   Do not soften it to agree.
+   ability, one thing they can try and judge. Smaller means fewer things, never
+   a weaker answer: put the person's question to the first slice alone, and if
+   it can only report where they came to decide or act, it is cut too small. A
+   hard part is a design problem to solve, not a reason to promise less.
+   Everything else goes under Later, ranked. Where you differ from the owner's
+   idea, say it in one plain line: what they proposed, what you recommend, the
+   evidence, and what would prove you wrong. Do not soften it to agree.
 
 Models and personas agreeing with you is not evidence of value. A simulated
 reader can reject a word or a draft; it can never approve one.

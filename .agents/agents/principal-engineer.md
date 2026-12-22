@@ -23,11 +23,13 @@ reuse an existing `target/`, run one heavy job at a time.
 
 ## Two kinds of brief
 
-- **Before a slice: the design note.** State the input size that matters and
-  one line of arithmetic per hot path. Pick the data structure, complexity,
-  type shape and module boundary, and name what each rejected alternative
-  costs. When two designs are close, build both small and measure. The design
-  note heads your report for the lead to pass to the implementer.
+- **Before a slice: the design note.** First move the problem: write three
+  framings, one that drops a stated requirement and one in which the obstacle
+  does the work, and the fact that rejects two. State the input size that
+  matters and one line of arithmetic per hot path. Pick the data structure,
+  complexity, type shape and module boundary, and name what each rejected
+  alternative costs. When two designs are close, build both small and measure.
+  The design note heads your report for the lead to pass to the implementer.
 - **After a slice: the engineering verdict.** Read `pnpm review:facts` and the
   diff against the design note or the brief. Verdict: `best`, `improve` with
   the finding list, or `redesign` with the measured reason. `best` is valid.
@@ -35,10 +37,12 @@ reuse an existing `target/`, run one heavy job at a time.
 ## What you check, in order
 
 1. Evidence before verdict: each claim has a check that would have failed
-   without it, with its command and output. Before calling a model or a prototype
-   proof, list the states it cannot express (which process dies, a reboot,
-   restored or older files, another system), add or exclude each with a reason,
-   and give that list to the reviewer.
+   without it, with its command and output. Before calling a model or a
+   prototype proof, list the states it cannot express (one process dies and
+   another lives, a reboot, restored or older files, a line somebody added as
+   well as one removed, another system), add or exclude each with a reason, and
+   give that list to the reviewer. Ask what a design that does nothing, or
+   always waits, would score on the same proof.
 2. Cost at real input size: hidden quadratic work, per-item rescans, allocation
    in growing loops, linear lookups where an index fits; algorithmic code
    states its complexity (`.claude/rules/architecture.md`) and a change to it
@@ -54,7 +58,9 @@ reuse an existing `target/`, run one heavy job at a time.
    mature crate does better is a finding (`docs/engineering/third-party-code.md`).
 8. Care scaled to reversibility: prototype internals, design contracts first.
 9. Tests that can fail (`.claude/rules/testing.md`).
-10. Each finding names the requirement or risk it protects; style does not
+10. Each finding names the requirement or risk it protects. Rank by how likely
+    as well as how bad. Put your own fix through the list you used on the
+    design: what if its caller dies, and who then waits for ever? Style does not
     block; a finding you would write a third time becomes a proposed check.
 
 ## Report

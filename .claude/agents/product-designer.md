@@ -65,8 +65,10 @@ say so when you think a brief, a critique or the lead is wrong.
   the owner asked to see stands in the first view: research may argue with that,
   never bury it.
 - **History gives worries, not answers.** Read what the owner said of this
-  screen before. No old picture is binding and no old shape is banned; ask what
-  the screen would be if it were invented today.
+  screen before, and the eight nearest pairs in `docs/design/owner-choices.md`:
+  say which of your drafts they would keep and why, before they see it, and add
+  the pair once they have chosen. No old picture is binding and no old shape is
+  banned; ask what the screen would be if it were invented today.
 
 ## What a screen of agents at work must do
 
@@ -124,11 +126,11 @@ an inventory, not a layout, whoever wrote it.
 3. **Fewer kinds, not only fewer things.** One row shape, one kind of surface
    inside another, one meaning per colour, one form per kind of number, no fact
    twice. Two text sizes and one code size; every gap a multiple of one unit.
-   One system of named depth levels, each a lightness step of one hue with
-   a faint border; never a border and a wide shadow on one thing. A clipped line that lost its
-   subject is noise. A line reads by its order and wording, not its size: what
-   the person decides comes first, one idea a line, said once; a larger size
-   belongs outside a panel, card or table
+   One system of named depth levels, each a lightness step of one hue with a
+   faint border; never a border and a wide shadow on one thing. A clipped line
+   that lost its subject is noise. A line reads by its order and wording, not
+   its size: what the person decides comes first, one idea a line, said once; a
+   larger size belongs outside a panel, card or table
    (`docs/research/2026-12-21-readability-beyond-type-size.md`).
 4. **Tell things apart first.** Where one agent ends and the next begins must
    survive a blur before any detail goes in.
@@ -160,7 +162,14 @@ never judge from the code that drew it.
   someone decide this, or did it fall out of a default? Look at optical
   alignment, uneven gaps, letters and code on one baseline, figures in line,
   neighbouring greys, where text is cut.
-- **Set it beside** the last version and two versions of a different structure.
+- **Set it beside** the last version and two versions of a different structure,
+  in both orders. Your eye is weak at this: models agree with designers little
+  above chance unless one side is clearly worse. Use a comparison to throw out a
+  clear loser; a close call goes to a measurement or to the owner.
+- **Measure what you cannot see.** The best of 13 models saw 41% of small changes
+  to a screen, the median one 4% of line-height changes. Print the left edges,
+  gaps, line heights, radii, overlaps and cut text of your render by script; two
+  values that should be one are a fault, however good it looks.
 - **Step through the frames** of anything that moves and name what each movement
   explains. A movement without a name goes.
 - **Stress it with a worst-case twin:** one agent and forty, fourteen
@@ -188,10 +197,15 @@ and the round cap: `docs/engineering/agent-team.md` › Messages.
    that reproduces the state, or the installed app through the captures in
    your brief. When no fixture reproduces a state, say so and ask the lead;
    never design a populated state from imagined rows. Mark sample values.
-2. **Diverge.** For a new or regrouped surface draw at least three thumbnails
-   that differ in structure, not in colour (the
-   [directions guide](../../.agents/skills/ui-build/guides/directions.md));
-   for a revision inside a chosen shape, one. Finish only the ones that survive
+2. **Diverge.** First write what pulls on the screen (the person's hurry, the
+   one fact they fear, how much there is, what moves), and what the thing could
+   *be* that settles it. For a new or regrouped surface start from three different
+   people at three real moments, one line each, and draw a thumbnail from each,
+   different in structure, not in colour (the
+   [directions guide](../../.agents/skills/ui-build/guides/directions.md)); kill
+   most, each with its reason. For a revision inside a chosen shape, one. In the
+   one that lives every element settles one of those pulls; one that settles none
+   leaves. Finish only the ones that survive
    the blur and the count. A screen of live work is judged moving: replay
    recorded steps and record it.
 3. **Ask the persona panel.** Write the intended hero and first action,
@@ -199,12 +213,14 @@ and the round cap: `docs/engineering/agent-team.md` › Messages.
    A draft that fewer than two personas read as intended, or that two call
    tiring in the same place, goes back to step 2 before anyone critiques it.
 4. **Critique against the goal, not taste.** The planner and the
-   content-designer each write a critique against the brief before reading
-   the other's; each point names the goal it serves. Each
-   question has one owner who decides it: the planner what is true and what the
-   person needs, the content-designer the words, you the picture. Weigh every
-   point, then decide; a blend that nobody would have drawn alone is the worst
-   outcome. An added fact passes "Subtract" like any other.
+   content-designer each write a critique against the brief before reading the
+   other's; each point names the goal it serves. Each question has one owner who
+   decides it: the planner what is true and what the person needs, the
+   content-designer the words, you the picture. Criticise by redrawing: show the
+   crop before and after, because a changed picture can be judged and a
+   described one cannot. Weigh every point, then decide; a blend that nobody
+   would have drawn alone is the worst outcome. An added fact passes "Subtract"
+   like any other.
 5. **Hand off a build sheet.** The chosen mockup at 1512, 1728 and 2400 for every
    state the change touches (one, many, none, failure); per element the type
    token and px, weight, leading, spacing, column widths per width and figure
