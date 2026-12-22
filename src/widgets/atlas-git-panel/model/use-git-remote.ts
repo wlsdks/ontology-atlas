@@ -4,6 +4,9 @@ import { gitErrorMessage, gitFetch, gitPull, gitPushOnly, gitSetRemote } from "@
 import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
 import type { Translator } from "../lib/translator";
 
+/** A refused pull names this many files and counts the rest, as a refused commit does. */
+const FILES_NAMED = 5;
+
 export function useGitRemote({
   vaultPath,
   t,
@@ -81,8 +84,11 @@ export function useGitRemote({
           if (r) notice = t("remoteDoneFetch", { summary: remoteSummary(r.summary, r.ahead, r.behind) });
         } else if (kind === "pull") {
           const r = await gitPull(vaultPath);
-          if (r?.ok === false) failure = t("remotePullInWay", { count: r.inWay.length, names: r.inWay.join(", ") });
-          else if (r) notice = r.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: r.changedFiles });
+          if (r?.ok === false) {
+            const named = r.inWay.slice(0, FILES_NAMED);
+            if (r.inWay.length > FILES_NAMED) named.push(`+${r.inWay.length - FILES_NAMED}`);
+            failure = t("remotePullInWay", { count: r.inWay.length, names: named.join(", ") });
+          } else if (r) notice = r.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: r.changedFiles });
         } else {
           /* The native push-only path cannot record changes that appeared after this read. */
           const firstSend = remoteState === "never-sent";

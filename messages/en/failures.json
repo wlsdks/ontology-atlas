@@ -106,7 +106,7 @@
   "remote-auth": "The remote turned down the sign-in. Check the credentials this computer is using.",
   "pre-commit-hook": "A commit hook stopped the commit. Fix what the hook reported, then commit again.",
   "commit-rejected": "The commit was turned down. A commit hook may have stopped it.",
-  "commit-removed-kept": "Nothing was committed. These files were removed from Git but are still on this computer, and committing this folder would add them again. Commit their removal in a terminal.",
+  "commit-removed-kept": "Nothing was committed. These files were removed from Git but are still on this computer, and committing this folder would add them again. To keep them out, commit their removal in a terminal. To keep them in Git, run git add on them first.",
   "commit-unseen-edits": "Nothing was committed. Git was told to assume these files are unchanged, so their edits are not shown here, and committing this folder would record them. To commit them, run git update-index --no-assume-unchanged on them in a terminal. To keep them out, commit your other files there.",
   "remote-url-empty": "Type the repository address to send to.",
   "remote-url-leading-dash": "The address cannot start with a dash. Paste only the repository address.",

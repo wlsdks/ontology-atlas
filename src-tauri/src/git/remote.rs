@@ -65,7 +65,9 @@ enum Pull {
 
 /// Receives, then merges what the branch follows, as two runs, so that what the merge would write is
 /// known before it starts. It stops there over a file that is in no commit, and when that cannot be
-/// known, with the received commits kept.
+/// known, with the received commits kept. The merge is of the very commits looked at, except beside a
+/// replaced filter: there it is of the followed branch, and one that another program fetches in
+/// between is merged without a look.
 ///
 /// It never rebases: a branch with commits on both sides merges instead of failing on git's "how to
 /// reconcile" default, and Atlas never rewrites history the user already has.
