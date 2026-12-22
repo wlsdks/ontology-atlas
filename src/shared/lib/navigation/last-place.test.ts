@@ -66,14 +66,14 @@ describe("placeOfSearch", () => {
 });
 
 describe("withoutFolderKeys", () => {
-  it("drops what names one folder's concepts and keeps the rest", () => {
+  it("drops the place of one folder and keeps the rest", () => {
     expect(
       withoutFolderKeys({ p: "domain:a", open: "domain:a", realm: "domain:a", c: "x", hub: "h", constellation: "k", edit: "domain:a", workbench: "edit", mode: "path", pathFrom: "a", pathTo: "b", from: "a", to: "b", lens: "workarounds", view: "hex", recent: "7d", e2e: "1" }),
-    ).toEqual({ lens: "workarounds", view: "hex", recent: "7d", e2e: "1" });
+    ).toEqual({ view: "hex", e2e: "1" });
   });
 
-  it("keeps a mode that is not a path and a create panel", () => {
-    expect(withoutFolderKeys({ mode: "health", workbench: "create" })).toEqual({ mode: "health", workbench: "create" });
+  it("keeps a create panel, and drops the mode, which each folder's place holds", () => {
+    expect(withoutFolderKeys({ mode: "health", workbench: "create" })).toEqual({ workbench: "create" });
   });
 });
 

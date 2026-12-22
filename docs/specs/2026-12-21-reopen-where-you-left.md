@@ -329,3 +329,6 @@ Later 2 and reverses this choice by adding the destination to the same record.
   the "Quit" line under what was found holds for the Dock's Quit and a log out only.
 - 2026-12-22: the places file moved to `last-places/<format>/` so a build of another format keeps
   its own (`docs/architecture/detail/persistence.md` 2.1).
+- 2026-12-22: a folder returned to in the same run opens where this run left it, not on the overview;
+  its place is applied at each arrival, not once per run. A switch drops every place key the last
+  folder put on the address, its lens and mode included, and keeps a link pressed in the new folder.
