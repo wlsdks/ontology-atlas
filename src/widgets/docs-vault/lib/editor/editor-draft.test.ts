@@ -92,6 +92,7 @@ describe('resolveLoadedContent', () => {
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
       draftSavedAt: null,
+      held: null,
     });
     expect(resolveLoadedContent({ ...draft, content: 'disk v1' }, 'disk v1', 200).draftSavedAt).toBeNull();
   });
@@ -104,6 +105,7 @@ describe('resolveLoadedContent', () => {
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
       draftSavedAt: 5,
+      held: null,
     });
   });
 

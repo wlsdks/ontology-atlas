@@ -12,6 +12,8 @@ export interface EditorDraft {
   diskContent: string;
   diskMtime?: number;
   updatedAt: number;
+  /** The person's own text, put aside while `content` shows what the file changed to. */
+  held?: string;
 }
 
 /** A stored draft is trusted only when it names this slug and every field has its type. */
@@ -24,6 +26,7 @@ export function parseEditorDraft(raw: string, slug: string): EditorDraft | null 
     typeof parsed.content !== 'string' ||
     typeof parsed.diskContent !== 'string' ||
     (parsed.diskMtime !== undefined && typeof parsed.diskMtime !== 'number') ||
+    (parsed.held !== undefined && typeof parsed.held !== 'string') ||
     typeof parsed.updatedAt !== 'number'
   ) {
     return null;
@@ -79,8 +82,8 @@ export async function moveEditorDraft(
   const draft = readEditorDraft(vaultScope, fromSlug);
   if (!draft) return;
   const moved = (text: string) => movedText(text).catch(() => text);
-  const [content, diskContent] = await Promise.all([moved(draft.content), moved(draft.diskContent)]);
-  writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent });
+  const [content, diskContent, held] = await Promise.all([moved(draft.content), moved(draft.diskContent), draft.held === undefined ? undefined : moved(draft.held)]);
+  writeEditorDraft(vaultScope, { ...draft, slug: toSlug, content, diskContent, ...(held === undefined ? {} : { held }) });
   // A full storage refuses the second copy without a word; the first is then the only one.
   if (readEditorDraft(vaultScope, toSlug)?.content !== content) return;
   clearEditorDraft(vaultScope, fromSlug);
@@ -97,6 +100,8 @@ export interface LoadedEditorContent {
   /** The file changed, and the draft carries no mtime to compare a save against. */
   legacyDraftConflict: boolean;
   draftSavedAt: number | null;
+  /** The person's own text, put aside for the file's; `null` when none is. */
+  held: string | null;
 }
 
 /**
@@ -108,7 +113,9 @@ export function resolveLoadedContent(
   diskText: string,
   docMtime: number | undefined,
 ): LoadedEditorContent {
-  const shouldRestoreDraft = draft !== null && draft.content !== diskText;
+  // Beside a held text the draft may be the file's own, untouched: then the file's newest text stands there.
+  const isEdited = draft !== null && (draft.held === undefined || draft.content !== draft.diskContent);
+  const shouldRestoreDraft = isEdited && draft.content !== diskText;
   const diskChangedSinceDraft = shouldRestoreDraft && draft.diskContent !== diskText;
   return {
     content: shouldRestoreDraft ? draft.content : diskText,
@@ -118,5 +125,6 @@ export function resolveLoadedContent(
     diskChangedSinceDraft,
     legacyDraftConflict: diskChangedSinceDraft && typeof draft.diskMtime !== 'number',
     draftSavedAt: shouldRestoreDraft ? draft.updatedAt : null,
+    held: draft?.held ?? null,
   };
 }

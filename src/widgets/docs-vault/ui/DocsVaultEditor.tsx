@@ -149,12 +149,14 @@ export function DocsVaultEditor({
   const dirty = content !== null && content !== savedContent;
   // Text back at what is on disk has no draft to speak of: the next edit starts one again.
   if (!dirty && draftSavedAt !== null && content !== null && savedContent !== null && loadedSlug === doc.slug) setDraftSavedAt(null);
-  // Latest dirty in a ref so the load effect can skip a poll-driven re-fetch without listing dirty
-  // as a dependency (which would re-fetch on every save).
-  const dirtyRef = useRef(false);
+  // Words that are not in the file: the ones on screen, or the person's own while the file's text shows.
+  const holdsWords = dirty || heldMine !== null;
+  // In a ref so the load effect can skip a poll-driven re-fetch without listing it as a dependency
+  // (which would re-fetch on every save).
+  const holdsWordsRef = useRef(false);
   useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
+    holdsWordsRef.current = holdsWords;
+  }, [holdsWords]);
 
   // Preview debounce of 200ms to cushion react-markdown re-renders; a no-op while the preview is
   // off.
@@ -377,15 +379,16 @@ export function DocsVaultEditor({
 
   useEffect(() => {
     // Data-loss guard: a poll gives `getDocContent` a new identity; with unsaved edits do not
-    // re-fetch. A clean editor still re-fetches, and new documents mount fresh with dirtyRef false.
-    if (dirtyRef.current) return;
+    // re-fetch. A clean editor still re-fetches, and new documents mount fresh with the ref false.
+    if (holdsWordsRef.current) return;
     let cancelled = false;
     getDocContent(doc.slug)
       .then((text) => {
         // Re-check dirty: an in-flight clean re-fetch must not land over edits started meanwhile.
-        if (cancelled || dirtyRef.current) return;
+        if (cancelled || holdsWordsRef.current) return;
         const opened = resolveLoadedContent(readEditorDraft(vaultScope, doc.slug), text, doc.mtime);
         setContent(opened.content);
+        setHeldMine(opened.held);
         setSavedContent(text);
         setLoadedSlug(doc.slug);
         loadedMtimeRef.current = opened.loadedMtime;
@@ -440,7 +443,7 @@ export function DocsVaultEditor({
   }, [dirty]);
 
   // An Undo pressed elsewhere must not take the file from under these words.
-  useEffect(() => (dirty ? holdEditorText(vaultScope, doc.slug) : undefined), [dirty, doc.slug, vaultScope]);
+  useEffect(() => (holdsWords ? holdEditorText(vaultScope, doc.slug) : undefined), [holdsWords, doc.slug, vaultScope]);
 
   // Leaving for another Library tab keeps the last keystroke before the draft debounce elapses;
   // disk writes still need Save.
@@ -452,7 +455,7 @@ export function DocsVaultEditor({
 
   useEffect(() => {
     if (content === null || savedContent === null || loadedSlug !== doc.slug) return;
-    if (!dirty) {
+    if (!holdsWords) {
       pendingDraftRef.current = null;
       clearEditorDraft(vaultScope, doc.slug);
       return;
@@ -464,15 +467,16 @@ export function DocsVaultEditor({
         diskContent: baseTextRef.current ?? savedContent,
         diskMtime: loadedMtimeRef.current,
         updatedAt: Date.now(),
+        ...(heldMine === null ? {} : { held: heldMine }),
     };
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);
       pendingDraftRef.current = null;
-      setDraftSavedAt(draft.updatedAt);
+      if (dirty) setDraftSavedAt(draft.updatedAt);
     }, 250);
     return () => handle();
-  }, [content, dirty, doc.slug, loadedSlug, savedContent, vaultScope]);
+  }, [content, dirty, doc.slug, heldMine, holdsWords, loadedSlug, savedContent, vaultScope]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

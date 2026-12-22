@@ -372,6 +372,35 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(screen.queryByTestId('editor-conflict')).not.toBeInTheDocument());
   });
 
+  it('keeps the person\'s own text beside the file\'s through leaving and coming back', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async (_slug: string, _content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+    };
+    const open = () => render(<DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={vi.fn()} />);
+    const first = open();
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'mine' } });
+    disk = 'theirs';
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+    expect(await screen.findByDisplayValue('theirs')).toBeInTheDocument();
+    expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
+    first.unmount();
+
+    disk = 'theirs, once more';
+    const second = open();
+    expect(await screen.findByDisplayValue('theirs, once more')).toBeInTheDocument();
+    // What they then type over the file's text is kept as well as their own.
+    fireEvent.change(screen.getByDisplayValue('theirs, once more'), { target: { value: 'theirs, edited' } });
+    second.unmount();
+
+    open();
+    expect(await screen.findByDisplayValue('theirs, edited')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
+    expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
+  });
+
   // A save blocked by the identity guard is translated like a conflict.
   it('surfaces a localized message when the save is rejected by the uid identity guard', async () => {
     const guard = Object.assign(
