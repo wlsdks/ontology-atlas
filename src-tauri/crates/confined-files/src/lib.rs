@@ -46,6 +46,7 @@ mod real_paths;
 mod repository_file_read;
 mod resolved_places;
 mod scan_root;
+mod set_aside;
 mod settle_rule;
 mod slug_rules;
 mod source_access;
@@ -53,6 +54,7 @@ mod source_disk;
 mod source_probes;
 mod source_snapshot;
 mod stable_read;
+mod stored_format;
 mod temporary_name;
 mod vault_root;
 mod vault_sidecar;
@@ -86,6 +88,7 @@ pub use raw_source_read::{
 pub use real_paths::{is_within, is_within_folding_case, real_path};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
+pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};
 pub use settle_rule::{SETTLE_NANOSECONDS, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
@@ -104,6 +107,7 @@ pub use source_snapshot::{
     SourceSnapshot, confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex,
 };
 pub use stable_read::{FileHash, FileSnapshot, FileStamp, MAX_ATTEMPTS, StableReadError};
+pub use stored_format::{FormatStanding, format_standing, written_by_newer_atlas};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name, next_unguessable_temporary_name,

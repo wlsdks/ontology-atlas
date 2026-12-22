@@ -33,7 +33,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   scale, Neural also its turn and tilt, Hex the board point at the room's centre and its zoom
   against the rest fit, so another window size shows the same part of the board. A camera is
   sent where it is heading 150 ms after a gesture's last input (a pointer release at once), a
-  place change at once, and Rust writes `last-places.json` beside the grants. On the next run,
+  place change at once, and Rust writes `last-places/<format>/last-places.json` beside the grants. On the next run,
   once the folder has opened and the address is still bare, the stored keys go on the address
   before the map's first frame, and until the person's first gesture every automatic fit of a
   view (the first frame, a growing folder's refits, Hex's re-rest, Neural's first fit, a

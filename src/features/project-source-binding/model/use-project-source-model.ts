@@ -126,6 +126,7 @@ export function useProjectSourceModel(input: {
         if (!isCurrent()) return;
         setHeld(next);
         if (next?.readStatus === "malformed") setError("sidecar_malformed");
+        else if (next?.readStatus === "newer") setError("sidecar_newer");
         else if (next?.readStatus === "unavailable") setError("sidecar_unavailable");
       });
     }
@@ -153,6 +154,7 @@ export function useProjectSourceModel(input: {
   const canRunSourceAction = Boolean(
     reading
     && reading.readStatus !== "malformed"
+    && reading.readStatus !== "newer"
     && reading.readStatus !== "unavailable"
     && (sourceActionUsesPicker(reading.view) || sourceActionRemeasures(reading.view)),
   );
