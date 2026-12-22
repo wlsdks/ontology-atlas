@@ -1,0 +1,48 @@
+import { useCallback, useState } from "react";
+import { useTranslations } from "use-intl";
+
+import type { FailureLookup } from "@/shared/lib/failures/failure-code";
+import { gitErrorMessage, gitSetRemote } from "@/shared/lib/git/tauri-git";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+
+import type { RepositoryState } from "./use-repository-state";
+
+/** Registering a remote's address: it stores the address and never sends; sending is its own press. */
+export function useConnectRemote({
+  vaultPath,
+  refresh,
+  failureLookup,
+  onConnected,
+}: {
+  vaultPath: string | null;
+  refresh: () => Promise<RepositoryState | null>;
+  failureLookup: FailureLookup;
+  onConnected: (text: string, now: RepositoryState | null) => void;
+}) {
+  const t = useTranslations("atlasGit");
+  const [open, setOpen] = useArrivalMemory(vaultPath && `${vaultPath}:git-connect`, false);
+  const [url, setUrl] = useArrivalMemory(vaultPath && `${vaultPath}:git-connect-url`, "", (typed) => typed.trim() !== "");
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = useCallback(async () => {
+    if (!vaultPath) return;
+    setRunning(true);
+    setError(null);
+    try {
+      const saved = await gitSetRemote(vaultPath, url);
+      if (saved) {
+        const now = await refresh();
+        setUrl("");
+        setOpen(false);
+        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced }) : t("remoteSaved"), now);
+      }
+    } catch (failure) {
+      setError(gitErrorMessage(failure, failureLookup));
+    } finally {
+      setRunning(false);
+    }
+  }, [vaultPath, url, refresh, failureLookup, onConnected, setOpen, setUrl, t]);
+
+  return { open, setOpen, url, setUrl, running, error, submit };
+}

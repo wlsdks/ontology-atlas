@@ -79,7 +79,7 @@ export const TYPOGRAPHY_RULES = {
 export const ACCEPTED = {
   '*': {
     residue: {
-      'atlasGit.confirmButton': 'a Git command name, shown as developers type it',
+      'atlasGit.remoteFetch': 'a Git command name, shown as developers type it',
       'atlasGit.remotePush': 'a Git command name, shown as developers type it',
       'atlasGit.track.pullLabel': 'a Git command name, shown as developers type it',
       'connectors.source.claude': 'a lowercase connector identifier shown as written',

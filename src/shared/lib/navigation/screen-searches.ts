@@ -250,3 +250,12 @@ const monitorFields = {
 export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 
 export const monitorSearch = screenSearch(monitorFields);
+
+const gitFields = {
+  tab: oneOf(["ontology"]),
+};
+
+/** Git's query. No `tab` is the repository; `ontology` is the reading tab, whatever its name on screen. */
+export type GitSearch = ScreenSearch<typeof gitFields>;
+
+export const gitSearch = screenSearch(gitFields);

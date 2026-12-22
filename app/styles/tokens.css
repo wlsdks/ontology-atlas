@@ -497,8 +497,6 @@
    * 1920 the timeline, a reader and the context column (400 + 620 + 500) fill its 1520px.
    */
   --git-timeline-w: clamp(330px, 24vw, 400px);
-  /* The track's lane: a 32px action; its caption hangs into the gap under the lane. */
-  --git-lane-h: 56px;
   /*
    * The third column, built only where it fits in the page box beside the timeline and a 540px
    * reader (`GitWorkbench`): the concept's neighbours and the document's commits.
@@ -518,6 +516,15 @@
      if they turn on sequentially, it reads as "list filling." Steps climb only up to 8 rows,
      then arrive in the same frame (total delay cap 112ms). */
   --git-row-stagger: 14ms;
+
+  /*
+   * How far a whole area steps back. `stepped-back`: everything a question is not about, while it
+   * stands. `stale`: an answer that could not be read again; it stays legible because it is still
+   * the last known one. `stale` equals the 55 % of `CONTROL_DISABLED_CLASS` and is not its name:
+   * that one is a control's state and carries more than opacity. Read as `opacity-(--opacity-stale)`.
+   */
+  --opacity-stepped-back: 40%;
+  --opacity-stale: 55%;
 
   /* All tokens below are dark-only; do not use theme-aware branching. */
 
