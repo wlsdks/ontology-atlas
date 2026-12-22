@@ -32,8 +32,11 @@ use crate::coded_error::coded;
 use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 
+mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub(crate) use connected_folder::folder_to_connect;
 
 const REGISTRY_JSON: &str = include_str!("../crates/mcp-server/surface/registry.json");
 const TOOLS_JSON: &str = include_str!("../crates/mcp-server/surface/tools.json");

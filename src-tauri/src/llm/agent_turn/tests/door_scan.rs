@@ -80,7 +80,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("server_tools.rs", "crate::vault_agent_tools::allowed_tools"),
     (
         "server_tools.rs",
-        "crate::vault_agent_tools::opened_project",
+        "crate::vault_agent_tools::folder_to_connect",
     ),
 ];
 
