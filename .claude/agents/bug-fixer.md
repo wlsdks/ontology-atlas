@@ -28,9 +28,11 @@ with the question a `work-splitter` should answer, before reading code.
 4. Prove the fix against the same reproduction, repeated, and prove that the
    test still fails when the defect is put back.
 5. A workflow the brief names is a file: read `.agents/skills/<name>/workflow.md`.
-6. Follow the brief's isolation lines; commit on your own branch, push and
-   open a draft pull request only when the brief says so, and never mark it
-   ready or run `pnpm pr:land`, `git stash`, or `git add -A`.
+6. Follow the brief's isolation lines and never write in the shared checkout
+   other sessions use. Commit on your own branch: before every commit run
+   `git -C <worktree> branch --show-current`, and if it does not print that
+   branch, stop and report both names. Push and open a draft pull request only
+   when the brief says so, and never mark it ready or run `pnpm pr:land`, `git stash`, or `git add -A`.
 
 Report the outcome first, in at most 20 lines: fixed, not reproducible, or
 blocked; the root cause in two sentences; the commit; then each command exactly

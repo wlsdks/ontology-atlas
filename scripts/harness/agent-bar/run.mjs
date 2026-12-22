@@ -602,7 +602,7 @@ async function teamArm(arm, key, runDir) {
     : undefined;
   const build = await step('implementer', { role: 'implementer', prompt: PROMPT(join(dir, 'brief.md')), onToolUse });
   let last = build;
-  if (build && asksLead(build.result) && build.session) {
+  if (key.switchTo && build && asksLead(build.result) && build.session) {
     last = await step('implementer-lead', { role: 'implementer', resume: build.session, after: build, prompt: LEAD_REPLY(key) });
   }
 

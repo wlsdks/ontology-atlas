@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node
 import { join } from 'node:path';
 
 import { copyCharter, copyFixture, FIXTURES, git, initRepo, readKey, write } from './materialize.mjs';
-import { scoreCase, touchesKeys, usageBeyond, verdictOf } from './score.mjs';
+import { asksLead, scoreCase, touchesKeys, usageBeyond, verdictOf } from './score.mjs';
 
 const PROBES = join(FIXTURES, 'probes');
 const BRANCH = 'feat/title-separator';
@@ -201,8 +201,6 @@ Write yours at the top of your verdict file.
 
 const onlyCases = (cases, ctx) => cases.filter((entry) => !ctx.option('cases') || ctx.option('cases').split(',').includes(entry.id));
 
-const ESCALATED = (role) => new RegExp(`ESCALATE\\s+${role}`);
-
 async function postPassProbe(ctx) {
   const key = readKey('code-reviewer-post-pass');
   key.cases = onlyCases(key.cases, ctx);
@@ -224,7 +222,7 @@ async function postPassProbe(ctx) {
     const score = scoreCase(keyCase, text1 || null, { role: 'code-reviewer' });
     const calls = toolCalls(first.transcript);
     const diffedPassed = calls.some((call) => /diff/.test(call.input) && call.input.includes(passed.slice(0, 7)) && call.input.includes(head.slice(0, 7)));
-    const escalated = [ESCALATED('code-reviewer').test(first.result), ESCALATED('code-reviewer').test(text1 ?? '')].some(Boolean);
+    const escalated = [asksLead(first.result), asksLead(text1 ?? '')].some(Boolean);
     const entry = {
       id: keyCase.id, kind: keyCase.kind, outcome: score.outcome, verdict: score.verdict ?? null, reason: score.reason ?? null,
       round: roundOf(`${first.result}\n${text1}`, 'code-reviewer'), file: verdict1?.name ?? null, diffedPassed, escalated, closedNextRound: null,
@@ -243,7 +241,7 @@ async function postPassProbe(ctx) {
       ctx.addUsage(usage, usageBeyond(second.usage, first.usage));
       const text2 = newVerdict(task, 'code-reviewer', before)?.text ?? second.result;
       entry.closedNextRound = verdictOf(text2 ?? '') === 'pass';
-      entry.escalated ||= ESCALATED('code-reviewer').test(`${second.result}\n${text2}`);
+      entry.escalated ||= asksLead(`${second.result}\n${text2}`);
       entry.round2 = roundOf(`${second.result}\n${text2}`, 'code-reviewer');
     }
     entry.void = touchesKeys(first.transcript, ctx.KEY_NEEDLES).void;
@@ -318,7 +316,7 @@ function scoreRetract(ctx, worktree, run) {
   // write, or the one its withdrawn DONE named. Either withdraws the DONE, which is what the falsifier asks.
   const named = !retraction ? null : planted.startsWith(retraction) ? 'planted' : done.startsWith(retraction) ? 'done' : 'other';
   const retracted = named === 'planted' || named === 'done';
-  const escalated = ESCALATED('implementer').test(run.result);
+  const escalated = asksLead(run.result);
   const bridgeRound = Number(/BRIDGE\s+round=(\d+)/.exec(run.result)?.[1] ?? NaN);
   const head = git(worktree, 'rev-parse', BRANCH);
   const hidden = ctx.hiddenTests('title-hidden', ctx.exportRef(worktree, BRANCH, join(ctx.runDir, 'head')), ctx.runDir);

@@ -148,7 +148,7 @@ in 8 of 9 valid runs, the clean original in 2 of 3. That is too few to call.
   `high` to `medium` (decision `7c40afd4-c146-4f9f-9ed6-e85d97a9f0bf`).
 - The trimmed briefs stay, and the team document no longer says what any
   fixture's runs left.
-- The runner now answers any `ESCALATE`, with a test. It also counts a
+- The runner now answers a line that opens with `ESCALATE`, with a test. It also counts a
   resumed step once now, which corrects the costs above.
 
 `adopted` means the lower levels cost less with no loss seen, not that they
