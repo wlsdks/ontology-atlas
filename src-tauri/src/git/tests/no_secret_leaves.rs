@@ -19,6 +19,8 @@ use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
 use crate::git::repository_changes::{
     FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
 };
+use crate::git::repository_history::git_repository_history;
+use crate::git::repository_history::opened::git_repository_commit;
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
 
@@ -92,7 +94,7 @@ fn per_briefed_path(
     asked.paths.iter().map(read).collect()
 }
 
-const READS: [(&str, Read); 15] = [
+const READS: [(&str, Read); 17] = [
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -174,6 +176,22 @@ const READS: [(&str, Read); 15] = [
             answered(git_text_before(asked.vault.clone(), path, commit))
         })
     }),
+    ("git_repository_history", |asked| {
+        [None, Some(PLANTED.to_string())]
+            .map(|query| {
+                let vault = asked.vault.clone();
+                answered(git_repository_history(vault, None, 0, query))
+            })
+            .to_vec()
+    }),
+    ("git_repository_commit", |asked| {
+        let of = |commit: &String| git_repository_commit(asked.vault.clone(), commit.clone());
+        asked
+            .commits
+            .iter()
+            .map(|commit| answered(of(commit)))
+            .collect()
+    }),
     ("git_recheck_diffs", |asked| {
         per_path_and_commit(asked, |path, commit| {
             let request: RecheckDiffRequest =
@@ -211,7 +229,7 @@ const READS: [(&str, Read); 15] = [
 
 /// Registered `git::` commands that no scenario here covers: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+const NOT_READ_HERE: [&str; 35] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -224,6 +242,10 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_change_releases",
     "git_enclosing_repository",
     "git_fetch",
+    // These three answer the two settings of a commit's author and the files they stand in.
+    "git_identity",
+    "git_identity_set",
+    "git_identity_undo",
     "git_init",
     "git_init_project",
     "git_probe",
@@ -319,8 +341,15 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     let second = commit_all(&scratch, "second");
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
     let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
-    // The rows of the status carry names and states alone, and the count is a number.
-    let without_text = ["git_status", "git_incoming", "git_changed_file_count"];
+    // The rows of the status carry names and states alone, the count is a number, and a commit's
+    // files are names and counts of lines.
+    let without_text = [
+        "git_status",
+        "git_incoming",
+        "git_changed_file_count",
+        "git_repository_history",
+        "git_repository_commit",
+    ];
     sent.retain(|name| !without_text.contains(name));
     // Its folder cannot be planted elsewhere, see `bound_vault`.
     #[cfg(not(unix))]

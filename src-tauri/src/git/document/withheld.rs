@@ -28,8 +28,8 @@ mod secret_lines;
 #[cfg(test)]
 mod tests;
 
-pub(in super::super) use raw_diff::DiffedFile;
-use raw_diff::{Change, RENAMES, RENAMES_OVER, TEXTS_GONE, UNPAIRED, moved_names, read_changes};
+use raw_diff::{Change, RENAMES_OVER, TEXTS_GONE, moved_names, read_changes};
+pub(in super::super) use raw_diff::{DiffedFile, RENAMES, UNPAIRED};
 pub(in super::super) use secret_lines::SecretLines;
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
