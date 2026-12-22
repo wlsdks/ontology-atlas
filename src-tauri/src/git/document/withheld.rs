@@ -233,13 +233,14 @@ impl GuardedChange {
         Ok(change)
     }
 
-    /// The change of the folder as `args` print it, without the withheld files. A diff Git refuses
-    /// is empty.
+    /// The change of the folder as `args` print it, without the withheld files and those of
+    /// `unread`, which pass through a filter Atlas does not run. A diff Git refuses is empty.
     pub(in super::super) fn patch(
         &self,
         repo_root: &Path,
         args: &[&str],
         vault_spec: &str,
+        unread: &[String],
     ) -> Result<String, String> {
         let patch = |paths: &[&str]| -> Result<String, String> {
             let mut run = args.to_vec();
@@ -252,26 +253,41 @@ impl GuardedChange {
                 String::new()
             })
         };
-        if self.withheld.is_empty() {
+        if self.withheld.is_empty() && unread.is_empty() {
             return patch(&[vault_spec]);
         }
-        let shown: Vec<&DiffedFile> = self
+        let is_left_out = |name: &String| self.would_print(name) || unread.contains(name);
+        let shown = self
             .files
             .iter()
-            .filter(|file| !file.names.iter().any(|name| self.would_print(name)))
-            .collect();
+            .filter(|file| !file.names.iter().any(is_left_out))
+            .map(|file| file.names_in(vault_spec).collect::<Vec<_>>());
         let mut whole = String::new();
-        for files in shown.chunks(FILES_PER_RUN) {
-            let paths: Vec<&str> = files
-                .iter()
-                .flat_map(|file| file.names_in(vault_spec))
-                .collect();
-            if !paths.is_empty() {
-                whole.push_str(&patch(&paths)?);
-            }
+        for paths in runs_of(shown) {
+            whole.push_str(&patch(&paths)?);
         }
         Ok(whole)
     }
+}
+
+/// One list of paths per run, a file's two names never parted: Windows starts no program with a
+/// longer command line than 32,767 characters.
+fn runs_of<'a>(files: impl Iterator<Item = Vec<&'a str>>) -> Vec<Vec<&'a str>> {
+    const LONGEST: usize = 16 * 1024;
+    let mut runs: Vec<Vec<&str>> = Vec::new();
+    let mut length = LONGEST;
+    for names in files.filter(|names| !names.is_empty()) {
+        let more: usize = names.iter().map(|name| name.len() + 3).sum();
+        if length + more > LONGEST {
+            runs.push(Vec::new());
+            length = 0;
+        }
+        length += more;
+        if let Some(run) = runs.last_mut() {
+            run.extend(names);
+        }
+    }
+    runs
 }
 
 /// A `git log` that [`read_changes`] reads, a first commit's files and a merge's among them.

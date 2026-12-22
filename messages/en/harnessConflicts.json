@@ -31,7 +31,7 @@
     "deleted": "{branch} deleted this file; {other} changed it.",
     "binary": "Both changed this file, and Git cannot compare it by line.",
     "otherName": "The two branches disagree on this file's name or place. One moved or renamed it or its folder, or made a folder with the same name.",
-    "ownProgram": "This repository names its own program for merging this file. Atlas does not run programs a repository names, only the ones in your own Git settings, so the real merge may not conflict.",
+    "ownProgram": "A Git setting names its own program for merging this file. Atlas does not start that program to compare branches, so the real merge may not conflict.",
     "tooLarge": "Both changes to this file collide. It is too large for Atlas to show the lines.",
     "hidden": "Both changed this file. Its name looks like it holds secrets, so Atlas does not show its text."
   },

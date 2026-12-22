@@ -73,6 +73,12 @@ export interface GitStatusResult {
   /** Upstream ref (e.g. origin/main); `null` means push is unavailable. */
   upstream: string | null;
   changedCount: number;
+  /**
+   * Documents that may be changed or not, none of them in `changedCount`: only this repository's own
+   * settings name the filter that would tell, and Atlas does not start it. Absent from an older
+   * bridge.
+   */
+  uncompared?: string[];
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;
@@ -222,12 +228,21 @@ export interface GitDiffResult {
 }
 
 /** Rust `GitPullResult`. */
-export interface GitPullResult {
-  ok: boolean;
-  upstream: string;
-  /** Files the pull changed in the whole repository; null when that could not be counted. */
-  changedFiles: number | null;
-}
+export type GitPullResult =
+  | {
+      ok: true;
+      upstream: string;
+      /** Files the pull changed in the whole repository; null when that could not be counted. */
+      changedFiles: number | null;
+    }
+  | {
+      /**
+       * Nothing was pulled: the merge would write over `inWay`, files that are ignored or untracked
+       * and so in no commit. All of them, from the repository's top; one ending in `/` is a folder.
+       */
+      ok: false;
+      inWay: string[];
+    };
 
 /** Rust `GitInitResult`. */
 export interface GitInitResult {

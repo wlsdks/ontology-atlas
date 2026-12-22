@@ -9,7 +9,7 @@ use std::path::Path;
 use super::briefing::valid_hash;
 use super::changes::{
     ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
-    format_snapshot_summary, get_porcelain_status, path_based_slug, shown_kind_slug,
+    format_snapshot_summary, get_folder_changes, path_based_slug, shown_kind_slug,
 };
 use super::document::withheld::{GuardedChange, moved_by_commits};
 use super::document::{NamedCommit, is_inside, vault_document_path};
@@ -515,9 +515,9 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
         let repo_root = require_repo_root(&vault_dir)?;
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
-        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        let read = get_folder_changes(&repo_root, &pathspec)?;
         let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &pathspec)?;
-        let changes = build_change_summary(&rows, &repo_root, &vault_dir, guard.withheld());
+        let changes = build_change_summary(&read.rows, &repo_root, &vault_dir, guard.withheld());
 
         let diff = if include_patch == Some(false) {
             String::new()
@@ -529,7 +529,9 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
             } else {
                 &["diff"]
             };
-            guard.patch(&repo_root, args, &pathspec)?
+            // Their patch would be the stored form against the document's own text.
+            let unread = [read.filtered, read.uncompared].concat();
+            guard.patch(&repo_root, args, &pathspec, &unread)?
         };
 
         Ok(diff_result(changes, diff, guard.withheld_in(&pathspec)))
@@ -561,7 +563,7 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiff
             "--diff-merges=first-parent",
             &commit.hash,
         ];
-        let (diff, too_large) = capped_diff(guard.patch(&repo_root, &shown, &pathspec)?);
+        let (diff, too_large) = capped_diff(guard.patch(&repo_root, &shown, &pathspec, &[])?);
         Ok(GitCommitDiffResult {
             diff,
             too_large,

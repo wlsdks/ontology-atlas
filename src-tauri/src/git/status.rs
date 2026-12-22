@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::changes::{find_staged_outside_vault, get_full_porcelain_status, get_porcelain_status};
+use super::changes::{find_staged_outside_vault, get_folder_changes, get_full_porcelain_status};
 use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
     get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
@@ -25,6 +25,10 @@ pub struct GitStatusResult {
     /// `None` means push is unavailable.
     pub(super) upstream: Option<String>,
     changed_count: usize,
+    /// Documents in the folder that may be changed or not: only the repository's own config names
+    /// the filter that would tell, and Atlas does not start it. None is in `changed_count`, and a
+    /// commit is refused while there are any.
+    uncompared: Vec<String>,
     /// The snapshot never touches them.
     staged_outside_vault: Vec<String>,
     /// `None` without an upstream. Without these the Push button could only lie.
@@ -74,6 +78,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
                 branch: None,
                 upstream: None,
                 changed_count: 0,
+                uncompared: Vec::new(),
                 staged_outside_vault: Vec::new(),
                 ahead: None,
                 behind: None,
@@ -89,7 +94,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             });
         };
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
-        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        let changes = get_folder_changes(&repo_root, &pathspec)?;
         let full_rows = get_full_porcelain_status(&repo_root);
         let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
         let upstream = get_upstream_ref(&repo_root);
@@ -104,7 +109,8 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             repo_root: Some(repo_root.to_string_lossy().into_owned()),
             branch: get_current_branch(&repo_root),
             upstream,
-            changed_count: rows.len(),
+            changed_count: changes.rows.len(),
+            uncompared: changes.uncompared,
             staged_outside_vault: staged_outside,
             ahead,
             behind,

@@ -103,10 +103,17 @@ pub(super) struct Run {
     pub(super) stdout: String,
 }
 
-/// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails.
+/// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails. One
+/// refused over the repository's own settings keeps its code, and the names of the files if any.
 pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
     let output = crate::git::git_command(cwd, args)
-        .map_err(|_| failed("git-refused"))?
+        .map_err(|error| {
+            if crate::git::is_refused_by_settings(&error) {
+                error
+            } else {
+                failed("git-refused")
+            }
+        })?
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .output()

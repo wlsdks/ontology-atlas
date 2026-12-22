@@ -522,7 +522,8 @@
         "restarted": "这次修复之后 Atlas 关闭过，检查结果只在 Atlas 打开期间保留。",
         "noReport": "检查对话结束时没有说明检查是否在旧代码上失败、在新代码上通过。",
         "failedToRun": "检查没能运行：检查对话没有启动，或者检查无法在旧代码上运行。",
-        "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。"
+        "notCommitted": "Atlas 没有提交这个修复：其中有普通文件和链接以外的东西，或有超过 10 MB 的文件，或总共超过 50 MB。",
+        "notCommittedFiltered": "Atlas 没有提交这个修复：改动的文件中有需要先经过一个程序（例如用于加密）的文件，而 Atlas 提交时会跳过这一步。请在自己的终端中用 Git 提交。"
       },
       "checkAgain": "重新检查",
       "sendBack": "按这个原因再次交给 {agent}",

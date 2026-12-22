@@ -49,6 +49,32 @@ const NO_PROMPT_ENV: [(&str, &str); 4] = [
     ("GIT_EDITOR", ":"),
 ];
 
+/// The name `git` gives itself for its traces, after the names of every `git` it was started by.
+const NESTED_NAME_ENV: &str = "GIT_TRACE2_PARENT_SID";
+
+/// One of the three places `git` traces to. It names itself only when there is one.
+const TRACE_ENV: &str = "GIT_TRACE2_PERF";
+
+/// Has `git` tell the programs it starts how deep it is nested ([`NESTED_NAME_ENV`]): `outer/inner`
+/// in a `git` that a hook started, and one name in the run itself, which this process's own `git`,
+/// if it was started by one, must not come before. The trace goes nowhere unless the person sends
+/// it somewhere (git's documentation, "api-trace2"; since 2.22).
+pub(crate) fn show_nesting(environment: &mut Vec<(OsString, OsString)>) {
+    let is_off = |value: &OsStr| {
+        ["", "0", "false"].contains(&value.to_string_lossy().to_ascii_lowercase().as_str())
+    };
+    environment.retain(|(name, value)| {
+        let traces_nowhere = is_listed(name, TRACE_ENV) && is_off(value);
+        !is_listed(name, NESTED_NAME_ENV) && !traces_nowhere
+    });
+    if !environment
+        .iter()
+        .any(|(name, _)| is_listed(name, TRACE_ENV))
+    {
+        environment.push((TRACE_ENV.into(), "/dev/null".into()));
+    }
+}
+
 fn is_listed(name: &OsStr, listed: &str) -> bool {
     if cfg!(windows) {
         name.to_string_lossy().eq_ignore_ascii_case(listed)
@@ -145,6 +171,21 @@ mod tests {
         ("SSH_ASKPASS", ""),
         ("GIT_EDITOR", ":"),
     ];
+
+    #[test]
+    fn nesting_is_counted_from_the_run_and_traced_nowhere_the_person_did_not_say() {
+        let shown = |given: &[(&str, &str)]| {
+            let mut environment = pairs(given);
+            show_nesting(&mut environment);
+            sorted(environment)
+        };
+        let nowhere = pairs(&[("GIT_TRACE2_PERF", "/dev/null")]);
+        assert_eq!(shown(&[]), nowhere);
+        assert_eq!(shown(&[("GIT_TRACE2_PARENT_SID", "outer")]), nowhere);
+        assert_eq!(shown(&[("GIT_TRACE2_PERF", "0")]), nowhere);
+        let somewhere = [("GIT_TRACE2_PERF", "/tmp/traces")];
+        assert_eq!(shown(&somewhere), pairs(&somewhere));
+    }
 
     #[test]
     fn a_local_read_drops_conflicting_and_relocating_settings_and_cannot_fetch() {

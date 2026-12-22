@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
-use crate::argv::BASE_HARDENING;
+use crate::argv::{BASE_HARDENING, subcommand_at};
 use crate::environment::git_env;
 use crate::runner::hide_console;
 
@@ -30,6 +30,9 @@ pub(crate) type Environment = [(OsString, OsString)];
 pub(crate) enum Place {
     /// The one `git` finds from this folder, as the run itself does.
     Around(PathBuf),
+    /// The one the run names from this folder, with these options of its own. What a repository's
+    /// settings say can depend on which of its worktrees asks.
+    Named(PathBuf, Vec<String>),
     /// The one checked out in this folder, named the way `git` names it to the run it starts there:
     /// without a search, so without the owner check that belongs to one.
     CheckedOut(PathBuf),
@@ -38,9 +41,27 @@ pub(crate) enum Place {
 }
 
 impl Place {
+    /// The repository of the run `args` in `cwd`.
+    pub(crate) fn of<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Self {
+        let before = args.iter().take(subcommand_at(args).unwrap_or(args.len()));
+        let naming: Vec<String> = before
+            .map(AsRef::as_ref)
+            .filter(|word| word.starts_with("--git-dir=") || word.starts_with("--work-tree="))
+            .map(str::to_string)
+            .collect();
+        if naming.is_empty() {
+            Self::Around(cwd.to_path_buf())
+        } else {
+            Self::Named(cwd.to_path_buf(), naming)
+        }
+    }
+
     pub(crate) fn path(&self) -> &Path {
         match self {
-            Self::Around(path) | Self::CheckedOut(path) | Self::GitDir(path) => path,
+            Self::Around(path)
+            | Self::Named(path, _)
+            | Self::CheckedOut(path)
+            | Self::GitDir(path) => path,
         }
     }
 
@@ -54,6 +75,11 @@ impl Place {
         };
         match self {
             Self::Around(_) => vec!["-C".into(), path.into()],
+            Self::Named(_, options) => {
+                let mut arguments = vec![OsString::from("-C"), path.into()];
+                arguments.extend(options.iter().map(OsString::from));
+                arguments
+            }
             Self::CheckedOut(_) => vec!["-C".into(), path.into(), "--git-dir=.git".into()],
             // A kept submodule's config names the folder it was checked out in, which may be gone,
             // and `git` stops there unless another one is given.

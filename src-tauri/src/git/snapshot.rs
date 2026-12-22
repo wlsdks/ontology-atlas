@@ -12,11 +12,16 @@ use super::changes::{
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::document::withheld::GuardedChange;
+use super::held_files::{HeldFiles, readable};
 use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
-use super::runner::{GitRun, run_git, run_git_with_deadline, run_network_git, validate_vault_dir};
+use super::runner::{
+    GitRun, file_names, filtered_files, named_in_refusal, refuse_filtered, run_git,
+    run_git_with_deadline, run_network_git, validate_vault_dir,
+};
+use super::unseen_edits::unseen_edits;
 use crate::coded_error::coded;
 
 /// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
@@ -217,9 +222,64 @@ pub struct GitSnapshotResult {
     push: Option<PushOutcome>,
 }
 
+/// Refuses when a file below `pathspec` was taken out of Git and is still on this computer
+/// (`git rm --cached`). `git commit -- <pathspec>` reads each file of the last commit from the disk
+/// again, ignored or not, so it would record the text the person just took out. Only a commit of the
+/// index alone records such a removal, and that is a terminal's.
+fn refuse_removed_but_kept(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+    let removed = file_names(
+        repo_root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "-z",
+            // Beside a new file with the same text, Git calls the removal a rename.
+            "--no-renames",
+            "--diff-filter=D",
+            "--ignore-submodules=none",
+            "--",
+            pathspec,
+        ],
+    )?;
+    let held = HeldFiles::of(repo_root);
+    let mut kept = Vec::new();
+    for name in removed {
+        let path = held.path(&name);
+        let stands = std::fs::symlink_metadata(&path).is_ok_and(|stands| {
+            // Of a folder in a file's place Git commits nothing under that name, unless it is a
+            // repository.
+            !stands.is_dir() || path.join(".git").exists()
+        });
+        // On a disk that folds letter case the old name still finds a file that was only renamed.
+        if stands && !held.holds(&name)? {
+            kept.push(readable(&name));
+        }
+    }
+    if kept.is_empty() {
+        return Ok(());
+    }
+    Err(coded("commit-removed-kept", named_in_refusal(&kept)))
+}
+
+/// Refuses when a file below `pathspec` has an edit Git was told not to show. The commit reads every
+/// file again, so it would record text the person was not shown.
+fn refuse_unseen_edits(repo_root: &Path, pathspec: &str) -> Result<(), String> {
+    let edited = unseen_edits(repo_root, pathspec)?;
+    if edited.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<_> = edited.iter().map(|name| readable(name)).collect();
+    Err(coded("commit-unseen-edits", named_in_refusal(&names)))
+}
+
 /// Adds and commits only the vault scope. No changes is `reason:"no-changes"` and
 /// a requested push still goes. `set_upstream` is the explicit "send this branch"
-/// press and is never implied by `push`.
+/// press and is never implied by `push`. Refused whole when one of the changed documents passes
+/// through a filter only the repository's own config names: Atlas does not start it, and what it
+/// encrypts would be stored, and then sent, as plain text. Refused whole as well over a file taken
+/// out of Git and kept on this computer ([`refuse_removed_but_kept`]) and over an edit Git was told
+/// not to show ([`refuse_unseen_edits`]).
 #[tauri::command(async)]
 pub fn git_snapshot(
     vault_path: String,
@@ -233,6 +293,11 @@ pub fn git_snapshot(
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let set_upstream = set_upstream.unwrap_or(false);
 
+        // The whole folder or nothing: leaving these out would record a step the person did not ask
+        // for. Before the `add` below, so a refused press leaves the index as it was.
+        let stored = hardened_git::Filtered::Committed(&[&pathspec]);
+        refuse_filtered(&filtered_files(&repo_root, &[], stored)?)?;
+        refuse_removed_but_kept(&repo_root, &pathspec)?;
         let rows = get_porcelain_status(&repo_root, &pathspec)?;
         if rows.is_empty() {
             // A requested push still sends already recorded steps when nothing is new.
@@ -254,6 +319,7 @@ pub fn git_snapshot(
             });
         }
 
+        refuse_unseen_edits(&repo_root, &pathspec)?;
         let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &pathspec)?;
         let changes = build_change_summary(&rows, &repo_root, &vault_dir, guard.withheld());
         let auto_summary = format_snapshot_summary(&changes);

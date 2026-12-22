@@ -503,7 +503,7 @@ mod planted_programs {
             let path = format!("{}:/usr/bin:/bin", bin.display());
             environment.push(("PATH".into(), path.into()));
             let argv: Vec<String> = args.iter().map(ToString::to_string).collect();
-            hardened_git::hardened_git_argv(repo, &argv, false, &environment).expect("argv");
+            hardened_git::hardened_command(repo, &argv, false, Some(environment)).expect("command");
             std::fs::read_to_string(&log)
                 .unwrap_or_default()
                 .lines()

@@ -7,11 +7,11 @@ use std::fs;
 use std::path::Path;
 use vault_document::Document;
 
-use super::changes::{PorcelainRow, classify_change, file_time, get_porcelain_status};
+use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
 use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::{filtered_files, refuse_filtered, run_git, validate_vault_dir};
 use crate::coded_error::coded;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
@@ -147,7 +147,11 @@ pub fn git_document_diff(
             return diff_at_commit(&repo_root, &vault_spec, repo_rel, hash);
         }
 
-        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        let FolderChanges {
+            rows,
+            filtered,
+            uncompared,
+        } = get_folder_changes(&repo_root, &repo_rel)?;
         let untracked = rows
             .iter()
             .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
@@ -178,6 +182,8 @@ pub fn git_document_diff(
             }
             return Ok(cap_document_diff(repo_rel, diff, true));
         }
+        // The stored form against the document's own text would show every line as changed.
+        refuse_filtered(&[filtered, uncompared].concat())?;
         if !guard.holds(&repo_rel) {
             return Ok(cap_document_diff(repo_rel, String::new(), false));
         }
@@ -424,7 +430,8 @@ fn status_watches(repo_root: &Path, repo_rel: &str) -> Result<bool, String> {
 /// what `over` says, a file whose changes Git was told not to look at, a file whose staged text is
 /// not its own, and any document while Git is
 /// stopped in a merge, rebase, cherry-pick or revert or this one is in conflict, whose incoming
-/// side a restore would drop. Confirm-button only.
+/// side a restore would drop, and one a filter only the repository's own config names would have to
+/// write. Confirm-button only.
 #[tauri::command(async)]
 pub fn git_restore_file(
     vault_path: String,
@@ -444,10 +451,21 @@ pub fn git_restore_file(
         {
             return Err(coded("restore-during-operation", operation));
         }
+        // First, because the checks below would read the stored form as another document.
+        let name = std::slice::from_ref(&repo_rel);
+        refuse_filtered(&filtered_files(
+            &repo_root,
+            &[],
+            hardened_git::Filtered::Written(name),
+        )?)?;
         let file = repo_root.join(&repo_rel);
         let read_at = file_time(&file);
 
-        let rows = get_porcelain_status(&repo_root, &repo_rel)?;
+        let FolderChanges {
+            rows, uncompared, ..
+        } = get_folder_changes(&repo_root, &repo_rel)?;
+        // No row, yet it may hold an edit no commit has.
+        refuse_filtered(&uncompared)?;
         let row = rows.iter().find(|r| r.path == repo_rel);
         // A squash merge, `cherry-pick -n` or stash pop stops on a conflict without a marker file.
         if row.is_some_and(is_unmerged) {

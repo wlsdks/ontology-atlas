@@ -6,7 +6,7 @@ use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
 use super::document::withheld::{is_reached_without_links, is_secret_name};
-use super::runner::run_git;
+use super::runner::{filtered_files, run_git};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -55,10 +55,52 @@ pub(super) fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
     rows
 }
 
+/// The changes below a pathspec, with the documents Git could only say something about by running
+/// a filter Atlas does not run (`hardened_git::Filtered`).
+pub(super) struct FolderChanges {
+    pub(super) rows: Vec<PorcelainRow>,
+    /// Of `rows`, the documents whose content cannot be compared: new, staged or deleted, which Git
+    /// knows without it.
+    pub(super) filtered: Vec<String>,
+    /// No row: Git holds other times for the file than the disk does, which an edit and a mere
+    /// touch both leave, and only the filter could tell them apart.
+    pub(super) uncompared: Vec<String>,
+}
+
+pub(super) fn get_folder_changes(
+    repo_root: &Path,
+    pathspec: &str,
+) -> Result<FolderChanges, String> {
+    let rows = read_porcelain_status(repo_root, pathspec)?;
+    let names: Vec<String> = rows.iter().map(|row| row.path.clone()).collect();
+    let stored = hardened_git::Filtered::Stored(&names);
+    let carrying = if names.is_empty() {
+        Vec::new()
+    } else {
+        filtered_files(repo_root, &[], stored)?
+    };
+    let (unknown, rows): (Vec<_>, Vec<_>) = rows.into_iter().partition(|row| {
+        (row.index, row.worktree) == (' ', 'M') && carrying.binary_search(&row.path).is_ok()
+    });
+    let uncompared: Vec<String> = unknown.into_iter().map(|row| row.path).collect();
+    Ok(FolderChanges {
+        rows,
+        filtered: carrying
+            .into_iter()
+            .filter(|name| !uncompared.contains(name))
+            .collect(),
+        uncompared,
+    })
+}
+
 pub(super) fn get_porcelain_status(
     repo_root: &Path,
     pathspec: &str,
 ) -> Result<Vec<PorcelainRow>, String> {
+    get_folder_changes(repo_root, pathspec).map(|changes| changes.rows)
+}
+
+fn read_porcelain_status(repo_root: &Path, pathspec: &str) -> Result<Vec<PorcelainRow>, String> {
     let mut args = PORCELAIN_STATUS.to_vec();
     args.extend(["--untracked-files=all", "--", pathspec]);
     let out = run_git(repo_root, &args)?;
