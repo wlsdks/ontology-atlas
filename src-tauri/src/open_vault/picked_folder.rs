@@ -28,10 +28,42 @@ pub(crate) async fn read_project_outline(
     root_path: String,
     of: OutlineOf,
 ) -> Result<ProjectOutline, String> {
-    let read = move || {
-        let root = VaultRoot::open(&canonical_source_root(&root_path)?)
-            .map_err(|_| FOLDER_UNREADABLE.to_string())?;
-        Ok(project_outline::read_project_outline(&root, of))
-    };
-    run_on(Pool::Read, move || Ok(read())).await?
+    run_on(Pool::Read, move || Ok(outline_of(&root_path, of))).await?
+}
+
+fn outline_of(root_path: &str, of: OutlineOf) -> Result<ProjectOutline, String> {
+    let root = VaultRoot::open(&canonical_source_root(root_path)?)
+        .map_err(|_| FOLDER_UNREADABLE.to_string())?;
+    Ok(project_outline::read_project_outline(&root, of))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vault::grants::EnforcedScope;
+
+    #[test]
+    fn a_project_is_not_listed_for_its_map_alone() {
+        let base = crate::test_folder::TestFolder::plain("outline-grant");
+        let (map, code) = (base.join("shop/atlas"), base.join("shop/src"));
+        for folder in [&map, &code] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        std::fs::write(code.join("pay.ts"), "").unwrap();
+        let project = base.join("shop");
+        let listed = || outline_of(&project.to_string_lossy(), OutlineOf::Source);
+
+        let map_only = EnforcedScope::granting(&[map]);
+        assert_eq!(listed().unwrap_err(), "source-root-not-granted");
+        drop(map_only);
+
+        let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
+        let paths: Vec<_> = listed()
+            .unwrap()
+            .folders
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(paths, ["src"]);
+    }
 }

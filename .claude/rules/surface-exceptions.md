@@ -177,14 +177,14 @@ Another folder or Git command needs a record.
 
 ## Map: the folders of a project before its first concept
 
-The twentieth:
+The twenty-first:
 
 | | |
 |---|---|
 | Read | file and folder names of the project a map stands in, or of the open folder, through `VaultRoot`; at most twelve folders are answered (`crates/folder-answers/src/project_outline.rs`) |
 | When | the Map is open on a folder with no concept |
 | Never | a file's text; hidden, dependency and build folders; an ungranted project, whose name alone is drawn; anything kept |
-| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file |
+| Gate | `only_the_projects_own_work_counts` and `at_most_twelve_are_named` in that file; `a_project_is_not_listed_for_its_map_alone` (`open_vault/picked_folder.rs`) |
 
 A file's text, or another folder, needs a record.
 

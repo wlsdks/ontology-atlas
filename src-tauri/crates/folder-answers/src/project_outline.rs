@@ -157,7 +157,10 @@ fn count_folders(root: &VaultRoot, of: OutlineOf) -> Vec<Counted> {
     let mut counted: Vec<Counted> = Vec::new();
     let mut pending: VecDeque<Option<usize>> = VecDeque::from([None]);
     let mut names_left = MAX_NAMES;
-    while let Some(place) = pending.pop_front() {
+    while names_left > 0 {
+        let Some(place) = pending.pop_front() else {
+            break;
+        };
         let path = place
             .and_then(|place| counted.get(place))
             .map_or_else(String::new, |folder| folder.path.clone());
