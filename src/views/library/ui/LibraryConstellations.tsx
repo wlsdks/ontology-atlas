@@ -3,11 +3,6 @@ import { useLocale, useTranslations } from 'use-intl';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import {
-  resolveCollectionMembers,
-  type LibraryCollectionItem,
-  type ResolvedCollectionMember,
-} from '@/entities/library-collection';
 import { useSavedConstellations } from '@/features/saved-constellations';
 import { useNavigate } from '@tanstack/react-router';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -16,23 +11,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_COLUMN_FORM, PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
 import { Button, EmptyState, RowButton, Surface } from '@/shared/ui';
 import { libraryEyebrowClass } from '../lib/page-eyebrow';
+import { documentKind, firstScopeDoor, memberRows, PICKABLE_KINDS } from '../model/constellations/saved-scope';
 import { ConstellationsStartingPoint } from './first-run/ConstellationsStartingPoint';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-type MemberRow =
-  | { kind: 'ontology'; resolution: ResolvedCollectionMember }
-  | { kind: 'reference'; item: LibraryCollectionItem };
-
-function memberRows(items: readonly LibraryCollectionItem[], documents: readonly VaultDoc[]): MemberRow[] {
-  const ontology = new Map(
-    resolveCollectionMembers(items, documents).map((resolution) => [resolution.item.id, resolution]),
-  );
-  return items.map((item) => item.target.kind === 'ontology'
-    ? { kind: 'ontology', resolution: ontology.get(item.id) ?? { status: 'unresolved', reason: 'missing', item } }
-    : { kind: 'reference', item });
-}
-
-const KIND_ORDER = ['domain', 'capability', 'element'];
 /** Enough rows to show every kind the map nests, few enough that the list stays a preview. */
 const STARTING_ROWS = 6;
 
@@ -44,11 +26,6 @@ const quietTag = badgeClass({
   shape: 'tag',
   className: 'border border-[color:var(--color-border-soft)] py-0.5 text-[color:var(--color-text-tertiary)]',
 });
-
-function documentKind(document: { frontmatter: Record<string, unknown> }): string {
-  const value = document.frontmatter.kind;
-  return typeof value === 'string' && value.trim() ? value.trim() : 'ontology';
-}
 
 export function LibraryConstellations({
   handle,
@@ -71,9 +48,8 @@ export function LibraryConstellations({
     () => new Map(saved.constellations.map(({ folder, items }) => [folder.id, memberRows(items, documents)])),
     [documents, saved.constellations],
   );
-  const availableConcepts = useMemo(() => documents.filter(doc => ['domain', 'capability', 'element'].includes(documentKind(doc))), [documents]);
-  // Domains first, then capabilities, then elements: the order the map nests them in.
-  const startingConcepts = useMemo(() => availableConcepts.toSorted((a, b) => KIND_ORDER.indexOf(documentKind(a)) - KIND_ORDER.indexOf(documentKind(b)))
+  const availableConcepts = useMemo(() => documents.filter(doc => PICKABLE_KINDS.includes(documentKind(doc))), [documents]);
+  const startingConcepts = useMemo(() => availableConcepts.toSorted((a, b) => PICKABLE_KINDS.indexOf(documentKind(a)) - PICKABLE_KINDS.indexOf(documentKind(b)))
     .slice(0, STARTING_ROWS)
     .map(doc => ({ id: doc.slug, name: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title),
       kind: documentKind(doc),
@@ -157,14 +133,12 @@ export function LibraryConstellations({
       />
     );
   } else if (saved.constellations.length === 0) {
-    // A documents-only folder redirects Map back to Library; start its ontology here first.
-    const canPick = availableConcepts.length > 0;
     content = <ConstellationsStartingPoint title={t('emptyTitle')} description={t('emptyDescription')}
       sourceLabel={t('startingSource')} sourceCount={availableConcepts.length} concepts={startingConcepts} noConcepts={t('startingNoConcepts')}
       more={hiddenStarting > 0 ? { label: t('startingMore', { count: hiddenStarting }), onOpen: () => void navigate(DESTINATION_ADDRESS.map) } : null}
       stepsLabel={t('stepsLabel')}
       steps={(['pick', 'name', 'return'] as const).map((id) => ({ id, name: t(`step.${id}`), body: t(`step.${id}Body`) }))}
-      action={canPick
+      action={firstScopeDoor(documents) === 'map'
         ? <Button onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
         : <Button data-testid="library-collections-add-concepts" onClick={() => void navigate({ to: '/$locale/docs/', search: { ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
   } else {

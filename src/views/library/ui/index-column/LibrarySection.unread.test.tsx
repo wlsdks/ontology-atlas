@@ -84,3 +84,19 @@ describe('the wiki search when the text was not searched', () => {
     expect(await screen.findByText(NOTHING)).toBeInTheDocument();
   });
 });
+
+describe('a search that has not read every source', () => {
+  it('counts no match and points to no other list while files are still being read', async () => {
+    client.search.mockImplementation(() => new Promise(() => {}));
+    await typeWord({ segment: 'wiki', sources: ['sources/plan.pdf'] });
+    expect(screen.getByTestId('library-search-matches')).toHaveAttribute('data-phase', 'reading');
+    expect(screen.getByTestId('library-search-matches')).toHaveTextContent('');
+    expect(screen.queryByTestId('library-search-other-half-note')).not.toBeInTheDocument();
+  });
+
+  it('says some sources were left out when the search stopped at its limit', async () => {
+    client.search.mockResolvedValue({ hits: [], capped: true, unread: [] });
+    await typeWord({ segment: 'sources', sources: ['sources/plan.pdf'] });
+    expect(await screen.findByTestId('library-search-capped')).toBeInTheDocument();
+  });
+});
