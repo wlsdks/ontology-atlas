@@ -166,7 +166,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const publish = (next: AgentTurn) => {
         setTurns((current) => current.map((existing) => (existing.id === next.id ? next : existing)));
       };
-      const undoTaken = { value: false };
+      let undoTurnId: string | null = null;
       const held: WaitingToolCall[] = [];
       let writesSent = 0;
       /** A write let through the gate whose result has not landed. */
@@ -181,7 +181,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         // the turn stays the person's (`writesThroughApp` off, as for a coding agent).
         if (isAgentUndoAvailable()) {
           const begun = await beginUndoTurn(vaultPath, conversationId);
-          undoTaken.value = begun.ready;
+          undoTurnId = begun.ready ? begun.turnId : null;
           setUndoUnavailable(begun.ready ? null : begun.reason);
         }
         if (!active()) throw new DOMException('The turn was stopped.', 'AbortError');
@@ -248,7 +248,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           ],
         });
       } finally {
-        if (undoTaken.value) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+        if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
         if (abortRef.current === controller) {
           setRunning(false);
           setElapsedSeconds(null);
@@ -279,13 +279,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     applyLockRef.current = true;
     const current = approval;
     setApproval({ ...current, status: 'applying' });
-    let undoTaken = false;
+    let undoTurnId: string | null = null;
     const failures: NonNullable<AgentToolApproval['failures']> = [];
     try {
       if (isAgentUndoAvailable()) {
         // The person chose to apply, so a snapshot that cannot be taken still applies and says why.
         const begun = await beginUndoTurn(vaultPath, conversationId);
-        undoTaken = begun.ready;
+        undoTurnId = begun.ready ? begun.turnId : null;
         setUndoUnavailable(begun.ready ? null : begun.reason);
       }
       for (const call of current.calls) {
@@ -305,7 +305,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         }
       }
     } finally {
-      if (undoTaken) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+      if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       applyLockRef.current = false;
       setApproval((latest) => latest?.id === current.id
         ? { ...latest, status: failures.length > 0 ? 'failed' : 'applied', ...(failures.length > 0 ? { failures } : {}) }

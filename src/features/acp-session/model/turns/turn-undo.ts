@@ -25,28 +25,30 @@ export function turnTakesUndo(start: AcpTurnStart): boolean {
  * Takes the snapshot before the agent hears the prompt: the client offers agents no file channel,
  * so a turn's first write passes no point where the app could act. The ACP session id is the
  * conversation. A turn without undo says why, and its writes ask (`isUndoReady`); the answer is
- * whether it said so.
+ * whether it said so, and the snapshot the turn must end.
  */
 export async function startTurnUndo(
   start: AcpTurnStart,
   isCurrent: () => boolean,
   push: (event: AcpEvent) => void,
-): Promise<boolean> {
-  if (!start.vaultRoot) return false;
+): Promise<{ toldWhy: boolean; turnId: string | null }> {
+  if (!start.vaultRoot) return { toldWhy: false, turnId: null };
   const undo = await beginUndoTurn(start.vaultRoot, start.sessionId);
+  const turnId = undo.ready ? undo.turnId : null;
   if (!isCurrent()) {
-    void endUndoTurn(start.sessionId);
-    return false;
+    if (turnId !== null) void endUndoTurn(start.sessionId, turnId);
+    return { toldWhy: false, turnId: null };
   }
   // The notice stands exactly when the write policy asks, since both read the same readiness.
-  if (isUndoReady(start.sessionId)) return false;
+  if (isUndoReady(start.sessionId)) return { toldWhy: false, turnId };
   push({ kind: 'notice', id: nextEventId(), text: 'undo-unavailable', detail: undo.ready ? 'store-unavailable' : undo.reason });
-  return true;
+  return { toldWhy: true, turnId };
 }
 
-export function finishTurnUndo(sessionId: string, keepDiagnostic: (line: string) => void): void {
+export function finishTurnUndo(sessionId: string, turnId: string | null, keepDiagnostic: (line: string) => void): void {
   unscannedWrites.delete(sessionId);
-  void endUndoTurn(sessionId).catch((error) => {
+  if (turnId === null) return;
+  void endUndoTurn(sessionId, turnId).catch((error) => {
     keepDiagnostic(`agent-undo: ${error instanceof Error ? error.message : String(error)}`);
   });
 }

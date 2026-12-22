@@ -57,7 +57,7 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
  * ready until it ends. `ready: false` makes the snapshot refuse; `begin` may be held.
  */
 const undo = vi.hoisted(() => ({
-  ready: false, tracked: true, open: new Set<string>(), calls: [] as string[], begin: null as Promise<void> | null,
+  ready: false, tracked: true, open: new Map<string, string>(), taken: 0, calls: [] as string[], begin: null as Promise<void> | null,
 }));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
@@ -66,10 +66,14 @@ vi.mock('@/shared/lib/agent-undo', () => ({
     undo.calls.push('begin');
     await undo.begin;
     if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
-    undo.open.add(conversationId);
-    return { ready: true, turnId: '1' };
+    undo.taken += 1;
+    undo.open.set(conversationId, `${undo.taken}`);
+    return { ready: true, turnId: `${undo.taken}` };
   },
-  endUndoTurn: async (conversationId: string) => { undo.calls.push('end'); undo.open.delete(conversationId); },
+  endUndoTurn: async (conversationId: string, turnId: string) => {
+    undo.calls.push('end');
+    if (undo.open.get(conversationId) === turnId) undo.open.delete(conversationId);
+  },
   isUndoReady: (conversationId: string) => undo.open.has(conversationId),
   noteUndoToolStarted: () => { undo.calls.push('note'); },
   closeUndoGroup: () => { undo.calls.push('close'); },
@@ -209,6 +213,26 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
 });
 
 describe('useVaultAgent: Stop', () => {
+  it('keeps the next turn\'s undo when the stopped one ends while the next is writing', async () => {
+    undo.ready = true;
+    let endStopped!: () => void;
+    runner.play = () => new Promise((resolve) => { endStopped = () => resolve('ended'); });
+    const { result } = renderHook(() => useVaultAgent(args()));
+    let stopped!: Promise<void>;
+    await act(async () => { stopped = result.current.send('Fill in payment'); });
+    act(() => { result.current.stop(); });
+
+    runner.play = async (played) => {
+      endStopped();
+      await stopped;
+      const answer = await played.onEvent({ seq: 1, kind: 'toolCall', callId: 'toolu_0', name: 'patch_concept', args: PATCH_ARGS, gate: 'write', previews: false });
+      if (answer) runner.answers.push(answer);
+      return 'ended';
+    };
+    await act(async () => { await result.current.send('And refunds'); });
+    expect(runner.answers).toEqual([{ kind: 'write', apply: true, mayPreview: expect.any(Boolean) as boolean }]);
+  });
+
   it('ends a turn stopped before its first send as stopped, with its notice, and never starts it', async () => {
     let letGo!: () => void;
     undo.begin = new Promise<void>((resolve) => { letGo = resolve; });

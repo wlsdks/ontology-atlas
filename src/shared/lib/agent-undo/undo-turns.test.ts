@@ -25,7 +25,7 @@ describe('undo turns', () => {
     expect(isUndoReady('chat-b')).toBe(false);
 
     tauri.invoke.mockResolvedValueOnce(undefined);
-    await endUndoTurn('chat-a');
+    await endUndoTurn('chat-a', '1');
     expect(isUndoReady('chat-a')).toBe(false);
     expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', { rootPath: '/vault', conversationId: 'chat-a', turnId: '1', joinLatest: false });
 
@@ -46,7 +46,7 @@ describe('undo turns', () => {
     closeUndoGroup('chat-c');
     closeUndoGroup('chat-c');
     first.resolve(1);
-    await endUndoTurn('chat-c');
+    await endUndoTurn('chat-c', '1');
 
     const closes = tauri.invoke.mock.calls.filter(([command]) => command === 'agent_undo_close_group');
     expect(closes.map(([, args]) => (args as { joinLatest: boolean }).joinLatest)).toEqual([false, true]);
@@ -66,7 +66,7 @@ describe('undo turns', () => {
 
     const record = deferred();
     tauri.invoke.mockReturnValueOnce(record.promise);
-    const ending = endUndoTurn('chat-d');
+    const ending = endUndoTurn('chat-d', '1');
     expect(isUndoReady('chat-d')).toBe(false);
     expect(undoTurnOpenIn('/vault')).toBe(true);
     record.resolve(0);
@@ -80,5 +80,19 @@ describe('undo turns', () => {
     tauri.invoke.mockRejectedValueOnce('vault-too-large');
     await beginUndoTurn('/vault', 'chat-e');
     expect(undoTurnOpenIn('/vault')).toBe(false);
+  });
+
+  it('leaves the next turn open when an earlier one ends late', async () => {
+    tauri.invoke.mockResolvedValueOnce({ ...begun, turnId: '1' }).mockResolvedValueOnce({ ...begun, turnId: '2' }).mockResolvedValue(undefined);
+    await beginUndoTurn('/vault', 'chat-f');
+    await beginUndoTurn('/vault', 'chat-f');
+
+    await endUndoTurn('chat-f', '1');
+    expect([isUndoReady('chat-f'), undoTurnOpenIn('/vault')]).toEqual([true, true]);
+    expect(tauri.invoke).toHaveBeenCalledTimes(2);
+
+    await endUndoTurn('chat-f', '2');
+    expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', expect.objectContaining({ turnId: '2' }));
+    expect(isUndoReady('chat-f')).toBe(false);
   });
 });
