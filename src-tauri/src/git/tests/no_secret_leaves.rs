@@ -664,6 +664,153 @@ fn a_cited_file_that_a_secret_passed_through() {
     }
 }
 
+fn cited(scratch: &Scratch, commit: &str, path: &str) -> Value {
+    let request = serde_json::from_value(json!({ "commit": commit, "path": path })).unwrap();
+    let answer = answered(git_recheck_diffs(scratch.vault(), vec![request], 400));
+    serde_json::from_str::<Value>(&answer).unwrap()[0].clone()
+}
+
+fn assert_refused(answer: &Value, how: &str) {
+    let sent = ["refused", "diff", "lines", "cut"].map(|field| answer[field].clone());
+    assert_eq!(
+        sent,
+        [json!(true), Value::Null, json!(0), json!(false)],
+        "{how}"
+    );
+}
+
+/// Git pairs none of these with the file the text came from; the lines are still its own.
+#[test]
+fn a_cited_file_that_holds_a_secret_files_lines() {
+    let prose = "A sentence about the server.\n".repeat(40);
+    let edited = format!("{DOTENV}MORE=1\n");
+    let ways = [
+        ("moved over it and edited", edited.clone(), None),
+        ("the name filled again", edited, Some("TOKEN=\n")),
+        ("prose around it", format!("{prose}{DOTENV}"), None),
+        ("copied", format!("{prose}{DOTENV}"), Some(DOTENV)),
+        (
+            "indented in a longer line",
+            format!("{prose}\texport TOKEN = hunter2 # it\n"),
+            None,
+        ),
+        ("a short line alone", "PORT=1\n".into(), None),
+    ];
+    for (how, text, left) in ways {
+        let scratch = Scratch::new("sweep-lines");
+        write(&scratch, ".env", DOTENV);
+        write(&scratch, "settings.txt", "An older note.\n");
+        let first = commit_all(&scratch, "first");
+        scratch.git(&["mv", "-f", ".env", "settings.txt"]);
+        write(&scratch, "settings.txt", &text);
+        if let Some(left) = left {
+            write(&scratch, ".env", left);
+        }
+        commit_all(&scratch, "second");
+        assert_refused(&cited(&scratch, &first, "settings.txt"), how);
+    }
+}
+
+/// The secret is in neither end of the range: a branch brought it, and the merge took it away.
+#[test]
+fn a_cited_file_that_a_merge_gave_a_secret_files_lines() {
+    for is_older in [false, true] {
+        let scratch = Scratch::new("sweep-merge-lines");
+        write(&scratch, "a.md", "first\n");
+        if is_older {
+            write(&scratch, ".env", DOTENV);
+        }
+        let mut first = commit_all(&scratch, "first");
+        scratch.git(&["switch", "-q", "-c", "side"]);
+        write(&scratch, "b.md", "side\n");
+        write(&scratch, ".env", DOTENV);
+        commit_all(&scratch, "side");
+        scratch.git(&["switch", "-q", "main"]);
+        write(&scratch, "settings.txt", "An older note.\n");
+        if is_older {
+            fs::remove_file(scratch.work.join(".env")).unwrap();
+        }
+        let main = commit_all(&scratch, "main");
+        if is_older {
+            first = main;
+        }
+        scratch.git(&["merge", "-q", "--no-ff", "--no-commit", "side"]);
+        let _ = fs::remove_file(scratch.work.join(".env"));
+        write(&scratch, "settings.txt", DOTENV);
+        commit_all(&scratch, "merge");
+        assert_refused(&cited(&scratch, &first, "settings.txt"), "merge");
+    }
+}
+
+/// Only one end of the range holds the secret: the newest commit wrote it, or the document's commit
+/// did and the branch was rewritten without it since.
+#[test]
+fn a_cited_file_with_the_lines_of_a_secret_at_one_end() {
+    for is_rewritten in [false, true] {
+        let scratch = Scratch::new("sweep-one-end");
+        write(&scratch, "settings.txt", "An older note.\n");
+        let mut first = commit_all(&scratch, "first");
+        write(&scratch, ".env", DOTENV);
+        if is_rewritten {
+            let second = commit_all(&scratch, "second");
+            scratch.git(&["reset", "-q", "--hard", &first]);
+            first = second;
+        }
+        write(&scratch, "settings.txt", &format!("A note.\n{DOTENV}"));
+        commit_all(&scratch, "third");
+        assert_refused(&cited(&scratch, &first, "settings.txt"), "one end");
+    }
+}
+
+/// Git repeats a line above a change beside its place, cut to its first bytes.
+#[test]
+fn a_cited_file_whose_diff_repeats_a_secret_files_line() {
+    let long = format!("TOKEN=hunter2{}", "x".repeat(100));
+    let scratch = Scratch::new("sweep-repeated");
+    let body = |last: &str| format!("export {long}\n{}{last}\n", " a\n".repeat(20));
+    write(&scratch, ".env", &long);
+    write(&scratch, "settings.txt", &body("old"));
+    let first = commit_all(&scratch, "first");
+    write(&scratch, "settings.txt", &body("new"));
+    commit_all(&scratch, "second");
+    assert_refused(&cited(&scratch, &first, "settings.txt"), "repeated");
+}
+
+/// A secret file's text that is not on this computer cannot be looked for.
+#[test]
+fn a_cited_file_beside_a_secret_that_cannot_be_read() {
+    let scratch = Scratch::new("sweep-unread-lines");
+    write(&scratch, ".env", DOTENV);
+    write(&scratch, "a.md", "old\n");
+    let first = commit_all(&scratch, "first");
+    write(&scratch, "a.md", "new\n");
+    commit_all(&scratch, "second");
+    assert_eq!(cited(&scratch, &first, "a.md")["refused"], json!(false));
+    let id = scratch.git(&["rev-parse", "HEAD:.env"]);
+    let (folder, file) = id.split_at(2);
+    fs::remove_file(scratch.work.join(".git/objects").join(folder).join(file)).unwrap();
+    assert_refused(&cited(&scratch, &first, "a.md"), "unread");
+}
+
+/// What brackets, short words and statements share with a secret file is not its text.
+#[test]
+fn a_cited_file_that_shares_only_code_with_a_secret_file() {
+    let shared = "use super::*;\n  }\n\n  );\nreturn null;\ncontinue;\nend\n";
+    let scratch = Scratch::new("sweep-code");
+    write(
+        &scratch,
+        "tokens/read.ts",
+        &format!("const token = 'hunter2';\n{shared}"),
+    );
+    write(&scratch, "a.ts", "one();\n");
+    let first = commit_all(&scratch, "first");
+    write(&scratch, "a.ts", &format!("one();\n{shared}"));
+    commit_all(&scratch, "second");
+    let answer = cited(&scratch, &first, "a.ts");
+    assert_eq!(answer["refused"], json!(false));
+    assert!(answer["diff"].as_str().unwrap().contains("return null;"));
+}
+
 /// Checked out with the line breaks another system asks for.
 #[test]
 fn a_secret_moved_without_git_with_other_line_breaks() {

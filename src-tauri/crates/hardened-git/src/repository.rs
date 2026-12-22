@@ -529,11 +529,24 @@ impl Repository {
     /// missing object, which [`Self::holds`] tells from a file the commit does not have; a reply that does not parse ends the list early with `None`s, which a
     /// caller treats as unread.
     pub fn blobs(&self, blobs: &[BlobAt]) -> Result<Vec<Option<Vec<u8>>>, GitReadError> {
-        if blobs.is_empty() {
+        self.blobs_of(&blobs.iter().map(BlobAt::spec).collect::<Vec<_>>())
+    }
+
+    /// [`Self::blobs`] of the blobs' own ids, which have the form of a commit's, for a text whose
+    /// commit is not known.
+    pub fn blobs_by_id(&self, ids: &[CommitId]) -> Result<Vec<Option<Vec<u8>>>, GitReadError> {
+        self.blobs_of(
+            &ids.iter()
+                .map(|id| id.as_str().to_string())
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    fn blobs_of(&self, specs: &[String]) -> Result<Vec<Option<Vec<u8>>>, GitReadError> {
+        if specs.is_empty() {
             return Ok(Vec::new());
         }
-        let specs: Vec<String> = blobs.iter().map(BlobAt::spec).collect();
-        let output = self.batch(&["cat-file", "--batch"], &specs)?;
+        let output = self.batch(&["cat-file", "--batch"], specs)?;
         Ok(parse_batch(&output, specs.len()))
     }
 
