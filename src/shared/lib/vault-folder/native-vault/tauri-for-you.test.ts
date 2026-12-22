@@ -37,8 +37,14 @@ describe('readForYouRows', () => {
       ],
     };
     const { invoke, calls } = recordingInvoke({ for_you_rows: answer });
-    await expect(readForYouRows('/vault', 'ko', invoke)).resolves.toEqual(answer);
-    expect(calls).toEqual([{ command: 'for_you_rows', args: { rootPath: '/vault', locale: 'ko' } }]);
+    await expect(readForYouRows('/vault', 'ko', undefined, invoke)).resolves.toEqual(answer);
+    expect(calls).toEqual([{ command: 'for_you_rows', args: { rootPath: '/vault', locale: 'ko', answered: [] } }]);
+  });
+
+  it('names the answered documents it wants described beside the rows', async () => {
+    const { invoke, calls } = recordingInvoke({ for_you_rows: { kept: [], questions: [], documents: [] } });
+    await readForYouRows('/vault', 'en', ['capabilities/import'], invoke);
+    expect(calls).toEqual([{ command: 'for_you_rows', args: { rootPath: '/vault', locale: 'en', answered: ['capabilities/import'] } }]);
   });
 
   it('asks for the count alone by the same root path', async () => {

@@ -129,6 +129,21 @@ export async function askServeProgram(request) {
   }
 }
 
+/**
+ * What the app's `document_answers` says of the document `slug` of a faked folder, `files` holding
+ * its text by path; `null` where the app reads none.
+ * @param {Readonly<Record<string, string>>} files
+ * @param {string} slug
+ * @returns {Promise<import("../../../src/shared/lib/vault-folder/native-vault/tauri-document-answers").DocumentAnswers | null>}
+ */
+export async function documentAnswersIn(files, slug) {
+  const text = Object.hasOwn(files, `${slug}.md`) && !/^(?:sources|wiki)\//.test(slug) ? files[`${slug}.md`] : null;
+  if (text === null) return null;
+  const answered = await askServeProgram({ command: "document_answers_in_text", text });
+  if ("error" in answered) throw new Error(answered.error);
+  return answered.ok;
+}
+
 const served = new WeakSet();
 
 /**

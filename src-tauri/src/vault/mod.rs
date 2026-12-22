@@ -1,6 +1,7 @@
 #[cfg(test)]
 pub(crate) mod another_writer;
 pub(crate) mod create;
+pub(crate) mod document_answers;
 pub(crate) mod edit;
 pub(crate) mod for_you;
 pub(crate) mod grants;

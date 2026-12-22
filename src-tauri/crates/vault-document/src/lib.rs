@@ -16,12 +16,14 @@
     clippy::option_option,
     clippy::needless_pass_by_ref_mut
 )]
+mod answer_stamp;
 mod backlinks;
 mod body_delivery;
 mod body_findings;
 mod body_links;
 mod body_signature;
 mod document;
+mod document_answers;
 mod document_cache;
 mod evidence_limit;
 mod evidence_search;
@@ -67,11 +69,14 @@ pub use body_findings::{BodyFinding, body_findings};
 /// through this crate.
 pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
+pub use document_answers::{
+    AnswerPassage, AskedQuestion, DocumentAnswers, document_answers, document_answers_in,
+};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
 pub use for_you::{
-    ConceptLabel, ForYouRows, KeptQuestion, KeptRow, QuestionRow, for_you_row_count, for_you_rows,
-    for_you_rows_in,
+    ANSWERED_DOCUMENTS_MAX, ConceptLabel, ForYouRows, KeptQuestion, KeptRow, QuestionRow,
+    for_you_row_count, for_you_rows, for_you_rows_in,
 };
 pub use kind_census::{KindCensus, KindCounts, kind_census};
 pub use lead_paragraph::{LeadParagraph, lead_paragraph};
