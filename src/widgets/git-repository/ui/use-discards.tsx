@@ -5,6 +5,7 @@ import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
 import { gitShowTrashed, type GitHeldAct, type GitHeldFile } from "@/shared/lib/git/repository/discard";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { Button, useToast } from "@/shared/ui";
 
 import { nameOf } from "../lib/file-names";
@@ -14,6 +15,16 @@ import { useFileActs } from "../model/use-file-acts";
 import { DiscardQuestion } from "./pane/DiscardQuestion";
 import { FileSentence, type FileSentencePresses } from "./pane/FileSentence";
 import type { PaneHandle } from "./pane/LinesPane";
+
+/** One stands in every heading, so it rests below the names; under the pointer and the focus it is any other press. */
+const RESTS_QUIET =
+  "border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)] shadow-none hover:text-[color:var(--color-text-primary)] hover:shadow-[inset_0_1px_0_var(--color-overlay-2)] focus-visible:border-[color:var(--color-overlay-3)] focus-visible:text-[color:var(--color-text-primary)]";
+
+/**
+ * Rust refuses these: the staged text and the file's own are two, and one would be lost. A renamed file
+ * can be staged whole with the last commit's text, which the row does not tell. The press asks in any case.
+ */
+const isStagedApart = (row: GitChangedRow) => row.staged === "partly" && row.oldPath === null;
 
 /**
  * Discard, its question and what came of it, in the pane where the file stands, and the files that can
@@ -45,6 +56,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
   const revealFailure = useRevealFailure();
   const intent = useFocusIntent();
   const { asked: question, said, held, isActing, ask, cancel, discard, putBack } = useFileActs(vaultPath, readAgain);
+  const [isHeldOpen, setHeldOpen] = useArrivalMemory(`${vaultPath}:git-held-open`, false);
   const isListed = (path: string) => listed.some((row) => row.path === path);
   const asked = !isCommitOpen && question && isListed(question.file.path) ? question : null;
   const inPane = said?.from === null ? said : null;
@@ -130,7 +142,15 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
       asked: asked?.file.path ?? null,
       press: (file: PaneFile) =>
         file.row?.canDiscard && canPress && asked?.file.path !== file.path ? (
-          <Button variant="outline" size="xs" data-focus="discard" aria-label={`${t("discardButton")} ${nameOf(file.path)}`} onClick={() => void onAsk(file)}>
+          <Button
+            variant="outline"
+            size="xs"
+            waiting={isStagedApart(file.row)}
+            className={isStagedApart(file.row) ? undefined : RESTS_QUIET}
+            data-focus="discard"
+            aria-label={`${t("discardButton")} ${nameOf(file.path)}`}
+            onClick={() => void onAsk(file)}
+          >
             {t("discardButton")}
           </Button>
         ) : null,
@@ -152,6 +172,6 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
         ) : null,
       saysStale: (file: PaneFile) => inPane?.path === file.path && inPane.kind === "notDiscarded" && inPane.why.state === "changed",
     },
-    held: { vaultPath, acts: heldBeside(held, isCommitOpen ? null : inPane), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
+    held: { isOpen: isHeldOpen, onOpen: setHeldOpen, vaultPath, acts: heldBeside(held, isCommitOpen ? null : inPane), said, presses, onPutBack: (act: GitHeldAct, file: GitHeldFile) => void onPutBackHeld(act, file) },
   };
 }

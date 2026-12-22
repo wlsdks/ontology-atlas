@@ -41,7 +41,7 @@ function Question({ question, isActing, onDiscard, onCancel }: {
   const bringsBack = asks.goes === "lastCommit" && change === "deleted";
   const title = asks.goes === "trash" ? t("discard.titleNew", { name }) : bringsBack ? t("discard.titleDeleted", { name }) : t("discard.title", { name });
   const isLost = asks.goes === "lastCommit" && !bringsBack && !asks.held && asks.instead === null;
-  const body = () => {
+  const what = () => {
     if (asks.goes === "trash") return t("discard.bodyNew");
     if (asks.goes === "both") return t("discard.bodyRename", { name, oldName: nameOf(file.oldPath ?? "") });
     if (bringsBack) return t("discard.bodyDeleted");
@@ -59,10 +59,13 @@ function Question({ question, isActing, onDiscard, onCancel }: {
         className="max-w-(--git-measure) rounded-card bg-[color:var(--color-elevated)] px-5 py-4"
       >
         <h4 id={`${id}-title`} className="text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{title}</h4>
-        <p id={`${id}-body`} className="mt-1 text-body text-[color:var(--color-text-secondary)]">{body()}</p>
+        <p id={`${id}-body`} className="mt-1 text-body text-[color:var(--color-text-secondary)]">
+          {isLost ? <strong className="block font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]">{t("discard.unrecoverable")}</strong> : null}
+          {what()}
+        </p>
         <div className="mt-3 flex items-center gap-3.5">
           <Button variant={isLost ? "danger" : "primary"} size="sm" waiting={isWaiting} data-confirm-step data-testid="git-discard-confirm" onClick={onDiscard}>
-            {asks.goes !== "lastCommit" ? t("discard.moveToTrash") : bringsBack ? t("discard.bringBack") : t("discardButton")}
+            {asks.goes === "trash" ? t("discard.moveToTrash") : bringsBack ? t("discard.bringBack") : isLost ? t("discard.forGood") : t("discardButton")}
           </Button>
           <Button variant="outline" size="sm" data-focus="cancel" onClick={onCancel}>
             {t("cancelButton")}

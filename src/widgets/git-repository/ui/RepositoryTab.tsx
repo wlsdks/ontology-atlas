@@ -25,7 +25,7 @@ import { FileList, type ListHandle } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
 import { ListNotice } from "./files/ListNotice";
 import { useRowWords } from "./files/use-row-words";
-import { HeldFiles } from "./held/HeldFiles";
+import { HELD_LINE, HeldFiles } from "./held/HeldFiles";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
@@ -256,6 +256,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
     },
   });
   const { files } = discards;
+  const hasHeld = discards.held.acts.length > 0;
   /** The commit beside the list; with nothing uncommitted the newest, until the person opens another. */
   const commitShown = opened?.hash ?? (isClean && !discards.hasResult ? past.newest : null);
 
@@ -352,7 +353,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
                 {madeWords ?? <CommitRefused said={said} branch={shown.branch} />}
               </div>
             ) : null}
-            <HeldFiles {...discards.held} room={room} className="max-h-80 shrink-0 overflow-y-auto pt-4" />
+            <HeldFiles {...discards.held} room={room} column={null} />
             <div className="mt-3 flex h-10 items-center gap-2 border-b border-[color:var(--color-divider)] pb-1">{heading}</div>
           </div>
         ) : null}
@@ -390,15 +391,22 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
                   inView={commitShown === null ? inView : null}
                   isActing={run !== null || discards.isActing}
                   room={room}
-                  floor={FLOOR}
+                  floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
                   scrollRef={scrollRef}
                   onTick={onTick}
                   onOpen={openFile}
                   onRead={readFile}
                 />
               </div>
-              <HeldFiles {...discards.held} room={room} className="mt-4 border-t border-[color:var(--color-divider)] pt-2" />
-              <div data-closes-up="" className="sticky bottom-0 z-1 mt-5 flex h-11 items-center gap-2 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
+              <HeldFiles {...discards.held} room={room} column={{ ref: scrollRef, foot: FLOOR }} />
+              <div
+                data-closes-up=""
+                className={cn(
+                  "sticky bottom-0 z-1 flex h-11 items-center gap-2 bg-[color:var(--color-canvas)]",
+                  // One rule stands over both while the held files are one line on it.
+                  (!hasHeld || discards.held.isOpen) && "mt-5 border-t border-[color:var(--color-border-soft)]",
+                )}
+              >
                 {heading}
               </div>
             </>

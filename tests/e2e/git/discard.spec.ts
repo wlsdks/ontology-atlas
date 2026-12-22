@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
+
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer } from "./commit-answers";
 import { answerDiscards, discardAsks, discardComesTo, putBackComesTo, recordedHeld, type DiscardAnswers } from "./discard-answers";
@@ -18,9 +20,9 @@ const rows = [
 ];
 const HELD_EDIT = { asks: discardAsks("changed", "src/app.ts"), comesTo: discardComesTo("changed", "src/app.ts") };
 
-async function openTab(page: Page, answers: Partial<DiscardAnswers> = {}, changes = changesWith(rows, { branch: "main" })): Promise<void> {
+async function openTab(page: Page, answers: Partial<DiscardAnswers> = {}, changes = changesWith(rows, { branch: "main" }), commits?: GitPastCommit[]): Promise<void> {
   await installGitBridge(page, { status: { ahead: 0 } });
-  await answerRepository(page, { changes: [changes], lines: ["src/a.ts", EDITED].map((path) => linesLike("src/app.ts", path)) });
+  await answerRepository(page, { changes: [changes], commits, lines: ["src/a.ts", EDITED].map((path) => linesLike("src/app.ts", path)) });
   await answerCommits(page, { commits: [{ answer: commitAnswer("committed", { hash: "5f0c1d27".padEnd(40, "0") }), then: changesWith([rows[0]!], { branch: "main" }) }] });
   await answerDiscards(page, {
     asks: { "*": HELD_EDIT.asks, "src/new.ts": discardAsks("new"), "src/gone.ts": discardAsks("deleted"), "map/new-name.md": discardAsks("renamed") },
@@ -62,7 +64,7 @@ test("asks on Cancel, and Cancel or Escape changes nothing and leads back to the
   await openTab(page);
   await press(page, EDITED);
   await expect(question(page)).toContainText("Discard the changes in b.ts?");
-  await expect(question(page)).toContainText("2 uncommitted changes go. You can put it back until you close Atlas.");
+  await expect(question(page)).toContainText("2 uncommitted changes go. You can put them back until you close Atlas.");
   await expect(question(page).getByRole("button", { name: "Cancel" })).toBeFocused();
   // An open question outlasts a visit elsewhere.
   await leaveAndReturn(page);
@@ -113,7 +115,7 @@ test("each kind of file says what the press does and what came of it", async ({ 
 
   await press(page, "map/new-name.md");
   await expect(question(page)).toContainText("new-name.md goes to the Trash, and old-name.md comes back from the last commit.");
-  await question(page).getByRole("button", { name: "Move to Trash" }).click();
+  await question(page).getByRole("button", { name: "Discard" }).click();
   await expect(said(page)).toContainText("Moved new-name.md to the Trash. old-name.md is back.");
 
   await press(page, "src/gone.ts");
@@ -136,7 +138,8 @@ test("a text that cannot be held goes to the Trash, and one that nothing can kee
   await expect(said(page)).toContainText("Moved the edited b.ts to the Trash. The last commit's version is back.");
   expect(await repositoryCalls(page, "git_discard")).toEqual([expect.objectContaining({ held: false, instead: "trash" })]);
   await press(page, "src/a.ts");
-  await expect(question(page)).toContainText("Uncommitted changes go, and cannot be recovered: Atlas has no room to keep the text.");
+  await expect(question(page)).toContainText("It cannot be recovered.Uncommitted changes go. Atlas has no room to keep the text.");
+  await expect(question(page).getByRole("button", { name: "Discard for good" })).toBeVisible();
   await question(page).getByTestId("git-discard-confirm").click();
   await expect(said(page)).toContainText("Discarded the changes in a.ts");
   await expect(said(page).getByRole("button")).toHaveCount(0);
@@ -190,4 +193,65 @@ test("a file with newer changes is not overwritten: its kept text is copied, a s
   await expect(held(page).getByRole("button", { name: "Copy the kept text" })).toHaveCount(0);
   await expect(held(page).getByRole("button", { name: "Delete again gone.ts" })).toBeVisible();
   expect(await gitActs(page)).toEqual([]);
+});
+
+const many = Array.from({ length: 26 }, (_, index) => rowLike("src/app.ts", `src/file-${String(index).padStart(2, "0")}.ts`, { added: 1, removed: 1 }));
+const past = Array.from({ length: 40 }, (_, index) => ({ hash: String(index).padEnd(40, "0"), shortHash: String(index).padStart(8, "0"), subject: `fix(shop): step ${index}`, author: "Jun", merge: false, isoTime: "2026-12-20T09:00:00+09:00" }));
+const heldLine = (page: Page) => held(page).getByTestId("git-held-line");
+const boxOf = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => {
+  const { top, bottom } = element.getBoundingClientRect();
+  return { top, bottom };
+});
+
+test("the way back keeps to the floor under a long list, and its press brings the held files up", async ({ page }) => {
+  await openTab(page, { held: recordedHeld() }, changesWith(many, { branch: "main" }), past);
+  const column = page.getByTestId("git-column");
+  const floor = (await boxOf(column)).bottom;
+  expect((await boxOf(heldLine(page))).bottom).toBeCloseTo(floor - 44, 0);
+  // The keys keep a row clear of all that stands at the foot.
+  await fileRow(page, "src/file-00.ts").getByRole("button").focus();
+  for (let index = 1; index < 24; index += 1) {
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(async () => (await boxOf(page.locator("[data-row-index]:focus"))).bottom).toBeLessThanOrEqual(floor - 80);
+  }
+  const toggle = heldLine(page).getByRole("button", { name: "4 files you can put back" });
+  await toggle.click();
+  await expect.poll(async () => Math.round((await boxOf(heldLine(page))).top - (await boxOf(column)).top)).toBeLessThanOrEqual(1);
+  await expect(held(page).getByRole("button", { name: "Put back orders.md" })).toBeInViewport();
+
+  // Out of sight again, it is brought back rather than closed.
+  await column.evaluate((element) => element.scrollTo(0, 0));
+  await toggle.click();
+  await expect(held(page).getByRole("button", { name: "Put back orders.md" })).toBeInViewport();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a refused Put back is read whole over the foot, wherever its row stood", async ({ page }) => {
+  await openTab(page, { held: recordedHeld(), putBack: [putBackComesTo("secret changed since")] }, changesWith(many, { branch: "main" }));
+  const column = page.getByTestId("git-column");
+  await heldLine(page).getByRole("button").click();
+  const press = held(page).getByRole("button", { name: "Put back .env" });
+  await expect(press).toBeInViewport();
+  // The row at the very floor, over the heading of the past.
+  await column.evaluate((element) => {
+    const row = element.querySelector('[aria-label="Put back .env"]')!.closest("li")!;
+    element.scrollBy(0, row.getBoundingClientRect().bottom - (element.getBoundingClientRect().bottom - 44));
+  });
+  await press.click();
+  const words = held(page).getByRole("alert").locator("p");
+  await expect(words).toContainText("Move that file somewhere else");
+  const { bottom } = await boxOf(column);
+  await expect.poll(async () => Math.round(bottom - 44 - (await boxOf(words)).bottom)).toBe(8);
+});
+
+test("Discard waits where Git holds another text than the file, and its press says why", async ({ page }) => {
+  await openTab(page, { asks: { "*": discardAsks("refused", "src/partly.ts") } }, changesWith([rowLike("partly.ts", "src/partly.ts"), rows[4]!], { branch: "main" }));
+  const waiting = inPane(page, "src/partly.ts").getByRole("button", { name: /^Discard/ });
+  await expect(waiting).toHaveAttribute("aria-disabled", "true");
+  await expect(inPane(page, "map/new-name.md").getByRole("button", { name: /^Discard/ })).not.toHaveAttribute("aria-disabled", "true");
+  await waiting.click({ force: true });
+  await expect(inPane(page, "src/partly.ts").getByRole("alert")).toContainText("Not discarded.");
+  await expect(question(page)).toHaveCount(0);
+  expect(await repositoryCalls(page, "git_discard")).toEqual([]);
 });

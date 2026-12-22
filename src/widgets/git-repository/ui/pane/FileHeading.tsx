@@ -10,6 +10,7 @@ import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import type { PaneFile } from "../../model/pane-file";
 import { LineCounts } from "../files/LineCounts";
 import type { RowWords } from "../files/use-row-words";
+import { FolderBeside } from "./FolderBeside";
 import { PaneSentence } from "./PaneSentence";
 
 /** What is said of the file beside its folder: why it stays out, what happened to it, its kind and size. */
@@ -35,7 +36,6 @@ export function FileHeading({ file, words, tick, onRenew, press, children }: {
   // These have a whole sentence under the heading, and no lines to count.
   const isRefused = file.row !== null && file.row.noTick !== null;
   const saysItBelow = isRefused || file.isSecret;
-  const folder = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
   return (
     <div className="sticky top-0 z-1 bg-[color:var(--color-panel)]">
       <div className="flex h-14 items-center gap-3 pr-(--git-edge) pl-6">
@@ -57,11 +57,8 @@ export function FileHeading({ file, words, tick, onRenew, press, children }: {
             testId="git-pane-name"
             className="font-mono text-title leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] @max-[1036px]/git:text-body-lg"
           />
-          {/* Takes what the name leaves, so a long folder never cuts the name. */}
-          {folder ? (
-            <span title={folder} className="max-w-max min-w-0 grow basis-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">
-              {folder}
-            </span>
+          {file.path.includes("/") ? (
+            <FolderBeside path={file.path} beside={[words.reason, words.happened, words.instead?.words].join("|")} />
           ) : null}
           {words.reason && !saysItBelow ? <span className={BESIDE}>{words.reason}</span> : null}
           {words.happened ? <span className={BESIDE}>{words.happened}</span> : null}
