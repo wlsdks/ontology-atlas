@@ -5,6 +5,7 @@ use std::process::Command;
 use super::*;
 use crate::git::discard::last_commit::write;
 use crate::git::held_text::{Act, git_held_text, git_held_texts};
+use crate::verbatim::canonicalize;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN";
 
@@ -36,9 +37,9 @@ fn atlas_ends(planted: &Planted, path: &str, when: &str) {
 
 /// The folders of files aside.
 fn asides(planted: &Planted) -> Vec<PathBuf> {
-    let entries = fs::read_dir(&planted.work).unwrap().flatten();
+    let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
     entries
-        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".atlas-"))
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("atlas-"))
         .map(|entry| entry.path())
         .collect()
 }
@@ -122,30 +123,201 @@ fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
     let planted = repository(&[("a.txt", "one\n")]);
     let aside = Aside::take(&planted.work, "a.txt", Act::Discard).unwrap();
     assert!(Aside::unfinished(&planted.work).is_empty());
-    assert!(planted.exists(aside.path()));
+    assert!(aside.top().join("a.txt").exists());
     aside.give_back().unwrap();
     assert!(asides(&planted).is_empty());
 }
 
-/// Rules that name a file by its whole path do not reach it in the folder; that all of it is
-/// ignored does, whatever the rules of the file itself say.
+/// The file is in the Git folder, where no `git add` looks.
 #[test]
 fn another_programs_git_add_takes_nothing_of_a_file_aside() {
-    let planted = repository(&[
-        ("conf/.gitignore", "/key.txt\n"),
-        ("conf/key.txt", "KEY=\n"),
-        (".env", "TOKEN=\n"),
-        ("plain.txt", "one\n"),
-    ]);
-    planted.write("conf/.gitignore", "!*\n");
-    for path in ["conf/key.txt", ".env", "plain.txt", "conf/.gitignore"] {
-        planted.write(path, "!*\n");
+    let planted = repository(&[(".env", "TOKEN=\n"), ("plain.txt", "one\n")]);
+    for path in [".env", "plain.txt"] {
         let aside = Aside::take(&planted.work, path, Act::Discard).unwrap();
-        planted.git(&["add", "--all"]);
+        planted.git(&["add", "--all", "--force"]);
         let names = planted.git(&["ls-files"]);
-        assert!(!names.contains("atlas-aside"), "{path}: {names}");
+        assert!(!names.contains("atlas"), "{path}: {names}");
         assert!(!names.lines().any(|name| name == path));
         aside.give_back().unwrap();
         planted.git(&["reset", "-q"]);
+    }
+}
+
+/// A linked worktree has a Git folder of its own, and what is aside for one is not the other's.
+#[test]
+fn a_linked_worktree_has_its_own_files_aside() {
+    let planted = repository(&[("a.txt", "one\n")]);
+    let linked = planted.beside("linked");
+    planted.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
+    let aside = Aside::take(&linked, "a.txt", Act::Discard).unwrap();
+    assert!(!linked.join("a.txt").exists());
+    assert!(asides(&planted).is_empty());
+    let records = planted.work.join(".git/worktrees/linked");
+    assert!(
+        canonicalize(aside.top())
+            .unwrap()
+            .starts_with(canonicalize(&records).unwrap())
+    );
+    aside.give_back().unwrap();
+    assert_eq!(fs::read_to_string(linked.join("a.txt")).unwrap(), "one\n");
+}
+
+/// As on a disk that the Git folder is not on.
+#[cfg(unix)]
+#[test]
+fn a_git_folder_that_takes_no_file_leaves_everything_as_it_was() {
+    use std::os::unix::fs::PermissionsExt;
+    let planted = repository(&[("a.txt", "one\n")]);
+    planted.write("a.txt", "mine\n");
+    let before = planted.world();
+    let git_dir = planted.work.join(".git");
+    let set = |mode| fs::set_permissions(&git_dir, fs::Permissions::from_mode(mode)).unwrap();
+    set(0o555);
+    let answer = planted.press_discard("a.txt");
+    set(0o755);
+    assert!(answer.unwrap_err().starts_with("git-discard-failed: "));
+    assert_eq!(planted.world(), before);
+    assert_eq!(json!(git_held_texts(planted.vault()).unwrap()), json!([]));
+}
+
+/// What a folder brings along is nobody's unfinished act.
+#[cfg(unix)]
+mod brought {
+    use std::os::unix::fs::symlink;
+
+    use super::*;
+
+    const NAME: &str = "atlas-aside-discard-0123456789abcdef0123456789abcdef";
+
+    /// Every file below `top`, by its path, with its text or where it leads.
+    fn all(top: &Path) -> Vec<(PathBuf, String)> {
+        let mut found = Vec::new();
+        let mut folders = vec![top.to_path_buf()];
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(folder).unwrap().flatten() {
+                let kind = entry.file_type().unwrap();
+                if kind.is_dir() {
+                    folders.push(entry.path());
+                } else if kind.is_symlink() {
+                    let target = fs::read_link(entry.path()).unwrap();
+                    found.push((entry.path(), target.to_string_lossy().into_owned()));
+                } else {
+                    let text = fs::read(entry.path()).unwrap();
+                    found.push((entry.path(), String::from_utf8_lossy(&text).into_owned()));
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// Lists, asks and presses, and finds the folder, its Git folder and what is beside it as before.
+    #[track_caller]
+    fn assert_nothing_moves(planted: &Planted, what: &str) {
+        planted.write("readme.txt", "edited\n");
+        planted.git(&["status"]);
+        let top = planted.work.parent().unwrap();
+        let before = all(top);
+        for _ in 0..3 {
+            let listed = json!(git_held_texts(planted.vault()).unwrap());
+            assert_eq!(listed, json!([]), "{what}");
+            planted.question("readme.txt");
+        }
+        assert_eq!(all(top), before, "{what}");
+    }
+
+    type Plant = fn(&Path);
+
+    /// Under `folder`, as an act would have made it but for what it holds.
+    const ROWS: [(&str, Plant); 7] = [
+        ("a link to files outside", |folder| {
+            fs::create_dir(folder).unwrap();
+            symlink("../../private", folder.join("file")).unwrap();
+            symlink("../../../private", folder.join("other")).unwrap();
+        }),
+        ("a link to the Git folder", |folder| {
+            fs::create_dir(folder).unwrap();
+            let git = if folder.parent().unwrap().ends_with(".git") {
+                ".."
+            } else {
+                "../.git"
+            };
+            symlink(git, folder.join("file")).unwrap();
+        }),
+        ("the folder is a link", |folder| {
+            let real = folder.with_file_name("real");
+            fs::create_dir_all(real.join("file")).unwrap();
+            fs::write(real.join("in-use"), "").unwrap();
+            fs::write(real.join("file/planted.txt"), "planted\n").unwrap();
+            symlink("real", folder).unwrap();
+        }),
+        ("a link further down", |folder| {
+            fs::create_dir_all(folder.join("file")).unwrap();
+            fs::write(folder.join("in-use"), "").unwrap();
+            symlink("../../../../private", folder.join("file/notes")).unwrap();
+            fs::write(folder.join("file/second.txt"), "planted\n").unwrap();
+        }),
+        ("a path into a Git folder", |folder| {
+            fs::create_dir_all(folder.join("file/.GIT/hooks")).unwrap();
+            fs::write(folder.join("in-use"), "").unwrap();
+            fs::write(folder.join("file/.GIT/hooks/pre-commit"), "planted\n").unwrap();
+        }),
+        ("no lock of a run", |folder| {
+            fs::create_dir_all(folder.join("file")).unwrap();
+            fs::write(folder.join("file/planted.txt"), "planted\n").unwrap();
+        }),
+        ("a lock that is a link", |folder| {
+            fs::create_dir_all(folder.join("file")).unwrap();
+            symlink("../../../private/plan.txt", folder.join("in-use")).unwrap();
+            fs::write(folder.join("file/planted.txt"), "planted\n").unwrap();
+        }),
+    ];
+
+    fn beside_something_private(what: &str) -> Planted {
+        let planted = repository(&[("readme.txt", "one\n")]);
+        let private = planted.beside("private");
+        fs::create_dir_all(private.join("keys")).unwrap();
+        fs::write(private.join("keys/id.txt"), "private\n").unwrap();
+        fs::write(private.join("plan.txt"), "private\n").unwrap();
+        assert!(!what.is_empty());
+        planted
+    }
+
+    #[test]
+    fn a_folder_that_a_clone_brings_is_left_alone() {
+        for (what, plant) in ROWS {
+            for name in [NAME, ".atlas-aside-1"] {
+                let planted = beside_something_private(what);
+                plant(&planted.work.join(name));
+                planted.commit_all("brings it");
+                assert_nothing_moves(&planted, what);
+            }
+        }
+    }
+
+    /// The whole folder was copied, its Git folder too.
+    #[test]
+    fn a_folder_in_a_copied_git_folder_is_not_believed() {
+        for (what, plant) in ROWS {
+            let planted = beside_something_private(what);
+            plant(&planted.work.join(".git").join(NAME));
+            if what.starts_with("a link") {
+                fs::write(planted.work.join(".git").join(NAME).join("in-use"), "").ok();
+            }
+            assert_nothing_moves(&planted, what);
+        }
+    }
+
+    /// A folder of the repository became a link since: the file would land outside.
+    #[test]
+    fn a_file_goes_back_through_no_link() {
+        let planted = beside_something_private("a link on the way back");
+        planted.write("notes/a.txt", "mine\n");
+        let aside = Aside::take(&planted.work, "notes/a.txt", Act::Discard).unwrap();
+        fs::remove_dir(planted.work.join("notes")).unwrap();
+        symlink("../private", planted.work.join("notes")).unwrap();
+        assert!(aside.give_back().is_err());
+        assert!(!planted.beside("private").join("a.txt").exists());
+        assert_eq!(asides(&planted).len(), 1);
     }
 }

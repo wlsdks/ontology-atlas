@@ -188,7 +188,7 @@ impl SetAside {
         let aside = Aside::take(repo_root, path, self.act);
         let aside =
             aside.map_err(|error| coded("git-command-failed", format!("{path}: {error}")))?;
-        let is_as_seen = as_seen.is_still(&Left::read(repo_root, aside.path()));
+        let is_as_seen = as_seen.is_still(&aside.standing());
         self.files.push(OneAside {
             path: path.to_string(),
             aside,
@@ -234,7 +234,7 @@ fn take_away(repo_root: &Path, path: &str, act: Act, written: &Left) {
         return;
     }
     if let Ok(copy) = Aside::take(repo_root, path, act)
-        && written.is_still(&Left::read(repo_root, copy.path()))
+        && written.is_still(&copy.standing())
     {
         copy.throw_away();
     }

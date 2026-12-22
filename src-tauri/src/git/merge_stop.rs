@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::discard::take_up_unfinished;
+use super::discard::{take_up_unfinished, take_up_when_idle};
 use super::held_files::readable;
-use super::held_text::one_at_a_time;
+use super::held_text::OnlyAct;
 use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
 use super::repository_files::printed;
@@ -231,7 +231,7 @@ pub fn git_conflict_settle(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let only_act = one_at_a_time();
+        let only_act = OnlyAct::wait(&repo_root);
         take_up_unfinished(&repo_root, &only_act);
         let may_replace = replace.unwrap_or(false);
         let answer = settle::settle(&repo_root, &path, &stamp, choice, may_replace);
@@ -272,7 +272,7 @@ pub fn git_merge_abort_ask(vault_path: String) -> Result<Option<GitAbortQuestion
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        take_up_unfinished(&repo_root, &one_at_a_time());
+        take_up_when_idle(&repo_root);
         ask(&repo_root).map(Some)
     })
 }
@@ -334,7 +334,7 @@ pub fn git_merge_abort(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let only_act = one_at_a_time();
+        let only_act = OnlyAct::wait(&repo_root);
         take_up_unfinished(&repo_root, &only_act);
         let answer = match press_abort(&repo_root, &question) {
             Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
@@ -419,7 +419,7 @@ pub fn git_merge_finish(
         let Some(repo_root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        let _only_act = one_at_a_time();
+        let _only_act = OnlyAct::wait(&repo_root);
         finish::finish(&repo_root, &files).map(Some)
     })
 }

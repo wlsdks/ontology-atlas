@@ -114,7 +114,7 @@ pub(super) fn clear(repo_root: &Path, head: &str, path: &str) {
     let Ok(aside) = Aside::take(repo_root, path, Act::Discard) else {
         return;
     };
-    if written.is_still(&Left::read(repo_root, aside.path())) {
+    if written.is_still(&aside.standing()) {
         aside.throw_away();
     }
 }

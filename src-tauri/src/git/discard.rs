@@ -15,7 +15,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 
-use super::held_text::one_at_a_time;
+use super::held_text::OnlyAct;
 use super::repo::find_repo_root;
 use super::runner::validate_vault_dir;
 use crate::app_shell::trash::{of_this_computer, show};
@@ -29,7 +29,7 @@ mod tests;
 mod unfinished;
 
 pub(super) use last_commit::left;
-pub(super) use unfinished::take_up_unfinished;
+pub(super) use unfinished::{take_up_unfinished, take_up_when_idle};
 
 use case::{Asked, Case, Goes, Instead, Why};
 
@@ -108,7 +108,7 @@ pub fn git_discard_ask(
             old_path,
             stamp,
         };
-        take_up_unfinished(&root, &one_at_a_time());
+        take_up_when_idle(&root);
         let trash = of_this_computer();
         let case = Case::read(&root, &asked, trash.is_here())?;
         Ok(Some(match case {
@@ -145,7 +145,7 @@ pub fn git_discard(
             stamp,
         };
         let trash = of_this_computer();
-        let only_act = one_at_a_time();
+        let only_act = OnlyAct::wait(&root);
         take_up_unfinished(&root, &only_act);
         let answer = match Case::read(&root, &asked, trash.is_here())? {
             Case::Changed => GitDiscardAnswer::Changed,

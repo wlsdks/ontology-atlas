@@ -53,9 +53,9 @@ fn atlas_ends(planted: &Planted, act: &str, when: &str, step: &str) {
 
 /// The folders of files aside.
 fn asides(planted: &Planted) -> usize {
-    let entries = fs::read_dir(&planted.work).unwrap().flatten();
+    let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
     let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
-    names.filter(|name| name.starts_with(".atlas-")).count()
+    names.filter(|name| name.starts_with("atlas-")).count()
 }
 
 fn held(planted: &Planted) -> Value {

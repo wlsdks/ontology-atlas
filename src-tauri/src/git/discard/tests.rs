@@ -13,6 +13,7 @@ use crate::git::held_text::{self, Act, Aside, MOST_HELD, Standing, Taking, git_p
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 
+mod at_once;
 #[cfg(target_os = "macos")]
 mod recorded;
 mod refusals;

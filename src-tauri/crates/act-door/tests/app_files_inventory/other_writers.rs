@@ -132,8 +132,8 @@ pub const NO_APP_FILE: [(&str, &str); 35] = [
         "that text, into the file",
     ),
     (
-        "ontology_atlas::git::held_text::aside::mark_folder",
-        "Git's ignore rule for the file aside, removed with the act",
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "the lock beside a file aside, in the repository's Git folder, removed with the act",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
@@ -223,9 +223,9 @@ pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
         "reads the one in the person's home folder",
     ),
     (
-        "ontology_atlas::git::held_text::aside::mark_folder",
-        ".gitignore",
-        "writes one for Git into the folder of a file aside, in no place of the app's own",
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "in-use",
+        "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",

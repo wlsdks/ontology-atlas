@@ -104,9 +104,9 @@ fn last_commit(
     let is_as_asked = match &aside {
         // Only now can nobody write it any more, so only now is it the text that was asked about.
         Some(aside) => {
-            is_the_one_asked(repo_root, open, aside)
+            is_the_one_asked(open, aside)
                 && (!open.is_held()
-                    || Standing::read(repo_root, aside.path())
+                    || Standing::read(aside.top(), path)
                         .is_some_and(|was| taking.hold(path, was, open.is_withheld)))
         }
         None => !open.is_held() || taking.hold(path, Standing::Nothing, open.is_withheld),
@@ -130,10 +130,8 @@ fn last_commit(
     Ok(done(number, None))
 }
 
-fn is_the_one_asked(repo_root: &Path, open: &Open, aside: &Aside) -> bool {
-    let mut moved = open.file.clone();
-    moved.path = aside.path().to_string();
-    look_at(repo_root, &moved, 0).stamp == open.stamp
+fn is_the_one_asked(open: &Open, aside: &Aside) -> bool {
+    look_at(aside.top(), &open.file, 0).stamp == open.stamp
 }
 
 /// The last commit's version on disk and in the index, or neither.
