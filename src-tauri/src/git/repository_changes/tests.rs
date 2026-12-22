@@ -91,6 +91,16 @@ fn conflicts_come_first_then_documents_then_folders_and_the_top_last() {
 }
 
 #[test]
+fn a_folder_stands_before_its_subfolders_and_no_other_folder_between_them() {
+    let planted = Planted::new("changes-folders", &[("a.txt", "1\n")]);
+    for path in ["src-tauri/c.rs", "src/app/b.ts", "src/z.ts", "src/a.ts"] {
+        planted.write(path, "1\n");
+    }
+    let sorted = ["src/a.ts", "src/z.ts", "src/app/b.ts", "src-tauri/c.rs"];
+    assert_eq!(paths(&planted.changes()), sorted);
+}
+
+#[test]
 fn staged_files_alone_start_ticked_once_there_are_any() {
     let planted = Planted::new("changes-ticks", &[("a.txt", "1\n"), ("b.txt", "1\n")]);
     planted.write("a.txt", "2\n");

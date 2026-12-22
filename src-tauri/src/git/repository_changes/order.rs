@@ -46,7 +46,7 @@ enum Group {
 
 /// Sorts `files` and says of each whether it is a document of the open folder.
 pub(super) fn sort(files: &mut Vec<ChangedFile>, documents: &Documents<'_>) -> Vec<bool> {
-    let mut sorted: Vec<((Group, String, String), bool, ChangedFile)> = files
+    let mut sorted: Vec<((Group, Vec<String>, String), bool, ChangedFile)> = files
         .drain(..)
         .map(|file| {
             let is_document = documents.holds(&file.path);
@@ -60,7 +60,9 @@ pub(super) fn sort(files: &mut Vec<ChangedFile>, documents: &Documents<'_>) -> V
             } else {
                 Group::InAFolder
             };
-            let key = (group, folder.to_string(), name.to_string());
+            // Part by part: as one text `src-tauri` stands between `src` and `src/app`.
+            let folders = folder.split('/').map(str::to_string).collect();
+            let key = (group, folders, name.to_string());
             (key, is_document, file)
         })
         .collect();
