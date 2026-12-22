@@ -277,9 +277,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       }
       const undone = new Set(outcome.keys);
       const left = press.rows.filter((row) => !undone.has(row.key));
+      const listed = press.listed.filter((row) => !undone.has(rowKey(row)));
+      const names = listed.map((row) => row.name);
+      const rest = { ...press, rows: left, listed, names, rewritten: press.rewritten.filter((name) => names.includes(name)) };
       desk.change((now) => ({
         returned: [...now.returned.filter((row) => !undone.has(rowKey(row))), ...press.listed.filter((row) => undone.has(rowKey(row)))],
-        presses: left.length > 0 ? { ...now.presses, [id]: { ...press, rows: left } } : without(now.presses, id),
+        presses: left.length > 0 ? { ...now.presses, [id]: rest } : without(now.presses, id),
       }));
       tell(desk, id, null);
     });

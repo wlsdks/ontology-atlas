@@ -312,6 +312,20 @@ describe('what a mark covers', () => {
     expect(result.current.triage.total).toBe(1);
   });
 
+  it('names only the parts still marked once an Undo took some of a press back', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input), { rewritten: pathsOf(input) }));
+    const { result } = board(list);
+    await steadied(result);
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.settled).toBe(2));
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: LATER, undone: ['capabilities/a.md'], skipped: ['capabilities/b.md'], detail: null });
+    act(() => result.current.undo(Object.keys(result.current.presses)[0]));
+    await waitFor(() => expect(result.current.triage.total).toBe(1));
+    expect(Object.values(result.current.presses)).toMatchObject([{ names: ['b'], rewritten: ['b'], rows: [{ key: 'capability:b' }] }]);
+    expect(result.current.settled).toBe(1);
+  });
+
   it('has a second press wait until the first has committed', async () => {
     const list = partsAt({ a: ONE, b: ONE });
     const [a, b] = staleRows(list);
