@@ -56,9 +56,16 @@ function patch(key: string, change: Partial<KeptPanel>) {
   publish(panels.map((panel) => (panel.key === key ? { ...panel, ...change } : panel)));
 }
 
-/** Whether a turn may keep running once its screen is gone (`parksTurns`). */
+/** Whether a turn may keep running once its screen is gone, and so also be answered from another one. */
+export function turnRunsAway(
+  parksTurns: AcpChatPanelProps['parksTurns'],
+  turn: Pick<KeptPanel, 'readOnly' | 'outlives'>,
+): boolean {
+  return parksTurns !== 'chosen' || turn.readOnly || turn.outlives;
+}
+
 function mayRunAway(panel: KeptPanel): boolean {
-  return panel.busy && (panel.props.parksTurns !== 'chosen' || panel.readOnly || panel.outlives);
+  return panel.busy && turnRunsAway(panel.props.parksTurns, panel);
 }
 
 function holdsFolder(panel: KeptPanel): boolean {

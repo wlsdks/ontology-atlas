@@ -12,6 +12,7 @@ import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
+import { turnRunsAway } from '../model/kept-panels';
 import { KeptPanelSeat, useFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -153,6 +154,7 @@ export function AcpChatPanelBody({
   onTurnStopChange,
   turnReadOnly,
   turnOutlivesScreen,
+  parksTurns,
   folderBusy = null,
   onTurnWorkChange,
   turnSilenceLimitMs,
@@ -469,13 +471,15 @@ export function AcpChatPanelBody({
   const askSummary = pending ? askSummaryOf(pending, vaultRoot) : null;
   // Running answers in place only what its row shows whole, through the card's own answer; the
   // review that holds the card's Allow back holds this one too. The card's own acceptance step
-  // exists only for an ontology write, which Running never answers.
-  const runningAnswer = pending ? runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
+  // exists only for an ontology write, which Running never answers. A turn the keeper would end at
+  // the answer, its screen being gone, is answered only there.
+  const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
+  const runningAnswer = !pending ? null : !answerableAway ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
     hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
     acceptingMeaning: false,
     reviewStatus: taskMeaningReview.status,
     executionBlocked: taskMeaningReview.executionBlocked,
-  })) : null;
+  }));
   usePublishChatWait(pending && askSummary ? {
     key: chatWaitKeyOf(pending.request, sessionId),
     agent: runtimeLabel || null,
