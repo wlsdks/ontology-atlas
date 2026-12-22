@@ -18,7 +18,7 @@ export function useHeldRequest({
   sendAsPerson,
   setNextStepsDismissed,
   onTypedRequestChange,
-  onTypedRequestSent,
+  onTypedRequestSettled,
   handedRequests,
   takeHandedRequests,
 }: {
@@ -31,18 +31,20 @@ export function useHeldRequest({
   sendAsPerson: (text: string) => void;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
-  onTypedRequestSent?: () => void;
-  handedRequests?: readonly HeldRequest[];
+  onTypedRequestSettled?: () => void;
+  handedRequests?: readonly unknown[];
   takeHandedRequests?: () => readonly HeldRequest[];
 }) {
+  // A kept panel's composer may be out of sight, so its keeper hands the words back once it shows.
+  const kept = onTypedRequestSettled !== undefined;
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
   const returnHeldToComposer = useCallback((held: HeldRequest) => {
-    setHeldRequest(null);
     setDraft((current) => (current.trim() ? `${held.lead}\n\n${current}` : held.lead));
     setSeatedDetail((current) => current ?? held.seatedDetail);
   }, [setDraft, setSeatedDetail]);
   if (heldRequest && !heldRequestStillMeant(heldRequest, { runtimeId, vaultRoot, connectStopped, status })) {
-    returnHeldToComposer(heldRequest);
+    setHeldRequest(null);
+    if (!kept) returnHeldToComposer(heldRequest);
   }
   useEffect(() => {
     onTypedRequestChange?.(heldRequest, () => setHeldRequest(null));
@@ -51,14 +53,22 @@ export function useHeldRequest({
     if (handedRequests?.length) takeHandedRequests?.().forEach(returnHeldToComposer);
   }, [handedRequests, returnHeldToComposer, takeHandedRequests]);
   const sendHeldRequest = useCallback((held: HeldRequest) => {
-    onTypedRequestSent?.();
+    onTypedRequestSettled?.();
     setHeldRequest(null);
     setNextStepsDismissed(false);
     sendAsPerson(held.text);
-  }, [onTypedRequestSent, sendAsPerson, setNextStepsDismissed]);
+  }, [onTypedRequestSettled, sendAsPerson, setNextStepsDismissed]);
   const returnHeld = useCallback(() => {
-    if (heldRequest) returnHeldToComposer(heldRequest);
-  }, [heldRequest, returnHeldToComposer]);
+    if (!heldRequest) return;
+    onTypedRequestSettled?.();
+    setHeldRequest(null);
+    returnHeldToComposer(heldRequest);
+  }, [heldRequest, onTypedRequestSettled, returnHeldToComposer]);
+  /** For a request that another one overtakes, wherever the panel stands. */
+  const giveHeldUp = useCallback(() => {
+    if (kept) setHeldRequest(null);
+    else returnHeld();
+  }, [kept, returnHeld]);
 
-  return { heldRequest, setHeldRequest, sendHeldRequest, returnHeld };
+  return { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp };
 }

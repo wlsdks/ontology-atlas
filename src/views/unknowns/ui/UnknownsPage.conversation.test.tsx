@@ -264,6 +264,22 @@ it('gives back what was typed in its conversation when Review goes before the ag
   expect(prompts()).toHaveLength(0);
 });
 
+it('does not deny an answer that goes on when it gives back what was typed beside it', async () => {
+  await open('needsYou');
+  await sendFromNeedsYou();
+  await show({ shown: 'review' });
+  await openDoor();
+  await waitFor(() => expect(dockedPanel()).not.toBeNull());
+  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await screen.findByTestId('acp-starting-held');
+  await show({ shown: 'elsewhere' });
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.besideTidy the notes']));
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  expect(prompts()[0]).toContain('The finance lead.');
+});
+
 it('gives the settle back when its dock is closed before the agent is ready', async () => {
   await open('review');
   await settle();

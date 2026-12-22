@@ -1,15 +1,18 @@
 import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-panel/chat-panel-props';
-import { strayWords } from './stray-words';
+import { openingLedger } from './opening-ledger';
+import { strayWords, type UnsentWords } from './stray-words';
 
-/**
- * A request its conversation has yet to send: a `door` the person pressed, one `typed` for a starting
- * agent, or typed `words` on their way to a composer, which no panel sends by itself.
- */
+/** Whether anything else of the conversation goes on, which the words given back must not deny. */
+export type NotSentReason = 'alone' | 'beside' | 'replaced';
+
+/** A request its conversation has yet to send: a `door` the person pressed, or one `typed` for a starting agent. */
 export type WaitingRequest = {
   text: string;
-  /** Ends the wait: nothing sends the request, or names it again. */
+  /** What a message calls it. */
+  named: string;
+  /** Ends the wait: nothing sends the request or names it again, and typed words wait for their dock's composer. */
   settle: () => void;
-} & ({ kind: 'door'; nonce: number; shown?: string } | { kind: 'typed' | 'words' });
+} & ({ kind: 'door'; nonce: number } | { kind: 'typed' });
 
 /** `takeBack` empties the panel's own copy, so a request given back in words is never sent there. */
 interface TypedRequest {
@@ -49,8 +52,10 @@ export interface KeptPanel {
   withdraw: (() => void) | null;
   /** The host of a request whose screen has gone; without `withdraw`, one behind a turn still running. */
   left: LeftRequest | null;
-  /** Typed requests the panel takes into its composer. */
-  handed: readonly HeldRequest[];
+  /** Typed requests the panel takes into its composer once that is on screen. */
+  handed: readonly UnsentWords[];
+  /** A door's request followed here behind a turn, for a screen that came back without it. */
+  carried: OpeningRequest | null;
   /** Set from a throw until the panel reports again, with the request it had then. */
   broke: { nonce: number | null } | null;
   /** How many times a new request has rebuilt a panel that threw. */
@@ -81,38 +86,77 @@ const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
-const typedSentReporters = new Map<string, () => void>();
+const typedSettledReporters = new Map<string, () => void>();
 const handedTakers = new Map<string, () => readonly HeldRequest[]>();
+const stopReporters = new Map<string, (nonce: number, over?: boolean) => void>();
 const stuckReporters = new Map<string, (nonce: number | null) => void>();
 /** What the person typed in each panel for an agent that is still starting. */
 const typedRequests = new Map<string, TypedRequest>();
-/** The request each panel shows it could not send. */
-const stuckRequests = new Map<string, number>();
-/** Requests sent or taken back: a host may go on passing one, to this panel or to the next tool's. */
-const spentRequests = new Set<number>();
+/** Says on whatever screen is open that a request was not sent. */
+let sayNotSent: ((named: string, reason: NotSentReason) => void) | null = null;
 
 function withStrayWords(panel: KeptPanel): KeptPanel {
   const stray = panel.seated ? strayWords.take(panel.key) : [];
   return stray.length > 0 ? { ...panel, handed: [...panel.handed, ...stray] } : panel;
 }
 
+/** Whether the person can see the panel's composer and what it says. */
+export function onScreen(panel: KeptPanel): boolean {
+  return panel.seated && panel.props.putAway !== true;
+}
+
+/** Whether the conversation has work of its own, so the agent did start or something is still to be sent. */
+const atWork = (panel: KeptPanel | undefined) => panel !== undefined && (panel.busy || panel.withdraw !== null);
+
 function publish(next: readonly KeptPanel[]) {
   const gone = panels.filter((panel) => !next.some((other) => other.key === panel.key));
   for (const panel of gone) {
     const typed = panel.left ? undefined : typedRequests.get(panel.key);
-    strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, typed.held] : panel.handed);
+    strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, sentReporters, typedReporters, typedSentReporters, handedTakers, stuckReporters, typedRequests, stuckRequests]) {
+  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   listeners.forEach((listener) => listener());
-  for (const panel of gone) panel.left?.unsent();
+  const beside = gone.some(atWork);
+  for (const { text } of strayWords.tell()) sayNotSent?.(text, beside ? 'beside' : 'alone');
+  for (const panel of gone) {
+    const stopped = openingLedger.forget(panel.key);
+    if (stopped !== null) panel.props.onOpeningRequestUnsent?.(stopped);
+    panel.left?.unsent();
+  }
 }
 
 function patch(key: string, change: Partial<KeptPanel>) {
   if (!panels.some((panel) => panel.key === key)) return;
   publish(panels.map((panel) => (panel.key === key ? { ...panel, ...change } : panel)));
+}
+
+/** Takes a door's request from every panel but the one that sends it, or from all; never from one it went on in. */
+function dropCopies(nonce: number, owner?: string) {
+  const carries = (panel: KeptPanel) => panel.key !== owner && panel.props.openingRequest?.nonce === nonce
+    && (owner === undefined || (panel.left === null && panel.withdraw === null));
+  if (!panels.some(carries)) return;
+  publish(panels.map((panel) => (carries(panel) ? { ...panel, carried: null, props: { ...panel.props, openingRequest: null } } : panel)));
+}
+
+/** Nothing sends the request after this; false when it was sent or taken back before. */
+function takeBack(nonce: number): boolean {
+  if (!openingLedger.spend(nonce)) return false;
+  dropCopies(nonce);
+  return true;
+}
+
+/** Puts words nothing sends in the panel's composer, with a message while that is out of sight. */
+function handWords(panel: KeptPanel, held: HeldRequest) {
+  const told = !onScreen(panel);
+  if (told) {
+    const door = panel.props.openingRequest;
+    const doorWaits = door && !openingLedger.isSpent(door.nonce) && !openingLedger.showsUnsent(panel.key, door.nonce);
+    sayNotSent?.(held.text, atWork(panel) || doorWaits ? 'beside' : 'alone');
+  }
+  patch(panel.key, { handed: [...panel.handed, { held, told }] });
 }
 
 /** Whether a turn may keep running once its screen is gone, and so also be answered from another one. */
@@ -168,12 +212,30 @@ function rebuiltFor(panel: KeptPanel, props: AcpChatPanelProps): Partial<KeptPan
 }
 
 /** A request held for a connecting agent goes on under a dock whose own session is not on yet. */
-function propsFor(panel: KeptPanel, props: AcpChatPanelProps): AcpChatPanelProps {
+function propsFor(panel: KeptPanel, screenProps: AcpChatPanelProps): AcpChatPanelProps {
+  const carried = panel.carried && !openingLedger.isSpent(panel.carried.nonce) ? panel.carried : null;
+  const props = carried && !screenProps.openingRequest ? { ...screenProps, openingRequest: carried } : screenProps;
   return panel.withdraw === null ? props : { ...props, sessionEnabled: true };
 }
 
+/** A request the person presses takes the place of one the panel carried for a screen that came back. */
+function replaceCarried(key: string, props: AcpChatPanelProps) {
+  const carried = panels.find((panel) => panel.key === key)?.carried;
+  if (!carried || !props.openingRequest || props.openingRequest.nonce === carried.nonce) return;
+  const named = openingLedger.nameOf(carried);
+  if (takeBack(carried.nonce) && carried.text !== props.openingRequest.text) sayNotSent?.(named, 'replaced');
+}
+
+/** One panel owns a door's request: the one its screen shows now, unless the person stopped it in another. */
+function ownRequest(key: string, props: AcpChatPanelProps) {
+  const nonce = props.openingRequest?.nonce;
+  if (nonce === undefined) return;
+  if (!openingLedger.stoppedElsewhere(key, nonce)) dropCopies(nonce, key);
+  else if (takeBack(nonce)) props.onOpeningRequestUnsent?.(nonce);
+}
+
 function withoutSpent(props: AcpChatPanelProps): AcpChatPanelProps {
-  return props.openingRequest && spentRequests.has(props.openingRequest.nonce) ? { ...props, openingRequest: null } : props;
+  return props.openingRequest && openingLedger.isSpent(props.openingRequest.nonce) ? { ...props, openingRequest: null } : props;
 }
 
 /** The props of the screen that went, telling the request's host what becomes of it. */
@@ -197,7 +259,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null, left: null, handed: [],
+    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
@@ -233,16 +295,23 @@ export const keptPanels = {
   },
   read: () => panels,
   readNone: () => NONE,
+  /** Where a request that fails out of sight, or goes with its dock, is said not to have been sent. */
+  sayThrough(say: typeof sayNotSent) {
+    sayNotSent = say;
+  },
   park(element: HTMLElement | null) {
     parking = element;
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
   seat(key: string, screenProps: AcpChatPanelProps): HTMLDivElement {
+    ownRequest(key, screenProps);
+    replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const rest = withoutRivals(key, props);
     const found = rest.find((panel) => panel.key === key);
     if (found) {
-      const back = !found.left ? found : { ...found, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : {}) };
+      const back = !found.left ? found
+        : { ...found, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? null }) };
       publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), seated: true, held: false } : panel)));
       found.left?.taken();
       return found.node;
@@ -273,32 +342,39 @@ export const keptPanels = {
    * What a conversation has yet to send, first what it sends first. Not what already goes on from an
    * earlier leave, nor a door's request the panel has shown it could not send.
    */
-  waitingRequests(key: string, request: OpeningRequest | null): readonly WaitingRequest[] {
+  waitingRequests(key: string, pressed: OpeningRequest | null): readonly WaitingRequest[] {
     const panel = panels.find((candidate) => candidate.key === key);
+    const request = pressed ?? panel?.carried;
     const waiting: WaitingRequest[] = [];
     const goesOn = panel?.left && panel.props.openingRequest?.nonce === request?.nonce;
-    if (request?.text && !goesOn && !spentRequests.has(request.nonce) && stuckRequests.get(key) !== request.nonce) {
-      const { nonce, text, shown } = request;
-      waiting.push({ kind: 'door', nonce, text, shown, settle: () => spentRequests.add(nonce) });
+    if (request?.text && !goesOn && !openingLedger.isSpent(request.nonce) && !openingLedger.showsUnsent(key, request.nonce)) {
+      const { nonce, text } = request;
+      waiting.push({ kind: 'door', nonce, text, named: openingLedger.nameOf(request), settle: () => takeBack(nonce) });
     }
     const typed = panel?.left ? undefined : typedRequests.get(key);
     if (typed) {
-      waiting.push({ kind: 'typed', text: typed.held.text, settle: () => {
+      const { held } = typed;
+      waiting.push({ kind: 'typed', text: held.text, named: held.text, settle: () => {
         typedRequests.delete(key);
         typed.takeBack();
+        strayWords.add(key, held.runtimeId, [{ held, told: true }]);
       } });
     }
-    const words = [...panel?.handed ?? [], ...strayWords.take(key)];
-    if (words.length > 0) patch(key, { handed: [] });
-    for (const { text } of words) waiting.push({ kind: 'words', text, settle: () => {} });
     return waiting;
   },
-  /** Marks a door's request as one nothing sends any more; false when it was sent or taken back before. */
-  settleRequest(nonce: number): boolean {
-    if (spentRequests.has(nonce)) return false;
-    spentRequests.add(nonce);
-    return true;
+  /** Whether the conversation has other work, so a message must not say that its agent never started. */
+  atWork: (key: string) => atWork(panels.find((panel) => panel.key === key)),
+  settleRequest: takeBack,
+  /** Whether a panel already shows the person that the request was not sent. */
+  showsUnsent: (nonce: number) => panels.some((panel) => openingLedger.showsUnsent(panel.key, nonce)),
+  /** What an unkept panel of a dock could not send, for the composer that dock shows next. */
+  keepWords(key: string, held: HeldRequest) {
+    if (key) strayWords.add(key, held.runtimeId, [{ held, told: true }]);
   },
+  wordsFor: strayWords.read,
+  takeWords: (key: string) => strayWords.take(key).map(({ held }) => held),
+  nameRequest: openingLedger.name,
+  isSpent: openingLedger.isSpent,
   /** A request behind a turn that goes on without its screen goes on with it; false when there is no such turn. */
   followLeft(key: string, nonce: number, left: LeftRequest): boolean {
     const panel = panels.find((candidate) => candidate.key === key);
@@ -309,14 +385,14 @@ export const keptPanels = {
   /**
    * The screen of a conversation goes while its request waits for the agent: the conversation holds
    * the folder and sends it when the agent is ready, whether or not its dock has seated a panel.
-   * False, and nothing kept, for a panel that threw or is on a turn that ends with its screen, while another conversation holds
-   * the folder, or once the app itself goes. Called before `leave`.
+   * False, and nothing kept, for a panel that threw, is on a turn that ends with its screen or holds another host's request,
+   * while another conversation holds the folder, or once the app itself goes. Called before `leave`.
    */
   keepLeft(key: string, screenProps: AcpChatPanelProps, left: LeftRequest): boolean {
-    const props = withoutSpent(screenProps);
-    if (parking === null || folderHolder(key, props.vaultRoot)) return false;
+    if (parking === null || folderHolder(key, screenProps.vaultRoot)) return false;
     const found = panels.find((panel) => panel.key === key);
-    if (found?.broke || found?.busy) return false;
+    const props = found?.carried ? propsFor(found, withoutSpent(screenProps)) : withoutSpent(screenProps);
+    if (found?.broke || found?.busy || (found?.withdraw && !found.left)) return false;
     const panel = found ?? newPanel(key, props, false);
     const kept = { ...panel, props: leftProps(props, left), withdraw: left.withdraw, stop: left.withdraw, held: true, left };
     if (!found) parking.appendChild(kept.node);
@@ -328,7 +404,7 @@ export const keptPanels = {
   release(key: string) {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel?.withdraw) return;
-    if (panel.props.openingRequest) spentRequests.add(panel.props.openingRequest.nonce);
+    if (panel.props.openingRequest) openingLedger.spend(panel.props.openingRequest.nonce);
     if (panel.seated) {
       patch(key, { withdraw: null, stop: null, left: null });
       return;
@@ -337,6 +413,7 @@ export const keptPanels = {
     publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, screenProps: AcpChatPanelProps) {
+    replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const rest = withoutRivals(key, props);
     publish(rest.map((panel) => (panel.key === key ? { ...panel, ...rebuiltFor(panel, props), props: propsFor(panel, props) } : panel)));
@@ -391,7 +468,7 @@ export const keptPanels = {
     let reporter = sentReporters.get(key);
     if (!reporter) {
       reporter = (nonce) => {
-        spentRequests.add(nonce);
+        openingLedger.spend(nonce);
         const panel = panels.find((candidate) => candidate.key === key);
         panel?.props.onOpeningRequestSent?.(nonce);
         if (!panel?.left || panel.withdraw) return;
@@ -402,37 +479,34 @@ export const keptPanels = {
     }
     return reporter;
   },
-  /** Hears what the person typed for a starting agent, and null once that is sent or back in the composer. */
+  /** Hears what the person typed for a starting agent, and null once nothing will send it. */
   typedReporter(key: string) {
     let reporter = typedReporters.get(key);
     if (!reporter) {
-      reporter = (held, takeBack = () => {}) => {
+      reporter = (held, takeBackTyped = () => {}) => {
         if (held) {
-          typedRequests.set(key, { held, takeBack });
+          typedRequests.set(key, { held, takeBack: takeBackTyped });
           return;
         }
         const returned = typedRequests.get(key);
         typedRequests.delete(key);
         const panel = panels.find((candidate) => candidate.key === key);
-        // Back in a composer no screen shows: its host says so, or the dock's next panel takes it.
-        if (!returned || !panel || panel.seated) return;
-        if (panel.left) panel.left.unsent();
-        else {
-          strayWords.add(key, panel.props.runtimeId, [returned.held]);
-          publish(panels);
-        }
+        if (!returned || !panel) return;
+        if (panel.left && !panel.seated) panel.left.unsent();
+        else handWords(panel, returned.held);
       };
       typedReporters.set(key, reporter);
     }
     return reporter;
   },
-  typedSentReporter(key: string) {
-    let reporter = typedSentReporters.get(key);
+  /** Hears that a typed request went out, or that the panel put it back in its composer itself. */
+  typedSettledReporter(key: string) {
+    let reporter = typedSettledReporters.get(key);
     if (!reporter) {
       reporter = () => {
         typedRequests.delete(key);
       };
-      typedSentReporters.set(key, reporter);
+      typedSettledReporters.set(key, reporter);
     }
     return reporter;
   },
@@ -442,22 +516,52 @@ export const keptPanels = {
       taker = () => {
         const handed = panels.find((panel) => panel.key === key)?.handed ?? [];
         if (handed.length > 0) patch(key, { handed: [] });
-        return handed;
+        return handed.map(({ held }) => held);
       };
       handedTakers.set(key, taker);
     }
     return taker;
   },
+  /** Hears that the person stopped the connection a door's request waited on, and when they moved on from it (`over`). */
+  stopReporter(key: string) {
+    let reporter = stopReporters.get(key);
+    if (!reporter) {
+      reporter = (nonce, over = false) => {
+        if (openingLedger.isSpent(nonce)) return;
+        if (!over) {
+          openingLedger.stop(key, nonce);
+          return;
+        }
+        if (!openingLedger.stopped(key, nonce)) return;
+        const host = panels.find((panel) => panel.key === key)?.props;
+        takeBack(nonce);
+        host?.onOpeningRequestUnsent?.(nonce);
+      };
+      stopReporters.set(key, reporter);
+    }
+    return reporter;
+  },
+  /** Hears that a door's request could not be sent, and null once the agent is starting for it again. */
   stuckReporter(key: string) {
     let reporter = stuckReporters.get(key);
     if (!reporter) {
       reporter = (nonce) => {
         if (nonce === null) {
-          stuckRequests.delete(key);
+          openingLedger.retry(key);
           return;
         }
-        stuckRequests.set(key, nonce);
-        panels.find((panel) => panel.key === key)?.left?.unsent();
+        openingLedger.fail(key, nonce);
+        const panel = panels.find((candidate) => candidate.key === key);
+        if (panel?.left) {
+          panel.left.unsent();
+          return;
+        }
+        const request = panel?.props.openingRequest;
+        if (!panel || request?.nonce !== nonce || onScreen(panel)) return;
+        const named = openingLedger.nameOf(request);
+        if (!takeBack(nonce)) return;
+        sayNotSent?.(named, atWork(panel) ? 'beside' : 'alone');
+        panel.props.onOpeningRequestUnsent?.(nonce);
       };
       stuckReporters.set(key, reporter);
     }
@@ -476,19 +580,20 @@ export const keptPanels = {
     typedRequests.delete(key);
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
-    } else if (request && !spentRequests.has(request.nonce)) {
+    } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
     patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null, left: null,
-      handed: typed && !panel.left ? [...panel.handed, typed.held] : panel.handed });
-    if (panel.left && request) spentRequests.add(request.nonce);
+      handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
+    if (panel.left && request) openingLedger.spend(request.nonce);
     prune();
     panel.left?.unsent();
   },
   reset() {
     const connecting = panels.flatMap((panel) => panel.withdraw ?? []);
     for (const panel of panels) panel.node.remove();
-    panels = panels.map((panel) => ({ ...panel, left: null }));
+    typedRequests.clear();
+    panels = panels.map((panel) => ({ ...panel, left: null, handed: [] }));
     publish(NONE);
     strayWords.clear();
     connecting.forEach((withdraw) => withdraw());

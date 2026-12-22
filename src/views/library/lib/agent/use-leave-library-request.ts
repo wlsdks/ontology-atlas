@@ -3,10 +3,10 @@ import { useTranslations } from "use-intl";
 
 import type { LintFinding } from "@/features/library";
 import { workRuns } from "@/features/work-run";
-import { leaveRequests, useSayNotSent, type AcpChatPanelProps, type StayingRequest } from "@/widgets/acp-chat-panel";
+import { leaveRequests, useSayNotSent, type AcpChatPanelProps, type NotSentReason, type StayingRequest } from "@/widgets/acp-chat-panel";
 
 import type { LibraryAgentOpeningRequest } from "../../ui/agent/LibraryAgentDock";
-import { beginLeftLibraryRequest, leftLibraryDoor, leftLibraryRequest } from "./left-library-request";
+import { beginLeftLibraryRequest, followLeftLibraryRequest, leftLibraryDoor, leftLibraryRequest } from "./left-library-request";
 
 /** What the page does with a request its agent has not taken, for the dock that holds the conversation. */
 export interface LibraryRequestHost {
@@ -14,7 +14,7 @@ export interface LibraryRequestHost {
   leave: (conversation: { keepKey: string; props: AcpChatPanelProps; request: LibraryAgentOpeningRequest | null }) => void;
   nameOf: (request: LibraryAgentOpeningRequest) => string | undefined;
   /** Another request took the place of one that was waiting. */
-  giveReplacedBack: (replaced: LibraryAgentOpeningRequest, by: LibraryAgentOpeningRequest | null, named: string | undefined) => void;
+  giveReplacedBack: (replaced: LibraryAgentOpeningRequest, by: LibraryAgentOpeningRequest | null, named: string | undefined, reason: NotSentReason | null) => void;
 }
 
 /**
@@ -64,21 +64,25 @@ export function useLeaveLibraryRequest({ vaultRoot, folder, folderName, pendingF
           request: opening ? "" : text,
           opening: opening && { request: opening, finding: opening.kind === "fix" ? pendingFixRef.current : null },
         };
-        return { props, begin: (host) => beginLeftLibraryRequest(run, host), saysUnsent: door === "check" };
+        return {
+          props,
+          begin: (host) => beginLeftLibraryRequest(run, host),
+          saysUnsent: door === "check",
+          behind: () => followLeftLibraryRequest(run),
+        };
       };
       leaveRequests({
         keepKey,
         request,
-        stay: ({ kind, text }) => stay(kind === "door" ? request : null, text),
-        giveBack: ({ kind, text }, reason) => {
-          const door = kind === "door" ? request : null;
-          sayNotSent(door ? nameOf(door) : text, reason);
-          if (door?.kind === "refresh") giveRefreshBack();
+        stay: ({ kind, text }) => (kind === "door" && request === null ? null : stay(kind === "door" ? request : null, text)),
+        giveBack: ({ kind, named }, reason) => {
+          sayNotSent(named, reason);
+          if (kind === "door" && request?.kind === "refresh") giveRefreshBack();
         },
       });
     },
-    giveReplacedBack: (replaced, by, named) => {
-      sayNotSent(named, by ? "replaced" : "alone");
+    giveReplacedBack: (replaced, by, named, reason) => {
+      if (reason) sayNotSent(named, reason);
       if (replaced.kind === "refresh" && by?.kind !== "refresh") giveRefreshBack();
     },
   };

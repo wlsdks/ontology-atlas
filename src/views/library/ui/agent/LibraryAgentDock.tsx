@@ -313,6 +313,7 @@ export function LibraryAgentDock({
   useLeaving(vaultRoot, () => requestHost?.leave({ keepKey, props: conversation, request: openingRequest }));
   useReplacedRequest({
     vaultRoot,
+    keepKey,
     request: openingRequest,
     nameOf: (request) => requestHost?.nameOf(request),
     giveBack: (...replaced) => requestHost?.giveReplacedBack(...replaced),

@@ -42,6 +42,14 @@ interface LeftLibraryRun {
   opening: LeftLibraryRequest | null;
 }
 
+/** Keeps a request that goes on behind a running turn for a Library that opens before that turn ends. */
+export function followLeftLibraryRequest({ vaultRoot, opening }: LeftLibraryRun): () => void {
+  if (opening) left.set(vaultRoot, opening);
+  return () => {
+    left.delete(vaultRoot);
+  };
+}
+
 /** Shows the waiting request on the app session's card until its turn starts and opens a run of its own. */
 export function beginLeftLibraryRequest(
   { vaultRoot, door, opening, ...run }: LeftLibraryRun,

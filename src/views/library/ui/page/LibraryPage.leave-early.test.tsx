@@ -78,16 +78,27 @@ async function pressCheck() {
 const TYPED = 'Tidy the launch notes';
 const composer = async () => within(await screen.findByTestId('acp-chat-panel')).getByRole('textbox');
 
-async function typeHere() {
-  fireEvent.change(await composer(), { target: { value: TYPED } });
+async function typeHere(words = TYPED) {
+  fireEvent.change(await composer(), { target: { value: words } });
   press(screen.getByTestId('acp-chat-send'));
   await screen.findByTestId('acp-starting-held');
 }
 
-async function typeRequest() {
+async function typeRequest(words?: string) {
   press(await screen.findByTestId('library-open-conversation'));
-  await typeHere();
+  await typeHere(words);
 }
+
+async function pick(agent: string) {
+  const picker = screen.getByTestId('acp-chat-runtime');
+  press(picker);
+  fireEvent.keyDown(picker, { key: 'ArrowDown' });
+  press(await screen.findByRole('option', { name: new RegExp(agent) }));
+}
+
+const ready = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+const toasts = () => [...document.querySelectorAll('[data-sonner-toast]')];
+const LINES = 'Tidy the launch notes\n\n- merge the two plans\n- keep the dates';
 
 /** The message that gives `words` back. */
 const notSent = async (words: string) => (await screen.findByText(words, { selector: '[data-sonner-toast] [data-description]' })).closest('[data-sonner-toast]');
@@ -105,7 +116,7 @@ describe('a Library left before its agent has connected', () => {
   it.each([
     ['a door that writes', pressCompile, SOURCES, 'sources/late.md'],
     ['a check', pressCheck, WIKI, 'wiki/plan'],
-    ['a typed request', typeRequest, SOURCES, 'Tidy the launch notes'],
+    ['a typed request', () => typeRequest(), SOURCES, 'Tidy the launch notes'],
   ] as const)('sends %s once the agent is ready, under a card that says it is connecting', async (_door, door, address, named) => {
     const { page, agent } = await leaveEarly(door, address);
     expect(await card()).toHaveTextContent(en.acpChat.status.starting);
@@ -135,7 +146,7 @@ describe('a Library left before its agent has connected', () => {
 
   it.each([
     ['a check', pressCheck, WIKI],
-    ['a typed request', typeRequest, SOURCES],
+    ['a typed request', () => typeRequest(), SOURCES],
   ] as const)('sends %s once when the Library is opened and left again before the agent is ready', async (_door, door, address) => {
     const { page, agent } = await leaveEarly(door, address);
     await card();
@@ -167,7 +178,7 @@ describe('a Library left before its agent has connected', () => {
 
   it.each([
     ['a door that writes', pressCompile, en.library.stage.compile.title],
-    ['a typed request', typeRequest, TYPED],
+    ['a typed request', () => typeRequest(), TYPED],
   ] as const)('says %s was not sent, with its words, when the agent does not start, and does not send it later', async (_door, door, words) => {
     const { page, agent } = await leaveEarly(door);
     await card();
@@ -183,7 +194,7 @@ describe('a Library left before its agent has connected', () => {
 
   it.each([
     ['a door that writes', pressCompile, en.library.stage.compile.title],
-    ['a typed request', typeRequest, TYPED],
+    ['a typed request', () => typeRequest(), TYPED],
   ] as const)('says %s was not sent when another folder is opened meanwhile, with no card of a turn that never began', async (_door, door, words) => {
     const { page, agent } = await leaveEarly(door);
     await card();
@@ -255,11 +266,8 @@ describe('a Library that stays while its agent is starting', () => {
   }
 
   it('puts a typed request in the composer of the agent the person switches to, and sends nothing', async () => {
-    const { page, agent } = await pressEarly(typeRequest, ['claude-acp', 'codex-acp']);
-    const picker = screen.getByTestId('acp-chat-runtime');
-    press(picker);
-    fireEvent.keyDown(picker, { key: 'ArrowDown' });
-    press(await screen.findByRole('option', { name: /Codex/ }));
+    const { page, agent } = await pressEarly(() => typeRequest(), ['claude-acp', 'codex-acp']);
+    await pick('Codex');
     await waitFor(async () => expect(await composer()).toHaveValue(TYPED));
     await agent.connect();
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
@@ -276,5 +284,149 @@ describe('a Library that stays while its agent is starting', () => {
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
     expect(JSON.stringify(prompts(page))).toContain('wiki/plan');
     expect(JSON.stringify(prompts(page))).not.toContain('sources/late.md');
+  });
+
+  it('sends nothing the person stopped, whichever agent they pick next', async () => {
+    const { page, agent } = await pressEarly(pressCompile, ['claude-acp', 'codex-acp']);
+    press(await screen.findByTestId('acp-chat-stop-connecting'));
+    await screen.findByText(en.acpChat.connectStopped.title);
+    await pick('Codex');
+    await agent.connect();
+    await ready();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+    await pick('Claude');
+    await ready();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('sends nothing the person stopped into a new conversation', async () => {
+    const { page, agent } = await pressEarly(pressCompile);
+    press(await screen.findByTestId('acp-chat-stop-connecting'));
+    await screen.findByText(en.acpChat.connectStopped.title);
+    await agent.connect();
+    press(screen.getByTestId('acp-chat-new'));
+    await ready();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('sends what the person stopped when they connect again', async () => {
+    const { page, agent } = await pressEarly(pressCompile);
+    press(await screen.findByTestId('acp-chat-stop-connecting'));
+    const again = await screen.findByText(en.acpChat.connectStopped.again);
+    await agent.connect();
+    press(again);
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+  });
+
+  it.each([
+    ['a door', pressCompile, en.library.stage.compile.title, ''],
+    ['a typed request', () => typeRequest(LINES), TYPED, LINES],
+  ] as const)('says once that %s failed behind a closed dock, and never sends it', async (_door, door, words, returned) => {
+    const { page, agent } = await pressEarly(door);
+    press(screen.getByTestId('acp-dock-close'));
+    await agent.fail();
+    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    expect(toasts()).toHaveLength(1);
+    toast.dismiss();
+    await waitFor(() => expect(toasts()).toEqual([]));
+    await agent.connect();
+    await page.away();
+    await settle();
+    expect(toasts()).toEqual([]);
+    await page.back();
+    await openConversation();
+    await ready();
+    await waitFor(async () => expect(await composer()).toHaveValue(returned));
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('keeps a request that failed behind a closed dock unsent when the dock opens again', async () => {
+    const { page, agent } = await pressEarly(pressCompile);
+    press(screen.getByTestId('acp-dock-close'));
+    await agent.fail();
+    await notSent(en.library.stage.compile.title);
+    await agent.connect();
+    await openConversation();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+});
+
+describe('a door behind a running turn', () => {
+  async function pressBehindATurn() {
+    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
+    press(await screen.findByTestId('library-open-conversation'));
+    await ready();
+    fireEvent.change(await composer(), { target: { value: TYPED } });
+    press(screen.getByTestId('acp-chat-send'));
+    await prompted(page.bridge);
+    await pressCompile();
+    await settle();
+    return page;
+  }
+
+  it('is sent once by the agent the person switches to', async () => {
+    const page = await pressBehindATurn();
+    await pick('Codex');
+    await settle();
+    page.bridge.agent.answer('Tidied.');
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    await settle();
+    expect(JSON.stringify(prompts(page).slice(1))).toContain('sources/late.md');
+    expect(prompts(page)).toHaveLength(2);
+    expect(screen.getByTestId('acp-chat-runtime')).toHaveTextContent('Codex');
+    expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking');
+  });
+
+  it('is not sent after the message that says so, when the person switches and leaves', async () => {
+    const page = await pressBehindATurn();
+    const agent = holdStarts(page);
+    await pick('Codex');
+    await page.away();
+    await notSent(en.library.stage.compile.title);
+    page.bridge.agent.answer('Tidied.');
+    await agent.connect();
+    await settle();
+    expect(prompts(page)).toHaveLength(1);
+  });
+
+  it.each([
+    ['stays away', false],
+    ['comes back before the turn ends', true],
+  ] as const)('is sent once when the person leaves without switching and %s', async (_how, back) => {
+    const page = await pressBehindATurn();
+    await page.away();
+    if (back) await page.back();
+    await settle();
+    page.bridge.agent.answer('Tidied.');
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    expect(JSON.stringify(prompts(page).slice(1))).toContain('sources/late.md');
+    expect(toasts()).toEqual([]);
+  });
+});
+
+describe('typed words that were not sent', () => {
+  it.each([
+    ['the agent does not start', async (agent: ReturnType<typeof holdStarts>) => {
+      await agent.fail();
+      await notSent(TYPED);
+    }],
+    ['the card stops them', async () => press(screen.getByTestId('work-run-stop'))],
+  ] as const)('are whole in the composer of the Library that opens after %s, and send nothing by themselves', async (_how, end) => {
+    const { page, agent } = await leaveEarly(() => typeRequest(LINES));
+    await card();
+    await end(agent);
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
+    await agent.connect();
+    await page.back();
+    await openConversation();
+    await waitFor(async () => expect(await composer()).toHaveValue(LINES));
+    await ready();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+    expect(await composer()).toHaveValue(LINES);
   });
 });
