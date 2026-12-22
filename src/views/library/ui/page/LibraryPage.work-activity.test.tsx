@@ -73,6 +73,15 @@ describe('Library live work activity', () => {
     expect(screen.getAllByTestId('library-questions-open')).toHaveLength(1);
   });
 
+  it('says on the Conversation door that a turn behind the shut dock waits for approval', async () => {
+    const page = await startWriting();
+    page.bridge.agent.read();
+    page.bridge.agent.wait();
+    await screen.findByTestId('acp-permission-card');
+    press(screen.getByRole('button', { name: 'Close conversation' }));
+    await waitFor(() => expect(screen.getByTestId('library-open-conversation')).toHaveAccessibleName(/Waiting for approval/));
+  });
+
   it('never turns a rejected write to an unknown target into a saved-file receipt', async () => {
     const page = await startWriting({ scenario: 'failed-unknown-target' });
     page.bridge.agent.read();

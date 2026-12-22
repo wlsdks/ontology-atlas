@@ -4,7 +4,7 @@ import type { useTranslations } from "use-intl";
 import { controlClass } from "@/shared/ui/control-class";
 
 import { libraryDanglingLinkCount, libraryOffTemplateCount, selectCompileTargets } from "@/features/library";
-import { libraryStepStates } from "../../lib/compile/stage-steps";
+import { libraryRestingLine, libraryStepStates } from "../../lib/compile/stage-steps";
 import type { LibraryUiModel } from "@/features/library";
 
 /**
@@ -50,20 +50,11 @@ export function LibraryStatusStrip({
         state: t("stage.state.next"),
       }),
     );
-  } else if (states.checkingCount > 0) {
-    /*
-     * Nothing is next and nothing is finished either: hashing is lazy, so listed but unmeasured sources
-     * leave `needsCompileCount === 0` without anything being known written up. Say `checking`, not that
-     * every source is written up.
-     */
-    parts.push(t("stage.statusChecking", { count: states.checkingCount }));
-  } else if (states.unreadableCount > 0) {
-    // A file that could not be opened is not covered, so the sequence is not finished either.
-    parts.push(t("stage.statusUnreadable", { count: states.unreadableCount }));
-  } else if (model.wikiPages.length > 0) {
-    // No step is next, nothing is being measured and pages exist, so the sequence is finished.
-    // An empty source has no page and never will, so "every source" would be false beside one.
-    parts.push(t(model.progress.blank > 0 ? "progress.allDone" : "stage.statusReady"));
+  } else {
+    const resting = libraryRestingLine(states, model);
+    if (resting === "checking") parts.push(t("stage.statusChecking", { count: states.checkingCount }));
+    else if (resting === "unreadable") parts.push(t("stage.statusUnreadable", { count: states.unreadableCount }));
+    else if (resting !== null) parts.push(t(resting === "nothingLeft" ? "progress.allDone" : "stage.statusReady"));
   }
   /*
    * The same two numbers the home prints, in the same words. `needsCompileCount` also counts compiled

@@ -35,6 +35,20 @@ export function lastCheckFoundSomething(lastLint: { summary: string } | null): b
   return !!lastLint && /(?:^|\D)[1-9]\d*/.test(lastLint.summary);
 }
 
+/**
+ * What the agent's half says when it lists nothing. Findings a reopened app no longer holds are
+ * gone, never clean.
+ */
+export function emptyLedgerLede(
+  runPhase: string | undefined,
+  lastLint: { summary: string } | null,
+): "check.stopped" | "report.clean" | "report.gone" | "report.emptyLede" {
+  if (runPhase === "stopped") return "check.stopped";
+  if (runPhase === "clean") return "report.clean";
+  if (!lastLint) return "report.emptyLede";
+  return lastCheckFoundSomething(lastLint) ? "report.gone" : "report.clean";
+}
+
 /** The log's ISO stamp as a person reads it; the raw stamp when it does not parse. */
 export function logWhen(at: string): string {
   const date = new Date(at);
