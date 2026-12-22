@@ -539,3 +539,24 @@ fn a_commit_of_a_folder_goes_past_a_filtered_document_outside_it() {
     }
     assert_eq!(planted.scratch.git(&["status", "--porcelain"]), "");
 }
+
+/// A hook of the person's runs in a commit and stages everything again, an edited document outside
+/// the folder too. Git gives a hook the index it works on, and this one drops that first.
+#[cfg(unix)]
+#[test]
+fn a_hook_of_a_commit_stores_no_plain_text_either() {
+    let planted = Encrypted::new("filter-hook");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/a.md", "one\n");
+    planted
+        .scratch
+        .hook("post-commit", "unset GIT_INDEX_FILE\ngit add -A");
+    planted.settle();
+    planted.write("plan.secret.md", "a new secret\n");
+    planted.write("docs/a.md", "two\n");
+    let vault = planted.scratch.work.join("docs");
+    git_snapshot(vault.to_string_lossy().into_owned(), None, None, None).expect("the commit");
+    assert_eq!(planted.scratch.git(&["show", "HEAD:docs/a.md"]), "two");
+    assert_eq!(planted.stored(":plan.secret.md"), STORED.trim());
+    assert_eq!(planted.text("plan.secret.md"), "a new secret\n");
+}

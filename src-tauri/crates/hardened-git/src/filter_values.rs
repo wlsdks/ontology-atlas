@@ -10,7 +10,9 @@
 //! The value given here never passes on what the index does not already hold ([`ANSWER`]):
 //!
 //! - of a file `git` only looks at, it says a fixed text, which is not what the index holds. `git`
-//!   then takes the file for changed, leaves its entry alone and asks again another time;
+//!   then takes the file for changed, leaves its entry alone and asks again another time. Only the
+//!   `git` this crate started may be told so ([`looked`]): one that a hook starts is given the same
+//!   filters, and what it asks about it may store;
 //! - a file that is what a checkout of the index would write passes as it is. Whatever `git` then
 //!   stores, it has;
 //! - at any other file it fails, and `git` stops.
@@ -79,6 +81,22 @@ impl ContentUse {
             _ => Stores::Any,
         };
         Self::Changes(stores)
+    }
+
+    /// Settings under which a merge would ask a clean filter for something else than a look, given
+    /// beside one that stands in. With the first it stores the answer to a conflict that the person
+    /// gave before, and with the second it merges what the filter makes of each stored version. The
+    /// conflict is then left for the person, and the versions are merged as they are stored.
+    pub(crate) fn merge_settings(&self) -> &'static [&'static str] {
+        match self {
+            Self::Compares => &[],
+            Self::Changes(_) => &["rerere.autoUpdate=false", "merge.renormalize=false"],
+        }
+    }
+
+    /// Whether what stands in asks which `git` started it ([`looked`]).
+    pub(crate) fn asks_who_looks(&self) -> bool {
+        matches!(self, Self::Changes(Stores::None | Stores::Below(_)))
     }
 
     /// What stands in for `filter` where neither end of it may pass content; `None` where it may.
@@ -165,10 +183,23 @@ fn stored(stores: &Stores) -> String {
     )
 }
 
-/// The shell function `looked`: whether `git` only looks at the file. A `git` started by a hook or
-/// by a merge is given `GIT_INDEX_FILE`, which this crate takes from every run it starts, so what
-/// that one would store is refused.
-const LOOKED: &str = "looked() { ! stored && [ -z \"$GIT_INDEX_FILE\" ]; }; ";
+/// The shell function `looked`: whether `git` only looks at the file. That is known of the run
+/// itself and of no `git` it started.
+///
+/// A commit runs the person's hooks, and one may start a `git` that stores files. `git` names each
+/// process after the one that started it, as `outer/inner`, for its traces
+/// (`crate::environment::show_nesting`), so a name with a `/` or none at all is not the run's.
+/// A hook's `git diff` is stopped as well: hooks save its answer, put the files back as they are
+/// stored and apply it again, and a made-up answer would cost the person the edit.
+///
+/// No hook runs in the runs that overwrite files, but a pull starts a `git merge`, which compares
+/// files as well. When that one stores the person's unsaved edits it does so in an index of its own.
+fn looked(stores: &Stores) -> &'static str {
+    match stores {
+        Stores::NoneButOverwrites => "looked() { [ -z \"$GIT_INDEX_FILE\" ]; }; ",
+        _ => "looked() { case $GIT_TRACE2_PARENT_SID in */*|'') return 1;; esac; ! stored; }; ",
+    }
+}
 
 /// The answer for the file `$f`, by the functions each kind of filter has for it: `held` says
 /// whether the file is what the index holds, `pass` gives what the index holds, and `tell` the
@@ -198,13 +229,14 @@ fn clean(filter: &str, stores: &Stores) -> String {
         .map(|setting| format!("-c {} ", quoted(&format!("filter.{filter}.{setting}"))))
         .collect();
     let body = format!(
-        "{}{LOOKED}\
+        "{}{}\
          written() {{ git {off}cat-file --filters \":0:$f\"; }}; \
          held() {{ i=$(git rev-parse -q --verify \":0:$f\") && h=$(git hash-object --stdin) && \
          {{ [ \"$h\" = \"$i\" ] || [ \"$h\" = \"$(written | git hash-object --stdin)\" ]; }}; }}; \
          pass() {{ if [ \"$h\" = \"$i\" ]; then git cat-file blob \"$i\"; else written; fi; }}; \
          tell() {{ printf '%s\\n' '{NOT_COMPARED}'; }}; {}",
         stored(stores),
+        looked(stores),
         answer(stores)
     );
     format!("f=%f; {}", body.replace('%', "%%"))
@@ -221,7 +253,7 @@ fn process(stores: &Stores) -> String {
     format!(
         // `n` reads a length, and `u` a list up to its end, giving each packet to `k`, which keeps
         // the name of the file, or to `d`, which reads past the content. `s` sends a list of lines.
-        "{}{LOOKED}\
+        "{}{}\
          n() {{ l=$(dd bs=1 count=4 2>/dev/null); [ ${{#l}} -eq 4 ] && l=$((0x$l-4)); }}; \
          u() {{ while n; do if [ $l -lt 0 ]; then return 0; fi; \"$1\"; done; return 1; }}; \
          k() {{ v=$(dd bs=1 count=$l 2>/dev/null); case $v in pathname=*) f=${{v#pathname=}};; esac; }}; \
@@ -237,6 +269,7 @@ fn process(stores: &Stores) -> String {
          u k; s git-filter-server version=2; u k; s capability=clean; \
          while u k; do u d; {}; done",
         stored(stores),
+        looked(stores),
         answer(stores)
             .replace("pass;", "sent pass;")
             .replace("tell;", "sent tell;")

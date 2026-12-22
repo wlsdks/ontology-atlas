@@ -28,6 +28,9 @@ pub(crate) struct ConfigOverrides {
     pub(crate) hooks_off: Vec<String>,
     /// The filters that run in the person's own terminal and not here.
     pub(crate) replaced: ReplacedFilters,
+    /// What stands in for one of them asks which `git` started it, so the run has to say
+    /// (`crate::environment::show_nesting`).
+    pub(crate) asks_who_looks: bool,
 }
 
 /// The overrides for the run `args` in `cwd`. `environment` is the one the run starts from.
@@ -210,6 +213,12 @@ fn overrides_for(
             }
         }
         push_pair(every_verb, format!("{key}={value}"));
+    }
+    if !overrides.replaced.at(End::Clean).is_empty() {
+        for setting in content.merge_settings() {
+            push_pair(every_verb, *setting);
+        }
+        overrides.asks_who_looks = content.asks_who_looks();
     }
     if overrides.replaced.is_at_both_ends(LFS)
         && let Some(guard) = content.guard(LFS)

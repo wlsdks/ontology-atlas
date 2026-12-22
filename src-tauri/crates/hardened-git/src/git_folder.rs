@@ -9,7 +9,7 @@ use std::path::Path;
 /// not past `MAX_PATH`, and no part Windows reads as a device or trims (`con`, `notes.`). Elsewhere
 /// `folder` itself. [`hardened_git_argv`] and the config pre-reads both call it, so no caller has to.
 ///
-/// [`hardened_git_argv`]: crate::hardened_git_argv
+/// [`hardened_git_argv`]: crate::argv::hardened_git_argv
 pub(crate) fn git_folder(folder: &Path) -> Cow<'_, Path> {
     #[cfg(windows)]
     {

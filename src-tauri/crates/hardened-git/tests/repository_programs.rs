@@ -465,13 +465,15 @@ mod planted_programs {
             assert!(!marker.exists(), "{name}: the extension ran");
 
             // The value `git-lfs` would be given, should a file change after that answer.
-            let overrides = hardened_git::hardened_git_argv(
+            let command = hardened_git::hardened_command(
                 &repo,
                 &["commit", "-m", "x", "--", "beside.md"],
                 false,
-                &environment,
-            );
-            assert!(format!("{overrides:?}").contains(&format!("{key}=false")));
+                Some(environment.clone()),
+            )
+            .expect("command");
+            let turned_off = format!("{key}=false");
+            assert!(command.get_args().any(|word| word == turned_off.as_str()));
         }
     }
 

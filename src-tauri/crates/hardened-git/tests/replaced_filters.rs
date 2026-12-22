@@ -626,6 +626,111 @@ fn a_large_file_as_new_as_the_index_stops_no_run_beside_it() {
     );
 }
 
+/// A hook of the person's runs in a commit, and the `git` it starts is given the filters of the run
+/// around it. What that one would store is no look, whichever setting the hook drops first.
+#[cfg(unix)]
+#[test]
+fn a_hook_stores_nothing_a_filter_did_not_see() {
+    for (kind, settings, _) in kinds() {
+        for start in ["", "unset GIT_INDEX_FILE"] {
+            let base = TempDir::new("filter-hook");
+            let repo = repository_of(&base, &settings);
+            let tried = repo.join(".git/tried");
+            let hook = repo.join(".git/hooks/post-commit");
+            std::fs::create_dir_all(hook.parent().expect("folder")).expect("folder");
+            let tries = format!("#!/bin/sh\n{start}\ngit add -A || touch .git/tried\n");
+            std::fs::write(&hook, tries).expect("hook");
+            std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .expect("a program");
+            let stored = plain_git(&repo, &["rev-parse", ":plan.secret"]);
+            write(&repo, "plan.secret", "output\n");
+            write(&repo, "docs/open.md", "open two\n");
+            succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+            assert_eq!(
+                plain_git(&repo, &["show", "HEAD:docs/open.md"]),
+                "open two\n"
+            );
+            assert!(
+                tried.exists(),
+                "{kind}, {start}: the hook's git was stopped"
+            );
+            let after = plain_git(&repo, &["rev-parse", ":plan.secret"]);
+            assert_eq!(after, stored, "{kind}, {start}");
+        }
+    }
+}
+
+/// Two versions of `plan.secret` that conflict, the person's own answer to it known to `git`, and
+/// their version checked out again.
+fn a_conflict_answered_before(base: &TempDir, answer: &str) -> PathBuf {
+    let repo = repository(
+        base,
+        &[("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+    );
+    plain_git(&repo, &["config", "rerere.enabled", "true"]);
+    commit(&repo, &[("plan.secret", "a\nb\nc\n")]);
+    plain_git(&repo, &["switch", "-qc", "theirs"]);
+    commit(&repo, &[("plan.secret", "a\ntheirs\nc\n")]);
+    plain_git(&repo, &["switch", "-q", "-"]);
+    commit(&repo, &[("plan.secret", "a\nours\nc\n")]);
+    let merge = std::process::Command::new("git")
+        .args(["merge", "-q", "theirs"])
+        .current_dir(&repo)
+        .env_clear()
+        .envs(isolated_environment())
+        .output()
+        .expect("git");
+    assert!(!merge.status.success(), "a conflict");
+    write(&repo, "plan.secret", answer);
+    plain_git(&repo, &["commit", "-qam", "answered"]);
+    plain_git(&repo, &["switch", "-q", "--detach", "HEAD~1"]);
+    settle(&repo);
+    repo
+}
+
+/// `git` can answer a conflict as the person did before, and with `rerere.autoUpdate` it stores the
+/// file it wrote, which holds what the filter takes out.
+#[test]
+fn a_pull_stores_no_answer_a_filter_did_not_see() {
+    let base = TempDir::new("filter-rerere");
+    let repo = a_conflict_answered_before(&base, "a\nboth\noutput\nc\n");
+    plain_git(&repo, &["config", "rerere.autoUpdate", "true"]);
+    let pull = ["pull", "--no-rebase", ".", "refs/heads/theirs"];
+    let output = run(&repo, &pull).expect("git starts");
+    assert!(!output.success(), "a conflict: {}", output.stdout_text());
+    assert_eq!(text(&repo, "plan.secret"), "a\nboth\noutput\nc\n");
+    let staged = plain_git(&repo, &["ls-files", "--stage", "plan.secret"]);
+    let stages: Vec<&str> = staged
+        .lines()
+        .filter_map(|line| line.split('\t').next()?.rsplit(' ').next())
+        .collect();
+    assert_eq!(stages, ["1", "2", "3"], "left for the person to store");
+}
+
+/// With `merge.renormalize` a merge passes each stored version through the filters, so the answer
+/// for a file `git` only looks at would become the document.
+#[test]
+fn a_pull_merges_a_filtered_file_as_it_is_stored() {
+    let base = TempDir::new("filter-renormalize");
+    let repo = repository(
+        &base,
+        &[("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+    );
+    plain_git(&repo, &["config", "merge.renormalize", "true"]);
+    commit(&repo, &[("plan.secret", "1\n2\n3\n4\n5\n6\n7\n")]);
+    plain_git(&repo, &["switch", "-qc", "theirs"]);
+    commit(&repo, &[("plan.secret", "1\n2\n3\n4\n5\n6\ntheirs\n")]);
+    plain_git(&repo, &["switch", "-q", "-"]);
+    commit(&repo, &[("plan.secret", "ours\n2\n3\n4\n5\n6\n7\n")]);
+    succeeds(
+        &repo,
+        &["pull", "-q", "--no-rebase", ".", "refs/heads/theirs"],
+    );
+    let merged = "ours\n2\n3\n4\n5\n6\ntheirs\n";
+    assert_eq!(plain_git(&repo, &["show", "HEAD:plan.secret"]), merged);
+    assert_eq!(text(&repo, "plan.secret"), merged);
+}
+
 /// The merge itself stores an unsaved edit, as a stash commit it can go back to.
 #[test]
 fn a_merge_that_would_stash_an_edited_filtered_file_does_not_start() {
