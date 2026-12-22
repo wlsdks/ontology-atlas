@@ -3,7 +3,8 @@
 //!
 //! The limit is what Git does not pair with the file the text came from, whatever its size: a small
 //! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
-//! the second of two edited copies, and a rename made by the merge commit itself.
+//! the second of two edited copies, and a rename made by the merge commit itself. The one diff that
+//! leaves the computer has no such limit: it is searched for the secret files' own lines.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -23,11 +24,13 @@ use crate::code_reader::refusal::path_refusal;
 use crate::coded_error::coded;
 
 mod raw_diff;
+mod secret_lines;
 #[cfg(test)]
 mod tests;
 
 pub(in super::super) use raw_diff::DiffedFile;
 use raw_diff::{Change, RENAMES, RENAMES_OVER, TEXTS_GONE, UNPAIRED, moved_names, read_changes};
+pub(in super::super) use secret_lines::SecretLines;
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;

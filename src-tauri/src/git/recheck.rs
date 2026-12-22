@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
-use super::document::withheld::GuardedChange;
+use super::document::withheld::{GuardedChange, SecretLines};
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
     hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
@@ -219,10 +219,14 @@ pub fn git_recheck_diffs(
         // One commit for the check and the read, though the branch moves between them.
         let head = get_head_hash(&repo_root).unwrap_or_else(|| "HEAD".into());
         let mut changes = ChangesSince::new();
+        let mut secrets = SecretsSince::new();
         Ok(requests
             .into_iter()
             .take(DIFF_REQUEST_MAX)
-            .map(|request| cited_diff(&repo_root, &head, &mut changes, request, max_lines))
+            .map(|request| {
+                let answer = cited_diff(&repo_root, &head, &mut changes, request, max_lines);
+                without_secret_lines(&repo_root, &head, &mut secrets, answer)
+            })
             .collect())
     })
 }
@@ -252,6 +256,35 @@ fn may_hold_secret(
     change
         .as_ref()
         .is_none_or(|change| change.would_print(&path) || !is_as_spelled(change))
+}
+
+/// The lines of the secret files since each document's commit, `None` when they cannot be read.
+type SecretsSince = HashMap<String, Option<SecretLines>>;
+
+/// Refuses a diff that holds a line of a secret-named file, moved or copied in whatever way.
+fn without_secret_lines(
+    repo_root: &Path,
+    head: &str,
+    secrets: &mut SecretsSince,
+    mut answer: RecheckDiff,
+) -> RecheckDiff {
+    let Some(diff) = answer.diff.take_if(|diff| !diff.is_empty()) else {
+        return answer;
+    };
+    let lines = secrets
+        .entry(answer.commit.clone())
+        .or_insert_with(|| SecretLines::between(repo_root, &answer.commit, head).ok());
+    if lines.as_ref().is_some_and(|lines| !lines.are_in(&diff)) {
+        answer.diff = Some(diff);
+    } else {
+        answer = RecheckDiff {
+            refused: true,
+            lines: 0,
+            cut: false,
+            ..answer
+        };
+    }
+    answer
 }
 
 fn cited_diff(
