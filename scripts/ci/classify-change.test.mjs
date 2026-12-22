@@ -415,7 +415,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
   assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
-  assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
+  assert.ok(job('format-rust').includes(`run: ${format}`), '[R-LINT-4] rustfmt runs in format-rust, with no configuration of its own');
   assert.match(job('format-rust'), /components: rustfmt/);
   assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
@@ -566,7 +566,7 @@ test('per-file lint carries the warning ratchet', () => {
   const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
   const lint = plan.lanes.gates.commands.find((command) => command.includes('exec eslint'));
   assert.ok(lint, 'changed source must plan a lint command');
-  assert.match(lint, /--max-warnings 0/);
+  assert.match(lint, /--max-warnings 0/, '[R-LINT-4] the lint lane allows no warning');
 });
 
 test('every non-test source file reaches the browser; its own tests do not', () => {

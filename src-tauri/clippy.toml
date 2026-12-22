@@ -31,6 +31,6 @@ disallowed-methods = [
   { path = "reqwest::Client::execute", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::RequestBuilder::send", reason = "the agent turn sends only through send_logged" },
   { path = "reqwest::get", reason = "the agent turn sends only through send_logged" },
-  { path = "std::fs::canonicalize", reason = "use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
-  { path = "std::path::Path::canonicalize", reason = "use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
+  { path = "std::fs::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
+  { path = "std::path::Path::canonicalize", reason = "[R-VAL-5] use confined_files::real_path, or crate::verbatim::canonicalize to compare with a `\\\\?\\` path" },
 ]
