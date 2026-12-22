@@ -222,6 +222,7 @@
   },
   "recheckLine": {
     "due": "{total, number} to review · {changed, number} changed after review · {raised, plural, one {# needs a decision} other {# need a decision}}",
+    "raisedHint": "Needs a decision means a question about the concept waits for a person’s answer.",
     "unmeasured": "Code not compared yet · Connect code folder",
     "dueShort": "{total, number} to review",
     "connect": "Connect code folder"
@@ -342,7 +343,7 @@
   "footprint": {
     "chipLabel": "History · {count}",
     "heading": "History",
-    "triggerAriaLabel": "Open history",
+    "hint": "The concepts you opened on the map, in order. Press to go back to one.",
     "currentLabel": "You are here",
     "justNowLabel": "Just now",
     "stepsAgoLabel": "{count} back",
@@ -353,7 +354,6 @@
     "copyCopiedAriaLabel": "Copied. Paste it into your agent chat",
     "clearLabel": "Clear",
     "clearConfirmLabel": "Press again to discard",
-    "clearAriaLabel": "Clear history",
     "packetTitle": "Visit history",
     "packetOrder": "Visited order (oldest → most recent):",
     "packetReviewHint": "Review each concept's context:",
@@ -446,6 +446,7 @@
     "documentMade": "Made the document for “{name}”"
   },
   "workarounds": {
+    "what": "A workaround is code that puts a problem off instead of fixing its cause.",
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",
     "chipSince": "{direction, select, up {+{amount, number} since {since}} down {−{amount, number} since {since}} other {same as {since}}}",
     "chipFixWaiting": "{count, plural, one {# fix waiting to merge} other {# fixes waiting to merge}}",

@@ -57,8 +57,8 @@ const ARRANGE_FEEDBACK_MS = 950;
 
 /**
  * The map's command bar, one surface for one job (identity, find, draw): the folder, Search,
- * View and Recent changes, then the context chips of a mode you are in. Every segment keeps its
- * word at every width from `lg`; below 1200px Recent changes folds into the View menu.
+ * View and what is to review, then the context chips of a mode you are in. A segment gives up its
+ * word when the toolbar it stands in names it in `data-toolbar-folded`.
  */
 export function SearchHint({
   onOpenSearch,
@@ -112,7 +112,7 @@ export function SearchHint({
        * group makes this lane yield instead of drawing over it.
        */
       className={cn(
-        'pointer-events-none max-w-full min-w-min shrink grow basis-0',
+        'pointer-events-none max-w-full min-w-0 shrink grow basis-0',
         phoneFocusSuppressed && !realmChip
           ? 'hidden xl:block'
           : phoneSheetSuppressed
@@ -129,16 +129,17 @@ export function SearchHint({
         phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
       }
     >
-      <div className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
+      <div data-toolbar-lane="" className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)] justify-start">
         <ChromeGroup
           aria-label={tControls('commandBarAriaLabel')}
           data-testid="map-command-bar"
           data-chrome-group="identity-find-draw"
-          className={cn('pointer-events-auto', phoneFocusSuppressed && realmChip && 'hidden xl:inline-flex')}
+          // Only the folder's name shrinks, once everything beside it has folded.
+          className={cn('pointer-events-auto min-w-0 shrink', phoneFocusSuppressed && realmChip && 'hidden xl:inline-flex')}
         >
           {folderSegment ? (
             // Below `lg` no chrome names the folder, as in a page's title bar.
-            <div className="flex items-center" data-testid="topology-folder-chip">
+            <div className="flex min-w-[calc(8ch+3.75rem)] items-center [&_[data-chrome-segment]]:shrink [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
               <ChromeDivider />
             </div>
@@ -156,8 +157,12 @@ export function SearchHint({
                 data-testid="topology-concept-search"
                 icon={<Search aria-hidden />}
                 kbd={isMac ? '⌘K' : 'CtrlK'}
-                // The cap stands at the field's end; the field widens with the window from `xl` unless a panel crowds the bar.
-                className={cn('[&>[data-chip-kbd]]:ml-auto', !compact && 'xl:min-w-[168px] 2xl:min-w-[216px]')}
+                // The cap stands at the field's end; the field widens with the window from `xl` while the toolbar
+                // folds nothing, unless a panel crowds the bar.
+                className={cn(
+                  '[&>[data-chip-kbd]]:ml-auto group-data-[toolbar-folded~=search-word]/map-toolbar:[&>[data-chip-label]]:hidden group-data-[toolbar-folded~=search-key]/map-toolbar:[&>[data-chip-kbd]]:hidden',
+                  !compact && 'xl:group-data-[toolbar-fold=0]/map-toolbar:min-w-[168px] 2xl:group-data-[toolbar-fold=0]/map-toolbar:min-w-[216px]',
+                )}
                 aria-label={t('searchAriaLabel')}
                 title={t('searchTitle')}
               >
@@ -197,7 +202,7 @@ export function SearchHint({
                   aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
                   title={t('view3dPickerHelp', { view: viewName })}
                 >
-                  {t('viewLabel')}{' '}
+                  <span className="group-data-[toolbar-folded~=view-word]/map-toolbar:hidden">{t('viewLabel')}{' '}</span>
                   <span
                     className={cn(
                       'font-[var(--font-weight-signature)]',
@@ -244,10 +249,10 @@ export function SearchHint({
         </ChromeGroup>
         {tools ? lensChip : null}
         {contextChips ? (
-          // The context chips are modes you are in, each with its own exit; past `max-w-md`
-          // each truncates its label (full text in hover and accessible name).
+          // The modes you are in, each with its own exit, then where you have been; a mode's label
+          // truncates last (full text in hover and accessible name).
           <div
-            className="pointer-events-auto flex min-w-0 items-center gap-[var(--topology-chrome-gap)] xl:max-w-md"
+            className="flex min-w-0 items-center gap-[var(--topology-chrome-gap)]"
             data-testid="topology-status-chip-group"
           >
             {realmChip}

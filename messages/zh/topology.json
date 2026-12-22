@@ -222,6 +222,7 @@
   },
   "recheckLine": {
     "due": "待审阅 {total} · 确认后有改动 {changed} · 需要决定 {raised}",
+    "raisedHint": "需要决定：这些概念还有问题等人回答。",
     "unmeasured": "还没有与代码对照 · 连接代码文件夹",
     "dueShort": "待审阅 {total}",
     "connect": "连接代码文件夹"
@@ -342,7 +343,7 @@
   "footprint": {
     "chipLabel": "访问记录 · {count}",
     "heading": "访问记录",
-    "triggerAriaLabel": "打开访问记录",
+    "hint": "按顺序列出你在地图上打开过的概念，按下即可返回。",
     "currentLabel": "当前位置",
     "justNowLabel": "刚刚",
     "stepsAgoLabel": "{count} 个之前",
@@ -353,7 +354,6 @@
     "copyCopiedAriaLabel": "已复制。请粘贴到智能体对话中",
     "clearLabel": "清除",
     "clearConfirmLabel": "再按一次丢弃",
-    "clearAriaLabel": "清除访问记录",
     "packetTitle": "访问记录",
     "packetOrder": "访问顺序（最早 → 最近）：",
     "packetReviewHint": "请查看每个概念的上下文：",
@@ -446,6 +446,7 @@
     "documentMade": "已为“{name}”创建文档"
   },
   "workarounds": {
+    "what": "临时补丁是没有修复原因、只把问题推迟的代码。",
     "chip": "{count, plural, other {临时补丁 # 处}}",
     "chipSince": "{direction, select, up {较 {since} +{amount, number}} down {较 {since} −{amount, number}} other {与 {since} 相同}}",
     "chipFixWaiting": "{count, plural, other {# 个修复等待合并}}",

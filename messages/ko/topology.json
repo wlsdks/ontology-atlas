@@ -222,6 +222,7 @@
   },
   "recheckLine": {
     "due": "리뷰할 것 {total} · 확인 후 변경됨 {changed} · 결정 필요 {raised}",
+    "raisedHint": "결정 필요는 사람이 답해야 할 물음이 남은 개념이에요.",
     "unmeasured": "아직 코드와 대조하지 않았어요 · 코드 폴더 연결",
     "dueShort": "리뷰할 것 {total}",
     "connect": "코드 폴더 연결"
@@ -342,7 +343,7 @@
   "footprint": {
     "chipLabel": "방문 기록 · {count}",
     "heading": "방문 기록",
-    "triggerAriaLabel": "방문 기록 열기",
+    "hint": "지도에서 연 개념을 연 순서대로 보여 줘요. 누르면 다시 갈 수 있어요.",
     "currentLabel": "지금 여기",
     "justNowLabel": "방금 전",
     "stepsAgoLabel": "{count}개 전",
@@ -353,7 +354,6 @@
     "copyCopiedAriaLabel": "복사했어요. 에이전트 대화창에 붙여넣으세요",
     "clearLabel": "지우기",
     "clearConfirmLabel": "한 번 더 누르면 지워요",
-    "clearAriaLabel": "방문 기록 지우기",
     "packetTitle": "방문 기록",
     "packetOrder": "방문 순서 (오래된 → 최근):",
     "packetReviewHint": "각 개념 맥락 검토:",
@@ -446,6 +446,7 @@
     "documentMade": "“{name}” 문서를 만들었어요"
   },
   "workarounds": {
+    "what": "우회 코드는 원인을 고치지 않고 문제를 미뤄 둔 코드예요.",
     "chip": "{count, plural, other {우회 코드 #곳}}",
     "chipSince": "{direction, select, up {{since}보다 +{amount, number}} down {{since}보다 −{amount, number}} other {{since}과 같음}}",
     "chipFixWaiting": "{count, plural, other {머지 대기 중인 고침 #개}}",

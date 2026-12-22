@@ -46,18 +46,13 @@ import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
-import { TopologyTrailChip } from "./TopologyTrailChip";
-import { TopologyWorkaroundsChip } from "./TopologyWorkaroundsChip";
+import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
+import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
+import { useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
-/**
- * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
- * label folds to its icon and shortcut, so the recheck line's count keeps its seat and the agent
- * surface its row; the search keeps its accessible name and title.
- */
-const SEARCH_LABEL_FOLD_CLASS = "@max-[44rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
@@ -219,6 +214,11 @@ export function TopologyCommandChrome({
   const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
+  useToolbarFold(toolbarElement, inspectorOwnsRightRail);
+  const [trailOpener, setTrailOpener] = useState<TrailOpener | null>(null);
+  // A cleared history takes its list with it, so the next visit does not open it again.
+  if (trailOpener !== null && footprintTrailEntries.length === 0) setTrailOpener(null);
+  const workaroundsChip = useKeptWorkaroundsChip((vault.handle && getTauriVaultRootPath(vault.handle)) ?? null, workaroundsLens.chip);
   const [rightChromeReceded, setRightChromeReceded] = useState(false);
   if (inspectorOwnsRightRail && !rightChromeReceded) setRightChromeReceded(true);
   const rightChromeMotion = (arrival: string) =>
@@ -310,9 +310,9 @@ export function TopologyCommandChrome({
           ) : null}
           <div
             className={cn(
-              // One line from `md`: the command bar at the free map's left, the activity group at its
-              // right; when the two no longer fit side by side, the activity group takes the next line.
-              "@container/map-toolbar topology-ui-scale pointer-events-none absolute flex gap-4 right-[var(--chrome-inset)] top-[var(--chrome-inset)] flex-row flex-wrap items-start gap-y-2",
+              // One line at every width: the command bar at the free map's left, the activity group at its
+              // right. What stands between them gives way by measure (`use-toolbar-fold.ts`).
+              "group/map-toolbar topology-ui-scale pointer-events-none absolute flex gap-4 right-[var(--chrome-inset)] top-[var(--chrome-inset)] flex-row items-start",
               // The free map starts one inset past INDEX, open or folded, or the first search tile
               // slides under the tab.
               renderedIndexState === "expanded"
@@ -337,7 +337,7 @@ export function TopologyCommandChrome({
             }
           >
           <SearchHint
-            className={cn("self-start", SEARCH_LABEL_FOLD_CLASS)}
+            className="self-start"
             folderSegment={folderSegment}
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
@@ -380,6 +380,11 @@ export function TopologyCommandChrome({
                 disabled: recentDisabled,
                 onToggle: handleToggleSpotlight,
               },
+              history: footprintTrailEntries.length > 0 ? {
+                label: t("footprint.heading"),
+                count: footprintTrailEntries.length,
+                onOpen: () => setTrailOpener("view"),
+              } : undefined,
               workarounds: workaroundsLens.offered ? { pressed: workaroundsLens.open, onToggle: workaroundsLens.toggle } : undefined,
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
@@ -425,8 +430,8 @@ export function TopologyCommandChrome({
             // like the activity group.
             phoneSheetSuppressed={renderedIndexState === "expanded"}
             lensChip={
-              workaroundsLens.chip ? (
-                <TopologyWorkaroundsChip chip={workaroundsLens.chip} open={workaroundsLens.open} onToggle={workaroundsLens.toggle} />
+              workaroundsChip ? (
+                <TopologyWorkaroundsChip chip={workaroundsChip} open={workaroundsLens.open} onToggle={workaroundsLens.toggle} />
               ) : undefined
             }
             mapHasNoConcepts={topologyOverlayState.kind === "structural-empty" && topologyOverlayState.emptyReason === "no-projects"}
@@ -476,7 +481,10 @@ export function TopologyCommandChrome({
               footprintTrailEntries.length >= 1 ? (
                 <TopologyTrailChip
                   label={t("footprint.chipLabel", { count: footprintTrailEntries.length })}
-                  compactLabel={String(footprintTrailEntries.length)}
+                  hint={t("footprint.hint")}
+                  opener={trailOpener}
+                  onOpenerChange={setTrailOpener}
+                  viewSegmentRef={viewSegmentRef}
                   entries={footprintTrailEntries}
                   stepCaptions={footprintTrailStepCaptions}
                   currentId={canvasSelectedSlug}
@@ -488,7 +496,6 @@ export function TopologyCommandChrome({
                   onHoverEntry={handleFootprintBrush}
                   labels={{
                     heading: t("footprint.heading"),
-                    triggerAriaLabel: t("footprint.triggerAriaLabel"),
                     currentLabel: t("footprint.currentLabel"),
                     justNowLabel: t("footprint.justNowLabel"),
                     stepsAgoLabel: (count) => t("footprint.stepsAgoLabel", { count }),
@@ -499,7 +506,6 @@ export function TopologyCommandChrome({
                     copyCopiedAriaLabel: t("footprint.copyCopiedAriaLabel"),
                     clearLabel: t("footprint.clearLabel"),
                     clearConfirmLabel: t("footprint.clearConfirmLabel"),
-                    clearAriaLabel: t("footprint.clearAriaLabel"),
                   }}
                 />
               ) : undefined

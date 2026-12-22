@@ -22,7 +22,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 - **Double-click node** (or **Enter** on the focused map) → on the Flat overview, selects and zooms in to the node, never toggling a selected one off; one Escape clears the selection and returns the camera it moved from unless the reader moved the view since; inside a realm, opens or folds its children, the same act as its `+N` chip, and keeps it selected (the "local graph" mode this line once described does not exist; 2026-09-19)
 - **Right-click node** → context menu (Focus / Local graph / Copy detail URL)
 - **Shift-click 2 nodes** → highlight shortest path
-- **The trail you walked** → every concept that takes focus is appended to a trail that lasts for the app session: leaving the map for the Library, the reader or any other destination and coming back keeps the same walk, a reload starts fresh, and opening another folder starts an empty one. The trail is never written to disk. The map leaves footprints beside the relation lines actually crossed (offset along the line's own curve, never on it) and a step number beside each visited node; the top-centre **History** chip opens a newest-first mini timeline. Each concept appears once, at its latest visit. A row whose latest visit came straight from the row below it carries, under the title, how that move went: the relation word plus the reason recorded on that edge (`relation_notes`), the relation word alone when no reason is written, or "Not directly related" when the two share no edge; a row reached from anywhere else, such as after a revisit, carries no caption. **Copy prompt** copies the same per-step lines into a prompt for the agent, naming each concept by its vault slug (a concept with no document by its title), with one `get_concepts` call for the whole walk and a path query between its ends.
+- **The trail you walked** → every concept that takes focus is appended to a trail that lasts for the app session: leaving the map for the Library, the reader or any other destination and coming back keeps the same walk, a reload starts fresh, and opening another folder starts an empty one. The trail is never written to disk. The map leaves footprints beside the relation lines actually crossed (offset along the line's own curve, never on it) and a step number beside each visited node; the toolbar's **History** chip, or **History** in the View menu when the chip has given way, opens a newest-first mini timeline. Each concept appears once, at its latest visit. A row whose latest visit came straight from the row below it carries, under the title, how that move went: the relation word plus the reason recorded on that edge (`relation_notes`), the relation word alone when no reason is written, or "Not directly related" when the two share no edge; a row reached from anywhere else, such as after a revisit, carries no caption. **Copy prompt** copies the same per-step lines into a prompt for the agent, naming each concept by its vault slug (a concept with no document by its title), with one `get_concepts` call for the whole walk and a path query between its ends.
 - **Dense-group cluster chips** → the Flat overview folds nothing; inside a realm, a parent with more than 12 direct children (e.g. a domain with 108 capabilities) folds its whole subtree into a single `+N` chip instead of spilling hundreds of overlapping nodes/labels. Click the chip to expand just that parent (nodes fan out as a bounded phyllotaxis disk); click the `−` chip to collapse again. Expanded parents live in the URL (`?open=slug1,slug2`) so a shared link or an AI agent reproduces the same expansion. Nested dense children get their own chips once their parent is expanded. Double-clicking the parent node itself does the same as its chip — opens or folds the children — and keeps the node selected; before 2026-09-19 the second click of a double-click undid the first, so the gesture selected and deselected and opened nothing. A second quick click on a node without children keeps the selection too: a repeated click is never an undo (`DOUBLE_TAP_WINDOW_MS`, 350 ms). Selecting a node holds its neighbours in *other* folded parents open — drawn, named, and joined by their lines — so the ego graph shows every relation the panel lists (before 2026-09-19 a capability whose dependencies lived in two folded domains drew 1 of its 3 relations), and each folded parent's chip claims only what still folds. The focus camera target is clamped to the same leash the physics keeps around the focused node; a target outside it made the spring and the clamp fight at full frame rate for the whole selection. Selecting a node holds its neighbours in *other* folded parents open — drawn, named, and joined by their lines — so the ego graph shows every relation the panel lists (before 2026-09-19 a capability whose dependencies lived in two folded domains drew 1 of its 3 relations), and each folded parent's chip claims only what still folds. The focus camera target is clamped to the same leash the physics keeps around the focused node; a target outside it made the spring and the clamp fight at full frame rate for the whole selection. That leash is sized to the screen (2026-09-20): half of the free extent beside the open panels less a 120px edge pad, on each axis, with `--map-camera-focus-pan-margin` as its floor, and the fit scale respects it, so a wide ego graph is centred in the free area instead of its far side landing under the detail panel (measured at 1512: two dependencies at x 1349 and 1369 behind a panel from 1128; after, both left of it).
 
 - **Reopening where you left** (2026-12-21) → quitting the app on the map and starting it
@@ -124,9 +124,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 - **Discarding a walk takes two presses** (2026-09-20) → the session trail is
   discarded rather than archived and cannot be rebuilt, since it is not in the
   URL, yet one press on the trail popover's 45px clear button erased a
-  three-step walk with no confirm, no undo and no notice. Both clear controls
-  (the chip's ✕ and the footer) now arm the popover and the second press
-  discards; the arming releases itself after four seconds.
+  three-step walk with no confirm, no undo and no notice. **Clear** in the
+  list's foot arms, and the second press discards; the arming releases itself after four seconds.
 
 - **The relation panel's source link is the document's name** (2026-09-20) → it
   read `storefront.md → Open doc`, an arrow between a name and an action inside a
@@ -205,19 +204,28 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   segments, plus one fact drawn as ink:
   - the **command bar** at the free map's top left (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
-    `lg`), **Search ⌘K**, **View**, which also holds the words (Developer or
-    General, kept per folder), the concept sets, **Keep recent changes bright**
-    (the recent-changes lens, which marks the View segment with a dot while on),
-    layout (Auto-arrange, Replay) and the Documents door, and the **recheck
+    `lg`), **Search ⌘K**, **View**, which also holds the **View mode**
+    (Developer or General, kept per folder, named as in Settings), the concept
+    sets, **Keep recent changes bright** (the recent-changes lens, which marks the View segment with a dot while on),
+    **History**, layout (Auto-arrange, Replay) and the Documents door (a menu
+    taller than the window scrolls inside it), and the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
-    counts the concepts to review ("3 to review · 1 changed after review · 1
-    needs a decision", each concept once), the word and the count every legend and
-    domain title on the map uses, and opens Review on To review; while
-    no code was compared it reads "Code not compared yet · Connect code folder"
-    and selects the project whose code folder is not connected, where the source
-    picker sits; with nothing due and the code compared it is hidden. Where the
-    toolbar has no room beside the agent surface it gives way, and Changes stays
-    on the rail. Realm, path and walked-trail chips follow the bar;
+    counts the concepts to review ("3 to review", each concept once; how many
+    changed after review and how many need a decision are in its tooltip), the
+    word and the count every legend and domain title on the map uses, and opens
+    Review on To review; while no code was compared it reads "Connect code
+    folder" and selects the project whose code folder is not connected, where the source
+    picker sits; with nothing due and the code compared it is hidden. Realm, path,
+    workarounds and History chips follow the bar. The workarounds chip keeps
+    its folder's last count while a later visit counts again;
+  - the toolbar keeps **one row at every width** (2026-12-22,
+    `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
+    the room asks for, in one order: the word History, the change after the
+    workarounds count, that chip's word, the recheck line's words, the word
+    Search, its ⌘K, the word View, the History chip, the workarounds chip. A
+    folded word stays in the tooltip, which also says what a workaround, a
+    review and History are. The room History needs is kept from the start, so
+    the first visit moves neither the bar nor Chat;
   - the **code-analysis fact** after it, tertiary ink with the share in
     secondary ink. It yields full, then short, then hidden when it no longer
     fits beside the activity group, and then appears under the folder name in

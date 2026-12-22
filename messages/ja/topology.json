@@ -222,6 +222,7 @@
   },
   "recheckLine": {
     "due": "レビューするもの{total}件 · 確認後に変更{changed} · 判断が必要{raised}",
+    "raisedHint": "判断が必要とは、人の答えを待つ質問が残っている概念です。",
     "unmeasured": "まだコードと照合していません · コードフォルダを接続",
     "dueShort": "レビューするもの{total}件",
     "connect": "コードフォルダを接続"
@@ -342,7 +343,7 @@
   "footprint": {
     "chipLabel": "訪問履歴 · {count}",
     "heading": "訪問履歴",
-    "triggerAriaLabel": "訪問履歴を開く",
+    "hint": "マップで開いた概念を開いた順に並べます。押すと戻れます。",
     "currentLabel": "現在地",
     "justNowLabel": "たった今",
     "stepsAgoLabel": "{count}件前",
@@ -353,7 +354,6 @@
     "copyCopiedAriaLabel": "コピーしました。エージェントとのチャットに貼り付けてください",
     "clearLabel": "消去",
     "clearConfirmLabel": "もう一度押すと破棄",
-    "clearAriaLabel": "訪問履歴を消去",
     "packetTitle": "訪問履歴",
     "packetOrder": "訪れた順（古い順 → 新しい順）：",
     "packetReviewHint": "各概念の文脈を確認してください：",
@@ -446,6 +446,7 @@
     "documentMade": "「{name}」の文書を作成しました"
   },
   "workarounds": {
+    "what": "その場しのぎとは、原因を直さずに問題を先送りしたコードです。",
     "chip": "{count, plural, other {その場しのぎ#か所}}",
     "chipSince": "{direction, select, up {{since}より +{amount, number}} down {{since}より −{amount, number}} other {{since}と同じ}}",
     "chipFixWaiting": "{count, plural, other {マージ待ちの修正#件}}",
