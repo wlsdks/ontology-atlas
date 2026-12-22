@@ -4,8 +4,8 @@ import { cn } from '@/shared/lib/cn';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import type { AnswerTurn } from '../../model/answer-turn';
 import { MONO, PRIMARY, SECONDARY, TERTIARY } from '../stage-parts';
 
 /** The steps a running turn shows: enough to see it move, never a log. */

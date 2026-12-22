@@ -84,6 +84,13 @@ export interface ForYouHarnessRow {
 
 export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow;
 
+/** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
+export const questionKey = (question: { slug: string; statement: string }): string => `question:${question.slug}:${question.statement}`;
+
+/** Whether the row of this key asks the question, whichever copy of it the row is. */
+export const asksQuestion = (rowKey: string | null, question: { slug: string; statement: string }): boolean =>
+  rowKey !== null && (rowKey === questionKey(question) || rowKey.startsWith(`${questionKey(question)}#`));
+
 /** One key per row across every source, stable while the row waits. */
 export function forYouRowKey(row: ForYouRow): string {
   switch (row.kind) {
@@ -94,8 +101,7 @@ export function forYouRowKey(row: ForYouRow): string {
     case 'kept':
       return `kept:${row.slug}`;
     case 'question':
-      // Never its line: an agent writing elsewhere in the document moves it while the person types.
-      return `question:${row.slug}:${row.statement}${row.copy ? `#${row.copy}` : ''}`;
+      return `${questionKey(row)}${row.copy ? `#${row.copy}` : ''}`;
     case 'harness':
       return `harness:${row.proposal.kind}`;
   }

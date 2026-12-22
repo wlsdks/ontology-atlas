@@ -10,7 +10,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn } from '../model/answer-turn';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 import type { ForYouAskRow, ForYouQuestionRow, ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';

@@ -4,8 +4,9 @@ import { useTranslations } from 'use-intl';
 import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf, type AnswerTurn } from '../../model/answer-turn';
+import { addedWords, answerStageOf, isPaired, isQuestionGone, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { conceptLineOf } from '../ForYouQueue';
@@ -209,7 +210,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
     answerBand = (
       <div data-testid="for-you-agent">
         {agentCaption}
-        <div className={RULE}><PaneScroll focusable className="max-h-32">{agentBody}</PaneScroll></div>
+        <div className={RULE}><PaneScroll focusable className={stage === 'written' ? 'max-h-32' : 'max-h-48'}>{agentBody}</PaneScroll></div>
         <HalfCaption className="mt-3 mb-0.5">{t('answer.yours')}</HalfCaption>
         <PaneScroll focusable className="max-h-24">{typed}</PaneScroll>
         {agentActs('mt-3')}
@@ -226,7 +227,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
     );
   }
 
-  const added = turn?.passage && turn.phase === 'settled' ? { text: addedWords(turn.passage.text, row.asSent?.document ?? null), stamp: turn.passage.stamp } : null;
+  const added = turn?.passage && turn.phase === 'settled' ? { text: addedWords(turn.passage.text, row.asSent?.document ?? null, row.statement), stamp: turn.passage.stamp } : null;
   const says = documentSays(row.document) ? row.document : null;
   const agentOver = !beside && !paired;
   const pad = sheet ? 'px-[var(--for-you-pad)]' : 'px-6 @min-[1101px]/for-you:px-8';

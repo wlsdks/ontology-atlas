@@ -9,11 +9,12 @@ routes: [/for-you]
 # For you
 
 For you lists, in one place, what only the person can decide in the open
-folder. A stopped Atlas agent's command or read outside the folder, and a memory
-proposal, are answered here; every other row opens the screen where it is decided.
-The plan and its acceptance criteria live in
-[the spec](../specs/2026-12-19-for-you-tab.md); the route is decision
-`5439c250`. Its tile and page title read **Needs you** (decision `6dbe4b61`; before 2026-12-22
+folder. A document's question, a stopped Atlas agent's command or read outside the folder, and a
+memory proposal are answered here; every other row opens the screen where it is decided.
+The plans and their acceptance criteria live in
+[the page's spec](../specs/2026-12-19-for-you-tab.md) and
+[the spec for answering in place](../specs/2026-12-22-needs-you-answers-in-place.md); the route is
+decision `5439c250` and answering a question here is `54419ed3`. Its tile and page title read **Needs you** (decision `6dbe4b61`; before 2026-12-22
 Needs input), and the waiting count stays on its tile.
 
 ## What you can do
@@ -39,7 +40,7 @@ Needs input), and the waiting count stays on its tile.
   once and the rows carry none. Questions carry no age; the group draws three
   of them, then forty more at each press. With no agent stopped and Claude
   Code sessions working, the queue's foot says how many work, above the line that the page sends
-  nothing off this Mac.
+  nothing but an answer you send.
 - Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills
   the rest of the window, beside the queue at every app width; each side scrolls on its own and the
   button stays in view. A long question runs from the top of the sheet in columns. Everything
@@ -48,6 +49,29 @@ Needs input), and the waiting count stays on its tile.
 - A question or a kept concept shows what its document says, whole: the definition, what it leaves
   out, its unverified lines, what it covers and the code file it starts in. A part the document
   lacks draws nothing. Its place on the map opens from beside its path.
+- Answer a question under its own words. Enter on its row puts the cursor in the field, Enter in the
+  field breaks the line, Esc goes back to the row, and only Command+Enter or Record the answer sends.
+  Before that the item shows the change the agent will be asked to make: the words, the dated mark,
+  the line that goes, that the answer is written in the document's language, and that the agent keeps
+  the line when the answer contradicts the code. The half-written answer is the one Review ›
+  Unverified holds, and its row says Draft. A question whose document could not be read has no
+  field, only Open the document.
+- Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
+  when the question has left its document, or when the document cannot be read first; the page says
+  which, and the words stay.
+- A sent answer runs in Review › Unverified's own conversation, with no chat on this page. The item
+  shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
+  the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+- What became of the answer is read from the document, never from what the agent says: written, with
+  the passage beside the words as typed and marked in the document below; still open, with the answer
+  under it and the agent's reason quoted; not written, with the words back in the field; gone with no
+  answer found; not finished, with or without a change; or the document could not be read. A question
+  its document still asks stays under Questions to answer and counts; when every question left has its
+  answer the group reads Answered, and Questions to check when one went without an answer Atlas could
+  find.
+- Undo takes back that answer's writes alone and puts the words back in the field. A refused undo says
+  why and offers the document. A result the person has seen leaves the queue when they leave the page;
+  one that came while they were away waits here.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the
   whole finding, up to five sessions and what the note adds to every session start.
 - A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
@@ -74,11 +98,10 @@ Needs input), and the waiting count stays on its tile.
   itself would show no Keep (several memory folders and none chosen, managed
   settings, or no check yet) the button is Open in Improve, as Enter is.
   Decision `e454cf78`.
-- Press Enter or the stage's first button on any other row, or Open the conversation on a
+- Press Enter or the stage's first button on a kept document or a session, or Open the conversation on a
   request's card, to open where it
   is decided: the conversation on the screen that holds the card, the
-  document, Review's Unverified tab, or Running. A question's second button shows its
-  concept on the map. A row settled elsewhere before the press opens nothing,
+  document, or Running. The way to a question's concept on the map stands beside its path. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
 - Press N, or Not now on the stage, to set a proposal aside: the row leaves,
@@ -95,7 +118,7 @@ Needs input), and the waiting count stays on its tile.
   Improve's recent decisions, each by a verdict word and one sentence: a
   judged change's figure before and after and which way it went, a watched
   one's sessions left, a put-off one's return. The line under the queue says
-  the page sends nothing off this Mac and files change only at a button.
+  an answer you send goes to your agent's provider with the files it reads, and nothing else leaves.
 
 ## Where it lives
 
@@ -105,13 +128,19 @@ Needs input), and the waiting count stays on its tile.
 - Page and rows: `src/views/for-you/` (`model/for-you-row.ts` orders the
   groups, `model/use-for-you-sources.ts` reads each source, `model/use-whole-commands.ts` asks Rust
   which commands show whole, `model/use-press-guard.ts` holds a press off the item that replaced the
-  one it was meant for, `ui/AskStage.tsx` draws a request, `ui/ForYouView.tsx`
+  one it was meant for, `ui/AskStage.tsx` draws a request,
+  `ui/question/` draws a question with its answer, `model/answer-turn.ts` says what its item shows and
+  where it stands, `model/use-answers.ts` sends, follows and undoes it, `model/sent-answers.ts` keeps
+  an answered question on the page after its document let it go, `ui/ForYouView.tsx`
   holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
   `ui/ForYouStage.tsx` and `ui/ForYouCalm.tsx` draw them, and
   `ui/harness-text.ts` reads Improve's catalogue as Improve does).
 - Atlas asks: `chatWaits` (`src/features/agent-attention/model/chat-waits.ts`),
   published by each dock's conversation panel; only waits of the open folder
   are listed.
+- The answer: `answerTurns` and `useUnverifiedConversation` (`src/widgets/acp-chat-panel/`) hold the
+  one conversation and turn both screens share; `src/features/question-answer/` holds the request, the
+  draft, the planned change and the reading of the result.
 - Documents' rows: `for_you_rows` and the counts-only `for_you_row_count`
   (`src-tauri/crates/vault-document/src/for_you.rs`), read again when the
   folder changes on disk. What a row's document says comes with the rows, once per document
@@ -128,13 +157,15 @@ Needs input), and the waiting count stays on its tile.
   Improve's own condition (`improveOffersKeep`). The quoted note is Improve's
   `rules.<key>.body`, the text Keep writes (a Rust test holds the two equal).
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
-  documents' rows (`useForYouCount`) plus Improve's proposals. Review and
+  documents' rows less the answered questions (`useForYouCount`) plus Improve's proposals. Review and
   Harness draw none; Harness still opens Improve while proposals wait.
 
 ## Limits
 
-- A question is not answered here yet: the button opens Review, where the answer is written and
-  the agent puts it in the document.
+- A kept document is not answered here: no writer may change one. No answer is suggested, and none is
+  given to several questions at once.
+- The typed words of a sent answer are gone from Atlas when the app closes; the conversation keeps
+  them.
 - A Claude Code row has only the age since this page first saw it waiting,
   and that clock is For you's own: Running's wait clock
   does not continue across the two pages. Atlas never reads what the session
@@ -142,7 +173,7 @@ Needs input), and the waiting count stays on its tile.
 - The rail's count leaves Claude Code sessions out, since their list is read
   only while For you or Running is visible; the page's head counts them.
 - Sessions open Running without pointing at the row: Running takes no
-  address for one yet. A question opens Review's Unverified tab at its line
+  address for one yet. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
 - An agent card in the Agents page's API-key panel publishes no wait, so it
   is not listed.
@@ -171,6 +202,13 @@ Needs input), and the waiting count stays on its tile.
   forty more, the calm sentences and the ledger's
   verdict words and sentences; Enter only focusing Deny, one answer per press, none for a held Enter,
   a double click or a request that replaced another, no Allow for a cut command, a failed answer.
+- The same file, "Answering a question": the keys above, one send per press and none by Enter twice,
+  held or mid-composition, each outcome's words, and both sides of a partly changed document.
+- `src/views/for-you/model/answered-rows.test.ts` and `sent-answers.test.ts`: an answered question
+  keeps its row and leaves the counts, and the draft leaves the field only when the document took it.
+- `tests/e2e/for-you-answers.spec.ts`: a stand-in agent that always says it is done while the
+  document takes, loses or refuses the answer; an undo of the second of two answers; no send while
+  another agent is stopped; a result that waits for a person who left.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
   as Improve offers it.
 - `src-tauri/src/harness_improve/memory/tests.rs`

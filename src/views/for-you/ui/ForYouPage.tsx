@@ -66,7 +66,7 @@ export function ForYouPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
-  const { reads, rootPath, harnessActions } = useForYouSources(settledAt);
+  const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt);
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath });
@@ -93,12 +93,25 @@ export function ForYouPage() {
     [locale, navigate, press, t, toast],
   );
   const open = useCallback((address: AppAddress) => void navigate(address), [navigate]);
-  const answers = useAnswers(rootPath, open);
-  const onSelect = useCallback(
-    (selected: { key: string; index: number }) => {
-      lastSelection = { rootPath, ...selected };
+  const selected = useRef<string | null>(null);
+  const answers = useAnswers({
+    rootPath,
+    turns,
+    selected: () => selected.current,
+    open,
+    onGone: () => {
+      toast.show(t('gone'), 'info');
+      setSettledAt(Date.now());
     },
-    [rootPath],
+  });
+  const { onSeen } = answers;
+  const onSelect = useCallback(
+    (row: { key: string; index: number }) => {
+      lastSelection = { rootPath, ...row };
+      selected.current = row.key;
+      onSeen();
+    },
+    [onSeen, rootPath],
   );
 
   const loading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');

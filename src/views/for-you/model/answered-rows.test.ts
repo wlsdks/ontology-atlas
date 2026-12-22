@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { statementKey } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, answerStageOf, questionStandingOf, rowMarkOf, type AnswerTurn } from './answer-turn';
+import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
 import { withAnsweredRows } from './answered-rows';
 import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouQuestionRow } from './for-you-row';
 
@@ -69,6 +70,8 @@ describe('answered questions', () => {
     expect(rowMarkOf(turn({ outcome: 'keptOpen' }), 'Then no')).toBe('draft');
     expect(rowMarkOf(turn({ outcome: 'notWritten' }), 'Yes')).toBe('draft');
     expect(rowMarkOf(turn({ outcome: 'lost' }), '')).toBeNull();
+    // No field shows, so nothing there is a draft.
+    expect(rowMarkOf(turn({ outcome: 'partly' }), 'Yes')).toBeNull();
   });
 
   it('never calls a turn written because its document could not be read', () => {
@@ -76,9 +79,10 @@ describe('answered questions', () => {
   });
 
   it('shows only what the turn added to a paragraph that already stood there', () => {
-    expect(addedWords('What it is. Yes, shared.', document('What it is.'))).toBe('Yes, shared.');
-    expect(addedWords('Yes, shared.', document('What it is.'))).toBe('Yes, shared.');
-    expect(addedWords('What it is.', document('What it is.'))).toBe('What it is.');
-    expect(addedWords('Yes, shared.', null)).toBe('Yes, shared.');
+    expect(addedWords('What it is. Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords('Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords('What it is.', document('What it is.'), 'Shared?')).toBe('What it is.');
+    expect(addedWords('Yes, shared.', null, 'Shared?')).toBe('Yes, shared.');
+    expect(addedWords('Shared? Yes, shared.', document('What it is.'), 'Shared?')).toBe('Yes, shared.');
   });
 });

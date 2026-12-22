@@ -7,9 +7,11 @@ import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, isUnderWay, type AnswerStage, type AnswerTurn } from '../../model/answer-turn';
+import { addedWords, isUnderWay, type AnswerStage } from '../../model/answer-turn';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
+import { openingWords } from '../../model/opening-words';
 import { STAMP, WrittenLine } from '../DocumentText';
 import { ACT_LINK, PRIMARY, QUIET_BUTTON, SECONDARY, TERTIARY } from '../stage-parts';
 import { ChangeLine, PlannedChange } from './ChangeLines';
@@ -73,14 +75,14 @@ export function AgentCaption({ row, stage, turn, swap }: { row: ForYouQuestionRo
   );
 }
 
-/** The agent's closing words, as it said them. */
+/** The opening of the agent's closing words; the rest is in the conversation. */
 function Said({ turn }: { turn: AnswerTurn }) {
   const t = useTranslations('forYou');
   if (!turn.said) return null;
   return (
-    <blockquote data-testid="for-you-said" className={cn('line-clamp-4 text-body leading-body [overflow-wrap:anywhere]', SECONDARY)}>
+    <blockquote data-testid="for-you-said" className={cn('line-clamp-4 break-keep text-body leading-body [overflow-wrap:anywhere]', SECONDARY)}>
       <span className="sr-only">{t('turn.said', { agent: turn.agent })}: </span>
-      “<WrittenLine text={turn.said} codeClassName="text-label" />”
+      “<WrittenLine text={openingWords(turn.said)} codeClassName="text-label" />”
     </blockquote>
   );
 }
@@ -88,7 +90,7 @@ function Said({ turn }: { turn: AnswerTurn }) {
 function Passage({ passage, row, code }: { passage: AnswerPassage; row: ForYouQuestionRow; code: string }) {
   return (
     <span data-testid="for-you-passage">
-      <WrittenLine text={addedWords(passage.text, row.asSent?.document ?? null)} codeClassName={code} /> <span className={STAMP}>{passage.stamp}</span>
+      <WrittenLine text={addedWords(passage.text, row.asSent?.document ?? null, row.statement)} codeClassName={code} /> <span className={STAMP}>{passage.stamp}</span>
     </span>
   );
 }

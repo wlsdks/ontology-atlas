@@ -1,33 +1,6 @@
-import type { ToolLabel } from '@/features/acp-session';
 import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
-import type { UndoHeldBack } from '@/shared/lib/agent-undo';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-
-/** One answer on its way into its document, from the press to its result and its undo. */
-export interface AnswerTurn {
-  key: string;
-  rootPath: string;
-  slug: string;
-  statement: string;
-  /** The answer as the person typed it. */
-  typed: string;
-  agent: string;
-  from: 'forYou' | 'unverified';
-  phase: 'connecting' | 'writing' | 'asking' | 'stopping' | 'reading' | 'settled' | 'undone';
-  startedAt: number;
-  endedAt: number | null;
-  /** The `chatWaits` key of the permission request the turn stands on. */
-  waitKey: string | null;
-  /** Whether this turn's writes can be undone; `null` until the agent has started. */
-  undoable: boolean | null;
-  steps: readonly { id: string; label: ToolLabel; file: string | null; at: number; endedAt: number | null }[];
-  /** `null` on a settled turn whose document could not be read. */
-  outcome: AnswerOutcome | null;
-  passage: AnswerPassage | null;
-  /** The agent's closing words. */
-  said: string | null;
-  undo: 'none' | 'ready' | 'running' | { refused: UndoHeldBack } | { failed: string };
-}
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 /**
  * What the question's item shows: `planned` before anything is sent; `connecting`, `writing` and
@@ -80,18 +53,27 @@ export function rowMarkOf(turn: AnswerTurn | null, draft: string): RowMark | nul
   const stage = answerStageOf(turn);
   if (stage === 'connecting' || stage === 'writing') return 'writing';
   if (stage === 'asking' || stage === 'written') return stage;
+  // The words stand beside what the document holds, with no field to go on writing in.
+  if (isPaired(stage)) return null;
   if (draft.trim() !== '') return 'draft';
   return stage === 'keptOpen' ? 'keptOpen' : null;
+}
+
+/** The heading of the document's section an answer stands under, for opening the document there; `null` in its opening. */
+export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): 'Includes' | 'Excludes' | 'Uncertainty' | null {
+  if (!passage) return null;
+  if (passage.under !== null) return 'Uncertainty';
+  const holds = (lines: readonly string[] = []) => lines.some((line) => line.includes(passage.text));
+  return holds(document?.includes) ? 'Includes' : holds(document?.excludes) ? 'Excludes' : null;
 }
 
 /**
  * What the turn added, out of a passage that also holds what stood before it. The reader takes a
  * whole paragraph as the passage, since nothing in a paragraph marks where an answer begins; the
- * document as it was before the turn does. O(length of the document's text).
+ * question and the document as they were before the turn do. O(length of the document's text).
  */
-export function addedWords(passage: string, before: RowDocument | null): string {
-  if (before === null) return passage;
-  const earlier = [before.definition, ...before.excludes, ...before.includes, ...before.unverified.map((line) => line.statement)]
+export function addedWords(passage: string, before: RowDocument | null, statement: string): string {
+  const earlier = [statement, ...(before === null ? [] : [before.definition, ...before.excludes, ...before.includes, ...before.unverified.map((line) => line.statement)])]
     .filter((text): text is string => Boolean(text) && passage.startsWith(text!))
     .sort((a, b) => b.length - a.length)[0];
   const rest = earlier ? passage.slice(earlier.length).trim() : '';
