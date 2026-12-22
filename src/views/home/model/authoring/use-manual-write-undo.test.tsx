@@ -1,6 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { holdEditorText } from "@/entities/docs-vault";
+import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+
 import { useManualWriteUndo } from "./use-manual-write-undo";
 
 /** A body in EUC-KR: bytes that are not UTF-8. */
@@ -10,6 +13,7 @@ function setup() {
   const files = new Map<string, string | Uint8Array<ArrayBuffer>>([["domains/a", "old"]]);
   const handleFor = (slug: string) => ({ getFile: async () => new File([files.get(slug) ?? ""], "a.md") });
   const vault = {
+    handle: { name: "shop" },
     get fileHandles() {
       return new Map([...files.keys()].map((slug) => [slug, handleFor(slug)]));
     },
@@ -71,6 +75,33 @@ describe("undo of a manual write from the keyboard", () => {
     });
     expect(files.get("project")).toBe("before");
     expect(files.has("domains/b")).toBe(false);
+  });
+
+  it.each([
+    ["the documents editor", () => holdEditorText("local:shop", "domains/b")],
+    ["the concept's own panel", () => renderHook(() => useUnsavedText(true)).unmount],
+  ])("keeps a concept just added while words typed for it in %s are not saved, and writes neither file", async (_where, type) => {
+    const { files, vault, toast, hook } = setup();
+    files.set("project", "before");
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/b", name: "Refund",
+        write: async () => {
+          await vault.createDoc("domains/b", "made");
+          await vault.saveDoc("project", "linked");
+        },
+        written: "made",
+        alsoSlug: "project",
+        message: "created",
+      }),
+    );
+    const release = type();
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect([...files]).toEqual([["domains/a", "old"], ["project", "linked"], ["domains/b", "made"]]);
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoUnsaved", "warning");
+    release();
+    await act(async () => void hook.result.current.undoLastManualWrite());
+    expect([...files]).toEqual([["domains/a", "old"], ["project", "before"]]);
   });
 
   it("says a change was only partly undone, and leaves the file it could not put back for the next Undo", async () => {

@@ -10,6 +10,7 @@ import {
 } from '@/shared/lib/agent-undo';
 import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
+import { heldByEditor } from './held-by-editor';
 import { undoFailure, type UndoFailure } from './undo-reason';
 
 export interface ConversationChangesState {
@@ -64,8 +65,15 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     };
   }, [change, conversationId, key, rootPath]);
 
+  const current = shown.key === key ? shown : NOTHING_SHOWN;
+  const listed = current.changes;
   const undo = useCallback(async (groupId: string | null) => {
     if (!rootPath || !conversationId || !key) return;
+    const held = heldByEditor(rootPath, listed, groupId);
+    if (held.length > 0) {
+      change(key, { refused: held, failure: null });
+      return;
+    }
     change(key, { undoing: groupId ?? 'all', failure: null });
     try {
       const outcome = await undoAgentChanges(rootPath, conversationId, groupId);
@@ -76,8 +84,7 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
       // It may have stopped after some writes were back, so the list is read again.
       announceUndoChanges(conversationId);
     }
-  }, [change, conversationId, key, rootPath]);
+  }, [change, conversationId, key, listed, rootPath]);
 
-  const current = shown.key === key ? shown : NOTHING_SHOWN;
-  return { changes: current.changes, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
+  return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
 }

@@ -5,7 +5,7 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
@@ -438,6 +438,9 @@ export function DocsVaultEditor({
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
+
+  // An Undo pressed elsewhere must not take the file from under these words.
+  useEffect(() => (dirty ? holdEditorText(vaultScope, doc.slug) : undefined), [dirty, doc.slug, vaultScope]);
 
   // Leaving for another Library tab keeps the last keystroke before the draft debounce elapses;
   // disk writes still need Save.

@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { editorHoldsText, type VaultDoc } from '@/entities/docs-vault';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -50,6 +50,22 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     expect(JSON.parse(window.localStorage.getItem(draftKey)!)).toMatchObject({ content: 'last keystroke', diskContent: 'original', slug: doc.slug });
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('is known to hold unsaved words from the first keystroke until they are saved, closed or not', async () => {
+    const editor = (onSave = vi.fn()) => <DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />;
+    const holds = () => editorHoldsText('/Users/me/shop', `${doc.slug}.md`);
+    const view = render(editor());
+    const field = await screen.findByDisplayValue('original');
+    expect(holds()).toBe(false);
+    fireEvent.change(field, { target: { value: 'typed' } });
+    expect(holds()).toBe(true);
+    view.unmount();
+    expect(holds()).toBe(true);
+    expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
+    render(editor(vi.fn().mockResolvedValue(undefined)));
+    fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
+    await waitFor(() => expect(holds()).toBe(false));
   });
 
   it('shows a static native character only while the actual save is pending', async () => {

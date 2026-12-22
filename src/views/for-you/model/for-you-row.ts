@@ -18,8 +18,9 @@ export interface ForYouAskRow {
   action: ForYouAskAction;
   /** The file or concept the ask names; `null` when it names none. */
   target: string | null;
-  /** The whole command the request would run and the folder it runs in; `null` when it runs none or names none. */
+  /** The whole command the request would run; `null` when it runs none or cannot be read whole. */
   command: string | null;
+  /** The folder the agent says the command runs in; `null` when it does not say. */
   cwd: string | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */
   path: string | null;
@@ -70,7 +71,7 @@ export interface ForYouQuestionRow extends ConceptLabel {
   lastOpen?: boolean;
   /** The question as it stood when its answer was sent, for a row whose answer is on its way or has landed. */
   asSent?: ForYouQuestionRow;
-  /** Its document no longer asks it: the row stays only to show what became of the answer. */
+  /** Its document no longer asks it: the row stays to show what became of the answer or, with no `asSent`, to hold the words typed for it. */
   left?: boolean;
   /** 2 and up for a question the document asks again in the same words. */
   copy?: number;
@@ -157,7 +158,7 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
   const keptSlugs = new Set(sources.kept.map((row) => row.slug));
   const kept = [...sources.kept].sort((a, b) => compareText(a.slug, b.slug));
   const questions = sources.questions
-    .filter((row) => !keptSlugs.has(row.slug))
+    .filter((row) => !keptSlugs.has(row.slug) || (row.left && !row.asSent))
     .map((row, order) => ({ row, order }))
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);

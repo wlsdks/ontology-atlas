@@ -611,6 +611,53 @@ describe('Allow and Deny on a request', () => {
     expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
   });
 
+  it('takes the next press after Command+Enter, whose Enter never comes up on a Mac, once Command is let go', () => {
+    const rows = [ask('a'), ask('b')];
+    for (const press of [() => fireEvent.click(allow(), { detail: 1 }), () => [enter(shownRows()[0]), enterUp(), enter(deny())]]) {
+      const sent = opened(...rows);
+      const { unmount } = renderView(asks(...rows));
+      fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true });
+      fireEvent.click(allow(), { detail: 1 });
+      now += 500;
+      fireEvent.click(allow(), { detail: 1 });
+      expect(sent).toHaveLength(1);
+      fireEvent.keyUp(document.body, { key: 'Meta' });
+      press();
+      expect(sent).toHaveLength(2);
+      enterUp();
+      unmount();
+      act(() => chatWaits.reset());
+    }
+  });
+
+  it('takes no press after Command+Enter while that Enter is still down and repeating', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true });
+    fireEvent.click(allow(), { detail: 1 });
+    now += 500;
+    fireEvent.keyUp(document.body, { key: 'Meta' });
+    fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once']);
+    enterUp();
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once', 'b:allow_once']);
+  });
+
+  it('says where a command runs, or that the agent did not say, beside Allow once', () => {
+    const { update } = renderView(asks(ask('a')));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
+    for (const answer of ['here', 'there'] as const) {
+      update(asks(ask('a', { cwd: null, answer })));
+      expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
+    }
+    // A path is its own place.
+    update(asks(ask('a', { action: 'read', command: null, cwd: null, path: '/etc/hosts' })));
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(/^\/etc\/hosts$/);
+  });
+
   it('answers no second request for a double click, or before the pause ends and Enter comes up', () => {
     const rows = [ask('a'), ask('b')];
     const sent = opened(...rows);
@@ -1102,6 +1149,50 @@ describe('Answering a question', () => {
       expect(onSend).toHaveBeenCalledTimes(1);
       cleanup();
     }
+  });
+
+  it('keeps words typed for a question that is gone where they were typed, to copy or discard and never to send', () => {
+    const onDraft = vi.fn();
+    const onSend = vi.fn();
+    const answers = answersOf({ draftOf: (of) => (of.statement === asked.statement ? typed : ''), onDraft, onSend });
+    const { update } = renderView(reads(asked), { answers });
+    act(() => field().focus());
+    const reworded = { ...asked, statement: 'Is one cache shared by all?' };
+    for (const document of [cacheDocument, null]) {
+      update(reads(reworded, { ...asked, line: null, document, left: true }), answers);
+      expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
+      expect(field()).toHaveValue(typed);
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveAccessibleDescription(enMessages.forYou.answer.questionGone);
+      expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
+      expect(within(stage()).queryByTestId('for-you-planned')).toBeNull();
+      enter(field(), { metaKey: true });
+    }
+    expect(onSend).not.toHaveBeenCalled();
+    act(() => shownRows()[1]!.focus());
+    enter(shownRows()[1]!);
+    expect(field()).toHaveFocus();
+    fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 2 });
+    expect(onDraft).not.toHaveBeenCalled();
+    fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+  });
+
+  it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {
+    const onUndo = vi.fn();
+    const undoOf = () => within(stage()).getByTestId('for-you-undo');
+    const over = (folder: ForYouAnswers['folder'], undo: AnswerTurn['undo'] = 'ready') => withTurn({ outcome: 'written', undo }, { folder, onUndo });
+    const { update } = renderView(reads(asked), { answers: over('working') });
+    for (const folder of ['working', 'stopped'] as const) {
+      update(reads(asked), over(folder));
+      expect(undoOf()).toBeDisabled();
+      expect(undoOf()).toHaveAccessibleDescription(enMessages.forYou.turn.undoWaits[folder]);
+    }
+    // A turn that began under the press: the store took nothing back.
+    update(reads(asked), over('free', { failed: 'turn-running', some: false }));
+    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(`Undo stopped: ${enMessages.agentUndo.reason.turnRunning}.`);
+    fireEvent.click(undoOf());
+    expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
   it('offers no agent to connect while it still looks for one', () => {

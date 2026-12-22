@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerSectionOf, isUnderWay, type AnswerSection, type AnswerStage } from '../../model/answer-turn';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
@@ -105,17 +105,20 @@ function Passage({ passage, row, code }: { passage: AnswerPassage; row: ForYouQu
 
 const HELD_BACK = { edited: 'refused', laterWrite: 'refusedLaterWrite', letterCase: 'refusedLetterCase' } as const;
 
-/** Beside Undo: what stopped it, or the files it puts back besides the question's own document. */
-function UndoSays({ id, row, turn }: { id: string; row: ForYouQuestionRow; turn: AnswerTurn }) {
+/** Beside Undo: what it waits for, what stopped it, or the files it puts back besides the question's own document. */
+function UndoSays({ id, row, turn, folder }: { id: string; row: ForYouQuestionRow; turn: AnswerTurn; folder: FolderAgents }) {
   const t = useTranslations('forYou');
   const tUndo = useTranslations('agentUndo');
   const line = 'basis-full break-keep text-body leading-body [overflow-wrap:anywhere]';
+  if (folder !== 'free') return <p id={id} data-testid="for-you-undo-waits" className={cn(line, TERTIARY)}>{t(`turn.undoWaits.${folder}`)}</p>;
   if (typeof turn.undo === 'object') {
     const { undo } = turn;
     return (
       <p id={id} role="alert" data-testid="for-you-undo-refused" className={cn(line, 'text-[color:var(--color-status-warning)]')}>
         {undo.some ? `${t('turn.undoPartly')} ` : null}
-        {'refused' in undo && undo.file !== null ? tUndo(HELD_BACK[undo.refused], { paths: undo.file }) : t('turn.undoFailed')}
+        {'refused' in undo && undo.file !== null ? tUndo(HELD_BACK[undo.refused], { paths: undo.file })
+          : 'failed' in undo && undo.failed === 'turn-running' && !undo.some ? tUndo('failed', { reason: tUndo('reason.turnRunning') })
+            : t('turn.undoFailed')}
       </p>
     );
   }
@@ -196,7 +199,7 @@ export interface AgentActions {
 }
 
 /** What can be done to the agent's part: stop it, answer it, take it back, or look at what it did. */
-export function AgentActs({ row, stage, turn, className, ...on }: AgentActions & { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn | null; className?: string }) {
+export function AgentActs({ row, stage, turn, folder, className, ...on }: AgentActions & { row: ForYouQuestionRow; stage: AnswerStage; turn: AnswerTurn | null; folder: FolderAgents; className?: string }) {
   const t = useTranslations('forYou');
   const tUndo = useTranslations('agentUndo');
   const undoSays = useId();
@@ -208,17 +211,17 @@ export function AgentActs({ row, stage, turn, className, ...on }: AgentActions &
     <button type="button" data-testid={testId} className={ACT_LINK} onClick={onClick}>{label}</button>
   );
   const settled = turn.phase === 'settled';
-  // After a stop short the same press goes on with what is left.
+  // After a stop short the same press goes on with what is left. The store takes nothing back while an agent works in the folder.
   const canUndo = settled && turn.undo !== 'none';
   return (
     <div data-testid="for-you-agent-acts" className={cn('flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2', className)}>
       {stage === 'connecting' ? quiet('for-you-cancel', t('turn.cancel'), on.onCancel) : null}
       {stage === 'asking' && on.onSeeRequest ? quiet('for-you-see-request', t('turn.seeRequest'), on.onSeeRequest) : null}
       {stage === 'writing' ? quiet('for-you-stop', t('turn.stop'), on.onStop, { disabled: turn.phase !== 'writing' }) : null}
-      {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running', title: t('turn.undoDoes'), 'aria-describedby': undoSays }) : null}
+      {canUndo ? quiet('for-you-undo', tUndo(turn.undo === 'running' ? 'undoing' : 'undo'), on.onUndo, { disabled: turn.undo === 'running' || folder !== 'free', title: t('turn.undoDoes'), 'aria-describedby': undoSays }) : null}
       {settled && turn.outcome !== 'unchanged' && turn.outcome !== 'notWritten' ? link('for-you-open-document', t('action.document'), on.onOpenDocument) : null}
       {on.onOpenConversation ? link('for-you-see-conversation', t('turn.conversation'), on.onOpenConversation) : null}
-      {canUndo ? <UndoSays id={undoSays} row={row} turn={turn} /> : null}
+      {canUndo ? <UndoSays id={undoSays} row={row} turn={turn} folder={folder} /> : null}
     </div>
   );
 }

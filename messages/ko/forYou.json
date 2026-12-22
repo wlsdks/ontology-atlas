@@ -37,7 +37,8 @@
     "delete": "{agent}가 {target} 파일을 지우려고 해요",
     "read": "{agent}가 이 폴더 밖을 읽으려고 해요",
     "other": "{agent}가 계속하기 전에 묻고 있어요",
-    "where": "Atlas 대화"
+    "where": "Atlas 대화",
+    "folderUnsaid": "이 명령을 어느 폴더에서 실행하는지 에이전트가 밝히지 않았어요."
   },
   "session": {
     "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
@@ -58,7 +59,9 @@
     "language": "문서에 쓰인 언어로 적혀요.",
     "body": "본문",
     "yours": "내가 쓴 답",
-    "again": "다시 답하려면 여기에 적어 주세요"
+    "again": "다시 답하려면 여기에 적어 주세요",
+    "discard": "답 버리기",
+    "questionGone": "이 질문에는 이제 여기서 답할 수 없어 보내지 못해요. 쓴 답은 버릴 때까지 남아 있어요."
   },
   "turn": {
     "connecting": "{agent}에 연결하는 중",
@@ -83,6 +86,10 @@
     "undoAlso": "이 문서 말고 {count, plural, =1 {{first}} =2 {{first}, {second}} other {{first}, {second} 외 {more, number}개}}도 함께 되돌려요.",
     "undoPartly": "일부만 되돌렸어요.",
     "undoFailed": "되돌리기를 끝내지 못했어요. 문서를 확인해 주세요.",
+    "undoWaits": {
+      "working": "에이전트가 끝나면 되돌릴 수 있어요.",
+      "stopped": "멈춘 에이전트에 먼저 답하면 되돌릴 수 있어요."
+    },
     "undone": "되돌렸어요. 질문이 다시 열렸어요.",
     "next": "다음 항목",
     "done": "완료",

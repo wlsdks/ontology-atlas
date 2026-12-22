@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { draftStorageKey } from '@/entities/docs-vault';
 import {
   clearEditorDraft,
-  draftStorageKey,
   moveEditorDraft,
   parseEditorDraft,
   readEditorDraft,

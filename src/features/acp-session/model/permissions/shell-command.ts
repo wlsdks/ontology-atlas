@@ -2,7 +2,7 @@ import type { AcpPermissionRequest } from './permission-request';
 
 export interface ShellCommand {
   command: string;
-  /** Where the adapter says it runs; null means the session's working folder, the vault. */
+  /** Where the adapter says it runs; null when it does not say. An earlier `cd` may have moved it, so nothing may name a folder for it. */
   cwd: string | null;
 }
 

@@ -54,8 +54,9 @@ Needs input), and the waiting count stays on its tile.
   Before that the item shows the change the agent will be asked to make: the words, the dated mark,
   the line that goes, that the answer is written in the document's language, and that the agent keeps
   the line when the answer contradicts the code. A half-written answer stays while the app
-  runs, and its row says Draft. A question whose document could not be read has no
-  field, only Open the document.
+  runs, and its row says Draft. When its question is reworded, removed or set aside meanwhile, a row
+  under the old words keeps the answer until the person presses Discard answer; it cannot be sent. A
+  question whose document could not be read has no field, only Open the document.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
@@ -79,6 +80,7 @@ Needs input), and the waiting count stays on its tile.
 - Undo takes back that answer's writes alone and puts the words back in the field. When the turn wrote
   other files too, a line beside Undo names them before it is pressed. An undo that stops short says
   beside the button why, which file held it back and whether part went back; pressing again goes on.
+  While an agent works or waits in the folder, Undo cannot be pressed and a line says what it waits for.
 - Leaving the page forgets no result: the row they left is open on return, with its Undo. A result goes
   once the person went on from it with Next item (J) and then leaves the page, or when the app closes.
   On the last row Done (J) stands there instead: it lets the result go at once and shows the row above,
@@ -87,15 +89,17 @@ Needs input), and the waiting count stays on its tile.
   Words Atlas could not find in the document stay as the question's draft.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the
   whole finding, up to five sessions and what the note adds to every session start.
-- A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
-  for, the task it was given and what allowing or rejecting does. Its age moves each minute, in
-  amber here and in the queue.
+- A stopped Atlas agent shows the whole command and the folder it runs in, or that the agent did not
+  say which folder (Claude Code never does, and Atlas does not guess), or the file it asked for, the
+  task it was given and what allowing or rejecting does. Its age moves each minute, in amber here
+  and in the queue.
 - Allow once or Deny a command, or a read outside the folder, on its card. Each button says what it
   does, and Allow says that a command that ran cannot be undone. One press sends that request's own
   `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast
   says what was answered with no Undo, and focus stands on the next row. Enter on the row only
   focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after an item the
-  person did not go to comes up, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
+  person did not go to comes up, and until a held Enter comes up, no press answers; Command coming up counts as Enter coming up,
+  since macOS may not report a key let go under Command. An answer that did not go keeps the row
   and both buttons and says so.
 - A command Rust did not read whole (`readCommandLine(command).whole`: one that runs a script, joins
   several commands, or is cut or shortened), a write, or a change to review has one button, Open the
