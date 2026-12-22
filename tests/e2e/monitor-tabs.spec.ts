@@ -188,6 +188,17 @@ test.describe("Monitor's toolbar", () => {
     });
   }
 
+  test("starts the tabs on the text edge of what stands under them", async ({ page }) => {
+    await openMonitorFour(page);
+    await tab(page, "worktrees").click();
+    for (const width of [1040, 1440, 2400]) {
+      await page.setViewportSize({ width, height: 900 });
+      const left = (selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().left);
+      const apart = async () => Math.abs((await left("[data-testid=monitor-tab-sessions] span span")) - (await left("[data-testid=worktree-group-unfinished] h2")));
+      await expect.poll(apart, { message: `at ${width}` }).toBeLessThanOrEqual(9);
+    }
+  });
+
   test("follows each sample, marks an overload, and opens Resources from a figure or a port", async ({ page }) => {
     const four = await openMonitorFour(page);
     await setLoad(page, sampleWith(four.load, { cpuCores: 11.6, loadAverage1: 34, loadAverage5: 34 }));
