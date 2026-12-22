@@ -702,6 +702,9 @@ export async function installDesktopRailRuntime(
       const keyStatus = (provider: string) => ({ provider, stored: provider in keys, last4: keys[provider] ?? null });
       const callbacks = new Map<number, (event: { event: string; payload: unknown }) => void>();
       let nextCallback = 1;
+      /** A `Channel` of `@tauri-apps/api`, by the key it is serialized under. */
+      const isChannel = (value: unknown): value is { id: number } =>
+        typeof value === "object" && value !== null && "__TAURI_TO_IPC_KEY__" in value;
       /** The handlers the app registered through `listen`, by event name. */
       const listeners = new Map<string, Set<number>>();
       const emitEvent = (event: string, payload: unknown) => {
@@ -1304,6 +1307,7 @@ export async function installDesktopRailRuntime(
           }
           case "plugin:event|unlisten":
             for (const handlers of listeners.values()) handlers.delete(Number(args.eventId));
+            callbacks.delete(Number(args.eventId));
             return Promise.resolve(null);
           case "acp_prepare_adapter":
             return Promise.resolve("ready");
@@ -1527,7 +1531,15 @@ export async function installDesktopRailRuntime(
             // indistinguishable from a slow machine and would make every measurement below a lie.
             return handled ?? Promise.reject(new Error(`unstubbed native command: ${command}`));
           };
-          return synthServed ? synthServed.then(handle) : handle();
+          const answered = synthServed ? synthServed.then(handle) : handle();
+          // Rust drops a command's channel when the command ends and the page then forgets its handler, so
+          // nothing the handler closes over outlives it. The fake sends to the channel itself, never here.
+          const channels = ArrayBuffer.isView(args) ? [] : Object.values(args).filter(isChannel);
+          if (channels.length > 0) {
+            const forget = () => channels.forEach(({ id }) => callbacks.delete(id));
+            void answered.then(forget, forget);
+          }
+          return answered;
         },
       };
       (
