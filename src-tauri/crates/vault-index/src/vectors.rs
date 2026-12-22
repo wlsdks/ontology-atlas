@@ -23,12 +23,11 @@ use crate::lifecycle::{
 };
 use crate::passage::PASSAGE_VERSION;
 use crate::stamps::now_ns;
-use crate::{Error, Result, canonical_vault_root, index_dir, stamp_pass, unix_ms};
+use crate::{Error, Result, canonical_vault_root, index_dir, now_ms, stamp_pass};
 use rusqlite::Connection;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 
 const MAX_DIMENSIONS: usize = 8_192;
 const MODEL_NAME_MAX_CHARS: usize = 200;
@@ -108,10 +107,6 @@ fn meta_number(conn: &Connection, key: &str) -> rusqlite::Result<u64> {
 /// Deletions of the whole index folder, of every folder, or of this store alone.
 fn deletion_count(dir: &Path) -> i64 {
     deletions(dir) + deletions(&dir.join(VECTORS_FILE))
-}
-
-fn now_ms() -> i64 {
-    i64::try_from(unix_ms(SystemTime::now())).unwrap_or(i64::MAX)
 }
 
 /// Unique per file made: the time, this process and a counter.

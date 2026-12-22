@@ -33,12 +33,13 @@ pub fn share(part: usize, whole: usize) -> f64 {
 
 /// The whole number `number` is, when it is one a double holds exactly (`Number.isSafeInteger`).
 pub fn safe_integer(number: f64) -> Option<i64> {
-    const LARGEST: f64 = 9_007_199_254_740_991.0;
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "a whole number within 2^53, checked here"
+        reason = "exact for a whole number within 2^53, which the next line holds it to"
     )]
-    (number.fract() == 0.0 && number.abs() <= LARGEST).then_some(number as i64)
+    let whole = number as i64;
+    (number.fract() == 0.0 && (-MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER).contains(&whole))
+        .then_some(whole)
 }
 
 /// The text `Number.prototype.toString` gives `number`, as `JSON.stringify` writes it: a whole

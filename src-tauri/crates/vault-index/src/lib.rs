@@ -254,11 +254,7 @@ fn sync_locked(
         repair.set_aside_damaged = true;
         repair.created = true;
     }
-    write_meta(
-        &conn,
-        META_LAST_USED_MS,
-        &unix_ms(SystemTime::now()).to_string(),
-    )?;
+    write_meta(&conn, META_LAST_USED_MS, &now_ms().to_string())?;
 
     if repair.created && matches!(scope, Scope::Changed(_)) {
         return Err(Error::NeedsFullPass);
@@ -343,9 +339,9 @@ fn settle_merges(conn: &Connection) -> rusqlite::Result<()> {
     }
 }
 
-fn unix_ms(time: SystemTime) -> u128 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |after| after.as_millis())
+/// Milliseconds since 1970, 0 on a clock set before it.
+fn now_ms() -> i64 {
+    confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
 struct Row {
