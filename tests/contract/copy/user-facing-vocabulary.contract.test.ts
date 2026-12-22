@@ -133,10 +133,9 @@ describe('words the user reads — one thing, one name', () => {
 
   it('the empty-map screen does not speak in kind names', () => {
     // The exact sentence that started this: it described the node count as a count of projects.
-    const empty = (ko as { topology: { empty: Record<string, string> } }).topology.empty;
+    const start = ko.mapStart;
     const { word } = column('projectKindWord', 'ko');
-    expect(empty.titleNoProjects).not.toContain(word);
-    expect(empty.kicker).not.toContain(word);
+    for (const key of ['titleCode', 'titleNotes', 'bodyCode', 'bodyNotes'] as const) expect(start[key], key).not.toContain(word);
   });
 });
 

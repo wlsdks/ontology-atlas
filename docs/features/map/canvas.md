@@ -200,14 +200,10 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   own picker, answered through the same `FileSystemDirectoryHandle` protocol the rest of the app reads.
   Canceling that window is neither an error nor a write.
 - **Tab** → keyboard cycle to neighbor hub
-- **Empty state** (no concepts) → `TopologyEmptyState` says the folder is empty
-  and offers the next acts: read the folder's documents, create the first concept
-  by hand, or choose a folder. Skipping the start steps holds for that folder
-  only, on this computer, and lasts across restarts. An empty writable folder with an in-app agent leads with
-  **Read the code and build the map**, which sends the same first-map request as
-  the start steps; those step aside while the conversation is open, so the card
-  keeps that door. While an agent turn writes into the folder the card says so
-  instead of offering actions: "drawing the first map" on an empty folder.
+- **Empty state** (no concepts) → `MapStartScreen` draws the folder's own folders in the
+  Map's hand, on the Map's grid and light, over one press that builds the first map
+  (`docs/features/first-run.md`). The engine is not mounted. The screen rises clear of
+  the work card, and its picture steps aside when it has.
 - **Filter active** → bottom-left "filter · N / TOTAL" badge
 - **The chrome is one surface per job** (2026-12-09) → the map's floating chrome
   was 13 equally bordered 36 px boxes for six jobs, three of them bare icons to

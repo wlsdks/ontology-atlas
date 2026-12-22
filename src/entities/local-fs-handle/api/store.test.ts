@@ -216,7 +216,7 @@ describe('local-fs-handle store', () => {
     expect(recent.map((item) => item.name)).toEqual(['Vault A', 'Vault B']);
   });
 
-  it('restores a desktop path record as a handle shim in Tauri', async () => {
+  it('reopens a folder from its path under the name it was saved with, as its chip shows it', async () => {
     tauriApiMock.runtimeAvailable = true;
     await putLocalFsHandle({
       id: CURRENT_LOCAL_FS_HANDLE_ID,
@@ -231,9 +231,9 @@ describe('local-fs-handle store', () => {
     const recent = await listRecentLocalFsHandles();
 
     expect(restored?.name).toBe('Desktop Vault');
-    expect(restored?.handle.name).toBe('desktop');
+    expect(restored?.handle.name).toBe('Desktop Vault');
     expect(recent.map((record) => record.name)).toEqual(['Desktop Vault']);
-    expect(recent[0].handle.name).toBe('desktop');
+    expect(recent[0].handle.name).toBe('Desktop Vault');
   });
 });
 

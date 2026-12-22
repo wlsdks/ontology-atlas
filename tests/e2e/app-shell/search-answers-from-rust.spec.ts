@@ -172,6 +172,8 @@ for (const locale of ["en", "ko"] as const) {
       await openMap(page, locale);
       const search = page.getByTestId("topology-index-search");
       const tree = page.getByTestId("topology-index-tree");
+      // The search field is up before the folder's rows are: counted then, the whole list is none.
+      await expect(tree.locator("[data-index-row]").first()).toBeVisible();
       const rowsAtRest = await tree.locator("[data-index-row]").count();
       await holdDesktopReads(page, NAME_SEARCHES);
       await search.fill("정산");

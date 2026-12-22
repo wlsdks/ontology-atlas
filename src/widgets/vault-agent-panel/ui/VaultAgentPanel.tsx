@@ -13,6 +13,7 @@ import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/c
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
+import { mapsCode } from '@/shared/lib/vault-folder/project-vault-dir';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -122,6 +123,7 @@ export function VaultAgentPanel({
 
   const conceptGaps = useVaultConceptGaps(open);
   const documentCount = plainDocumentCount(useLocalVaultState('manifest').manifest);
+  const hasCode = vaultPath !== null && mapsCode(vaultPath);
   const panelRef = usePanelDismissal({ open, onClose });
   const connection = directConnection(provider, localEndpoint);
   const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);
@@ -215,7 +217,7 @@ export function VaultAgentPanel({
   const firstWordsChips = useMemo(
     () =>
       buildFirstWords(
-        { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug, documentCount },
+        { nodes: insight?.nodes ?? [], conceptGaps, focusedRef: screenContext.focusedSlug, documentCount, hasCode },
         {
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
@@ -224,10 +226,11 @@ export function VaultAgentPanel({
           codeGone: (title, path) => t('firstWords.codeGone', { title, path }),
           mapReview: t('firstWords.mapReview'),
           documentsOnly: (count) => t('firstWords.documentsOnly', { count }),
+          codeOnly: t('firstWords.codeOnly'),
           emptyVault: t('firstWords.emptyVault'),
         },
       ),
-    [insight, conceptGaps, documentCount, screenContext.focusedSlug, t],
+    [insight, conceptGaps, documentCount, hasCode, screenContext.focusedSlug, t],
   );
 
   const destinationName =

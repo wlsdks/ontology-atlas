@@ -103,7 +103,7 @@ async function startFirstMap(page: Page): Promise<LibraryWorkHarness> {
   const harness = await installLibraryWorkHarness(page, { files: { "README.md": "# Framo\n\nAn online shop.\n" } });
   await openFolderFromFirstRun(page, "en");
   await page.goto("/en/topology/?guides=off&e2e=1");
-  await page.getByTestId("start-step-cta-analyze").click();
+  await page.getByTestId("map-start-build").click();
   await expect(page.getByTestId("acp-chat-panel")).toBeVisible();
   await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt").length).toBe(1);
   return harness;

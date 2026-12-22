@@ -540,7 +540,8 @@ export function failOnConsoleNoise() {
     page.on("pageerror", (error) => noise.push(`pageerror: ${error.message}`));
   });
   test.afterEach(() => {
-    const expected = /was preloaded using link preload but not used|You have Reduced Motion enabled/;
+    // The driver's own performance note: Chromium says it where it draws a WebGL canvas without a graphics card, as CI does. The app reads pixels only when a test asks.
+    const expected = /was preloaded using link preload but not used|You have Reduced Motion enabled|GL Driver Message \(OpenGL, Performance, [^)]*\): GPU stall due to ReadPixels/;
     expect(noise.filter((text) => !expected.test(text)), "console errors and warnings").toEqual([]);
   });
 }

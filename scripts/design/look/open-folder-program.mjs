@@ -147,6 +147,18 @@ export async function readPickedFolder(files) {
   return answered.ok;
 }
 
+/**
+ * The folders of a project made of `files`, as `read_project_outline` answers.
+ * @param {FolderFile[]} files
+ * @param {"source" | "notes"} of
+ * @returns {Promise<import("../../../src/shared/lib/open-vault/tree-facts-protocol").ProjectOutline>}
+ */
+export async function readProjectOutline(files, of) {
+  const answered = await asked({ command: "read_project_outline", files: files.map(sent), of }, askServeProgram);
+  if ("error" in answered) throw new Error(String(answered.error));
+  return answered.ok;
+}
+
 /** Where a map request says its graph is (`src-tauri/crates/map-model/src/wire/mod.rs`): 0 for the folder held. */
 const GRAPH_SOURCE_AT = 5;
 const HELD_GRAPH = 0;

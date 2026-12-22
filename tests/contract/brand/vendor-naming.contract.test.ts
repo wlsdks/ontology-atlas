@@ -43,7 +43,7 @@ describe('third-party product names — only in the form they allow', () => {
      */
     const NAMESPACES = [
       ['nav', 'settingsMenu', 'runtimes'],
-      ['topology', 'startSteps', 'agent'],
+      ['mapStart', 'noAgent'],
     ];
     for (const locale of ['ko', 'en']) {
       const catalog = JSON.parse(

@@ -39,10 +39,10 @@ async function select(page: Page, title: string) {
   await search.fill('');
 }
 
-test('a person without an agent makes the first project from the first card, and the map draws it alone', async ({ page }) => {
+test('a person without an agent makes the first project from the start screen, and the map draws it alone', async ({ page }) => {
   test.setTimeout(90_000);
   await openFolder(page, { 'notes.md': '# Notes\n' });
-  await expect(page.getByTestId('vault-start-steps')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('map-start')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { __toasts: string[] }).__toasts = seen;
@@ -50,7 +50,7 @@ test('a person without an agent makes the first project from the first card, and
       for (const toast of document.querySelectorAll('[data-sonner-toast]')) seen.push(toast.textContent ?? '');
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
-  await page.getByTestId('start-step-by-hand').click();
+  await page.getByTestId('map-start-by-hand').click();
   await expect(page.getByTestId('create-node-form')).toHaveAttribute('data-create-kind', 'project');
   await page.getByTestId('create-node-title').fill('Shop');
   await page.getByTestId('create-node-title').press('Enter');

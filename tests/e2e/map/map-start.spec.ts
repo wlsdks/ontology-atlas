@@ -1,0 +1,81 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
+
+/** The Map before its first concept: what it says of the folder, and what it shows of the agent's work. */
+
+const code = (folder: string, count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, index) => [`${folder}/file-${index}.ts`, `export const value${index} = ${index};\n`]));
+const SHOP = { 'README.md': '# Shop\n\nAn online shop.\n', ...code('src/orders', 6), ...code('src/payments', 5), ...code('src/catalog', 4), ...code('tests', 2) };
+
+async function openCodeAsItIs(page: Page): Promise<LibraryWorkHarness> {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const harness = await installLibraryWorkHarness(page, { files: SHOP });
+  await page.goto('/en/?guides=off');
+  await page.getByTestId('first-run-open').click();
+  await page.getByRole('button', { name: 'Open as it is' }).click();
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready', { timeout: 30_000 });
+  return harness;
+}
+
+const folder = (page: Page, path: string) => page.locator(`[data-folder="${path}"]`);
+const reads = (id: string, path: string, status: 'in_progress') => ({ toolCallId: id, title: 'Read', kind: 'read', status, rawInput: { file_path: `/Users/probe/Ontology Atlas/launch/${path}` } });
+
+test('a code folder shows its own folders, and the agent\'s reading and its stop show on them', async ({ page }) => {
+  const harness = await openCodeAsItIs(page);
+  const start = page.getByTestId('map-start');
+  // A README beside code is no document to count, and code is no customer's organization.
+  await expect(start).toHaveAttribute('data-holds', 'code');
+  await expect(page.getByTestId('map-start-organization')).toHaveCount(0);
+  for (const path of ['src', 'src/orders', 'src/payments', 'src/catalog', 'tests']) await expect(folder(page, path)).toHaveCount(1);
+
+  await page.getByTestId('map-start-build').click();
+  await expect(start).toHaveAttribute('data-stage', 'drawing');
+  await harness.tool(page, reads('one', 'src/orders/file-1.ts', 'in_progress'));
+  await expect(folder(page, 'src/orders')).toHaveAttribute('data-reading', 'true');
+  await expect(page.getByTestId('map-start-body')).toContainText('src/orders/file-1.ts');
+  await harness.tool(page, reads('two', 'src/payments/file-0.ts', 'in_progress'));
+  await expect(folder(page, 'src/payments')).toHaveAttribute('data-reading', 'true');
+  await expect(folder(page, 'src/orders')).toHaveAttribute('data-read', 'true');
+  await expect(folder(page, 'src/orders')).not.toHaveAttribute('data-reading');
+
+  await test.step('leaving the Map and coming back finds the same work', async () => {
+    await page.getByTestId('app-nav-rail-item-library').click();
+    await expect(page).toHaveURL(/\/library\//);
+    await page.getByTestId('app-nav-rail-item-map').click();
+    await expect(start).toHaveAttribute('data-stage', 'drawing');
+    await expect(folder(page, 'src/orders')).toHaveAttribute('data-read', 'true');
+    // The conversation stays put away, and what its agent reads still shows here.
+    await harness.tool(page, reads('three', 'src/catalog/file-0.ts', 'in_progress'));
+    await expect(folder(page, 'src/catalog')).toHaveAttribute('data-reading', 'true');
+  });
+
+  await page.getByTestId('map-start-stop').click();
+  await expect(start).toHaveAttribute('data-stage', 'ended');
+  await expect(start.getByRole('heading')).toHaveText('Stopped');
+  await expect(page.getByTestId('map-start-build')).toBeEnabled();
+});
+
+test('a question asked on an empty map is not called a first map', async ({ page }) => {
+  await openCodeAsItIs(page);
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  const box = page.getByTestId('acp-chat-panel').getByRole('textbox');
+  await box.fill('What is in this folder?');
+  await box.press('Enter');
+  await expect(page.getByTestId('acp-chat-panel').getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
+});
+
+test('an empty folder starts with a project, and the map tools come with it', async ({ page }) => {
+  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, writable: true });
+  await page.goto('/ko/?guides=off');
+  await page.getByTestId('first-run-open').click();
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-holds', 'nothing');
+  await expect(page.getByTestId('topology-index-panel')).toHaveCount(0);
+  await page.getByTestId('map-start-first-project').click();
+  await page.getByTestId('create-node-title').fill('Shop');
+  await page.getByTestId('create-node-title').press('Enter');
+  await expect(page.locator('canvas[data-surface-role="map-canvas"]')).toBeVisible();
+  await expect(page.getByTestId('topology-index-panel')).toBeVisible();
+  await expect(page.getByTestId('map-start')).toHaveCount(0);
+});
