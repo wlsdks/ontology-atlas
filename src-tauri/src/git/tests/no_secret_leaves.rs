@@ -7,6 +7,9 @@ use std::process::Command;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::git::briefing::{
+    git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
+};
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
 use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
@@ -29,6 +32,9 @@ struct Asked<'a> {
     commits: Vec<String>,
 }
 
+/// An end of the briefings' time that every commit here lies before.
+const FAR: i64 = 4_000_000_000;
+
 type Read = fn(&Asked<'_>) -> Vec<String>;
 
 fn answered<T: Serialize>(answer: Result<T, String>) -> String {
@@ -48,7 +54,42 @@ fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> Strin
     answers
 }
 
-const READS: [(&str, Read); 10] = [
+/// A folder beside `source` that names it as a project's code; none where the app cannot read such
+/// a name without following a link.
+fn bound_vault(source: &str) -> Option<String> {
+    if cfg!(not(unix)) {
+        return None;
+    }
+    let source = crate::verbatim::canonicalize(source).unwrap();
+    let vault = source.parent()?.join("bound");
+    let id = crate::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
+    let binding = json!({ "contractVersion": 1, "bindings": [{
+        "projectSlug": "fixture", "sourceId": id, "rootPath": source, "kind": "git",
+        "boundAt": "2026-01-01",
+        "receipt": { "projectSlug": "fixture", "sourceId": id, "sourceKind": "git" },
+    }]});
+    fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    let file = vault.join(".ontology-atlas/project-sources.json");
+    fs::write(file, binding.to_string()).unwrap();
+    Some(vault.to_string_lossy().into_owned())
+}
+
+/// `patch` of each path for the two ends that `briefing` names, with head, base, tip and path.
+fn per_briefed_path(
+    asked: &Asked<'_>,
+    briefing: String,
+    patch: impl Fn(String, Option<String>, String, String) -> String,
+) -> Vec<String> {
+    let briefing: Value = serde_json::from_str(&briefing).unwrap_or_default();
+    let text = |key: &str| briefing[key].as_str().map(str::to_string);
+    let (Some(head), Some(tip)) = (text("head"), text("tip")) else {
+        return Vec::new();
+    };
+    let read = |path: &&str| patch(head.clone(), text("base"), tip.clone(), (*path).to_string());
+    asked.paths.iter().map(read).collect()
+}
+
+const READS: [(&str, Read); 12] = [
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -116,11 +157,37 @@ const READS: [(&str, Read); 10] = [
             answered(git_recheck_diffs(asked.vault.clone(), vec![request], 400))
         })
     }),
+    ("git_change_briefing_patch", |asked| {
+        let Some(vault) = bound_vault(&asked.vault) else {
+            return Vec::new();
+        };
+        let project = "fixture".to_string();
+        let briefing = git_change_briefing(vault.clone(), project.clone(), 0, FAR);
+        per_briefed_path(asked, answered(briefing), |head, base, tip, path| {
+            let (vault, project) = (vault.clone(), project.clone());
+            answered(git_change_briefing_patch(
+                vault, project, head, base, tip, path,
+            ))
+        })
+    }),
+    ("git_source_briefing_patch", |asked| {
+        let source = asked.vault.clone();
+        let briefing = git_source_briefing(source.clone(), 0, FAR);
+        per_briefed_path(asked, answered(briefing), |head, base, tip, path| {
+            answered(git_source_briefing_patch(
+                source.clone(),
+                head,
+                base,
+                tip,
+                path,
+            ))
+        })
+    }),
 ];
 
 /// Registered `git::` commands that no scenario here covers: they write, or send names, times,
-/// subjects and states and, but for the two briefing patches, no text of a file.
-const NOT_READ_HERE: [&str; 34] = [
+/// subjects and states and no text of a file.
+const NOT_READ_HERE: [&str; 32] = [
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -128,7 +195,6 @@ const NOT_READ_HERE: [&str; 34] = [
     "git_briefing_repositories",
     "git_briefing_saved_pull_descriptions",
     "git_change_briefing",
-    "git_change_briefing_patch",
     "git_change_release_span",
     "git_change_release_walk",
     "git_change_releases",
@@ -149,7 +215,6 @@ const NOT_READ_HERE: [&str; 34] = [
     "git_set_remote",
     "git_snapshot",
     "git_source_briefing",
-    "git_source_briefing_patch",
     "git_source_release_span",
     "git_source_release_walk",
     "git_source_releases",
@@ -564,7 +629,7 @@ fn a_cited_file_that_a_secret_passed_through() {
     ];
     let mut leaving = leaking(&asked(&scratch, &paths, &[]));
     // The last commit alone is of an ordinary file, and its own diff is shown.
-    leaving.retain(|name| name.starts_with("git_recheck"));
+    leaving.retain(|name| name.starts_with("git_recheck") || name.contains("briefing"));
     assert_eq!(leaving, [""; 0]);
     for path in paths {
         let request = serde_json::from_value(json!({ "commit": first, "path": path })).unwrap();
