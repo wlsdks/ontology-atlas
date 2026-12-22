@@ -58,9 +58,9 @@ test.describe('the vault switcher', () => {
     const silent = samples.filter((s) => s.pending && s.at > 450 && s.pendingText.length === 0);
     expect(silent.map((s) => s.at), 'the neutral pane stood with nothing on it').toEqual([]);
     const busyFrames = samples.filter((s) => s.busy);
-    expect(busyFrames.length, 'the switch never showed a busy chip').toBeGreaterThan(5);
-    // The popover's exit takes a moment; after it, the busy chip holds the keyboard.
-    const lost = busyFrames.filter((s) => s.at > 400 && s.active !== 'vault-switch-chip');
+    // No count of frames: how many fit in the load is the machine's pace, not the app's.
+    expect(busyFrames.length, 'the switch never showed a busy chip').toBeGreaterThan(0);
+    const lost = busyFrames.filter((s) => s.active !== 'vault-switch-chip');
     expect(lost.map((s) => `${s.at}ms ${s.active}`), 'focus left the chip during the load').toEqual([]);
     // After the switch, the keyboard is back on the chip it started from.
     await expect(page.getByTestId('vault-switch-chip')).toBeFocused({ timeout: 10_000 });
