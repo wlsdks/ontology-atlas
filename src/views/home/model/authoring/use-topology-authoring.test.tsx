@@ -54,6 +54,7 @@ type Write = (...args: unknown[]) => Promise<unknown>;
 function renderAuthoring(
   writes: { saveDoc?: Write; saveDocBody?: Write; updateFrontmatter?: Write; createNodeDoc?: Write; deleteDoc?: Write } = {},
   ask: { meaningEditorIntent: boolean; meaningEditParam: string | null; seen?: unknown[] } = { meaningEditorIntent: false, meaningEditParam: null },
+  selected?: KnowledgeGraphNode,
 ) {
   const toast = { show: vi.fn(), dismiss: vi.fn() };
   const fileHandle = {
@@ -93,7 +94,7 @@ function renderAuthoring(
       activeLocale: "en",
     },
     topologyVaultReadModel: {
-      selectedOntologyNode: doctor,
+      selectedOntologyNode: selected ?? doctor,
       vault: {
         manifest,
         fileHandles: new Map([["capabilities/doctor", fileHandle]]),
@@ -122,6 +123,44 @@ function renderAuthoring(
   });
   return { ...hook, toast };
 }
+
+describe("useTopologyAuthoring — a concept only other documents name", () => {
+  const unwritten = node({
+    id: "domain:billing", kind: "domain", title: "billing",
+    evidenceIds: ["capabilities/doctor"], hasOwnDocument: false, ref: "domains/billing",
+  });
+
+  it("makes its document from the first description and leaves the naming document alone", async () => {
+    const saveDoc = vi.fn(async () => {});
+    const createNodeDoc = vi.fn(async () => ({ slug: "domains/billing", text: "" }));
+    const { result } = renderAuthoring({ saveDoc, createNodeDoc }, undefined, unwritten);
+    expect(result.current.nodeEditTarget).toBeNull();
+    expect(result.current.conceptUnwritten).toBe(true);
+
+    await act(async () => {
+      await result.current.saveConceptDescription("Takes money.");
+    });
+
+    expect(saveDoc).not.toHaveBeenCalled();
+    expect(createNodeDoc).toHaveBeenCalledWith({
+      kind: "domain", title: "billing", displayNames: [], createdBy: "human", description: "Takes money.", slug: "billing",
+    });
+  });
+
+  it("deletes nothing", async () => {
+    const deleteDoc = vi.fn(async () => {});
+    const { result } = renderAuthoring({ deleteDoc }, undefined, unwritten);
+    await act(async () => {
+      await result.current.deleteConcept();
+    });
+    expect(deleteDoc).not.toHaveBeenCalled();
+  });
+
+  it("offers no document for a name a new one would not answer to", () => {
+    const path = node({ ...unwritten, id: "element:src/cart.js", kind: "element", ref: "src/cart.js" });
+    expect(renderAuthoring({}, undefined, path).result.current.conceptUnwritten).toBe(false);
+  });
+});
 
 describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   it("names a conflict as a conflict and rejects, so the editor keeps the draft", async () => {

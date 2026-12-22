@@ -75,6 +75,7 @@ export function OntologyMapDetailPanel({
   onCreateLinked,
   onRename,
   onSaveDescription,
+  undocumented = false,
   deleteConcept,
   onAskAgent,
   discoveryAction,
@@ -186,19 +187,14 @@ export function OntologyMapDetailPanel({
         : "none";
 
   const editActions: DetailActionItem[] = [
-    onEditRelations
-      ? {
+    ...(meaningEditAddress
+      ? [{
           label: labels.actionEditRelations,
           icon: <GitBranch size={ICON_SIZE.sm} aria-hidden />,
           testId: "map-detail-panel-action-edit",
-          onSelect: onEditRelations,
-        }
-      : {
-          label: labels.actionEditRelations,
-          icon: <GitBranch size={ICON_SIZE.sm} aria-hidden />,
-          testId: "map-detail-panel-action-edit",
-          address: meaningEditAddress,
-        },
+          ...(onEditRelations ? { onSelect: onEditRelations } : { address: meaningEditAddress }),
+        }]
+      : []),
     ...(onCreateLinked && labels.actionCreateLinked
       ? [
           {
@@ -472,7 +468,11 @@ export function OntologyMapDetailPanel({
                   onDone={() => setEditMode(null)}
                 />
               ) : definitionUnread ? null : (
-                <MeaningZone definition={definition} />
+                <MeaningZone
+                  definition={definition}
+                  undocumented={undocumented}
+                  onWrite={undocumented && onSaveDescription ? () => setEditMode("describe") : undefined}
+                />
               )}
             </div>
           )}
