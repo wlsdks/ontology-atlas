@@ -1,4 +1,4 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { HeldRequest, SeatedDetail, SessionState } from '../chat-panel-props';
 import { heldRequestStillMeant } from './outgoing-request';
@@ -16,6 +16,7 @@ export function useHeldRequest({
   setSeatedDetail,
   sendAsPerson,
   setNextStepsDismissed,
+  onTypedRequestChange,
 }: {
   runtimeId: string;
   vaultRoot: string | null;
@@ -25,6 +26,7 @@ export function useHeldRequest({
   setSeatedDetail: Dispatch<SetStateAction<SeatedDetail | null>>;
   sendAsPerson: (text: string) => void;
   setNextStepsDismissed: (dismissed: boolean) => void;
+  onTypedRequestChange?: (text: string | null) => void;
 }) {
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
   const returnHeldToComposer = useCallback((held: HeldRequest) => {
@@ -35,6 +37,10 @@ export function useHeldRequest({
   if (heldRequest && !heldRequestStillMeant(heldRequest, { runtimeId, vaultRoot, connectStopped, status })) {
     returnHeldToComposer(heldRequest);
   }
+  const waitingText = heldRequest?.text ?? null;
+  useEffect(() => {
+    onTypedRequestChange?.(waitingText);
+  }, [onTypedRequestChange, waitingText]);
   const sendHeldRequest = useCallback((held: HeldRequest) => {
     setHeldRequest(null);
     setNextStepsDismissed(false);

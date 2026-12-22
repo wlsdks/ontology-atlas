@@ -1,9 +1,6 @@
-/**
- * The request a folder's Unverified conversation sends next, held outside the screens that show
- * it. A panel remembers only the last nonce it sent, so every request of the app session takes its
- * nonce from here: two screens counting on their own would reuse one, and the panel would leave
- * the second request unsent.
- */
+import { nextRequestNonce } from '../request-nonce';
+
+/** The request a folder's Unverified conversation sends next, held outside the screens that show it. */
 export interface ConversationRequest {
   text: string;
   nonce: number;
@@ -13,7 +10,6 @@ export interface ConversationRequest {
 
 const requests = new Map<string, ConversationRequest>();
 const listeners = new Set<() => void>();
-let lastNonce = 0;
 
 function tell() {
   listeners.forEach((listener) => listener());
@@ -28,8 +24,7 @@ export const conversationRequests = {
   },
   read: (rootPath: string | null): ConversationRequest | null => (rootPath === null ? null : requests.get(rootPath) ?? null),
   ask(rootPath: string, text: string, keepKey: string | null = null): ConversationRequest {
-    lastNonce += 1;
-    const request = { text, nonce: lastNonce, keepKey };
+    const request = { text, nonce: nextRequestNonce(), keepKey };
     requests.set(rootPath, request);
     tell();
     return request;
@@ -40,7 +35,6 @@ export const conversationRequests = {
     requests.delete(rootPath);
     tell();
   },
-  /** The nonces go on counting: a panel that outlives the reset still remembers the last one. */
   reset() {
     requests.clear();
     tell();

@@ -97,6 +97,10 @@ const MAP_CONVERSATION_KEY_PREFIX = 'map:';
  */
 interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   mapsTheRest?: boolean;
+  /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
+  onOpeningRequestStuck?: (nonce: number | null) => void;
+  /** What the person typed while the agent starts, until it goes out or back to the composer. */
+  onTypedRequestChange?: (text: string | null) => void;
 }
 
 const NO_SUGGESTIONS: readonly ChatSuggestion[] = [];
@@ -132,6 +136,8 @@ export function AcpChatPanelBody({
   onOpeningRequestSent,
   onOpeningRequestRejected,
   onOpeningRequestUnsent,
+  onOpeningRequestStuck,
+  onTypedRequestChange,
   judgeWrite,
   autoDecide,
   suggestions = [],
@@ -372,6 +378,7 @@ export function AcpChatPanelBody({
     setSeatedDetail,
     sendAsPerson,
     setNextStepsDismissed,
+    onTypedRequestChange,
   });
 
   const { restartedOpeningNonceRef, openingNonce, openingWaiting } = useOpeningRequest({
@@ -391,6 +398,7 @@ export function AcpChatPanelBody({
     onOpeningRequestSent,
     onOpeningRequestRejected,
     onOpeningRequestUnsent,
+    onOpeningRequestStuck,
     heldRequest,
     sendHeldRequest,
     onOpeningTakesTurn: returnHeld,

@@ -6,6 +6,8 @@ export {
 export type { AcpChatPanelProps } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId, keptWaitingRuntimeId } from './model/kept-panels';
+export { nextRequestNonce } from './model/request-nonce';
+export { leaveRequest, useLeaving, useRequestGivenBack, useSayNotSent, type LeftRequestEnd } from './model/left-request';
 export { answerTurns } from './model/answer-turn/answer-turn-store';
 export {
   answerTurnKey,

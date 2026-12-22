@@ -1,0 +1,203 @@
+import { openConversation, openLibrary, press, prompted, settle, type LibraryPage } from '@/tests/helpers/library-page-harness';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { toast } from 'sonner';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { workRuns } from '@/features/work-run';
+import en from '@/messages/en.json';
+import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
+
+const QUESTION = 'When do we launch?';
+const FILES = {
+  'project.md': '---\nkind: project\nslug: launch\ntitle: Launch\n---\n\n# Launch\n',
+  'sources/plan.md': '# Plan\n\nLaunch in May.\n',
+  'sources/late.md': '# Late\n\nNo launch in June.\n',
+  'wiki/plan.md': wiki('Plan', 'sources/plan.md', digest('# Plan\n\nLaunch in May.\n'), 'Launch in May.'),
+};
+const prompts = (page: LibraryPage) => page.bridge.lines('session/prompt');
+
+/** Holds every agent start until `connect`, so a door is pressed and left before the agent is ready. */
+function holdStarts(page: LibraryPage) {
+  const invoke = page.bridge.invoke;
+  let open = () => {};
+  let refuse = false;
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  page.bridge.invoke = async (command, args) => {
+    if (command === 'acp_start') {
+      await gate;
+      if (refuse) throw new Error('the agent did not start');
+    }
+    return invoke(command, args);
+  };
+  return {
+    connect: () => act(async () => { refuse = false; open(); }),
+    fail: () => act(async () => { refuse = true; open(); }),
+  };
+}
+
+const pressCompile = async () => press(await screen.findByTestId('library-progress-continue'));
+
+const SOURCES = '/en/library/?tab=sources';
+const WIKI = '/en/library/?tab=wiki';
+
+afterEach(() => {
+  cleanup();
+  workRuns.reset();
+  toast.dismiss();
+});
+
+describe('a request pressed after coming back to a turn', () => {
+  it('is sent once that turn has ended', async () => {
+    const page = await openLibrary({ files: FILES, address: SOURCES });
+    await pressCompile();
+    await prompted(page.bridge);
+    await page.away();
+    await page.goTo(SOURCES);
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).toBeEnabled());
+    await pressCompile();
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+  });
+});
+
+/** Opens the Library, presses `door` while no agent can start, and goes to another screen. */
+async function leaveEarly(door: (page: LibraryPage) => Promise<void> = pressCompile, address = SOURCES) {
+  const page = await openLibrary({ files: FILES, address });
+  const agent = holdStarts(page);
+  await door(page);
+  await waitFor(() => expect(page.bridge.named('acp_prepare_adapter')).toHaveLength(1));
+  await page.away();
+  return { page, agent };
+}
+
+async function pressCheck() {
+  press(await screen.findByTestId('library-open-report'));
+  press(await screen.findByTestId('library-check-report-lint'));
+}
+
+async function typeRequest() {
+  press(await screen.findByTestId('library-open-conversation'));
+  fireEvent.change(within(await screen.findByTestId('acp-chat-panel')).getByRole('textbox'), { target: { value: 'Tidy the launch notes' } });
+  press(screen.getByTestId('acp-chat-send'));
+  await screen.findByTestId('acp-starting-held');
+}
+
+async function pressReport() {
+  fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
+  press(screen.getByTestId('question-desk-search'));
+  press(await screen.findByTestId('question-desk-summarize'));
+}
+
+const running = () => [...workRuns.read().runs.values()].filter(({ run }) => run.phase === 'running');
+const card = () => screen.findByTestId('work-run-card');
+
+describe('a Library left before its agent has connected', () => {
+  it.each([
+    ['a door that writes', pressCompile, SOURCES, 'sources/late.md'],
+    ['a check', pressCheck, WIKI, 'wiki/plan'],
+    ['a typed request', typeRequest, SOURCES, 'Tidy the launch notes'],
+  ] as const)('sends %s once the agent is ready, under a card that says it is connecting', async (_door, door, address, named) => {
+    const { page, agent } = await leaveEarly(door, address);
+    expect(await card()).toHaveTextContent(en.acpChat.status.starting);
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    expect(JSON.stringify(prompts(page))).toContain(named);
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(screen.getByTestId('work-run-card')).not.toHaveTextContent(en.acpChat.status.starting));
+    expect(running()).toEqual([]);
+    expect(page.bridge.named('acp_start')).toHaveLength(1);
+    expect(prompts(page)).toHaveLength(1);
+  });
+
+  it('gives the request to the Library that opens again meanwhile, which sends it once and logs it as its own', async () => {
+    const { page, agent } = await leaveEarly();
+    await card();
+    await page.back();
+    expect(await screen.findByTestId('acp-starting-opening')).toBeVisible();
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(page.bridge.text('wiki/_log.md') ?? '').toContain('compile |'));
+    expect(prompts(page)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a check', pressCheck, WIKI],
+    ['a typed request', typeRequest, SOURCES],
+  ] as const)('sends %s once when the Library is opened and left again before the agent is ready', async (_door, door, address) => {
+    const { page, agent } = await leaveEarly(door, address);
+    await card();
+    await page.back();
+    await settle();
+    await page.away();
+    expect(await card()).toHaveTextContent(en.acpChat.status.starting);
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(1));
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')?.textContent ?? '').not.toContain(en.acpChat.status.starting));
+    await settle();
+    expect(prompts(page)).toHaveLength(1);
+    expect(running()).toEqual([]);
+  });
+
+  it('sends nothing once the card stops it, there or back in the Library', async () => {
+    const { page, agent } = await leaveEarly();
+    await card();
+    press(screen.getByTestId('work-run-stop'));
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
+    await agent.connect();
+    await page.back();
+    await openConversation();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('says on its card that an agent which never started wrote nothing, and does not send it later', async () => {
+    const { page, agent } = await leaveEarly();
+    await card();
+    await agent.fail();
+    await waitFor(() => expect(screen.getByTestId('work-run-card')).toHaveTextContent('Claude Agent ended early'));
+    await agent.connect();
+    await page.back();
+    await openConversation();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+  });
+
+  it('marks the finding of a Fix that the Library opened meanwhile saw through', async () => {
+    const page = await openLibrary({ files: FILES, address: WIKI });
+    await pressCheck();
+    await prompted(page.bridge);
+    page.bridge.agent.answer('```json\n{"findings":[{"code":"missing-link","pages":["wiki/plan"],"summary":"No link to June"}],"nodeCandidates":[]}\n```');
+    await screen.findByTestId('library-finding-fix');
+    await page.away();
+    await waitFor(() => expect(page.bridge.named('acp_stop')).toHaveLength(1));
+    await page.back();
+    const agent = holdStarts(page);
+    await waitFor(() => expect(screen.getByTestId('library-finding-fix')).toBeEnabled());
+    press(screen.getByTestId('library-finding-fix'));
+    await waitFor(() => expect(page.bridge.named('acp_prepare_adapter')).toHaveLength(2));
+    await page.away();
+    await card();
+    await page.back();
+    await screen.findByTestId('acp-starting-opening');
+    await agent.connect();
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer('Linked.');
+    expect(await screen.findByTestId('library-finding-fixed')).toBeInTheDocument();
+  });
+
+  it('gives a report back in words, since its answer ends with the Library', async () => {
+    const { page, agent } = await leaveEarly(pressReport, WIKI);
+    const said = (await screen.findByText(en.acpChat.connectStopped.body)).closest('[data-sonner-toast]');
+    expect(said).toHaveTextContent(QUESTION);
+    await agent.connect();
+    await settle();
+    expect(prompts(page)).toEqual([]);
+    expect(screen.queryByTestId('work-run-card')).toBeNull();
+  });
+});

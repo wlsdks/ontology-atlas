@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { nextRequestNonce } from '../request-nonce';
+import { useRequestGivenBack } from '../left-request';
 import { useVaultAgentRuntime } from '../use-vault-agent-runtime';
 
 /** The requests the organization folder's screens send: Organization's read, Measures' find, Flow's find, and Deliverables' two. */
@@ -27,7 +29,7 @@ export function useOrganizationAgent(vaultRoot: string | null) {
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, shown: string, kind: OrganizationRequestKind = 'read-sources') => {
-    setRequest((current) => ({ kind, text, shown, nonce: (current?.nonce ?? 0) + 1, vaultRoot }));
+    setRequest({ kind, text, shown, nonce: nextRequestNonce(), vaultRoot });
     setOpen(true);
   }, [vaultRoot]);
 
@@ -41,5 +43,6 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce } : null),
     [pressed],
   );
+  useRequestGivenBack(vaultRoot, runtime && vaultRoot ? `organization:${vaultRoot}:${runtime.id}` : null, openingRequest);
   return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw };
 }
