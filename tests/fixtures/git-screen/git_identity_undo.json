@@ -1,0 +1,23 @@
+[
+  {
+    "answer": {
+      "draw": false,
+      "email": "kim@home.example",
+      "mayBeUnsigned": false,
+      "name": "Kim",
+      "setTwice": false,
+      "settingsElsewhere": null,
+      "source": "person",
+      "sourceName": "/planted/home/.gitconfig"
+    },
+    "args": {
+      "undo": 1
+    }
+  },
+  {
+    "answer": null,
+    "args": {
+      "undo": 1
+    }
+  }
+]

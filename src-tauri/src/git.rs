@@ -12,6 +12,7 @@ pub(crate) mod enclosing;
 pub(crate) mod evidence;
 mod held_files;
 pub(crate) mod history;
+pub(crate) mod identity;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
 pub(crate) mod passages;
@@ -21,6 +22,7 @@ pub(crate) mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
 mod repo;
+pub(crate) mod repository_history;
 mod runner;
 pub(crate) mod setup;
 pub(crate) mod snapshot;

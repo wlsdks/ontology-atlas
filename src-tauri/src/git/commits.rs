@@ -18,7 +18,7 @@ use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
-mod message;
+pub(super) mod message;
 #[cfg(test)]
 mod tests;
 

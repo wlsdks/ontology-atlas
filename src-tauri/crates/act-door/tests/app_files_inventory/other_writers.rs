@@ -75,7 +75,7 @@ pub const PASSES_ON: [&str; 67] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 25] = [
+pub const NO_APP_FILE: [(&str, &str); 28] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -107,6 +107,18 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
     (
         "ontology_atlas::app_shell::save_text_file::write_text",
         "the file the person chose in the save panel",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::of",
+        "the lock Git itself takes to write the repository's settings, removed or put in their place",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::take_place",
+        "the name and email in the repository's own Git settings, on a press",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::write_whole",
+        "the text those settings had, in that lock, on Undo",
     ),
     (
         "ontology_atlas::git::recheck::Vault::write",
@@ -173,11 +185,16 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
         ".credentials.json",
         "reads the one in the person's home folder",
+    ),
+    (
+        "ontology_atlas::git::identity::own_config::LockedConfig::of",
+        "config.lock",
+        "creates it as Git does, beside the repository's own settings: Git's file, not the app's",
     ),
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",
