@@ -86,10 +86,20 @@ commits nothing holds, and none that separates leftovers from loss. New is the s
 ## What would prove it wrong
 
 - **The sorting is poor.** The owner reads the 22 rows. If none is something they would want to have
-  known about, the list is still litter. It costs ten minutes and needs no build. **Do this first.**
+  known about, the list is still litter. It costs ten minutes and needs no build. **Begun on 2026-12-22;
+  see below.** Next: the other sixteen.
 - **It hides a real loss.** Plant 20 lost changes among rebases, amended commits and stashes in a copy.
   One that lands in the closed line without its reason ends the rule that put it there.
 - **Nobody loses anything.** Ask five people who work with agents when they last lost work in Git. If
   fewer than two can name a case, it is a rescue nobody needs.
 - **The agent does as well.** Give an agent one paragraph asking for the same sorting. If its list is
   as short and as right, a shared paragraph is enough.
+
+## The first test, 2026-12-22
+
+The owner was shown six of the 22 rows and recognised **one** as something they had lost sight of: the plan of
+158 lines for a local model. It was brought back on a local branch and led to
+[a new idea](a-local-model-without-a-terminal.md) the same day. None of the other five was something they
+missed. **Sixteen rows were not shown, and this is one person in one repository.** The list was not litter, but
+five of six rows told them nothing. If the rest go the same way, the list is worth a look now and then, not a
+place on the screen that asks for attention.

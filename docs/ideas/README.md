@@ -121,7 +121,7 @@ The owner asked what experts do by typing and most people do not know exists. On
 same rule, and by what each gives back against its cost:
 
 1. **[Find lost work](find-lost-work.md).** Sorting left 22 rows of 551 here. It only reads, and adds
-   one branch on a press. Next: the owner reads the 22 rows, ten minutes.
+   one branch on a press. The owner saw six and had lost sight of one. Next: the other sixteen.
 2. **[Since when is this broken?](since-when-is-this-broken.md)** The most special of the four, and the
    largest. Next, at the same time as the first: ten past problems and one pasted paragraph, a day.
 3. **[Take a secret out before pushing](take-a-secret-out-before-pushing.md).** The worst harm, but partly
@@ -132,3 +132,9 @@ same rule, and by what each gives back against its cost:
 Looked at and not written: *how this feature came to be*, a concept's own history. The Ontology tab
 already shows the commits of a concept's document, and with 4% of changed code files on the map the story
 would leave out most of what happened. Look again when the map covers more.
+
+### One more, 2026-12-22
+
+**[A local model without a terminal](a-local-model-without-a-terminal.md)**, for people without a coding agent. It
+stands apart because it serves someone other than Atlas's core person, so it comes after the first two ideas
+for Git. Next: 30 questions to the model that fits a 16 GB computer, an evening.
