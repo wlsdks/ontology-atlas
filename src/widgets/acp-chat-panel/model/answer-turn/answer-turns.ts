@@ -465,5 +465,3 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     },
   };
 }
-
-export type AnswerTurns = ReturnType<typeof createAnswerTurns>;

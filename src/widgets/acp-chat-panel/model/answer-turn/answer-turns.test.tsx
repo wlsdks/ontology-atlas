@@ -51,7 +51,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => t
 
 import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
 import { chatWaits } from '@/features/agent-attention';
-import { answerOutcome, answerStamp, type DocumentAnswers } from '@/features/question-answer';
+import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
 import { beginUndoTurn, endUndoTurn } from '@/shared/lib/agent-undo';
 
@@ -74,7 +74,7 @@ const keeperListeners = new Set<() => void>();
 const released: string[] = [];
 
 const question = (statement: string) => ({ line: 1, statement });
-const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: answerStamp('question', '2026-12-22'), under });
+const passage = (text: string, under: string | null = null) => ({ line: 9, text, stamp: "(a person's answer, 2026-12-22)", under });
 
 const read = vi.fn(async (_root: string, slug: string) => disk.get(slug) ?? null);
 const buildRequest: QuestionAnswer['buildRequest'] = (input) => `Record: ${input.answer} for ${input.question}`;
