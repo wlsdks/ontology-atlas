@@ -63,7 +63,7 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     : gone > 0 ? t('ledeWhyMixed', { gone })
       : moved === remaining ? t('ledeWhy') : null;
   const checkGroups = recheck.groups.filter(isCheckGroup);
-  if (reading.unread) return <section aria-labelledby={headingId} aria-busy data-testid="recheck-section" className="pt-6">
+  if (reading.unread || board.ungrouped) return <section aria-labelledby={headingId} aria-busy data-testid="recheck-section" className="pt-6">
     <h2 id={headingId} className="sr-only">{t('title')}</h2>
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;

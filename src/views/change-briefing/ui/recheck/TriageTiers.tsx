@@ -106,7 +106,7 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
         </span>
         {showsCount ? <span className="flex-none font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{group.rows.length}</span> : null}
       </button>
-      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={!board.steady || board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
+      {bulk ? <Chip size="sm" data-testid="recheck-all-still-true" disabled={board.busy.has(group.key)} hoverSurface="lift" hoverInk="strong"
         onClick={() => board.settle(group.key, markable, place)}>{t('allStillTrue', { count: markable.length })}</Chip> : null}
     </div>
     {presses.map(([scope, press]) => <DoneLine key={scope} scope={scope} press={press} board={board} title={scope === group.key ? title : press.names.join(', ')} meta="" />)}
@@ -140,7 +140,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
         <span className="truncate text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]" title={row.path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
-        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={!board.steady || board.busy.has(scope)}
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}
           hoverSurface="lift" hoverInk="strong"
           className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
           onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}

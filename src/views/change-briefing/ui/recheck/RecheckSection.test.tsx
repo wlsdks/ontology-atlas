@@ -38,7 +38,7 @@ Element.prototype.scrollIntoView = intoView;
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en'), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -182,6 +182,8 @@ describe('Recheck', () => {
     expect(section.textContent).not.toMatch(/\d/);
     expect(section).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByTestId('recheck-map-check')).not.toBeInTheDocument();
+    rerender(view({ recheck: sample, availability: 'measured', reading: false, mapCheck }, locale, boardFor(sample, { ungrouped: true, readingCauses: true })));
+    expect(screen.getByTestId('recheck-unread')).toBeInTheDocument();
     rerender(view({ recheck: none, availability: 'measured', reading: false, mapCheck }, locale));
     expect(screen.queryByTestId('recheck-unread')).not.toBeInTheDocument();
     expect(screen.getByTestId('recheck-map-check')).toHaveTextContent(copy.changeBriefing.recheck.checkNone);
@@ -345,11 +347,10 @@ describe('Recheck', () => {
     expect(paneName()).toBe('part 3');
   });
 
-  it('takes no press while the list under it is still moving', () => {
+  it('takes no press in the pane while the list under it is still moving', () => {
     const { page } = tenChanges();
     render(page([4], { steady: false }));
     expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
-    for (const press of screen.getAllByTestId('recheck-still-true')) expect(press).toBeDisabled();
   });
 
   it('says all is settled without claiming the map is right, and offers what was merged', () => {
