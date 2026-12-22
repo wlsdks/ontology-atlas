@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { WikiProblemWords } from "@/features/library";
 
-import { pageName, pageSlug, placeSuffix, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
+import { isStructurallyClean, pageName, pageSlug, placeSuffix, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
 
 function words(overrides: Partial<WikiProblemWords> = {}): WikiProblemWords {
   return {
@@ -20,6 +20,13 @@ function words(overrides: Partial<WikiProblemWords> = {}): WikiProblemWords {
 function row(overrides: Partial<WikiProblemWords> = {}): StructuralRow {
   return { row: {} as StructuralRow["row"], words: words(overrides), places: [] };
 }
+
+describe("isStructurallyClean", () => {
+  it("does not call a wiki clean while a page is still unread", () => {
+    expect(isStructurallyClean({ groups: [], unmeasured: ["wiki/a"] })).toBe(false);
+    expect(isStructurallyClean({ groups: [], unmeasured: [] })).toBe(true);
+  });
+});
 
 describe("sentenceShape", () => {
   it("is equal for two sentences that differ only in the named page, and apart when the words differ", () => {
