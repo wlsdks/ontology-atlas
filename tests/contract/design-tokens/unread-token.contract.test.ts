@@ -12,8 +12,6 @@ import { blankComments } from "../../../scripts/quality/source-language/inventor
 
 const ROOT = process.cwd();
 
-const NEXT_GIT_PAGE = "the Git page of the next slice reads it";
-
 /** Declared for a reader this scan cannot see. One that gains a reader or goes must leave the list. */
 const READ_ELSEWHERE: Record<string, string> = {
   "--default-transition-duration": "Tailwind's `transition-*` utilities read it",
@@ -21,35 +19,6 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--y": "sonner's own variable, overridden for reduced motion",
   "--overlay-spring-damping": "motion-token-mirror compares the overlay spring in TypeScript with it",
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
-  // Temporary: these rows leave as the Git page starts to read each token.
-  "--git-col-date": NEXT_GIT_PAGE,
-  "--git-col-commit": NEXT_GIT_PAGE,
-  "--git-col-gap": NEXT_GIT_PAGE,
-  "--git-col-words": NEXT_GIT_PAGE,
-  "--git-strip-h": NEXT_GIT_PAGE,
-  "--git-strip-baseline-y": NEXT_GIT_PAGE,
-  "--git-strip-day-y": NEXT_GIT_PAGE,
-  "--git-strip-month-y": NEXT_GIT_PAGE,
-  "--git-strip-start": NEXT_GIT_PAGE,
-  "--git-strip-end": NEXT_GIT_PAGE,
-  "--git-strip-fade": NEXT_GIT_PAGE,
-  "--git-strip-bar-w": NEXT_GIT_PAGE,
-  "--git-strip-bar-max-h": NEXT_GIT_PAGE,
-  "--git-strip-bar-min-h": NEXT_GIT_PAGE,
-  "--git-strip-merge-w": NEXT_GIT_PAGE,
-  "--git-strip-merge-h": NEXT_GIT_PAGE,
-  "--git-strip-step": NEXT_GIT_PAGE,
-  "--git-strip-step-min": NEXT_GIT_PAGE,
-  "--git-strip-doc-step": NEXT_GIT_PAGE,
-  "--git-strip-doc-step-min": NEXT_GIT_PAGE,
-  "--git-strip-day-gap": NEXT_GIT_PAGE,
-  "--git-strip-day-label-gap": NEXT_GIT_PAGE,
-  "--git-strip-view-h": NEXT_GIT_PAGE,
-  "--git-strip-view-bleed": NEXT_GIT_PAGE,
-  "--git-strip-scale-line": NEXT_GIT_PAGE,
-  "--git-strip-search-w": NEXT_GIT_PAGE,
-  "--opacity-stepped-back": NEXT_GIT_PAGE,
-  "--opacity-stale": NEXT_GIT_PAGE,
 };
 
 /** Tailwind's utility stems per theme namespace; a token of one is read by `<stem>-<rest>`. */

@@ -20,21 +20,6 @@ export const CONTROL_TRANSITION = 'transition-[color,background-color,border-col
 export const CONTROL_PRESS_TRAVEL =
   'active:translate-y-px motion-reduce:active:translate-none disabled:active:translate-none';
 
-/** A class that answers the pointer: `hover:…`, `active:…`, with or without another variant in front. */
-const PRESS_FEEDBACK = /(?:^|:)(?:hover|active):/;
-
-/**
- * A control that cannot act now but still takes focus and says why when pressed. Unlike `disabled`
- * it must stay readable, so it keeps full opacity and drops to quaternary ink with no ground:
- * that ink reads only on a bare surface. The hover and press classes are taken out, not overridden,
- * so none can be missed. The caller sets `aria-disabled` and answers the press; `Button` and
- * `ChromeSegment` set it from their `waiting` prop.
- */
-export function waitingClass(className: string): string {
-  const still = className.split(/\s+/).filter((name) => !PRESS_FEEDBACK.test(name));
-  return cn(still, 'cursor-default bg-transparent text-[color:var(--color-text-quaternary)] shadow-none');
-}
-
 /**
  * Keyboard focus ring. `ring-inset` because an outer ring overlaps neighbours in dense rows, and
  * an inset ring changes the box by zero pixels.
@@ -139,10 +124,6 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
     hoverSurface: { none: '', lift: '' },
     /** One option: neighbouring indigo border steps are indistinguishable (1.0–1.2:1). */
     hoverBorder: { none: '', strong: '' },
-    /** `rest` draws a 1px line under a `link` that stands inside text, where ink alone does not say it can be pressed. */
-    underline: { none: '', rest: '' },
-    /** Cannot act now, and says why when pressed (`waitingClass`). Pair it with `aria-disabled`. */
-    waiting: { true: '', false: '' },
   },
   compoundVariants: [
     /* `active: false` is half of every key: what is selected takes no hover. */
@@ -238,11 +219,6 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
 
     /* Must follow the border compounds above so the filled tone's clear border wins in tailwind-merge. */
     { tone: 'onAccent', class: 'border-transparent focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)] active:bg-[color:var(--color-indigo-brand)] active:text-[color:var(--color-text-on-accent)] active:shadow-[var(--shadow-control-press)]' },
-
-    /* A line needs straight ends: the chip radius would curl it up at both. */
-    { shape: 'link', underline: 'rest', class: 'rounded-none border-b border-[color:var(--color-border-strong)]' },
-    /* A filled control that waits loses its fill, so it keeps its shape by an edge. */
-    { tone: 'onAccent', waiting: true, class: 'border-[color:var(--color-overlay-3)]' },
   ],
   defaultVariants: {
     shape: 'chip',
@@ -255,8 +231,6 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
     hoverInk: 'none',
     hoverSurface: 'none',
     hoverBorder: 'none',
-    underline: 'none',
-    waiting: false,
   },
 });
 
@@ -276,8 +250,7 @@ export interface ControlClassOptions extends VariantProps<typeof control> {
 }
 
 export function controlClass({ className, ...variants }: ControlClassOptions = {}): string {
-  const classes = control(variants);
-  return cn(variants.waiting ? waitingClass(classes) : classes, className);
+  return cn(control(variants), className);
 }
 
 /*

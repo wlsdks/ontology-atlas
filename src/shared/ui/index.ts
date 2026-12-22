@@ -27,7 +27,6 @@ export { InlineEditable } from './fields/inline-editable';
 export { Tooltip, TooltipProvider } from './hints/tooltip';
 export { StaggeredFadeIn } from './surfaces/staggered-fade-in';
 export { HighlightedText } from './status/highlighted-text';
-export { ChangedWords, type ChangedWordsSegment } from './changed-words/changed-words';
 export { OntologyMapKindGlyph } from './ontology-node/map-kind-glyph';
 export { TabBar, SEGMENTED_SELECTED_SURFACE } from './controls/tab-bar';
 export { PageHeaderBar } from './layout/page-header-bar';

@@ -66,38 +66,6 @@ describe('ChromeGroup', () => {
     expect(segment.className).toContain('disabled:opacity-55');
   });
 
-  it('says there is something to do with primary ink on the top neutral ground, which hover keeps', () => {
-    render(<ChromeSegment emphasis tone="secondary">풀 5</ChromeSegment>);
-    const classes = screen.getByRole('button', { name: '풀 5' }).className.split(' ');
-    expect(classes).toContain('bg-[color:var(--color-overlay-3)]');
-    expect(classes).toContain('hover:bg-[color:var(--color-overlay-3)]');
-    expect(classes).toContain('text-[color:var(--color-text-primary)]');
-    expect(classes).not.toContain('text-[color:var(--color-text-secondary)]');
-  });
-
-  it('waits without a ground or a pointer answer, even with a count, and still takes the press', () => {
-    const onClick = vi.fn();
-    render(<ChromeSegment waiting emphasis onClick={onClick}>푸시 2</ChromeSegment>);
-    const segment = screen.getByRole('button', { name: '푸시 2' });
-    expect(segment).toHaveAttribute('aria-disabled', 'true');
-    expect(segment).not.toBeDisabled();
-    segment.focus();
-    expect(segment).toHaveFocus();
-    fireEvent.click(segment);
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(segment.className).toContain('text-[color:var(--color-text-quaternary)]');
-    expect(segment.className).toContain('focus-visible:ring-2');
-    expect(segment.className).not.toMatch(/overlay-3|hover:|active:/);
-  });
-
-  it('leaves a caller that sets aria-disabled itself as it was', () => {
-    render(<><ChromeSegment aria-disabled>여는 중</ChromeSegment><ChromeSegment>열기</ChromeSegment></>);
-    const own = screen.getByRole('button', { name: '여는 중' });
-    expect(own).toHaveAttribute('aria-disabled', 'true');
-    expect(own.className).toBe(screen.getByRole('button', { name: '열기' }).className);
-    expect(screen.getByRole('button', { name: '열기' })).not.toHaveAttribute('aria-disabled');
-  });
-
   it('keeps the divider out of the accessibility tree', () => {
     const { container } = render(<ChromeDivider />);
     expect(container.querySelector('[data-chrome-divider]')).toHaveAttribute('aria-hidden', 'true');

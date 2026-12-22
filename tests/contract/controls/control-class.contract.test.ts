@@ -566,34 +566,12 @@ describe('controlClass — the eighth shape and the three axes', () => {
             tone,
             scope: 'app',
             truncate: false,
-            underline: 'none',
-            waiting: false,
           });
           expect(controlClass({ shape, size, tone }), `the default of ${shape}/${size}/${tone} moved`).toBe(
             explicit,
           );
         }
       }
-    }
-  });
-
-  it('`waiting` keeps every shape and tone readable: quaternary ink, no ground, no pointer answer', () => {
-    all((shape, size, tone, active) => {
-      const classes = controlClass({ shape, size, tone, active, waiting: true, hoverInk: 'strong', hoverSurface: 'lift', hoverBorder: 'strong' }).split(' ');
-      const label = `${shape}/${size}/${tone}/${active}`;
-      expect(classes.filter((c) => c.startsWith('text-[')), label).toEqual(['text-[color:var(--color-text-quaternary)]']);
-      expect(classes.filter((c) => c.startsWith('bg-')), label).toEqual(['bg-transparent']);
-      expect(classes.filter((c) => /(^|:)(hover|active):/.test(c)), label).toEqual([]);
-      expect(classes.some((c) => c.startsWith('focus-visible:')), label).toBe(true);
-    });
-  });
-
-  it("`underline: 'rest'` draws a straight 1px line under a link and nothing on another shape", () => {
-    const link = controlClass({ shape: 'link', underline: 'rest' }).split(' ');
-    expect(link).toEqual(expect.arrayContaining(['min-h-6', 'rounded-none', 'border-b', 'border-[color:var(--color-border-strong)]']));
-    expect(link).not.toContain('rounded-chip');
-    for (const shape of SHAPES.filter((s) => s !== 'link')) {
-      expect(controlClass({ shape, underline: 'rest' }), shape).toBe(controlClass({ shape }));
     }
   });
 

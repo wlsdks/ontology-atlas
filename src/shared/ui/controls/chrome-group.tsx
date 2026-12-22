@@ -1,6 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
-import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION, waitingClass } from '@/shared/ui/control-class';
+import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from '@/shared/ui/control-class';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 
 /**
@@ -55,13 +55,6 @@ export interface ChromeSegmentProps extends Omit<ButtonHTMLAttributes<HTMLButton
   tone?: 'tertiary' | 'secondary';
   /** A field-shaped segment (search): its own fill and hairline inside the group. */
   field?: boolean;
-  /** There is something to do here (commits to pull): primary ink on a neutral ground. `active` is on or open. */
-  emphasis?: boolean;
-  /**
-   * Cannot act now, and says why when pressed: sets `aria-disabled`, keeps focus, and wins over
-   * `emphasis` and `active`. The press still arrives; the caller answers it.
-   */
-  waiting?: boolean;
   className?: string;
 }
 
@@ -78,28 +71,22 @@ const ACTIVE_CLASS =
 const FIELD_CLASS =
   'bg-[color:var(--color-overlay-1)] shadow-[inset_0_0_0_1px_var(--color-border-soft)]';
 
-/** `overlay-3` is the top of the neutral ladder, so hover keeps it instead of falling a step. */
-const EMPHASIS_CLASS =
-  'bg-[color:var(--color-overlay-3)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-overlay-3)]';
-
 export const ChromeSegment = forwardRef<HTMLButtonElement, ChromeSegmentProps>(
-  ({ icon, badge, kbd, active, tone = 'tertiary', field, emphasis, waiting, children, className, title, ...rest }, ref) => {
-    const look = cn(
-      SEGMENT_CLASS,
-      DISABLED_CLASS,
-      tone === 'secondary' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
-      field && FIELD_CLASS,
-      emphasis && !waiting && EMPHASIS_CLASS,
-      active && ACTIVE_CLASS,
-    );
+  ({ icon, badge, kbd, active, tone = 'tertiary', field, children, className, title, ...rest }, ref) => {
     const segment = (
       <button
         ref={ref}
         type="button"
         data-chrome-segment=""
-        className={cn(waiting ? waitingClass(look) : look, className)}
+        className={cn(
+          SEGMENT_CLASS,
+          DISABLED_CLASS,
+          tone === 'secondary' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
+          field && FIELD_CLASS,
+          active && ACTIVE_CLASS,
+          className,
+        )}
         {...rest}
-        aria-disabled={waiting || rest['aria-disabled']}
       >
         {icon}
         {children ? (
