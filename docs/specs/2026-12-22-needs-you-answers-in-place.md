@@ -198,7 +198,7 @@ New keys are under `forYou`. Reused unchanged: `unknowns.answerAction` (Record t
 | `turn.notWritten` | Your answer was not written. Send it again. |
 | `turn.lost` | The question is gone, but Atlas could not find your answer. Check the document. |
 | `turn.unchanged` | {agent} did not finish. The document did not change. |
-| `turn.partly` | {agent} did not finish. The document was partly changed. |
+| `turn.partly` | This is not finished. The document was partly changed. |
 | `turn.undoDoes` | Undo opens the question again. |
 | `turn.next` | Next item |
 | `turn.leaves` | The question is gone from the document. You can undo later too, in the conversation. |
