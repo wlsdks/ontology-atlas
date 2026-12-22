@@ -63,9 +63,19 @@ export function noteVaultChangeCounts(
 }
 
 /** New and changed files in the rows left unticked, which a "nothing new" must not deny. */
-export function noteVaultNewsUnticked(scan: NoteVaultScan, ticked: ReadonlySet<string>): number {
-  const files = scan.rows.filter((row) => !ticked.has(noteVaultRowKey(row))).flatMap((row) => row.files);
-  return files.filter((file) => file.change === 'new' || file.change === 'changed').length;
+export function noteVaultWaiting(scan: NoteVaultScan, ticked: ReadonlySet<string>): Record<'new' | 'changed', number> {
+  const left = new Set(scan.rows.map(noteVaultRowKey).filter((key) => !ticked.has(key)));
+  const { new: fresh, changed } = noteVaultChangeCounts(scan, { ticked: left, replaceUnrecorded: false });
+  return { new: fresh, changed };
+}
+
+/**
+ * The person's choice with other rows ticked. Replacing copies nothing is recorded of was chosen over
+ * the names listed then, so it ends once the list names another.
+ */
+export function withNoteVaultTicks(scan: NoteVaultScan, choice: NoteVaultChoice, ticked: ReadonlySet<string>): NoteVaultChoice {
+  const named = new Set(noteVaultCopiesThat(scan, choice.ticked, 'unrecorded'));
+  return { ticked, replaceUnrecorded: choice.replaceUnrecorded && noteVaultCopiesThat(scan, ticked, 'unrecorded').every((name) => named.has(name)) };
 }
 
 /** Nothing of the row was ever copied here. */

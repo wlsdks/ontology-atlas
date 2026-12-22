@@ -191,6 +191,28 @@ describe('a vault brought again', () => {
     expect(onCopyNoteVault).toHaveBeenCalledWith(expect.anything(), [{ ...file('Inbox.md', 'unrecorded'), path: 'replace:Inbox.md' }]);
   });
 
+  it('ends the choice to replace unrecorded copies when another folder brings its own', async () => {
+    const unrecorded = (path: string) => ({ ...file(path, 'unrecorded'), replacePath: `replace:${path}` });
+    native.scan.mockResolvedValue(scanOf([
+      row('A', [unrecorded('A/one.md')], true),
+      row('B', [unrecorded('B/two.md')]),
+      row('C', [file('C/three.md')]),
+    ], { broughtBefore: true }));
+    draw({ droppedNoteVault: VAULT });
+    await confirm();
+    const replaces = () => screen.queryByTestId('library-import-note-vault-replace-unrecorded');
+    fireEvent.click(replaces()!);
+    expect(copyButton()).toHaveTextContent('Bring 1 change');
+    // A folder with none of its own leaves the choice as it stands.
+    fireEvent.click(rowOf('C'));
+    expect(copyButton()).toHaveTextContent('Bring 2 changes');
+    fireEvent.click(rowOf('A'));
+    expect(replaces()).toBeNull();
+    fireEvent.click(rowOf('B'));
+    expect(copyButton()).toHaveTextContent('Bring 1 change');
+    expect(screen.getByTestId('library-import-note-vault-unrecorded')).toHaveTextContent('two.md');
+  });
+
   it('never says nothing is new while a folder left unticked holds new notes', async () => {
     native.scan.mockResolvedValue(scanOf([
       row(null, [file('Inbox.md', 'same')], true),

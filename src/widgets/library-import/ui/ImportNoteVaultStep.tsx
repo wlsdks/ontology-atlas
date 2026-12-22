@@ -14,8 +14,8 @@ import {
   noteVaultChangeCounts,
   noteVaultCopiesThat,
   noteVaultFilesToCopy,
-  noteVaultNewsUnticked,
   noteVaultRowKey,
+  noteVaultWaiting,
 } from '../model/note-vault-flow';
 import type { NoteVaultState } from '../model/use-note-vault';
 import { NoteVaultLeftOut } from './NoteVaultLeftOut';
@@ -95,7 +95,7 @@ export function ImportNoteVaultStep({
   const again = isBringAgain(scan);
   const files = noteVaultFilesToCopy(scan, state);
   const counts = again ? noteVaultChangeCounts(scan, state) : null;
-  const newsUnticked = noteVaultNewsUnticked(scan, ticked);
+  const waiting = noteVaultWaiting(scan, ticked);
   const unrecorded = noteVaultCopiesThat(scan, ticked, 'unrecorded');
   const selectAllId = `${id}-select-all`;
   return (
@@ -109,7 +109,7 @@ export function ImportNoteVaultStep({
           <p data-testid={`${id}-again`} className="break-keep text-body leading-prose text-[color:var(--color-text-primary)] tabular-nums">
             {t('againSummary', counts)}
           </p>
-          {newsUnticked > 0 ? <p data-testid={`${id}-news-unticked`} className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)] tabular-nums">{t('newsUnticked', { count: newsUnticked })}</p> : null}
+          {waiting.new > 0 ? <p data-testid={`${id}-news-unticked`} className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)] tabular-nums">{t('newsUnticked', { count: waiting.new })}</p> : null}
           {counts.changed > 0 ? <p className={NOTE}>{t('againReplace')}</p> : null}
         </div>
       ) : null}
@@ -235,7 +235,7 @@ export function ImportNoteVaultStep({
           disabled={files.length === 0 || busyLine !== null}
           onClick={onCopy}
         >
-          {again && (files.length > 0 || newsUnticked === 0) ? t('bringChanges', { count: files.length }) : t('copy', { count: files.length, only: areAllNotes(files) ? 'notes' : 'mixed' })}
+          {again && (files.length > 0 || waiting.new + waiting.changed === 0) ? t('bringChanges', { count: files.length }) : t('copy', { count: files.length, only: areAllNotes(files) ? 'notes' : 'mixed' })}
         </Button>
       </div>
     </div>

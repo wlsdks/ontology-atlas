@@ -7,12 +7,12 @@ import {
   stopTauriNoteVaultScan,
 } from '@/shared/lib/vault-folder/native-vault/tauri-note-vault';
 
-import { initialNoteVaultTicks } from './note-vault-flow';
+import { initialNoteVaultTicks, withNoteVaultTicks, type NoteVaultChoice } from './note-vault-flow';
 
 export type NoteVaultState =
   | { phase: 'idle' }
   | { phase: 'reading'; vault: NoteVaultPick; files: number }
-  | { phase: 'scanned'; vault: NoteVaultPick; scan: NoteVaultScan; ticked: Set<string>; replaceUnrecorded: boolean };
+  | ({ phase: 'scanned'; vault: NoteVaultPick; scan: NoteVaultScan } & NoteVaultChoice);
 
 const IDLE: NoteVaultState = { phase: 'idle' };
 
@@ -86,7 +86,7 @@ export function useNoteVault({ rootPath, pickTitle }: { rootPath: string | null;
   }, [stop]);
 
   const setTicked = useCallback((next: Set<string>) => {
-    setState((current) => (current.phase === 'scanned' ? { ...current, ticked: next } : current));
+    setState((current) => (current.phase === 'scanned' ? { ...current, ...withNoteVaultTicks(current.scan, current, next) } : current));
   }, []);
 
   const setReplaceUnrecorded = useCallback((replaceUnrecorded: boolean) => {
