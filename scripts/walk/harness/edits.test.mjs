@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { HARNESS_EDITS, editedText, screenReaches } from "./edits.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const read = (file) => readFileSync(path.join(ROOT, file), "utf8");
+
+function rustSources() {
+  return readdirSync(path.join(ROOT, "src-tauri/src"), { recursive: true })
+    .filter((file) => file.endsWith(".rs"))
+    .map((file) => `src-tauri/src/${file}`);
+}
+
+/** Where the words stand in a test's own text and nothing is opened. */
+const NOT_A_CALL = new Set(["src-tauri/src/child_process/no_console.rs"]);
+
+test("every edit still fits the source it changes", () => {
+  for (const file of new Set(HARNESS_EDITS.map((entry) => entry.file))) {
+    assert.notEqual(editedText(file, read(file)), read(file), file);
+  }
+});
+
+test("no file panel and no other program can open from a hidden walk", () => {
+  const files = rustSources();
+  assert.ok(files.length > 100, `read ${files.length} Rust files`);
+  const left = files
+    .filter((file) => !NOT_A_CALL.has(file))
+    .flatMap((file) => screenReaches(editedText(file, read(file))).map((call) => `${file}: ${call}`));
+  assert.deepEqual(left, []);
+});
+
+test("a line the source no longer has stops the build with its name", () => {
+  assert.throws(() => editedText("src-tauri/src/library/reveal.rs", "fn reveal() {}"), /reveal\.rs: expected once, found 0 times: Command::new\("open"\)/);
+});
+
+test("the product holds no part of the driver", () => {
+  assert.deepEqual(rustSources().filter((file) => read(file).includes("hidden_walk")), []);
+  assert.equal(read("src-tauri/Cargo.toml").includes("hidden_walk"), false);
+});
