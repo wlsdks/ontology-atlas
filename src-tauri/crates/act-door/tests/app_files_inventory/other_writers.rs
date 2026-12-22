@@ -132,8 +132,20 @@ pub const NO_APP_FILE: [(&str, &str); 35] = [
         "that text, into the file",
     ),
     (
-        "ontology_atlas::git::held_text::aside::mark_folder",
-        "Git's ignore rule for the file aside, removed with the act",
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "the lock beside a file aside, in the repository's Git folder, removed with the act",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
+        "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::becomes",
+        "Git's index of the person's repository, whole in one move",
+    ),
+    (
+        "ontology_atlas::git::merge_stop::way_back::Lock::take",
+        "Git's lock of that index, for the length of that write",
     ),
     (
         "ontology_atlas::git::identity::own_config::LockedConfig::of",
@@ -223,9 +235,9 @@ pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
         "reads the one in the person's home folder",
     ),
     (
-        "ontology_atlas::git::held_text::aside::mark_folder",
-        ".gitignore",
-        "writes one for Git into the folder of a file aside, in no place of the app's own",
+        "ontology_atlas::git::held_text::aside::lock_folder",
+        "in-use",
+        "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::git::identity::own_config::LockedConfig::of",

@@ -88,6 +88,7 @@
   "git-discard-in-trash": "Could not write the last commit's version. Your file is in the Trash; put it back from there.",
   "git-put-back-failed": "Could not put the text back. Atlas still holds it, so check that the file can be written to, then try again before you close Atlas.",
   "git-file-aside": "Another program wrote this file at the same moment, and what it wrote is there now. Atlas keeps your earlier text with the discarded ones until it closes.",
+  "git-no-picture": "This picture cannot be shown any more. Read the changes again.",
   "git-command-failed": "That git command failed.",
   "git-repository-filter": "Atlas did not do this step, and your documents are as they were. This repository's own Git settings pass these documents through a program, to encrypt them for example, and Atlas starts no program a repository names. Do this step with Git in your own terminal.",
   "git-conditional-settings": "Atlas did not do this step. Some of this repository's own Git settings apply only in certain places, so Atlas could not check which programs they would start in another working folder. If you know these settings, do this step with Git in your own terminal.",

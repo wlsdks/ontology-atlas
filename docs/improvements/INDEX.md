@@ -83,6 +83,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Dates from Git are read again only when the history changed](app-speed/commit-dates-are-kept-until-history-changes.md): a repeated health question went from 1,030 to 118 ms (2026-12-16)
 - [Small animated figures were made to cost less processor time](app-speed/decoration-moves-less-often.md): from 13.5 % to 9.5 % of a processor in one step, with more steps after it (2026-11-27, no longer in use)
 - [File hashes are computed by the processor's own instructions](app-speed/file-hashes-use-the-processors-own-instructions.md): from 291 to 1,898 MB a second (2026-11-20)
+- [Git's reads for one answer run side by side](app-speed/git-reads-of-one-answer-run-together.md): a stopped merge of 3,000 files is read in 1.14 s, before 1.77 s (2026-12-23)
 - [Nothing in the app wakes up only to look whether something changed](app-speed/nothing-wakes-only-to-look-again.md): hidden window: from 40 calls in ten minutes to 0 (2026-12-15)
 - [Search is told only which names changed](app-speed/search-is-sent-only-changed-names.md): one renamed concept among 20,000: from 12.6 MB to about 530 bytes (2026-12-16)
 - [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)

@@ -13,6 +13,7 @@ use crate::git::held_text::{self, Act, Aside, MOST_HELD, Standing, Taking, git_p
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
 
+mod at_once;
 #[cfg(target_os = "macos")]
 mod recorded;
 mod refusals;
@@ -430,6 +431,31 @@ fn a_text_there_is_no_room_for_goes_to_the_trash_first() {
     assert_eq!(planted.git_status(), "");
 }
 
+/// Long enough to be known again under another name.
+const OLD: &str = "one\ntwo\nthree\nfour\n";
+
+/// The file is gone from its place, so nothing else would be true.
+#[test]
+fn a_trash_that_does_not_tell_the_place_is_done_without_it() {
+    let planted = repository(&[("a.txt", "one\n"), ("old.txt", OLD)]);
+    install(StandIn::Silent(planted.beside("trash")));
+    let done = Ok(GitDiscardAnswer::Done {
+        put_back: None,
+        trashed: None,
+        still_staged: Vec::new(),
+    });
+    planted.write("new.txt", "new\n");
+    planted.git(&["mv", "old.txt", "moved.txt"]);
+    let large = too_much(&planted, "a.txt");
+    for path in ["new.txt", "moved.txt", "a.txt"] {
+        assert_eq!(planted.press_discard(path), done, "{path}");
+    }
+    assert_eq!(planted.git_status(), "");
+    assert_eq!(planted.trashed("new.txt"), "new\n");
+    assert_eq!(planted.trashed("moved.txt"), OLD);
+    assert_eq!(planted.trashed("a.txt"), large);
+}
+
 #[test]
 fn a_store_that_filled_up_since_the_question_changes_nothing() {
     let planted = repository(&[("a.txt", "one\n"), ("b.txt", "one\n")]);
@@ -624,7 +650,7 @@ impl Trash for LocksTheIndex<'_> {
         true
     }
 
-    fn take(&self, file: &Path) -> Result<PathBuf, String> {
+    fn take(&self, file: &Path) -> Result<Option<PathBuf>, String> {
         self.planted.write(".git/index.lock", "");
         self.taken.set(self.taken.get() + 1);
         self.trash.take(file)
@@ -649,6 +675,35 @@ fn an_index_that_is_locked_once_the_file_is_gone_is_told() {
     assert_eq!(trash.taken.get(), 1);
     assert_eq!(planted.trashed("new.txt"), "new\n");
     assert!(planted.exists(".git/index.lock"));
+}
+
+/// Git cannot write the last commit's version any more, and only a Trash that told the place gives
+/// the file back.
+#[test]
+fn a_file_that_the_trash_keeps_is_said_to_be_there() {
+    for is_told in [true, false] {
+        let planted = repository(&[("a.txt", "one\n")]);
+        let mine = too_much(&planted, "a.txt");
+        let folder = planted.beside("trash");
+        let trash = LocksTheIndex {
+            planted: &planted,
+            trash: if is_told {
+                StandIn::Folder(folder)
+            } else {
+                StandIn::Silent(folder)
+            },
+            taken: Cell::new(0),
+        };
+        let open = planted.open("a.txt");
+        let error = act::discard(&planted.work, open, &trash).unwrap_err();
+        if is_told {
+            assert_ne!(error, "git-discard-in-trash: a.txt");
+            assert_eq!(planted.text("a.txt"), mine);
+        } else {
+            assert_eq!(error, "git-discard-in-trash: a.txt");
+            assert_eq!(planted.trashed("a.txt"), mine);
+        }
+    }
 }
 
 #[test]

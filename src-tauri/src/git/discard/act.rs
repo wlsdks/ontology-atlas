@@ -44,7 +44,7 @@ fn done(put_back: Option<u32>, trashed: Option<u32>) -> GitDiscardAnswer {
 /// is no loss.
 fn to_trash(repo_root: &Path, open: &Open, trash: &dyn Trash) -> GitDiscardAnswer {
     let place = match trash.take(&repo_root.join(&open.file.path)) {
-        Ok(place) => note_trashed(place),
+        Ok(place) => place.map(note_trashed),
         Err(reason) => return GitDiscardAnswer::TrashFailed { reason },
     };
     let names = [open.file.path.as_str()];
@@ -52,11 +52,11 @@ fn to_trash(repo_root: &Path, open: &Open, trash: &dyn Trash) -> GitDiscardAnswe
     in_trash(place, is_left, &names)
 }
 
-fn in_trash(place: u32, is_left_in_index: bool, names: &[&str]) -> GitDiscardAnswer {
+fn in_trash(place: Option<u32>, is_left_in_index: bool, names: &[&str]) -> GitDiscardAnswer {
     let names = names.iter().map(|name| (*name).to_string());
     GitDiscardAnswer::Done {
         put_back: None,
-        trashed: Some(place),
+        trashed: place,
         still_staged: names.filter(|_| is_left_in_index).collect(),
     }
 }
@@ -74,7 +74,7 @@ fn rename(
     }
     write(repo_root, head, old, false)?;
     let place = match trash.take(&repo_root.join(&open.file.path)) {
-        Ok(place) => note_trashed(place),
+        Ok(place) => place.map(note_trashed),
         Err(reason) => {
             clear(repo_root, head, old);
             return Ok(GitDiscardAnswer::TrashFailed { reason });
@@ -96,7 +96,7 @@ fn last_commit(
     }
     let path = open.file.path.as_str();
     let aside = if open.is_on_disk {
-        Some(Aside::take(repo_root, path).map_err(not_done)?)
+        Some(Aside::take(repo_root, path, Act::Discard).map_err(not_done)?)
     } else {
         None
     };
@@ -104,9 +104,9 @@ fn last_commit(
     let is_as_asked = match &aside {
         // Only now can nobody write it any more, so only now is it the text that was asked about.
         Some(aside) => {
-            is_the_one_asked(repo_root, open, aside)
+            is_the_one_asked(open, aside)
                 && (!open.is_held()
-                    || Standing::read(repo_root, aside.path())
+                    || Standing::read(aside.top(), path)
                         .is_some_and(|was| taking.hold(path, was, open.is_withheld)))
         }
         None => !open.is_held() || taking.hold(path, Standing::Nothing, open.is_withheld),
@@ -130,10 +130,8 @@ fn last_commit(
     Ok(done(number, None))
 }
 
-fn is_the_one_asked(repo_root: &Path, open: &Open, aside: &Aside) -> bool {
-    let mut moved = open.file.clone();
-    moved.path = aside.path().to_string();
-    look_at(repo_root, &moved, 0).stamp == open.stamp
+fn is_the_one_asked(open: &Open, aside: &Aside) -> bool {
+    look_at(aside.top(), &open.file, 0).stamp == open.stamp
 }
 
 /// The last commit's version on disk and in the index, or neither.
@@ -159,13 +157,16 @@ fn last_commit_over_trashed(
         Err(reason) => return Ok(GitDiscardAnswer::TrashFailed { reason }),
     };
     if let Err(error) = replace(repo_root, head, open) {
-        // The Trash may refuse to give it up, and then the person is told where it is.
-        return Err(match move_exclusively(&trashed, &place) {
-            Ok(()) => error,
-            Err(_) => coded("git-discard-in-trash", &open.file.path),
+        // The Trash may refuse to give it up, or not tell its place, and then the person is told
+        // where it is.
+        let is_back = trashed.is_some_and(|trashed| move_exclusively(&trashed, &place).is_ok());
+        return Err(if is_back {
+            error
+        } else {
+            coded("git-discard-in-trash", &open.file.path)
         });
     }
-    Ok(done(None, Some(note_trashed(trashed))))
+    Ok(done(None, trashed.map(note_trashed)))
 }
 
 fn not_done(error: std::io::Error) -> String {

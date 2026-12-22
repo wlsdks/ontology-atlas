@@ -28,13 +28,6 @@ use crate::git::runner::{GitRun, run_git, run_git_with_input};
 ///
 /// Without a commit the merge stands as it stood, and what was in conflict in the index is again.
 /// `alsoHeld` names what a hook or another program put in, or left otherwise than it was shown.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the command that finishes a merge comes with its own change"
-    )
-)]
 pub(in crate::git) fn commit_stopped_merge(
     repo_root: &Path,
     message: Option<(&str, Option<&str>)>,

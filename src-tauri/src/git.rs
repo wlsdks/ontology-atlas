@@ -17,6 +17,7 @@ pub(crate) mod history;
 pub(crate) mod identity;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
+pub(crate) mod merge_stop;
 pub(crate) mod passages;
 pub(crate) mod recheck;
 pub(crate) mod releases;

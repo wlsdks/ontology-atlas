@@ -9,8 +9,10 @@ use std::time::SystemTime;
 
 use confined_files::next_unguessable_temporary_name;
 
-use super::Standing;
+use super::{Act, Left, Standing};
 use crate::coded_error::coded;
+
+mod found;
 
 /// Whether nothing stands at `path` of the repository and nothing on the way to it but folders.
 /// Git, told to write a file there, first deletes what does: a folder with all it holds, or a file
@@ -28,87 +30,96 @@ pub(in super::super) fn is_free(repo_root: &Path, path: &str) -> bool {
     false
 }
 
-/// What stands at the top of the repository while a file is aside, and at no other time.
-const FOLDER: &str = ".atlas-aside-";
-/// Git looks at nothing in the folder, so no `git add` of another program takes the file with it.
-const OUT_OF_GIT: &str = ".gitignore";
+/// The start of a folder's name in the Git folder while a file is aside, and at no other time. The act
+/// and an id follow, so that a later run of Atlas knows what the file was taken for.
+const FOLDER: &str = "atlas-aside-";
+/// Locked for as long as the process that made the folder is at it.
+const IN_USE: &str = "in-use";
 /// Below it the file has its own path, so that a rule about names holds for it and a later run of
 /// Atlas knows where it was.
 const FILES: &str = "file";
 
-/// A file out of its place. Dropped before the act is over, it goes back. Should Atlas end first,
-/// [`Aside::unfinished`] finds it whole.
+/// A file out of its place, in the Git folder of its worktree: a rename, so a Git folder on another
+/// disk is an error and nothing changed. Dropped before the act is over, it goes back. Should Atlas
+/// end first, [`Aside::unfinished`] finds it whole.
 pub(in super::super) struct Aside {
-    place: PathBuf,
+    repo_root: PathBuf,
     /// Where it was, from the top of the repository.
     was_at: String,
     folder: PathBuf,
-    file: PathBuf,
-    /// Where it is, from the top of the repository.
-    path: String,
-    /// Locked for as long as this process is at it.
-    mark: Option<fs::File>,
+    /// Stands for the top of the repository: the file has its path below it.
+    top: PathBuf,
+    act: Act,
+    in_use: Option<fs::File>,
     is_over: bool,
 }
 
 impl Aside {
-    pub(in super::super) fn take(repo_root: &Path, path: &str) -> io::Result<Self> {
-        let folder_name = format!("{FOLDER}{}", uuid::Uuid::new_v4().simple());
-        let folder = repo_root.join(&folder_name);
+    /// Takes the file at `path` out of its place for `act`.
+    pub(in super::super) fn take(repo_root: &Path, path: &str, act: Act) -> io::Result<Self> {
+        let id = uuid::Uuid::new_v4().simple();
+        let folder = found::git_dir(repo_root)?.join(format!("{FOLDER}{}-{id}", act.mark()));
         fs::create_dir(&folder)?;
-        let moved = mark_folder(&folder).and_then(|mark| {
-            let aside = Self::in_folder(repo_root, &folder_name, path.to_string(), mark);
-            if let Some(parent) = aside.file.parent() {
+        let moved = lock_folder(&folder).and_then(|in_use| {
+            let file = folder.join(FILES).join(path);
+            if let Some(parent) = file.parent() {
                 fs::create_dir_all(parent)?;
             }
-            fs::rename(&aside.place, &aside.file)?;
-            Ok(aside)
+            fs::rename(repo_root.join(path), &file)?;
+            let was_at = path.to_string();
+            Ok(Self::in_folder(
+                repo_root,
+                folder.clone(),
+                was_at,
+                act,
+                in_use,
+            ))
         });
         if moved.is_err() {
-            // The file is not in it.
             let _ = fs::remove_dir_all(&folder);
         }
         moved
     }
 
-    fn in_folder(repo_root: &Path, folder_name: &str, was_at: String, mark: fs::File) -> Self {
-        let path = format!("{folder_name}/{FILES}/{was_at}");
+    fn in_folder(
+        repo_root: &Path,
+        folder: PathBuf,
+        was_at: String,
+        act: Act,
+        in_use: fs::File,
+    ) -> Self {
         Self {
-            place: repo_root.join(&was_at),
-            folder: repo_root.join(folder_name),
-            file: repo_root.join(&path),
+            repo_root: repo_root.to_path_buf(),
+            top: folder.join(FILES),
+            folder,
             was_at,
-            path,
-            mark: Some(mark),
+            act,
+            in_use: Some(in_use),
             is_over: false,
         }
     }
 
-    /// The files that a run of Atlas left aside when it ended in the middle of an act. One that a
-    /// running Atlas is at is none of them.
+    /// The files that a run of Atlas left aside when it ended in the middle of an act.
     pub(in super::super) fn unfinished(repo_root: &Path) -> Vec<Self> {
-        let entries = fs::read_dir(repo_root).into_iter().flatten().flatten();
-        let names = entries.filter_map(|entry| entry.file_name().into_string().ok());
-        names
-            .filter(|name| name.starts_with(FOLDER))
-            .filter_map(|name| {
-                let folder = repo_root.join(&name);
-                let mark = fs::File::open(folder.join(OUT_OF_GIT)).ok()?;
-                mark.try_lock().ok()?;
-                let Some(was_at) = only_file(&folder.join(FILES)) else {
-                    drop(mark);
-                    // It ended before the file was in it, or after it was out.
-                    remove_without_file(&folder);
-                    return None;
-                };
-                Some(Self::in_folder(repo_root, &name, was_at, mark))
-            })
-            .collect()
+        found::unfinished(repo_root)
     }
 
-    /// Where the file is now, from the top of the repository.
-    pub(in super::super) fn path(&self) -> &str {
-        &self.path
+    fn place(&self) -> PathBuf {
+        self.repo_root.join(&self.was_at)
+    }
+
+    fn file(&self) -> PathBuf {
+        self.top.join(&self.was_at)
+    }
+
+    /// The folder in which the file has the path it had in the repository.
+    pub(in super::super) fn top(&self) -> &Path {
+        &self.top
+    }
+
+    /// What it is, by its content, as [`Left::read`] tells it of a file in its place.
+    pub(in super::super) fn standing(&self) -> Left {
+        Left::read(&self.top, &self.was_at)
     }
 
     /// Where it was.
@@ -116,8 +127,13 @@ impl Aside {
         &self.was_at
     }
 
+    /// The act it was taken for.
+    pub(in super::super) fn act(&self) -> Act {
+        self.act
+    }
+
     pub(in super::super) fn taken_at(&self) -> SystemTime {
-        let about = self.mark.as_ref().and_then(|mark| mark.metadata().ok());
+        let about = self.in_use.as_ref().and_then(|file| file.metadata().ok());
         let written = about.and_then(|about| about.modified().ok());
         written.unwrap_or_else(SystemTime::now)
     }
@@ -127,28 +143,35 @@ impl Aside {
     pub(in super::super) fn give_back(mut self) -> Result<(), String> {
         self.is_over = true;
         self.move_back()
-            .map_err(|error| coded("git-file-aside", format!("{error}: {}", self.path)))
+            .map_err(|error| coded("git-file-aside", format!("{error}: {}", self.was_at)))
     }
 
     fn move_back(&mut self) -> io::Result<()> {
-        if let Some(parent) = self.place.parent() {
+        // A folder on the way that became a link leads out of the repository.
+        if !is_free(&self.repo_root, &self.was_at) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let place = self.place();
+        if let Some(parent) = place.parent() {
             fs::create_dir_all(parent)?;
         }
-        move_exclusively(&self.file, &self.place)?;
+        move_exclusively(&self.file(), &place)?;
         self.remove_folder();
         Ok(())
     }
 
     /// The file is out of it. Windows removes no folder with an open file in it.
     fn remove_folder(&mut self) {
-        self.mark = None;
-        remove_without_file(&self.folder);
+        self.in_use = None;
+        if matches!(found::files_in(&self.folder), found::Holds::Nothing) {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
     }
 
     /// The act is done and the file is needed no more.
     pub(in super::super) fn throw_away(mut self) {
         self.is_over = true;
-        match fs::remove_file(&self.file) {
+        match fs::remove_file(self.file()) {
             Ok(()) => self.remove_folder(),
             Err(error) => log::warn!("git: a replaced file could not be removed: {error}"),
         }
@@ -165,33 +188,11 @@ impl Drop for Aside {
     }
 }
 
-fn mark_folder(folder: &Path) -> io::Result<fs::File> {
-    let mut mark = fs::File::create_new(folder.join(OUT_OF_GIT))?;
-    mark.write_all(b"*\n")?;
+fn lock_folder(folder: &Path) -> io::Result<fs::File> {
+    let in_use = fs::File::create_new(folder.join(IN_USE))?;
     // On a disk without locks nobody can say later that this run has ended, and the file stays.
-    let _ = mark.try_lock();
-    Ok(mark)
-}
-
-/// The path of the one file below `folder`.
-fn only_file(folder: &Path) -> Option<String> {
-    let mut path: Vec<String> = Vec::new();
-    let mut at = folder.to_path_buf();
-    loop {
-        let entry = fs::read_dir(&at).ok()?.next()?.ok()?;
-        path.push(entry.file_name().into_string().ok()?);
-        at = entry.path();
-        if !entry.file_type().ok()?.is_dir() {
-            return Some(path.join("/"));
-        }
-    }
-}
-
-/// Removes what is left of `folder` once its file is out: Git's rule and empty folders.
-fn remove_without_file(folder: &Path) {
-    if only_file(&folder.join(FILES)).is_none() {
-        let _ = fs::remove_dir_all(folder);
-    }
+    let _ = in_use.try_lock();
+    Ok(in_use)
 }
 
 /// A file ready to take its place, under a name that Atlas's sweep of temporary files knows.

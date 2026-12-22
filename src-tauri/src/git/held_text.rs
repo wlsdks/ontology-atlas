@@ -18,17 +18,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::discard::take_up_unfinished;
+use super::discard::take_up_when_idle;
 use super::repo::find_repo_root;
 use super::runner::validate_vault_dir;
 
 mod aside;
+mod only_act;
 mod put_back;
 mod standing;
 #[cfg(test)]
 mod tests;
 
 pub(super) use aside::{Aside, is_free, move_exclusively};
+pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
 
 /// All the texts held at one time, whatever the repository.
@@ -37,15 +39,27 @@ pub(super) const MOST_HELD: usize = 8 * 1024 * 1024;
 /// The act that took a text, which the list names it under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "a stopped merge takes a side and aborts")
-)]
 pub(super) enum Act {
     Discard,
     /// A side chosen for a file in conflict that somebody had edited.
     Side,
     Abort,
+}
+
+impl Act {
+    /// The word a file aside is marked with, so that a later run of Atlas knows the act.
+    fn mark(self) -> &'static str {
+        match self {
+            Self::Discard => "discard",
+            Self::Side => "side",
+            Self::Abort => "abort",
+        }
+    }
+
+    fn of_mark(mark: &str) -> Option<Self> {
+        let acts = [Self::Discard, Self::Side, Self::Abort];
+        acts.into_iter().find(|act| act.mark() == mark)
+    }
 }
 
 struct HeldFile {
@@ -95,12 +109,6 @@ impl Store {
             .checked_add(bytes)
             .is_some_and(|all| all <= MOST_HELD)
     }
-}
-
-/// Held by an act from its check to its end, so that a second press finds the first one done.
-pub(super) fn one_at_a_time() -> MutexGuard<'static, ()> {
-    static ACTS: Mutex<()> = Mutex::new(());
-    ACTS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Whether a text of this many bytes would be held now.
@@ -221,7 +229,7 @@ pub fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, Str
         let Some(root) = repository_of(&vault_path)? else {
             return Ok(None);
         };
-        take_up_unfinished(&root, &one_at_a_time());
+        take_up_when_idle(&root);
         Ok(Some(listed(&root)))
     })
 }
