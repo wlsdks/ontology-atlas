@@ -104,6 +104,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:comment-refs',
     'pnpm docs:links',
     'pnpm docs:meta',
+    'pnpm architecture:check',
     'pnpm docs:move -- --check',
     // The release MCP program stays within its size ceiling. The gates lane plans it and the
     // `MCP program size` job runs it, beside the lane (`programSizePlanned`).
