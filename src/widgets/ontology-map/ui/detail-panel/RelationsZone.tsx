@@ -118,7 +118,8 @@ export function RelationsZone({
 
   const headingOf = (row: ReachListRow): string => (needs.includes(row) ? t("needs") : t("neededBy"));
   const pointAt = (row: ReachListRow, button: HTMLButtonElement) => {
-    if (!row.reason) return;
+    // The row can leave while the pointer rests: a card for it would stand at the window's corner.
+    if (!row.reason || !button.isConnected) return;
     const panel = button.closest('[data-testid="map-detail-panel"]') ?? button;
     const rowBox = button.getBoundingClientRect();
     setPointed({
@@ -199,6 +200,7 @@ export function RelationsZone({
       {list(key, rows)}
     </RelationGroupShell>
   );
+  const pointedReason = pointed && [...needs, ...neededBy].some((row) => row.id === pointed.row.id) ? pointed.row.reason : null;
   const reachShown = needs.length > 0 || neededBy.length > 0;
   const domainUnits = kind === "domain" ? reach?.domainUnits ?? null : null;
   const containsText =
@@ -287,12 +289,12 @@ export function RelationsZone({
           )}
         </div>
       ) : null}
-      {pointed?.row.reason && typeof document !== "undefined"
+      {pointed && pointedReason && typeof document !== "undefined"
         ? createPortal(
             <OntologyMapEdgeHoverCard
               sentence={pointed.row.label}
               typeLabel={pointed.heading}
-              why={pointed.row.reason}
+              why={pointedReason}
               x={pointed.x}
               y={pointed.y}
             />,

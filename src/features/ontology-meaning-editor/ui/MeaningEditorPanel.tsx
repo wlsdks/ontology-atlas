@@ -580,7 +580,7 @@ export function MeaningEditorPanel({
                 </p>
               )}
               {draft.from ? (
-                <Button variant="danger" size="md" className="mr-auto" onClick={remove} disabled={saving} data-testid="meaning-editor-remove">
+                <Button variant="outline" size="md" className="mr-auto" onClick={remove} disabled={saving} data-testid="meaning-editor-remove">
                   {t('remove')}
                 </Button>
               ) : null}

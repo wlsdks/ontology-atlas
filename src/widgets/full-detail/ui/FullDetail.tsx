@@ -11,7 +11,6 @@ import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { commandKey } from "@/shared/lib/keyboard/command-key";
-import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-protocol";
 import { CloseButton, controlClass, LastEditSubjectRow, useToast } from "@/shared/ui";
@@ -319,14 +318,15 @@ export function FullDetail({
 
       <div
         data-fulldetail-scroll
-        // The fade sits inside the bottom padding, so it only touches content that scrolls on.
-        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pt-5 pb-7 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] has-[[data-testid=node-explanation-edit]]:[mask-image:none]", SHEET_PAD_X)}
+        // The fade sits inside the space at the end, so it only touches content that scrolls on. That
+        // space is content, not padding, so an edit's Save row can stand at the very bottom.
+        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pt-5 after:block after:h-7 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)] has-[[data-testid=node-explanation-edit]]:[mask-image:none]", SHEET_PAD_X)}
       >
         {/* What it is stands beside its code and relations. Two rows on the right: the code's own height, then the rest. */}
         <div className="@container">
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 @[44rem]:grid-cols-[minmax(0,1fr)_18rem] @[44rem]:grid-rows-[auto_1fr]">
         {/* A body's own `#` heading steps down one level so it never rivals the sheet's title. */}
-        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
+        <section data-fulldetail-body className="min-w-0 @[44rem]:row-span-2 @[44rem]:-mt-1.5 [&_[data-testid=node-explanation-rendered]_h1]:text-title">
           {node.mtimeConflict ? (
             <p data-testid="mtime-conflict-badge" role="status" className="mb-3 flex items-start gap-2 text-body leading-body text-[color:var(--map-panel-text-secondary)]">
               <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-0.5 shrink-0 text-[color:var(--color-status-warning)]" />
@@ -536,6 +536,9 @@ export function FullDetail({
  * One code location row, duplicated from the datasheet's `CodeLocationRow` because FSD forbids
  * widget-to-widget imports.
  */
+/** The end of a path names its file, so it stays whole and the folders give way to the column's width. */
+const PATH_END = 16;
+
 function FullDetailCodeLocationRow({
   path,
   copyLabel,
@@ -553,9 +556,10 @@ function FullDetailCodeLocationRow({
     >
       <span
         title={path}
-        className="min-w-0 flex-1 truncate font-mono text-label text-[color:var(--map-panel-text-tertiary)]"
+        className="flex min-w-0 flex-1 font-mono text-label text-[color:var(--map-panel-text-tertiary)]"
       >
-        {truncateMiddlePath(path)}
+        <span className="min-w-0 truncate">{path.slice(0, -PATH_END)}</span>
+        <span className="shrink-0">{path.slice(-PATH_END)}</span>
       </span>
       <button
         type="button"

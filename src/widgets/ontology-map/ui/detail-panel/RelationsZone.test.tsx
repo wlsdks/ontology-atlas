@@ -23,10 +23,10 @@ const conn = (id: string, relationType: string, direction: "incoming" | "outgoin
 });
 const noReach: ConceptReach = { needs: [], neededBy: [], other: [] };
 
-function renderZone(props: Partial<React.ComponentProps<typeof RelationsZone>> & { onPanelKeyDown?: () => void } = {}) {
-  const onSelectConnection = props.onSelectConnection ?? vi.fn();
-  const onHoverConnection = props.onHoverConnection ?? vi.fn();
-  const view = render(
+type ZoneProps = Partial<React.ComponentProps<typeof RelationsZone>> & { onPanelKeyDown?: () => void };
+
+function zone(props: ZoneProps) {
+  return (
     <IntlProvider locale="en" messages={enMessages}>
       <div data-testid="map-detail-panel" onKeyDown={props.onPanelKeyDown}>
         <RelationsZone
@@ -34,13 +34,19 @@ function renderZone(props: Partial<React.ComponentProps<typeof RelationsZone>> &
           reach={props.reach === undefined ? noReach : props.reach}
           groups={props.groups ?? buildConnectionGroups([])}
           labels={labels}
-          onSelectConnection={onSelectConnection}
-          onHoverConnection={onHoverConnection}
+          onSelectConnection={props.onSelectConnection ?? vi.fn()}
+          onHoverConnection={props.onHoverConnection}
           onOpenFullDetail={props.onOpenFullDetail}
         />
       </div>
-    </IntlProvider>,
+    </IntlProvider>
   );
+}
+
+function renderZone(props: ZoneProps = {}) {
+  const onSelectConnection = props.onSelectConnection ?? vi.fn();
+  const onHoverConnection = props.onHoverConnection ?? vi.fn();
+  const view = render(zone({ ...props, onSelectConnection, onHoverConnection }));
   return { ...view, onSelectConnection, onHoverConnection };
 }
 
@@ -66,6 +72,14 @@ describe("RelationsZone reasons", () => {
     expect(onPanelKey).not.toHaveBeenCalled();
     fireEvent.keyDown(pay, { key: "Escape" });
     expect(onPanelKey).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the reason away with the row it was for", () => {
+    const { container, rerender } = renderZone({ reach, groups });
+    act(() => container.querySelector<HTMLElement>('[data-datasheet-connection="capability:pay"]')!.focus());
+    expect(screen.getByTestId("map-edge-hover-card")).toBeInTheDocument();
+    rerender(zone({ reach: { ...reach, needs: reach.needs.slice(1) }, groups }));
+    expect(screen.queryByTestId("map-edge-hover-card")).toBeNull();
   });
 });
 

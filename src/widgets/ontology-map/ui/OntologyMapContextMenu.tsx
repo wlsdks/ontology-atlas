@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { Link } from '@/shared/ui/routing/link';
@@ -28,14 +28,10 @@ export interface OntologyMapContextMenuProps {
   ariaLabel: string;
 }
 
-/** The menu's own footprint, close enough for the edge clamp below without a measure-then-reposition double render. */
 const MENU_WIDTH = 220;
-const ITEM_HEIGHT = 34;
-const GROUP_GAP = 7;
-const MENU_CHROME = 10;
 const VIEWPORT_MARGIN = 8;
 
-export function clampContextMenuPosition(
+function clampContextMenuPosition(
   position: { x: number; y: number },
   viewport: { width: number; height: number },
   menuHeight: number,
@@ -91,6 +87,8 @@ export function OntologyMapContextMenu({
   ariaLabel,
 }: OntologyMapContextMenuProps) {
   const menuRef = useRef<HTMLElement | null>(null);
+  // Its rows grow with the text size, so its height is read as it mounts, before it is painted.
+  const [height, setHeight] = useState(0);
 
   /*
    * Focus moves to the first item on open so arrow keys belong to the menu; otherwise the canvas's
@@ -100,6 +98,7 @@ export function OntologyMapContextMenu({
    */
   const attachMenu = useCallback((menu: HTMLElement | null) => {
     menuRef.current = menu;
+    if (menu) setHeight(menu.offsetHeight);
     focusFirstItem(menu);
   }, []);
   useEffect(() => {
@@ -148,7 +147,6 @@ export function OntologyMapContextMenu({
   }, [onClose, open]);
 
   const shown = groups.filter((group) => group.length > 0);
-  const height = shown.flat().length * ITEM_HEIGHT + (shown.length - 1) * GROUP_GAP + MENU_CHROME;
   const anchor =
     typeof window === "undefined"
       ? position
@@ -173,7 +171,7 @@ export function OntologyMapContextMenu({
       role="menu"
       aria-label={ariaLabel}
       data-testid="map-context-menu"
-      className="fixed z-50 flex w-[220px] flex-col gap-0.5 rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
+      className="fixed z-50 flex max-h-[calc(100dvh-1rem)] w-[220px] flex-col gap-0.5 overflow-y-auto rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
       style={{ left: anchor.x, top: anchor.y }}
     >
       {shown.map((group, index) => (
