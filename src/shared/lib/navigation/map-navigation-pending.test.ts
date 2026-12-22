@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, landMapNavigationFocus, readMapNavigationPending } from './map-navigation-pending';
+import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, isBeforeMapPress, landMapNavigationFocus, readMapNavigationPending } from './map-navigation-pending';
 import { ROUTE_CROSSFADE_FALLBACK_MS as COVER_MS } from './route-crossfade';
 
 describe('map navigation pending', () => {
@@ -107,6 +107,19 @@ describe('map navigation pending', () => {
       expect(document.activeElement).not.toBe(canvas);
     } finally {
       canvas.remove();
+    }
+  });
+
+  it('knows the screen pressed just before Map, which may open during the wait, from a move made since', () => {
+    window.history.replaceState(null, '', '/ko/agents/?focus=main');
+    try {
+      beginMapNavigation(vi.fn(), '/git/?view=log');
+      const pending = readMapNavigationPending()!;
+      expect(isBeforeMapPress(pending, '/git/')).toBe(true);
+      expect(isBeforeMapPress(pending, '/agents/')).toBe(true);
+      expect(isBeforeMapPress(pending, '/library/')).toBe(false);
+    } finally {
+      window.history.replaceState(null, '', '/');
     }
   });
 });

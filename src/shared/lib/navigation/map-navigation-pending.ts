@@ -1,15 +1,24 @@
 import { startTransition, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { focusMapCanvasWhenReady } from '../map-canvas/focus-map-canvas';
-import { readCrossfadeBudgetMs } from './route-crossfade';
+import { stripLocalePrefix } from './nav-destination';
+import { dropRouteCrossfade, readCrossfadeBudgetMs } from './route-crossfade';
 import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 import { deadline, holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 interface MapNavigationPending {
   id: number;
   from: string;
+  /** The path the address already named at the press: a screen pressed just before may still be on its way. */
+  underWay: string;
   phase: 'preparing' | 'stalled';
   focusCanvas: boolean;
+}
+
+/** Whether the screen at `pathname` is not a move made since the press: the one pressed from, or the one then on its way. */
+export function isBeforeMapPress(pending: MapNavigationPending, pathname: string): boolean {
+  const path = (address: string) => address.split(/[?#]/, 1)[0].replace(/\/$/, '');
+  return [pending.from, pending.underWay].some((before) => path(before) === path(pathname));
 }
 
 let current: MapNavigationPending | null = null;
@@ -33,9 +42,11 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
     return current.id;
   }
   timeout?.();
+  dropRouteCrossfade();
   const id = ++sequence;
+  const underWay = stripLocalePrefix(window.location.pathname);
   flushSync(() => {
-    current = { id, from, phase: 'preparing', focusCanvas };
+    current = { id, from, underWay, phase: 'preparing', focusCanvas };
     emit();
   });
   let painted = false;
