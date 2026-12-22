@@ -3,13 +3,14 @@ use std::path::Path;
 use super::{FILES_MAX, files_opened};
 use crate::work_status::tracked_files::Act;
 
-/// The files named in `/w`, a changed one with a `*` behind it.
+/// The files named in `/w`, in `/` spelling on every system, a changed one with a `*` behind it.
 fn named(command: &str) -> Vec<String> {
     files_opened(command, Some(Path::new("/w")))
         .iter()
         .map(|file| {
             let mark = if file.act == Act::Change { "*" } else { "" };
-            format!("{}{mark}", file.path.display())
+            let path = file.path.to_string_lossy().replace('\\', "/");
+            format!("{path}{mark}")
         })
         .collect()
 }
@@ -74,6 +75,8 @@ fn a_leading_cd_to_a_literal_path_moves_the_folder() {
     }
 }
 
+/// `/x` is no absolute path on Windows, where no step is read.
+#[cfg(unix)]
 #[test]
 fn a_folder_that_is_not_known_names_only_absolute_paths() {
     assert!(files_opened("cat a.ts", None).is_empty());
