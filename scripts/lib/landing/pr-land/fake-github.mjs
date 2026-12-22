@@ -40,11 +40,12 @@ export function component(number, extra = {}) {
  * - `mainHead()` is `origin/main`'s sha now; a test moves `main` by returning another.
  * - `mainConflicts` is the set of numbers whose trial merge onto `main` conflicts.
  * - `sharedTests(input)` answers the shared-tests run of a head behind `main`; every call is in `calls`.
+ * - `fastChecks(input)` answers the fast checks before a CI run or a train; every call is in `calls`.
  * - `landings` holds each line the landing log wrote.
  */
 const MAIN = 'main'.padEnd(40, '0');
 
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }) } = {}) {
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], ownRuns = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'passed', count: 0, command: 'pnpm exec vitest run tests/contract', detail: 'every command exited 0' }), fastChecks = () => ({ state: 'reused' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -260,6 +261,10 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     sharedTests: (input) => {
       calls.push(['sharedTests', input]);
       return sharedTests(input);
+    },
+    fastChecks: (input) => {
+      calls.push(['fastChecks', input]);
+      return fastChecks(input);
     },
     recordLanding: (line) => landings.push(line),
   };
