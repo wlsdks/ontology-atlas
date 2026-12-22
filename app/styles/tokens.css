@@ -514,6 +514,14 @@
   --git-list-w-narrow: 348px;
   --git-list-w-wide: 520px;
   /*
+   * Changed lines. The gutter holds a line's number and its sign; `-narrow` below a 1100 window. The
+   * measure keeps a commit's own words readable where the lines beside them run to the window's edge.
+   */
+  --git-code-line-h: 22px;
+  --git-code-gutter: 60px;
+  --git-code-gutter-narrow: 52px;
+  --git-measure: 720px;
+  /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).
    */
