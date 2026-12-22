@@ -107,7 +107,7 @@ describe('Recheck', () => {
 
   it('offers the nightly check when none finished, and its own row once it is scheduled', () => {
     const { rerender } = render(withCheck({ state: 'none' }));
-    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('No check has finished in this folder yet');
+    expect(screen.getByTestId('recheck-map-check')).toHaveTextContent('No check has run in this folder yet');
     expect(screen.getByRole('link', { name: 'Schedule the nightly check' }).getAttribute('href')).toContain('start=map-check');
     rerender(withCheck({ state: 'none' }, 'nightly'));
     expect(screen.getByRole('link', { name: 'Open Automations' }).getAttribute('href')).toContain('round=nightly');

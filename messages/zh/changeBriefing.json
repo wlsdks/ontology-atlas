@@ -27,7 +27,7 @@
     "areaBehind": "说明最后一次写成 {days, number} 天后，其中的概念列表发生了变化",
     "newSinceCheck": "上次检查后新出现",
     "checkReading": "正在读取上次检查的结果…",
-    "checkNone": "这个文件夹还没有完成过检查，所以已不存在的文件和落后的说明不会列在这里。",
+    "checkNone": "这个文件夹还没有完成过检查。上面的列表来自 Git；提到已删除文件的文档和落后的说明，会在第一次检查后出现。",
     "scheduleCheck": "安排每晚检查",
     "checkFailed": "无法读取上次检查的结果。请打开“自动化”并按“立即运行”。",
     "checkFrom": "{date} 的检查结果",
@@ -66,7 +66,8 @@
     "heldGit": "未标记。{reason}",
     "headMoved": "未标记：这期间仓库移到了另一个提交。请再按一次。",
     "refused": "未标记：Git 拒绝了提交（{detail}）。",
-    "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。"
+    "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。",
+    "ledeWhyGone": "文档指向的文件不在代码文件夹里。"
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",
