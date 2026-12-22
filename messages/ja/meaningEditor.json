@@ -1,6 +1,5 @@
 {
   "ariaLabel": "{name}のつながりを編集",
-  "editBody": "この概念が書いたつながりと、ほかの概念がこの概念に向けて書いたつながりです。",
   "relation": "つながりの種類",
   "relationHelp": "Markdownに1行で保存されます。対象がなくなるとフォルダの検証が知らせますが、書き込みは止めません。",
   "target": "つなぐ概念",
@@ -26,7 +25,6 @@
   "close": "つながりエディタを閉じる",
   "saveError": "書き込めませんでした。ファイルが変更されていないか確認して、もう一度お試しください。",
   "noChanges": "変更はありません。先につながりまたはその理由を更新してください。",
-  "listHeading": "つながり",
   "listEmpty": "まだつながりはありません。",
   "outgoing": {
     "dependsOn": "依存先：{name}",
@@ -40,7 +38,6 @@
     "contains": "この概念を包含：{name}",
     "isA": "この概念の下位：{name}"
   },
-  "edit": "編集",
   "add": "つながりを追加",
   "searchPlaceholder": "名前で検索",
   "targetNoMatch": "このつながりを結べる概念に、その名前はありません。",
@@ -56,10 +53,16 @@
   "thatOne": "つなぐ概念",
   "nextTarget": "つなぐ概念を選んでください。",
   "nextWhy": "理由を書くと保存できます。",
-  "keysHint": "Enterで保存します。",
   "written": {
     "added": "つながりを追加しました：{source} → {target}",
     "changed": "つながりを変更しました：{source} → {target}",
     "removed": "つながりを削除しました：{source} → {target}"
-  }
+  },
+  "back": "つながりの一覧",
+  "editOne": "つながりを編集",
+  "count": "つながり{count}件",
+  "writtenHere": "この概念に書かれたつながり{count}件",
+  "writtenElsewhere": "ほかの概念に書かれたつながり{count}件",
+  "writtenIn": "{name}に書かれています",
+  "unsaved": "未保存"
 }

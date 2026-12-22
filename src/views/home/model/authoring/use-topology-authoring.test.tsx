@@ -67,7 +67,7 @@ function renderAuthoring(
   const manifest = {
     version: "1",
     generatedAt: "",
-    docs: [{ slug: "capabilities/doctor", mtime: 1000, frontmatter: { kind: "capability" } }],
+    docs: [{ slug: "capabilities/doctor", mtime: 1000, frontmatter: { kind: "capability", domain: "domains/agent-access" } }],
     backlinksDetail: {},
     tags: {},
     tree: { name: "root", path: "", type: "dir" as const },
@@ -111,6 +111,9 @@ function renderAuthoring(
       recentChanges: { recentNodeIds: new Set<string>() } as never,
       docFreshnessIndex: new Map(),
       updatedAgoNowMs: 0,
+      documentLost: false,
+      expectRemoval: () => () => undefined,
+      expectMade: vi.fn(),
       vaultIdentity: "local:fixture" as const,
     },
   };
@@ -215,7 +218,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
 describe("useTopologyAuthoring — the domain a new concept is filed under (D10)", () => {
   it("offers each domain by its own address, the spelling every agent-written node uses", () => {
     const { result } = renderAuthoring();
-    expect(result.current.createNodeDomainOptions).toEqual([
+    expect(result.current.createNodePlaces.filter((place) => place.kind === "domain")).toMatchObject([
       { value: "domains/agent-access", label: "Agent access" },
     ]);
   });
@@ -255,6 +258,29 @@ describe("useTopologyAuthoring — a domain made inside a project", () => {
     await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
     expect(deleteDoc).not.toHaveBeenCalled();
     expect(toast.show).toHaveBeenLastCalledWith("createNode.toastUnlinked", "success", expect.anything());
+  });
+});
+
+describe("useTopologyAuthoring — a component made inside a capability", () => {
+  const relation = { to: { relation: "contains", target: "elements/token-signer", targetKind: "element" } };
+  const made = () => vi.fn(async (..._: unknown[]) => ({ slug: "elements/token-signer", text: "made" }));
+
+  it("goes into the capability's own list from its row, and keeps the capability's domain", async () => {
+    const updateFrontmatter = vi.fn(async () => true);
+    const createNodeDoc = made();
+    const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
+    await act(async () => void (await result.current.addConceptInGroup(node({}), "element", "Token signer")));
+    expect(createNodeDoc.mock.calls[0]?.[0]).toMatchObject({ kind: "element", domain: "domains/agent-access" });
+    expect(updateFrontmatter.mock.calls).toEqual([["capabilities/doctor", {}, { expectedMtime: 1000, relation }]]);
+  });
+
+  it("goes there from the card too, when the card says that capability", async () => {
+    const updateFrontmatter = vi.fn(async () => true);
+    const createNodeDoc = made();
+    const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
+    await act(async () => void (await result.current.createNode({ title: "Token signer", kind: "element", domain: "capabilities/doctor" })));
+    expect(createNodeDoc.mock.calls[0]?.[0]).toMatchObject({ domain: "domains/agent-access" });
+    expect(updateFrontmatter.mock.calls).toEqual([["capabilities/doctor", {}, { expectedMtime: 1000, relation }]]);
   });
 });
 

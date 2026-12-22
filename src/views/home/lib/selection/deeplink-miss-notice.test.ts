@@ -11,6 +11,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "none" });
   });
@@ -24,6 +25,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "none" });
   });
@@ -37,6 +39,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "none" });
   });
@@ -51,6 +54,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: false,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "notify-now" });
   });
@@ -64,6 +68,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "notify-now" });
   });
@@ -79,6 +84,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: false,
         sourceReady: true,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "notify-after-grace" });
   });
@@ -92,6 +98,7 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: false,
         resolvedBefore: false,
+        justMade: false,
       }),
     ).toEqual({ action: "none" });
   });
@@ -104,7 +111,22 @@ describe("resolveDeeplinkMissDecision", () => {
         projectsLoaded: true,
         sourceReady: true,
         resolvedBefore: true,
+        justMade: false,
       }),
     ).toEqual({ action: "deselect" });
+  });
+
+  it("waits for a concept this screen has just made, which the folder's last reading does not hold yet", () => {
+    expect(
+      resolveDeeplinkMissDecision({
+        selectedSlug: "project:projects/todo-shop",
+        hasOntologyMatch: false,
+        hasProjectMatch: false,
+        projectsLoaded: true,
+        sourceReady: true,
+        resolvedBefore: false,
+        justMade: true,
+      }),
+    ).toEqual({ action: "notify-after-grace" });
   });
 });

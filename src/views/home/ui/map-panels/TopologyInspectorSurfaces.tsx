@@ -114,7 +114,6 @@ interface TopologyInspectorSurfacesProps {
     | "applyMeaningEditor"
     | "closeMeaningEditor"
     | "meaningEditorRelations"
-    | "removeIncomingRelation"
     | "hoverEdgeCardModel"
     | "selectedEdge"
     | "clusterHoverCardModel"
@@ -123,7 +122,7 @@ interface TopologyInspectorSurfacesProps {
     | "setSelectedEdge"
     | "createNode"
     | "closeCreateNode"
-    | "createNodeDomainOptions"
+    | "createNodePlaces"
     | "renameConcept"
     | "saveConceptDescription"
     | "conceptUnwritten"
@@ -131,7 +130,7 @@ interface TopologyInspectorSurfacesProps {
     | "deleteConcept"
   >;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "audiencePlain" | "activeLocale">;
-  topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "createNodeDefaults" | "openCreateNode">;
+  topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "createNodeDefaults" | "openCreateNode" | "openSearch">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "drawerProject">;
   codeReaderRoom: CodeReaderRoom;
 }
@@ -146,14 +145,14 @@ export function TopologyInspectorSurfaces({
   codeReaderRoom
 }: TopologyInspectorSurfacesProps) {
   const { drawerProject } = topologyExplorationLenses;
-  const { createNodeDefaults, openCreateNode } = topologyCreateIntent;
+  const { createNodeDefaults, openCreateNode, openSearch } = topologyCreateIntent;
 
   const { t, tKinds, audiencePlain, activeLocale } = topologyPreferences;
   const {
     createNodeOpen, nodeEditTarget, setMeaningEditorState, meaningEditorSource, openMeaningEditor, canCreateNode,
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
-    closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
-    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodeDomainOptions,
+    closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
+    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
     renameConcept, saveConceptDescription, conceptUnwritten, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
@@ -318,7 +317,7 @@ export function TopologyInspectorSurfaces({
           key={createNodeDefaults.opening}
           defaultKind={createNodeDefaults.kind}
           defaultParent={createNodeDefaults.parent}
-          parentOptions={createNodeDomainOptions}
+          places={createNodePlaces}
           primaryLocale={activeLocale}
           secondaryLocale={activeLocale === "en" ? "ko" : "en"}
           onCreate={createNode}
@@ -529,10 +528,7 @@ export function TopologyInspectorSurfaces({
               initialWhy={heldMeaningEditorState.initialWhy}
               onPreview={setMeaningPreview}
               onApply={applyMeaningEditor}
-              onEditIncoming={(row) =>
-                openMeaningEditor({ sourceId: row.otherId, relation: row.relation, targetId: meaningEditorSource.id })
-              }
-              onRemoveIncoming={removeIncomingRelation}
+              onSearch={openSearch}
               onClose={closeMeaningEditor}
               onExited={() => {
                 if (!panelOpen) setNodePanelMounted(false);
