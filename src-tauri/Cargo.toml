@@ -72,15 +72,6 @@ must_use_candidate = "allow"
 missing_errors_doc = "allow"
 # Non-test code may not panic (`unwrap_used`, `panic` below), so there is no panic to document.
 missing_panics_doc = "allow"
-# Until each narrowing or rounding cast outside map-layout takes `TryFrom`, `From` or one named
-# helper; map-layout expects both lints itself, since its float math casts on purpose.
-cast_possible_truncation = "allow"
-cast_precision_loss = "allow"
-# Until the follow-up fixes each site (rust-followup-lints): signed casts take `TryFrom` or a
-# type that cannot be negative, and similar names are renamed or expected at the site.
-cast_sign_loss = "allow"
-cast_possible_wrap = "allow"
-similar_names = "allow"
 # `write!` into a String returns a Result that cannot fail, so every site would gain an ignored one.
 format_push_string = "allow"
 format_collect = "allow"
