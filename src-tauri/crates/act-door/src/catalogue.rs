@@ -1,0 +1,157 @@
+use std::collections::HashMap;
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+
+use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Query};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::caller::CallerKind;
+use crate::{Caller, Defect, Failure};
+
+#[cfg(test)]
+mod tests;
+
+type Ask = Box<dyn Fn(&Value) -> Result<Dispatched, Failure> + Send + Sync>;
+
+/// Every operation this program answers, by the name its callers use.
+pub struct Catalogue {
+    operations: HashMap<&'static str, Ask>,
+}
+
+impl fmt::Debug for Catalogue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_set()
+            .entries(self.operations.keys())
+            .finish()
+    }
+}
+
+/// An operation's answer, written as the JSON text a caller receives.
+#[derive(Debug)]
+pub struct AnswerJson(String);
+
+impl AnswerJson {
+    pub fn into_string(self) -> String {
+        self.0
+    }
+
+    fn of(output: &impl Serialize) -> Result<Self, Failure> {
+        serde_json::to_string(output)
+            .map(Self)
+            .map_err(|error| Defect::UnwritableAnswer(error).into())
+    }
+}
+
+/// What a dispatch hands back. The kind of operation decides, so no operation picks its thread.
+#[derive(Debug)]
+pub enum Dispatched {
+    Answered(AnswerJson),
+    Pending(PendingFetch),
+}
+
+/// A fetch whose input is decoded and whose read has not begun. Its transport runs it on the
+/// blocking pool.
+pub struct PendingFetch(Box<dyn FnOnce() -> Result<AnswerJson, Failure> + Send>);
+
+impl PendingFetch {
+    pub fn run(self) -> Result<AnswerJson, Failure> {
+        (self.0)()
+    }
+}
+
+impl fmt::Debug for PendingFetch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("PendingFetch")
+    }
+}
+
+impl Catalogue {
+    pub fn dispatch(
+        &self,
+        caller: &Caller,
+        name: &str,
+        input: &Value,
+    ) -> Result<Dispatched, Failure> {
+        // The person may read everything. A second caller kind stops this line compiling, so what
+        // it may read is decided here before it can ask.
+        let CallerKind::Person = caller.kind;
+        let ask = self.operations.get(name).ok_or(Failure::UnknownOperation)?;
+        ask(input)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("two operations are named {name}")]
+pub struct DuplicateOperation {
+    name: &'static str,
+}
+
+#[derive(Default)]
+pub struct CatalogueBuilder {
+    operations: HashMap<&'static str, Ask>,
+    duplicate: Option<DuplicateOperation>,
+}
+
+impl CatalogueBuilder {
+    pub fn query<Q: Query>(&mut self, present: impl Answers<Q> + Send + Sync + 'static) {
+        self.add(
+            Q::NAME,
+            Box::new(move |input| {
+                let input = decode::<Q::Input>(input)?;
+                answer_of(|| present.answer(input)).map(Dispatched::Answered)
+            }),
+        );
+    }
+
+    pub fn fetch<F: Fetch>(&mut self, reader: impl Fetches<F> + Send + Sync + 'static) {
+        let reader = Arc::new(reader);
+        self.add(
+            F::NAME,
+            Box::new(move |input| {
+                let input = decode::<F::Input>(input)?;
+                let reader = Arc::clone(&reader);
+                Ok(Dispatched::Pending(PendingFetch(Box::new(move || {
+                    answer_of(|| reader.fetch(input))
+                }))))
+            }),
+        );
+    }
+
+    pub fn build(self) -> Result<Catalogue, DuplicateOperation> {
+        match self.duplicate {
+            Some(duplicate) => Err(duplicate),
+            None => Ok(Catalogue {
+                operations: self.operations,
+            }),
+        }
+    }
+
+    fn add(&mut self, name: &'static str, ask: Ask) {
+        if self.operations.insert(name, ask).is_some() {
+            self.duplicate = Some(DuplicateOperation { name });
+        }
+    }
+}
+
+fn decode<Input: DeserializeOwned>(input: &Value) -> Result<Input, Failure> {
+    caught(|| Input::deserialize(input).map_err(Failure::InvalidInput))
+}
+
+fn answer_of<Output: Serialize, Code: FailureCode>(
+    operation: impl FnOnce() -> Result<Output, Code>,
+) -> Result<AnswerJson, Failure> {
+    caught(|| match operation() {
+        Ok(output) => AnswerJson::of(&output),
+        Err(failure) => Err(Failure::Refused(failure.code())),
+    })
+}
+
+/// A panic in an operation's own code ends here as this one call's failure: a query runs on the
+/// app's main thread, where it would take the app down.
+fn caught<Done>(work: impl FnOnce() -> Result<Done, Failure>) -> Result<Done, Failure> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or(Err(Failure::Defect(Defect::Panicked)))
+}

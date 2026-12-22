@@ -4,18 +4,19 @@ import path from "node:path";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 import { workspaceMembers } from "../../../scripts/ci/rust-test-crates.mjs";
+import { DOC_TEST_ENV, DOC_TESTED, docTestCommand } from "../../../scripts/lib/check-rules/rust-doc-tests.mjs";
 
 /**
- * No Rust library here builds doc-tests (`doctest = false`), and no CI step runs them: rustdoc
- * compiled every crate for a minute per job to run nothing. A code example in a doc comment would
+ * Only the libraries in DOC_TESTED build doc-tests; every other one says `doctest = false`, since
+ * rustdoc compiled every crate for a minute per job to run nothing. A code example in a doc comment would
  * then look tested and never be compiled, so a doc code block names what it holds (```text). To
- * have doc-tests, remove `doctest = false` from that crate and add `cargo test --doc -p <crate>` to
- * the jobs of `windows-beta-check.yml`, then list the crate in DOC_TESTED.
+ * have doc-tests, remove `doctest = false` from that crate, list it in DOC_TESTED
+ * (`scripts/lib/check-rules/rust-doc-tests.mjs`) and add a step that runs its `docTestCommand` to the
+ * Linux job of `windows-beta-check.yml`.
  */
-const DOC_TESTED: string[] = [];
-
 const WORKSPACE = path.join(process.cwd(), "src-tauri");
 
 /** The words rustdoc reads in a code block's info string and still takes the block for Rust. */
@@ -87,10 +88,50 @@ const manifestOf = (directory: string) => readFileSync(path.join(directory, "Car
 const libSection = (manifest: string) => /^\[lib\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(manifest)?.[1] ?? "";
 const libraries = [WORKSPACE, ...workspaceMembers(manifestOf(WORKSPACE)).map((member: string) => path.join(WORKSPACE, member))]
   .filter((directory) => existsSync(path.join(directory, "src/lib.rs")))
-  .filter((directory) => !DOC_TESTED.includes(path.basename(directory)));
+  .filter((directory) => !(path.basename(directory) in DOC_TESTED));
+
+type WorkflowStep = { if?: string; env?: Record<string, string>; run?: string };
+
+/** The libraries of DOC_TESTED that no step of `workflow` runs on every planned run with their environment. */
+function withoutAStep(workflow: string): string[] {
+  const { jobs } = parse(workflow) as { jobs: Record<string, { steps?: WorkflowStep[] }> };
+  const steps = Object.values(jobs).flatMap((job) => job.steps ?? []);
+  const runs = (crate: string) =>
+    steps.some(
+      (step) =>
+        step.run?.trim() === docTestCommand(crate) &&
+        step.if === "env.PLANNED == 'true'" &&
+        Object.entries(DOC_TEST_ENV).every(([name, value]) => String(step.env?.[name]) === value),
+    );
+  return Object.keys(DOC_TESTED).filter((crate) => !runs(crate));
+}
 
 describe("Rust doc-tests", () => {
-  it("are off in every library, so no test run compiles the workspace again to run none", () => {
+  it("run in CI for every library in DOC_TESTED", () => {
+    expect(Object.keys(DOC_TESTED).length).toBeGreaterThan(0);
+    const workflow = readFileSync(path.join(process.cwd(), ".github/workflows/windows-beta-check.yml"), "utf8");
+    expect(withoutAStep(workflow), "add a step that runs `docTestCommand` with DOC_TEST_ENV to `test-rust-linux`").toEqual([]);
+  });
+
+  it.each([
+    ["no step at all", (step: WorkflowStep) => ({ run: `echo ${step.run}` })],
+    ["a step without the environment", (step: WorkflowStep) => ({ ...step, env: {} })],
+    ["a step that is switched off", (step: WorkflowStep) => ({ ...step, if: "false" })],
+  ])("counts %s as not running", (_, change) => {
+    const steps = Object.keys(DOC_TESTED).map((crate): WorkflowStep => ({ if: "env.PLANNED == 'true'", env: DOC_TEST_ENV, run: docTestCommand(crate) }));
+    const workflow = (written: WorkflowStep[]) => JSON.stringify({ jobs: { linux: { steps: written } } });
+    expect(withoutAStep(workflow(steps))).toEqual([]);
+    expect(withoutAStep(workflow(steps.map<WorkflowStep>(change)))).toEqual(Object.keys(DOC_TESTED));
+  });
+
+  it("start again when a crate they are written against changes", () => {
+    for (const [crate, against] of Object.entries(DOC_TESTED)) {
+      const siblings = [...manifestOf(path.join(WORKSPACE, "crates", crate)).matchAll(/path = "\.\.\/([^"]+)"/g)].map((match) => match[1]);
+      expect([...new Set(siblings)].sort(), crate).toEqual([...against].sort());
+    }
+  });
+
+  it("are off in every library not in DOC_TESTED, so no test run compiles the workspace again to run none", () => {
     expect(libraries.length, "no library found").toBeGreaterThan(30);
     const on = libraries.filter((directory) => !/^doctest\s*=\s*false\s*$/m.test(libSection(manifestOf(directory))));
     expect(

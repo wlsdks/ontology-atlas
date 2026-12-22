@@ -59,6 +59,7 @@ mod terminal_profiles;
 mod test_folder;
 #[cfg(all(test, unix))]
 mod test_program;
+mod transports;
 #[cfg(test)]
 mod unsafe_confined;
 mod update_install;
@@ -389,7 +390,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(transports::page::handler(tauri::generate_handler![
             acp::runtime::acp_detect_runtimes,
             acp::runtime::acp_diagnose,
             acp::runtime::acp_repair,
@@ -683,7 +684,7 @@ pub fn run() {
             agent_attention::attention_notify,
             agent_attention::attention_request,
             agent_attention::attention_window_focused,
-        ])
+        ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
