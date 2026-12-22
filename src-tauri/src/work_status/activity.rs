@@ -8,6 +8,7 @@
 
 #[cfg(test)]
 mod tests;
+pub(super) mod uncommitted;
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -22,24 +23,24 @@ use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{base_reference, git_read, read_admin_file};
 use super::worktrees::{is_plain_ref_name, points_back};
+use uncommitted::{Uncommitted, UncommittedFile};
 
 /// A commit subject is text anyone with push access wrote; the page shows at most this much of it.
 pub(crate) const SUBJECT_MAX_CHARS: usize = 200;
 /// The most commits a screen lists: three in a row of rooms, up to this many in a room alone on the stage.
 const COMMITS_READ: usize = 20;
 /// A worktree with more uncommitted entries than this is counted in full, but only these are
-/// stat'd for the one that changed last.
-const STAT_LIMIT: usize = 500;
-/// The most uncommitted paths the page lists by name: three columns of twenty rows on a room that
-/// is alone on the page. The count still covers them all.
-const FILES_LISTED: usize = 60;
+/// stat'd for the ones that changed last, and the field draws none of them.
+const UNCOMMITTED_HELD: usize = 5000;
+/// The most uncommitted paths the page lists by name. The count still covers them all.
+const FILES_LISTED: usize = 500;
 /// The most files changed beyond the base listed by name; the count covers them all.
 const COMMITTED_LISTED: usize = 60;
 /// Remotes whose tracking ref of the worktree's branch is stat'd for the commit stamp.
 const REMOTES_STATTED: usize = 16;
 /// Worktrees whose commit facts are kept; past this the memory starts again.
 const COMMIT_FACTS_KEPT: usize = 256;
-const MAIN_ID: &str = "main";
+pub(super) const MAIN_ID: &str = "main";
 /// The files that move when a worktree commits, switches branch or stages a change.
 const STAMP_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];
 const FIELD: char = '\u{1f}';
@@ -57,7 +58,7 @@ pub(crate) struct CommitLine {
     pub(crate) at: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChangedFile {
     /// Relative to the worktree, in Git's `/` spelling.
@@ -66,7 +67,17 @@ pub(crate) struct ChangedFile {
     pub(crate) changed_at: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Leaves out the name, so no log line, error or panic message can carry it.
+impl std::fmt::Debug for ChangedFile {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ChangedFile")
+            .field("changed_at", &self.changed_at)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeActivity {
     /// The stamp of `HEAD`, `index` and the reflog this read followed.
@@ -94,9 +105,21 @@ pub(crate) struct WorktreeActivity {
     pub(crate) committed_count: Option<u32>,
 }
 
+/// Leaves out the names and subjects, so no log line, error or panic message can carry them.
+impl std::fmt::Debug for WorktreeActivity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WorktreeActivity")
+            .field("stamp", &self.stamp)
+            .field("uncommitted", &self.uncommitted)
+            .field("read_at_ms", &self.read_at_ms)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What the commits say beyond the base and the remotes, kept per worktree with the stamp they
 /// were read at.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 struct CommitFacts {
     behind: Option<u32>,
     unpushed: Option<u32>,
@@ -115,6 +138,7 @@ pub(crate) static COMMIT_READS: std::sync::atomic::AtomicUsize =
 /// Stats only: one stamp per worktree, keyed by its administrative id (`main` for the main
 /// checkout), so the page knows which worktree's activity to read again.
 pub(super) fn activity_stamps(root: &Path) -> Option<BTreeMap<String, String>> {
+    uncommitted::keep();
     let common = common_dir(root)?;
     let mut stamps = BTreeMap::new();
     if main_folder(&common).is_some() {
@@ -190,7 +214,7 @@ fn read_worktree(root: &Path, id: &str, base_branch: Option<&str>) -> Option<Wor
             unpushed: facts.unpushed,
             committed_files: facts.committed_files,
             committed_count: facts.committed_count,
-            ..uncommitted(&folder)
+            ..uncommitted(root, id, &folder)
         }
     })
 }
@@ -468,7 +492,7 @@ fn is_hidden_format(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
-fn uncommitted(folder: &Path) -> WorktreeActivity {
+fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
     let read_at_ms = now_ms();
     let status = git_read(
         folder,
@@ -482,13 +506,33 @@ fn uncommitted(folder: &Path) -> WorktreeActivity {
         ],
     )
     .ok();
-    let paths = status.as_deref().map_or_default(parse_status);
-    let files = last_changed_first(folder, &paths);
+    let paths = status.as_deref().map(parse_status);
+    let changed = paths
+        .as_deref()
+        .map(|paths| last_changed_first(folder, paths));
+    let files: Vec<_> = changed
+        .iter()
+        .flatten()
+        .filter(|file| file.changed_at_ms.is_some())
+        .take(FILES_LISTED)
+        .map(|file| ChangedFile {
+            path: file.path.clone(),
+            changed_at: file.changed_at_ms.map(|at| at.div_euclid(1000)),
+        })
+        .collect();
+    let counted = paths.as_ref().map(Vec::len);
+    uncommitted::hold(
+        root,
+        id,
+        changed
+            .zip(counted)
+            .map(|(files, counted)| Uncommitted::of(files, counted)),
+    );
     WorktreeActivity {
         stamp: String::new(),
         commits: None,
         on_base: false,
-        uncommitted: status.map(|_| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
+        uncommitted: counted.map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
         read_at_ms,
@@ -526,31 +570,23 @@ pub(crate) fn parse_status(text: &str) -> Vec<String> {
     paths
 }
 
-/// The `FILES_LISTED` paths that changed last, newest first. A path that no longer stats (a
-/// deletion) has no time and is left out. One stat per path, then a sort of at most `STAT_LIMIT`.
-fn last_changed_first(folder: &Path, paths: &[String]) -> Vec<ChangedFile> {
+/// The first `UNCOMMITTED_HELD` paths, last changed first. One that no longer stats (a deletion)
+/// has no time and comes last. One stat per path, then a sort.
+fn last_changed_first(folder: &Path, paths: &[String]) -> Vec<UncommittedFile> {
     let mut timed: Vec<_> = paths
         .iter()
-        .take(STAT_LIMIT)
-        .filter_map(|path| {
-            let modified = std::fs::symlink_metadata(join_git_path(folder, path))
+        .take(UNCOMMITTED_HELD)
+        .map(|path| UncommittedFile {
+            path: path.clone(),
+            changed_at_ms: std::fs::symlink_metadata(join_git_path(folder, path))
                 .and_then(|meta| meta.modified())
-                .ok()?;
-            Some((modified, path))
+                .ok()
+                .and_then(|modified| modified.duration_since(SystemTime::UNIX_EPOCH).ok())
+                .and_then(|since| i64::try_from(since.as_millis()).ok()),
         })
         .collect();
-    timed.sort_by_key(|a| std::cmp::Reverse(a.0));
+    timed.sort_by_key(|file| std::cmp::Reverse(file.changed_at_ms));
     timed
-        .into_iter()
-        .take(FILES_LISTED)
-        .map(|(modified, path)| ChangedFile {
-            path: path.clone(),
-            changed_at: modified
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .ok()
-                .and_then(|since| i64::try_from(since.as_secs()).ok()),
-        })
-        .collect()
 }
 
 /// Joins Git's `/`-separated relative path one component at a time, so it reads the same on

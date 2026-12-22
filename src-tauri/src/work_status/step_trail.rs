@@ -100,7 +100,6 @@ pub(crate) struct StepTrailRead {
 }
 
 /// A tracked file one hand opened, for the field's lights.
-#[expect(dead_code, reason = "the field's lights are still a stub")]
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct OpenedFile {
     pub(super) worktree_id: String,
@@ -123,7 +122,6 @@ impl std::fmt::Debug for OpenedFile {
 }
 
 /// Newest first, the last 15 minutes; empty while steps are off. Reads memory only.
-#[expect(dead_code, reason = "the field's lights are still a stub")]
 pub(super) fn opened_files(_root: &Path) -> Vec<OpenedFile> {
     vec![]
 }

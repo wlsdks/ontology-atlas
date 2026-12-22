@@ -1,11 +1,6 @@
 //! Memory held only while the page keeps asking: a hidden page asks nothing, so what a read holds
 //! ends on a clock of Rust's own instead of waiting for some later ask.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no read holds memory on a lease yet")
-)]
-
 #[cfg(test)]
 mod tests;
 
