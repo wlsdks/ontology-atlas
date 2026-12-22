@@ -1,0 +1,61 @@
+/*
+ * The Unverified tab is composed for its own content width, never the window: an open agent dock
+ * narrows it. A `var()` cannot sit in an `@container` condition, so each breakpoint is written here once.
+ */
+.page {
+  container: unknowns-page / inline-size;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* The work area: the list and the selected line */
+.work {
+  display: grid;
+  min-height: 240px;
+  flex: 1;
+  grid-template-columns: 440px minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 16px;
+}
+
+.list {
+  min-width: 0;
+  padding-right: 20px;
+  border-right: 1px solid var(--color-border-soft);
+}
+
+.detail {
+  min-width: 0;
+}
+
+.list,
+.detail {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+
+@container unknowns-page (min-width: 1500px) {
+  .work {
+    grid-template-columns: 520px minmax(0, 1fr);
+  }
+}
+
+@container unknowns-page (max-width: 1099.98px) {
+  .work {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@container unknowns-page (max-width: 719.98px) {
+  .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    padding-right: 0;
+    border-right: 0;
+  }
+}

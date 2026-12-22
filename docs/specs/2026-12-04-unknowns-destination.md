@@ -359,3 +359,4 @@ change in four message files.
   the Library leaves Unknowns' turns to Unknowns; a reserved document's rows are never sent;
   rows a turn sent back unchanged go last for the session; the rail reads counts only.
 - 2026-12-19: status set to historical. Built: /unknowns route ships (record 5b7d268c); docs/features cites it.
+- 2026-12-22: the band became one strip over the list (record 9cade8fd); docs/features/unknowns.md has what ships.

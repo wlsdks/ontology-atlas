@@ -2,7 +2,8 @@ const MENU_ITEM = '[role="menuitem"]:not([disabled])';
 
 /** The item an arrow, Home or End moves to in an open `role="menu"`; null for any other key. */
 export function menuItemForKey(menu: HTMLElement | null, key: string): HTMLElement | null {
-  const items = [...(menu?.querySelectorAll<HTMLElement>(MENU_ITEM) ?? [])];
+  // An item the menu's width hides takes no focus, so the arrows would stop at it.
+  const items = [...(menu?.querySelectorAll<HTMLElement>(MENU_ITEM) ?? [])].filter((item) => item.checkVisibility?.() ?? true);
   const at = items.indexOf(document.activeElement as HTMLElement);
   switch (key) {
     case 'ArrowDown':
