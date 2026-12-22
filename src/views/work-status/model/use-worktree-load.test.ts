@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
-import { LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
+import { HIDDEN_KEEP_MS, LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
@@ -53,12 +53,53 @@ describe('useWorktreeLoad', () => {
     expect(native.readLoad.mock.calls[1]).toEqual(['/repo', [20, 30], { 20: 1_000 }]);
   });
 
-  it('tells Running of every answered sample, with the pids it asked for, and keeps a CPU history', async () => {
+  it('tells Running of every answered sample, with the pids it asked for', async () => {
     const heard: unknown[] = [];
-    const { result } = renderHook(() => useWorktreeLoad('/repo', true, [20], undefined, event => heard.push(event)));
+    renderHook(() => useWorktreeLoad('/repo', true, [20], undefined, event => heard.push(event)));
     await settle(0);
     expect(heard).toEqual([expect.objectContaining({ pids: [20], read: expect.objectContaining({ status: 'read' }) })]);
-    expect(result.current.cpu.samples.length).toBe(1);
+  });
+
+  it('keeps the history of a repository through a visit elsewhere, closed meanwhile, and not of another one', async () => {
+    const first = renderHook(({ root }) => useWorktreeLoad(root, true), { initialProps: { root: '/kept' } });
+    await settle(LOAD_SAMPLE_MS);
+    first.unmount();
+    await settle(LOAD_SAMPLE_MS * 4);
+
+    const { result, rerender } = renderHook(({ root }) => useWorktreeLoad(root, true), { initialProps: { root: '/kept' } });
+    const kinds = () => result.current.history.moments.map(moment => ('missing' in moment ? moment.missing : 'read'));
+    expect(result.current.status).toBe('pending');
+    expect(kinds()).toEqual(['read', 'read', 'closed']);
+    await settle(0);
+    expect(kinds()).toEqual(['read', 'read', 'closed', 'read']);
+
+    rerender({ root: '/other' });
+    expect(kinds()).toEqual([]);
+    rerender({ root: '/kept' });
+    expect(kinds()).toEqual([]);
+  });
+
+  it('switched off, empties the history', async () => {
+    const { result, rerender } = renderHook(({ on }) => useWorktreeLoad('/emptied', on), { initialProps: { on: true } });
+    await settle(0);
+    expect(result.current.history.moments).toHaveLength(1);
+    rerender({ on: false });
+    rerender({ on: true });
+    expect(result.current.history).toMatchObject({ startedAtMs: null, moments: [] });
+  });
+
+  it('drops the ports and outside names ten seconds after the page hides, and keeps the figures and the history', async () => {
+    const names = { ports: [{ port: 3000 }], outsidePrograms: { programs: [{ name: 'Sample' }], rest: null } };
+    native.readLoad.mockResolvedValue({ ...SAMPLE, ...names });
+    const { result } = renderHook(() => useWorktreeLoad('/hidden', true));
+    await settle(0);
+    setVisibility('hidden');
+    await settle(HIDDEN_KEEP_MS - 1);
+    expect(result.current.sample).toMatchObject(names);
+    await settle(1);
+    expect(result.current.sample).toMatchObject({ ports: null, outsidePrograms: null });
+    expect(result.current.sample!.mac).toBe(mac);
+    expect(result.current.history.moments).toHaveLength(2);
   });
 
   it('never runs two samples together, however long one takes', async () => {
