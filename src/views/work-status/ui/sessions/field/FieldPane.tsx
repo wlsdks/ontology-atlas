@@ -11,7 +11,7 @@ import { readFieldNames, type FieldLight } from '@/shared/lib/work-status/tauri-
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
-import type { Monitor, MonitorSession } from '../../../model/monitor-view';
+import type { Monitor } from '../../../model/monitor-view';
 import { useField, type FieldState } from '../../../model/use-field';
 import { fitPath } from '../fit-words';
 import { PROBE, useCodeAdvance } from '../use-code-advance';
