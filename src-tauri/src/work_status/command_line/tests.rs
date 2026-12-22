@@ -572,6 +572,10 @@ fn a_secret_written_as_a_program_or_a_nested_string_writes_it_is_masked() {
             r#"sh -c "PASSWORD=\"••••\" run""#,
         ),
         (
+            r#"ssh h 'sh -c "TOKEN=\"mar ker\" run"'"#,
+            r#"ssh h 'sh -c "TOKEN=\"••••\" run"'"#,
+        ),
+        (
             r#"python3 -c 'password = "marker"; run(1)'"#,
             r#"python3 -c 'password = "••••"; run(1)'"#,
         ),
