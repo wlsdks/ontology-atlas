@@ -5,8 +5,7 @@ import type { useTopologyRouteControls } from "../route-state/use-topology-route
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { useSurfaceSwap } from "@/shared/lib/render-timing/use-presence";
-import { skipStartSteps, startStepsSkipped } from "@/widgets/topology-controls";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { SELECTION_KEEPS_INDEX_FROM_PX, resolveContextualIndexState } from "../../lib/index-panel/resolve-contextual-index-state";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useIndexSelectionOverride } from "./use-index-selection-override";
@@ -20,9 +19,9 @@ interface Options {
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "selectedEdge">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "selectedEdge">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "placeRoot">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
     | "setIndexPreference"
@@ -40,9 +39,9 @@ export function useTopologyIndexPresentation({
 }: Options) {
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
-  const { ontologyInsight, placeRoot } = topologyVaultReadModel;
+  const { ontologyInsight } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
-  const { canCreateNode, createNodeOpen, selectedEdge } = topologyAuthoring;
+  const { createNodeOpen, selectedEdge } = topologyAuthoring;
 
   // Bound to the datasheet being shown, so when Neural's ✕ folds it and keeps the selection INDEX
   // returns. An open edge panel and the card that adds a concept dock in the same slot, so INDEX yields
@@ -102,17 +101,6 @@ export function useTopologyIndexPresentation({
     acpDockFrameOpen ||
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
-  // Another folder has its own answer, read before its first frame.
-  const [startSteps, setStartSteps] = useState(() => ({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) }));
-  if (startSteps.folder !== placeRoot) setStartSteps({ folder: placeRoot, skipped: startStepsSkipped(placeRoot) });
-  const dismissStartSteps = useCallback(() => {
-    skipStartSteps(placeRoot);
-    setStartSteps({ folder: placeRoot, skipped: true });
-  }, [placeRoot]);
-
-  const startStepsVisible =
-    canCreateNode && !startSteps.skipped && !agentDockRequestedOpen;
-
   const renderedIndexState = resolveContextualIndexState({
     baseState: baseRenderedIndexState,
     meaningEditorOpen: Boolean(meaningEditorIntent),
@@ -129,6 +117,6 @@ export function useTopologyIndexPresentation({
   const indexSlotSwap = useSurfaceSwap(renderedIndexState);
   return {
     indexSlotSwap, renderedIndexState, agentDockRequestedOpen, handleIndexTabExpand,
-    beginExpandedIndexSelection, startStepsVisible, dismissStartSteps, readoutStackRef
+    beginExpandedIndexSelection, readoutStackRef
   };
 }

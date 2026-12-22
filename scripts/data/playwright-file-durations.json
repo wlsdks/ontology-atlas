@@ -700,7 +700,7 @@
       "seconds": 8.4,
       "tests": 2
     },
-    "vault-session/vault-start-recovery.spec.ts": {
+    "map/map-start.spec.ts": {
       "seconds": 11.152,
       "tests": 2
     },

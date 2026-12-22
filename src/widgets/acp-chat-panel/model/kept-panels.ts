@@ -35,7 +35,6 @@ const SCREEN_BOUND = [
   'onRuntimeChange',
   'onSuggestionAction',
   'onDraftPresenceChange',
-  'onTurnToolActivityChange',
   'noticeActions',
   'beforeComposer',
 ] as const satisfies ReadonlyArray<keyof AcpChatPanelProps>;

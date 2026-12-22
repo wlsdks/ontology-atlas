@@ -5,7 +5,7 @@ import {
 } from '../../lib/agent-mcp-config';
 import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
 import { readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
-import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
   nativeMapAnalysisRecord,
@@ -328,7 +328,7 @@ export async function writeAgentConfigFiles(
       await writeRootFileIfMissing(
         handle,
         '.mcp.json.example',
-        buildMcpConfigJson(handle.name, null, launch),
+        buildMcpConfigJson(folderNameOnDisk(handle), null, launch),
       ),
     );
   }

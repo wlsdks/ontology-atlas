@@ -21,6 +21,7 @@ const labels: FirstWordsLabels = {
   mapReview: 'map',
   emptyVault: 'empty',
   documentsOnly: (count) => `documents:${count}`,
+  codeOnly: 'code',
 };
 
 function node(overrides: Partial<FirstWordsNode> & { title: string }): FirstWordsNode {
@@ -50,7 +51,7 @@ function facts(
 describe('buildFirstWords', () => {
   it('offers a single chip in an empty folder without naming concepts', () => {
     const chips = buildFirstWords(
-      { nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 0 },
+      { nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 0, hasCode: false },
       labels,
     );
     expect(chips).toHaveLength(1);
@@ -58,8 +59,13 @@ describe('buildFirstWords', () => {
     expect(chips[0].text).toBe('empty');
   });
 
+  it('offers the code of a project, not the README beside it', () => {
+    const chips = buildFirstWords({ nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 1, hasCode: true }, labels);
+    expect(chips.map(({ text }) => text)).toEqual(['code']);
+  });
+
   it('names the notes of a folder that holds only notes, instead of calling it empty', () => {
-    const chips = buildFirstWords({ nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 7 }, labels);
+    const chips = buildFirstWords({ nodes: [], conceptGaps: facts({}), focusedRef: null, documentCount: 7, hasCode: false }, labels);
     expect(chips.map((chip) => chip.text)).toEqual(['documents:7']);
   });
 
@@ -71,7 +77,7 @@ describe('buildFirstWords', () => {
           'capabilities/pay': { findings: ['definition-missing'] },
           'capabilities/refund': { domainRef: null },
         }),
-        focusedRef: 'capabilities/pay', documentCount: 0,
+        focusedRef: 'capabilities/pay', documentCount: 0, hasCode: false,
       },
       labels,
     );
@@ -86,7 +92,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'refund' })],
         conceptGaps: facts({ 'capabilities/refund': { domainRef: null } }),
-        focusedRef: null, documentCount: 0,
+        focusedRef: null, documentCount: 0, hasCode: false,
       },
       labels,
     );
@@ -98,7 +104,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'pay' })],
         conceptGaps: facts({ 'capabilities/pay': {} }),
-        focusedRef: null, documentCount: 0,
+        focusedRef: null, documentCount: 0, hasCode: false,
       },
       labels,
     );
@@ -111,7 +117,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [node({ title: 'pay' })],
         conceptGaps: facts({ 'capabilities/pay': { findings: ['definition-missing'] } }),
-        focusedRef: 'capabilities/pay', documentCount: 0,
+        focusedRef: 'capabilities/pay', documentCount: 0, hasCode: false,
       },
       labels,
     );
@@ -124,7 +130,7 @@ describe('buildFirstWords', () => {
       {
         nodes: [derived],
         conceptGaps: facts({ 'capabilities/derived': { findings: ['definition-missing'] } }),
-        focusedRef: 'capabilities/derived', documentCount: 0,
+        focusedRef: 'capabilities/derived', documentCount: 0, hasCode: false,
       },
       labels,
     );
@@ -160,7 +166,7 @@ describe('buildFirstWords', () => {
         'capabilities/zulu': { findings: ['definition-missing'] },
         'capabilities/alpha': { findings: ['definition-missing'] },
       }),
-      focusedRef: null, documentCount: 0,
+      focusedRef: null, documentCount: 0, hasCode: false,
     };
     expect(buildFirstWords(input, labels)[0].text).toBe('def:alpha');
     expect(buildFirstWords(input, labels)[0].text).toBe('def:alpha');
@@ -172,7 +178,7 @@ describe('shared generator for queue rows and first chips', () => {
     const target = node({ title: 'pay' });
     const conceptGaps = facts({ 'capabilities/pay': { findings: ['definition-missing'] } });
     const fromChip = buildFirstWords(
-      { nodes: [target], conceptGaps, focusedRef: 'capabilities/pay', documentCount: 0 },
+      { nodes: [target], conceptGaps, focusedRef: 'capabilities/pay', documentCount: 0, hasCode: false },
       labels,
     )[0].text;
     const fromSeam = sentenceForIntent(
