@@ -24,7 +24,7 @@ const minutesAgo = (minutes: number) => Math.floor(Date.now() / 1000) - minutes 
 
 /** A server on one port, its program running for as many minutes as `minutes`; `null`: macOS did not say. */
 const server = (port: number, holder: PortRow["holder"], minutes: number | null, patch: Partial<PortRow>): PortRow => ({
-  ports: [port], holder, tool: "node", name: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stop: null, ...patch,
+  ports: [port], holder, tool: "node", name: null, script: null, processes: 1, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stop: null, ...patch,
 });
 export const sessionPort = (port: number, pid: number, offerId: number | null, patch: Partial<PortRow> = {}): PortRow =>
   server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stop: offerId === null ? null : { id: offerId }, ...patch });
@@ -40,20 +40,22 @@ export const PORTS: PortRow[] = [
 ];
 
 const HOUR = 60;
-const agentOutside = (port: number, folder: string, minutes: number) => server(port, { kind: "outsideAgent" }, minutes, { folder: [folder] });
+const agentOutside = (port: number, folder: string, minutes: number) => server(port, { kind: "outsideAgent" }, minutes, { script: "vite.js", folder: [folder] });
 const apps = (): PortRow[] => [
   server(5000, { kind: "macos" }, 50 * HOUR, { ports: [5000, 7000], tool: "other", name: "AirPlay Receiver" }),
   outsidePort(11434, "Ollama", { startedAt: minutesAgo(30 * HOUR) }),
 ];
+const builtFolder = (ports: number[], folder: string, minutes: number) =>
+  outsidePort(ports[0]!, null, { ports, script: "serve-built-folder.mjs", processes: ports.length, folder: [folder], startedAt: minutesAgo(minutes) });
 const leftRunning = (): PortRow[] => [
-  outsidePort(3110, null, { folder: ["needs-context"], startedAt: minutesAgo(137) }),
-  outsidePort(3111, null, { folder: ["needs-context"], startedAt: minutesAgo(137) }),
-  outsidePort(3247, null, { folder: ["walk-map-canvas"], startedAt: minutesAgo(120) }),
+  builtFolder([3110, 3111], "needs-context", 137),
+  outsidePort(3247, null, { script: "vite.js", folder: ["walk-map-canvas"], startedAt: minutesAgo(120) }),
+  builtFolder([3576, 3577], "base", 175),
 ];
 
 /** One of every kind of row. */
 export const everyKind = (): PortRow[] => [
-  sessionPort(5173, 504, 12, { folder: ["main-5"] }),
+  sessionPort(5173, 504, 12, { script: "vite.js", folder: ["main-5"] }),
   agentOutside(3000, "storefront", 68),
   ...leftRunning(),
   ...apps(),
@@ -61,20 +63,20 @@ export const everyKind = (): PortRow[] => [
 
 /** Three servers of sessions, one of them on two ports, so every row is low. */
 export const sessionServers = (): PortRow[] => [
-  sessionPort(5173, 504, 12, { folder: ["main-5"] }),
-  sessionPort(5174, 504, 13, { folder: ["main-5", "web"], startedAt: minutesAgo(12) }),
-  sessionPort(4400, 502, 14, { ports: [4400, 24678], folder: ["docs-site"], startedAt: minutesAgo(6) }),
+  sessionPort(5173, 504, 12, { script: "vite.js", folder: ["main-5"] }),
+  sessionPort(5174, 504, 13, { script: "vite.js", folder: ["main-5", "web"], startedAt: minutesAgo(12) }),
+  sessionPort(4400, 502, 14, { ports: [4400, 24678], script: "vite.js", folder: ["docs-site"], startedAt: minutesAgo(6) }),
   agentOutside(3000, "storefront", 68),
   ...leftRunning(),
   ...apps(),
 ];
 
-/** Names as long as they come, and one process on eleven ports. */
+/** Names as long as they come, and one row of eleven ports. */
 export const longestNames = (): PortRow[] => [
-  sessionPort(5173, 502, 12, { folder: ["feature-checkout-address-autocomplete-v2", "storefront-admin-console-preview"] }),
-  sessionPort(5174, 502, 13, { folder: ["feature-checkout-address-autocomplete-v3", "storefront-admin-console-preview"], startedAt: minutesAgo(0) }),
-  agentOutside(3000, "storefront", 24 * HOUR - 1),
-  outsidePort(8080, null, { ports: Array.from({ length: 11 }, (_, index) => 8080 + index), folder: ["needs-context"], startedAt: minutesAgo(137) }),
+  sessionPort(5173, 502, 12, { script: "serve-storefront-admin-preview.mjs", folder: ["feature-checkout-address-autocomplete-v2", "storefront-admin-console-preview"] }),
+  sessionPort(5174, 502, 13, { script: "serve-storefront-admin-preview.mjs", folder: ["feature-checkout-address-autocomplete-v3", "storefront-admin-console-preview"], startedAt: minutesAgo(0) }),
+  { ...agentOutside(3000, "storefront", 24 * HOUR - 1), script: null },
+  outsidePort(8080, null, { ports: Array.from({ length: 11 }, (_, index) => 8080 + index), script: "serve-static-folder-with-cache-headers.mjs", processes: 4, folder: ["needs-context"], startedAt: minutesAgo(137) }),
   outsidePort(9229, null),
   outsidePort(49152, null, { tool: "python", folder: ["base"], startedAt: minutesAgo(26 * 24 * HOUR) }),
   outsidePort(4999, "Sample Program With A Name Of Forty Chars", { startedAt: null }),

@@ -159,10 +159,10 @@ for (const [width, height] of [[1040, 720], [1440, 900], [1728, 1000]] as const)
   test(`every kind of server says what, where, whose and how long at ${width}, and the list ends on the page`, async ({ page }) => {
     await openResources(page, withLoad(CALM, { ports: everyKind() }), { width, height });
     for (const [number, ...words] of [
-      [5173, "Node.js", "main-5", "running 41 min"],
-      [3000, "Node.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", "running 1 h 8 min"],
-      [3110, "Node.js", "needs-context", "Outside sessions", "running 2 h 17 min"],
-      [3111, "Node.js", "needs-context", "Outside sessions", "running 2 h 17 min"],
+      [5173, "vite.js", "main-5", "running 41 min"],
+      [3000, "vite.js", "storefront", width === 1040 ? "Outside this repository" : "Agent outside this repository", "running 1 h 8 min"],
+      [3110, ":3111", "serve-built-folder.mjs", "2 programs", "needs-context", "Outside sessions", "running 2 h 17 min"],
+      [3247, "vite.js", "walk-map-canvas", "Outside sessions", "running 2 h"],
       [11434, "Ollama", "Outside sessions", "over 1 day"],
       [5000, ":7000", "AirPlay Receiver", "macOS", "over 2 days"],
     ] as const) for (const word of words) await expect(port(page, number)).toContainText(word);

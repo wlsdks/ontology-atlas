@@ -71,7 +71,7 @@
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. It reads a program's name, never its command line or its files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. It opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
     "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
@@ -386,7 +386,8 @@
     "macos": "macOS",
     "openFor": "running {age}",
     "openDays": "over {days, plural, one {# day} other {# days}}",
-    "morePorts": "+{count}"
+    "morePorts": "+{count}",
+    "processes": "{count} programs"
   },
   "trees": {
     "unfinished": "Unfinished",

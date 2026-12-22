@@ -3,58 +3,24 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use super::attribute::deepest_worktree;
-use crate::child_process::process_key::StartTime;
-use crate::work_status::agent_processes::Birth;
+use super::once_per_life::OncePerLife;
 use crate::work_status::agent_sessions::plain_text::PlainText;
-use crate::work_status::command_line::masked_line;
+use crate::work_status::command_line::would_mask;
 
 const NAME_MAX_CHARS: usize = 40;
-/// The longest name macOS gives a folder, in bytes.
-const FOLDER_NAME_MAX_BYTES: usize = 255;
+/// The longest name macOS gives a file or folder.
+pub(super) const FILE_NAME_MAX: usize = 255;
 /// Folders of temporary files; one inside them has a name of its own.
 const TEMPORARY: [&str; 4] = ["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp"];
 /// macOS's temporary folders of one account: `<two letters>/<id>/T`.
 const TEMPORARY_BY_ACCOUNT: [&str; 2] = ["/var/folders", "/private/var/folders"];
 const TEMPORARY_BY_ACCOUNT_DEPTH: usize = 3;
 
-/// The working folder of each process it was asked for, read once in that process's life; `None`
-/// when macOS refused it. No `Debug`: it holds paths.
-#[derive(Default)]
-pub(super) struct Folders(HashMap<u32, (StartTime, Option<PathBuf>)>);
-
-impl Folders {
-    /// The folders of `pids`, each from `earlier` or by one `read`; those of other processes are
-    /// let go. O(pids).
-    pub(super) fn of(
-        pids: impl Iterator<Item = u32>,
-        births: &HashMap<u32, Birth>,
-        earlier: Option<&Self>,
-        mut read: impl FnMut(u32) -> Option<PathBuf>,
-    ) -> Self {
-        let mut folders = HashMap::new();
-        for pid in pids {
-            let Some(started) = births.get(&pid).map(|birth| birth.started) else {
-                continue;
-            };
-            folders.entry(pid).or_insert_with(|| {
-                earlier
-                    .and_then(|earlier| earlier.0.get(&pid))
-                    .filter(|(of, _)| *of == started)
-                    .cloned()
-                    .unwrap_or_else(|| (started, read(pid)))
-            });
-        }
-        Self(folders)
-    }
-
-    pub(super) fn get(&self, pid: u32) -> Option<&Path> {
-        self.0.get(&pid)?.1.as_deref()
-    }
-}
+/// The working folder of each process it was asked for; `None` when macOS refused it.
+pub(super) type Folders = OncePerLife<PathBuf>;
 
 /// How folders are named to the page: by at most two names and never by a path, the home folder's
 /// name or a name the shared mask would change.
@@ -103,10 +69,13 @@ impl FolderNames<'_> {
         if self.names_nothing(folder) {
             return None;
         }
-        let name = folder.file_name()?.to_str()?;
-        let whole = PlainText::line(name, FOLDER_NAME_MAX_BYTES)?;
-        let masked = masked_line(name, FOLDER_NAME_MAX_BYTES)?;
-        (masked == whole && !self.tells_the_home_folder(name))
+        self.shown(PlainText::line(folder.file_name()?.to_str()?, FILE_NAME_MAX)?.text())
+    }
+
+    /// The name of a folder or file as the page may be told it. `None` when it tells the home
+    /// folder or holds what the shared mask hides.
+    pub(super) fn shown(&self, name: &str) -> Option<PlainText> {
+        (!would_mask(name) && !self.tells_the_home_folder(name))
             .then(|| PlainText::line(name, NAME_MAX_CHARS))?
     }
 

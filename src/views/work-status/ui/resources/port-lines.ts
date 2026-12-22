@@ -13,6 +13,8 @@ export interface PortLine {
   holder: PortHolder['kind'];
   tool: LoadTool;
   name: string | null;
+  script: string | null;
+  processes: number;
   /** Such as `main-5/web`; `null` when the folder has no name to show. */
   folder: string | null;
   startedAtMs: number | null;
@@ -38,10 +40,10 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
   const seen = new Map<string, number>();
   return rows
-    .flatMap(({ ports, holder, tool, name, folder, startedAt, memoryBytes, stop }): PortLine[] => {
+    .flatMap(({ ports, holder, tool, name, script, processes, folder, startedAt, memoryBytes, stop }): PortLine[] => {
       const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
       if (holder.kind === 'session' && session === null) return [];
-      const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${name ?? tool}`}`;
+      const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${script ?? name ?? tool}`}`;
       const alike = seen.get(place) ?? 0;
       seen.set(place, alike + 1);
       return [{
@@ -51,6 +53,8 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
         holder: holder.kind,
         tool,
         name,
+        script,
+        processes,
         folder: folder.length > 0 ? folder.join('/') : null,
         startedAtMs: startedAt === null ? null : startedAt * 1000,
         memoryBytes,

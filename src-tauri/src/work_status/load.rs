@@ -4,8 +4,9 @@
 //! path for those outside or listening, and four reads for the Mac; the working folder is asked once
 //! for a program that listens and for the agent it runs for, and again for a server that may be
 //! stopped and its session. The last two samples with those folders and the offers of a stop are
-//! kept, in memory, until ten seconds after the last ask; arguments, environment and open files are
-//! never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
+//! kept, in memory, until ten seconds after the last ask. Of a Node.js or Python program that listens
+//! one more read, once in its life, takes the name of its script (`script_name`); no other argument
+//! is looked at, open files are never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 //! For a session whose step start the page sends, the cores of the programs that step started
 //! are summed apart, the agent programs left out (`236a2b21`): a hung agent's spinner and a dev
 //! server from before the step never look like work.
@@ -24,9 +25,13 @@ pub(super) mod fake_mac;
 mod folders;
 pub(super) mod holder;
 pub(super) mod offers;
+mod once_per_life;
 pub(super) mod ports;
 pub(super) mod programs;
+mod script_name;
 pub(super) mod source;
+#[cfg(all(test, target_os = "macos"))]
+pub(super) mod stand_ins;
 #[cfg(test)]
 mod tests;
 
@@ -41,7 +46,7 @@ use attribute::{Measured, SessionLoad, ToolGroup, by_session, group_for};
 use folders::{FolderNames, Folders};
 use holder::{Holder, holder_of};
 use offers::Offers;
-use ports::{PortRow, port_rows, servers};
+use ports::{PortRow, Scripts, ServerFacts, port_rows, servers};
 use programs::{OutsidePrograms, is_macos_own, outside_programs, program_name};
 use source::{CpuTicks, LoadSource, Pressure, Usage};
 
@@ -164,7 +169,8 @@ impl LoadRead {
 /// A process across samples: its pid and start, so a reused pid is another process.
 type ProcessKey = (u32, Option<i64>);
 
-/// What the next sample needs from this one: CPU totals, to make rates, and the folders read.
+/// What the next sample needs from this one: CPU totals, to make rates, and the folders
+/// and script names read.
 pub(crate) struct Sample {
     at: Instant,
     /// Seconds since the epoch, to tell a process that started since this sample.
@@ -172,6 +178,7 @@ pub(crate) struct Sample {
     cpu_ns: HashMap<ProcessKey, u64>,
     mac_cpu: CpuTicks,
     folders: Folders,
+    scripts: Scripts,
 }
 
 /// Two decimals: the page shows cores and load to one.
@@ -338,6 +345,7 @@ pub(crate) fn sample(
     let listing = source.processes().ok_or(())?;
     let by_pid = listing.by_pid();
     let folders_read = previous.map(|earlier| &earlier.folders);
+    let scripts_read = previous.map(|earlier| &earlier.scripts);
     let previous =
         previous.filter(|earlier| now.saturating_duration_since(earlier.at) <= RATE_LAPSE);
     let observed = observe(source, &listing, &by_pid, asked, previous, now);
@@ -360,13 +368,29 @@ pub(crate) fn sample(
         folders_read,
         |pid| source.working_folder(pid),
     );
+    let kinds: HashMap<u32, ToolGroup> = servers
+        .iter()
+        .flatten()
+        .filter_map(ports::Server::script_of)
+        .collect();
+    let scripts = Scripts::of(
+        kinds.keys().copied(),
+        &listing.births,
+        scripts_read,
+        |pid| source.script_name(pid, *kinds.get(&pid)?),
+    );
     let home = source.home_folder();
     let names = FolderNames {
         worktrees,
         home: home.as_deref(),
     };
     let ports = servers.map(|servers| {
-        port_rows(&servers, &folders, &names, |question| {
+        let facts = ServerFacts {
+            folders: &folders,
+            scripts: &scripts,
+            names: &names,
+        };
+        port_rows(&servers, &facts, |question| {
             let target = surroundings
                 .stop_target(source, question.pid)
                 .filter(|target| {
@@ -407,6 +431,7 @@ pub(crate) fn sample(
             cpu_ns,
             mac_cpu,
             folders,
+            scripts,
         },
     ))
 }
@@ -576,7 +601,7 @@ fn forget() {
 /// `Sampler::answer` on this Mac; `None` also while another sample runs.
 #[cfg(target_os = "macos")]
 pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Option<LoadAnswer> {
-    leased_read(&LEASE, worktrees, asked)
+    leased_read(&LEASE, &mut source::MacSource, worktrees, asked)
 }
 
 /// Renews `lease` before the sample, so it does not end during one, and after it, so what the sample
@@ -584,6 +609,7 @@ pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Op
 #[cfg(target_os = "macos")]
 fn leased_read(
     lease: &'static Lease,
+    source: &mut impl LoadSource,
     worktrees: &[(PathBuf, String)],
     asked: Asked<'_>,
 ) -> Option<LoadAnswer> {
@@ -595,13 +621,7 @@ fn leased_read(
         .try_lock()
         .ok()?
         .get_or_insert_with(Sampler::default)
-        .answer(
-            &mut source::MacSource,
-            worktrees,
-            asked,
-            Instant::now(),
-            epoch_seconds,
-        );
+        .answer(source, worktrees, asked, Instant::now(), epoch_seconds);
     lease.renew();
     read.map(|read| LoadAnswer::Read(Box::new(read)))
 }

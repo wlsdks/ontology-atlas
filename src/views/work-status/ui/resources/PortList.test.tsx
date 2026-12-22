@@ -16,7 +16,7 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn
 const stop = vi.mocked(stopServer);
 
 const ROOT = '/sample/repo';
-const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
+const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null) => (
   <IntlProvider locale="en" messages={en}>
@@ -50,7 +50,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, folder: null, startedAtMs: null, memoryBytes: null, offer: null, ...patch });
+const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, offer: null, ...patch });
 const words = () => screen.getAllByTestId('monitor-port').map(row => row.textContent);
 
 describe('a row', () => {
@@ -61,6 +61,7 @@ describe('a row', () => {
       line(5173, 4, 11),
       outside([3000], { holder: 'outsideAgent', folder: 'storefront', ...ago(hour + 8 * 60_000) }),
       outside([3001], { holder: 'agent', ...ago(12_000) }),
+      outside([3110, 3111], { script: 'serve-built-folder.mjs', processes: 2, folder: 'needs-context', ...ago(2 * hour) }),
       outside([5000, 7000], { holder: 'macos', tool: 'other', name: 'AirPlay Receiver', ...ago(49 * hour) }),
       outside([11434], { tool: 'other', name: 'Ollama', ...ago(24 * hour) }),
       outside([9229]),
@@ -69,6 +70,7 @@ describe('a row', () => {
       ':5173Node.jssample-44Sample session 4running 41 minStop server',
       ':3000Node.jsstorefrontAgent outside this repositoryrunning 1 h 8 min',
       ':3001Node.jsAn agentrunning 12 s',
+      ':3110:3111serve-built-folder.mjs2 programsneeds-contextOutside sessionsrunning 2 h',
       ':9229Node.jsOutside sessions',
       ':11434OllamaOutside sessionsover 1 day',
       ':5000:7000AirPlay ReceivermacOSover 2 days',

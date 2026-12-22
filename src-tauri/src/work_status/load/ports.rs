@@ -1,11 +1,11 @@
-//! The servers of this account: which TCP ports each program listens on, what it is, in which
-//! folder it runs and for whom.
+//! The servers of this account: which TCP ports each listens on, what it is, in which folder it
+//! runs and for whom.
 
 #[cfg(test)]
 mod tests;
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -13,6 +13,7 @@ use super::Observed;
 use super::attribute::{ToolGroup, deepest_worktree, group_for};
 use super::folders::{FolderNames, Folders};
 use super::holder::{Holder, agent_of};
+use super::once_per_life::OncePerLife;
 use super::programs::shown_name;
 use crate::work_status::agent_processes::{ProcessFacts, self_and_ancestors};
 use crate::work_status::agent_sessions::plain_text::PlainText;
@@ -40,7 +41,14 @@ pub(crate) struct ServerStopOffer {
     pub(crate) id: u64,
 }
 
-/// One process that listens. An agent program's own ports have no row.
+/// The script each Node.js or Python program that listens was started with.
+pub(super) type Scripts = OncePerLife<PlainText>;
+
+/// Processes that share a row started no further apart than this.
+const STARTED_TOGETHER_SECONDS: u64 = 60;
+
+/// One server: a process that listens, or several that run one script in one folder for one holder
+/// and started together. An agent program's own ports have no row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PortRow {
@@ -50,12 +58,16 @@ pub(crate) struct PortRow {
     pub(crate) tool: ToolGroup,
     /// The program's name; `None` for one its kind tells, Node.js or Python.
     pub(crate) name: Option<PlainText>,
+    /// The file name of the script it runs; `None` when it has none to show.
+    pub(crate) script: Option<PlainText>,
+    /// How many processes the row stands for.
+    pub(crate) processes: u32,
     /// The name of its working folder, after the name of one above it when that tells more; empty
     /// when there is none to show.
     pub(crate) folder: Vec<PlainText>,
-    /// Seconds since the epoch.
+    /// When the oldest of its processes started, in seconds since the epoch.
     pub(crate) started_at: Option<i64>,
-    /// The process's own memory; `None` when not read.
+    /// Its processes' own memory; `None` when not read of each.
     pub(crate) memory_bytes: Option<u64>,
     /// `None`: no Stop for this one.
     pub(crate) stop: Option<ServerStopOffer>,
@@ -66,6 +78,13 @@ pub(super) struct StopQuestion<'a> {
     pub(super) session_pid: u32,
     pub(super) pid: u32,
     pub(super) ports: &'a [u16],
+}
+
+/// What was read of the servers beside the listing, and how it is named.
+pub(super) struct ServerFacts<'a> {
+    pub(super) folders: &'a Folders,
+    pub(super) scripts: &'a Scripts,
+    pub(super) names: &'a FolderNames<'a>,
 }
 
 /// One process that listens on a port no process above it listens on.
@@ -86,6 +105,13 @@ impl Server<'_, '_> {
         own.into_iter().chain(self.unsent_agent)
     }
 
+    /// The process and its kind, when a script's name tells more than the kind does.
+    pub(super) fn script_of(&self) -> Option<(u32, ToolGroup)> {
+        let kind = self.kind();
+        let runs_a_script = matches!(kind, ToolGroup::Node | ToolGroup::Python);
+        (runs_a_script && !self.is_macos_own()).then_some((self.process.fact.pid, kind))
+    }
+
     fn is_macos_own(&self) -> bool {
         self.process.holder == Holder::Outside && self.process.is_macos_own
     }
@@ -94,7 +120,30 @@ impl Server<'_, '_> {
         group_for(&self.process.fact.name, self.process.fact.tool)
     }
 
-    fn holder(&self, folders: &Folders, names: &FolderNames<'_>) -> PortHolder {
+    /// Both run one script in one folder for one holder and started together. Never for a session's
+    /// server, which a person may stop alone.
+    fn shares_a_row(&self, other: &Self, facts: &ServerFacts<'_>) -> bool {
+        let (own, others) = (self.process.fact, other.process.fact);
+        let is_read_alike = facts
+            .scripts
+            .get(own.pid)
+            .is_some_and(|script| facts.scripts.get(others.pid) == Some(script))
+            && facts
+                .folders
+                .get(own.pid)
+                .is_some_and(|folder| facts.folders.get(others.pid) == Some(folder));
+        let started_together = own
+            .started_at
+            .zip(others.started_at)
+            .is_some_and(|(a, b)| a.abs_diff(b) <= STARTED_TOGETHER_SECONDS);
+        !matches!(self.process.holder, Holder::Session(_))
+            && self.process.holder == other.process.holder
+            && self.unsent_agent == other.unsent_agent
+            && is_read_alike
+            && started_together
+    }
+
+    fn holder(&self, ServerFacts { folders, names, .. }: &ServerFacts<'_>) -> PortHolder {
         match self.process.holder {
             Holder::Session(pid) => PortHolder::Session { pid },
             Holder::Outside if self.is_macos_own() => PortHolder::Macos,
@@ -170,20 +219,43 @@ pub(super) fn servers<'a, 'b>(
     Some(servers.collect())
 }
 
-/// A row for each server, by its lowest port. `offer` is asked only about a session's server that
-/// is alone on its ports. O(servers² × folder depth).
+/// The servers of each row, its oldest first. A server joins a row by its oldest, so a row spans no
+/// more than the time that makes them one. O(servers × rows).
+fn by_row<'s, 'a, 'b>(
+    servers: &'s [Server<'a, 'b>],
+    facts: &ServerFacts<'_>,
+) -> Vec<Vec<&'s Server<'a, 'b>>> {
+    let mut oldest_first: Vec<&Server<'_, '_>> = servers.iter().collect();
+    oldest_first.sort_by_key(|server| (server.process.fact.started_at, server.process.fact.pid));
+    let mut rows: Vec<Vec<&Server<'_, '_>>> = vec![];
+    for server in oldest_first {
+        let shared = rows.iter_mut().find(|row| {
+            row.first()
+                .is_some_and(|oldest| oldest.shares_a_row(server, facts))
+        });
+        match shared {
+            Some(row) => row.push(server),
+            None => rows.push(vec![server]),
+        }
+    }
+    rows
+}
+
+/// The rows by their lowest port. `offer` is asked only about a session's server that is alone on
+/// its ports. O(servers² × folder depth).
 pub(super) fn port_rows(
     servers: &[Server<'_, '_>],
-    folders: &Folders,
-    names: &FolderNames<'_>,
+    facts: &ServerFacts<'_>,
     mut offer: impl FnMut(StopQuestion<'_>) -> Option<ServerStopOffer>,
 ) -> Vec<PortRow> {
-    let mut rows: Vec<(Option<&Path>, PortRow)> = servers
+    let names = facts.names;
+    let mut rows: Vec<(Option<&Path>, PortRow)> = by_row(servers, facts)
         .iter()
-        .map(|server| {
+        .filter_map(|sharers| {
+            let server = *sharers.first()?;
             let process = server.process;
-            let folder = folders.get(process.fact.pid);
-            let holder = server.holder(folders, names);
+            let folder = facts.folders.get(process.fact.pid).map(PathBuf::as_path);
+            let holder = server.holder(facts);
             let stop = match holder {
                 PortHolder::Session { pid } if server.is_alone_on_its_ports => {
                     offer(StopQuestion {
@@ -195,19 +267,31 @@ pub(super) fn port_rows(
                 _ => None,
             };
             let kind = server.kind();
+            let ports: BTreeSet<u16> = sharers
+                .iter()
+                .flat_map(|server| server.ports.iter().copied())
+                .collect();
             let row = PortRow {
-                ports: server.ports.clone(),
+                ports: ports.into_iter().collect(),
                 holder,
                 tool: kind,
                 name: (!super::is_told_by_its_kind(kind))
                     .then(|| shown_name(process.name.as_deref()?))
                     .flatten(),
+                script: facts
+                    .scripts
+                    .get(process.fact.pid)
+                    .and_then(|script| names.shown(script.text())),
+                processes: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
                 started_at: process.fact.started_at,
-                memory_bytes: process.usage.map(|usage| usage.memory_bytes),
+                memory_bytes: sharers
+                    .iter()
+                    .map(|server| server.process.usage.map(|usage| usage.memory_bytes))
+                    .sum(),
                 stop,
             };
-            (folder, row)
+            Some((folder, row))
         })
         .collect();
     let apart: Vec<Option<Vec<PlainText>>> = rows
@@ -216,9 +300,7 @@ pub(super) fn port_rows(
             let folder = (*folder)?;
             let read_alike: Vec<&Path> = rows
                 .iter()
-                .filter(|(_, other)| {
-                    (row.tool, &row.name, &row.folder) == (other.tool, &other.name, &other.folder)
-                })
+                .filter(|(_, other)| reads_as(row) == reads_as(other))
                 .filter_map(|(other, _)| other.filter(|other| *other != folder))
                 .collect();
             (!read_alike.is_empty())
@@ -234,6 +316,25 @@ pub(super) fn port_rows(
     let mut rows: Vec<PortRow> = rows.into_iter().map(|(_, row)| row).collect();
     rows.sort_by(|a, b| (&a.ports, a.started_at).cmp(&(&b.ports, b.started_at)));
     rows
+}
+
+/// What a row says of what the program is and where it runs.
+fn reads_as(
+    row: &PortRow,
+) -> (
+    ToolGroup,
+    Option<&PlainText>,
+    Option<&PlainText>,
+    &[PlainText],
+) {
+    let PortRow {
+        tool,
+        name,
+        script,
+        folder,
+        ..
+    } = row;
+    (*tool, name.as_ref(), script.as_ref(), folder)
 }
 
 /// The agent program or the Atlas conversation's adapter itself, not what it runs.

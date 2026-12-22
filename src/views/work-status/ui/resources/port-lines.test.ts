@@ -5,7 +5,7 @@ import type { PortHolder, PortRow } from '@/shared/lib/work-status/tauri-work-st
 import { sessionOf } from '../../model/monitor.fixture';
 import { portLinesOf, portsText, withKeptLines } from './port-lines';
 
-const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
+const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
 const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stop: { id: 1 }, ...patch });
 const outside = (port: number, name: string | null) => row(port, { kind: 'outside' }, { tool: 'other', name, stop: { id: 9 } });
 const sessions = [sessionOf(1), sessionOf(2)];

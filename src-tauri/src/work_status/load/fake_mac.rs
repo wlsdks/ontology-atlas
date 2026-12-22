@@ -3,9 +3,11 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
 use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::{AgentTool, Birth, Listing, ProcessFacts};
+use crate::work_status::agent_sessions::plain_text::PlainText;
 
 pub(crate) const MIB: u64 = 1024 * 1024;
 pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;
@@ -23,6 +25,7 @@ pub(crate) struct FakeMac {
     pub(crate) folders: HashMap<u32, PathBuf>,
     pub(crate) ports: HashMap<u32, Vec<u16>>,
     pub(crate) executables: HashMap<u32, PathBuf>,
+    pub(crate) scripts: HashMap<u32, String>,
     pub(crate) gpu: Option<u8>,
     pub(crate) refuse_listing: bool,
     pub(crate) refuse_memory: bool,
@@ -36,6 +39,8 @@ pub(crate) struct FakeMac {
     pub(crate) folder_reads: usize,
     pub(crate) port_reads: usize,
     pub(crate) executable_reads: usize,
+    /// The process of each read, in order.
+    pub(crate) script_reads: Vec<u32>,
     pub(crate) mac_reads: usize,
     pub(crate) load_average_reads: usize,
 }
@@ -67,6 +72,10 @@ impl LoadSource for FakeMac {
     fn executable(&mut self, pid: u32) -> Option<PathBuf> {
         self.executable_reads += 1;
         self.executables.get(&pid).cloned()
+    }
+    fn script_name(&mut self, pid: u32, _: ToolGroup) -> Option<PlainText> {
+        self.script_reads.push(pid);
+        PlainText::line(self.scripts.get(&pid)?, 255)
     }
     fn home_folder(&self) -> Option<PathBuf> {
         Some(PathBuf::from(HOME))

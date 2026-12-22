@@ -265,9 +265,8 @@ mod on_this_mac {
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
     use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
-    use crate::work_status::agent_processes::{Listing, self_and_ancestors};
     use crate::work_status::load::offers::Offers;
-    use crate::work_status::load::source::{CpuTicks, LoadSource, MacMemory, MacSource, Usage};
+    use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, sample};
     use crate::work_status::process_signal::KernelSignals;
 
@@ -275,61 +274,6 @@ mod on_this_mac {
     const ROLE: &str = "ATLAS_STOP_TEST_ROLE";
     const PORT_FILE: &str = "ATLAS_STOP_TEST_PORT_FILE";
     const HANG_LIMIT: Duration = Duration::from_secs(60);
-
-    /// This Mac with every process but the stand-in agent's tree left out, so nothing else can be
-    /// offered or signalled.
-    struct StandInsOnly {
-        agent: u32,
-    }
-
-    impl LoadSource for StandInsOnly {
-        fn processes(&mut self) -> Option<Listing> {
-            let whole = MacSource.processes()?;
-            let by_pid = whole.by_pid();
-            let processes = whole
-                .processes
-                .iter()
-                .filter(|process| {
-                    self_and_ancestors(process, &by_pid).any(|above| above.pid == self.agent)
-                })
-                .cloned()
-                .collect();
-            Some(Listing {
-                processes,
-                births: whole.births.clone(),
-            })
-        }
-        fn usage(&mut self, pid: u32) -> Option<Usage> {
-            MacSource.usage(pid)
-        }
-        fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
-            MacSource.working_folder(pid)
-        }
-        fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
-            MacSource.listening_ports(pid)
-        }
-        fn executable(&mut self, pid: u32) -> Option<PathBuf> {
-            MacSource.executable(pid)
-        }
-        fn home_folder(&self) -> Option<PathBuf> {
-            MacSource.home_folder()
-        }
-        fn atlas_pid(&self) -> u32 {
-            MacSource.atlas_pid()
-        }
-        fn memory(&mut self) -> Option<MacMemory> {
-            MacSource.memory()
-        }
-        fn cpu(&mut self) -> Option<CpuTicks> {
-            MacSource.cpu()
-        }
-        fn gpu_percent(&mut self) -> Option<u8> {
-            None
-        }
-        fn load_average(&mut self) -> Option<f64> {
-            None
-        }
-    }
 
     struct KilledWithItsGroup(Child);
 
@@ -416,7 +360,8 @@ mod on_this_mac {
         let port = port_told_in(&port_file);
 
         let mut stand_ins = StandInsOnly {
-            agent: agent.0.id(),
+            root: agent.0.id(),
+            keeps_beside: |_| false,
         };
         let worktrees = [(repository.clone(), "main".to_string())];
         let mut offers = Offers::default();

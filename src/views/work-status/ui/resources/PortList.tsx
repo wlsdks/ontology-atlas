@@ -11,7 +11,7 @@ import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
 import { useAgeWords } from '../sessions/use-age';
 import { useFrozen } from '../sessions/use-frozen';
-import { FolderName } from './FolderName';
+import { FolderName, ScriptName } from './ServerNames';
 import { portsText, withKeptLines, type PortLine } from './port-lines';
 import { extraHeight, isLowRow, PORT_LINE, portRowHeight, SHOWN_PORTS } from './port-row-height';
 import { PortSocket } from './PortSocket';
@@ -42,7 +42,7 @@ function PortNumbers({ ports, low }: { ports: readonly number[]; low: boolean })
   const shown = ports.slice(0, SHOWN_PORTS);
   const more = ports.slice(SHOWN_PORTS).map(port => `:${port}`).join(' ');
   return (
-    <span className={cn('flex w-16 flex-none flex-col font-mono font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]', low && ports.length > 1 ? 'text-body-lg' : 'text-title')}>
+    <span className={cn('flex w-15.5 flex-none flex-col font-mono font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]', low && ports.length > 1 ? 'text-body-lg' : 'text-title')}>
       {shown.map(port => <span key={port} style={{ lineHeight: `${PORT_LINE}px` }}>:{port}</span>)}
       {more ? (
         <span title={more} data-testid="monitor-more-ports" className="pl-0.5 font-sans text-label font-normal text-[color:var(--color-text-secondary)]" style={{ lineHeight: `${PORT_LINE}px` }}>
@@ -71,7 +71,7 @@ function ServerWords({ line, size, nowMs }: { line: PortLine; size: ResourceSize
   const t = useTranslations('workStatus');
   const openFor = useOpenFor();
   const short = size === 's';
-  const { session, holder, folder, startedAtMs } = line;
+  const { session, holder, script, processes, folder, startedAtMs } = line;
   const what = line.name ?? t(`load.tool.${line.tool}`);
   const whose = {
     session: null,
@@ -82,7 +82,10 @@ function ServerWords({ line, size, nowMs }: { line: PortLine; size: ResourceSize
   }[holder];
   return (
     <div className="min-w-0 flex-1">
-      <p title={what} className="truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{what}</p>
+      <p className={cn('flex items-baseline font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', short ? 'gap-1.5' : 'gap-2.5')}>
+        {script ? <ScriptName script={script} className="font-mono" /> : <span title={what} className="truncate">{what}</span>}
+        {processes > 1 ? <span className="ml-auto flex-none text-label font-normal leading-label text-[color:var(--color-text-tertiary)]">{t('resources.processes', { count: processes })}</span> : null}
+      </p>
       <p className={cn('flex h-4.5 items-center text-label leading-label text-[color:var(--color-text-tertiary)]', short ? 'gap-2' : 'gap-2.5')}>
         {folder ? <FolderName folder={folder} className="font-mono text-[color:var(--color-text-secondary)]" /> : null}
         {session ? (

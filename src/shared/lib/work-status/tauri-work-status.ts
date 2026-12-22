@@ -480,7 +480,10 @@ export interface ServerStopOffer {
   id: number;
 }
 
-/** One process that listens on a TCP port. An agent program's own ports have no row. */
+/**
+ * One server: a process that listens on a TCP port, or several of one script, folder and holder that
+ * started together. An agent program's own ports have no row.
+ */
 export interface PortRow {
   /** Ascending, each once; never empty. */
   ports: number[];
@@ -489,11 +492,15 @@ export interface PortRow {
   tool: LoadTool;
   /** The program's name; `null` for one its kind tells, Node.js or Python. */
   name: string | null;
+  /** The file name of the script a Node.js or Python program runs; `null` when it has none to show. */
+  script: string | null;
+  /** How many processes it stands for; more than one is never a session's and has no Stop. */
+  processes: number;
   /** The name of its working folder, after the name of one above it when that tells more; empty when there is none to show. */
   folder: string[];
-  /** Seconds since the epoch. */
+  /** When the oldest process started, in seconds since the epoch. */
   startedAt: number | null;
-  /** The process's own memory; `null` when not read. */
+  /** Its processes' own memory; `null` when not read. */
   memoryBytes: number | null;
   /** `null`: no Stop for this one. */
   stop: ServerStopOffer | null;
