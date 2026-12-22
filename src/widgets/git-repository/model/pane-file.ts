@@ -16,6 +16,12 @@ export interface PaneFile {
   hasLines: boolean;
   isSecret: boolean;
   row: GitChangedRow | null;
+  /** The list no longer has it: what became of it stands in its place. */
+  isGone?: boolean;
+}
+
+export function goneFile(path: string): PaneFile {
+  return { path, oldPath: null, change: "modified", stamp: null, added: null, removed: null, folded: false, hasLines: false, isSecret: false, row: null, isGone: true };
 }
 
 /** The changed lines of a commit's file that start folded, as Rust folds an uncommitted one. */

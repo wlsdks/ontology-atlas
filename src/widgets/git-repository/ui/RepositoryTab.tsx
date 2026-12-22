@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -13,6 +14,7 @@ import { useToast } from "@/shared/ui";
 import { begin, isLate, isTicked, keepListed, setTick, toggleAll, type Ticks } from "../model/ticks";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
+import { fileActs } from "../model/file-acts";
 import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
@@ -23,6 +25,7 @@ import { FileList, type ListHandle } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
 import { ListNotice } from "./files/ListNotice";
 import { useRowWords } from "./files/use-row-words";
+import { HeldFiles } from "./held/HeldFiles";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
@@ -30,6 +33,7 @@ import { CommitList } from "./history/CommitList";
 import { PastCommitsHeading } from "./history/PastCommitsHeading";
 import { CommitPane } from "./pane/CommitPane";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
+import { useDiscards } from "./use-discards";
 
 /** The past commits' heading at the foot of the files. */
 const FLOOR = 44;
@@ -94,6 +98,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   const name = useCommitName(vaultPath, shown?.head);
   const [opened, setOpened] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
 
+  const sectionRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
   const commitsRef = useRef<HTMLDivElement | null>(null);
@@ -115,12 +120,9 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   };
 
   const isClean = shown !== null && shown.total === 0;
-  /** The commit beside the list; with nothing uncommitted the newest, until the person opens another. */
-  const commitShown = opened?.hash ?? (isClean ? past.newest : null);
   const openCommit = useCallback((hash: string) => setOpened({ hash, changedMeanwhile: NONE_MEANWHILE }), [setOpened]);
 
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
-  const files = useMemo(() => listed.map(fileOfRow), [listed]);
   const stalePaths = useMemo(
     () => new Set(rows.filter((row) => lines.state.seen.has(row.path) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
     [rows, lines.state],
@@ -212,7 +214,35 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   const tickedRows = () => rows.filter((row) => isTicked(ticks, row));
   /** The state the person saw: that of the lines on the screen, else of the row. */
   const shownStamp = (row: GitChangedRow) => (lines.state.seen.has(row.path) && lines.state.held.get(row.path)?.answer.stamp) || row.stamp;
+  const discards = useDiscards({
+    vaultPath,
+    listed,
+    isCommitOpen: opened !== null,
+    canPress: run === null,
+    stampOf: shownStamp,
+    chosenOf: (row) => (ticks.begun || ticks.byHand.has(row.path) ? isTicked(ticks, row) : null),
+    readAgain: () => Promise.all([refresh(true), onActed()]),
+    linesRef,
+    sectionRef,
+    onOpen: openFile,
+    onActed: () => changeNextCommit(vaultPath, { said: saidAfterAnEdit(nextCommitOf(vaultPath).said) }),
+    onRenew: (path) => {
+      lines.renew(path);
+      void refresh(true);
+    },
+    onShowInFolder: openInEditor,
+    onBack: (path, chosen) => {
+      if (chosen === null) return;
+      const { ticks: before } = nextCommitOf(vaultPath);
+      changeNextCommit(vaultPath, { ticks: { ...before, byHand: new Map(before.byHand).set(path, chosen) } });
+    },
+  });
+  const { files } = discards;
+  /** The commit beside the list; with nothing uncommitted the newest, until the person opens another. */
+  const commitShown = opened?.hash ?? (isClean && !discards.hasResult ? past.newest : null);
+
   const onCommit = () => {
+    fileActs.change(vaultPath, { asked: null, said: null });
     name.forgetSaid();
     void commit(vaultPath, {
       subject: next.title.trim(),
@@ -246,12 +276,23 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
   const again = () => void refresh(true);
   return (
     <section
+      ref={sectionRef}
       data-testid="git-repository"
       data-folder={vaultPath}
       // The page's box, so the column starts under the bar's folder name at every width.
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Escape" || !discards.isAsking) return;
+        event.stopPropagation();
+        discards.onCancel();
+      }}
       className="flex min-h-0 flex-1 @max-[1036px]/git:[--git-code-gutter:var(--git-code-gutter-narrow)] [--git-edge:max(2.5rem,calc((100cqw-var(--page-max))/2+2.5rem))]"
     >
-      <div className="flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]">
+      <div
+        className={cn(
+          "flex w-[calc(var(--git-edge)+var(--git-list-w))] shrink-0 flex-col pl-(--git-edge) @max-[1036px]/git:w-[calc(var(--git-edge)+var(--git-list-w-narrow))] @min-[1636px]/git:w-[calc(var(--git-edge)+var(--git-list-w-wide))]",
+          discards.isAsking && "opacity-(--opacity-stepped-back)",
+        )}
+      >
         {shown && !isClean ? (
           <div ref={placeRef} className="shrink-0 pt-4 pr-7 @max-[1036px]/git:pr-5">
             <CommitForm
@@ -289,6 +330,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
                 {madeWords ?? <CommitRefused said={said} branch={shown.branch} />}
               </div>
             ) : null}
+            <HeldFiles {...discards.held} room={room} className="max-h-80 shrink-0 overflow-y-auto pt-4" />
             <div className="mt-3 flex h-10 items-center gap-2 border-b border-[color:var(--color-divider)] pb-1">{heading}</div>
           </div>
         ) : null}
@@ -324,7 +366,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
                   ticks={ticks}
                   stalePaths={stalePaths}
                   inView={commitShown === null ? inView : null}
-                  isActing={run !== null}
+                  isActing={run !== null || discards.isActing}
                   room={room}
                   floor={FLOOR}
                   scrollRef={scrollRef}
@@ -333,6 +375,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
                   onRead={readFile}
                 />
               </div>
+              <HeldFiles {...discards.held} room={room} className="mt-4 border-t border-[color:var(--color-divider)] pt-2" />
               <div data-closes-up="" className="sticky bottom-0 z-1 mt-5 flex h-11 items-center gap-2 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)]">
                 {heading}
               </div>
@@ -386,6 +429,7 @@ export function RepositoryTab({ vaultPath, status, onActed }: {
           wordsOf={wordsOf}
           onInView={readOn}
           onEditor={openInEditor}
+          acts={discards.paneActs}
           onEscape={() => {
             if (inView !== null) filesRef.current?.focus(inView);
           }}

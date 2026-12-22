@@ -1,4 +1,4 @@
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** One file's name for a sentence that ends in "and N more". */
 export function firstAndMore(paths: readonly string[]): { name: string; more: number } {

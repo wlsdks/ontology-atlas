@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -16,15 +17,19 @@ const BESIDE = "shrink-0 text-label text-[color:var(--color-text-secondary)]";
 
 /**
  * Over a file's lines: its tick, name and whole folder, what its row says of it, and at the right edge how
- * many lines changed, nothing else. Stays while they are read.
+ * many lines changed and its one press. Stays while they are read.
  */
-export function FileHeading({ file, words, tick, onRenew }: {
+export function FileHeading({ file, words, tick, onRenew, press, children }: {
   file: PaneFile;
   words: RowWords;
   /** `null` for a file that has no tick. */
   tick: { ticked: boolean; onTick: (path: string, on: boolean) => void } | null;
   /** Set while its lines are out of date. The sentence stays with the heading, wherever the reading is. */
   onRenew: ((path: string) => void) | null;
+  /** At the right edge, after the line counts. */
+  press?: ReactNode;
+  /** Said or asked of the file: it stays under the heading wherever the reading is. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("atlasGit");
   // These have a whole sentence under the heading, and no lines to count.
@@ -67,12 +72,14 @@ export function FileHeading({ file, words, tick, onRenew }: {
           ) : null}
         </h3>
         {isRefused || words.instead !== null ? null : <LineCounts added={file.added} removed={file.removed} className="text-body" />}
+        {press}
       </div>
       {onRenew ? (
         <PaneSentence warns press={{ label: t("files.again"), run: () => onRenew(file.path) }}>
           {t("files.changedSinceBody")}
         </PaneSentence>
       ) : null}
+      {children}
     </div>
   );
 }

@@ -1,9 +1,7 @@
-import { useCallback, useSyncExternalStore } from "react";
-
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { GitCommitAnswer } from "@/shared/lib/git/repository/commit";
-import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
+import { folderMemory } from "./folder-memory";
 import { afterCommit, NO_TICKS, type Ticks } from "./ticks";
 
 /** Where the push of *Commit and push* stands: `held` waits for the person to look at what else went in. */
@@ -48,27 +46,11 @@ export interface NextCommit {
 
 const NOTHING_PREPARED: NextCommit = { ticks: NO_TICKS, title: "", description: null, pushesToo: false, run: null, said: null };
 
-const keyOf = (vaultPath: string) => `${vaultPath}:git-next-commit`;
-const listeners = new Set<() => void>();
-
-export const nextCommitOf = (vaultPath: string): NextCommit => readArrivalMemory<NextCommit>(keyOf(vaultPath)) ?? NOTHING_PREPARED;
-
-export function changeNextCommit(vaultPath: string, change: Partial<NextCommit>): void {
-  const next = { ...nextCommitOf(vaultPath), ...change };
-  writeArrivalMemory(keyOf(vaultPath), next, `${next.title}${next.description ?? ""}`.trim() !== "");
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-
-export function useNextCommit(vaultPath: string): [NextCommit, (change: Partial<NextCommit>) => void] {
-  const next = useSyncExternalStore(subscribe, () => nextCommitOf(vaultPath), () => NOTHING_PREPARED);
-  const change = useCallback((part: Partial<NextCommit>) => changeNextCommit(vaultPath, part), [vaultPath]);
-  return [next, change];
-}
+export const { of: nextCommitOf, change: changeNextCommit, use: useNextCommit } = folderMemory(
+  "git-next-commit",
+  NOTHING_PREPARED,
+  ({ title, description }) => `${title}${description ?? ""}`.trim() !== "",
+);
 
 /** A commit exists now that did not before the press. */
 function wasMade(said: CommitSaid): boolean {

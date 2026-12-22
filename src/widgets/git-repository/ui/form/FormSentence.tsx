@@ -4,6 +4,7 @@ import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui";
 
 const INK = {
+  primary: "text-[color:var(--color-text-primary)]",
   secondary: "text-[color:var(--color-text-secondary)]",
   tertiary: "text-[color:var(--color-text-tertiary)]",
   warning: "text-[color:var(--color-status-warning)]",
