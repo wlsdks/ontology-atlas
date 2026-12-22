@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use regex::Regex;
+use vault_document::{Document, RawShape};
 
 use crate::JS_SPACE;
 
@@ -31,6 +32,9 @@ pub struct RawSection {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentSections {
+    /// The YAML block that opens the file, through its closing line, byte for byte; empty when none
+    /// does. None of its lines is a title or a section.
+    pub frontmatter: String,
     /// The first `# ` line before the first `##`.
     pub title: Option<String>,
     /// What stands before the first `##`, the title line excluded.
@@ -38,8 +42,9 @@ pub struct DocumentSections {
     pub sections: Vec<RawSection>,
 }
 
-/// `text` split into its title, its introduction and its sections.
+/// `text` split into its frontmatter, its title, its introduction and its sections.
 pub fn split_document(text: &str) -> DocumentSections {
+    let (frontmatter, text) = text.split_at(frontmatter_end(text));
     let lines = lines_of(text);
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -104,9 +109,19 @@ pub fn split_document(text: &str) -> DocumentSections {
         index = next;
     }
     DocumentSections {
+        frontmatter: frontmatter.to_string(),
         title,
         intro: trim(&intro).to_string(),
         sections,
+    }
+}
+
+/// Where the block a vault reader takes for frontmatter ends; 0 when no block opens the file.
+fn frontmatter_end(text: &str) -> usize {
+    let document = Document::from_text(text);
+    match document.shape() {
+        RawShape::Framed => document.body_range().start,
+        RawShape::Empty | RawShape::Plain | RawShape::Unclosed => 0,
     }
 }
 
