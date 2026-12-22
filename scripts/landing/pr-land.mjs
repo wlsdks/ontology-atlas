@@ -5,7 +5,8 @@
  * ready, its one run is awaited, and green merges it directly; red goes back to its author
  * unqueued. A head behind `main` also runs every contract and the tests reaching both sides on the
  * trial merge. Anything else enqueues with the `landing-queue` label, and the lock-holding conductor
- * merges queued PRs into a train with one CI run, bisecting red trains.
+ * merges queued PRs into a train with one CI run, bisecting red trains. Before either spends CI, the
+ * checks that take seconds run here on the trial merge, and a failure refuses that PR alone.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,7 @@ import { mainWorktree } from './bundle-branches.mjs';
 import { DEFAULT_BATCH, QUEUE_LABEL, landingRoute, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
 import { awaitOwnCi, tryFastPath } from '../lib/landing/pr-land/direct-merge.mjs';
 import { worktreeToRemove, defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
+import { refusedByFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { LOCK_REF, describeLock } from '../lib/landing/pr-land/landing-lock.mjs';
 import { missingChangeRecord, refuseLanding } from '../lib/landing/pr-land/landing-refusals.mjs';
 import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLockState, readProtection } from '../lib/landing/pr-land/landing-state.mjs';
@@ -155,6 +157,7 @@ function landOne({ args, deps }) {
     else if (route.route === 'red' && !args.wait) return reportOwnRed({ number, failed: route.failed, deps });
     // `--no-wait` keeps its meaning: queue and leave. Waiting on its own run is for a lander that stays.
     else if ((route.route === 'own-ci' || route.route === 'red') && args.wait) {
+      if (current.isDraft && refusedByFastChecks({ pr: current, deps, args })) return 1;
       const own = awaitOwnCi({ pr: current, deps, args, requiredContexts, deadline, red: route.route === 'red' ? route.failed : null });
       current = own.pr ?? current;
       if (own.state === 'red' && !own.failed.every((check) => tolerated.includes(check.name))) {
@@ -176,6 +179,8 @@ function landOne({ args, deps }) {
     } else if (route.route !== 'merge') deps.log('taking the train');
   }
 
+  // One already queued may ride a train now; its checks ran when it was queued.
+  if (!hasQueueLabel(current) && refusedByFastChecks({ pr: current, deps, args })) return 1;
   const sinceIso = new Date(deps.now()).toISOString();
   if (!hasQueueLabel(current) && !deps.gh.addLabel(number)) {
     deps.error(`could not put the \`${QUEUE_LABEL}\` label on PR #${number}; nothing was queued`);
@@ -244,6 +249,7 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
       deps.log(`PR #${args.number} is already ready; CI has been asked for`);
       return 0;
     }
+    if (refusedByFastChecks({ pr, deps, args })) return 1;
     deps.gh.markReady(args.number);
     deps.log(`PR #${args.number} is ready: one CI run is now firing, and every later push runs it again. \`pnpm pr:land ${args.number}\` waits for it and merges directly when it qualifies for the fast path.`);
     return 0;
