@@ -173,6 +173,16 @@ body *::-webkit-scrollbar {
   transition-duration: var(--motion-fast);
 }
 
+/* Behind the front toast an earlier one is only an edge, with no half-covered words; pointing at the stack opens it. */
+[data-sonner-toaster] [data-sonner-toast].app-toast[data-front='false'][data-expanded='false'] {
+  max-width: 8rem;
+  overflow: hidden;
+
+  > * {
+    opacity: 0;
+  }
+}
+
 /*
  * A pane-anchored toast's right wall, the conversation dock, exists only from `xl`; the reserve
  * collapses to 0 below it. Each dock writes `--app-right-dock-width` on the root
