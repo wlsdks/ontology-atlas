@@ -17,7 +17,12 @@
     "fde": "FDE"
   },
   "contents": "{docs} 篇文档 · {concepts} 个概念",
+  "organizationContents": "组织文档 {documents} 个 · 资料 {sources} 个",
+  "organizationUnit": "文档",
+  "conceptUnit": "概念",
   "contentsUncounted": "尚未统计",
+  "showAll": "全部显示（{count} 个）",
+  "showFewer": "收起",
   "openedAgo": "{when} 打开",
   "age": {
     "justNow": "刚刚",
@@ -41,7 +46,8 @@
     "listTitle": "最近打开的文件夹",
     "releaseValve": "列表里只剩一个文件夹时，下次启动会直接打开它。",
     "helpLabel": "关于选择文件夹",
-    "closeHelp": "关闭"
+    "closeHelp": "关闭",
+    "kept": "Atlas 会记住你最近打开的 20 个文件夹。找不到的文件夹不计入其中，在你清理之前会一直保留。"
   },
   "locate": "重新定位",
   "locateFolder": "通过文件夹选择器重新定位 {name}",
@@ -110,14 +116,7 @@
     "createAction": "创建",
     "createChooseAction": "选择并创建"
   },
-  "lead": {
-    "continue": "继续",
-    "others": "其他文件夹",
-    "statDocs": "篇文档",
-    "statConcepts": "个概念"
-  },
   "door": {
-    "contents": "概念 {concepts} · 文档 {docs}",
     "another": "打开其他文件夹…",
     "missing": "{count} 个找不到",
     "cleanUp": "清理",
