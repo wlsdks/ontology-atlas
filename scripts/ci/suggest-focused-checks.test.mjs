@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { createPassStore } from '../lib/ci/check-passes.mjs';
 import { SILENT_EXIT } from '../lib/ci/watched-step.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';

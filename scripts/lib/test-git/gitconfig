@@ -1,0 +1,13 @@
+# The one Git configuration a test's repositories are read with (`own-git-config.mjs`).
+[user]
+	name = Fixture
+	email = fixture@example.invalid
+[init]
+	defaultBranch = main
+[core]
+	excludesFile = /dev/null
+	attributesFile = /dev/null
+[gc]
+	auto = 0
+[maintenance]
+	auto = false

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 
+import '../lib/test-git/own-git-config.mjs';
 import { contentTree, proofFile, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 import { rules as DOCS_RULES } from '../lib/check-rules/docs.mjs';
 import { fastCheckPlan, selectNodeTestFiles } from '../lib/prepush/fast-checks.mjs';
@@ -32,7 +33,7 @@ function hookFixture(t, changes) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), content);
   };
-  git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test');
+  git('init', '-q');
   put('README.md', 'base\n'); git('add', 'README.md'); git('commit', '-qm', 'base');
   const base = git('rev-parse', 'HEAD');
   git('update-ref', 'refs/remotes/origin/main', base);
@@ -266,7 +267,7 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-names-'));
     try {
       const git=(...args)=>execFileSync('git',args,{cwd,stdio:'pipe'});
-      git('init'); git('config','user.email','test@example.com'); git('config','user.name','Test');
+      git('init');
       writeFileSync(join(cwd,'README.md'),'base'); git('add','.'); git('commit','-m','base');
       git('update-ref','refs/remotes/origin/main','HEAD');
       const hostile = ['src/probe$(touch PWNED).ts', "src/quote'`touch PWNED2`.ts"];
@@ -359,7 +360,7 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     const cwd = mkdtempSync(join(tmpdir(), 'atlas-hook-proven-'));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' }).trim();
-    git('init'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test');
+    git('init');
     mkdirSync(join(cwd, 'src')); writeFileSync(join(cwd, 'src/a.ts'), 'export const a = 1;\n'); git('add', '.'); git('commit', '-m', 'base');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     const base = treeOf('HEAD', { cwd });

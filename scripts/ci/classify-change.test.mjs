@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
