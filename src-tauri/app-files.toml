@@ -509,7 +509,7 @@ cap = "200 lines"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/<vault key>/search.sqlite"
+path = "vault-index/<index format>/<vault key>/search.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [
   "create",
@@ -527,7 +527,7 @@ newer_case = "a_second_build_keeps_the_first_builds_index"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/<vault key>/rows.sqlite"
+path = "vault-index/<index format>/<vault key>/rows.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [
   "create",
@@ -545,7 +545,7 @@ newer_case = "a_second_build_keeps_the_first_builds_index"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/<vault key>/vectors.sqlite"
+path = "vault-index/<index format>/<vault key>/vectors.sqlite"
 owner = "vault_index::vectors::writer"
 written_by = ["StoreWriter::locked"]
 kind = "derived"
@@ -555,7 +555,7 @@ newer_case = "a_second_build_keeps_the_first_builds_index"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/<vault key>/index.lock"
+path = "vault-index/<index format>/<vault key>/index.lock"
 owner = "vault_index::lifecycle"
 written_by = ["lock_writer", "try_lock_writer", "try_lock_writer_making_lock"]
 kind = "derived"
@@ -563,7 +563,7 @@ newer_case = "a_second_build_keeps_the_first_builds_index"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/<vault key>/vault-index.marker"
+path = "vault-index/<index format>/<vault key>/vault-index.marker"
 owner = "vault_index::lifecycle"
 written_by = ["create_index_dir"]
 kind = "derived"
@@ -571,7 +571,7 @@ newer_case = "a_second_build_keeps_the_first_builds_index"
 
 [[file]]
 place = "cache"
-path = "vault-index/1001-1-2-4/last-opened"
+path = "vault-index/<index format>/last-opened"
 owner = "vault_index::formats"
 written_by = ["adopt_earlier_index", "stamp_opened"]
 kind = "derived"
