@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from 'use-intl';
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyFocusAddress } from '@/entities/project';
 import { Button, Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -47,7 +47,7 @@ export function RecheckDetailPane({ row, group, place, board }: { row: RecheckRo
       <p className="line-clamp-5 text-label leading-body text-[color:var(--color-text-secondary)]">{row.summary}</p>
     </> : null}
     <div className="mt-4 grid grid-cols-2 gap-2">
-      {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={SECONDARY}>{reach('openDocument')}</Link> : null}
+      {row.docSlug !== null ? <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} aria-label={reach('openDocumentLabel', { concept: row.name })} className={SECONDARY}>{reach('openDocument')}</Link> : null}
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>

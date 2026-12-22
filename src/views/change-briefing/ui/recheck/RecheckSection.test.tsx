@@ -8,6 +8,7 @@ import ko from '../../../../../messages/ko.json';
 vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
+import { LocalVaultProvider } from '@/entities/vault-session';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { triageRecheck, type RecheckCauseInfo } from '../../model/recheck-triage';
@@ -38,7 +39,9 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
 const onOpenFolder = vi.fn();
 const view = (reading: Omit<RecheckReading, 'intact'> & { intact?: number }, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
-    <RecheckSection reading={{ intact: 0, ...reading }} board={board} searched="/work/atlas-code" onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
+    <LocalVaultProvider>
+      <RecheckSection reading={{ intact: 0, ...reading }} board={board} searched="/work/atlas-code" onOpenFolder={onOpenFolder} onSeeMerged={onSeeMerged} />
+    </LocalVaultProvider>
   </IntlProvider>
 );
 
@@ -56,6 +59,20 @@ describe('Recheck', () => {
     expect(within(pane).getByRole('link', { name: 'Open the document of Account closure' }).getAttribute('href')).toContain('slug=capabilities%2Faccount-closure');
     expect(within(pane).getByRole('link', { name: 'Show Account closure on the map' }).getAttribute('href')).toContain('capability%3Aclosure');
     expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
+  });
+
+  it('keeps the chosen row, in sight in its group, when the person comes back from its document', () => {
+    const many = Array.from({ length: 9 }, (_, at) => ({ id: `capability:c${at}`, title: `Concept ${at}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${at}`] })) as never[];
+    const recheck = buildRecheck({ locale: 'en', nodes: many, reviewRows: [], stalePaths: new Map(many.map((_, at) => [`capability:c${at}`, { path: `src/c${at}.ts`, gone: true }])) });
+    const page = view({ recheck, availability: 'measured', reading: false, mapCheck: null });
+    const { unmount } = render(page);
+    fireEvent.click(screen.getByRole('button', { name: /3 more/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Concept 8/ }));
+    expect(screen.getByRole('link', { name: 'Open the document of Concept 8' }).getAttribute('href')).toContain('via=review');
+    unmount();
+    render(page);
+    expect(screen.getByRole('button', { name: /^Concept 8/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('recheck-pane')).getByRole('heading')).toHaveTextContent('Concept 8');
   });
 
   it('says the commits behind the changes could not be read', () => {

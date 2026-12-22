@@ -15,8 +15,11 @@ the concept documents are a view of the map, not a Wiki tab. The last row of the
 menu, **Documents** (`map-open-documents`), opens `/docs/`: the selected concept's
 own document when one is selected, otherwise the documents last open. The rail lights Map there.
 The header names the view, switches between Concept documents and Concept sets
-(`ontologyView=documents|sets`), and **Back to the map** returns to the map, to the concept the
-document was opened from (`via=topology:<id>`) when there is one. `/library/?tab=ontology` and
+(`ontologyView=documents|sets`), and
+one button leads back to where the document was opened from: **Back to the map** with the concept it
+came from selected, or the one still selected there; **Back to Review**, which keeps its tab and the
+chosen row; or **Back to Domains**, which keeps the chosen concept (2026-12-22: every way back led to
+the map, and from the full detail without its concept). `/library/?tab=ontology` and
 `?tab=collections` replace themselves with `/docs/`, keeping every other key and the fragment.
 No node click opens it: the map's compact panel stays the first read.
 

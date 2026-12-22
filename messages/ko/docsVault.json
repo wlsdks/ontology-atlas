@@ -396,6 +396,8 @@
     "conceptDocuments": "개념 문서",
     "conceptSets": "개념 묶음",
     "backToMap": "지도로 돌아가기",
+    "backToReview": "리뷰로 돌아가기",
+    "backToDomains": "도메인으로 돌아가기",
     "allDocuments": "모든 문서"
   },
   "tree": {

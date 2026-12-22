@@ -40,7 +40,7 @@ import {
   useVaultDocs,
   useVaultManifest,
 } from "@/features/project-data-source";
-import { docsVaultAddress, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
+import { docsVaultAddress, openedFromProject, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
@@ -384,7 +384,7 @@ export function ProjectDetailPage({
     );
     // The project's own address as text, the form a `returnTo` query carries back here.
     const projectReturnTo = textOfAddress(projectDetailAddress(project.slug));
-    const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
+    const documentAddress = docsVaultAddress({ slug: projectDoc?.slug, via: openedFromProject(project.slug) });
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
     const projectName = displayName ?? project.name;
     const buildPrompt = t("emptyBuildPrompt", { slug: quotedLine(project.slug) });
@@ -509,6 +509,7 @@ export function ProjectDetailPage({
             windowDays={recentChanges.windowDays}
             changedReading={recentChanges.reading}
             docs={vaultDocs}
+            projectSlug={project.slug}
             nowMs={nowMs}
           />
         )}

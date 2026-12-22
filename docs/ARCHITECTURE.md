@@ -1487,7 +1487,7 @@ to an agent.
 | `hub` · `c` · `impact` · `pulse` · `index` · `create` | `/`, `/topology` | focused hub · category · impact mode · pulse window · INDEX panel state · legacy create-node intent | see `src/views/home/model/route-state/url-state.ts` |
 | `workbench` · `edit` | `/topology` | contextual writer state · optional relation/target | `edit` \| `create`; `edit=<relation>:<targetId>` |
 | `recent` · `ask` | `/`, `/topology` | recent-change lens · agent first-words intent | typed parsers in `src/views/home/model/route-state/url-state.ts` |
-| `via` | `/docs` | the map node the document crumb returns to; a retired `insights:<tab>` marker is ignored everywhere | `topology:<nodeId>` |
+| `via` | `/docs` | the screen the document was opened from, which its way back returns to; any other marker leads to the map | `topology:<nodeId>`, `review`, `project:<slug>` |
 | `lens` | `/`, `/topology` | a lens over the Flat map (installed app) | `workarounds` |
 | `constellation` | `/topology` | saved Map task scope or creation intent | stable folder UUID \| `new` |
 | `node` | `/ontology` (redirect) | node to focus after redirect → `?p=` | node id (translated by `translateOntologyDeeplinkToTopologyParam`) |

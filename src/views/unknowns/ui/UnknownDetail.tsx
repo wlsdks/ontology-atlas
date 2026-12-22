@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -154,7 +154,7 @@ export function UnknownDetail({
           {raised ? null : (
             <Link {...topologyReturnAddress(row.slug)} data-testid="unknowns-show-on-map" className={linkClass}>{tMap('show')}</Link>
           )}
-          <Link {...docsVaultAddress({ slug: row.slug })} data-testid="unknowns-open-document" className={linkClass}>{tDetail('openDocument')}</Link>
+          <Link {...docsVaultAddress({ slug: row.slug, via: OPENED_FROM_REVIEW })} data-testid="unknowns-open-document" className={linkClass}>{tDetail('openDocument')}</Link>
         </span>
       </div>
 

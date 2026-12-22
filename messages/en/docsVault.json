@@ -396,6 +396,8 @@
     "conceptDocuments": "Concept documents",
     "conceptSets": "Concept sets",
     "backToMap": "Back to the map",
+    "backToReview": "Back to Review",
+    "backToDomains": "Back to Domains",
     "allDocuments": "All documents"
   },
   "tree": {

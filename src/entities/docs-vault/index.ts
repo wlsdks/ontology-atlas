@@ -33,4 +33,4 @@ export {
 export { noteOfProject, writtenDescription } from './lib/projects/project-note';
 export { projectOfRow, type FolderProject } from './lib/projects/project-of-row';
 export type { VaultOntologyDerivation } from './model/vault-ontology';
-export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
+export { OPENED_FROM_REVIEW, docsVaultAddress, openedFromProject, parseOpenedFromProject } from './lib/doc-navigation/docs-vault-address';

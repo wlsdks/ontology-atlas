@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc } from "@/entities/docs-vault";
+import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
@@ -53,6 +55,7 @@ export function ProjectOverviewBody({
   windowDays,
   changedReading,
   docs,
+  projectSlug,
   nowMs,
 }: {
   domains: readonly DomainCompositionRow[];
@@ -65,12 +68,19 @@ export function ProjectOverviewBody({
   windowDays: number;
   changedReading: boolean;
   docs: readonly VaultDoc[];
+  projectSlug: string;
   nowMs: number;
 }) {
   const t = useTranslations("projectPages.detail");
   const locale = useLocale();
   const noCapabilityTitle = t("noCapability");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The concept chosen here stays chosen across a visit to its document, for the app's run.
+  const [remembered, remember] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:domains:${projectSlug}:selected`, null);
+  const [selectedId, setSelectedId] = useState<string | null>(remembered);
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    remember(id);
+  };
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [highlightedElementId, setHighlightedElementId] = useState<string | null>(null);
 
@@ -105,7 +115,7 @@ export function ProjectOverviewBody({
   // A selection whose concept left the vault, or whose fold a resize undid, is cleared as it is seen.
   if (selectedId !== null && !selectionShown) setSelectedId(null);
 
-  useScreenEscape(selectedId !== null, () => setSelectedId(null));
+  useScreenEscape(selectedId !== null, () => select(null));
 
   const inspectorDrift = (capabilityId: string | null): DriftMarks | null => {
     if (!capabilityId) return null;
@@ -138,7 +148,7 @@ export function ProjectOverviewBody({
             selectedSlot={selectedSlot}
             highlightedElementId={highlightedElementId}
             onSelect={(id, elementId = null) => {
-              setSelectedId(id);
+              select(id);
               setHighlightedElementId(id === null ? null : elementId);
             }}
             linkedId={linkedId}
@@ -171,13 +181,14 @@ export function ProjectOverviewBody({
               key={selectedCell.id}
               cell={selectedCell}
               domainTitle={selectedDomain.title}
+              projectSlug={projectSlug}
               drift={inspectorDrift(selectedCell.capabilityId)}
               recent={selectedCell.capabilityId !== null && marks.changedIds.has(selectedCell.capabilityId)}
               path={selectedCell.docSlug === null ? null : (pathByDocument.get(selectedCell.docSlug) ?? null)}
               recentElementIds={marks.changedIds}
               highlightedElementId={highlightedElementId}
               onHighlightElement={setHighlightedElementId}
-              onClose={() => setSelectedId(null)}
+              onClose={() => select(null)}
             />
           ) : selectedFold && selectedId ? (
             <FoldInspector
@@ -187,10 +198,10 @@ export function ProjectOverviewBody({
               groups={selectedFold.groups}
               recentIds={marks.changedIds}
               onSelectCell={(cellId) => {
-                setSelectedId(cellId);
+                select(cellId);
                 setHighlightedElementId(null);
               }}
-              onClose={() => setSelectedId(null)}
+              onClose={() => select(null)}
             />
           ) : null}
         </InspectorSeat>

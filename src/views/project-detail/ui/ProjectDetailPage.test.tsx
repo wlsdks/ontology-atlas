@@ -111,13 +111,13 @@ describe("ProjectDetailPage", () => {
     mocks.vaultDocs = [projectDoc("project", SLUG)];
     const { unmount } = renderPage();
     openMoreMenu();
-    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?slug=project");
+    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?slug=project&via=project%3Aontology-atlas");
     unmount();
 
     mocks.vaultDocs = [];
     renderPage();
     openMoreMenu();
-    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/");
+    expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?via=project%3Aontology-atlas");
   });
 
   it("leads with one filled map action, then the hand-off copy, and keeps the rest in one menu", () => {
@@ -367,6 +367,17 @@ describe("ProjectDetailPage", () => {
     expect(await screen.findByTestId("project-detail-inspector")).toHaveTextContent(last.textContent!.replace(/\d+$/, ""));
     // The fold stands for the capability it holds while that one is shown.
     expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the chosen concept when the person comes back from its document, whose way back names this page", () => {
+    mocks.insightNodes = BASE_NODES.map((node) => (node.kind === "capability" ? { ...node, evidenceIds: ["capabilities/mcp-server"] } : node));
+    mocks.insightEdges = BASE_EDGES;
+    const first = renderPage();
+    fireEvent.click(screen.getByTestId("project-detail-capability-cell"));
+    expect(screen.getByTestId("project-detail-inspector-document").getAttribute("href")).toContain("via=project%3Aontology-atlas");
+    first.unmount();
+    renderPage();
+    expect(screen.getByTestId("project-detail-inspector")).toHaveTextContent("MCP Server");
   });
 
   it("marks and counts to review every kind of concept, and says the folder's whole beside this project's part", () => {

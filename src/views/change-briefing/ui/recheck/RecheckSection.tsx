@@ -1,6 +1,8 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
@@ -44,7 +46,7 @@ export function RecheckSection({ reading, board, searched, onOpenFolder, onSeeMe
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
   const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && availability !== 'reading' && mapCheck?.found.state !== 'failed';
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const selection = useSelection(board, chosen);
   const { gone, moved } = staleParts(triage);
   const onlyGone = remaining > 0 && gone === remaining;

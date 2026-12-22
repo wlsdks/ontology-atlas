@@ -396,6 +396,8 @@
     "conceptDocuments": "概念文档",
     "conceptSets": "概念集",
     "backToMap": "返回地图",
+    "backToReview": "返回审阅",
+    "backToDomains": "返回领域",
     "allDocuments": "全部文档"
   },
   "tree": {
