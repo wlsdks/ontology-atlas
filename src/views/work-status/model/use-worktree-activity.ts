@@ -17,8 +17,11 @@ const MINUTE_MS = 60_000;
  * within it. A read costs about 0.4 s of `git` CPU on a repository of 22,000 files.
  */
 export const ACTIVITY_BEAT_MS = MINUTE_MS / READS_A_MINUTE;
-/** Rust drops the uncommitted lists this long after the last ask, and only a read fills them. */
-const LISTS_HELD_MS = 10_000;
+/**
+ * Rust drops the uncommitted lists 10 s after the last ask, and only a read fills them. An ask that
+ * starts within this long of the last one still found them held.
+ */
+const LISTS_SURELY_HELD_MS = 9_000;
 
 /** The beat for one worktree when this many are running: 10 s alone, 2 minutes for twelve. */
 export function beatFor(runningCount: number): number {
@@ -28,8 +31,11 @@ export function beatFor(runningCount: number): number {
 interface Visit {
   atMs: number;
   stamp: string | null;
-  /** The read got no answer: it failed, or Rust was busy with another. Due again on the beat, running or not. */
-  unanswered: boolean;
+  /**
+   * When to read again though nothing changed and no agent runs there: on the beat after no answer
+   * (it failed, or Rust was busy with another), in a minute after Git ran out of time for the files.
+   */
+  again: 'onBeat' | 'inAMinute' | null;
 }
 
 /**
@@ -80,7 +86,7 @@ export function nextToRead(
  * Each shown worktree's newest commit subjects and uncommitted files. While the screen is visible
  * it stats the worktrees every one to four seconds (slower while none is due) and reads, one at a
  * time, the one `nextToRead` names. A worktree nobody works in costs nothing after its first read;
- * a hidden screen asks nothing, and after a hide that outlived Rust's lists each is read again.
+ * a hidden screen asks nothing, and after a pause that outlived Rust's lists each is read again.
  */
 export function useWorktreeActivity(
   root: string | null,
@@ -106,7 +112,7 @@ export function useWorktreeActivity(
     let wait = STAMP_INTERVAL_MS;
     const visits = new Map<string, Visit>();
     let readsAtMs: number[] = [];
-    let hiddenAtMs: number | null = null;
+    let listsHeldAtMs: number | null = null;
     const visible = () => document.visibilityState === 'visible';
 
     const tick = async () => {
@@ -118,6 +124,9 @@ export function useWorktreeActivity(
       busy = true;
       let didRead = false;
       try {
+        const askedAtMs = Date.now();
+        if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
+        listsHeldAtMs = askedAtMs;
         // Unread, every worktree is read on its beat instead of when its stamp moves.
         const stamps = await readActivityStamps(root).catch((error: unknown) => {
           reportWebviewError('unhandledrejection', error);
@@ -129,18 +138,22 @@ export function useWorktreeActivity(
           const nowMs = Date.now();
           const beatMs = beatFor(live.size);
           const dueOf = (candidate: string, visit: Visit) => {
-            const onBeat = live.has(candidate) || visit.unanswered;
-            return activityDue(visit, stamps?.[candidate], onBeat ? beatMs : null, nowMs, changed.get(candidate) ?? null);
+            const onBeat = live.has(candidate) || visit.again === 'onBeat';
+            const dueEveryMs = visit.again === 'inAMinute' ? Math.max(beatMs, MINUTE_MS) : onBeat ? beatMs : null;
+            return activityDue(visit, stamps?.[candidate], dueEveryMs, nowMs, changed.get(candidate) ?? null);
           };
           const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
           if (key === undefined) return;
           didRead = true;
-          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, unanswered: true });
+          visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
           const read = await readWorktreeActivity(root, key, base).catch((): WorktreeActivity => ACTIVITY_NOT_READ);
           if (cancelled) return;
           if (read === null) continue;
-          if (read !== ACTIVITY_NOT_READ) visits.set(key, { atMs: nowMs, stamp: read.stamp, unanswered: false });
+          if (read !== ACTIVITY_NOT_READ) {
+            visits.set(key, { atMs: nowMs, stamp: read.stamp, again: read.uncommitted === null ? 'inAMinute' : null });
+            listsHeldAtMs = Date.now();
+          }
           setState(current => {
             const activity = new Map(current.root === root ? current.activity : []);
             activity.set(key, read);
@@ -160,13 +173,7 @@ export function useWorktreeActivity(
       timer = undefined;
       wait = STAMP_INTERVAL_MS;
       watching = visible();
-      if (!watching) {
-        hiddenAtMs ??= Date.now();
-        return;
-      }
-      if (hiddenAtMs !== null && Date.now() - hiddenAtMs >= LISTS_HELD_MS) visits.clear();
-      hiddenAtMs = null;
-      void tick();
+      if (watching) void tick();
     };
     schedule();
     document.addEventListener('visibilitychange', schedule);

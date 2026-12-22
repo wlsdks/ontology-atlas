@@ -7,7 +7,7 @@ const native = vi.hoisted(() => ({ readActivityStamps: vi.fn(), readWorktreeActi
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
 
 describe('activityDue', () => {
-  const read = { atMs: 0, stamp: 's1', unanswered: false };
+  const read = { atMs: 0, stamp: 's1', again: null };
 
   it('is due again only when its stamp moves or its beat comes', () => {
     expect(activityDue(read, 's1', null, ACTIVITY_BEAT_MS * 10)).toBeNull();
@@ -33,7 +33,7 @@ describe('activityDue', () => {
 
 describe('nextToRead', () => {
   const NOW = 100_000;
-  const visits = new Map(['a', 'b', 'c', 'd'].map((key, index) => [key, { atMs: index * 1000, stamp: 's1', unanswered: false }]));
+  const visits = new Map(['a', 'b', 'c', 'd'].map((key, index) => [key, { atMs: index * 1000, stamp: 's1', again: null }]));
   const due = (byKey: Record<string, 'changed' | 'beat'>) => (key: string) => byKey[key] ?? null;
 
   it('reads one never read first, even past the minute\u2019s reads', () => {
@@ -107,23 +107,47 @@ describe('useWorktreeActivity', () => {
     expect(new Set(native.readWorktreeActivity.mock.calls.map(call => call[1])).size, 'none waits forever').toBe(12);
   });
 
-  it('reads a quiet worktree again after a hide that outlived the lists Rust holds', async () => {
+  const show = async (state: DocumentVisibilityState) => {
+    vi.mocked(Object.getOwnPropertyDescriptor(document, 'visibilityState')!.get!).mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle(0);
+  };
+
+  it('reads a quiet worktree again once Rust may have dropped its list, counted from the last ask and not from the hide', async () => {
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
     await settle(0);
-    const show = async (state: DocumentVisibilityState) => {
-      vi.mocked(Object.getOwnPropertyDescriptor(document, 'visibilityState')!.get!).mockReturnValue(state);
-      document.dispatchEvent(new Event('visibilitychange'));
-      await settle(0);
-    };
     await show('hidden');
-    await settle(9_000);
+    await settle(8_000);
     await show('visible');
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);
 
+    // Asks come 2 and 6 s after the return; the hide starts 3.5 s after the last of them.
+    await settle(9_500);
     await show('hidden');
-    await settle(10_000);
+    await settle(6_000);
     expect(result.current.get('feat-a'), 'the page keeps what it shows').toBe(READ);
     await show('visible');
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what it read through a read longer than Rust holds the lists after an ask', async () => {
+    native.readActivityStamps.mockResolvedValue({ a: 's1', b: 's1' });
+    native.readWorktreeActivity.mockImplementation(async (_root: string, key: string) => {
+      if (key === 'b') await new Promise(resolve => setTimeout(resolve, 12_000));
+      return READ;
+    });
+    renderHook(() => useWorktreeActivity('/repo', 'main', ['a', 'b'], NONE_RUNNING));
+    await settle(60_000);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again in a minute, not on every beat, when Git ran out of time for the files', async () => {
+    native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, uncommitted: null });
+    const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
+    await settle(55_000);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);
+    await settle(10_000);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
+    expect(result.current.get('feat-a')).toBe(READ);
   });
 });
