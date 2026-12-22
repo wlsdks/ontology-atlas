@@ -7,8 +7,8 @@ const MIB = 1024 * 1024;
 const mac = (patch: Partial<MacLoad> = {}): MacLoad => ({
   memoryUsedBytes: 20_000 * MIB, memoryTotalBytes: 65_536 * MIB, pressure: 'normal', cpuCores: 2, coreCount: 18, gpuPercent: 31, ...patch,
 });
-const sample = (patch: Partial<MacLoad> = {}): LoadRead => ({ status: 'read', worktrees: {}, outside: [], sessions: {}, mac: mac(patch) });
-const FAILED: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const sample = (patch: Partial<MacLoad> = {}): LoadRead => ({ status: 'read', sessions: {}, mac: mac(patch) });
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null };
 
 const after = (samples: LoadRead[], from: LoadPressure = NO_PRESSURE) => samples.reduce(nextPressure, from);
 const repeat = (count: number, read: LoadRead) => Array.from({ length: count }, () => read);

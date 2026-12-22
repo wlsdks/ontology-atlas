@@ -170,6 +170,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'open_vault/search/documents.rs', fn: 'open_vault_rank_documents', because: 'ranks every document of the open folder and reads up to 15 of their files' },
   { file: 'app_shell/app_log.rs', fn: 'reveal_app_log_dir', because: 'waits on the file manager, over D-Bus on Linux' },
   { file: 'connectors/runtimes.rs', fn: 'resolve_connector_runtimes', because: 'looks for five programs in every PATH folder' },
+  { file: 'work_status/mod.rs', fn: 'work_status_field', because: 'lists every tracked file of up to 64 worktrees with git' },
+  { file: 'work_status/mod.rs', fn: 'work_status_stop_server', because: 'writes a log line and waits for the signalled server to end' },
 ];
 
 /** Commands that must stay on the main thread, with the reason they are exceptions. */

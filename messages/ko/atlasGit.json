@@ -239,5 +239,6 @@
     "mergeWait": "머지가 끝날 때까지 기다려요",
     "rebaseWait": "리베이스가 끝날 때까지 기다려요",
     "unpushedUnknown": "푸시 여부 모름"
-  }
+  },
+  "monitorWorktrees": "머지된 워크트리 {count}개가 남아 있어요. 작업 현황에서 정리"
 }

@@ -10,6 +10,7 @@ import { readCommandLine, type CommandLineRead } from '@/shared/lib/work-status/
  */
 export function useCommandReads(commands: readonly string[], visible: boolean): ReadonlyMap<string, CommandLineRead> {
   const [reads, setReads] = useState<ReadonlyMap<string, CommandLineRead>>(() => new Map());
+  if ([...reads.keys()].some(command => !commands.includes(command))) setReads(new Map([...reads].filter(([command]) => commands.includes(command))));
   const asked = useRef(new Set<string>());
   useEffect(() => {
     const live = new Set(commands);

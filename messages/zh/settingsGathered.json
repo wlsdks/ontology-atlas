@@ -16,10 +16,10 @@
     "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
   },
   "workshop": {
-    "openLabel": "打开运行中页面",
+    "openLabel": "打开工作状态页面",
     "openCaption": "可以在这里打开，或按 g w 打开。",
     "openKeywords": "智能体 打开 工作树 会话 房间 快捷键 workshop g w",
-    "readsGroup": "运行中页面读取的内容",
+    "readsGroup": "工作状态页面读取的内容",
     "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
       "label": "会话状态",
@@ -37,14 +37,14 @@
       "keywords": "文件 变更 活动 智能体"
     },
     "load": {
-      "label": "内存·CPU·GPU",
-      "caption": "显示每个智能体和这台电脑的整体使用量。",
+      "label": "内存·CPU·GPU·端口",
+      "caption": "显示每个智能体以及这台电脑上其他程序的使用量。",
       "keywords": "内存 CPU GPU 负载 使用量 智能体"
     },
     "steps": {
       "label": "每个智能体在做什么",
       "caption": "显示智能体和子智能体当前的步骤和已用时间。",
-      "keywords": "步骤 子智能体 命令 工具 时间 运行中 读取"
+      "keywords": "步骤 子智能体 命令 文件 工具 时间 工作状态 读取"
     }
   },
   "library": {

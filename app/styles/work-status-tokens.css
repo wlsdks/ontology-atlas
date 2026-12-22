@@ -1,42 +1,32 @@
 /*
- * Running (src/views/work-status, src/widgets/workshop-tower), and Workshop's measure forms below.
- * The ground, seam and two inks stay for the stage's art, drawn while no repository is read.
+ * Monitor (src/views/work-status), and Workshop's measure forms below.
+ * The ground, seam and branch ink are the stage's art, drawn while no repository is read.
  */
 @layer base {
   :root {
     --work-ground-server: #0f1420;
     --work-seam: rgba(143, 176, 234, 0.34);
-    --work-session-1: #79b6ff;
-    --work-unheld: #8d8b84;
+    --work-stage-branch: #79b6ff;
 
     /*
-     * Running's shared clock: the figure takes `-figure-share` of the panel (0.30 under 1200 px), the
-     * lane number sits in `-figure-gutter`, and one time per line stands right-aligned in `-time-col`.
-     * Marks are `-mark-h` tall on a lead's lane and `-lane-mark-h` on a subagent's; a wait is an
-     * amber bar `-wait-bar-h` tall. A life line that began before the clock enters through `-fade`.
-     * Every ink is a mix of the text ramp, so the figure stays one quiet value under the words:
-     * `-silhouette` is how many hands worked, `-live` the spell running now, `-trail-*` finished
-     * steps from just ended to fifteen minutes old, `-life-*` the lines, `-fold-*` a fold's marks.
+     * One hue a session, 1 to 5, and one neutral from 6 up: marks, tiles, areas and bars, never text,
+     * and always beside the session's number. `-unheld` is what runs outside every session, `-body`
+     * the same inside a bar that carries primary text. A field dot is a file nobody touched, `-quiet`
+     * one in a folder quiet for 15 minutes.
      */
-    --work-run-figure-share: 0.36;
-    --work-run-figure-gutter: 28px;
-    --work-run-time-col: 96px;
-    --work-run-wait-bar-h: 12px;
-    --work-run-mark-h: 4px;
-    --work-run-lane-mark-h: 3px;
-    --work-run-fade: 32px;
-    --work-run-silhouette: color-mix(in srgb, var(--color-text-secondary) 8%, transparent);
-    --work-run-live: color-mix(in srgb, var(--color-text-secondary) 40%, transparent);
-    --work-run-trail-new: color-mix(in srgb, var(--color-text-tertiary) 28%, transparent);
-    --work-run-trail-old: color-mix(in srgb, var(--color-text-tertiary) 14%, transparent);
-    --work-run-life-lead: color-mix(in srgb, var(--color-text-quaternary) 55%, transparent);
-    --work-run-life: color-mix(in srgb, var(--color-text-quaternary) 40%, transparent);
-    --work-run-fold-old: color-mix(in srgb, var(--color-text-tertiary) 10%, transparent);
-    --work-run-fold-recent: color-mix(in srgb, var(--color-text-tertiary) 18%, transparent);
-    --work-run-fold-live: color-mix(in srgb, var(--color-text-secondary) 30%, transparent);
+    --work-session-1: #3394c0;
+    --work-session-2: #7edac8;
+    --work-session-3: #8b69ff;
+    --work-session-4: #da8efb;
+    --work-session-5: #dfe3ff;
+    --work-session-more: #cfcdc6;
+    --work-unheld: #8d8b84;
+    --work-unheld-body: #65635d;
+    --work-field-dot: color-mix(in srgb, var(--color-text-secondary) 20%, transparent);
+    --work-field-dot-quiet: color-mix(in srgb, var(--color-text-secondary) 10%, transparent);
 
     /*
-     * Workshop's measure forms (src/shared/ui/measure, src/widgets/workshop-tower). Fine is grey;
+     * Workshop's measure forms (src/shared/ui/measure). Fine is grey;
      * amber watches and red acts, each beside a word and a figure. A count draws pips `-pip-size`
      * square, filled in `-level-fill`. Words and figures in the act colour use `-act-text`, 8:1 on
      * panel, where the global danger text measures 5.7:1; fills and dots keep `-act`.
@@ -46,11 +36,5 @@
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);
     --workshop-act-text: #f09090;
-  }
-
-  @media (max-width: 1199.98px) {
-    :root {
-      --work-run-figure-share: 0.3;
-    }
   }
 }

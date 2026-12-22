@@ -294,7 +294,7 @@ describe("DocsVaultViewer", () => {
       const mark = await screen.findByText("deterministic compile", {
         selector: "mark.docs-match",
       });
-      expect(scrollSpy.mock.contexts).toEqual([mark]);
+      await vi.waitFor(() => expect(scrollSpy.mock.contexts).toEqual([mark]));
       expect(scrollSpy).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'center' });
     });
 

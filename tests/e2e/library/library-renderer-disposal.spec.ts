@@ -5,7 +5,7 @@ import { waitForPageSettled } from "../settle";
 test("returning from Library releases retired renderers and their detached panes", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "DOM ownership is measured through Chromium CDP");
   const cdp = await page.context().newCDPSession(page);
-  // The constellation is the Library's no-folder stage, and with no folder open the rail has no Map, so the round trip leaves for Running.
+  // The constellation is the Library's no-folder stage, and with no folder open the rail has no Map, so the round trip leaves for Monitor.
   await installDesktopRailRuntime(page);
   await page.goto("/en/agents/?guides=off");
   let visits = 0;

@@ -1,6 +1,8 @@
 //! One row per worktree `git worktree list` reports, with where its head stands against the
 //! base branch and who holds it.
 
+mod kept_listing;
+mod known_heads;
 pub(crate) mod lock;
 mod remote;
 
@@ -9,7 +11,8 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::Arc;
+use std::time::{Instant, UNIX_EPOCH};
 
 use serde::Serialize;
 
@@ -17,11 +20,14 @@ use crate::child_process::process_key::ProcessKey;
 use crate::git::{LocalReadFailure, refusal_status};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
+use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line};
+use kept_listing::Listing;
+use known_heads::{KnownHeads, LastCommit};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 const AUTHOR_MAX_CHARS: usize = 200;
-/// Each row runs two `git` processes; this bounds how many run at once on a busy Mac.
+/// A row whose head or base moved runs two `git` processes; this bounds how many run at once on a busy Mac.
 const MEASURE_WORKERS: usize = 6;
 /// Where a worktree's head stands against the base branch (`main` in most repositories).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -87,6 +93,7 @@ pub(crate) struct WorktreeProcess {
     terminal: Option<TerminalProgram>,
 }
 
+#[derive(Clone)]
 pub(super) struct RepositoryRead {
     pub(super) root: PathBuf,
     pub(super) repository: String,
@@ -187,6 +194,21 @@ pub(super) fn read_repository(
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
 ) -> Result<RepositoryRead, &'static str> {
+    let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
+        listing
+    } else {
+        let listing = Arc::new(list_repository(chosen)?);
+        kept_listing::keep(Arc::clone(&listing));
+        listing
+    };
+    let mut read = listing.read.clone();
+    attach_acp_sessions(&mut read.rows, acp_roots);
+    attach_agent_processes(&mut read.rows, processes);
+    Ok(read)
+}
+
+fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
+    let read_at = Instant::now();
     let refused = |failure| failure_status(failure, chosen);
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
     let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
@@ -196,8 +218,17 @@ pub(super) fn read_repository(
     )
     .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
+    let stamp = repository_stamp(&common_dir);
     let listing = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(refused)?;
     let entries = parse_porcelain(&listing);
+    let pointers = entries
+        .iter()
+        .map(|entry| Path::new(&entry.path).join(".git"))
+        .map(|pointer| {
+            let written = modified(&pointer);
+            (pointer, written)
+        })
+        .collect();
 
     let base = crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args).ok());
     let base_head = base
@@ -238,15 +269,24 @@ pub(super) fn read_repository(
         &mut rows,
         base_branch.as_deref(),
         base_head.as_deref(),
+        &known_heads::from_last_read(),
     );
-    attach_acp_sessions(&mut rows, acp_roots);
-    attach_agent_processes(&mut rows, processes);
-    Ok(RepositoryRead {
-        root,
-        repository,
-        host,
-        base_branch,
-        rows,
+    known_heads::keep(KnownHeads::of(&rows, base_head.as_deref(), |row| {
+        !stands_on_base_branch(row, base_branch.as_deref())
+    }));
+    Ok(Listing {
+        chosen: chosen.to_path_buf(),
+        common_dir,
+        stamp,
+        pointers,
+        read_at,
+        read: RepositoryRead {
+            root,
+            repository,
+            host,
+            base_branch,
+            rows,
+        },
     })
 }
 
@@ -361,8 +401,8 @@ fn verified_head(root: &Path, reference: &str) -> Option<String> {
         .filter(|head| !head.is_empty())
 }
 
-/// Two reads per row (commits beyond the base, and the last commit's time and author), spread over
-/// at most `MEASURE_WORKERS` threads; the first-parent line is read once, only when some head has
+/// Two reads per row `known` does not answer (commits beyond the base, and the last commit's time
+/// and author), spread over at most `MEASURE_WORKERS` threads; the first-parent line is read once, only when some head has
 /// nothing beyond the base.
 fn measure_heads(
     root: &Path,
@@ -370,13 +410,14 @@ fn measure_heads(
     rows: &mut [WorktreeRow],
     base: Option<&str>,
     base_head: Option<&str>,
+    known: &KnownHeads,
 ) {
     let per_worker = rows.len().div_ceil(MEASURE_WORKERS).max(1);
     std::thread::scope(|scope| {
         for chunk in rows.chunks_mut(per_worker) {
             scope.spawn(move || {
                 for row in chunk {
-                    measure_head(root, row, base, base_head);
+                    measure_head(root, row, base, base_head, known);
                 }
             });
         }
@@ -444,42 +485,68 @@ pub(super) fn is_plain_ref_name(branch: &str) -> bool {
 }
 
 fn is_base_row(row: &WorktreeRow, base: Option<&str>) -> bool {
-    row.main_checkout || (base.is_some() && row.branch.as_deref() == base)
+    row.main_checkout || stands_on_base_branch(row, base)
 }
 
-fn measure_head(root: &Path, row: &mut WorktreeRow, base: Option<&str>, base_head: Option<&str>) {
+fn stands_on_base_branch(row: &WorktreeRow, base: Option<&str>) -> bool {
+    base.is_some() && row.branch.as_deref() == base
+}
+
+fn measure_head(
+    root: &Path,
+    row: &mut WorktreeRow,
+    base: Option<&str>,
+    base_head: Option<&str>,
+    known: &KnownHeads,
+) {
     let Some(head) = row.head.clone() else {
         return;
     };
-    if base.is_some() && row.branch.as_deref() == base {
+    if stands_on_base_branch(row, base) {
         // The base branch is the base, even with unpushed commits beside a fetched remote.
         row.ahead = Some(0);
     } else if let Some(base_head) = base_head.filter(|_| base.is_some()) {
-        let range = format!("{base_head}..{head}");
-        row.ahead = git_read(root, &["rev-list", "--count", &range])
-            .ok()
-            .and_then(|count| count.trim().parse().ok());
+        row.ahead = known
+            .ahead(base_head, &head)
+            .or_else(|| commits_beyond(root, base_head, &head));
     }
-    let last = git_read(
+    if let Some(last) = known
+        .last_commit(&head)
+        .or_else(|| last_commit(root, &head))
+    {
+        row.last_commit_at = Some(last.at);
+        row.last_commit_author = last.author;
+    }
+}
+
+fn commits_beyond(root: &Path, base_head: &str, head: &str) -> Option<u32> {
+    let range = format!("{base_head}..{head}");
+    let count = git_read(root, &["rev-list", "--count", &range]).ok()?;
+    count.trim().parse().ok()
+}
+
+fn last_commit(root: &Path, head: &str) -> Option<LastCommit> {
+    let text = git_read(
         root,
         &[
             "log",
             "-1",
             "--no-show-signature",
             "--format=%ct%x00%an",
-            &head,
+            head,
             "--",
         ],
-    );
-    if let Ok(text) = last {
-        let (time, author) = text
-            .trim_end()
-            .split_once('\0')
-            .unwrap_or_else(|| (text.trim_end(), ""));
-        row.last_commit_at = time.parse().ok();
-        row.last_commit_author = Some(author.chars().take(AUTHOR_MAX_CHARS).collect())
-            .filter(|author: &String| !author.is_empty());
-    }
+    )
+    .ok()?;
+    let (time, author) = text
+        .trim_end()
+        .split_once('\0')
+        .unwrap_or_else(|| (text.trim_end(), ""));
+    Some(LastCommit {
+        at: time.parse().ok()?,
+        author: Some(author.chars().take(AUTHOR_MAX_CHARS).collect())
+            .filter(|author: &String| !author.is_empty()),
+    })
 }
 
 /// Index of the deepest worktree containing a folder, on whole path components. A missing worktree

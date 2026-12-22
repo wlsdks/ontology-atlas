@@ -1,5 +1,5 @@
 {
-  "title": "Running",
+  "title": "Monitor",
   "tool": {
     "acp": "Claude Agent in Atlas",
     "claudeCode": "Claude Code",
@@ -7,15 +7,7 @@
     "unknown": "An agent"
   },
   "session": {
-    "name": "{tool} {number}",
-    "none": "No session",
-    "ended": "Session ended",
-    "started": "started {time}",
-    "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count, plural, one {# needs you} other {# need you}}",
-    "cleanup": "{count} to clean up",
-    "onStage": "{count} on stage",
-    "below": "{count} below"
+    "name": "{tool} {number}"
   },
   "sessions": {
     "chip": {
@@ -26,7 +18,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Running is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
     "off": "Atlas does not run {tool}, so no room can say whether its session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "fallback": "Until it can, no room can say whether its session waits for you. Atlas tries again within 10 seconds.",
@@ -55,12 +47,18 @@
       "caption": "Shows when files last changed in each worktree."
     },
     "load": {
-      "label": "Memory, CPU, GPU",
-      "caption": "Shows use per agent and for this whole computer."
+      "label": "Memory, CPU, GPU, ports",
+      "caption": "Shows use per agent and for every other program on this computer."
     },
     "live": {
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now, how long it has run, and its last steps."
+    },
+    "turnOn": "Turn on",
+    "files": {
+      "label": "File names",
+      "caption": "Draws one dot for each file of this repository.",
+      "status": "While Monitor is open, Atlas asks Git for the names of the files it tracks in this repository. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
@@ -68,28 +66,18 @@
     "off": "Atlas does not read session names. Rooms call a session by its tool and number, such as {example}.",
     "needsList": "Session names come from the session list, which is off."
   },
-  "bySession": {
-    "none": {
-      "title": "No agent session is working in {repo}",
-      "body": "A session shows here when Claude Code, Codex or Claude Agent in Atlas works in one of this repository's folders. By folder shows every worktree."
-    }
-  },
-  "stage": {
-    "label": "Worktrees at work"
-  },
   "pulse": {
-    "status": "While Running is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
+    "status": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Running is open, Atlas reads how much memory and CPU each agent and the commands it started are using, the memory and CPU of a Java program outside them, such as a Gradle daemon, and how busy this Mac's memory, CPU and GPU are. It reads each program's name, never its command line. Nothing is written and nothing leaves this Mac.",
-    "off": "Atlas does not read memory, CPU or GPU use, so This computer shows none.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. It reads a program's name, never its command line or its files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
       "node": "Node.js",
       "rust": "Rust build",
       "java": "Java",
-      "gradleDaemon": "Gradle daemon",
       "xcode": "Xcode build",
       "python": "Python",
       "git": "Git",
@@ -103,12 +91,7 @@
     "action": "Choose repository folder"
   },
   "empty": {
-    "title": "Only <code>{branch}</code> for now",
     "body": "Start Claude Code or Codex in a folder of {repo}. What it is doing shows here."
-  },
-  "quiet": {
-    "title": "Nothing in {repo} is at work",
-    "body": "Merged and long-untouched worktrees wait on the shelf below."
   },
   "notRepository": "{folder} is not a Git repository",
   "notRepositoryBody": "Choose the folder that holds your project's .git.",
@@ -121,55 +104,20 @@
   "panel": {
     "commitsTitle": "Commits"
   },
-  "about": {
-    "body": "One room is one worktree: a separate folder of this repository where a branch is being worked on. Each screen shows the branch, its newest commits and the files changed but not committed yet. A room is lit while an agent session is working in it. Press a room to see the rest."
-  },
   "tower": {
-    "pressure": {
-      "normal": "normal",
-      "warning": "high",
-      "critical": "critical"
-    },
-    "other": "Other programs",
-    "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds.",
-    "noLoadSource": "Atlas reads this computer's load only on macOS, so it does not judge it here. Worktrees and sessions still show.",
-    "subagents": {
-      "title": "{count, plural, one {# subagent running} other {# subagents running}}",
-      "row": "{type} · {model} · {where}",
-      "quiet": "quiet for {minutes} min",
-      "unknown": "Subagents unknown"
-    }
-  },
-  "waits": {
-    "none": "No agent is waiting for you."
+    "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds."
   },
   "age": {
     "minutes": "{minutes} min",
-    "underMinute": "under a minute",
     "hours": "{minutes, plural, =0 {{hours} h} other {{hours} h {minutes} min}}",
-    "about": "about {age}",
     "ago": "{age} ago",
     "for": "{age}",
     "seconds": "{seconds} s"
-  },
-  "path": {
-    "computer": "This computer",
-    "worktrees": "Worktrees",
-    "back": "Tower"
-  },
-  "keys": {
-    "back": "Back to the tower"
-  },
-  "axis": {
-    "agents": "Agents {running} / {limit}",
-    "now": "now"
   },
   "computer": {
     "name": "This computer",
     "verdict": {
       "first": "Reading",
-      "calm": "Room to spare",
-      "busy": "Busy",
       "over": "Overloaded",
       "unread": "Not read"
     },
@@ -180,30 +128,12 @@
       "pressureCritical": "Memory pressure is critical",
       "gpu": "GPU above 90% for 30 seconds"
     },
-    "queue": "Queue ×{times}",
-    "gap": "While Running was closed",
-    "title": "This computer",
-    "cores": "<figure>{used}</figure> / {total} cores",
-    "memory": "<figure>{used}</figure> / {total} GB",
+    "gap": "Not recorded while this screen was closed",
     "rowCores": "<value>{cores}</value> <unit>cores</unit>",
-    "recorded": "{age} recorded",
-    "holder": {
-      "none": "No agent",
-      "unknown": "Not known who started it"
-    },
-    "keep": {
-      "inUse": "In use by its agent",
-      "agent": "The agent's own program",
-      "notAgents": "Not started by an agent"
-    },
-    "worktrees": "Worktrees {count}",
-    "worktreesSummary": "{free} without an agent, {merged} merged",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
-    "recording": "Recording from now"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "Working",
-    "resting": "Resting",
     "needsYou": "Needs you",
     "trouble": "Failed or quiet",
     "finished": "Finished, not looked at",
@@ -211,49 +141,28 @@
   },
   "row": {
     "commits": "{count, plural, one {# commit} other {# commits}}",
-    "live": {
-      "ask": "Run it? {command}"
-    },
     "subagent": {
       "quiet": "quiet for {age}",
       "ended": "ended {age} ago"
     },
-    "noStep": "No step running for {age}",
     "noCpu": "no CPU for {age}",
-    "still": "No sign of work, no CPU",
-    "endedWithWork": "Ended {age} ago, {files, plural, one {# file} other {# files}} not committed",
-    "moreFiles": "+{count}",
     "script": "script, {count, plural, one {# line} other {# lines}}",
     "programs": "Running {programs}",
     "stepFailed": "failed",
-    "subagents": "Longest running",
-    "foldClose": "Fold {count} subagents",
     "waitsForSubagents": "Waiting for {count, plural, one {# subagent} other {# subagents}}",
-    "subagentWaits": "Its subagent is waiting: {name}",
     "shares": "Shares its folder with {who}",
-    "seen": "Seen",
-    "sub": "sub {number}",
-    "notCommitted": "{count} not committed"
+    "running": "running {age}",
+    "justStarted": "just started",
+    "uncommitted": "{count, plural, one {# file not committed} other {# files not committed}}",
+    "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
+    "finished": "finished {age} ago",
+    "ran": "ran {age} ago",
+    "failed": "failed · {age} ago"
   },
-  "noProcessSource": "Atlas does not read running programs on Windows.",
   "start": {
-    "line": "{count, plural, one {# place to start} other {# places to start}}",
-    "all": "Show all",
-    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}",
     "none": {
-      "title": "No agent is running",
-      "body": "Start an agent in one of these worktrees from your terminal, and its work runs along that line."
+      "title": "No agent is running"
     }
-  },
-  "foot": {
-    "cadence": "Read every 5 seconds",
-    "ago": "{seconds} s ago",
-    "failed": "Read failed",
-    "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "merged": "{count} merged"
-  },
-  "roster": {
-    "title": "Agents"
   },
   "act": {
     "leftover": {
@@ -263,21 +172,23 @@
       "result": "{gone} quit · {memory} came back"
     },
     "devServer": {
-      "button": "Stop",
-      "what": "{agent}'s dev server",
-      "ask": "Stop {kind} on port {port}? The {agent} session keeps running. About {memory} comes back.",
-      "result": "{kind} on port {port} stopped · {memory} came back",
-      "stillRunning": "{kind} on port {port} did not quit and is still running. Stop it in {agent}'s terminal."
+      "button": "Stop server",
+      "ask": "Stop the server on :{port}?",
+      "result": ":{port} stopped · {memory} came back",
+      "stopped": ":{port} stopped",
+      "notStopped": "Nothing was stopped on :{port}. Try again.",
+      "stillRunning": ":{port} is still running. Stop it in the terminal of session {number}.",
+      "memory": "About {memory} comes back.",
+      "step": "Session {number} is running {command} now.",
+      "stopping": "Stopping…",
+      "again": "Session {number} started :{port} again.",
+      "body": "The server session {number} started on localhost:{port} stops. The session keeps working and may start it again."
     },
-    "expected": "−{memory} expected",
-    "returned": "−{memory} returned",
-    "confirm": "Stop",
     "cancel": "Cancel",
-    "stopping": "Stopping…",
-    "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
+    "changed": "Nothing was stopped. The server may have changed; check the list and try again."
   },
   "live": {
-    "status": "Every 5 seconds while Running is open, Atlas reads from {tool}'s own session files on this computer each agent's and subagent's steps: the command or tool and what it works on, when each started and ended, whether it failed, the last 8 steps, the question it asks, a subagent's task, a script's description and the context size. It keeps them in memory only, never writes them down or sends them, and drops them when you switch this off.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {
@@ -288,7 +199,7 @@
     "chooseOther": "Choose another repository"
   },
   "cleanup": {
-    "button": "Clean up merged",
+    "button": "{count, plural, =0 {Clean up merged} other {Clean up # merged}}",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
@@ -327,7 +238,7 @@
       "inOther": "In {branch}, which is not in {base} yet",
       "uncommitted": "Uncommitted changes",
       "agent": "An agent is working in it",
-      "terminal": "A terminal is open in its folder. Close it, then press Clean up merged again.",
+      "terminal": "A terminal is open in its folder. Close it, then clean up again.",
       "program": "A program is running in its folder",
       "liveLock": "A running session locked it",
       "files": "Holds ignored files your main checkout does not have: {paths}",
@@ -348,21 +259,10 @@
       "running": "Cleaning up · {done} of {total}"
     },
     "cancel": "Cancel",
-    "failed": "Atlas could not read this repository's worktrees. Press Clean up merged again."
+    "failed": "Atlas could not read this repository's worktrees. Try cleaning up again."
   },
   "head": {
-    "agents": "Agents {count}",
-    "subagents": "Subagents {count}",
-    "worktrees": "Worktrees {count}"
-  },
-  "clock": {
-    "start": "15 min ago",
-    "mark": "{minutes} min",
-    "now": "now",
-    "keyLabel": "What the clock shows",
-    "keyHands": "Working at once",
-    "keyNow": "Doing now",
-    "keyDone": "Step done"
+    "subagents": "Subagents {count}"
   },
   "ask": {
     "push": "Push {count, plural, one {# commit} other {# commits}} to {remote}?",
@@ -384,34 +284,121 @@
     "kitty": "kitty",
     "alacritty": "Alacritty"
   },
-  "kind": {
-    "test": "test",
-    "build": "build",
-    "compiling": "compiling",
-    "typecheck": "type check",
-    "lint": "lint",
-    "install": "install"
-  },
   "side": {
     "steps": "Last steps",
     "files": "Files",
     "jobs": "In the background",
     "context": "{tokens, number} tokens in context"
   },
-  "onMap": {
-    "none": "No concept on the open map cites these files.",
-    "noMap": "No map is open, so the files stand alone.",
-    "otherRepository": "The open map is of another repository, so the files stand alone."
-  },
   "worktree": {
-    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}",
-    "merged": "merged",
-    "missing": "folder missing",
-    "noCommits": "no commits"
+    "missing": "folder missing"
   },
   "state": {
-    "waitingApproval": "Waiting for your approval",
-    "waitingAnswer": "Waiting for your answer",
     "failed": "Failed"
+  },
+  "tab": {
+    "label": "Views of Monitor",
+    "sessions": "Sessions",
+    "timeline": "Timeline",
+    "resources": "Resources",
+    "worktrees": "Worktrees"
+  },
+  "bar": {
+    "cpu": "CPU <figure>{used}</figure> / {total} <unit>cores</unit>",
+    "memory": "Memory <figure>{used}</figure> / {total} GB",
+    "ports": "Ports",
+    "portCount": "Ports {count}",
+    "more": "+{count}",
+    "open": "Open Resources",
+    "wait": "{session} · Needs you · {age}",
+    "off": "{what} off",
+    "unread": "{what} not read"
+  },
+  "list": {
+    "calm": "No session needs you",
+    "newSteps": "{count, plural, one {# new step} other {# new steps}}"
+  },
+  "field": {
+    "label": "{files} files; {read} read and {changed} not committed by agents at work",
+    "oneFile": "One dot is one file",
+    "manyFiles": "One dot is {count} files",
+    "window": "last {minutes} minutes",
+    "knownFrom": "steps known from {time}",
+    "recent": "Last minute",
+    "read": "Read",
+    "changed": "Not committed",
+    "other": "Other",
+    "moreFiles": "and {count} more",
+    "newFile": "new, not in Git yet",
+    "reading": "Listing file names",
+    "failed": "Git could not list the file names. Atlas tries again when a file changes, or after a minute.",
+    "heading": "Files the sessions work in",
+    "number": "Session number",
+    "twice": "Changed in two worktrees",
+    "seeTwice": "{count, plural, one {See # file} other {See # files}}",
+    "stepsOff": "Only files not committed: Atlas does not read what each agent is doing.",
+    "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
+    "headingOne": "Files session {number} works in",
+    "leftOut": "{count, plural, one {# worktree is} other {# worktrees are}} not drawn in full: too many file names or uncommitted files.",
+    "changedAgo": "changed {age} ago"
+  },
+  "timeline": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "range": "{minutes} min",
+    "unitCores": "Cores in use / {total}",
+    "unitMemory": "Memory in use / {total} GB",
+    "tools": "Tool uses <unit>per 20 s</unit>",
+    "failed": "Failed",
+    "commits": "{count, plural, one {commit} other {# commits}}",
+    "uses": "{count, plural, one {# use} other {# uses}}",
+    "wait": "Needs you",
+    "recordedFrom": "Recorded from {time}",
+    "first": "The first figure comes in about 5 seconds.",
+    "running": "running",
+    "peak": "High {value}",
+    "summary": "Now {now} · high {high} · {time}",
+    "asTable": "Show as table",
+    "asChart": "Show as chart",
+    "time": "Time",
+    "toolsColumn": "Tool uses",
+    "command": "Running then"
+  },
+  "resources": {
+    "cpu": "CPU {total} cores",
+    "memory": "Memory {total} GB",
+    "free": "Free",
+    "ports": "Ports",
+    "programs": "Programs",
+    "cores": "Cores",
+    "gb": "GB",
+    "outside": "Outside sessions",
+    "count": "×{count}",
+    "system": "macOS and everything else",
+    "noPorts": "No port to show",
+    "rest": "{count} more",
+    "small": "{count, plural, one {# small program} other {# small programs}}",
+    "outsidePrograms": "Programs outside sessions",
+    "under": "under {value}"
+  },
+  "trees": {
+    "unfinished": "Unfinished",
+    "unchanged": "No changes",
+    "merged": "Merged",
+    "uncommitted": "<figure>{count}</figure> not committed",
+    "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
+    "behind": "{count} behind {base}",
+    "lastCommit": "last commit {age}",
+    "subagent": "{session}, subagent",
+    "read": "read {age}",
+    "onlyMain": "Only the main checkout is here"
+  },
+  "platform": {
+    "windows": "On Windows, Atlas reads worktrees only: it does not read running programs.",
+    "linux": "On Linux, Atlas reads which agent works in which worktree, and no steps, CPU, memory or ports."
+  },
+  "say": {
+    "waits": "{session} needs you: {question}",
+    "loadBack": "Atlas reads this computer's load again."
   }
 }

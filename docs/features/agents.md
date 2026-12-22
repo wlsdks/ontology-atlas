@@ -18,9 +18,9 @@ undoes the Harness › Setup tab of 2026-12-20). The page opens at `/agents` on 
 
 Every rail but the example's draws its tile, **Agent setup** (the Korean and Japanese tiles
 keep the shorter agents word, which fits the rail), after a gap below the work loop (decision
-"Running is its own tile, and Agents is agent setup", 2026-12-21). The tile always opens this page
+`5b83163d`, 2026-12-21). The tile always opens this page
 and nothing else, and counts an install that finished elsewhere until the page is opened. The
-board of running sessions is another tile, [Running](./work-status.md).
+board of running sessions is another tile, [Monitor](./work-status.md).
 
 The page's tabs are Chat agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and

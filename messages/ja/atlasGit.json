@@ -239,5 +239,6 @@
     "mergeWait": "マージが終わるまで待機中",
     "rebaseWait": "リベースが終わるまで待機中",
     "unpushedUnknown": "プッシュ済みか不明"
-  }
+  },
+  "monitorWorktrees": "マージ済みのワークツリーが{count}件残っています。作業状況で片付ける"
 }

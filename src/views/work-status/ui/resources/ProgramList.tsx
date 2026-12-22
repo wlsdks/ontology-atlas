@@ -1,0 +1,118 @@
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+
+import type { MonitorSession } from '../../model/monitor-view';
+import { SessionTile } from '../SessionTile';
+import { outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
+import { gigabytes, RESOURCE_FORM, type ResourceForm, type ResourceSize } from './resource-form';
+import { runningCommandOf } from './running-command';
+
+const DENSE_OVER = 5;
+const FIGURE_CLASS = 'flex-none w-14 text-right tabular-nums';
+
+function Figure({ value, unit, className }: { value: number | null; unit: string; className?: string }) {
+  const t = useTranslations('workStatus');
+  if (value === null) return <span className={cn(FIGURE_CLASS, 'text-label leading-body text-[color:var(--color-text-tertiary)]', className)}>{t('computer.verdict.unread')}</span>;
+  return (
+    <span className={cn(FIGURE_CLASS, value < 0.05 ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]', value >= 1 && 'font-[var(--font-weight-emphasis)]', className)}>
+      {value.toFixed(1)}
+      <span className="sr-only"> {unit}</span>
+    </span>
+  );
+}
+
+function Figures({ held }: { held: { cores: number | null; gb: number | null } }) {
+  const t = useTranslations('workStatus.resources');
+  return (
+    <>
+      <Figure value={held.cores} unit={t('cores')} />
+      <Figure value={held.gb} unit={t('gb')} className="ml-2" />
+    </>
+  );
+}
+
+function SessionRow({ row: { session, load }, form, height, wide, selected, onSelect }: { row: SessionPrograms; form: ResourceForm; height: number; wide: boolean; selected: boolean; onSelect: () => void }) {
+  const t = useTranslations('workStatus');
+  const kinds = programKindsOf(load?.groups ?? [], form.kinds);
+  const named = kinds.named.map(({ tool, count }) => {
+    const what = tool === 'agent' ? t(`tool.${session.agent.tool}`) : t(`load.tool.${tool}`);
+    return count > 1 ? `${what} ${t('resources.count', { count })}` : what;
+  });
+  const others = kinds.others === 0 || form.kinds === 1 ? null : kinds.allSmall ? t('resources.small', { count: kinds.others }) : t('resources.rest', { count: kinds.others });
+  const command = wide ? runningCommandOf(session) : null;
+  return (
+    <li>
+      <button type="button" data-testid="monitor-programs-row" data-session={session.key} data-marked={selected || undefined} aria-pressed={selected} onClick={onSelect}
+        className={cn('-mx-2.5 flex w-[calc(100%+20px)] items-center rounded-card px-2.5 text-left outline-hidden transition-colors hover:bg-[color:var(--color-elevated)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', selected && 'bg-[color:var(--color-elevated)]')}
+        style={{ height }}>
+        <span className="flex flex-none items-center gap-2 pr-1.5" style={{ width: form.name }}>
+          <SessionTile number={session.number} hue={session.hue} />
+          <span className="min-w-0 truncate text-[color:var(--color-text-primary)]" title={session.name}>{session.name}</span>
+        </span>
+        <Figures held={load ? { cores: load.cpuCores, gb: gigabytes(load.memoryBytes) } : { cores: null, gb: null }} />
+        <span className="ml-9 min-w-0 flex-1 text-[color:var(--color-text-secondary)]">
+          {command ? <code className="block truncate font-mono [font-variant-ligatures:none] text-[color:var(--color-text-primary)]" title={command}>{command}</code> : null}
+          <span className={cn('block truncate', command && 'text-label leading-label')} title={[...named, ...(others ? [others] : [])].join(', ')}>
+            {named.join(', ')}
+            {others ? <span className="text-[color:var(--color-text-tertiary)]">{named.length > 0 ? ', ' : ''}{others}</span> : null}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function PlainRow({ height, name, held }: { height: number; name: ReactNode; held: Held }) {
+  return <li className="flex items-center" style={{ height }}>{name}<Figures held={held} /></li>;
+}
+
+/** Who holds what: a row a session, then the largest programs outside sessions, then what is left of the computer. */
+export function ProgramList({ sample, sessions, size, selected, namesGone, dim, onSelect }: {
+  sample: LoadRead;
+  sessions: readonly MonitorSession[];
+  size: ResourceSize;
+  selected: MonitorSession | null;
+  /** The page was hidden too long to keep a program's name. */
+  namesGone: boolean;
+  dim: boolean;
+  onSelect: (key: string) => void;
+}) {
+  const t = useTranslations('workStatus');
+  const form = RESOURCE_FORM[size];
+  const { rows, small } = sessionProgramsOf(sample, sessions);
+  const outside = outsideRowsOf(sample, sessions, form.outsidePrograms);
+  const height = sessions.length > DENSE_OVER ? form.denseSessionRow : form.sessionRow;
+  const nameOf = (name: string, ink: string) => <span className={cn('flex-none truncate pl-6.5 pr-1.5', ink)} style={{ width: form.name }} title={name}>{name}</span>;
+  return (
+    <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn('min-w-0 flex-1 pt-3.5 text-body leading-body', dim && 'opacity-55')}>
+      <div className="mb-3 flex h-5.5 items-baseline">
+        <h2 className="flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" style={{ width: form.name }}>{t('resources.programs')}</h2>
+        <span className={cn(FIGURE_CLASS, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.cores')}</span>
+        <span className={cn(FIGURE_CLASS, 'ml-2 text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.gb')}</span>
+      </div>
+      <ul>
+        {rows.map(row => <SessionRow key={row.session.key} row={row} form={form} height={height} wide={size === 'w'} selected={row.session.key === selected?.key} onSelect={() => onSelect(row.session.key)} />)}
+        {small.length > 0 ? (
+          <li data-testid="monitor-programs-small" className="flex items-center" style={{ height }}>
+            <span className="flex flex-none flex-wrap gap-1" style={{ width: form.name }}>{small.map(({ key, number, hue }) => <SessionTile key={key} number={number} hue={hue} />)}</span>
+            <span className="w-30 flex-none text-right tabular-nums text-[color:var(--color-text-tertiary)]">{t('resources.under', { value: '0.1' })}</span>
+          </li>
+        ) : null}
+      </ul>
+      {sessions.length > 0 ? <hr className={cn('border-0 border-t border-[color:var(--color-divider)]', size === 's' ? 'my-1' : 'my-1.75')} /> : null}
+      <div className={cn('flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]', size === 's' ? 'h-6' : 'h-7')}>
+        <i aria-hidden className="size-4.5 flex-none rounded-chip bg-[color:var(--work-unheld)]" />
+        {t('resources.outsidePrograms')}
+        {outside.named === null || namesGone ? <span className="ml-2">{t(namesGone ? 'computer.verdict.first' : 'computer.verdict.unread')}</span> : null}
+      </div>
+      <ul>
+        {namesGone ? null : outside.named?.map(({ name, ...held }) => <PlainRow key={name} height={form.outsideRow} name={nameOf(name, 'text-[color:var(--color-text-secondary)]')} held={held} />)}
+        {outside.more && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.rest', { count: outside.more.count }), 'text-[color:var(--color-text-secondary)]')} held={outside.more} /> : null}
+        {outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), 'text-[color:var(--color-text-tertiary)]')} held={outside.system} /> : null}
+      </ul>
+    </section>
+  );
+}
