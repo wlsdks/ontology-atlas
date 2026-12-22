@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, PencilLine, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { closeKeepingUnsavedText, useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
-import { fieldClass } from '@/shared/ui/control-class';
 import { controlClass } from '@/shared/ui/control-class';
+import { Textarea } from '@/shared/ui/fields/input';
 
 /**
  * Read, edit and save for a node's prose body. Saving belongs to the caller, which keeps the
  * frontmatter; labels are props. In `shared/ui` because a widget cannot import from a view.
- * Cmd/Ctrl+Enter saves and Escape cancels; Enter inserts a newline.
+ * Cmd/Ctrl+Enter saves; Escape cancels, asking first when the text changed; Enter inserts a newline.
  */
 export interface NodeExplanationEditLabels {
   heading: string;
@@ -39,6 +39,7 @@ export function NodeExplanationEdit({
   const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const headingId = useId();
   useUnsavedText(editing && draft !== value);
   useEffect(() => {
     if (!editing && restoreFocus.current) {
@@ -113,7 +114,7 @@ export function NodeExplanationEdit({
   return (
     <div data-testid="node-explanation-edit">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+        <span id={headingId} className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
           {labels.heading}
         </span>
         <div className="flex items-center gap-1.5">
@@ -139,11 +140,15 @@ export function NodeExplanationEdit({
           </button>
         </div>
       </div>
-      <textarea
+      <Textarea
+        labelledBy={headingId}
+        className="mt-2 w-full"
         value={draft}
         autoFocus
         disabled={saving}
-        rows={4}
+        rows={6}
+        autoGrow
+        maxRows={20}
         placeholder={labels.placeholder}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -152,12 +157,11 @@ export function NodeExplanationEdit({
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void commit();
           else if (e.key === "Escape") {
             e.preventDefault();
-            cancel();
+            if (draft === value) cancel();
+            else closeKeepingUnsavedText(cancel);
           }
         }}
-        aria-label={labels.heading}
         data-testid="node-explanation-input"
-        className={fieldClass({ multiline: true, size: "md", className: "mt-2 w-full resize-y" })}
       />
     </div>
   );

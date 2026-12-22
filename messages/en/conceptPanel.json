@@ -10,7 +10,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",
-    "deleteReferrers": "{count, plural, one {One document still points here. Its line will point at nothing.} other {# documents still point here. Their lines will point at nothing.}}",
+    "deleteReferrers": "{count, plural, one {One document still points here. Its line stays, and the map keeps showing the name with no document behind it.} other {# documents still point here. Their lines stay, and the map keeps showing the name with no document behind it.}}",
     "deleteNoReferrers": "No other document points here.",
     "deleteMore": "and {count} more",
     "deleteConfirm": "Delete"
