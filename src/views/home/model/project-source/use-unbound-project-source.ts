@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { AcpWorkReceipt } from "@/shared/lib/meaning-transition/acp-work-receipt";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import {
   createVaultFileProjectSourceStore,
   type ProjectSourceStore,
@@ -76,6 +77,8 @@ export function useProjectSourceReadiness(input: {
     [input.nodes],
   );
   const projectKey = projects.map((p) => p.slug).join(" ");
+  // A folder that went or came back is seen on return to the window, the last answer standing meanwhile.
+  const look = useGitLook();
   // Keyed by what it was read from, so another vault's answer never shows after a switch.
   const [read, setRead] = useState<{
     handle: FileSystemDirectoryHandle;
@@ -113,7 +116,7 @@ export function useProjectSourceReadiness(input: {
     return () => { cancelled = true; };
     // `projects` is a new array every render; the slug list decides what changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input.vaultHandle, input.createStore, input.refreshToken, projectKey]);
+  }, [input.vaultHandle, input.createStore, input.refreshToken, projectKey, look]);
 
   if (!input.vaultHandle) return { state: "unavailable", unbound: null };
   if (projects.length === 0) return { state: "no-projects", unbound: null };

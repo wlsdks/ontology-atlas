@@ -47,7 +47,7 @@ function mount(state: HarnessImproveState, { now, locale = 'en' }: { now?: numbe
   const onNoticeRendered = vi.fn();
   const tree = (current: HarnessImprove) => (
     <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={now === undefined ? undefined : new Date(now)}>
-      <HarnessImproveView repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} />
+      <HarnessImproveView repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} onReadAgain={vi.fn()} another={null} />
     </IntlProvider>
   );
   const view = render(tree(improve));
@@ -63,6 +63,23 @@ const detail = () => screen.getByTestId('harness-improve-detail');
 afterEach(() => {
   bridge.setEnabled.mockClear();
   bridge.setInterval.mockClear();
+});
+
+describe('a repository that cannot be read', () => {
+  it('offers another folder beside a retry that reads the connection again too', () => {
+    const improve = improveWith({ status: 'failed', error: new Error('harness-improve-read') });
+    const onReadAgain = vi.fn();
+    render(
+      <IntlProvider locale="en" messages={en} timeZone="UTC">
+        <HarnessImproveView repoRoot={REPO} improve={improve} onReadAgain={onReadAgain} another={<button type="button">Another folder</button>} />
+      </IntlProvider>,
+    );
+    const failed = within(screen.getByTestId('harness-improve-failed'));
+    expect(failed.getByRole('button', { name: 'Another folder' })).toBeVisible();
+    fireEvent.click(failed.getByRole('button', { name: en.harness.retry }));
+    expect(improve.actions.reload).toHaveBeenCalledTimes(1);
+    expect(onReadAgain).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('before the first check', () => {

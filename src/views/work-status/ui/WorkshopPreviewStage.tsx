@@ -15,7 +15,9 @@ const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['n
  * this Mac. An open project connects its code folder here for every screen; without one, the folder
  * picked is read on this screen alone.
  */
-export function WorkshopPreviewStage({ ungrantedRoot, onChoose, onChooseOther, onConnected }: {
+export function WorkshopPreviewStage({ goneProject, ungrantedRoot, onChoose, onChooseOther, onConnected }: {
+  /** Whose connected folder is not on the disk any more: the one to connect again. */
+  goneProject: string | null;
   ungrantedRoot?: string;
   onChoose: () => void;
   onChooseOther: () => void;
@@ -29,7 +31,7 @@ export function WorkshopPreviewStage({ ungrantedRoot, onChoose, onChooseOther, o
   const { insight } = useOntologyInsight();
   const { offer, loading } = useCodeFolderOffer({
     vaultHandle: vault.handle ?? null,
-    projectSlug: ungrantedRoot ? null : projectSlugsOfDocs(docs)[0] ?? null,
+    projectSlug: ungrantedRoot ? null : goneProject ?? projectSlugsOfDocs(docs)[0] ?? null,
     docs,
     nodes: insight?.nodes ?? NO_NODES,
     onConnected,

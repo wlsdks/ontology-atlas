@@ -506,7 +506,7 @@ export function FullDetail({
                 <span className="mx-1.5 text-[color:var(--map-panel-text-quaternary)]">·</span>
                 {projectSourceLabels.currentness}
               </p>
-              <p className="mt-2 text-body text-[color:var(--map-panel-text-secondary)]">
+              <p className="mt-2 [overflow-wrap:anywhere] text-body text-[color:var(--map-panel-text-secondary)]">
                 {projectSourceLabels.gap}
               </p>
               {projectSourceError ? (

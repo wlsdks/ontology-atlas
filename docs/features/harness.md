@@ -75,13 +75,18 @@ Merged and Running), which names the Git repository that holds the opened folder
 "Use this folder", with "Choose another folder" beside it; with no such repository the one button,
 "Connect code folder", opens the folder picker. The
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
-the page. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
+the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
+folder that is not on the disk any more gets this stage too, its note naming the old path
+([the rule](map/node-datasheet.md)). Only a folder that
 records no project, or a binding this stage cannot make, links to Projects. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
 it names the folder and its path above the title and offers choosing that folder, whose picker
 grants the read, then reads again;
-a pick of another folder names the one this ontology folder reads, with Projects beside it. A
+a pick of another folder names the one this ontology folder reads and offers to connect the picked
+one instead, and "Choose another folder" connects any other in place. The failed stage, for a folder
+whose files could not be read, offers that beside Read again, and so does Improve when its own read
+fails. A
 connection record the app refuses before reading a file (`harness-binding-invalid`, `-changed`,
 `-ambiguous`: one Atlas did not write, such as one without its receipt, or one whose folder is no
 longer the folder recorded) gets the same stage (`HarnessRebindSource`,

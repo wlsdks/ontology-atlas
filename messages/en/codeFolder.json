@@ -4,5 +4,8 @@
   "chooseOther": "Choose another folder",
   "pickerTitle": "Choose the code folder",
   "failed": "Could not connect. Press again or choose another folder.",
+  "gone": "The code folder is no longer at {path}, or its drive is not connected.",
+  "unreadable": "Atlas cannot read the connected code folder at {path} on this computer.",
+  "unreadableWhy": "Choose it once to let Atlas read it here, or connect another folder.",
   "note": "Recorded only in this ontology folder. Nothing is sent."
 }
