@@ -2,8 +2,10 @@ import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
 import { Button } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
+import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../model/recheck';
-import { rowKey, type TriageGroup } from '../../model/recheck-triage';
+import { rowKey, staleParts, type TriageGroup } from '../../model/recheck-triage';
 import type { PressPlace, RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
@@ -12,8 +14,10 @@ import { RecheckDetailPane } from './RecheckDetailPane';
 import { shortDate, useGroupTitle, useKindLabel } from './recheck-copy';
 import { TriageTierSection } from './TriageTiers';
 
-/** Evidence states that a connected code folder would turn into a comparison; `reading` waits and `app-only` has no Git. */
-const UNMEASURED: ReadonlySet<MapEvidenceAvailability> = new Set(['no-paths', 'unreadable']);
+/** Why no comparison was made, for the states that have a next step; `reading` waits and `app-only` has no Git. */
+const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
+const OPEN_MAP = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'flex-none border-[color:var(--color-border-soft)]' });
+const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 type CheckGroup = RecheckGroup & { reason: 'names-gone' | 'area-behind' };
 const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REASONS.has(group.reason);
@@ -22,34 +26,56 @@ const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REA
  * Recheck's first tab: how many parts of the map may be out of date and how many are settled, the
  * two tiers grouped by the change behind them, and the selected part in a side pane.
  */
-export function RecheckSection({ reading, board, onSeeMerged }: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
+export function RecheckSection({ reading, board, searched, onOpenFolder, onSeeMerged }: {
+  reading: RecheckReading;
+  board: RecheckBoard;
+  /** The repository the cited files were looked for in; null until it is known. */
+  searched: string | null;
+  /** Null for the example, which has no folder to change. */
+  onOpenFolder: (() => void) | null;
+  onSeeMerged: () => void;
+}) {
   const t = useTranslations('changeBriefing.recheck');
   const headingId = useId();
   const { recheck, availability, mapCheck } = reading;
   const { triage, settled } = board;
   const busy = reading.reading || board.readingCauses;
-  const unmeasured = UNMEASURED.has(availability);
+  const unmeasured = UNMEASURED[availability];
   const remaining = triage.total;
   const allSettled = !busy && remaining === 0 && settled > 0;
   const nothingIsDue = !busy && remaining === 0 && settled === 0 && !unmeasured && availability !== 'reading' && mapCheck?.found.state !== 'failed';
   const [chosen, setChosen] = useState<string | null>(null);
   const selection = useSelection(board, chosen);
-  const onlyGone = remaining > 0 && triage.tidy.count === 0 && triage.first.groups.every((group) => group.kind === 'gone');
+  const { gone, moved } = staleParts(triage);
+  const onlyGone = remaining > 0 && gone === remaining;
+  /* More files missing than found says the map stands beside the wrong code before it says each file is gone. */
+  const doubtsFolder = !busy && onOpenFolder !== null && gone > moved + reading.intact;
+  const why = onlyGone ? (searched ? t('lookedIn', { folder: folderName(searched) }) : t('lookedInUnnamed'))
+    : gone > 0 ? t('ledeWhyMixed', { gone })
+      : moved === remaining ? t('ledeWhy') : null;
   const checkGroups = recheck.groups.filter(isCheckGroup);
   return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="space-y-6 pt-6">
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
-          {allSettled ? t('allSettled') : t('lede', { count: remaining })}
+          {allSettled ? t('allSettled') : t(onlyGone ? 'ledeGone' : 'lede', { count: remaining })}
         </h2>
-        {allSettled ? null : <p className="mt-1.5 max-w-[46em] text-body-lg text-[color:var(--color-text-tertiary)]">{t(onlyGone ? 'ledeWhyGone' : 'ledeWhy')}</p>}
+        {allSettled || why === null ? null : <p className="mt-1.5 max-w-[46em] text-body-lg text-[color:var(--color-text-tertiary)]">{why}</p>}
       </div>
-      <Progress done={settled} total={remaining + settled} />
+      <Progress done={settled + board.checked} total={remaining + settled} />
     </header> : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
+    {doubtsFolder ? <div data-testid="recheck-right-folder" className="flex items-center justify-between gap-6 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-[var(--card-pad)]">
+      <p className="min-w-0 text-body text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('rightFolder')}</p>
+      <Button variant="outline" size="md" className="flex-none" onClick={onOpenFolder}>{t('openOther')}</Button>
+    </div> : null}
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
     {board.causesUnread && remaining > 0 ? <p role="status" data-testid="recheck-causes-unread" className="text-body text-[color:var(--color-danger-text)]">{t('causesUnread')}</p> : null}
-    {unmeasured ? <p data-testid="recheck-unmeasured" className="text-body text-[color:var(--color-text-secondary)]">{t('unmeasured')}</p> : null}
+    {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">
+      <p className="min-w-0 max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t(unmeasured)}</p>
+      {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>
+        : onOpenFolder ? <Button variant="outline" size="md" className="flex-none" onClick={onOpenFolder}>{t('openOther')}</Button> : null}
+    </div> : null}
     {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div className="min-w-0 space-y-6">
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={(row) => setChosen(rowKey(row))} />

@@ -95,7 +95,8 @@ export function triageRecheck(
   hidden: ReadonlySet<string> = new Set(),
 ): RecheckTriage {
   const named = nameOrder(locale);
-  const byName: RowOrder = (a, b) => named(a.name, b.name);
+  /** What a person has checked already stands under what they have not. */
+  const byName: RowOrder = (a, b) => Number(a.checkedOn !== undefined) - Number(b.checkedOn !== undefined) || named(a.name, b.name);
   const placed = new Set<string>();
   const rowsByReason = new Map(recheck.groups.filter((group) => !MAP_CHECK_REASONS.has(group.reason)).map((group) => [group.reason, group.rows]));
   const reasonGroups: TriageGroup[] = [];
@@ -139,7 +140,26 @@ export function triageRecheck(
   return { first, tidy, total: first.count + tidy.count };
 }
 
+/** How many listed concepts are there because their file is gone, and because their code moved. O(groups + rows). */
+export function staleParts(triage: RecheckTriage): { gone: number; moved: number } {
+  let gone = 0;
+  let moved = 0;
+  for (const group of [...triage.first.groups, ...triage.tidy.groups]) {
+    if (group.kind === 'gone') gone += group.rows.length;
+    else if (group.kind !== 'reason') moved += group.rows.length;
+  }
+  return { gone, moved };
+}
+
 /** Whether a press of Still true can settle this row: code that moved under a document of its own. */
 export function canMarkStillTrue(row: RecheckRow): boolean {
   return row.reason === 'stale' && !row.pathGone && row.docSlug !== null;
+}
+
+/**
+ * Whether a person's review of the document answers the row: what waits for a person, or a file no
+ * mark can bring back. Moved code is answered by Still true.
+ */
+export function canMarkChecked(row: RecheckRow): boolean {
+  return row.docSlug !== null && (row.reason !== 'stale' || row.pathGone === true);
 }

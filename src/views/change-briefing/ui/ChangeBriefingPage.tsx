@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
+import { useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -44,6 +45,7 @@ import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { RecheckSection } from './recheck/RecheckSection';
 import { useRecheck } from '../model/use-recheck';
+import { staleParts } from '../model/recheck-triage';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
@@ -83,6 +85,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const releaseCopy = useTranslations('releases');
   const locale = useLocale();
   const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest', 'example');
+  const { open: openFolder } = useLocalVaultActions();
   const identity = useVaultSessionIdentityScope();
   const [clearedAt, setClearedAt] = useArrivalMemory('git-pr:cleared-at', 0);
   const [sourceChoice, setSourceChoice] = useArrivalMemory<string | null>("source-briefing:repository", null);
@@ -130,8 +133,9 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
-  const recheck = useRecheck(runner);
-  const board = useRecheckBoard(recheck.recheck);
+  const reviews = useReviewMark();
+  const recheck = useRecheck(runner, reviews.marks);
+  const board = useRecheckBoard(recheck.recheck, reviews);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With nothing listed once the list is read, and no tab chosen, it opens on Merged instead. An
@@ -195,7 +199,9 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const releases = useReleaseReading(root, readProject, byRelease, memory);
   const source = historySource({ picked, vault: vaultPath, project, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
   const resolving = source.kind === 'resolving';
-  useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
+  /* Which repository was searched is named only where a file was not found. */
+  const namesSearched = showsRecheck && listRead && staleParts(board.triage).gone > 0;
+  useEffect(() => { if (resolving || namesSearched) askEnclosing(); }, [resolving, namesSearched, askEnclosing]);
   const data = byRelease ? releases.span : dated.data;
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
@@ -503,7 +509,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   /* The Unverified tab stands first in one fragment, so switching tabs never remounts it. */
   const withUnverified = (briefing: ReactNode) => <>{unverifiedTab}{showsUnverified ? null : briefing}</>;
   const recheckPanel = <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} searched={enclosing ?? null} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};

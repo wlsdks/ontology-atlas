@@ -384,7 +384,11 @@
   },
   "proofHealthOpenQueue": "打开本体文档",
   "review": {
-    "writeFailed": "无法把你的复核保存到文件，没有任何改动。"
+    "writeFailed": "无法把你的复核保存到文件，没有任何改动。",
+    "conflict": "文档在那之后有改动，确认标记保持原样。",
+    "confirmed": "已标记为已确认。",
+    "released": "已标记为已决定。",
+    "undo": "撤销"
   },
   "workspace": {
     "title": "文档",
