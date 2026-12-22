@@ -22,6 +22,7 @@ pub(crate) mod remote;
 #[cfg(test)]
 mod replaced_filter_tests;
 mod repo;
+pub(crate) mod repository_history;
 mod runner;
 pub(crate) mod setup;
 pub(crate) mod snapshot;

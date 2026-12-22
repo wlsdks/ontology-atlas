@@ -110,6 +110,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/identity.rs', fn: 'git_identity', because: 'runs git config and git log' },
   { file: 'git/identity.rs', fn: 'git_identity_set', because: 'runs git and writes the settings file of the repository' },
   { file: 'git/identity.rs', fn: 'git_identity_undo', because: 'runs git and writes the settings file of the repository' },
+  { file: 'git/repository_history.rs', fn: 'git_repository_history', because: 'runs git log, over the whole history for a search' },
+  { file: 'git/repository_history/opened.rs', fn: 'git_repository_commit', because: 'runs git log and git diff' },
   { file: 'git/document/version_text.rs', fn: 'git_text_at', because: 'runs git' },
   { file: 'git/document/version_text.rs', fn: 'git_text_before', because: 'runs git' },
   { file: 'git/document.rs', fn: 'git_document_diff', because: 'runs git' },

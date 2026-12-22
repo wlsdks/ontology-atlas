@@ -673,6 +673,8 @@ pub fn run() {
             git::identity::git_identity,
             git::identity::git_identity_set,
             git::identity::git_identity_undo,
+            git::repository_history::git_repository_history,
+            git::repository_history::opened::git_repository_commit,
             git::remote::git_pull,
             git::remote::git_fetch,
             git::document::git_restore_file,
