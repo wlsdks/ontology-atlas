@@ -508,7 +508,7 @@
     "outside": "Outside sessions",
     "count": "×{count}",
     "system": "macOS and everything else",
-    "noPorts": "No program is listening on a port",
+    "noPorts": "No port to show",
     "rest": "{count} more",
     "small": "{count, plural, one {# small program} other {# small programs}}",
     "outsidePrograms": "Programs outside sessions",
