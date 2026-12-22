@@ -102,7 +102,7 @@
     "messages:coverage": "node scripts/i18n/check-translation-coverage.mjs",
     "test:docs-vault": "node --test scripts/docs-vault/build-docs-vault.test.mjs scripts/worktree-materialization.test.mjs",
     "docs:surface:build": "node scripts/docs/build-docs-surface.mjs",
-    "docs:surface:check": "node scripts/mcp/server-build/build-stale-server.mjs && node scripts/docs/build-docs-surface.mjs --check",
+    "docs:surface:check": "node scripts/mcp/server-build/wait-for-server-build.mjs && node scripts/mcp/server-build/build-stale-server.mjs && node scripts/docs/build-docs-surface.mjs --check",
     "docs:comment-refs": "node scripts/docs/check-comment-refs.mjs",
     "docs:language": "node scripts/quality/markdown-language/check.mjs",
     "source:language": "node scripts/quality/source-language/check.mjs",
