@@ -23,6 +23,21 @@ fn a_merge_nobody_touched_goes_with_its_conflicts_named_alone() {
     assert_as_committed(&planted);
 }
 
+/// Saved again with the same text, or copied with the folder: Git itself refuses to abort over that.
+#[test]
+fn a_file_only_touched_is_no_edit_and_stops_nothing() {
+    let planted = usual("abort-touched");
+    let brought = fs::File::options()
+        .write(true)
+        .open(planted.work.join("brought.txt"));
+    let long_ago = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    brought.unwrap().set_modified(long_ago).unwrap();
+    let question = asked(&planted);
+    assert_eq!(kept_and_conflicted(&question).0, json!([]));
+    assert_eq!(aborted(&planted, &question)["state"], "aborted");
+    assert_as_committed(&planted);
+}
+
 /// The three texts of a person who worked on while the merge stood.
 #[test]
 fn work_that_is_not_the_merges_stands_on_disk_after_it() {

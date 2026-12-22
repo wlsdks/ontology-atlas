@@ -3,7 +3,7 @@
 use super::*;
 
 /// As the page sends it: every file with the stamp it was shown with.
-fn finish(planted: &Planted) -> Value {
+pub(super) fn finish(planted: &Planted) -> Value {
     let shown = stopped(planted);
     finish_as_shown(planted, &shown)
 }
@@ -20,7 +20,7 @@ fn parents(planted: &Planted) -> usize {
 }
 
 /// The commits are Mina's on every computer, whatever its settings are.
-fn with_a_name(planted: &Planted) {
+pub(super) fn with_a_name(planted: &Planted) {
     planted.git(&["config", "user.name", "Mina"]);
     planted.git(&["config", "user.email", "mina@example.invalid"]);
 }

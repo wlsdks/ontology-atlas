@@ -13,6 +13,10 @@ use crate::git::runner::run_git;
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 const LOCK_LOOK: Duration = Duration::from_millis(50);
 
+/// With the setting on, Git on a Mac composes the letters of its arguments, and then finds no name
+/// that a commit or the index has with its letters apart. It leaves the names on its input alone.
+const AS_SPELLED: [&str; 2] = ["-c", "core.precomposeUnicode=false"];
+
 /// The lock of this worktree's index, while another Git holds it.
 pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
     let printed = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
@@ -93,7 +97,7 @@ pub(in super::super) fn left(repo_root: &Path, head: &str, path: &str) -> Left {
 /// which knows the file by the time Git wrote it.
 fn is_committed(repo_root: &Path, head: &str, path: &str) -> bool {
     let says_nothing = |args: &[&str]| {
-        let args = [args, &["--", path]].concat();
+        let args = [&AS_SPELLED, args, &["--", path]].concat();
         printed(repo_root, &args, b"").is_ok_and(|said| said.is_empty())
     };
     let committed = format!("{head}:{path}");

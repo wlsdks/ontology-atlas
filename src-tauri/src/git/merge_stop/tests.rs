@@ -15,6 +15,8 @@ use crate::git::repository_files::test_support::Planted;
 mod abort;
 mod abort_refused;
 mod finish;
+#[cfg(target_os = "macos")]
+mod korean;
 mod lines;
 mod other_acts;
 mod reading;
