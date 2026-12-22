@@ -169,6 +169,48 @@ fn a_branch_that_tracks_another_name_is_not_sent_there() {
     assert_eq!(scratch.origin_main().as_deref(), Some(sent.as_str()));
 }
 
+/// Settings that pick a destination for a plain `git push` pick none for a press: the commit goes to
+/// the branch of the same name on the remote it follows, and nothing else on a remote moves.
+#[test]
+fn commit_and_push_sends_where_it_says_whatever_the_push_settings() {
+    let cases: [(&str, &str, &str); 6] = [
+        ("mapped", "remote.origin.push", "HEAD:refs/heads/main"),
+        ("matching", "push.default", "matching"),
+        ("mirror", "remote.origin.mirror", "true"),
+        ("push-default", "remote.pushDefault", "fork"),
+        ("push-remote", "branch.fix/x.pushRemote", "fork"),
+        ("tag", "push.default", "simple"),
+    ];
+    for (case, key, value) in cases {
+        let scratch = Scratch::new(&format!("push-settings-{case}"));
+        scratch.add_origin();
+        scratch.git(&["push", "-q", "-u", "origin", "main"]);
+        let sent_main = scratch.git(&["rev-parse", "HEAD"]);
+        let fork = scratch.work.join(".git/fork.git");
+        let fork = fork.to_string_lossy();
+        scratch.git(&["init", "-q", "--bare", &fork]);
+        scratch.git(&["remote", "add", "fork", &fork]);
+        scratch.commit("main.md", "unsent on main");
+        scratch.git(&["switch", "-q", "-c", "fix/x", "HEAD~1"]);
+        scratch.git(&["push", "-q", "-u", "origin", "fix/x"]);
+        // A tag of the branch's name makes Git shorten the branch to `heads/fix/x`.
+        scratch.git(&["tag", "fix/x"]);
+        scratch.git(&["config", key, value]);
+
+        fs::write(scratch.work.join("one.md"), case).unwrap();
+        let push = git_snapshot(scratch.vault(), None, Some(true), None)
+            .unwrap()
+            .push
+            .unwrap();
+        assert!(push.pushed, "{case}: {:?}", push.message);
+        assert_eq!(scratch.origin_main(), Some(sent_main), "{case}");
+        let head = scratch.git(&["rev-parse", "HEAD"]);
+        let on = |remote: &str| scratch.git(&["ls-remote", remote, "refs/heads/fix/x"]);
+        assert_eq!(on("origin"), format!("{head}\trefs/heads/fix/x"), "{case}");
+        assert_eq!(on("fork"), "", "{case}");
+    }
+}
+
 #[test]
 fn push_only_does_not_replace_an_unfetched_configured_upstream() {
     let scratch = Scratch::new("push-unfetched-upstream");

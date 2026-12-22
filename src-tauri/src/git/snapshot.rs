@@ -15,7 +15,7 @@ use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
-use super::runner::{run_git, run_git_with_deadline, run_network_git, validate_vault_dir};
+use super::runner::{GitRun, run_git, run_git_with_deadline, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
 
 /// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
@@ -46,10 +46,6 @@ pub struct PushOnlyOutcome {
     guidance: Option<String>,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "kept whole until the function-size follow-up splits it"
-)]
 /// Push exactly the displayed commit to its displayed branch destination, without recording files.
 #[tauri::command(async)]
 pub fn git_push_only(
@@ -74,77 +70,13 @@ pub fn git_push_only(
             return Err(coded("push-folder-changed", ""));
         }
 
-        let (remote, target) = if let Some(upstream) = expected_upstream {
-            let remote =
-                single_git_config(&repo_root, &format!("branch.{expected_branch}.remote"))?;
-            let target = single_git_config(&repo_root, &format!("branch.{expected_branch}.merge"))?;
-            if remote == "."
-                || !target.starts_with("refs/heads/")
-                || upstream != format!("{remote}/{}", &target["refs/heads/".len()..])
-            {
-                return Err(coded("push-state-changed", ""));
-            }
-            if goes_to_another_branch(&expected_branch, &target) {
-                return Err(coded("push-other-branch", ""));
-            }
-            (remote, target)
-        } else if set_upstream && get_remote_url(&repo_root, "origin").is_some() {
-            // A missing tracking ref may mean the configured destination was not fetched.
-            for key in ["remote", "merge"] {
-                let setting = run_git(
-                    &repo_root,
-                    &[
-                        "config",
-                        "--get-all",
-                        &format!("branch.{expected_branch}.{key}"),
-                    ],
-                )?;
-                if setting.success {
-                    return Err(coded("push-existing-upstream", ""));
-                }
-                if !setting.stderr.trim().is_empty() {
-                    return Err(coded("push-state-changed", ""));
-                }
-            }
-            (
-                "origin".to_string(),
-                format!("refs/heads/{expected_branch}"),
-            )
-        } else {
-            return Err(coded("push-no-upstream", ""));
-        };
-
-        // Git sends to every configured push URL. Refuse ambiguous destinations before
-        // starting so an earlier destination cannot succeed while a later one fails.
-        let urls = run_git(
+        let (remote, target) = push_destination(
             &repo_root,
-            &["remote", "get-url", "--push", "--all", &remote],
+            &expected_branch,
+            expected_upstream,
+            set_upstream,
         )?;
-        if !urls.success || urls.stdout.trim().is_empty() {
-            return Err(coded("push-state-changed", ""));
-        }
-        if urls.stdout.lines().count() != 1 {
-            return Err(coded("push-multiple-destinations", ""));
-        }
-        // An explicit object and destination ignore push.default and remote push refspecs;
-        // disable mirror and followTags so configuration cannot add unrelated refs.
-        let mirror = format!("remote.{remote}.mirror=false");
-        let refspec = format!("{expected_head}:{target}");
-        let out = run_network_git(
-            &repo_root,
-            &[
-                "-c",
-                &mirror,
-                "-c",
-                "push.pushOption=",
-                "push",
-                "--no-follow-tags",
-                "--recurse-submodules=no",
-                "--",
-                &remote,
-                &refspec,
-            ],
-        )?;
+        let out = send_commit(&repo_root, &expected_head, &remote, &target)?;
         if !out.success {
             let info = classify_git_error(&git_error_text(&out), "push");
             return Ok(PushOnlyOutcome {
@@ -154,18 +86,8 @@ pub fn git_push_only(
                 guidance: info.guidance,
             });
         }
-        // A raw object refspec cannot set tracking with `push -u`; set it only after
-        // the send succeeded, and report the partial outcome if Git cannot do so.
-        let upstream_set = if set_upstream {
-            let tracking = format!("{remote}/{}", &target["refs/heads/".len()..]);
-            run_git(
-                &repo_root,
-                &["branch", "--set-upstream-to", &tracking, &expected_branch],
-            )
-            .is_ok_and(|result| result.success)
-        } else {
-            true
-        };
+        let upstream_set =
+            !set_upstream || track_destination(&repo_root, &expected_branch, &remote, &target);
         Ok(PushOnlyOutcome {
             pushed: true,
             upstream_set,
@@ -175,11 +97,87 @@ pub fn git_push_only(
     })
 }
 
-/// Whether `target`, a branch's configured upstream, is a branch of another name. Creating a branch
-/// from `origin/main` leaves `main` as its upstream, so sending there would skip every review of it;
-/// plain `git push` refuses the same under its default setting.
-fn goes_to_another_branch(branch: &str, target: &str) -> bool {
-    target.strip_prefix("refs/heads/") != Some(branch)
+/// Where a press sends `branch`: the same name on the remote it follows or, for a first send, on
+/// `origin`. A branch made from `origin/main` follows `main`, so sending where it follows would land
+/// it there; plain `git push` refuses the same under its default setting.
+fn push_destination(
+    repo_root: &Path,
+    branch: &str,
+    upstream: Option<String>,
+    set_upstream: bool,
+) -> Result<(String, String), String> {
+    let same_name = format!("refs/heads/{branch}");
+    if let Some(upstream) = upstream {
+        let remote = single_git_config(repo_root, &format!("branch.{branch}.remote"))?;
+        let target = single_git_config(repo_root, &format!("branch.{branch}.merge"))?;
+        let followed = target.strip_prefix("refs/heads/");
+        if remote == "." || followed.is_none_or(|name| upstream != format!("{remote}/{name}")) {
+            return Err(coded("push-state-changed", ""));
+        }
+        if target != same_name {
+            return Err(coded("push-other-branch", ""));
+        }
+        return Ok((remote, target));
+    }
+    if !set_upstream || get_remote_url(repo_root, "origin").is_none() {
+        return Err(coded("push-no-upstream", ""));
+    }
+    // A missing tracking ref may mean the configured destination was not fetched.
+    for key in ["remote", "merge"] {
+        let setting = run_git(
+            repo_root,
+            &["config", "--get-all", &format!("branch.{branch}.{key}")],
+        )?;
+        if setting.success {
+            return Err(coded("push-existing-upstream", ""));
+        }
+        if !setting.stderr.trim().is_empty() {
+            return Err(coded("push-state-changed", ""));
+        }
+    }
+    Ok(("origin".to_string(), same_name))
+}
+
+/// Sends one commit to one branch of one remote. Both are named outright, so no `push.default`,
+/// push refspec, `pushRemote` or later branch switch picks another destination, and mirror and
+/// followTags are off so configuration cannot add unrelated refs.
+fn send_commit(repo_root: &Path, head: &str, remote: &str, target: &str) -> Result<GitRun, String> {
+    // Git sends to every configured push URL. Refuse ambiguous destinations before
+    // starting so an earlier destination cannot succeed while a later one fails.
+    let urls = run_git(repo_root, &["remote", "get-url", "--push", "--all", remote])?;
+    if !urls.success || urls.stdout.trim().is_empty() {
+        return Err(coded("push-state-changed", ""));
+    }
+    if urls.stdout.lines().count() != 1 {
+        return Err(coded("push-multiple-destinations", ""));
+    }
+    let mirror = format!("remote.{remote}.mirror=false");
+    let refspec = format!("{head}:{target}");
+    run_network_git(
+        repo_root,
+        &[
+            "-c",
+            &mirror,
+            "-c",
+            "push.pushOption=",
+            "push",
+            "--no-follow-tags",
+            "--recurse-submodules=no",
+            "--",
+            remote,
+            &refspec,
+        ],
+    )
+}
+
+/// A raw object refspec cannot set tracking with `push -u`, so it is set once the send succeeded.
+fn track_destination(repo_root: &Path, branch: &str, remote: &str, target: &str) -> bool {
+    let tracking = format!("{remote}/{}", &target["refs/heads/".len()..]);
+    run_git(
+        repo_root,
+        &["branch", "--set-upstream-to", &tracking, branch],
+    )
+    .is_ok_and(|result| result.success)
 }
 
 fn single_git_config(repo_root: &Path, key: &str) -> Result<String, String> {
@@ -310,82 +308,54 @@ pub fn git_snapshot(
 /// The commit already exists, so a push failure returns guidance, not `Err`.
 /// Without `set_upstream`, `origin` or a branch, nothing is sent.
 fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
+    let failed = |message: String, guidance: Option<String>| PushOutcome {
+        pushed: false,
+        remote_url: None,
+        message: Some(message),
+        guidance,
+    };
     let upstream = get_upstream_ref(repo_root);
     let first_send = upstream.is_none();
-    if first_send {
-        let refusal = if !set_upstream || get_remote_url(repo_root, "origin").is_none() {
-            let branch = get_current_branch(repo_root).unwrap_or_else(|| "<branch>".into());
-            Some((
-                coded("push-no-upstream", ""),
-                format!("git push -u origin {branch}"),
-            ))
-        } else if is_head_detached(repo_root) {
-            // A detached HEAD has no branch name to send under.
-            Some((
-                coded("push-detached-head", ""),
-                "git switch <branch>".to_string(),
-            ))
-        } else {
-            None
-        };
-        if let Some((message, guidance)) = refusal {
-            return PushOutcome {
-                pushed: false,
-                remote_url: None,
-                message: Some(message),
-                guidance: Some(guidance),
-            };
-        }
-    } else {
-        // Asked here too: `push.default` may be set to follow the upstream whatever its name.
-        let branch = get_current_branch(repo_root).unwrap_or_default();
-        let target = single_git_config(repo_root, &format!("branch.{branch}.merge"));
-        let refusal = match target {
-            Ok(target) if !goes_to_another_branch(&branch, &target) => None,
-            Ok(_) => Some(coded("push-other-branch", "")),
-            Err(unreadable) => Some(unreadable),
-        };
-        if let Some(message) = refusal {
-            return PushOutcome {
-                pushed: false,
-                remote_url: None,
-                message: Some(message),
-                guidance: Some("git push -u origin HEAD".to_string()),
-            };
-        }
+    let detached = is_head_detached(repo_root);
+    if detached && set_upstream && get_remote_url(repo_root, "origin").is_some() {
+        // A detached HEAD has no branch name to send under.
+        return failed(
+            coded("push-detached-head", ""),
+            Some("git switch <branch>".to_string()),
+        );
     }
-    let args: &[&str] = if first_send {
-        &["push", "--set-upstream", "origin", "HEAD"]
-    } else {
-        &["push"]
+    let branch = get_current_branch(repo_root).filter(|_| !detached);
+    let (Some(branch), Some(head)) = (branch, get_head_hash(repo_root)) else {
+        return failed(
+            coded("push-no-upstream", ""),
+            Some("git push -u origin <branch>".to_string()),
+        );
     };
-    match run_network_git(repo_root, args) {
-        Ok(out) if out.success => {
-            let remote_name = upstream
-                .as_deref()
-                .and_then(|name| name.split('/').next())
-                .unwrap_or("origin");
+    let sent = push_destination(repo_root, &branch, upstream, set_upstream).and_then(
+        |(remote, target)| {
+            let out = send_commit(repo_root, &head, &remote, &target)?;
+            Ok((remote, target, out))
+        },
+    );
+    match sent {
+        Ok((remote, target, out)) if out.success => {
+            let tracked = !first_send || track_destination(repo_root, &branch, &remote, &target);
             PushOutcome {
                 pushed: true,
-                remote_url: get_remote_url(repo_root, remote_name),
-                message: None,
+                remote_url: get_remote_url(repo_root, &remote),
+                message: (!tracked).then(|| coded("push-tracking-not-set", "")),
                 guidance: None,
             }
         }
-        Ok(out) => {
+        Ok((_, _, out)) => {
             let info = classify_git_error(&git_error_text(&out), "push");
-            PushOutcome {
-                pushed: false,
-                remote_url: None,
-                message: Some(classified_error_string(&info)),
-                guidance: info.guidance,
-            }
+            failed(classified_error_string(&info), info.guidance)
         }
-        Err(err) => PushOutcome {
-            pushed: false,
-            remote_url: None,
-            message: Some(err),
-            guidance: None,
-        },
+        Err(refusal) => {
+            let guidance = (refusal.starts_with("push-no-upstream")
+                || refusal.starts_with("push-other-branch"))
+            .then(|| format!("git push -u origin {branch}"));
+            failed(refusal, guidance)
+        }
     }
 }
