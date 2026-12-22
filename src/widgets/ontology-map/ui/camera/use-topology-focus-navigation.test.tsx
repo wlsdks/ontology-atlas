@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
-import type { SelectionCamera, SelectionSource } from "../../model/camera/flat-selection-camera";
+import type { MapSelection, SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget } from "./target/fit-targets";
 import { type FocusLeashPx } from "./target/pan-leash";
@@ -151,14 +151,14 @@ describe("useTopologyFocusNavigation", () => {
       heldCamera: { target: () => null, neural: () => null, letGo: () => {} },
       spotlightIdsRef: ref(null),
       selectionCameraRef: ref<SelectionCamera | null>(null),
-      selectionSourceRef: ref<{ slug: string; source: SelectionSource } | null>(null),
+      selectionSourceRef: ref<MapSelection | null>(null),
       ...overrides,
     } as unknown as Parameters<typeof useTopologyFocusNavigation>[0];
     const hook = renderHook((focusedSlug: string | null) => useTopologyFocusNavigation({ ...deps, focusedSlug }), {
       initialProps: initial,
     });
     const select = (slug: string | null, { click = false } = {}) => {
-      if (click && slug !== null) deps.selectionSourceRef.current = { slug, source: "canvas-click" };
+      if (click && slug !== null) deps.selectionSourceRef.current = { slug, source: "canvas-click", from: { ...deps.cameraTargetRef.current } };
       deps.focusedSlugRef.current = slug;
       hook.rerender(slug);
       frame();

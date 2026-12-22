@@ -61,3 +61,17 @@ describe("on Flat, a deselect fits the free map as it is after the dock changed 
     expect([...sameFitFaults(overview(), docked), ...glideFaults(samples)]).toEqual([]);
   });
 });
+
+describe("on Flat, letting go of a selection walked to with the arrow keys returns the view before the first key", () => {
+  it.each(["ArrowRight", "ArrowDown", "ArrowLeft"])("from the overview, two steps starting with %s", async (first) => {
+    map = await openSimulatedMap({ room: ROOM });
+    const loaded = overview();
+    map.key(first);
+    map.settle();
+    map.key("ArrowRight");
+    map.settle();
+    expect(map.selected(), "the keys selected a concept").not.toBeNull();
+    const samples = map.recordCamera(() => map.deselect());
+    expect([...sameFitFaults(overview(), loaded), ...glideFaults(samples)]).toEqual([]);
+  });
+});

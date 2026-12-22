@@ -515,9 +515,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
         revealToken,
     });
     const selectFromMap = useCallback((slug: string, source: SelectionSource) => {
-      selectionSourceRef.current = { slug, source };
+      selectionSourceRef.current = { slug, source, from: { ...cameraTargetRef.current } };
       onSelect?.(slug, source);
-    }, [onSelect, selectionSourceRef]);
+    }, [cameraTargetRef, onSelect, selectionSourceRef]);
     const { flyToNode } = useTopologyFocusNavigation({
     panelInsetsRef,
     pendingFocusRef,

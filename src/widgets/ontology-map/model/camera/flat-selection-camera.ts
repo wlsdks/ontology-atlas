@@ -3,6 +3,9 @@ import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 /** A selection made on the canvas: a click, a double-click or an arrow key. A selection from outside the canvas has no source. */
 export type SelectionSource = "canvas-click" | "canvas-dblclick" | "arrow";
 
+/** A selection made on the canvas and the camera the map stood at when it was made. */
+export interface MapSelection { slug: string; source: SelectionSource; from: CameraTarget }
+
 /**
  * The camera a flat selection moved from (`restore`) and settled on (`landed`), with the reader's
  * gesture count at that moment. A deselect returns to `restore` only while the view still sits at
