@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import type { GitChangedRow, GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
+
+/**
+ * Git's answers for the Repository tab, laid over the bridge of `git-bridge.ts`. Every shape is one
+ * Rust recorded in `tests/fixtures/git-screen/`; a spec only gives a recorded row another path.
+ */
+
+type Recorded = { state?: string; args: Record<string, unknown>; answer: unknown };
+
+function recorded(command: string): Recorded[] {
+  return JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8")) as Recorded[];
+}
+
+/** The recorded answer of `git_repository_changes` for one state of a repository. */
+export function recordedChanges(state: string): GitRepositoryChanges {
+  const found = recorded("git_repository_changes").find((each) => each.state === state);
+  if (!found?.answer) throw new Error(`no recorded changes for "${state}"`);
+  return structuredClone(found.answer) as GitRepositoryChanges;
+}
+
+const rowsByPath = new Map(
+  recorded("git_repository_changes").flatMap((each) =>
+    ((each.answer as GitRepositoryChanges | null)?.rows ?? []).map((row) => [row.path, row] as const),
+  ),
+);
+
+/** A recorded row under another path. */
+export function rowLike(recordedPath: string, at: string, more: Partial<GitChangedRow> = {}): GitChangedRow {
+  const row = rowsByPath.get(recordedPath);
+  if (!row) throw new Error(`no recorded row for "${recordedPath}"`);
+  return { ...structuredClone(row), path: at, stamp: `stamp of ${at}`, ...more };
+}
+
+/** The answer of a repository with these rows. */
+export function changesWith(rows: GitChangedRow[], more: Partial<GitRepositoryChanges> = {}): GitRepositoryChanges {
+  return { ...recordedChanges("every kind"), rows, total: rows.length, ...more };
+}
+
+/** `count` plain changed files, 25 a folder. */
+export function manyRows(count: number): GitChangedRow[] {
+  return Array.from({ length: count }, (_, i) => {
+    const folder = String(Math.floor(i / 25)).padStart(4, "0");
+    return rowLike("src/app.ts", `src/part-${folder}/file-${String(i).padStart(5, "0")}.ts`);
+  });
+}
+
+export interface RepositoryAnswers {
+  /** One answer a read, the last one repeated; an error's words make the read fail. */
+  changes: (GitRepositoryChanges | string)[];
+  /** The whole history, newest first; the bridge pages and searches it as Rust does. */
+  commits?: GitPastCommit[];
+  ownName?: string | null;
+}
+
+/** Call after `installGitBridge`. */
+export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
+  const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
+  await page.addInitScript(
+    ({ changes, commits, ownName }) => {
+      const held = window as unknown as {
+        __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+        __repository: { changes: unknown[]; calls: { command: string; args: unknown }[] };
+      };
+      const internals = held.__TAURI_INTERNALS__;
+      const fallback = internals.invoke.bind(internals);
+      const repository = { changes, calls: [] as { command: string; args: unknown }[] };
+      held.__repository = repository;
+      const nowChanges = () => repository.changes[0] as { rows: unknown[]; total: number } | string;
+      internals.invoke = async (command, args = {}) => {
+        if (!/^git_(repository|identity|changed_file_count|file_lines|open_in_editor)/.test(command)) return fallback(command, args);
+        repository.calls.push({ command, args });
+        switch (command) {
+          case "git_repository_changes": {
+            const answer = nowChanges();
+            if (repository.changes.length > 1) repository.changes.shift();
+            if (typeof answer === "string") throw answer;
+            return structuredClone(answer);
+          }
+          case "git_changed_file_count": {
+            const answer = nowChanges();
+            return typeof answer === "string" ? null : answer.total;
+          }
+          case "git_repository_history": {
+            const query = typeof args.query === "string" ? args.query.toLowerCase() : null;
+            const found = query
+              ? commits.filter((each) => `${each.subject}\n${each.author}\n${each.hash}`.toLowerCase().includes(query))
+              : commits;
+            const skip = Number(args.skip);
+            return { from: commits[0]?.hash ?? "", commits: found.slice(skip, skip + 200), more: found.length > skip + 200 };
+          }
+          case "git_identity":
+            return { name: ownName, email: "me@x.example", source: "person", sourceName: null, draw: false, setTwice: false, mayBeUnsigned: false, settingsElsewhere: null };
+          default:
+            return fallback(command, args);
+        }
+      };
+    },
+    { changes: answers.changes, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null },
+  );
+}
+
+/** What Git answers from the next read on. */
+export function nowAnswers(page: Page, changes: GitRepositoryChanges): Promise<void> {
+  return page.evaluate((next) => {
+    (window as unknown as { __repository: { changes: unknown[] } }).__repository.changes = [next];
+  }, changes);
+}
+
+/** The window comes to the front, which reads again. */
+export function comeToFront(page: Page): Promise<void> {
+  return page.evaluate(() => void window.dispatchEvent(new Event("focus")));
+}
+
+export function repositoryCalls(page: Page, command: string): Promise<Record<string, unknown>[]> {
+  return page.evaluate(
+    (wanted) =>
+      (window as unknown as { __repository: { calls: { command: string; args: Record<string, unknown> }[] } }).__repository.calls
+        .filter((call) => call.command === wanted)
+        .map((call) => call.args),
+    command,
+  );
+}

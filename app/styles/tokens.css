@@ -506,6 +506,14 @@
   --git-context-w: 500px;
   --git-setup-measure: 520px;
   /*
+   * Repository: from the text edge of the list to the border of the lines beside it. Only Git sets a
+   * list against code, and the code matters most, so the list takes what its rows need: 428 of text at
+   * 1440, 328 below a 1100 window, 492 from 1700.
+   */
+  --git-list-w: 456px;
+  --git-list-w-narrow: 348px;
+  --git-list-w-wide: 520px;
+  /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions
    * (design.md dimension regularity).
    */

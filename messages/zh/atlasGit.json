@@ -281,5 +281,48 @@
       "patches": "应用补丁"
     }
   },
-  "remoteFetch": "Fetch"
+  "remoteFetch": "Fetch",
+  "files": {
+    "title": "未提交的更改",
+    "commit": "提交 {count, number} 个文件",
+    "newSince": "选择期间新增",
+    "changedSince": "需重新读取",
+    "partlyStaged": "未包含 · 部分已暂存",
+    "staged": "未包含 · 已暂存",
+    "binary": "二进制文件，{size}",
+    "image": "图片，{size}",
+    "lfs": "Git LFS 文件，{size}",
+    "submodule": "子模块：{from} → {to}",
+    "permissions": "仅权限有更改",
+    "link": "链接到：{target}",
+    "tooMany": "共 {total, number} 个文件有更改，仅显示前 {shown, number} 个。提交这些后会显示其余文件。",
+    "tick": "包含在提交中：{name}",
+    "tickAll": "全选",
+    "partlyStagedTicked": "提交整个文件",
+    "showAll": "显示全部",
+    "showLeftOut": "显示不会提交的 {count, number} 个文件",
+    "secretLeftOut": "未包含 · 可能含机密",
+    "ownRepository": "独立的仓库",
+    "removedKeptShort": "仅从 Git 移除",
+    "terminalShort": "在终端中提交",
+    "tooLarge": "未包含 · 超过 {size}",
+    "gitBusy": "其他程序正在使用 Git，此列表可能还会变化。",
+    "readFailed": "无法重新读取更改的文件。此列表读取于 {time}。",
+    "conflictNoAct": "在编辑器中解决冲突并删除标记后，即可将此文件加入提交。",
+    "conflictNoActTerminal": "请在终端中解决：git add 保留文件，git rm 删除文件。",
+    "lockLeft": "Git 自 {time} 起在此处被锁定。如果此文件夹中没有仍在运行的 Git 命令或钩子，请删除此文件：{file}",
+    "again": "重新读取"
+  },
+  "history": {
+    "title": "提交历史",
+    "search": "按提交信息、作者或哈希查找",
+    "noMatch": "没有与“{query}”匹配的提交。不搜索文件名。",
+    "found": "{count, number} 个",
+    "foundMore": "{count, number} 个以上",
+    "noCommits": "此仓库还没有提交。有 {count, number} 处更改待提交。"
+  },
+  "stale": {
+    "commits": "无法重新读取此文件夹的提交",
+    "at": "当前显示的是 {time} 读取的内容。"
+  }
 }

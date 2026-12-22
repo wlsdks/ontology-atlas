@@ -281,5 +281,48 @@
       "patches": "パッチの適用"
     }
   },
-  "remoteFetch": "Fetch"
+  "remoteFetch": "Fetch",
+  "files": {
+    "title": "未コミットの変更",
+    "commit": "{count, number}件をコミット",
+    "newSince": "選択中に追加",
+    "changedSince": "読み直しが必要",
+    "partlyStaged": "対象外 · 一部ステージ済み",
+    "staged": "対象外 · ステージ済み",
+    "binary": "バイナリファイル、{size}",
+    "image": "画像、{size}",
+    "lfs": "Git LFSのファイル、{size}",
+    "submodule": "サブモジュール：{from} → {to}",
+    "permissions": "権限のみ変更",
+    "link": "リンク先：{target}",
+    "tooMany": "変更されたファイル{total, number}件のうち、最初の{shown, number}件を表示しています。これらをコミットすると残りが表示されます。",
+    "tick": "コミットに含める：{name}",
+    "tickAll": "すべて選択",
+    "partlyStagedTicked": "ファイル全体をコミットします",
+    "showAll": "すべて表示",
+    "showLeftOut": "コミットに含まれないファイル{count, number}件を表示",
+    "secretLeftOut": "対象外 · 機密の可能性",
+    "ownRepository": "独立したリポジトリ",
+    "removedKeptShort": "Gitからのみ除外",
+    "terminalShort": "ターミナルでコミット",
+    "tooLarge": "対象外 · {size}超",
+    "gitBusy": "ほかのプログラムがGitを使用中のため、この一覧はまだ変わる可能性があります。",
+    "readFailed": "変更されたファイルを読み直せませんでした。この一覧は{time}に読み取ったものです。",
+    "conflictNoAct": "エディターでコンフリクトを直して記号を消すと、コミットに含められます。",
+    "conflictNoActTerminal": "ターミナルで解決してください。ファイルを残すにはgit add、削除するにはgit rmを実行します。",
+    "lockLeft": "{time}からGitがロックされています。このフォルダで実行中のGitコマンドやフックがなければ、このファイルを削除してください：{file}",
+    "again": "読み直す"
+  },
+  "history": {
+    "title": "コミット履歴",
+    "search": "メッセージ・作成者・ハッシュで検索",
+    "noMatch": "「{query}」に一致するコミットはありません。ファイル名は検索しません。",
+    "found": "{count, number}件",
+    "foundMore": "{count, number}件以上",
+    "noCommits": "このリポジトリのコミットはまだありません。コミットする変更が{count, number}件あります。"
+  },
+  "stale": {
+    "commits": "このフォルダのコミットを読み直せませんでした",
+    "at": "表示しているのは{time}に読み取った内容です。"
+  }
 }

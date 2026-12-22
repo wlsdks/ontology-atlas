@@ -1,0 +1,144 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { installGitBridge } from "./git-bridge";
+import {
+  answerRepository, changesWith, comeToFront, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
+} from "./repository-answers";
+
+/** The left column of Repository: what changed, what goes into the next commit, and the past below. */
+
+async function openRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
+  await installGitBridge(page, { status: { ahead: 0 } });
+  await answerRepository(page, answers);
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("git-repository")).toBeVisible();
+}
+
+const fileRow = (page: Page, path: string) => page.locator(`[data-testid="git-file-row"][data-path="${path}"]`);
+const tickOf = (page: Page, path: string) => fileRow(page, path).getByRole("checkbox");
+const commit = (page: Page) => page.getByTestId("git-commit");
+
+/** Past commits like a recorded one, newest first, `count` in one day. */
+const commits = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    hash: String(count - i).padStart(40, "a"),
+    shortHash: String(count - i).padStart(8, "a"),
+    subject: `fix(shop): change ${count - i}`,
+    author: i % 50 === 0 ? "Someone Else" : "Me",
+    isoTime: new Date(Date.UTC(2026, 10, 20, 12, 0, 0) - i * 60_000).toISOString(),
+    merge: false,
+  }));
+
+test("5,000 files are listed at once, few of them drawn, and a tick out of sight is kept", async ({ page }) => {
+  const rows = manyRows(5_000);
+  await openRepository(page, { changes: [changesWith(rows, { total: 12_406 })] });
+  await expect(fileRow(page, rows[0]!.path)).toBeVisible();
+  await expect(page.getByText("12,406")).toBeVisible();
+  await expect(commit(page)).toHaveText("Commit 5,000 files");
+
+  await tickOf(page, rows[2]!.path).click();
+  await expect(commit(page)).toHaveText("Commit 4,999 files");
+  const column = page.getByTestId("git-column");
+  const drawn = () => page.getByTestId("git-file-row").count();
+  expect(await drawn()).toBeLessThanOrEqual(200);
+
+  await column.evaluate((el) => el.scrollTo(0, 70_000));
+  await expect(fileRow(page, rows[2]!.path)).toHaveCount(0);
+  expect(await drawn()).toBeLessThanOrEqual(200);
+  await expect(commit(page)).toHaveText("Commit 4,999 files");
+
+  await column.evaluate((el) => el.scrollTo(0, 0));
+  await expect(tickOf(page, rows[2]!.path)).not.toBeChecked();
+  await expect(tickOf(page, rows[1]!.path)).toBeChecked();
+});
+
+test("a file that arrives after the choice began does not join the commit", async ({ page }) => {
+  const rows = ["src/a.ts", "src/b.ts", "src/c.ts"].map((path) => rowLike("src/app.ts", path));
+  await openRepository(page, { changes: [changesWith(rows)] });
+  await tickOf(page, "src/b.ts").click();
+  await expect(commit(page)).toHaveText("Commit 2 files");
+
+  // Under a pointer no row moves; the file is listed once the pointer has left.
+  const late = changesWith([...rows, rowLike("src/new.ts", "src/d.ts")]);
+  await nowAnswers(page, late);
+  const reads = (await repositoryCalls(page, "git_repository_changes")).length;
+  await comeToFront(page);
+  await expect.poll(async () => (await repositoryCalls(page, "git_repository_changes")).length).toBeGreaterThan(reads);
+  await expect(fileRow(page, "src/d.ts")).toHaveCount(0);
+  await page.mouse.move(900, 20);
+  await expect(fileRow(page, "src/d.ts")).toBeVisible();
+  await expect(tickOf(page, "src/d.ts")).not.toBeChecked();
+  await expect(commit(page)).toHaveText("Commit 2 files");
+
+  await tickOf(page, "src/d.ts").click();
+  await expect(commit(page)).toHaveText("Commit 3 files");
+  // Leaving the screen and coming back keeps the choice.
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(commit(page)).toHaveText("Commit 3 files");
+  await expect(tickOf(page, "src/b.ts")).not.toBeChecked();
+});
+
+test("only the files that stay out are listed on request, and ticking one keeps it in view", async ({ page }) => {
+  await openRepository(page, { changes: [recordedChanges("every kind")] });
+  await page.getByTestId("git-left-out-only").click();
+  await expect(fileRow(page, "src/app.ts")).toHaveCount(0);
+  await expect(fileRow(page, ".env")).toBeVisible();
+  await expect(tickOf(page, "tools/worktree")).toHaveCount(0);
+
+  await tickOf(page, "video.mov").click();
+  await expect(tickOf(page, "video.mov")).toBeChecked();
+  await page.getByTestId("git-left-out-only").click();
+  await expect(fileRow(page, "src/app.ts")).toBeVisible();
+});
+
+test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
+  const rows = manyRows(300);
+  await openRepository(page, { changes: [changesWith(rows)] });
+  await page.getByTestId("git-tick-all").focus();
+  await page.keyboard.press("Tab");
+  await expect(fileRow(page, rows[0]!.path).getByRole("button")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(tickOf(page, rows[0]!.path)).not.toBeChecked();
+
+  await page.keyboard.press("End");
+  await expect(fileRow(page, rows[299]!.path).getByRole("button")).toBeFocused();
+  // The past commits' heading covers the column's foot; the row stands clear of it.
+  const row = (await fileRow(page, rows[299]!.path).boundingBox())!;
+  const floor = (await page.getByTestId("git-commit-search").boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(floor.y);
+  await page.keyboard.press("Home");
+  await expect(fileRow(page, rows[0]!.path).getByRole("button")).toBeFocused();
+});
+
+test("past commits come a page at a time, name only other people, and answer a search", async ({ page }) => {
+  await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: commits(450), ownName: "Me" });
+  const row = page.getByTestId("git-commit-row");
+  await expect(row.filter({ hasText: "change 450" })).toContainText("Someone Else");
+  await expect(row.filter({ hasText: "change 449" })).not.toContainText("Me");
+
+  const column = page.getByTestId("git-column");
+  await expect
+    .poll(async () => {
+      await column.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      return row.last().textContent();
+    })
+    .toContain("change 1");
+  expect(await row.count()).toBeLessThanOrEqual(200);
+
+  await page.getByTestId("git-commit-search").fill("Someone");
+  await expect(page.locator("mark").first()).toHaveText("Someone");
+  await expect(page.getByRole("status").filter({ hasText: "9" })).toBeVisible();
+  await page.getByTestId("git-commit-search").fill("no such words");
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("no such words")).toBeVisible();
+});
+
+test("with files listed, a search brings the past commits into view", async ({ page }) => {
+  await openRepository(page, { changes: [changesWith(manyRows(400))], commits: commits(300), ownName: "Me" });
+  await page.getByTestId("git-commit-search").fill("change 12");
+  await expect(page.getByTestId("git-commit-row").first()).toBeInViewport();
+  await expect(page.getByTestId("git-commit-search")).toBeFocused();
+});

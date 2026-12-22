@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+
+import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
+
+import { commitItems } from "../../lib/list-items";
+import type { PastCommits } from "../../model/use-past-commits";
+import { ListHeading } from "../ListLine";
+import { useListWindow } from "../use-list-window";
+import { CommitRow } from "./CommitRow";
+
+/** Fewer commits than this below the last drawn one ask for the next page. */
+const ROWS_AHEAD = 40;
+
+/** The commits that are read, a heading for each day; a search's answer says the date on each row. */
+export function CommitList({ past, ownName, opened, scrollRef, onOpen, onNearEnd }: {
+  past: PastCommits;
+  /** The name this repository commits with: on two hundred rows it says nothing. */
+  ownName: string | null;
+  opened: string | null;
+  scrollRef: RefObject<HTMLElement | null>;
+  onOpen: (hash: string) => void;
+  onNearEnd: () => void;
+}) {
+  const t = useTranslations("atlasGit");
+  const format = useFormatter();
+  const { commits, query } = past;
+  const { items, itemOfRow } = useMemo(() => {
+    const thisYear = new Date().getFullYear();
+    const dayOf = (isoTime: string) => {
+      const day = new Date(isoTime);
+      return format.dateTime(day, { month: "long", day: "numeric", ...(day.getFullYear() === thisYear ? {} : { year: "numeric" }) });
+    };
+    const lines = commitItems(commits, query === null ? dayOf : null);
+    const places: number[] = [];
+    for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
+    return { items: lines, itemOfRow: places };
+  }, [commits, query, format]);
+  const whenOf = (isoTime: string) => {
+    const at = new Date(isoTime);
+    if (query === null) return format.dateTime(at, { hour: "numeric", minute: "2-digit" });
+    return format.dateTime(at, { month: "long", day: "numeric", ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+  };
+
+  const [focused, setFocused] = useState<number | null>(null);
+  const { listRef, height, drawn, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null));
+  const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
+  const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: commits.length, listRef, scrollToRow: showRow });
+  const onFocus = useCallback(
+    (index: number) => {
+      setFocused(index);
+      onRowFocus(index);
+    },
+    [onRowFocus],
+  );
+
+  const lastDrawn = drawn.findLast((line) => line.item.kind === "row")?.item;
+  const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= commits.length - ROWS_AHEAD;
+  useEffect(() => {
+    if (isNearEnd) onNearEnd();
+  }, [isNearEnd, onNearEnd]);
+
+  return (
+    <ul
+      ref={listRef}
+      aria-label={t("history.title")}
+      data-testid="git-commits"
+      onKeyDown={onKeyDown}
+      onBlur={() => setFocused(null)}
+      className="relative"
+      style={{ height }}
+    >
+      {drawn.map(({ item, key, top }) => {
+        if (item.kind === "heading") return <ListHeading key={key} top={top} height={item.height} text={item.text} />;
+        if (item.kind === "gap") return null;
+        const commit = commits[item.index]!;
+        return (
+          <CommitRow
+            key={key}
+            commit={commit}
+            index={item.index}
+            top={top}
+            height={item.height}
+            when={whenOf(commit.isoTime)}
+            author={commit.author === ownName ? null : commit.author}
+            found={query}
+            isOpen={commit.hash === opened}
+            tabIndex={tabIndexOf(item.index)}
+            onOpen={onOpen}
+            onFocus={onFocus}
+          />
+        );
+      })}
+    </ul>
+  );
+}

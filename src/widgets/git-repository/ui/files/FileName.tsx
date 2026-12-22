@@ -1,0 +1,70 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { cn } from "@/shared/lib/cn";
+import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
+
+/** A name's end that never gives way: its last word and the extension. */
+const KEPT_NAME_END = 14; // The class of the cut half below repeats it.
+
+/** How much of the folder stands beside the name: all of it, its last part, or nothing. */
+type FolderShown = "whole" | "last" | "none";
+
+/**
+ * A file's name and, beside it, the part of its folder the heading does not say. The folder gives way
+ * first: to its last part, then altogether unless another file here has the same name; only then is the
+ * name cut, in its middle. `room` is the column's width, whose change starts the fitting again.
+ */
+export function FileName({ path, folder, isNameUnique, goesIn, room, reason, warns = false }: {
+  path: string;
+  folder: string;
+  isNameUnique: boolean;
+  goesIn: boolean;
+  room: number;
+  reason: string | null;
+  warns?: boolean;
+}) {
+  const boxRef = useRef<HTMLSpanElement | null>(null);
+  const fits = `${path}|${folder}|${room}`;
+  const [fitted, setFitted] = useState<{ fits: string; shown: FolderShown }>({ fits, shown: "whole" });
+  if (fitted.fits !== fits) setFitted({ fits, shown: "whole" });
+  const { shown } = fitted;
+  const hasFolder = reason === null && folder !== "" && shown !== "none";
+
+  // What fits is known only once it is laid out; the answer is drawn before anything is painted.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box || !hasFolder || box.scrollWidth <= box.clientWidth) return;
+    if (shown === "whole" && folder.includes("/")) setFitted({ fits, shown: "last" });
+    else if (isNameUnique) setFitted({ fits, shown: "none" });
+    else if (shown === "whole") setFitted({ fits, shown: "last" });
+  }, [hasFolder, shown, folder, fits, isNameUnique]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const isCut = hasFolder && shown === "last" && !isNameUnique;
+  return (
+    <span ref={boxRef} className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+      <MiddleCutName
+        path={path}
+        keepEnd={KEPT_NAME_END}
+        testId="git-file-name"
+        className={cn(
+          "font-mono text-body leading-body",
+          // The cut half ends on a whole character, or a blank stands between its ellipsis and the kept end.
+          "[&>span:first-child:not(:last-child)]:max-w-[calc(round(down,100%-14ch,1ch)+0.5px)]",
+          hasFolder && !isCut && "shrink-0",
+          goesIn ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]",
+        )}
+      />
+      {reason !== null ? (
+        <span className={cn("shrink-0 truncate text-label", warns ? "text-[color:var(--color-status-warning)]" : "text-[color:var(--color-text-secondary)]")}>
+          {reason}
+        </span>
+      ) : hasFolder ? (
+        <span className="shrink-0 font-mono text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">
+          {shown === "last" && folder.includes("/") ? `…/${folder.slice(folder.lastIndexOf("/") + 1)}` : folder}
+        </span>
+      ) : null}
+    </span>
+  );
+}

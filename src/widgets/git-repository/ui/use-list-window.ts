@@ -1,0 +1,49 @@
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+
+import type { ListItem } from "../lib/list-items";
+
+/** Drawn above and below the screen, so a fast scroll meets rows and not the ground. */
+const OVERSCAN = 10;
+
+/**
+ * The lines of `items` near the screen of `scrollRef`, a positioned scroller other content shares. Every
+ * height is known, so a jump to any row lands exactly. `kept` stays drawn wherever the scroller stands:
+ * the row with the keyboard's focus, which would otherwise be lost with its element.
+ */
+export function useListWindow(items: readonly ListItem[], scrollRef: RefObject<HTMLElement | null>, kept: number | null, floor = 0) {
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const [above, setAbove] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- after every render: what stands above the list changes with no word to it, and an equal height sets nothing
+  useLayoutEffect(() => {
+    const top = listRef.current?.offsetTop ?? 0;
+    if (top !== above) setAbove(top);
+  });
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual owns its measurements; no memoized child receives the virtualizer.
+  const virtual = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => items[index]!.height,
+    // A new function for new items makes it measure again; the count alone does not say they changed.
+    getItemKey: useCallback((index: number) => items[index]!.key, [items]),
+    overscan: OVERSCAN,
+    scrollMargin: above,
+    scrollPaddingEnd: floor,
+    rangeExtractor: useCallback(
+      (range: Range) => {
+        const drawn = defaultRangeExtractor(range);
+        if (kept === null || kept >= range.count || drawn.includes(kept)) return drawn;
+        return [...drawn, kept].sort((a, b) => a - b);
+      },
+      [kept],
+    ),
+  });
+  const { scrollToIndex } = virtual;
+  const showItem = useCallback((index: number) => scrollToIndex(index, { align: "auto" }), [scrollToIndex]);
+  return {
+    listRef,
+    height: virtual.getTotalSize(),
+    drawn: virtual.getVirtualItems().map((each) => ({ item: items[each.index]!, key: each.key, top: each.start - above })),
+    showItem,
+  };
+}
