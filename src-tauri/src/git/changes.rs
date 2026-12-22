@@ -344,34 +344,6 @@ pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
     }
 }
 
-fn status_mark(status: &str) -> char {
-    match status {
-        "added" => 'A',
-        "modified" => 'M',
-        "deleted" => 'D',
-        "renamed" => 'R',
-        _ => '?',
-    }
-}
-
-/// A custom message keeps the auto summary in the body.
-pub(super) fn build_commit_message(
-    subject: &str,
-    auto_summary: &str,
-    changes: &[ChangeEntry],
-    has_custom_message: bool,
-) -> String {
-    let mut body: Vec<String> = Vec::new();
-    if has_custom_message {
-        body.push(auto_summary.to_string());
-        body.push(String::new());
-    }
-    for c in changes {
-        body.push(format!("  {}  {}", status_mark(&c.status), c.path));
-    }
-    format!("{subject}\n\n{}", body.join("\n"))
-}
-
 /// Reported as a warning, never mixed into the commit.
 pub(super) fn find_staged_outside_vault(rows: &[PorcelainRow], pathspec: &str) -> Vec<String> {
     rows.iter()

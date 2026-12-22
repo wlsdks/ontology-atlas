@@ -52,7 +52,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'llm/verify.rs', fn: 'secret_verify', because: 'waits on the network to test a key' },
   { file: 'git/remote.rs', fn: 'git_pull', because: 'network git' },
   { file: 'git/remote.rs', fn: 'git_fetch', because: 'network git' },
-  { file: 'git/snapshot.rs', fn: 'git_snapshot', because: 'may push, which is network git' },
   { file: 'acp/session.rs', fn: 'acp_start', because: 'runs keychain subprocesses and spawns the adapter' },
   { file: 'acp/session.rs', fn: 'acp_stop', because: 'waits for the process tree to exit' },
   { file: 'acp/session.rs', fn: 'acp_send', because: 'writes to the agent\'s stdin, which waits for as long as the agent does not read' },

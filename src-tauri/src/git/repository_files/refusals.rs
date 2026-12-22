@@ -12,8 +12,7 @@ use super::listing::{ChangedFile, How, Known, Listing, Mode};
 use super::{ended_by_nul, names_of};
 use crate::git::document::withheld::{FileOnDisk, read_without_links};
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::runner::{filtered_files, run_git, run_git_with_input};
-use crate::git::snapshot::removed_but_kept;
+use crate::git::runner::{file_names, filtered_files, run_git, run_git_with_input};
 
 /// The most of one file that is searched for the marks of a conflict.
 const LONGEST_SEARCHED: u64 = 8 * 1024 * 1024;
@@ -135,13 +134,38 @@ pub(in super::super) fn judge(
     Ok(judged)
 }
 
-/// The names among `files` that were taken out of Git and still stand on disk.
+/// The names among `files` that were taken out of Git and are still on this computer
+/// (`git rm --cached`). `git commit -- <file>` reads each file of the last commit from the disk again,
+/// ignored or not, so it would record the text the person just took out. Only a commit of the index
+/// alone records such a removal, and that is a terminal's.
 fn kept_on_disk(repo_root: &Path, files: &[ChangedFile]) -> Result<BTreeSet<String>, String> {
     if !files.iter().any(|file| file.how == How::Deleted) {
         return Ok(BTreeSet::new());
     }
-    let kept = removed_but_kept(repo_root, ".")?;
-    Ok(kept.iter().map(|name| readable(name)).collect())
+    let removed = file_names(
+        repo_root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "-z",
+            // Beside a new file with the same text, Git calls the removal a rename.
+            "--no-renames",
+            "--diff-filter=D",
+            "--ignore-submodules=none",
+            "--",
+        ],
+    )?;
+    let held = HeldFiles::of(repo_root);
+    let mut kept = BTreeSet::new();
+    for name in removed {
+        let stands = is_stored_by_git(&held.path(&name));
+        // On a disk that folds letter case the old name still finds a file that was only renamed.
+        if stands && !held.holds(&name)? {
+            kept.insert(readable(&name));
+        }
+    }
+    Ok(kept)
 }
 
 /// The folders whose commit this repository cannot take: a repository that `.gitmodules` does not

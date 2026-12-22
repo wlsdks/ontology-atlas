@@ -68,7 +68,7 @@ pub struct GitDiffResult {
     /// New files appear only in the list.
     diff: String,
     too_large: bool,
-    /// The subject `git_snapshot` would write for `files`, so the panel predicts it from Rust.
+    /// What `files` changes in one line.
     summary: String,
     /// `files` by status, from the same entries as the list and the summary.
     counts: SnapshotCounts,
