@@ -37,7 +37,9 @@ routes: [/topology]
   be under it, and only when no place near the floor is clear. One neutral box
   (`--color-elevated`, `--radius-card`, `--shadow-elevation-1`) serves four tones —
   neutral, success, warning, error — told apart by a small glyph in the tone's ink, never a
-  coloured fill. The Library keeps its pane-corner claim. An outcome the pressed control
+  coloured fill. The Library keeps its pane-corner claim. The work card
+  and the update notice hold the bottom-right corner, stepping left of a panel and above
+  the line of controls there (`use-corner-seat.ts`), so neither covers one. An outcome the pressed control
   already shows is not repeated in a toast (2026-09-26): saving, replacing or removing a
   model key and choosing or dropping a local runner change their row in Agent setup › Models,
   and copying a project's file path changes its button; each is read out by a polite live region
