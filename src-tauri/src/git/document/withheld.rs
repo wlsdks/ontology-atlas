@@ -9,6 +9,7 @@ use confined_files::VaultRoot;
 use hardened_git::{BlobAt, CommitId, RepoPath};
 use serde::Serialize;
 
+use super::super::briefing::valid_hash;
 use super::super::changes::get_porcelain_status;
 use super::super::repo::get_head_hash;
 use super::super::runner::{hardened_repository, run_git};
@@ -142,7 +143,8 @@ impl GuardedChange {
     }
 
     /// What no commit holds yet. A file is withheld too when Git's index renamed it from a secret
-    /// name, whatever was written since, and when it holds the bytes a secret file no longer does.
+    /// name, whatever was written since, and when it holds the bytes a secret file no longer does. An
+    /// open merge withholds what the finished one will.
     pub(in super::super) fn uncommitted(
         repo_root: &Path,
         vault_dir: &Path,
@@ -159,6 +161,11 @@ impl GuardedChange {
             return Ok(Self::of(read(&diff, &[], &[])?));
         };
         let mut change = Self::of(read(&diff, &["HEAD"], &[])?);
+        for branch in branches_being_merged(repo_root)? {
+            let brought_in = format!("{head}..{branch}");
+            let moved = moves_among(repo_root, vault_spec, &[&brought_in], true)?;
+            change.withheld.extend(moved.into_values().flatten());
+        }
         let gone = change.secrets_gone();
         if gone.is_empty() {
             return Ok(change);
@@ -272,6 +279,23 @@ pub(in super::super) fn moved_by_commits(
         }
     }
     Ok(moved)
+}
+
+/// The commits that a merge which has not ended brings in.
+fn branches_being_merged(repo_root: &Path) -> Result<Vec<String>, String> {
+    let place = run_git(repo_root, &["rev-parse", "--git-path", "MERGE_HEAD"])?;
+    if !place.success {
+        return Err(coded("git-command-failed", place.stderr));
+    }
+    let file = repo_root.join(place.stdout.trim_end_matches(['\r', '\n']));
+    match fs::read_to_string(file) {
+        Ok(branches) => {
+            let named = branches.lines().filter(|branch| valid_hash(branch));
+            Ok(named.map(str::to_string).collect())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(coded("git-command-failed", error)),
+    }
 }
 
 /// `read` of each item, [`READERS`] at a time: each waits for its own Git.

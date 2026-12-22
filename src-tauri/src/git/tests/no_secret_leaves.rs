@@ -2,8 +2,10 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
 use crate::git::document::git_document_diff;
@@ -471,4 +473,41 @@ fn a_secret_moved_while_its_name_is_filled_again() {
         let commit = commit_all(&scratch, "filled");
         nothing_leaves(&scratch, &["settings.md"], &[&commit]);
     }
+}
+
+/// Before the last commit as after it.
+#[test]
+fn a_merge_stopped_on_another_file() {
+    let scratch = Scratch::new("sweep-open-merge");
+    write(&scratch, "a.md", "base\n");
+    commit_all(&scratch, "base");
+    for (side, message) in [("side", "rename"), ("other", "nothing secret")] {
+        scratch.git(&["switch", "-q", "-c", side, "main"]);
+        if side == "side" {
+            write(&scratch, ".env", DOTENV);
+            commit_all(&scratch, "secret");
+            scratch.git(&["mv", ".env", "settings.md"]);
+        }
+        write(&scratch, "a.md", &format!("{side}\n"));
+        commit_all(&scratch, message);
+    }
+    let merge = Command::new("git")
+        .args(["merge", "-q", "--no-ff", "side"])
+        .current_dir(&scratch.work)
+        .output()
+        .unwrap();
+    assert!(!merge.status.success(), "the merge stops");
+    let asked_of = |commits| asked(&scratch, &["settings.md"], commits);
+    // The file is in no commit of this branch yet, so only the uncommitted reads hold it.
+    assert_eq!(leaking(&asked_of(&[])), [""; 0]);
+    let open = answered(git_diff(scratch.vault(), None));
+    write(&scratch, "a.md", "both\n");
+    let merge = commit_all(&scratch, "settled");
+    assert_eq!(leaking(&asked_of(&[&merge])), [""; 0]);
+    let done = answered(git_commit_diff(scratch.vault(), merge));
+    let names = |answer: &str| serde_json::from_str::<Value>(answer).unwrap()["withheld"].clone();
+    assert_eq!(
+        (names(&open), names(&done)),
+        (json!([".env", "settings.md"]), names(&open))
+    );
 }
