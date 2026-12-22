@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::super::records::read_record;
-use super::{BACKGROUND_KEPT, RECENT_KEPT, Trail};
+use super::{BACKGROUND_KEPT, RECENT_KEPT, STEPS_KEPT, Trail, WINDOW_MS};
 
 const AT: i64 = 1_800_000_000_000;
 
@@ -252,4 +252,167 @@ fn a_secret_in_a_question_or_a_task_description_is_masked() {
         "the value runs to the next space"
     );
     assert_eq!(sent.matches("API_TOKEN=••••").count(), 3, "{sent}");
+}
+
+fn read_step(id: &str, at_ms: i64) -> Value {
+    uses(
+        at_ms,
+        json!([tool(id, "Read", json!({"file_path": format!("{id}.rs")}))]),
+    )
+}
+
+fn records(values: &[Value]) -> Vec<super::Record> {
+    values
+        .iter()
+        .map(|value| read_record(value.to_string().as_bytes(), true).expect("a record"))
+        .collect()
+}
+
+#[test]
+fn step_201_pushes_out_the_oldest_and_what_is_known_moves_on() {
+    let mut trail = Trail::default();
+    for index in 0..STEPS_KEPT as i64 {
+        take(
+            &mut trail,
+            read_step(&format!("toolu_{index}"), AT + index * 1000),
+        );
+    }
+    trail.settle(AT + 200_000);
+    assert_eq!((trail.len(), trail.cut_ms()), (STEPS_KEPT, None));
+    take(&mut trail, read_step("toolu_200", AT + 200_000));
+    trail.settle(AT + 200_000);
+    assert_eq!(trail.len(), STEPS_KEPT);
+    assert_eq!(trail.starts().first(), Some(&(AT + 1000)));
+    assert_eq!(trail.cut_ms(), Some(AT + 1000));
+}
+
+#[test]
+fn a_step_leaves_15_minutes_after_it_ended_and_one_still_running_stays() {
+    let mut trail = Trail::default();
+    take(&mut trail, read_step("toolu_done", AT));
+    take(&mut trail, result(AT + 1000, "toolu_done", false));
+    take(&mut trail, read_step("toolu_running", AT + 2000));
+    for index in 0..RECENT_KEPT as i64 {
+        take(
+            &mut trail,
+            read_step(&format!("toolu_{index}"), AT + 3000 + index * 1000),
+        );
+    }
+    trail.settle(AT + 1000 + WINDOW_MS);
+    assert_eq!(trail.len(), RECENT_KEPT + 2);
+    trail.settle(AT + 2000 + WINDOW_MS);
+    assert_eq!(trail.len(), RECENT_KEPT + 1);
+    assert_eq!(trail.starts().first(), Some(&(AT + 2000)));
+    assert_eq!(trail.cut_ms(), None, "time passing cuts nothing");
+}
+
+/// A stretch read back after newer records: its steps stand before them, an end already read ends
+/// its step, and a background command that ended is not running.
+#[test]
+fn records_read_back_take_their_place_before_the_newer_ones() {
+    let mut trail = Trail::default();
+    let mut before = trail.leave_room();
+    take(&mut trail, result(AT + 60_000, "toolu_old", true));
+    take(&mut trail, notification(AT + 61_000, "bbx", "toolu_bg"));
+    take(&mut trail, read_step("toolu_new", AT + 62_000));
+    let background = |id: &str| {
+        uses(
+            AT,
+            json!([tool(
+                id,
+                "Bash",
+                json!({"command": "pnpm dev", "run_in_background": true})
+            )]),
+        )
+    };
+    let mut quiet = background("toolu_live");
+    quiet["message"]["usage"] = json!({"input_tokens": 1});
+    trail.take_earlier(
+        &records(&[
+            background("toolu_bg"),
+            quiet,
+            read_step("toolu_old", AT + 1000),
+        ]),
+        &mut before,
+    );
+    trail.end_earlier(None);
+    let steps = trail.steps(true);
+    let tools: Vec<&str> = steps.recent.iter().map(|step| step.tool.text()).collect();
+    assert_eq!(tools, ["Bash", "Bash", "Read", "Read"]);
+    assert_eq!(steps.recent[2].ended_at_ms, Some(AT + 60_000));
+    assert!(steps.recent[2].failed);
+    assert_eq!(steps.background.len(), 1, "the one no notification ended");
+    assert_eq!(steps.context_tokens, Some(1205), "the newest record's");
+    assert_eq!(before, -3);
+}
+
+/// An end that lies in a stretch never read back is not a step still running.
+#[test]
+fn a_step_whose_end_may_lie_unread_is_not_called_running() {
+    let mut trail = Trail::default();
+    take(&mut trail, read_step("toolu_done", AT));
+    take(&mut trail, result(AT + 1000, "toolu_done", false));
+    take(&mut trail, read_step("toolu_lost", AT + 2000));
+    let before = trail.leave_room();
+    take(&mut trail, read_step("toolu_new", AT + 90_000));
+    trail.end_earlier(Some(before));
+    assert_eq!(trail.starts(), [AT, AT + 90_000]);
+}
+
+#[test]
+fn only_the_steps_a_row_shows_hold_their_whole_command() {
+    let mut trail = Trail::default();
+    for index in 0..RECENT_KEPT + 3 {
+        let id = format!("toolu_{index}");
+        take(
+            &mut trail,
+            uses(AT, json!([tool(&id, "Bash", json!({"command": "ls"}))])),
+        );
+    }
+    trail.settle(AT);
+    let whole = trail
+        .steps
+        .values()
+        .filter(|held| held.step.line.full.is_some());
+    assert_eq!(whole.count(), RECENT_KEPT);
+}
+
+#[test]
+fn a_step_names_the_files_its_tool_opens() {
+    let named = |name: &str, input: Value| {
+        let mut trail = Trail::default();
+        take(&mut trail, uses(AT, json!([tool("toolu_f", name, input)])));
+        trail.steps[&0]
+            .files
+            .iter()
+            .map(|file| (file.path.display().to_string(), file.changes))
+            .collect::<Vec<_>>()
+    };
+    let one = |path: &str, changes: bool| vec![(path.to_string(), changes)];
+    assert_eq!(
+        named("Read", json!({"file_path": "/x/a.rs"})),
+        one("/x/a.rs", false)
+    );
+    for name in ["Edit", "Write", "MultiEdit"] {
+        assert_eq!(
+            named(name, json!({"file_path": "a.rs", "content": "MARKER"})),
+            one("/w/a.rs", true)
+        );
+    }
+    assert_eq!(
+        named("NotebookEdit", json!({"notebook_path": "/x/a.ipynb"})),
+        one("/x/a.ipynb", true)
+    );
+    assert_eq!(
+        named("Bash", json!({"command": "cat a.rs"})),
+        one("/w/a.rs", false)
+    );
+    assert_eq!(
+        named(
+            "Bash",
+            json!({"command": "cat a.rs", "run_in_background": true})
+        ),
+        []
+    );
+    assert_eq!(named("Grep", json!({"pattern": "/x/a.rs"})), []);
 }

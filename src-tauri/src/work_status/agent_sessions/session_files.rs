@@ -4,6 +4,7 @@
 //! agent (whose program the process read never credits) has no file opened. A session's id and
 //! every path stay in Rust.
 
+mod file_read;
 mod homes;
 mod records;
 mod steps;
@@ -21,11 +22,10 @@ use serde::Serialize;
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
 use super::worktree_of;
-use records::{Record, read_record};
-use steps::ToolUseSteps;
-use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids};
-use tail::{Cursor, read_within};
-use trail::{AgentSteps, Trail};
+use file_read::FileRead;
+use records::Record;
+use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids, transcript_path};
+use trail::AgentSteps;
 
 pub(crate) use homes::config_homes;
 use steps::ToolUseStep;
@@ -40,6 +40,13 @@ const SUBAGENTS_FOLLOWED: usize = 64;
 /// subagents', the most recently active first. Meta files, at most 64 KiB each, are read only
 /// when they change.
 const SESSION_READ_CAP_BYTES: u64 = 1024 * 1024;
+/// The most one read of a session and its subagents takes while it goes back for steps, what it
+/// read onward included.
+const BACK_READ_CAP_BYTES: u64 = 2 * 1024 * 1024;
+/// The most all those reads of one session take; what is not covered by then stays unread.
+const FIRST_READS_CAP_BYTES: u64 = 8 * 1024 * 1024;
+/// The most steps held of every session and subagent together, the oldest out first.
+const ALL_STEPS_KEPT: usize = 5000;
 /// How long a session or subagent that left the targets keeps its cursor and counts, so a return
 /// reads only the bytes appended since.
 const KEPT_AFTER_LEAVING_MS: i64 = 60 * 60 * 1000;
@@ -156,9 +163,33 @@ impl Follower {
         let steps = !self.steps_off;
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
-            changed |= followed.read(target, homes, worktrees, now_ms, steps);
+            changed |= followed.read(target, homes, worktrees, &Reading { now_ms, steps });
         }
+        for file in self.sessions.values_mut().flat_map(Followed::file_reads) {
+            file.settle(now_ms);
+        }
+        self.cap_steps();
         changed
+    }
+
+    /// Keeps `ALL_STEPS_KEPT` steps in all, letting go of the oldest wherever they are; the few
+    /// each row shows stay. O(steps).
+    fn cap_steps(&mut self) {
+        let files = || self.sessions.values().flat_map(Followed::file_reads_held);
+        let held: usize = files().map(|file| file.trail.len()).sum();
+        let Some(newest_over) = held.checked_sub(ALL_STEPS_KEPT + 1) else {
+            return;
+        };
+        let mut starts: Vec<i64> = files()
+            .flat_map(|file| file.trail.starts_before_recent())
+            .collect();
+        starts.sort_unstable();
+        let Some(through) = starts.get(newest_over).or_else(|| starts.last()).copied() else {
+            return;
+        };
+        for file in self.sessions.values_mut().flat_map(Followed::file_reads) {
+            file.trail.cut_through(through);
+        }
     }
 
     /// Whether the steps read is on. A change forgets every session followed, so the next read
@@ -190,6 +221,8 @@ struct Followed {
     /// Each subagent's number, in start order from 1, kept while the session is followed.
     numbers: Numbers,
     facts: Option<SessionFacts>,
+    /// Bytes taken by the reads that went back for steps.
+    first_reads_bytes: u64,
     /// The first read that found it no longer a target.
     left_at_ms: Option<i64>,
 }
@@ -207,28 +240,24 @@ enum Verdict {
 struct SessionFile {
     folder: PathBuf,
     transcript: PathBuf,
-    cursor: Cursor,
+    /// Notifications before what it knows went unread.
+    file: FileRead,
     verdict: Verdict,
     model: Option<PlainText>,
-    tool_uses: ToolUseSteps,
-    /// With steps: its last steps.
-    trail: Trail,
     ended: HashSet<String>,
     /// Subagent ids a notification ended with a status Atlas does not know.
     odd: HashSet<String>,
-    /// Notifications before this time went unread; `None`: the file was read from its start.
-    unread_before_ms: Option<i64>,
 }
 
 impl Followed {
-    /// Reads on the session's files within `SESSION_READ_CAP_BYTES`; whether its facts changed.
+    /// Reads on the session's files within `SESSION_READ_CAP_BYTES`, then back for steps not yet
+    /// covered; whether its facts changed.
     fn read(
         &mut self,
         target: &Target,
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
-        now_ms: i64,
-        steps: bool,
+        reading: &Reading,
     ) -> bool {
         let mut budget = SESSION_READ_CAP_BYTES;
         let has_accepted = self
@@ -250,38 +279,134 @@ impl Followed {
             Verdict::Pending
         };
         for file in self.files.iter_mut().filter(|file| file.verdict == due) {
-            file.read(target.worktree_id, worktrees, now_ms, steps, &mut budget);
+            file.read(target.worktree_id, worktrees, reading, &mut budget);
             if file.verdict == Verdict::Accepted {
                 break;
             }
         }
         let accepted = self
             .files
-            .iter()
+            .iter_mut()
             .find(|file| file.verdict == Verdict::Accepted);
         let facts = match accepted {
             None => {
                 self.subagents.clear();
                 SessionFacts::unknown()
             }
-            Some(file) => SessionFacts {
-                model: file.model.clone(),
-                tool_uses: file.tool_uses.read(now_ms),
-                subagents: read_subagents(
+            Some(file) => {
+                let folder = file.folder.join(target.key.file_stem()).join("subagents");
+                let found = follow_subagents(
                     &mut self.subagents,
                     &mut self.numbers,
                     file,
-                    &file.folder.join(target.key.file_stem()).join("subagents"),
+                    &folder,
                     worktrees,
-                    &Reading { now_ms, steps },
+                    reading,
                     &mut budget,
-                ),
-                steps: steps.then(|| file.trail.steps(true)),
-            },
+                );
+                let mut hands = vec![Hand::Lead(&mut *file)];
+                hands.extend(
+                    self.subagents
+                        .iter_mut()
+                        .filter(|(id, _)| found.running.contains(id))
+                        .map(|(id, subagent)| {
+                            Hand::Subagent(transcript_path(&folder, id), subagent)
+                        }),
+                );
+                let onward_bytes = SESSION_READ_CAP_BYTES - budget;
+                read_back(
+                    &mut hands,
+                    onward_bytes,
+                    &mut self.first_reads_bytes,
+                    reading,
+                );
+                SessionFacts {
+                    model: file.model.clone(),
+                    tool_uses: file.file.tool_uses.read(reading.now_ms),
+                    subagents: found.read(&self.subagents, &self.numbers, file, reading),
+                    steps: reading.steps.then(|| file.file.trail.steps(true)),
+                }
+            }
         };
         let changed = self.facts.as_ref() != Some(&facts);
         self.facts = Some(facts);
         changed
+    }
+
+    fn file_reads(&mut self) -> impl Iterator<Item = &mut FileRead> {
+        let subagents = self
+            .subagents
+            .values_mut()
+            .map(|subagent| &mut subagent.file);
+        self.files
+            .iter_mut()
+            .map(|file| &mut file.file)
+            .chain(subagents)
+    }
+
+    fn file_reads_held(&self) -> impl Iterator<Item = &FileRead> {
+        let subagents = self.subagents.values().map(|subagent| &subagent.file);
+        self.files.iter().map(|file| &file.file).chain(subagents)
+    }
+}
+
+/// Whose steps are read back: a session's own or a running subagent's, with its file's path.
+enum Hand<'a> {
+    Lead(&'a mut SessionFile),
+    Subagent(PathBuf, &'a mut Subagent),
+}
+
+impl Hand<'_> {
+    fn file(&mut self) -> &mut FileRead {
+        match self {
+            Hand::Lead(session) => &mut session.file,
+            Hand::Subagent(_, subagent) => &mut subagent.file,
+        }
+    }
+
+    /// One read back; whether `budget` allowed it.
+    fn back(&mut self, budget: &mut u64, reading: &Reading) -> bool {
+        match self {
+            Hand::Lead(session) => {
+                let records = session.file.back(&session.transcript, budget, reading);
+                records.map(|records| session.take_earlier(records))
+            }
+            Hand::Subagent(path, subagent) => {
+                let records = subagent.file.back(path, budget, reading);
+                records.map(|records| subagent.take_times(&records))
+            }
+        }
+        .is_some()
+    }
+}
+
+/// Reads back what the hands' onward reads passed over, the hand known for the shortest time
+/// first, until each covers its last 15 minutes. One pass takes `BACK_READ_CAP_BYTES` with the
+/// `onward_bytes` it already read, and all of a session's `FIRST_READS_CAP_BYTES`.
+fn read_back(hands: &mut [Hand], onward_bytes: u64, taken: &mut u64, reading: &Reading) {
+    let goes_back = hands.iter_mut().any(|hand| hand.file().turn().is_some());
+    if !goes_back && *taken > 0 {
+        return;
+    }
+    *taken += onward_bytes;
+    let allowed = FIRST_READS_CAP_BYTES
+        .saturating_sub(*taken)
+        .min(BACK_READ_CAP_BYTES - onward_bytes);
+    let mut budget = allowed;
+    while let Some((_, hand)) = hands
+        .iter_mut()
+        .filter_map(|hand| Some((hand.file().turn()?, hand)))
+        .max_by(|(a, _), (b, _)| a.cmp(b))
+    {
+        if !hand.back(&mut budget, reading) {
+            break;
+        }
+    }
+    *taken += allowed - budget;
+    if *taken + tail::READ_CAP_BYTES > FIRST_READS_CAP_BYTES {
+        for hand in hands {
+            hand.file().stop_going_back();
+        }
     }
 }
 
@@ -290,14 +415,11 @@ impl SessionFile {
         Self {
             transcript: folder.join(format!("{}.jsonl", key.file_stem())),
             folder,
-            cursor: Cursor::default(),
+            file: FileRead::default(),
             verdict: Verdict::Pending,
             model: None,
-            tool_uses: ToolUseSteps::default(),
-            trail: Trail::default(),
             ended: HashSet::new(),
             odd: HashSet::new(),
-            unread_before_ms: None,
         }
     }
 
@@ -307,26 +429,16 @@ impl SessionFile {
         &mut self,
         worktree_id: &str,
         worktrees: &[(PathBuf, String)],
-        now_ms: i64,
-        steps: bool,
+        reading: &Reading,
         budget: &mut u64,
     ) {
-        let Some(appended) = read_within(&self.transcript, &mut self.cursor, budget) else {
+        let Some(records) = self.file.onward(&self.transcript, budget, reading) else {
             return;
         };
-        let records: Vec<Record> = appended
-            .lines
-            .split(|byte| *byte == b'\n')
-            .filter_map(|line| read_record(line, steps))
-            .collect();
-        if appended.skipped {
-            let first_time = records.iter().find_map(|record| record.at_ms);
-            self.unread_before_ms = Some(first_time.unwrap_or(now_ms));
-        }
         if self.verdict == Verdict::Pending {
             let Some(cwd) = records.iter().find_map(|record| record.cwd.as_deref()) else {
-                if !appended.lines.is_empty() {
-                    self.unread_before_ms = Some(now_ms);
+                if !records.is_empty() {
+                    self.file.known_only_from(reading.now_ms);
                 }
                 return;
             };
@@ -338,22 +450,30 @@ impl SessionFile {
             }
         }
         for record in records {
-            self.take(record, now_ms);
+            self.take(record, reading.now_ms);
         }
+        self.file.settle(reading.now_ms);
     }
 
     fn take(&mut self, record: Record, now_ms: i64) {
-        if let Some(model) = record.model.as_deref()
-            && model != SYNTHETIC_MODEL
-        {
-            self.model = PlainText::model(model);
+        if let Some(model) = shown_model(&record) {
+            self.model = model;
         }
-        if let Some(at_ms) = record.at_ms {
-            for _ in 0..record.tool_uses {
-                self.tool_uses.add(at_ms, now_ms);
-            }
+        self.file.take(&record, now_ms);
+        self.take_end(record);
+    }
+
+    /// What records older than those taken add: a model when none was read since, and ends.
+    fn take_earlier(&mut self, records: Vec<Record>) {
+        if self.model.is_none() {
+            self.model = records.iter().rev().find_map(shown_model).flatten();
         }
-        self.trail.take(&record);
+        for record in records {
+            self.take_end(record);
+        }
+    }
+
+    fn take_end(&mut self, record: Record) {
         if let Some(end) = record.task_end {
             let into = if end.known_status {
                 &mut self.ended
@@ -370,11 +490,21 @@ impl SessionFile {
 /// Claude Code names a reply it wrote itself, such as an error, `<synthetic>`: no model's.
 const SYNTHETIC_MODEL: &str = "<synthetic>";
 
-/// The running subagents in `folder`: those with a meta file that does not say `finished`, no end
+/// The model a record names, or `None` when it names none; one too long to show is `Some(None)`.
+#[expect(
+    clippy::option_option,
+    reason = "a name that cannot be shown replaces the last one, no name leaves it"
+)]
+fn shown_model(record: &Record) -> Option<Option<PlainText>> {
+    let model = record.model.as_deref()?;
+    (model != SYNTHETIC_MODEL).then(|| PlainText::model(model))
+}
+
+/// Reads on the running subagents in `folder`: those with a meta file that does not say `finished`, no end
 /// notification, and a sign of work no older than the first notification read. One quiet since
 /// before that, whose meta does not say `finished`, counts as unknown, never as gone. A missing
 /// folder means none ran. O(listed + followed × followed).
-fn read_subagents(
+fn follow_subagents(
     followed: &mut HashMap<String, Subagent>,
     numbers: &mut Numbers,
     file: &SessionFile,
@@ -382,9 +512,9 @@ fn read_subagents(
     worktrees: &[(PathBuf, String)],
     reading: &Reading,
     budget: &mut u64,
-) -> SubagentsRead {
+) -> FoundSubagents {
     let now_ms = reading.now_ms;
-    let mut read = SubagentsRead {
+    let mut found = FoundSubagents {
         status: SubagentsStatus::Read,
         running: vec![],
         unknown: 0,
@@ -396,16 +526,16 @@ fn read_subagents(
     ) {
         (Err(_), _) | (_, Err(_)) => {
             followed.clear();
-            return read;
+            return found;
         }
         (Ok(session), Ok(meta)) if !session.is_dir() || !meta.is_dir() => {
             followed.clear();
-            read.status = SubagentsStatus::Unknown;
-            return read;
+            found.status = SubagentsStatus::Unknown;
+            return found;
         }
         _ => {}
     }
-    let recent_enough = |seen: Option<i64>| match file.unread_before_ms {
+    let recent_enough = |seen: Option<i64>| match file.file.known_from_ms() {
         None => true,
         Some(before) => seen.is_some_and(|seen| seen >= before),
     };
@@ -428,28 +558,65 @@ fn read_subagents(
         let is_candidate = candidates.iter().any(|(candidate, _)| candidate == id);
         still_kept(&mut subagent.left_at_ms, is_candidate, now_ms)
     });
-    let mut runs = vec![];
     for (id, seen) in candidates {
         let subagent = followed.entry(id.clone()).or_default();
         // Quiet since before the first notification read: its end may lie in the unread part.
         if !recent_enough(seen) {
             if subagent.read_meta(folder, &id, worktrees, reading.steps) != MetaSays::Finished {
-                read.unknown += 1;
+                found.unknown += 1;
             }
             continue;
         }
         match subagent.read(folder, &id, worktrees, reading, budget) {
             MetaSays::Finished => {}
-            // A notification with a status Atlas does not know leaves it unknown.
-            MetaSays::Running if !file.odd.contains(&id) => {
-                let number = numbers.of(&id);
-                runs.extend(subagent.run(number, reading));
+            MetaSays::Running => {
+                found.running.push(id);
             }
-            MetaSays::Running | MetaSays::Unknown => read.unknown += 1,
+            MetaSays::Unknown => found.unknown += 1,
         }
     }
-    read.running = in_order(runs);
-    read
+    found
+}
+
+/// The subagents one read found, before what was read back is weighed.
+struct FoundSubagents {
+    status: SubagentsStatus,
+    /// Ids of those whose files say they run, the most recently active first.
+    running: Vec<String>,
+    unknown: usize,
+}
+
+impl FoundSubagents {
+    /// What the row says of them: one whose end was found reading back is gone, and one ended by
+    /// a notification with a status Atlas does not know is unknown.
+    fn read(
+        mut self,
+        followed: &HashMap<String, Subagent>,
+        numbers: &Numbers,
+        file: &SessionFile,
+        reading: &Reading,
+    ) -> SubagentsRead {
+        let mut runs = vec![];
+        for id in &self.running {
+            if file.ended.contains(id) {
+                continue;
+            }
+            if file.odd.contains(id) {
+                self.unknown += 1;
+                continue;
+            }
+            runs.extend(
+                followed
+                    .get(id)
+                    .and_then(|subagent| subagent.run(numbers.of(id), reading)),
+            );
+        }
+        SubagentsRead {
+            status: self.status,
+            running: in_order(runs),
+            unknown: self.unknown,
+        }
+    }
 }
 
 /// One read's clock and whether its steps are read.

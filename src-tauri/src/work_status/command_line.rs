@@ -6,6 +6,8 @@
 //! shows its program and the agent's description, else its line count. Pure: nothing is run,
 //! opened or kept.
 
+#[cfg(any(target_os = "macos", test))]
+mod opened_files;
 #[cfg(test)]
 mod tests;
 
@@ -13,6 +15,8 @@ use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
+#[cfg(any(target_os = "macos", test))]
+pub(crate) use opened_files::{NamedFile, files_opened};
 
 /// The shown words, joined by spaces, hold at most this many characters.
 pub(crate) const WORDS_MAX_CHARS: usize = 160;
@@ -98,7 +102,7 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
         && !masked.trim().contains('\n')
         && !tokens
             .iter()
-            .any(|token| matches!(token, Token::Operator | Token::Newline))
+            .any(|token| matches!(token, Token::Operator(_) | Token::Newline))
         && !words.is_empty()
         && single_spaced(&words.join(" ")) == single_spaced(&masked);
     CommandLineRead {
@@ -521,9 +525,24 @@ enum Token {
         value: String,
     },
     Redirect(Redirect),
-    /// `&&`, `||`, `;`, `;;`, `|`, `|&`, `&`, `(`, `)`.
-    Operator,
+    Operator(Operator),
     Newline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Operator {
+    /// `&&`.
+    And,
+    /// `||`.
+    Or,
+    /// `|`, `|&`.
+    Pipe,
+    /// `;`, `;;`.
+    Next,
+    /// `&`.
+    Background,
+    /// `(`, `)`.
+    Paren,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -590,7 +609,14 @@ fn tokenize(text: &str) -> Vec<Token> {
                 let doubled = bytes.get(at + 1) == Some(&byte) && byte != b'(' && byte != b')';
                 let piped_error = byte == b'|' && bytes.get(at + 1) == Some(&b'&');
                 at += if doubled || piped_error { 2 } else { 1 };
-                tokens.push(Token::Operator);
+                tokens.push(Token::Operator(match (byte, doubled) {
+                    (b'&', true) => Operator::And,
+                    (b'&', false) => Operator::Background,
+                    (b'|', true) => Operator::Or,
+                    (b'|', false) => Operator::Pipe,
+                    (b';', _) => Operator::Next,
+                    _ => Operator::Paren,
+                }));
             }
             b'<' | b'>' => {
                 let (redirect, next) = read_redirect(text, at);
@@ -840,7 +866,7 @@ fn split_commands(tokens: &[Token]) -> Vec<Command> {
     let mut current = vec![];
     for token in tokens {
         match token {
-            Token::Operator | Token::Newline => {
+            Token::Operator(_) | Token::Newline => {
                 if !current.is_empty() {
                     commands.push(std::mem::take(&mut current));
                 }
@@ -1134,7 +1160,7 @@ fn shown_command(runs: &[Token]) -> Shown {
                     words.push(clean_word(file_name(raw)));
                 }
             }
-            Token::Operator | Token::Newline => {}
+            Token::Operator(_) | Token::Newline => {}
         }
     }
     words.retain(|word| !word.is_empty());
