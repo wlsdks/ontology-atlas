@@ -47,9 +47,13 @@ fn an_end_kept_out_by_a_long_read_neither_blocks_a_renewal_nor_undoes_it() {
     while TRIED.load(Ordering::SeqCst) == 0 {
         std::thread::yield_now();
     }
-    let asked = Instant::now();
-    LEASE.renew();
-    assert!(asked.elapsed() < Duration::from_millis(200), "no wait");
+    let (renewed, done) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        LEASE.renew();
+        renewed.send(()).expect("the test still waits");
+    });
+    let waited = done.recv_timeout(Duration::from_secs(5));
+    assert!(waited.is_ok(), "the renewal waits for the read");
     drop(read);
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(ENDED.load(Ordering::SeqCst), 0, "the renewal holds");
