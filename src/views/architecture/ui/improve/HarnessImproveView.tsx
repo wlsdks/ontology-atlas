@@ -324,7 +324,7 @@ function ImproveBody({
 
         {empty ? (
           <p className={PROSE} data-testid="harness-improve-empty">
-            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
+            {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
