@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-22
-decisions: [e2222feb-4a80-4c53-9a03-15a850f04bc0, 4d90ba17-4ccc-4b88-9d39-69b6b7df4c4a, d1ed501c-c3b6-41e4-9792-e973b1783d0e, e161d909-8221-4ae8-8873-0b795a8863bf]
+decisions: [e2222feb-4a80-4c53-9a03-15a850f04bc0, 4d90ba17-4ccc-4b88-9d39-69b6b7df4c4a, d1ed501c-c3b6-41e4-9792-e973b1783d0e, e161d909-8221-4ae8-8873-0b795a8863bf, 080ffabb-faf2-47c3-863b-8bdde9b01822]
 ---
 
 # Monitor: every session, this whole computer and every worktree, in four tabs
@@ -66,7 +66,7 @@ One page answered four questions with one picture, so the picture answered none 
 
 *Wrong if* in the owner's first week they press a light in the field daily and say they look there first: then the field
 leads. Finding a leftover worktree is not this rail tile's job by name: 120 of 120 readers opened Git for it, so Git
-gets a door here (slice 7).
+gets a door here.
 
 ## The four tabs
 
@@ -221,10 +221,10 @@ All run only while Monitor is visible. Costs marked *measured* are **Mac**; the 
 | **R1 Steps, 15 min** | `work_status_step_trail(since)` → `serial`; per hand: pid, subagent number, `knownSinceMs`, steps started or changed after `since`; hands gone | 15 min and 200 steps a hand (*measured* most: 133 over 226 hands), 5,000 in all, oldest first out; a cut moves `knownSinceMs` | tool-use ids, folders, results, message text | about 2 MB held; an answer carries changes only |
 | **R2 Deeper first read** | none new: the first reads of a session go back until 15 min are covered | 8 MB a session with its subagents, 2 MiB per 5 s read | as today | *measured*: 15 min is 1.1 MB at the median, 4.2 at the 90th percentile; 12 at the cap is 96 MB over 20 s, about 0.12 s of CPU at 837 MB/s |
 | **R3 Files of a step** | in R1 per step: worktree id, path in it, read or change | a tracked file named exactly by Read, Edit, Write, MultiEdit, NotebookEdit, or by `cat head tail sed nl wc grep rg` with a literal path; a leading `cd` to a literal path counts; a variable, wildcard, loop, heredoc or folder makes that step uncertain; a failed step names none; 20 a step | a path outside a listed worktree, or not tracked; the step's folder | one set lookup a path |
-| **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session, again when its stamp moves; 100,000 files; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
+| **R4 The field** | `work_status_field(width, height)` → generation, files a dot, folder names with boxes, positions as 16-bit pairs; `work_status_field_names(generation, dot)` → that dot's names, 8 at most | `git ls-files -z` through the hardened runner, once per worktree with a session and for the main checkout, session or not; again when its stamp moves; 100,000 files; a file keeps its place while its folder holds | the whole list: the page gets the names of folders drawn, of lit files and of the dot under the pointer | *measured* 21 ms and 748 KB for 12,934 files; about 33 ms a worktree, 80 KB to the page |
 | **R5 Lights** | `work_status_field_lights(generation, since)` → per dot: path, hands with read or change and time, worktrees where it is not committed | 2,000, newest first; pairs come from the full uncommitted lists, 5,000 a worktree, else that worktree is left out and said | the uncommitted list beyond the cap | a join in memory, under 5 ms |
 | **R6 Uncommitted files** | `work_status_activity`, `files` up to 500 (today 60) | six activity reads a minute across all worktrees, changed ones first; `trees.read` says an old one | — | *measured* 150 ms of Git CPU at 8,000 files; about 0.4 s here, so under 4 % of one core; 12 worktrees are each read every 2 min |
-| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and for a stoppable one an offer (generation, index) | listening TCP of this account's processes; one row a port; an agent program's own ports left out | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
+| **R7 Ports** | in `work_status_load`: port, holder (a session's pid, or outside), program, and for a stoppable one an offer (generation, index) | listening TCP of this account's processes; one row a port; a port under an agent the page did not send is outside, named by R8's rule, no Stop; an agent program's own ports left out | addresses, connected sockets, other descriptors, pids the page does not hold | *measured* 1.6 ms for 729 processes, 7,569 descriptors |
 | **R8 Programs outside** | in `work_status_load`: name, count, cores, GB, 40 at most, then a rest | the name is the outermost app's, else the program file's, cleaned like a session name, 40 characters; same names sum | the path, arguments, folder, pid | *measured* 1.2 ms of usage and 1.6 ms of paths: with R7 about 0.1 % of one core |
 | **R9 Stop one server** | `work_status_stop_server(generation, index)` → stopped, still running, again, changed | the ninth exception and TW-12, TW-14 of [the tower spec](2026-12-09-workshop-tower.md) unchanged: Node.js, Python or Java under a listed session, one `SIGTERM`, identity read again first | the pid | one signal |
 
@@ -286,7 +286,7 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 **Resources.** Bars full width, 44 S, 72 M, 168 W, radius card, ground second plate; segments by number, then `--work-unheld-body`, 1 px panel seams; ruler ticks 6 and 12 high from the bottom edge (x 1.5 at W), one a core or 1 GB, strong every 6 cores or 8 GB. Heading `text-body-lg` 560, 30 above.
 - Label by the segment's own width: 170 or more, tile, name and figure; 32 or more at M and W, tile over figure; 28 or more, tile (with the figure beside it at S from 59); thinner, a 16 px tile under the slice, 20 px apart at least. The 20 px under each bar are always reserved. Free: `resources.freeCores` or `.freeMemory` when 90 px wide.
 - Ports: slab 400 S, 536 M, 736 W, as tall as its rows (64, 72 W): 42 x 36 socket outlined in the session's colour, port code 16/24 560, kind, tile and name (tile only at S), Stop server 28 high. Outside sessions: port and name, no button. Stop: the row itself becomes the question (`resources-stop-question-1440`), text in two label-size lines (what ends, that the session goes on and may start it again; the short form at S), focus on Cancel, danger button outlined; stopping: button disabled at 55 %; done, failed and started-again rows keep the port in front of the words; no other row moves.
-- Programs: name 196 S, 258 M, 340 W, then cores and GB (56 each), then programs of 0.1 core or 0.1 GB and more, up to 3 (1 at S), small ones as a count; at W the running command stands over them. Rows 34 S, 40 M (32 over 5 sessions), 60 W. Sessions under 0.1 and 0.1 share one row of tiles. Then the 5 largest readable programs outside sessions by GB, "n more", and "macOS and other accounts", rows 28 S, 32 M, 44 W.
+- Programs: name 196 S, 258 M, 340 W, then cores and GB (56 each), then programs of 0.1 core or 0.1 GB and more, up to 3 (1 at S), small ones as a count; at W the running command stands over them. Rows 34 S, 40 M (32 over 5 sessions), 60 W. Sessions under 0.1 and 0.1 share one row of tiles. Then the 5 largest readable programs outside sessions by GB, "n more", and `resources.system`, rows 28 S, 32 M, 44 W.
 **Worktrees.** Rows 64 or more, radius panel, elevated when files are uncommitted; branch code 14.5, sessions under it; files as 7 px squares, pitch 11, up to 3 lines; count right. Groups `trees.unfinished`, `trees.unchanged`, `trees.merged` with the shipped clean-up button.
 **One selection on four tabs**: list row and chart row elevated; Resources: its rows on elevated; Worktrees: a 1 px line in its colour. Focus everywhere `ring-2 ring-inset ring-[var(--color-indigo-focus-ring)]`; disabled `CONTROL_DISABLED_CLASS`; hover on rows elevated, on small buttons one overlay step.
 **Off, none, unread**: `sessions-none`, `sessions-steps-off`, `chart-off`, `resources-off`, `resources-none`, `worktrees-none`: title and one line at the content's start, one button when it is a switch (`EmptyState align="left"` with `border-0 bg-transparent p-0`). A figure not read is a word, never 0.
@@ -342,7 +342,7 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
 6. **The chart invents nothing.** Given a hidden stretch, a failed sample and a first minute, the line breaks there; given two
    sessions at 7.8 and 7.7 cores at the peak, the tag names both; the table holds the plot's values. Checked:
    `src/views/work-status/ui/timeline/timeline-series.test.ts`, `tests/e2e/monitor-timeline.spec.ts`.
-7. **Ports, names and one stop.** Given stand-ins listening on two TCP ports, one under a session and one outside, exactly those two show,
+7. **Ports, names and one stop.** Given stand-ins listening on two TCP ports, one under a session and one outside, exactly those two show, a third under an agent the page did not send shows as outside,
    the outside one by name with no Stop; a UDP, Unix or connected socket shows nothing; a planted argument and path reach
    no payload; Stop sends one `SIGTERM` to the right process, and none after its start time, parent or name
    changed; focus then lands on the next port's row.
@@ -355,38 +355,33 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
 
 ## What leaves the code
 
-- With slice 1: `src/views/work-status/ui/clock/`, `signals/clock-lanes.ts`, `src/widgets/workshop-tower/`
+- With the frame and the list: `src/views/work-status/ui/clock/`, `signals/clock-lanes.ts`, `src/widgets/workshop-tower/`
   (and its line in the `paths:` of `surface-exceptions-workshop.md`, or its glob test fails),
   the title bar's counts and their keys (`head.*`, `clock.*`, `computer.*` that no tab reads), and the
   tower spec's unread keys for the clock and rooms (`axis`, `foot`, `path`, `roster`, `tower.pressure`).
-- With slice 4: `signals/cpu-history.ts`, replaced by one history of load figures. With slice 7: the copy file.
+- With the timeline: `signals/cpu-history.ts`, replaced by one history of load figures. At the close: the copy file.
 - Not used: `SessionTally` and `--measure-tally-cell`, which `feat/needs-input-layout` deletes.
 
 ## Build order
 
-Each slice is usable alone, removes what it replaces and changes `docs/features/work-status.md`. `WS` is
-`src/views/work-status`, `RS` is `src-tauri/src/work_status`, `LIB` is `src/shared/lib/work-status`.
+What is built, in this order; files, types and checks per slice are in the lead's slice plan, on the pull request.
 
-| Slice | The person gets | Owns | After |
-|---|---|---|---|
-| **1 Frame** | the name, three tabs from today's reads (Sessions list, Resources with bars and programs by session, Worktrees), figures on every tab, selection, the safe wait | `WS/ui/{WorkStatusPage,bar,sessions,resources,worktrees}`, `WS/model/monitor-address*`, `LIB/signals/{session-registry,running-board,computer-table}*`, `screen-searches.ts`, the route file, `app/styles/work-status-tokens.css`, the hue exception in `docs/DESIGN-SYSTEM.md`, `messages/**` and every file of the rename, `tests/e2e/{monitor-sessions,monitor-tabs,monitor-states}*` | `feat/needs-input-layout` on `main`, for its words and the `panes` frame |
-| **2 Steps** | an opened row with 15 minutes of steps and its files | `RS/agent_sessions/**`, `RS/command_line*`, `RS/tracked_files.rs`, `LIB/tauri-work-status.ts` (steps), `WS/ui/sessions/opened/` | 1 |
-| **3 Field** | the field of files | `RS/field/**`, `RS/activity*`, `LIB/tauri-work-status-field.ts`, `WS/ui/sessions/field/` | 2 |
-| **4 Timeline** | the fourth tab, added to the strip | `LIB/signals/load-history*`, `WS/model/use-worktree-load*`, `WS/ui/timeline/` | 2 |
-| **5 Ports and programs** | who holds a port; what is outside sessions | `RS/load*`, `RS/load/**`, `LIB/tauri-work-status.ts` (load), `WS/ui/resources/{ports,programs}` | 1 |
-| **6 Stop** | Stop server | `RS/process_signal/`, `RS/dev_server_stop.rs`, `WS/ui/resources/stop/` | 5 |
-| **7 Close** | Git's line to Worktrees; the walk | `src/widgets/atlas-git-panel/` (one line), docs, the copy file's deletion | all |
-
-2 and 5 can run together, then 3, 4 and 6. `RS/mod.rs`, `src-tauri/src/lib.rs`, `messages/**` and the `SPECIFIED` list of
-the unread-key test are shared: the lead adds the command names once before 2 and 5 start.
+1. **Contract**: every new type, command and sample answer, as stubs.
+2. **Rust, beside the page**: steps for 15 minutes with their files; the field with its lights; load with ports, outside
+   programs and Stop. Steps merge before the field.
+3. **Frame**: four tabs, toolbar, address, session registry, Worktrees.
+4. **List**: Sessions with the safe wait and the opened row.
+5. **Field, Timeline and Resources** on the page, after the list, in any order.
+6. **Rename**: once `feat/needs-input-layout` is on `main`.
+7. **Close**: Git's line to Worktrees, dead keys, the exceptions as built, the walk.
 
 ## Risks
 
 1. **The field is admired and not used.** Readers rated it 3 of 5 for effort, and all three who saw twelve sessions first took
-   the neutral ones for idle. In slice 3: colour is named in the legend, hovering
+   the neutral ones for idle. In the field's slice: colour is named in the legend, hovering
    a row leaves one session's lights, the list leads. Probe: criterion 8's five seconds, then what the owner presses.
-2. **A yes given to the wrong request.** A card arrives where a row was. In slice 1: criterion 1. Probe: any answer undone within 10 minutes.
-3. **The monitor becomes the load.** Twelve worktrees at 20,000 files. In slices 2 to 5: caps, deltas, six Git reads a minute.
+2. **A yes given to the wrong request.** A card arrives where a row was. In the list's slice: criterion 1. Probe: any answer undone within 10 minutes.
+3. **The monitor becomes the load.** Twelve worktrees at 20,000 files. In the Rust slices: caps, deltas, six Git reads a minute.
    Probe: criterion 8's 10 minutes; over the line, the beat slows before any fact leaves.
 
 ## Later
@@ -407,3 +402,6 @@ place of the picture's "can be removed", and one number from which colour stops 
 
 - 2026-12-22: first draft, on the owner's approval of the drawn direction, the name, 15 minutes of steps, and programs and
   ports outside sessions. Selection, address, holding and keyboard rules settled in two rounds with the UX expert.
+- 2026-12-22: after the slice plan: the field lists the main checkout with no session at work; a port under an agent the page
+  did not send shows as outside with no Stop (`080ffabb`, the lead's decision); `resources.system` no longer claims to be only
+  macOS and other accounts, since sessions of other repositories are in it; Build order points to what is built.

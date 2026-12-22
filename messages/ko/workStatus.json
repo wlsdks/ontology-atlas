@@ -507,7 +507,7 @@
     "gb": "GB",
     "outside": "세션 밖",
     "count": "{count}개",
-    "system": "macOS와 다른 계정",
+    "system": "macOS와 그 밖의 모든 것",
     "noPorts": "열린 포트가 없어요",
     "rest": "그 밖 {count}개",
     "small": "작은 프로그램 {count}개",
