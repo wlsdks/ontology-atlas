@@ -64,6 +64,8 @@ export function lintEnvironment(env, { platform = process.platform, standIn = ST
     [`AR_${key}`]: standIn,
     [`RC_${key}`]: standIn,
     [STAND_IN_SWITCH]: '1',
+    // `cc` runs the C compiler through a person's sccache, which refuses the stand-in.
+    RUSTC_WRAPPER: '',
   };
 }
 
