@@ -65,13 +65,13 @@ function ownedFiles(paths, { cwd = process.cwd() } = {}) {
 
 /**
  * Which model to call the implementer on (docs/engineering/agent-effort.md). Sonnet was measured on
- * small screen repairs alone, so one owned file outside screen code keeps the agent's own model.
+ * small screen repairs alone, so one owned file outside screen code and its documents keeps the agent's own model.
  */
 export function suggestedModel(owns, { cwd = process.cwd(), files = ownedFiles } = {}) {
   const paths = files(owns, { cwd });
   const exposed = paths.find((path) => securityRules[0].matches.some((pattern) => pattern.test(path)));
   if (exposed) return `the implementer's own model with effort: high; ${exposed} is a security surface`;
-  const other = paths.find((path) => !/^(?:src|messages|app\/styles)\//.test(path));
+  const other = paths.find((path) => !/^(?:src|messages|app\/styles|docs)\//.test(path));
   if (other) return `the implementer's own model; ${other} is not screen code`;
   return 'model: sonnet, effort: high for a small repair whose cause and failing test the brief names; the implementer\'s own model for anything else';
 }

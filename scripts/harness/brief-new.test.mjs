@@ -81,7 +81,7 @@ test('a brief lists only slice checks: the repo-wide lanes wait for the integrat
 
 test('the lead is told a cheaper model only for screen code that is no security surface', async () => {
   const cheaper = (owns) => suggestedModel(owns).startsWith('model: sonnet, effort: high');
-  assert.ok(cheaper(['src/widgets/work-run/', 'messages/en/workRun.json']));
+  assert.ok(cheaper(['src/widgets/work-run/', 'messages/en/workRun.json', 'docs/specs/2026-11-20-long-work-in-background.md']));
   assert.ok(!cheaper(['src/widgets/work-run/', 'src-tauri/crates/agent-undo/src/']), 'one Rust folder is enough');
   assert.ok(!cheaper(['scripts/harness/brief-new.mjs']));
   assert.match(suggestedModel(['src/features/acp-session/']), /effort: high; src\/features\/acp-session\/model\/\S+ is a security surface/);
