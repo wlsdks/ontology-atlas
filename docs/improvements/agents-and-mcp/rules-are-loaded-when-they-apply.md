@@ -22,11 +22,20 @@ and `AGENTS.md` are always loaded. A test holds the list of those three and, sin
 sum of all four under 20,000 bytes. `docs/engineering/agent-instructions.md` says which rule loads
 when.
 
+On 2026-12-22 we narrowed three rules about what the app may read outside a folder. They loaded for
+any Rust file: 64 KB, also for work on the map's layout. The largest, 33 KB, now loads only for the
+code of one screen. A test fails when a rule names a Rust file its folders do not cover, or when a
+part that runs Git or reads source is left out: a review found two such parts missing.
+
 ## What it saved
 
 73 KB before and 13.6 KB after, counted in bytes (2026-07-31). The later limit of 20,000 bytes also
 counts `AGENTS.md`, which the 13.6 KB do not. The effect on cost or on the quality of the work was
 not measured.
+
+Of 1,020 Rust changes in the 14 days before 2026-12-22, all would have loaded the three rules. With
+the new folders 104 load the largest and 847 the other two. This is counted from Git, not from
+sessions.
 
 ## What we compared it with
 
