@@ -17,6 +17,7 @@ import {
   isAgentUndoAvailable,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
@@ -128,6 +129,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     stop();
     void closeVaultAgentTools(conversationId);
   }, [stop, resourceKey, conversationId]);
+
+  /** Connecting code changes no note, so the folder's refresh alone would not show it. */
+  const readWrittenFolder = useCallback(() => {
+    void vault.refresh();
+    lookAtGitAgain();
+  }, [vault]);
 
   const sendTurn = useCallback(
     async (text: string, { construction = false }: { construction?: boolean } = {}) => {
@@ -250,9 +257,9 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         }
       }
       // The folder watch follows too; this makes the map current before the next question.
-      if (writesSent > 0) void vault.refresh();
+      if (writesSent > 0) readWrittenFolder();
     },
-    [args, systemPrompt, resourceKey, conversationId, addToSummary, vault],
+    [args, systemPrompt, resourceKey, conversationId, addToSummary, readWrittenFolder],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
   /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
@@ -303,9 +310,9 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       setApproval((latest) => latest?.id === current.id
         ? { ...latest, status: failures.length > 0 ? 'failed' : 'applied', ...(failures.length > 0 ? { failures } : {}) }
         : latest);
-      void vault.refresh();
+      readWrittenFolder();
     }
-  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, markFinalizeApplied, vault]);
+  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, markFinalizeApplied, readWrittenFolder]);
 
   const cancelApproval = useCallback(() => {
     setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));

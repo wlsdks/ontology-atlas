@@ -75,6 +75,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
 
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { approvalOutcome } from './approval-outcome';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
@@ -431,6 +432,16 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
     await act(async () => { await result.current.apply(); });
     expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  });
+
+  it('has the connected code read again after a write, applied at once or from the card', async () => {
+    const before = lookAtGitAgain();
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn('connect_project_source', { projectSlug: 'projects/p', rootPath: '/elsewhere' }, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    await act(async () => { await result.current.send('Connect it'); });
+    await act(async () => { await result.current.apply(); });
+    expect(lookAtGitAgain()).toBe(before + 3);
   });
 
   it('counts nothing for a write the server answered without writing, and still closes its undo step', async () => {
