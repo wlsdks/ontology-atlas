@@ -173,6 +173,7 @@ test.describe("Monitor's states", () => {
     const line = (id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
     await expect(line("feat-export-csv")).toHaveAttribute("data-left", "files");
     await expect(line("feat-export-csv")).toContainText("2 not committed");
+    await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("last commit 15 min ago");
     await expect(line("feat-export-csv"), "the same time as on Sessions").toContainText(/running (\d+ s|1 min)/);
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");

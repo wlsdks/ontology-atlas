@@ -269,8 +269,9 @@ port, kind and result, no path or name, the last 1,000. Why:
 ## Worktrees
 
 Unfinished (files not committed, or commits not merged), No changes, and Merged.
-A line gives the branch, its sessions, a square for each file not committed with
-the newest brightest, its commits, how far it is behind, and how old the read is.
+A line gives the branch, its sessions, the files not committed as a count and a
+square each with the newest brightest, or its commits, then how far it is behind
+and its last commit, and how old the read is.
 **Clean up merged** stands at Merged, and reads **Find merged** while Git knows of
 none, since the press asks origin first; the Git screen's toolbar leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
@@ -332,7 +333,8 @@ reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes, the working folder of a server that may be stopped and of its session, the
 program path of one outside every agent, of which only a name is kept, and for
 the whole Mac memory in use, macOS's pressure level, CPU in use, its 1-minute
-load average and the GPU's busy percentage. It never reads a command line, the environment or
+load average and the GPU's busy percentage. The time of a program that started and
+ended between two samples counts for the program that ran it. It never reads a command line, the environment or
 an open file, spawns no program and needs no administrator rights. Samples and
 the offers of a stop leave memory 10 seconds after the last ask; ports and names
 of programs outside sessions also leave the page 10 seconds after it hides, while

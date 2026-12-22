@@ -102,16 +102,21 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
       </div>
       <div className={cn('min-w-0 self-center text-[color:var(--color-text-tertiary)]', left.kind === 'files' && 'py-6')}>
         {left.kind === 'files'
-          ? <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} colour={sessionColour(only?.hue ?? null)} />
+          ? (
+            <div className="flex items-center gap-4">
+              <span className="w-35 flex-none whitespace-nowrap tabular-nums">
+                {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
+              </span>
+              <div className="min-w-0 flex-1">
+                <FileSquares count={left.count} glowing={justChanged(activity?.files ?? [], nowMs)} colour={sessionColour(only?.hue ?? null)} />
+              </div>
+            </div>
+          )
           : <span className="block truncate">{leftWords[left.kind]()}</span>}
       </div>
       <div className="min-w-35 self-center pl-6 text-right tabular-nums text-[color:var(--color-text-tertiary)]">
-        {left.kind === 'files' ? (
-          <>
-            {t.rich('trees.uncommitted', { count: left.count, figure: chunks => <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{chunks}</span> })}
-            {readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
-          </>
-        ) : standing}
+        {standing}
+        {left.kind === 'files' && readAtMs !== undefined && nowMs - readAtMs > OLD_READ_MS ? <span className="block">{t('trees.read', { age: t('age.ago', { age: ageOf(readAtMs) }) })}</span> : null}
       </div>
     </li>
   );

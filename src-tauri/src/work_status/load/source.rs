@@ -15,6 +15,9 @@ pub(crate) struct Usage {
     pub(crate) memory_bytes: u64,
     /// User and system time since the process started.
     pub(crate) cpu_ns: u64,
+    /// The same of its ended children and of theirs, which macOS hands to the parent that waits
+    /// for them: all that is left of a program shorter than the time between two samples.
+    pub(crate) children_cpu_ns: u64,
 }
 
 /// macOS's own reading of memory pressure.
@@ -129,10 +132,14 @@ mod mac {
         fn usage(&mut self, pid: u32) -> Option<Usage> {
             let info = resource_usage_v2(libc::c_int::try_from(pid).ok()?)?;
             let (numer, denom) = timebase();
-            let units = info.ri_user_time.saturating_add(info.ri_system_time);
+            let nanoseconds = |user: u64, system: u64| {
+                let units = user.saturating_add(system);
+                (u128::from(units) * u128::from(numer) / u128::from(denom)) as u64
+            };
             Some(Usage {
                 memory_bytes: info.ri_phys_footprint,
-                cpu_ns: (u128::from(units) * u128::from(numer) / u128::from(denom)) as u64,
+                cpu_ns: nanoseconds(info.ri_user_time, info.ri_system_time),
+                children_cpu_ns: nanoseconds(info.ri_child_user_time, info.ri_child_system_time),
             })
         }
 

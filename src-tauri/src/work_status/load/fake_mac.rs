@@ -140,6 +140,7 @@ impl FakeMac {
             Usage {
                 memory_bytes: memory_mib * MIB,
                 cpu_ns: 1_000_000_000,
+                children_cpu_ns: 0,
             },
         );
     }

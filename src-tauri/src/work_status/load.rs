@@ -25,6 +25,7 @@ pub(super) mod offers;
 pub(super) mod ports;
 pub(super) mod programs;
 pub(super) mod source;
+mod spent;
 #[cfg(test)]
 mod tests;
 
@@ -41,6 +42,7 @@ use offers::Offers;
 use ports::{PortRow, port_rows};
 use programs::{OutsidePrograms, outside_programs, program_name};
 use source::{CpuTicks, LoadSource, Pressure, Usage};
+use spent::Totals;
 
 use super::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
 use super::known::Reading;
@@ -158,15 +160,9 @@ impl LoadRead {
     }
 }
 
-/// A process across samples: its pid and start, so a reused pid is another process.
-type ProcessKey = (u32, Option<i64>);
-
 /// What the next sample needs from this one: CPU totals, to make rates.
 pub(crate) struct Sample {
-    at: Instant,
-    /// Seconds since the epoch, to tell a process that started since this sample.
-    at_epoch_seconds: i64,
-    cpu_ns: HashMap<ProcessKey, u64>,
+    cpu: Totals,
     mac_cpu: CpuTicks,
 }
 
@@ -212,33 +208,12 @@ struct Observed<'a> {
     outside_name: Option<String>,
 }
 
-/// The cores `fact` used since `previous`, `cpu_ns` being its total now.
-fn cores_since(
-    previous: Option<&Sample>,
-    now: Instant,
-    fact: &ProcessFacts,
-    cpu_ns: u64,
-) -> Option<f64> {
-    let earlier = previous?;
-    let wall_ns = now.saturating_duration_since(earlier.at).as_nanos() as f64;
-    let before = earlier
-        .cpu_ns
-        .get(&(fact.pid, fact.started_at))
-        .copied()
-        .or_else(|| {
-            // A process that started since the last sample used all its time in between.
-            fact.started_at
-                .is_some_and(|start| start >= earlier.at_epoch_seconds)
-                .then_some(0)
-        });
-    Some(before.map_or(0.0, |before| {
-        cpu_ns.saturating_sub(before) as f64 / wall_ns.max(1.0)
-    }))
-}
-
 /// Each listed process with one read of its usage, one of its ports and, outside every session, one
 /// of its program's path; a path macOS refuses leaves the kernel's short name. O(processes ×
 /// ancestor chain).
+///
+/// The oldest is read first, so a child that ends meanwhile is not in its parent's count while its
+/// own is still read.
 fn observe<'a>(
     source: &mut impl LoadSource,
     listing: &'a Listing,
@@ -248,9 +223,12 @@ fn observe<'a>(
     now: Instant,
 ) -> Vec<Observed<'a>> {
     let sent: HashSet<u32> = asked.session_pids.iter().copied().collect();
-    listing
-        .processes
-        .iter()
+    let earlier = previous.map(|earlier| &earlier.cpu);
+    let given = earlier.map(|earlier| earlier.already_given(listing.processes.iter()));
+    let mut oldest_first: Vec<&ProcessFacts> = listing.processes.iter().collect();
+    oldest_first.sort_by_key(|fact| (fact.started_at, fact.pid));
+    oldest_first
+        .into_iter()
         .map(|fact| {
             let holder = holder_of(fact, by_pid, asked.acp_pids, &sent);
             let usage = source.usage(fact.pid);
@@ -258,7 +236,10 @@ fn observe<'a>(
                 fact,
                 holder,
                 usage,
-                cpu_cores: usage.and_then(|usage| cores_since(previous, now, fact, usage.cpu_ns)),
+                cpu_cores: usage.zip(earlier).map(|(usage, earlier)| {
+                    let given = given.as_ref().and_then(|given| given.get(&fact.pid));
+                    earlier.cores_until(now, fact, usage, given.copied().unwrap_or(0))
+                }),
                 ports: source.listening_ports(fact.pid),
                 outside_name: (holder == Holder::Outside).then(|| {
                     source
@@ -321,7 +302,7 @@ pub(crate) fn sample(
     let listing = source.processes().ok_or(())?;
     let by_pid = listing.by_pid();
     let previous =
-        previous.filter(|earlier| now.saturating_duration_since(earlier.at) <= RATE_LAPSE);
+        previous.filter(|earlier| now.saturating_duration_since(earlier.cpu.at()) <= RATE_LAPSE);
     let observed = observe(source, &listing, &by_pid, asked, previous, now);
     let measured = measure(&observed, &by_pid, asked);
     let memory = source.memory().ok_or(())?;
@@ -358,22 +339,13 @@ pub(crate) fn sample(
         ports,
         outside_programs: outside_programs(&observed),
     };
-    let cpu_ns = observed
-        .iter()
-        .filter_map(|process| {
-            let fact = process.fact;
-            Some(((fact.pid, fact.started_at), process.usage?.cpu_ns))
-        })
-        .collect();
-    Ok((
-        read,
-        Sample {
-            at: now,
-            at_epoch_seconds: now_epoch_seconds,
-            cpu_ns,
-            mac_cpu,
-        },
-    ))
+    let cpu = Totals::new(
+        now,
+        now_epoch_seconds,
+        observed.iter().map(|process| (process.fact, process.usage)),
+        previous.map(|earlier| &earlier.cpu),
+    );
+    Ok((read, Sample { cpu, mac_cpu }))
 }
 
 /// Each sent session's load, with its step's cores when the page asked for them and `has_rates`.
