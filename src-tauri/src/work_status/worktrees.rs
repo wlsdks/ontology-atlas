@@ -194,13 +194,12 @@ pub(super) fn read_repository(
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
 ) -> Result<RepositoryRead, &'static str> {
-    let listing = match kept_listing::that_holds(chosen) {
-        Some(listing) => listing,
-        None => {
-            let listing = Arc::new(list_repository(chosen)?);
-            kept_listing::keep(Arc::clone(&listing));
-            listing
-        }
+    let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
+        listing
+    } else {
+        let listing = Arc::new(list_repository(chosen)?);
+        kept_listing::keep(Arc::clone(&listing));
+        listing
     };
     let mut read = listing.read.clone();
     attach_acp_sessions(&mut read.rows, acp_roots);
