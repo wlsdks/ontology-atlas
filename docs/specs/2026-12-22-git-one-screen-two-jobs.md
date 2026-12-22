@@ -386,7 +386,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Secret, binary, image, large, submodule, LFS, link | Out of scope — as above | the *Changed files* table · as there |
 | No name or email; the settings file is a link or lies elsewhere | Out of scope — as above | `identity.missing` and two fields, Commit waits; `identity.settingsElsewhere`, nothing written |
 | Hooks running | Out of scope — as above | `commit.hooks` with the time · Stop; the rest can be read |
-| Commit pressed with no subject, in Repository | Out of scope — as above | `commit.needsSubject` under the subject field, the cursor in it; nothing committed · type a subject |
+| Commit pressed with no subject, in Repository | Out of scope — as above | `commit.subjectNeeded` under the subject field, the cursor in it; nothing committed · type a subject |
 | Refused by a hook, by signing | Out of scope — as above | `commitRefused.title` with the output · Commit again |
 | Stopped: before the commit, or after it was made | Out of scope — as above | `commit.stopped`; `commit.stoppedAfter` · Commit again; Push |
 | Committed; and something else went in | Out of scope — as above | `commit.done`, counting all the commit holds; `commit.alsoHeld`, named · View commit; See the lines |
@@ -421,7 +421,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
 | `files.changedSince`, `files.changedSinceBody` | row; the file's heading | Read again first · This file changed after it was shown. Read it again to commit. |
-| `commit.needsSubject` | under the subject field | Enter a commit subject |
+| `commit.subjectNeeded` | under the subject field | Enter a commit subject |
 | `commit.branchMoved` | after a refusal, under the button | Not committed. This folder switched from {shown} to {branch}. Press again to commit to {branch}. |
 | `commit.waitsStale`, `commit.changedSince` | under the waiting button; after a refusal | Changed after it was shown: {name} · Not committed. Changed after it was shown: {name} |
 | `files.partlyStaged`, `files.staged`, `files.partlyStagedTicked` | row while unticked, both; once ticked | Left out · partly staged · Left out · staged · Commits the whole file |
