@@ -78,8 +78,8 @@ pub(super) fn code_entry(frontmatter: &Frontmatter, body: &str) -> Option<CodeEn
                 path.strip_prefix(declared.as_str())
                     .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
             };
-            let cited = cites.iter().find(|(path, _)| is_inside(path));
-            cited.map_or(declared, |(path, _)| path.clone())
+            let inside = cites.iter().find(|(path, _)| is_inside(path));
+            inside.map_or(declared, |(path, _)| path.clone())
         }
         None => cites.first()?.0.clone(),
     };
