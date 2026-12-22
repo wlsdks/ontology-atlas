@@ -838,9 +838,14 @@ impl Vault {
             log::warn!("the files of a recheck's commit could not be read");
             return Vec::new();
         };
+        // Git can print composed a name the disk keeps decomposed.
+        let documents: Vec<_> = repo_paths
+            .iter()
+            .map(|path| vault_document::nfc(path))
+            .collect();
         let mut others: Vec<String> = changed
             .into_iter()
-            .filter(|file| !repo_paths.contains(file))
+            .filter(|file| !documents.contains(&vault_document::nfc(file)))
             .collect();
         others.sort_unstable();
         others
