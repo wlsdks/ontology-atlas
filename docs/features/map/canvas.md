@@ -40,6 +40,14 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   deselect) lands on its stored camera; Escape from a stored selection returns there. A stored
   concept, parent, realm or path end the folder no longer holds is dropped alone and quietly, and
   a camera that shows no concept fits the map. Fit forgets the view's camera.
+- **Going to another screen and coming back** (2026-12-22) → the map stands where it was left from
+  its first frame, in all three views, with a selection or without: nothing zooms again, and Escape
+  then returns to the view before the selection as if the person had never left. The map widget keeps
+  one such view per folder for the run (`ui/camera/left-view.ts`, in the route arrival memory). It is
+  used only for the same view and the same selection; a camera no hand moved also needs the same
+  window size and number of concepts, and otherwise the map fits itself. Switching to another view or
+  leaving from inside an opened area forgets it. The Flat picture is laid out for the map without a
+  concept's panel, so building it beside an open one places it the same.
 
 - **A large folder is drawn while it is still being read** (2026-10-02) → opening a
   folder reads the project first, then `domains/`, `capabilities/` and `elements/`, then

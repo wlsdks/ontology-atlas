@@ -32,7 +32,7 @@ export function sameCameraTarget(a: CameraTarget, b: CameraTarget): boolean {
   return Math.abs(a.tx - b.tx) < 0.01 && Math.abs(a.ty - b.ty) < 0.01 && Math.abs(a.tscale - b.tscale) < 1e-4;
 }
 
-function untouched(memory: SelectionCamera, current: CameraTarget, gesture: number): boolean {
+export function untouched(memory: SelectionCamera, current: CameraTarget, gesture: number): boolean {
   return memory.gesture === gesture && sameCameraTarget(current, memory.landed);
 }
 

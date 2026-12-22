@@ -390,8 +390,8 @@ not leave the overview at its old size, and a selection a deep link arrived on
 returns to the overview. Opening or closing the dock or the INDEX while a
 concept is selected runs no overview fit: the selection keeps its camera, and a
 move already in flight keeps its motion and only changes its destination. An
-arrow-key walk recentres as it goes, which is the reader travelling: letting go
-after it stays where the walk arrived.
+arrow-key walk recentres as it goes and is one chain too: letting go after it
+returns to the view before the first key.
 
 ## Zoom
 

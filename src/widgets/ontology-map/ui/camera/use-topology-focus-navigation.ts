@@ -225,6 +225,11 @@ export function useTopologyFocusNavigation({
       // A selection ends the opening assembly (the physics step settles it while one is held), and this
       // lands before the frame's stages move the concepts: frame them where they stand, not mid-rise.
       if (focusedSlug !== null) landTierAssembly(world);
+      // The person came back to the selection they left: the map already stands where they left it.
+      if (preselectedOnArrival && heldCamera.left() !== null) {
+        selectionPulseRef.current = null;
+        return true;
+      }
       const realmActive = realmTransitionRef.current.phase !== "idle";
       const realmData = realmDataRef.current;
       const pending = selectionSourceRef.current;

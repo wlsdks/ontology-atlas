@@ -127,7 +127,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   });
 
   const folder = `folder-${(opened += 1)}`;
-  const host = () => <Host graph={graph} neural={neural} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
+  let away = false;
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;
@@ -141,7 +142,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     else if (state.panel && next.selected === null) setTimeout(() => act(() => show({ panel: state.selected !== null })), PANEL_EXIT_MS);
     view.rerender(host());
   }
-  const canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
+  let canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
   const probe = () => (window as unknown as { __atlasMap: AtlasMapProbe }).__atlasMap;
   const watchers = new Set<() => void>();
   const drawFrame = (ms?: number) => {
@@ -184,11 +185,14 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   const drewWorld = () => (neural ? dome() !== null && probe().nodes().length > 0 : dial().owns === true);
   // The layout answers through promises; frames are drawn between them until the first world is drawn.
-  for (let i = 0; i < 200 && !drewWorld(); i += 1) {
-    await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
-    drawFrame();
-  }
-  if (!drewWorld()) throw new Error("the simulated map never drew its first world");
+  const drawFirstWorld = async () => {
+    for (let i = 0; i < 200 && !drewWorld(); i += 1) {
+      await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+      drawFrame();
+    }
+    if (!drewWorld()) throw new Error("the simulated map never drew its first world");
+  };
+  await drawFirstWorld();
   settle();
   const record = <T,>(take: () => T, run: () => void, msOf?: (frame: number) => number): T[] => {
     const samples: T[] = [];
@@ -198,6 +202,10 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     settle(msOf);
     watchers.delete(watch);
     return samples;
+  };
+  const takeCamera = (): CameraSample => {
+    const { x, y, scale } = probe().camera()!;
+    return { t: clock.now(), zoom: scale, x, y };
   };
   /** The map's box takes a new width, as a frame of the dock's glide gives it; the map hears of it after that frame. */
   const resizeCanvas = (width: number) => {
@@ -258,6 +266,17 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     /** Calls the map has made on its canvas since the last read. */
     paintCalls: paint.take,
     key: (key: string) => act(() => void fireEvent.keyDown(canvas, { key })),
+    /** Goes to another screen, where the map is not mounted, does `meanwhile` there, and comes back; returns the camera of each frame from the first that drew the map until it rests. */
+    awayAndBack: async (meanwhile: () => void = () => {}): Promise<CameraSample[]> => {
+      away = true;
+      view.rerender(host());
+      meanwhile();
+      away = false;
+      view.rerender(host());
+      canvas = view.getByTestId("ontology-map-canvas") as HTMLCanvasElement;
+      await drawFirstWorld();
+      return [takeCamera(), ...record(takeCamera, () => {})];
+    },
     /** The pointer leaves the map for the page round it. */
     leave: () => act(() => void fireEvent.pointerLeave(canvas, { pointerId: 1, pointerType: "mouse", isPrimary: true })),
     selected: () => state.selected,
@@ -356,10 +375,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
       return { samples, pressAt };
     },
     /** Samples the camera on every frame from before `act` until the map rests. */
-    recordCamera: (act: () => void): CameraSample[] => record(() => {
-      const { x, y, scale } = probe().camera()!;
-      return { t: clock.now(), zoom: scale, x, y };
-    }, () => {
+    recordCamera: (act: () => void): CameraSample[] => record(takeCamera, () => {
       drawFrame();
       act();
     }),
