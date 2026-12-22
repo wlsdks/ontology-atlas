@@ -62,9 +62,10 @@ computer can use it, and said yes on 2026-12-22. The form states that cost every
 *Save* makes `~/.ssh/atlas_<label>_ed25519` and its `.pub`, readable only by the person; the label is cut to letters, digits and hyphens for it. It never
 writes over a file: a taken name gets a number. Atlas reads **only a `.pub` it made itself**, and only on the press *Copy key and open GitHub*, which copies
 it and opens the host's page for adding a key. *Save* leaves the clipboard alone. The press stays, after a refusal and a restart too. Where Atlas does not
-know the host's page it is *Copy key*; for a key the person picked it is *Open GitHub*, since Atlas does not read that key's files. In Settings no repository
-names a host, so an account with a key Atlas made offers *Copy key* there, right after *Save* and later too. Removing the account leaves both files and says
-where. With Git Credential Manager as the person's helper, *A sign-in already saved* may open that program's own browser sign-in; this was not tested.
+know the host's page it is *Copy public key*; for a key the person picked it is *Open GitHub*, since Atlas does not read that key's files. In Settings no
+repository names a host, so an account with a key Atlas made offers *Copy public key* there, right after *Save* and later too. Removing the account leaves
+both files and says where. With Git Credential Manager as the person's helper, *A sign-in already saved* may open that program's own browser sign-in; this was
+not tested.
 
 ### Register once
 
@@ -84,21 +85,24 @@ email or key offers those the same way. The list is a preference on this compute
 
 ### Choose for a project
 
-The commit form's line of landing 1a stands always once one account is saved beside this computer's default, and then names the account too, since the email
-alone does not say which one signs in. *Change* opens the short list, this computer's default first. **One press chooses.** So what will be true stands
-**above the rows**, where a long list cannot push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try that account first, and
-terminals and agents here do the same; and unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*, since a key set for the host
-may sign in after it. Each row holds only its own facts: label, email, how it signs in, and that the remote's address changes when it does. Where the sign-in
-stays as it is whichever row is pressed (an address with a password, an alias host, a `pushurl`), the sentence says that instead, with the reason.
+The commit form's line of landing 1a stands always once one account is saved beside this computer's default, and then says which account commits and pushes
+here: label and email, since with the label alone beside a name none of three simulated readers could tell who pushes. Where the sign-in stays as it is,
+landing 1a's line stands instead, which speaks of the commit only. *Change* opens the short list, this computer's default first. **One press chooses.** So
+what will be true stands **above the rows**, where a long list cannot push it out of sight: the chosen email goes on commits here, Push, Pull and Fetch try
+that account first, and terminals and agents here do the same; and unpushed commits, counted, keep the email they have. *Try first* and not *sign in as*,
+since a key set for the host may sign in after it. Each row holds only its own facts: label, email, how it signs in, the default's too, and that the remote's
+address changes when it does. Where the sign-in stays as it is whichever row is pressed (an address with a password, a `pushurl`), the sentence says that
+instead, with the reason.
 
 The add form and the proposal speak of one account, so they carry its full sentence (`account.effect`, `effectKey` or `effectNameOnly`), **and the changed
 address and the unpushed commits whenever those are true**. In the form these lines stand with the press and never scroll away from it; the fields scroll.
-*Show what changes* holds the exact lines. Undo stands beside the result and restores every value.
+*Show what changes* holds the exact lines. Undo (*Use the earlier account*) stands beside the result and restores every value.
 
 **A new repository.** Atlas remembers which account was chosen for a remote's host and owner. In another repository of that owner the line reads *You use Work
 for github.com/acme* · *Use it here*. Another owner at that host is proposed only while every choice at the host was one account. Nothing is written unasked,
-and *Not here* ends it for that repository. This makes a rule for a whole folder (`includeIf`) unnecessary for repositories opened in Atlas: it would save one
-press. It does not cover commits an agent makes in a fresh clone before Atlas has opened it. *Wrong if* that happens to the owner once.
+and *Not here* ends it for that repository. This computer's default is never proposed, since an untouched repository has it already; choosing it makes Atlas
+forget the account it remembered for that owner. This makes a rule for a whole folder (`includeIf`) unnecessary for repositories opened in Atlas: it would
+save one press. It does not cover commits an agent makes in a fresh clone before Atlas has opened it. *Wrong if* that happens to the owner once.
 
 ### Check
 
@@ -137,7 +141,7 @@ The checks before a write, and Undo by value, are those of *The name on the next
 | Choice | Lines, shown behind *Show what changes* |
 |---|---|
 | Every account | `user.name`, `user.email`; a signing key's name if the account has one |
-| A key | `core.sshCommand = ssh -i '<path>' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none`: no default key and no shared connection stands in for it. A key `~/.ssh/config` sets for that host is still offered after it, so the sentence promises only that this one goes **first**. The path is absolute, without `%`, `$`, `'`, a backslash or a control character, or it is refused with the reason, a picked file's too: `ssh` rewrites some of these, and would open another key than the one shown |
+| A key | `core.sshCommand = ssh -i '<path>' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none`: no default key and no shared connection stands in for it. A key `~/.ssh/config` sets for that host is still offered after it, so the sentence promises only that this one goes **first**. When the chosen file is gone, `ssh` skips it and that other key signs in without a word (**bench**), so Atlas looks for the file before every Fetch, Pull, Push and *Check*, and starts none without it. A terminal does not look. The path is absolute, without `%`, `$`, `'`, a backslash or a control character, or it is refused with the reason, a picked file's too: `ssh` rewrites some of these, and would open another key than the one shown |
 | `origin`, with a key | an HTTPS address of GitHub, GitLab or Bitbucket becomes the SSH one; another host's form asks for that address. **An address that holds a password is left as it is**, whichever way of signing in was chosen; only name and email change, and Atlas says why: it may neither keep nor lose that text |
 | A saved sign-in | `credential.https://<host>.username`: Git asks the person's own helper for that name (**bench**) |
 | This computer's default | removes the lines Atlas wrote and gives `origin` its earlier address back |
@@ -178,7 +182,7 @@ Website, every row: `Out of scope — the website opens no folder`.
 | Account proposed for this owner | Out of scope — as above | `account.proposed` · Use it here; Not here |
 | Key made; copied, not yet at the host | Out of scope — as above | `account.addKeyThere`; `account.keyCopied` · Copy key and open the host; Check |
 | Checking; checked; refused; first contact | Out of scope — as above | what runs; the *Check* table, with its time · the one next thing |
-| Key file gone; its name taken | Out of scope — as above | `account.keyGone`; a number is added · Make a new key; Choose another account |
+| Key file gone; its name taken | Out of scope — as above | `account.keyGoneHere`, and `account.keyGone` in Settings; a number is added · Make a new key; Choose another account |
 | Settings name a program | Out of scope — as above | `account.program` · Use this key; Choose an account |
 | The address holds a password; the key's path is refused | Out of scope — as above | `account.addressPassword`; `account.pathRefused` · the name still changes; Choose another file |
 
@@ -188,27 +192,34 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 
 | Key | Where | English |
 |---|---|---|
-| `account.effect`; `account.effectKey` | before the press: a saved sign-in; a key | Commits here will carry {email}. Push, Pull and Fetch will sign in as {label}, or try {label}'s key first. Terminals and agents here use it too. |
-| `account.effectNameOnly` | instead, for an account that signs in as this computer does | Commits here will carry {email}. Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here use it too. |
-| `account.addressChanges` | beside either, only when true | The remote's address changes from {HTTPS/SSH} to {SSH/HTTPS}. |
-| `account.proposed` | commit form | You use {label} for {owner}. Use it here · Not here |
-| `account.keyWarning` | under Make a new key | This key has no passphrase. Any person or program that can open your files on this computer can use it. |
-| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays | Pressing one puts its email on commits here, and Push, Pull and Fetch try that account first. Terminals and agents here do the same. · Pressing one puts its email on commits here. Signing in stays as it is. |
-| `account.unpushedKeep` | under it; in the add form and the proposal | {count} unpushed {commit keeps its/commits keep their} email. |
-| `account.addKeyThere`, `account.copyAndOpen`, `account.copyKey` | after Save; its press; for a host whose page is not known | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Copy key |
-| `account.keyCopied` | after that press | Public key copied. Add it at {host}, signed in there as this account. |
-| `account.works` | after Check, with its time | {host} knows you as {user}. You can fetch and push here. |
-| `account.program`, `account.useKey` | beside Push, Pull, Fetch | This repository names its own way to sign in, and Atlas has not started it. · Use this key |
-| `account.addressPassword`, `account.pathRefused` | in place of the press, or beside it | The remote's address holds a password, so Atlas leaves the address as it is. · Atlas cannot use a key at this path: {path} |
-| `account.readOnly`, `account.readOnlyNoName` | after Check | {user}, or This account, can read {repository} but not push to it. Ask for push access or choose another account. |
+| `account.line`, `account.defaultShort` | the commit form's line; its {label} for this computer's default | Commit and push account: {label} · {email} · Default |
+| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its email. Push, Pull and Fetch will try that account first. Terminals and agents here do the same. · Choose an account and commits here will carry its email. Terminals and agents here do the same. |
+| `account.effect`, `account.effectKey`, `account.effectNameOnly` | add form and proposal: a saved sign-in; a key; an account that signs in as this computer does | With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in as this account. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same. |
+| `account.addressChanges`, `account.unpushed` | with either, only when true | The remote's address changes from {from} to {to}. · {count} {unpushed commit keeps its email/unpushed commits keep their email}. |
+| `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
+| `account.showLines`, `account.hideLines` | under the rows | Show what changes · Hide what changes |
+| `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
+| `account.done`, `account.doneDefault`, `account.undo` | after choosing; its Undo | This repository now uses {label}. · This repository now uses this computer's default. · Use the earlier account |
+| `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
+| `account.addKeyThere`, `account.copyAndOpen`, `account.keyCopied` | after Save; its press; after that press | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Public key copied. Paste it at {host}, then check. |
+| `account.copyKey`, `account.keyCopiedNoHost` | Settings, and a host whose page is not known | Copy public key · Public key copied. Add it to your account at the site that hosts the repository. |
+| `account.openHost` | for a key the person picked | Open {host} |
+| `account.works`, `account.worksNoName`, `account.checkedAt` | after Check | {host} knows you as {user}. You can fetch and push here. · This account can fetch and push here. · Checked {time} |
+| `account.readOnly`, `account.readOnlyNoName` | after Check | {user} can read {repository} but not push to it. Ask for push access or choose another account. · This account can read {repository} but not push to it. Ask for push access or choose another account. |
 | `account.notFound`, `account.keyRefused` | after Check | {repository} does not exist, or this account cannot see it. Choose another account. · {host} did not accept this key. Add it there, then check again. |
+| `account.hostUnmet` | after Check | This computer has never connected to {host}. Run git fetch origin here once in a terminal, then check again. |
 | `account.hostChanged` | after Check | {host} has a different key than before. Someone may be intercepting the connection, so Atlas did not connect. Check with the host first. |
+| `account.program`, `account.useKey` | beside Push, Pull, Fetch | This repository names its own way to sign in, and Atlas has not started it. · Use this key |
+| `account.addressPassword`, `account.pushAddress`, `account.pathRefused` | the reason beside `effectListNameOnly`; beside a picked file | The remote's address holds a password, so Atlas leaves the address and the sign-in as they are. · This repository pushes to a separate address, so Atlas leaves the sign-in as it is. · Atlas cannot use a key at this path: {path} |
+| `account.keyGoneHere`; `account.keyGone` | in place of Push, Pull, Fetch and Check; the row in Settings | The key file this repository uses is gone from {path}, so Atlas does not connect to the remote. · The key file for {label} is gone from {path}. |
+| `account.purpose` | Settings | Use a different account in each repository. Atlas keeps no passwords or tokens. |
 
 ## Edge cases
 
 - **A submodule** has its own settings: the account set here does not reach it, and *Change* says so when one exists.
-- **An alias host** in the address (`git@github-work:`) is the other common way to keep two accounts, and already works. Choosing an account there sets the
-  name and email and leaves the address and the sign-in alone, and says so.
+- **An alias host** in the address (`git@github-work:`) is the other common way to keep two accounts. Atlas cannot tell one from a company's own host, and need
+  not: `ssh` offers the chosen key first there too and the alias's own key after it (**bench**), so it is treated as any host Atlas does not know. *Check*
+  cannot ask an alias for its key: if the host was never met, it says to run `git fetch origin` once in a terminal (`account.hostUnmet`).
 - **A second address for pushing** (`pushurl`), or several remotes: only `origin` is changed; with a `pushurl` the choice sets the name and email and says why.
 - **`GIT_SSH_COMMAND` in Atlas's environment** beats every setting; the form names it as the source.
 
@@ -228,6 +239,9 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
    | Given | Then |
    |---|---|
    | the chosen key refused, or its file gone, with a default key the server accepts; an open shared connection | refused; no sign-in by the other key |
+   | the chosen file gone, with a key set for the host in `~/.ssh/config` | nothing starts, and the file is named |
+   | an alias host whose own key is another account's | the server sees the chosen key first |
+   | this computer's default chosen for an owner, then another repository of that owner | nothing is proposed |
    | a `core.sshCommand` with an added word, `;`, `$( )`, a newline, or a path with `%h`, picked in the file window too; the fixed form beside a second program; an accepted value later changed; an acceptance only the page claims | nothing starts; the planted marker never appears |
    | the host `127.0.0.1,github.com`; one starting with a hyphen; a server presenting another key for a shipped host | `known_hosts` is byte-identical |
    | `origin` as `https://kim:token@…` | the address is unchanged, and the token is in no payload, log or preference |
@@ -260,4 +274,5 @@ None.
   key is written only when it equals the one presented. Made its own spec the same day. The owner allowed making a key; it is a normal part of 1d.
 - 2026-12-22, from the designer's drawings: one sentence above the list in place of one per account; this computer's default is a row and is never saved;
   copying the key and opening the host's page are one press, so *Save* leaves the clipboard alone; unpushed commits are told before the press. After all
-  states were looked at: the line names the account, what a press does stays beside it, and Settings offers *Copy key*.
+  states were looked at: the line names the account that commits and pushes, what a press does stays beside it, and Settings offers *Copy public key*. The
+  words are the content-designer's. An alias host is no longer a special case; a chosen key whose file is gone starts nothing.
