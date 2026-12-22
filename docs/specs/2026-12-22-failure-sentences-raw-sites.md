@@ -1,7 +1,7 @@
 ---
 title: "Failure sentences on every screen: the raw page sites, and the gate that keeps them closed"
 doc_type: spec
-status: draft
+status: current
 area: desktop
 date: 2026-12-22
 decisions: []
@@ -122,6 +122,10 @@ away; adds the fewest words.
 - **"Code: …" moves under Details.** It was put there so a report carries it; it still does.
 - **A toast shows the sentence only**; its raw text goes to the app log.
 - **The dead banner is deleted**, not translated.
+- **An undo that did nothing gets its own sentence.** `gone` and `nothing` reach `undoRefused` today
+  (`recheck-settle.ts:109`). After `nothing` the document was changed later, so advice to restore the
+  earlier version would discard those edits. Slice 3 gives each a sentence taken from what the code
+  proves, and the advice to restore stays only where the mark may still stand.
 
 | Claim today | What the code shows | Sentence becomes |
 |---|---|---|
@@ -178,30 +182,30 @@ the same change; the content-designer reads all four. `*` marks a new key.
 
 | Key | English |
 |---|---|
-| `failures.permission-denied` | Access to this folder or file was refused. Allow Ontology Atlas to reach this folder in System Settings, under Privacy & Security, then try again. |
-| `automations.failedError`, `library.rounds.ledger.failedError` | This run stopped on an error. Run it again; if it stops again, open the folder again. |
+| `failures.permission-denied` | Access to this file or folder was refused. Check that your account can open and change it, and on a Mac also allow Ontology Atlas in System Settings, under Privacy & Security. Then try again. |
+| `automations.failedError`, `library.rounds.ledger.failedError` | This run stopped on an error. Run it again; if it stops again, open Details to see the error. |
 | `automations.mapCheck.failed.git` | The comparison with Git did not finish, so this check does not count. Open Git to see its state, then press Run now. |
 | `automations.recheck.commitRefused` | This run's change was not committed. Atlas put {count, plural, one {# document} other {# documents}} back as before this run and kept the new text in {copy}. Fix what stopped the commit, then run it again. |
-| `automations.recheck.commitRefusedUnrestored` * | This run's change was not committed. Check the documents in Git, then run it again. |
-| `automations.recheck.heldRefused` | Not run: this schedule's last commit was refused. Fix what stopped it, then press Run now. The schedule runs by the clock again once a run commits. |
-| `automations.recheck.undo.failed` | The undo is not confirmed: some documents may already hold their earlier text. Open Git to check, then press Undo again if any still need it. |
-| `agentSetup.error.installFailed` | Claude Code could not be installed. Press Try again. |
+| `automations.recheck.commitRefusedUnrestored` * | This run's change was not committed. Check the documents in Git and fix what stopped the commit, then run it again. |
+| `automations.recheck.heldRefused` | Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now. The schedule runs by the clock again once a run commits. |
+| `automations.recheck.undo.failed` | The undo is not confirmed: some documents may already hold their earlier text. Check them in Git, then undo again if any still need it. |
+| `agentSetup.error.installFailed` | Claude could not be set up. Press Try again. |
 | `agentSetup.remove.failed` | Could not remove everything. What is left stays in the app's folder; try again. |
 | `library.wiki.compileFailed` | Could not start the agent. Try again. |
 | `library.localCompile.refreshFailed` | The folder could not be reloaded. Check the saved files before trying again. |
-| `harnessExperiments.error.none` | docs/experiments could not be read. Read it again, or check that the folder still exists. |
+| `harnessExperiments.error.none` | docs/experiments could not be read. Press Read it again. |
 | `harnessExperiments.error.kept` | docs/experiments could not be read this time. The list below is from {time}. |
 | `organization.today.field.failed` | Could not save the note. Your text is still in the box; try again. |
-| `organization.today.field.undoFailed` * | Could not take the note back. It may still be in the sources folder; check there. |
+| `organization.today.field.undoFailed` * | Could not take the note back. It may still be in the sources/notes folder; check there. |
 | `docsVault.dialog.createFailed` | Could not create the document. Check the document list, then try again. |
 | `docsVault.vaultStatus.errorBanner` | The folder could not be read. Choose it again, or choose another folder. |
-| `docsVault.agentSetup.writeFailed` | {files} could not all be written. Check that you are allowed to write to this folder, then press the button again; files already there are kept as they are. |
-| `docsVault.agentSetup.serverMissingReason` | The MCP server file was not found inside this app, so there is nothing to connect an agent to. Installing the app again usually fixes it. |
-| `changeBriefing.recheck.refused` | The mark was not committed. Check the document in Git, then press Still true again. |
-| `changeBriefing.recheck.undoRefused` | The undo is not confirmed. Open Git to check the document, and restore it from its history if the mark is still there. |
+| `docsVault.agentSetup.writeFailed` | Some of these files may not have been written: {files}. Check that you are allowed to write to this folder, then press Create the missing connection files again. Files already there are kept as they are. |
+| `docsVault.agentSetup.serverMissingReason` | This app's MCP server file is missing or could not be prepared, so there is nothing to connect an agent to. Installing the app again usually fixes it. |
+| `changeBriefing.recheck.refused` | The “still true” mark was not committed. Check the document in Git and fix what stopped the commit, then press Still true again. |
+| `changeBriefing.recheck.undoRefused` | The undo is not confirmed. Check the document in Git; if the “still true” mark is still there, restore the version from before it in the document's history. |
 | `agents.models.verifyFailed` | Could not check this connection. Try again. |
-| `topology.workarounds.result.startFailed` | {agent} stopped before it took the fix. Open Agent setup to check it, then start the fix again. |
-| `topology.workarounds.result.worktreeFailed` * | Atlas could not make a worktree for this fix, so {agent} was not started. Check that this folder is in a Git repository, then start the fix again. |
+| `topology.workarounds.result.startFailed` | {agent} could not begin the fix. Open Agent setup to check it, then start the fix again. |
+| `topology.workarounds.result.worktreeFailed` * | Atlas could not make a worktree for this fix, so {agent} was not started. Open Git to check this folder's repository, then start the fix again. |
 
 Unchanged and reused: `organization.readFailed`, `organization.deliverables.listFailed`, the hand
 form's sentences, `library.localCompile.runnerSaid` (now inside Details), and any `failures` sentence.
@@ -313,3 +317,7 @@ folded "Code: …" each revert in one file.
 ## Revisions
 
 - 2026-12-22: first draft.
+- 2026-12-22: the content-designer settled all 25 keys in four languages. `permission-denied` is true
+  on every system; `failedError` points to Details instead of reopening the folder, which nothing in
+  the code shows to help; a held schedule no longer says that a schedule commits; `startFailed` serves
+  `agent-exited` only. The lead split the undo answers `gone` and `nothing` from `undoRefused`.
