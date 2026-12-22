@@ -11,11 +11,11 @@ use std::time::{Duration, UNIX_EPOCH};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::commits::{git_diff, git_history};
-use super::document::version_text::{git_text_at, git_text_before};
-use super::incoming::git_incoming;
-use super::passages::git_passages;
-use super::status::git_status;
+use crate::git::commits::{git_diff, git_history};
+use crate::git::document::version_text::{git_text_at, git_text_before};
+use crate::git::incoming::git_incoming;
+use crate::git::passages::git_passages;
+use crate::git::status::git_status;
 
 /// 2026-12-20T09:00:00+09:00, when the first commit was made.
 const START: u64 = 1_797_724_800;

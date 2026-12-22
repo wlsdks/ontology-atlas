@@ -18,14 +18,14 @@ pub(crate) mod releases;
 pub(crate) mod remote;
 mod repo;
 mod runner;
-#[cfg(test)]
-mod screen_answers;
 pub(crate) mod setup;
 pub(crate) mod snapshot;
 pub(crate) mod status;
 pub(crate) mod summary_freshness;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
 pub(crate) use runner::{git_command, hardened_repository, refusal_status, validate_vault_dir};
