@@ -23,12 +23,13 @@ pub(super) struct FixGround {
 }
 
 fn run(cwd: &Path, args: &[&str]) -> Result<Output, String> {
-    crate::git::git_command(cwd, args)
-        .map_err(|reason| format!("worktree-failed:{reason}"))?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
+    let failed = |reason: String| format!("worktree-failed:{reason}");
+    let mut command = crate::git::git_command(cwd, args).map_err(failed)?;
+    command.env("LC_ALL", "C").stdin(Stdio::null());
+    let output = command
         .output()
-        .map_err(|error| format!("worktree-failed:{error}"))
+        .map_err(|error| failed(error.to_string()))?;
+    crate::git::checked_output(&command, output).map_err(failed)
 }
 
 /// `git` in `cwd`, its output on success.
@@ -213,8 +214,9 @@ impl<'a> Pinned<'a> {
 /// `git` in `cwd` with `input` on its standard input, its output on success.
 fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Write as _;
-    let mut child = crate::git::git_command(cwd, args)
-        .map_err(|reason| format!("worktree-failed:{reason}"))?
+    let mut command =
+        crate::git::git_command(cwd, args).map_err(|reason| format!("worktree-failed:{reason}"))?;
+    let mut child = command
         .env("LC_ALL", "C")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -228,6 +230,8 @@ fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String
     let output = child
         .wait_with_output()
         .map_err(|error| format!("worktree-failed:{error}"))?;
+    let output = crate::git::checked_output(&command, output)
+        .map_err(|reason| format!("worktree-failed:{reason}"))?;
     let written = writer
         .join()
         .map_err(|_| "worktree-failed:stdin".to_string())?;

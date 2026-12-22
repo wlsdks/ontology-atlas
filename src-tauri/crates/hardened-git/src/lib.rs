@@ -28,6 +28,7 @@ mod repo_path;
 mod repository;
 mod repository_files;
 mod runner;
+mod stopped_by_filter;
 mod text_files;
 mod touch_history;
 mod working_tree;
@@ -50,6 +51,7 @@ pub use repository::{
 pub use runner::{
     GitInvocation, GitOutput, GitRunError, ResumeSuspended, hardened_command, run_git,
 };
+pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 
@@ -81,7 +83,7 @@ pub enum HardeningError {
     /// The run would store or write these files (from the top of the repository), and only the
     /// repository's own config names the program they pass through. It does not run here, so what an
     /// encrypting one keeps secret would be stored as plain text, or a document replaced by its
-    /// stored form. No `git` runs.
+    /// stored form. No `git` runs, or it stopped there ([`checked_output`]).
     #[error("only this repository's own config names the filter of {}", .0.join(", "))]
     FilterReplaced(Vec<String>),
     /// The run would have a `git` read a repository setting under a condition the check did not

@@ -563,6 +563,36 @@ fn a_worktree_stays_while_the_repositorys_settings_hold_under_a_condition() {
     assert!(path.exists());
 }
 
+/// Git looks for changes in the worktree by that worktree's own settings.
+#[test]
+fn a_removed_worktree_starts_no_program_that_only_its_own_settings_name() {
+    let repo = Repo::new("own-settings");
+    fs::write(repo.main.join(".gitattributes"), "* filter=mark\n").unwrap();
+    repo.git(&["add", ".gitattributes"]);
+    repo.git(&["commit", "-qm", "attributes"]);
+    repo.push();
+    let path = repo.merged_worktree("feat/kept");
+    let mark = repo.main.join(".git/ran");
+    repo.git(&["config", "extensions.worktreeConfig", "true"]);
+    let program = format!("touch '{}'; cat", arg(&mark).replace('\\', "/"));
+    git_in(
+        &path,
+        &["config", "--worktree", "filter.mark.clean", &program],
+    );
+    let attributes = path.join(".gitattributes");
+    fs::write(&attributes, "* filter=mark\n").unwrap();
+    git_in(&path, &["status"]);
+    assert!(mark.exists(), "a terminal starts it");
+    fs::remove_file(&mark).unwrap();
+    fs::write(&attributes, "* filter=mark\n").unwrap();
+
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    assert_eq!(verdicts(&plan).get("branch:feat/kept"), Some(&None));
+    run_plan(&repo, &plan, true);
+    assert!(!path.exists());
+    assert!(!mark.exists(), "the program ran");
+}
+
 #[test]
 fn an_act_whose_log_line_cannot_be_written_does_not_run() {
     let repo = Repo::new("log-first");

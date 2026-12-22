@@ -31,6 +31,7 @@ pub(crate) use repo::{find_repo_root, trusted_root};
 #[cfg(test)]
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
-    CONDITIONAL_SETTINGS, LocalReadFailure, filtered_files, git_command, hardened_repository,
-    is_refused_by_settings, local_git_read, refusal_status, validate_vault_dir,
+    CONDITIONAL_SETTINGS, LocalReadFailure, checked_output, filtered_files, git_command,
+    hardened_repository, is_refused_by_settings, local_git_read, refusal_status,
+    validate_vault_dir,
 };

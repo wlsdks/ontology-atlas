@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::time::Duration;
 
 use hardened_git::{GitOutput, GitRunError};
@@ -123,8 +123,8 @@ fn refused(error: hardened_git::HardeningError) -> String {
 /// The code of a refusal over documents that only this repository's own config passes through a
 /// program, to encrypt them for example. Atlas never starts that program (`hardened_git`).
 pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
-/// The code of a refusal to make or remove a worktree where some settings of the repository's own
-/// hold only under a condition: nobody read what they would name there.
+/// The code of a refusal to make a worktree where some settings of the repository's own hold only
+/// under a condition: nobody read what they would name there.
 pub(crate) const CONDITIONAL_SETTINGS: &str = "git-conditional-settings";
 /// The code of a refusal where Git could not say which documents such a program covers.
 const FILTERS_UNREAD: &str = "git-filters-unread";
@@ -212,6 +212,12 @@ pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> 
     Ok(command)
 }
 
+/// The answer of a [`git_command`] whose words are passed on: one that a document stopped whose
+/// filter only the repository names is refused as it would have been before it started.
+pub(crate) fn checked_output(command: &Command, output: Output) -> Result<Output, String> {
+    hardened_git::checked_output(command, output).map_err(refused)
+}
+
 /// `git --version`, the one run that reads no repository and so has no config to guard.
 pub(crate) fn git_version_command() -> Command {
     let mut command = Command::new("git");
@@ -226,9 +232,11 @@ pub(crate) fn git_version_command() -> Command {
 /// `Err` only when spawn fails or the config cannot be read; stderr is piped so it stays off the
 /// user's terminal.
 pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    let output = git_command(cwd, args)?
+    let mut command = git_command(cwd, args)?;
+    let output = command
         .output()
         .map_err(|err| coded("git-not-runnable", err))?;
+    let output = checked_output(&command, output)?;
     Ok(GitRun {
         success: output.status.success(),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),

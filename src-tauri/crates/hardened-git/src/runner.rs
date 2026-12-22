@@ -3,13 +3,14 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, subcommand_of};
 use crate::environment::{git_env, show_nesting};
+use crate::stopped_by_filter::checked_output;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 
@@ -327,10 +328,16 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
     if stdout_over || stderr_over {
         return Err(GitRunError::OutputTooLarge);
     }
-    Ok(GitOutput {
-        code: status.code(),
+    let output = Output {
+        status,
         stdout,
         stderr,
+    };
+    let output = checked_output(&command, output)?;
+    Ok(GitOutput {
+        code: output.status.code(),
+        stdout: output.stdout,
+        stderr: output.stderr,
     })
 }
 

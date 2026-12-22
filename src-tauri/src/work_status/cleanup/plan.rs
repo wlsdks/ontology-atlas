@@ -72,8 +72,8 @@ pub(crate) enum KeptReason {
         paths: Vec<String>,
         more: usize,
     },
-    /// Some settings of the repository's own hold only under a condition, so neither removing the
-    /// worktree nor putting it back is a run whose programs were all looked at.
+    /// Some settings of the repository's own hold only under a condition, so putting the
+    /// worktree back is no run whose programs were all looked at.
     Settings,
     OriginAhead,
     Outside,
