@@ -2,6 +2,7 @@
 //! may make, a node reserved for a person, and a relation endpoint that is not a graph node.
 //! Nothing here writes.
 
+use answer_format::number::safe_integer;
 use answer_format::whitespace::trim;
 use vault_document::LoadedDocument;
 use vault_document::schema::{
@@ -62,11 +63,27 @@ fn cannot_clear() -> ToolError {
     ))
 }
 
+/// Whether a number at or inside `value` is past 2^53 - 1: numbers are doubles here, and past that a
+/// long id the agent sent has already become the nearest one.
+fn holds_inexact_number(value: &Setting) -> bool {
+    match value {
+        Setting::Number(number) => safe_integer(number.trunc()).is_none(),
+        Setting::List(items) => items.iter().any(holds_inexact_number),
+        Setting::Map(members) => members.iter().any(|(_, held)| holds_inexact_number(held)),
+        Setting::Null | Setting::Bool(_) | Setting::Text(_) => false,
+    }
+}
+
 pub fn require_valid_frontmatter_patch(members: &[(String, Setting)]) -> Result<(), ToolError> {
     for (key, value) in members {
         if let Some(shape) = value.unreadable_shape() {
             return Err(ToolError::invalid(format!(
                 "frontmatter.{key} {shape}, which a vault file cannot hold: a frontmatter value is text, a number, a boolean, an array of those or an object of those. Flatten it, or write it as text."
+            )));
+        }
+        if holds_inexact_number(value) {
+            return Err(ToolError::invalid(format!(
+                "frontmatter.{key} holds a whole number past 9007199254740991, which a vault file would keep as another number. Send it as text, in quotes."
             )));
         }
         if !GRAPH_ARRAY_KEYS.contains(&key.as_str()) || matches!(value, Setting::Null) {
