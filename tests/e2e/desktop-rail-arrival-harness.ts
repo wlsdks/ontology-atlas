@@ -305,7 +305,8 @@ export interface DesktopRuntimeOptions {
   defaultVaultParent?: string;
   /**
    * Vault-relative paths whose text reads stay pending until `releaseDesktopReads`, so a folder arrives
-   * in parts and a spec sees the screen between them. `holdDesktopReads` sets another list later.
+   * in parts and a spec sees the screen between them; a folder's root holds the read of that folder
+   * as one row of the start screen's list. `holdDesktopReads` sets another list later.
    */
   holdReadsUntilReleased?: readonly string[];
   /**
@@ -1012,6 +1013,8 @@ export async function installDesktopRailRuntime(
         if (openFolder.answersUnopened(command)) {
           return openFolder
             .invoke(command, args, async (rootPath) => {
+              // A held folder root holds the start screen's own read of a listed folder.
+              if (held.has(rootPath)) await heldReads.promise;
               const folder = servedAt(rootPath);
               if (!folder) throw enoent(rootPath);
               return folderFilesOf(folder);
