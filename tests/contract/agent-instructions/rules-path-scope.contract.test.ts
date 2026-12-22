@@ -112,6 +112,48 @@ describe("`.claude/rules` path scoping contract", () => {
   });
 
   /**
+   * A rule about what the app may read or run has to be in view when that code changes. Its scope is
+   * narrower than all of `src-tauri/`, so every Rust path its text names must fall inside it.
+   */
+  it("loads a surface rule for every Rust path the rule names", () => {
+    const files = repositoryFiles([], { tracked: true }).filter((file) => file.startsWith("src-tauri/"));
+    let named = 0;
+    const uncovered = rules
+      .filter((rule) => rule.file.startsWith("surface"))
+      .flatMap((rule) => {
+        const text = readFileSync(join(RULES_DIR, rule.file), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "");
+        const cited = [...new Set([...text.matchAll(/`(src-tauri\/[\w./-]+)`/g)].map((match) => match[1]!))];
+        named += cited.length;
+        return cited
+          .filter((path) => {
+            const under = files.filter((file) => file === path || file.startsWith(path.replace(/\/?$/, "/")));
+            return under.some((file) => !rule.paths?.some((glob) => matchesGlob(file, glob)));
+          })
+          .map((path) => `${rule.file}: ${path}`);
+      });
+    expect(named, "no Rust path found in the surface rules — this sweep would pass vacuously").toBeGreaterThan(10);
+    expect(uncovered, `these files change without the rule about them:\n${uncovered.join("\n")}`).toEqual([]);
+  });
+
+  /** A section can govern a crate without naming it, so the crates that reach other files are derived. */
+  it("loads the surface rules for every crate that runs Git or reads source", () => {
+    const files = repositoryFiles([], { tracked: true });
+    const reaches = /^(?:hardened-git|source-reads|source-scan)(?:\s*=|\.)/m;
+    const crates = files
+      .filter((file) => /^src-tauri\/crates\/[^/]+\/Cargo\.toml$/.test(file))
+      .filter((file) => reaches.test(readFileSync(join(process.cwd(), file), "utf8")))
+      .map((file) => file.replace(/Cargo\.toml$/, "src/"));
+    expect(crates.length, "no crate depends on the Git or source readers — this sweep would pass vacuously").toBeGreaterThan(4);
+    const uncovered = ["surfaces.md", "surface-exceptions.md"].flatMap((name) => {
+      const globs = rules.find((rule) => rule.file === name)?.paths ?? [];
+      return crates
+        .filter((crate) => files.some((file) => file.startsWith(crate) && !globs.some((glob) => matchesGlob(file, glob))))
+        .map((crate) => `${name}: ${crate}`);
+    });
+    expect(uncovered, `these crates change without the rule about them:\n${uncovered.join("\n")}`).toEqual([]);
+  });
+
+  /**
    * The harness runbook tells the reader which rules load every turn and which wait for a
    * matching path. That sentence is how someone decides where a new rule goes;
    * it goes stale the moment a rule is added or a frontmatter block opens.
