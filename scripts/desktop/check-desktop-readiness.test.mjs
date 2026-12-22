@@ -197,7 +197,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ the topology empty state sends folder work to \/docs\/ and never offers the app's own download/,
+    /✓ the map's start screen sends folder work to \/docs\/ and never offers the app's own download/,
   );
   assert.match(
     result.stdout,

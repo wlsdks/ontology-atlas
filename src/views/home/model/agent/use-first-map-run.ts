@@ -54,8 +54,9 @@ export function useFirstMapRun({ folder, project, conceptCount }: {
   const run = useSyncExternalStore(firstMapRuns.subscribe, () => firstMapRuns.read(folder), () => null);
   const reports = useMemo(() => (folder === null || project === null ? null : reportsFor(folder, project)), [folder, project]);
   // Once a concept stands, how the run went is the conversation's to tell; an emptied map starts afresh.
+  // `run` too: the turn goes on after its first concept, and its next report opens the run again.
   useEffect(() => {
-    if (folder !== null && conceptCount > 0) firstMapRuns.forget(folder);
-  }, [conceptCount, folder]);
+    if (folder !== null && conceptCount > 0 && run !== null) firstMapRuns.forget(folder);
+  }, [conceptCount, folder, run]);
   return { run, reports };
 }
