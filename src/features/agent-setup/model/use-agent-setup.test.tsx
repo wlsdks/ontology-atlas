@@ -299,12 +299,12 @@ describe('AgentSetupCard, stopped', () => {
   });
 
   /** A copied sign-in, or a program whose connector is missing: something to remove, whatever is left to set up. */
-  it.each([
+  it.each<[string, SetupPlan['steps']]>([
     ['nothing left', []],
     ['only the connector left', [{ kind: 'connector', version: null, size: null, commands: [] }]],
     ['everything left', fromNothing.steps],
-  ] as const)('offers Remove on both cards with %s to set up, and says whose sign-in the chats use', async (_, steps) => {
-    const plan: SetupPlan = { ...signInOnly, steps: [...steps], facts: { ...signInOnly.facts, signIn: 'terminal' } };
+  ])('offers Remove on both cards with %s to set up, and says whose sign-in the chats use', async (_, steps) => {
+    const plan: SetupPlan = { ...signInOnly, steps, facts: { ...signInOnly.facts, signIn: 'terminal' } };
     for (const card of ['removable', 'removeOnly'] as const) {
       const { deps } = fakeComputer(plan);
       const shown = render(
