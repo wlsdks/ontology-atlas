@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Chip } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
@@ -49,6 +50,11 @@ export interface VaultStartStepsProps {
   organizationBusy?: boolean;
 }
 
+const STEP_ORDER: readonly StartStepId[] = ["documents", "agent", "analyze", "starter", "manual"];
+
+/** A line under the step's body that offers something other than the step. */
+const ASIDE_CLASS = "mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-quaternary)]";
+
 export function VaultStartSteps({
   agentConnected = false,
   agentPending = false,
@@ -74,21 +80,24 @@ export function VaultStartSteps({
   const [acted, setActed] = useState<ReadonlySet<StartStepId>>(new Set());
 
   /**
-   * Notes already here are named first, so they are never called an empty folder. The agent's analysis
-   * follows, since it reads the code and documents and writes the map; it needs an agent that reaches
-   * this folder, so without one connecting comes before it.
+   * An agent in the app comes first, one press from the first map: its analysis reads the code and
+   * documents. Without one the notes already here are named first, so they are never called an empty
+   * folder, and connecting an agent comes before the analysis it would run.
    */
   const steps = useMemo<StartStepId[]>(
     () => [
-      ...(documentCount > 0 ? (["documents"] as const) : []),
+      ...(documentCount > 0 && !onSendAnalyzeToAgent ? (["documents"] as const) : []),
       ...(onSendAnalyzeToAgent || agentConnected ? [] : (["agent"] as const)),
       "analyze",
       onScaffoldStarter ? "starter" : "manual",
     ],
     [agentConnected, documentCount, onScaffoldStarter, onSendAnalyzeToAgent],
   );
-  const index = stepId === null ? 0 : Math.max(0, steps.indexOf(stepId));
+  // A step answered while it was open leaves the list; the card goes on to the next one, never back.
+  const reached = stepId === null ? 0 : steps.findIndex((step) => STEP_ORDER.indexOf(step) >= STEP_ORDER.indexOf(stepId));
+  const index = reached === -1 ? steps.length - 1 : reached;
 
+  const checkingShown = useDelayedVisible(agentPending);
   const scaffoldActive = scaffolding || scaffoldFailed;
   const current = scaffoldActive ? "starter" : steps[index];
   const isLast = index >= steps.length - 1;
@@ -214,7 +223,13 @@ export function VaultStartSteps({
     };
   })();
 
-  if (agentPending && current !== "documents" && !scaffoldActive) return null;
+  if (agentPending && !scaffoldActive) {
+    return checkingShown ? (
+      <MapStartStage data-index-reserved={indexExpanded ? "true" : "false"} showArt>
+        <p role="status" data-testid="start-step-checking" className="text-center text-body text-[color:var(--color-text-tertiary)]">{t("checking")}</p>
+      </MapStartStage>
+    ) : null;
+  }
 
   return (
     /*
@@ -250,8 +265,21 @@ export function VaultStartSteps({
         >
           {body}
         </p>
+        {documentCount > 0 && current === "analyze" && !steps.includes("documents") ? (
+          <p data-testid="start-step-documents" className={ASIDE_CLASS}>
+            <span>{t("documents.title", { count: documentCount })}</span>
+            <button
+              type="button"
+              data-testid="start-step-open-documents"
+              onClick={onOpenDocuments}
+              className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong" })}
+            >
+              {t("documents.cta")}
+            </button>
+          </p>
+        ) : null}
         {onUseAsOrganization && index === 0 && !scaffoldActive ? (
-          <p data-testid="start-step-organization" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-quaternary)]">
+          <p data-testid="start-step-organization" className={ASIDE_CLASS}>
             <span>{t("organizationAsk")}</span>
             <button
               type="button"

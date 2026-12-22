@@ -109,8 +109,7 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
       ref={rowRef}
       data-testid="map-bottom-row"
       data-scope-fits={scopeFits ? "true" : "false"}
-      // Folded, the camera group keeps the row's right end.
-      className={cn("group/bottom-row pointer-events-none flex items-end gap-3", folded ? "justify-end" : "justify-between", className)}
+      className={cn("group/bottom-row pointer-events-none flex items-end gap-3", className)}
     >
       <div
         ref={legendRef}
@@ -146,7 +145,8 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
         ) : null}
         <div ref={attachSlot} className="flex min-w-0" />
       </div>
-      <div ref={cameraRef} className="flex shrink-0 items-center">{camera}</div>
+      {/* The camera group keeps the row's right end with no legend beside it too. */}
+      <div ref={cameraRef} className="ml-auto flex shrink-0 items-center">{camera}</div>
     </div>
   );
 }
