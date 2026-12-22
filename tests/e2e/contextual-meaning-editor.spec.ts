@@ -38,6 +38,7 @@ async function openRelationEditorFromDetail(page: import('@playwright/test').Pag
 }
 
 async function chooseRelatedTaxReport(page: import('@playwright/test').Page) {
+  await page.getByTestId('meaning-editor-add').click();
   await page.getByTestId('meaning-editor-relation-relates').click();
   const target = page.getByTestId('meaning-editor-target');
   await target.click();
