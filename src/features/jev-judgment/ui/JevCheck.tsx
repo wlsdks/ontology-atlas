@@ -10,6 +10,7 @@ import {
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { nativeErrorMessage } from '@/shared/lib/desktop-shell/native-error';
+import { useTypedWords } from '@/shared/lib/navigation/unsaved-text';
 import { Chip } from '@/shared/ui/controls/controls';
 import { Textarea } from '@/shared/ui/fields/input';
 
@@ -32,6 +33,7 @@ export function JevCheck({
   const [claim, setClaim] = useState('');
   const [evidence, setEvidence] = useState('');
   const [result, setResult] = useState<JevJudgment | null>(null);
+  useTypedWords(result === null && (claim.trim() !== '' || evidence.trim() !== ''));
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const sendRef = useRef<HTMLButtonElement | null>(null);

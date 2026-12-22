@@ -14,6 +14,7 @@ import en from '../../../messages/en.json';
 import { mcpTarget } from '../routes/-redirects/retired-address-targets';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
 import { ProjectEditorPage } from '@/views/project-editor';
@@ -55,6 +56,8 @@ const emptyFolder = {
 } as unknown as FileSystemDirectoryHandle;
 
 let waiting: string | null;
+/** What the page told Rust about quitting, in order. */
+let told: unknown[];
 async function pressLink(name: string) {
   waiting = `/mcp/?tab=connectors&install=${payloadOf(name)}`;
   await act(() => emit('install-link-waiting'));
@@ -128,10 +131,12 @@ const answer = (key: 'keepEditing' | 'discardAndLeave') =>
 
 beforeEach(() => {
   waiting = null;
+  told = [];
   project.update.mockClear();
   (globalThis as { isTauri?: boolean }).isTauri = true;
   mockIPC(
-    (command) => {
+    (command, payload) => {
+      if (command.startsWith('quit_')) told.push(Object.values(payload as object)[0]);
       if (command !== 'take_install_link') return null;
       const address = waiting;
       waiting = null;
@@ -249,5 +254,58 @@ describe('a dialog that holds typed text', () => {
     expect(screen.getByTestId('connectors-custom-name')).toHaveValue('my notes');
     answer('discardAndLeave');
     await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('linear'));
+  });
+});
+
+describe('quitting while words are held', () => {
+  const askToQuit = () => act(() => emit('quit-asked'));
+
+  it('tells Rust when words start and stop being held, and nothing before', async () => {
+    await openApp('/en/projects/');
+    expect(told).toEqual([]);
+    act(() => holdWords('place', true));
+    act(() => holdWords('another place', true));
+    await waitFor(() => expect(told).toEqual([true]));
+    act(() => holdWords('place', false));
+    act(() => holdWords('another place', false));
+    await waitFor(() => expect(told).toEqual([true, false]));
+  });
+
+  it('asks in the words of quitting, stays with everything kept, and quits on Discard', async () => {
+    await openApp(EDITOR);
+    await typeName();
+    await askToQuit();
+    expect(await question()).toHaveTextContent(en.leaveQuestion.quitBody);
+    expect(screen.getByRole('button', { name: en.leaveQuestion.keepWorking })).toHaveFocus();
+    await waitFor(() => expect(told).toEqual([true, 'shown']));
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(screen.getByLabelText('Project name')).toHaveValue('My shop');
+    expect(told).toEqual([true, 'shown', 'stay']);
+
+    await askToQuit();
+    await question();
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.discardAndQuit }));
+    await waitFor(() => expect(told).toEqual([true, 'shown', 'stay', 'shown', 'quit']));
+    expect(screen.getByLabelText('Project name'), 'the text stands until the app is gone').toHaveValue('My shop');
+  });
+
+  it('takes the place of a waiting move, and staying withdraws both', async () => {
+    const router = await openApp(EDITOR);
+    await typeName();
+    fireEvent.click(screen.getByTestId('project-editor-back-link'));
+    await question();
+    await askToQuit();
+    await waitFor(() => expect(screen.getByTestId('leave-question')).toHaveTextContent(en.leaveQuestion.quitTitle));
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(router.state.location.pathname).toBe('/en/project/fallback/');
+  });
+
+  it('quits without a question when the last words went while the press was on its way', async () => {
+    await openApp('/en/projects/');
+    await askToQuit();
+    await waitFor(() => expect(told).toContain('quit'));
+    expect(screen.queryByTestId('leave-question')).toBeNull();
   });
 });

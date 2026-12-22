@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { answerAskedClose, askedClose, closeKeepingUnsavedText, dropUnsavedText, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useUnsavedText } from './unsaved-text';
+import { writeArrivalMemory } from './route-arrival-memory-store';
+import { answerAskedClose, askedClose, askedEnding, closeKeepingUnsavedText, dropUnsavedText, endingLosesWords, endKeepingWords, hasUnsavedText, leaveUnsavedText, moveDropsUnsavedText, useTypedDraft, useUnsavedText } from './unsaved-text';
 
 const REPLACED_BY = ['slug'];
 const at = (pathname: string, search: object = {}) => ({ pathname, search });
@@ -79,5 +80,54 @@ describe('closing a surface that is no move of the router', () => {
     act(() => answerAskedClose(true));
     await expect(third).resolves.toBe(true);
     expect(hasUnsavedText()).toBe(false);
+  });
+});
+
+describe('ending the app', () => {
+  it('ends at once with nothing typed, and asks while words are kept only for the run', () => {
+    const end = vi.fn();
+    endKeepingWords('quit', end);
+    expect(end).toHaveBeenCalledTimes(1);
+
+    writeArrivalMemory('place', 'Half a thought', true);
+    expect(moveDropsUnsavedText(at('/en/a/'), at('/en/b/')), 'a move keeps them, so it does not ask').toBe(false);
+    const stay = vi.fn();
+    endKeepingWords('quit', end, stay);
+    expect(askedEnding()).toBe('quit');
+    expect(end).toHaveBeenCalledTimes(1);
+    answerAskedClose(false);
+    expect(stay).toHaveBeenCalledTimes(1);
+
+    writeArrivalMemory('place', '');
+    expect(endingLosesWords()).toBe(false);
+  });
+
+  it('asks about a form on screen too, and an end that fails has dropped nothing', () => {
+    render(<Form unsaved />);
+    const end = vi.fn();
+    act(() => endKeepingWords('restart', end));
+    act(() => answerAskedClose(true));
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedText()).toBe(true);
+  });
+
+  it('counts a chat message once the person typed in it, not a sentence the app seated', () => {
+    let typed: () => void = () => undefined;
+    function Chat({ draft }: { draft: string }) {
+      const markTyped = useTypedDraft(draft);
+      return <button type="button" ref={() => void (typed = markTyped)}>Chat</button>;
+    }
+    const { rerender, unmount } = render(<Chat draft="Explain this map" />);
+    expect(endingLosesWords()).toBe(false);
+    act(() => typed());
+    rerender(<Chat draft="Explain this map, slowly" />);
+    expect(endingLosesWords()).toBe(true);
+    rerender(<Chat draft="" />);
+    rerender(<Chat draft="Next step" />);
+    expect(endingLosesWords()).toBe(false);
+    act(() => typed());
+    expect(endingLosesWords()).toBe(true);
+    unmount();
+    expect(endingLosesWords()).toBe(false);
   });
 });

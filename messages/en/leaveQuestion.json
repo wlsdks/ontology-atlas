@@ -2,5 +2,12 @@
   "title": "Discard unsaved changes?",
   "body": "You have unsaved changes. Leave anyway?",
   "keepEditing": "Keep editing",
-  "discardAndLeave": "Discard and leave"
+  "discardAndLeave": "Discard and leave",
+  "quitTitle": "Quit Atlas?",
+  "quitBody": "Something you typed is not saved or sent. It is gone once Atlas quits.",
+  "restartTitle": "Restart Atlas?",
+  "restartBody": "Something you typed is not saved or sent. It is gone once Atlas restarts.",
+  "keepWorking": "Keep working",
+  "discardAndQuit": "Discard and quit",
+  "discardAndRestart": "Discard and restart"
 }

@@ -5,6 +5,8 @@ import { gitErrorMessage, gitSnapshot, type GitSnapshotResult } from "@/shared/l
 import type { GitRemoteState } from "../lib/remote-state";
 import type { FollowedStep, WorkbenchSelection } from "./use-workbench-selection";
 
+const hasWords = (message: string) => message.trim() !== "";
+
 export function useGitSnapshot({
   vaultPath,
   remoteState,
@@ -46,7 +48,7 @@ export function useGitSnapshot({
    * A commit subject the user wrote, so history can say why; an empty string means the
    * automatic subject, as `git_snapshot(message: Option<String>)` expects.
    */
-  const [snapshotMessage, setSnapshotMessage] = useArrivalMemory(vaultPath && `${vaultPath}:commit-message`, "");
+  const [snapshotMessage, setSnapshotMessage] = useArrivalMemory<string>(vaultPath && `${vaultPath}:commit-message`, "", hasWords);
 
   const confirmSnapshot = useCallback(async () => {
     if (!vaultPath) return;

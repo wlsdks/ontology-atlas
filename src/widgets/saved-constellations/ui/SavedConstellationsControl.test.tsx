@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import { LibraryCollectionsConflictError, type LibraryCollectionItem } from '@/entities/library-collection';
 import type { ConstellationCandidate, SavedConstellation } from '@/features/saved-constellations';
+import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { SavedConstellationsControl } from './SavedConstellationsControl';
 
 const mocks = vi.hoisted(() => ({
@@ -223,6 +224,7 @@ describe('SavedConstellationsControl conflict recovery', () => {
     await openEditedDraft();
     expect(screen.getByRole('alert')).toHaveTextContent('초안은 그대로 있어요');
     expect(screen.getByRole('textbox', { name: '이름' })).toHaveValue('내 초안');
+    expect(endingLosesWords(), 'quitting would lose the draft').toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: '변경 내용 확인' }));
     const review = await screen.findByTestId('saved-constellation-conflict-review');

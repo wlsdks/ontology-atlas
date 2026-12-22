@@ -50,5 +50,5 @@
   "readAgain": "Read again",
   "exampleReadOnly": "The example is read only. Answers are written in your own folder.",
   "settleNeedsAgent": "Connect an agent to check",
-  "answerNeedsAgent": "Saving an answer needs a coding agent. What you write stays here."
+  "answerNeedsAgent": "Saving an answer needs a coding agent. What you write stays here until you quit Atlas, and Atlas asks before it quits."
 }

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+
+import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
 
 /**
  * Which forms on screen hold text nothing else keeps. One question above every screen
@@ -33,11 +35,58 @@ export function dropUnsavedText(): void {
   changed(() => held.clear());
 }
 
-let asked: { close: () => void; stay: (() => void) | undefined } | null = null;
+/** Whether ending the app loses words: unsaved text on screen, or words kept only until the app ends. */
+export function endingLosesWords(): boolean {
+  return held.size > 0 || holdsKeptWords();
+}
+
+export function subscribeEndingLosesWords(listener: () => void): () => void {
+  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener)];
+  return () => stops.forEach((stop) => stop());
+}
+
+/**
+ * Says while `typed` that this field holds words the app's end would drop. For a field a move closes
+ * without a question, or that stays mounted through one; a form a move must ask about uses `useUnsavedText`.
+ */
+export function useTypedWords(typed: boolean): void {
+  const key = useId();
+  useEffect(() => {
+    holdWords(key, typed);
+    return () => holdWords(key, false);
+  }, [key, typed]);
+}
+
+/**
+ * `useTypedWords` for a chat field, where the app also seats sentences of its own: the draft counts once
+ * the person has typed in it, until it is empty again. Call the returned function on every keystroke.
+ */
+export function useTypedDraft(draft: string, restored = false): () => void {
+  const [typed, setTyped] = useState(restored);
+  if (typed && draft === '') setTyped(false);
+  useTypedWords(typed && draft.trim() !== '');
+  return useCallback(() => setTyped(true), []);
+}
+
+/** The two ways the app ends from inside it: for good, or to start again on a new version. */
+export type AppEnding = 'quit' | 'restart';
+
+let asked: { close: () => void; stay: (() => void) | undefined; ending: AppEnding | null } | null = null;
 
 /** The close waiting for the person's answer, for the one question above every screen. */
 export function askedClose(): (() => void) | null {
   return asked?.close ?? null;
+}
+
+/** How the app ends if the person leaves, or null when the question is about a move or a dialog. */
+export function askedEnding(): AppEnding | null {
+  return asked?.ending ?? null;
+}
+
+function ask(question: NonNullable<typeof asked>): void {
+  const replaced = asked;
+  changed(() => (asked = question));
+  replaced?.stay?.();
 }
 
 /**
@@ -50,9 +99,13 @@ export function closeKeepingUnsavedText(close: () => void, stay?: () => void): v
     close();
     return;
   }
-  const replaced = asked;
-  changed(() => (asked = { close, stay }));
-  replaced?.stay?.();
+  ask({ close, stay, ending: null });
+}
+
+/** Ends the app: at once with no words to lose, else once the person answers the same question. */
+export function endKeepingWords(ending: AppEnding, end: () => void, stay?: () => void): void {
+  if (endingLosesWords()) ask({ close: end, stay, ending });
+  else end();
 }
 
 /** Whether the person lets go of unsaved text for something that replaces every screen, such as another folder. */
@@ -67,7 +120,8 @@ export function answerAskedClose(leave: boolean): void {
     answered?.stay?.();
     return;
   }
-  dropUnsavedText();
+  // Words stay where they are until the app is really gone, so an end that fails loses nothing.
+  if (!answered.ending) dropUnsavedText();
   answered.close();
 }
 

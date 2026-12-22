@@ -2,6 +2,7 @@ import { CornerDownLeft, PencilLine } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useTypedWords } from '@/shared/lib/navigation/unsaved-text';
 import { noteIsSavable } from '@/shared/lib/organization/note-source';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -20,6 +21,7 @@ export function TodayField({ label, what, disabled, onKeep }: {
   onKeep: (text: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState('');
+  useTypedWords(text.trim() !== '');
   const [keeping, setKeeping] = useState(false);
   const keepOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' || isImeComposing(event) || event.shiftKey) return;

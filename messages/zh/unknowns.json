@@ -50,5 +50,5 @@
   "readAgain": "重新读取",
   "exampleReadOnly": "示例是只读的。答案写在你自己的文件夹里。",
   "settleNeedsAgent": "连接智能体来核对",
-  "answerNeedsAgent": "把答案写进文档需要编码智能体。写下的内容会留在这里。"
+  "answerNeedsAgent": "把答案写进文档需要编码智能体。写下的内容会留在这里，直到退出 Atlas；退出前会先询问。"
 }

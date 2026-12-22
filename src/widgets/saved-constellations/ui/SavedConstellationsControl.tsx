@@ -13,6 +13,7 @@ import {
   type ConstellationDraft,
   type SavedConstellation,
 } from '@/features/saved-constellations';
+import { useTypedWords } from '@/shared/lib/navigation/unsaved-text';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, Checkbox, Dialog, IconButton, RowButton, Surface, Textarea, Tooltip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
@@ -183,6 +184,8 @@ export function SavedConstellationsControl({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [purpose, setPurpose] = useState('');
+  const [typed, setTyped] = useState(false);
+  useTypedWords(editorOpen && typed && (name.trim() !== '' || purpose.trim() !== ''));
   const [memberDrafts, setMemberDrafts] = useState<Map<string, ConstellationDraft['members'][number]>>(new Map());
   const [query, setQuery] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -284,6 +287,7 @@ export function SavedConstellationsControl({
     setDeleteArmed(false);
     setConflictReview(null);
     setQuery('');
+    setTyped(false);
     if (saved) {
       setEditingId(saved.folder.id);
       setName(saved.folder.name);
@@ -555,7 +559,10 @@ export function SavedConstellationsControl({
             label={t('nameLabel')}
             placeholder={t('namePlaceholder')}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setTyped(true);
+            }}
             onBlur={() => setNameTouched(true)}
             maxLength={120}
             autoComplete="off"
@@ -564,7 +571,10 @@ export function SavedConstellationsControl({
           <Textarea
             label={t('purposeLabel')}
             value={purpose}
-            onChange={(event) => setPurpose(event.target.value)}
+            onChange={(event) => {
+              setPurpose(event.target.value);
+              setTyped(true);
+            }}
             rows={2}
             maxLength={4000}
             autoGrow

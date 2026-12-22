@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import type { SimilarTitleReply, SimilarTitleRequest } from "@/shared/lib/open-vault/open-vault-protocol";
+import { endingLosesWords } from "@/shared/lib/navigation/unsaved-text";
 import koMessages from "../../../../../messages/ko.json";
 
 const refund: KnowledgeGraphNode = {
@@ -194,4 +195,15 @@ describe("CreateNodeForm", () => {
     renderCard();
     expect(screen.getByTestId("create-node-title")).toHaveValue("");
   });
+});
+
+it("holds the card's words after it closes, so quitting asks, until the concept is made", async () => {
+  renderCard();
+  fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "청구서 발행" } });
+  cleanup();
+  expect(endingLosesWords()).toBe(true);
+  const { onCreate } = renderCard();
+  fireEvent.keyDown(screen.getByTestId("create-node-title"), { key: "Enter" });
+  await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(endingLosesWords()).toBe(false));
 });
