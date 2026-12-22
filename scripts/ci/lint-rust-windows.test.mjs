@@ -49,10 +49,11 @@ describe('pnpm rust:lint:windows', () => {
   });
 
   it('hands the stand-in to the Windows target\'s build scripts away from Windows, and the real tools on Windows', () => {
-    const env = lintEnvironment({ PATH: '/bin' }, { platform: 'darwin', standIn: '/repo/stand-in.mjs' });
+    const env = lintEnvironment({ PATH: '/bin', RUSTC_WRAPPER: 'sccache' }, { platform: 'darwin', standIn: '/repo/stand-in.mjs' });
     for (const tool of ['CC', 'AR', 'RC']) assert.equal(env[`${tool}_x86_64_pc_windows_msvc`], '/repo/stand-in.mjs');
     assert.equal(env[STAND_IN_SWITCH], '1');
     assert.equal(env.PATH, '/bin');
+    assert.equal(env.RUSTC_WRAPPER, '', 'no compiler cache stands in front of the stand-in');
     assert.deepEqual(lintEnvironment({ PATH: 'C:\\bin' }, { platform: 'win32' }), { PATH: 'C:\\bin' });
   });
 });

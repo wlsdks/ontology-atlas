@@ -12,13 +12,15 @@ no pull request and runs no CI until the integration pull request.
 Read a returned slice yourself against its brief. A review is due, even
 for a change you wrote, when the change is one-way (the `AGENTS.md` workflow
 table), adds or removes a primary surface or changes navigation or grouping,
-or touches a path `pnpm checks:changed` calls a security surface. Token and
+touches a path `pnpm checks:changed` calls a security surface, or makes Atlas
+write, commit, delete or send something it did not before. Token and
 primitive changes get the rendered inventory (`/ui-proof`), not a `code-reviewer`.
 
 A review is done by places: three `code-reviewer` contexts that never see each
-other, then a fresh one that decides
-([how, and what it was worth](guides/review-by-places.md)). None of the four
-wrote the change. Use the current host's `code-reviewer` brief. The brief carries:
+other, whose reports you join without dropping a finding, and a fourth on top for
+a one-way change, or one that decides what is read, sent or written without the
+person's consent ([how, and what it was worth](guides/review-by-places.md)). None
+of them wrote the change. Use the current host's `code-reviewer` brief. The brief carries:
 
 - **Kind**: returned slice, with its branch, its head SHA
   (`git rev-parse <branch>`), worktree path (read-only), the pull request
