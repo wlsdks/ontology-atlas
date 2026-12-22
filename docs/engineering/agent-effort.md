@@ -7,14 +7,14 @@ area: harness
 
 # Agent model and effort routing
 
-Every agent that judges or builds runs on Opus (owner, 2026-12-11); the
+Every agent that judges runs on Opus, and so does the `implementer`, except for
+a small screen repair ([below](#a-small-screen-repair-runs-on-sonnet)); the
 `opus` alias is Opus 5.6 from Claude Code 2.1.354. Two lookups run cheaper
 because they decide nothing: Explore, with `model: sonnet` on the call, since a
 built-in agent otherwise runs on the lead's model, and `citation-checker`
 ([why](../research/2026-12-19-how-to-build-a-research-agent.md)). A lookup that
-needs judgment goes to a judging agent. Fable runs only with the owner's yes for
-one task: ask first, naming the task and why Opus is not enough. Each agent's
-name says what it does, and each has one role (owner, 2026-11-27).
+needs judgment goes to a judging agent. No agent runs on Fable (owner,
+2026-12-22). Each agent's name says what it does, and each has one role (owner, 2026-11-27).
 
 An effort level is calibrated per model, so a level chosen on an older model is
 a guess on the next one. Anthropic's
@@ -68,6 +68,27 @@ Sealed-probe grading and five-second tests stay on `general-purpose`.
 
 The Agent tool's `model` and `effort` arguments override an agent's own for
 one call.
+
+## A small screen repair runs on Sonnet
+
+The lead passes `model: sonnet, effort: high` on the Agent call when the slice
+owns only screen code, none of it a security surface, and the brief names the
+cause and what must be true after. `pnpm brief:new` reads the owned files and
+prints which of the two to use. Rust, what is written to disk, permissions,
+concurrency, how long a chat panel lives, a review and a design stay on Opus.
+
+- In 64 builds of four real repairs, Sonnet at `high` left about as many faults
+  as Opus at `medium` for about half the money
+  ([post](../experiments/2026-12-22-replay-of-four-real-fixes.md)). The faults
+  were counted by a reviewer that later missed most real defects, so this shows
+  the cost, not equal quality.
+- Read the whole diff. Of the first three real slices, one went back for a
+  serious mistake (it widened a signal another screen listens to), one for words
+  that could name work that was not open, and one was right at once.
+- `pnpm harness:tokens` prints both models' runs, their median price and how
+  often the lead wrote again. If Sonnet needs more than one message for each
+  slice, or its price with the repairs passes Opus's on work of the same size,
+  go back to Opus.
 
 ## Token budget
 

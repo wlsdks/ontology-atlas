@@ -12,7 +12,8 @@ no pull request and runs no CI until the integration pull request.
 Read a returned slice yourself against its brief. A review is due, even
 for a change you wrote, when the change is one-way (the `AGENTS.md` workflow
 table), adds or removes a primary surface or changes navigation or grouping,
-or touches a path `pnpm checks:changed` calls a security surface. Token and
+touches a path `pnpm checks:changed` calls a security surface, or makes Atlas
+write, commit, delete or send something it did not before. Token and
 primitive changes get the rendered inventory (`/ui-proof`), not a `code-reviewer`.
 
 A review is done by places: three `code-reviewer` contexts that never see each
