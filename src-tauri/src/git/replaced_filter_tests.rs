@@ -48,7 +48,8 @@ impl Encrypted {
     /// made older than an index the person's own Git then writes.
     fn settle(&self) {
         let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
-        for name in self.scratch.git(&["ls-files"]).lines() {
+        let list = ["-c", "core.quotePath=false", "ls-files"];
+        for name in self.scratch.git(&list).lines() {
             self.set_time(name, earlier);
         }
         self.scratch.git(&["update-index", "-q", "--refresh"]);
@@ -130,6 +131,48 @@ fn a_commit_never_stores_the_plain_text_of_a_document_the_repository_filters() {
         Some(planted.scratch.git(&["rev-parse", "HEAD"])),
         "nothing was sent"
     );
+}
+
+/// A document taken out of Git and kept on disk, as `git rm --cached` leaves it, is stored again by
+/// a commit of its folder, whose name macOS may spell letter by letter.
+#[test]
+fn a_document_taken_out_of_git_and_kept_on_disk_refuses_the_commit_of_its_folder() {
+    let planted = Encrypted::new("filter-commit-kept");
+    let decomposed = "\u{1106}\u{116e}\u{11ab}\u{1109}\u{1165}";
+    let folder = if cfg!(target_os = "macos") {
+        decomposed
+    } else {
+        "docs"
+    };
+    fs::create_dir(planted.scratch.work.join(folder)).unwrap();
+    let kept = format!("{folder}/plan.secret.md");
+    planted.scratch.commit(&kept, PLAIN);
+    planted.settle();
+    let recorded = planted
+        .scratch
+        .git(&["-c", "core.quotePath=false", "ls-files", folder]);
+    planted.scratch.git(&["rm", "-q", "--cached", &kept]);
+    planted.write(".gitignore", "*.secret.md\n");
+    planted.write("a-new.md", "new\n");
+    let vault = planted.scratch.work.join(folder);
+
+    planted.refuses(&recorded, || planted.snapshot(false));
+    planted.write(&format!("{folder}/open.md"), "beside it\n");
+    planted.refuses(&recorded, || {
+        git_snapshot(vault.to_string_lossy().into_owned(), None, None, None)
+    });
+}
+
+/// `git status` says nothing of this one, and a commit stores it all the same.
+#[test]
+fn an_edited_document_git_is_told_to_assume_unchanged_refuses_the_commit() {
+    let planted = Encrypted::new("filter-commit-assumed");
+    let assume = ["update-index", "--assume-unchanged", "plan.secret.md"];
+    planted.scratch.git(&assume);
+    planted.write("plan.secret.md", "a new secret\n");
+    planted.write("open.md", "open again\n");
+
+    planted.refuses("plan.secret.md", || planted.snapshot(false));
 }
 
 /// The untracked document beside it is not added either, which a check at the commit alone would

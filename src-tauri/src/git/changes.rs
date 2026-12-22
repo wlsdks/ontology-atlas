@@ -65,24 +65,6 @@ pub(super) struct FolderChanges {
     pub(super) uncompared: Vec<String>,
 }
 
-impl FolderChanges {
-    /// The documents a commit of the folder would store without their filter. A deleted one stores
-    /// nothing.
-    pub(super) fn unstorable(&self) -> Vec<String> {
-        let deleted = |name: &String| {
-            let mut rows = self.rows.iter();
-            rows.any(|row| {
-                row.path == *name
-                    && (row.worktree == 'D' || (row.index, row.worktree) == ('D', ' '))
-            })
-        };
-        let mut names = self.uncompared.clone();
-        names.extend(self.filtered.iter().filter(|name| !deleted(name)).cloned());
-        names.sort();
-        names
-    }
-}
-
 pub(super) fn get_folder_changes(
     repo_root: &Path,
     pathspec: &str,

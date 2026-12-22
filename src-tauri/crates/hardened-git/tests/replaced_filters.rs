@@ -333,6 +333,110 @@ fn a_file_that_changes_after_the_check_is_stopped_by_git_itself() {
     assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
 }
 
+/// Hangul in the form macOS programs save a folder's name in, letter by letter. `git` composes it
+/// for the index and for `%f`, so the name a run is given is not the name a filter is told.
+#[cfg(target_os = "macos")]
+const DECOMPOSED: &str = "\u{1106}\u{116e}\u{11ab}\u{1109}\u{1165}";
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_late_edit_below_a_folder_with_a_decomposed_name_is_stopped_too() {
+    let base = TempDir::new("filter-late-decomposed");
+    let repo = repository(&base, &ENCRYPTS);
+    let secret = format!("{DECOMPOSED}/plan.secret");
+    let open = format!("{DECOMPOSED}/open.md");
+    commit(&repo, &[(&secret, PLAIN), (&open, "open\n")]);
+    let tracked = plain_git(&repo, &["ls-files", "-z"]);
+    assert!(!tracked.contains(DECOMPOSED), "git composes it: {tracked}");
+    for pressed in [DECOMPOSED, secret.as_str()] {
+        write(&repo, &open, &format!("before {pressed}\n"));
+        let args = ["commit", "-m", "x", "--", pressed, open.as_str()];
+        let mut command =
+            hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
+                .expect("nothing filtered has changed yet");
+        write(&repo, &secret, "edited\n");
+        let head = plain_git(&repo, &["rev-parse", "HEAD"]);
+        let output = command.output().expect("git starts");
+        assert!(!output.status.success(), "{pressed}");
+        assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
+        write(&repo, &secret, PLAIN);
+        settle(&repo);
+    }
+}
+
+/// `git commit -- <folder>` stores a file again that was taken out of the index and is still on
+/// disk, ignored or not.
+#[test]
+fn a_file_taken_out_of_the_index_and_kept_on_disk_counts_as_stored() {
+    let base = TempDir::new("filter-kept");
+    let repo = repository(&base, &ENCRYPTS);
+    commit(
+        &repo,
+        &[("docs/kept.secret", PLAIN), ("docs/gone.secret", PLAIN)],
+    );
+    plain_git(&repo, &["rm", "-q", "--cached", "docs/kept.secret"]);
+    write(&repo, ".gitignore", "*.secret\n");
+    for pressed in ["docs", "."] {
+        refused(
+            &repo,
+            &["commit", "-m", "x", "--", pressed],
+            &["docs/kept.secret"],
+        );
+    }
+    // One that is gone from the disk as well stores nothing.
+    std::fs::remove_file(repo.join("docs/kept.secret")).expect("remove");
+    plain_git(&repo, &["rm", "-q", "docs/gone.secret"]);
+    succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+    assert_eq!(
+        plain_git(&repo, &["ls-tree", "-r", "--name-only", "HEAD", "docs"]),
+        ""
+    );
+}
+
+/// `git status` says nothing of a file marked as assumed unchanged, and a commit of its folder
+/// stores an edit in it all the same.
+#[test]
+fn an_edited_file_that_git_is_told_to_assume_unchanged_counts_as_stored() {
+    let base = TempDir::new("filter-assumed");
+    let repo = repository(&base, &ENCRYPTS);
+    commit(
+        &repo,
+        &[("docs/plan.secret", PLAIN), ("docs/open.md", "open\n")],
+    );
+    plain_git(
+        &repo,
+        &["update-index", "--assume-unchanged", "docs/plan.secret"],
+    );
+    write(&repo, "docs/open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "unedited", "--", "docs"]);
+    write(&repo, "docs/plan.secret", "edited\n");
+    write(&repo, "docs/open.md", "open three\n");
+    assert_eq!(
+        plain_git(&repo, &["status", "--porcelain"]),
+        " M docs/open.md\n"
+    );
+    refused(
+        &repo,
+        &["commit", "-m", "x", "--", "docs"],
+        &["docs/plan.secret"],
+    );
+}
+
+/// The other mark, for a file left out of the checkout, keeps `git` from storing it at all.
+#[test]
+fn an_edited_file_marked_as_left_out_of_the_checkout_is_neither_stored_nor_refused() {
+    let base = TempDir::new("filter-skipped");
+    let repo = repository(&base, &ENCRYPTS);
+    plain_git(&repo, &["update-index", "--skip-worktree", "plan.secret"]);
+    write(&repo, "plan.secret", "edited\n");
+    write(&repo, "open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "x", "--", "."]);
+    assert_eq!(
+        plain_git(&repo, &["show", "HEAD:plan.secret"]).trim(),
+        STORED
+    );
+}
+
 /// The merge itself stores an unsaved edit, as a stash commit it can go back to.
 #[test]
 fn a_merge_that_would_stash_an_edited_filtered_file_does_not_start() {
