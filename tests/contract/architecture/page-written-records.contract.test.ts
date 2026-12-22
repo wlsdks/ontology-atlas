@@ -37,7 +37,7 @@ const WRITES_A_GIVEN_PATH = {
   createTauriVaultTextFile: {
     'src/features/library/lib/wiki/write-wiki-file.ts': [1, 'a page of wiki/: any other path is refused before the call'],
     'src/views/organization-today/model/use-keep-note.ts': [1, 'a note of sources/notes/'],
-    'src/views/organization/ui/OrganizationPage.tsx': [1, 'a note of sources/notes/'],
+    'src/widgets/organization-claim/ui/sources/use-add-sources.tsx': [1, 'a note of sources/notes/'],
   },
 } as const satisfies Record<string, Record<string, readonly [calls: number, writes: string]>>;
 type GivenPathWriter = keyof typeof WRITES_A_GIVEN_PATH;
