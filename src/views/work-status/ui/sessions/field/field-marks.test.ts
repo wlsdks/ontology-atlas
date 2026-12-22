@@ -25,6 +25,7 @@ describe('lightAlike', () => {
     expect(lightAlike(both, read({ state: 'quiet' }))).toBe(true);
     expect(lightAlike(both, read({ worktreeId: 'c' }))).toBe(false);
     expect(lightAlike(both, read({ pid: 9 }))).toBe(false);
+    expect(lightAlike(both, [{ ...both[0]!, name: 'renamed' }, both[1]!])).toBe(false);
     expect(lightAlike(both, [both[0]!, { ...both[1]!, endedAtMs: 5 }])).toBe(false);
     expect(lightAlike(both, both.slice(0, 1))).toBe(false);
   });

@@ -154,6 +154,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
   useEffect(() => {
     if (namesGone) forgetPorts();
   }, [namesGone]);
+  useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
   return (

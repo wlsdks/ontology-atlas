@@ -48,7 +48,7 @@ export function ownersOf(sessions: readonly MonitorSession[]): ReadonlyMap<strin
 
 /** Whether `a` and `b` light the same dots in the same colours: a board read makes new sessions of the same facts. */
 export function lightAlike(a: readonly MonitorSession[], b: readonly MonitorSession[]): boolean {
-  const factsOf = ({ key, number, hue, endedAtMs, agent }: MonitorSession) => [key, number, hue, endedAtMs !== null, agent.key, agent.worktreeId].join();
+  const factsOf = ({ key, number, hue, name, endedAtMs, agent }: MonitorSession) => [key, number, hue, name, endedAtMs !== null, agent.key, agent.worktreeId].join();
   return a.length === b.length && a.every((session, index) => factsOf(session) === factsOf(b[index]!));
 }
 

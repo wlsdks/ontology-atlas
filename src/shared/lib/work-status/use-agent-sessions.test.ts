@@ -211,4 +211,16 @@ describe('useAgentSessions', () => {
     await settle(SESSIONS_ASK_MS * 2);
     expect(native.readAgentSessions).toHaveBeenCalledTimes(asked + 2);
   });
+
+  it('holds no step of an answer that lands long after the page hid', async () => {
+    let answer = (_: unknown) => {};
+    native.readAgentSessions.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
+    await settle(0);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await settle(HIDDEN_KEEP_MS + 1000);
+    await act(async () => answer({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', steps: { question: 'PLANTED' } }] }));
+    expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working' }]);
+  });
 });

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { withoutName, withoutSteps } from '@/shared/lib/work-status/signals/session-registry';
 import { stopServer, type ServerStop, type ServerStopOffer } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { PortLine } from './port-lines';
@@ -56,6 +57,13 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => run;
 
+/** What a row needs of a question once its yes is given: no command, and of its session no name. */
+const withoutWords = (question: StopQuestion): StopQuestion => ({
+  ...question,
+  line: { ...question.line, session: question.line.session && withoutName(withoutSteps(question.line.session)) },
+  step: null,
+});
+
 export function askToStop(root: string, question: StopQuestion): void {
   const current = run.root === root ? run : idle(root);
   if (current.stopping === null) set({ ...current, asked: question, answers: current.answers.filter(answer => answer.question.line.key !== question.line.key) });
@@ -67,7 +75,7 @@ export function leaveQuestion(): void {
 
 /** Forgets the question and what was answered; a stop already sent still gets its answer. */
 export function forgetPorts(): void {
-  if (run.asked || run.answers.length > 0) set({ ...run, asked: null, answers: [] });
+  if (run.asked || run.stopping || run.answers.length > 0) set({ ...run, asked: null, stopping: run.stopping && withoutWords(run.stopping), answers: [] });
 }
 
 /** Sends the yes to `question`, once, by the offer it was drawn from. */
@@ -80,12 +88,13 @@ export async function confirmStop(question: StopQuestion): Promise<void> {
     outcome = await stopServer(root, question.offer);
   } catch {
     // The call itself broke, so nobody knows what became of the server: the next sample shows it.
-    if (run.stopping === question) set({ ...run, stopping: null });
+    if (run.stopping?.offer === question.offer) set({ ...run, stopping: null });
     return;
   }
-  if (run.stopping !== question) return;
-  if (outcome) set({ ...run, stopping: null, answers: [...run.answers, { question, outcome, atMs: Date.now() }] });
-  else set({ ...run, stopping: null, asked: { ...question, notStopped: true } });
+  const { stopping } = run;
+  if (stopping?.offer !== question.offer) return;
+  if (outcome) set({ ...run, stopping: null, answers: [...run.answers, { question: withoutWords(question), outcome, atMs: Date.now() }] });
+  else set({ ...run, stopping: null, asked: { ...stopping, notStopped: true } });
 }
 
 export function useStopRun(root: string): StopRun {
