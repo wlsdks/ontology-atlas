@@ -535,7 +535,7 @@ fn a_kind_is_held_by_its_note_in_any_form_or_the_load_limit() {
     fs::write(folder.join(MEMORY_INDEX), "- x\n".repeat(198)).unwrap();
     assert_eq!(held(Kind::RepeatCommand), None);
     let line = note::bytes_added(Kind::RepeatCommand, "en").unwrap();
-    let wide = "x".repeat((index::INDEX_BYTE_LIMIT - line) as usize - 2) + "\n";
+    let wide = "x".repeat(usize::try_from(index::INDEX_BYTE_LIMIT - line).unwrap() - 2) + "\n";
     fs::write(folder.join(MEMORY_INDEX), &wide).unwrap();
     assert_eq!(held(Kind::RepeatCommand), None);
     fs::write(folder.join(MEMORY_INDEX), format!("x{wide}")).unwrap();

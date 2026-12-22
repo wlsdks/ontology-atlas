@@ -1,6 +1,7 @@
 //! Raising, ranking and dismissing: a kind is raised when its pattern shows in two sessions of the
 //! last 7 days and its net share reaches 2%; at most three show; Not now and Never hold a kind.
 
+use super::records::whole;
 use super::units::{Unit, units};
 use super::verdict::{MIN_SESSIONS, starting_units};
 use super::{RAISE_BAR, WEEK_MS};
@@ -8,6 +9,7 @@ use crate::harness_improve::contract::{
     Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MAX_PROPOSALS, MeasureUnit,
     Measured, Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad,
 };
+use answer_format::number;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
@@ -72,7 +74,7 @@ pub fn bytes_added(kind: Kind) -> u64 {
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Week {
     pub context_tokens: u64,
-    pub turns: u64,
+    pub turns: usize,
     pub turn_minutes: f64,
 }
 
@@ -85,9 +87,13 @@ impl Week {
                 .fold(0, u64::saturating_add),
             turns: rows
                 .iter()
-                .map(|row| u64::from(row.turns))
-                .fold(0, u64::saturating_add),
-            turn_minutes: rows.iter().map(|row| row.turn_ms as f64).sum::<f64>() / 60_000.0,
+                .map(|row| row.turns)
+                .fold(0, usize::saturating_add),
+            turn_minutes: rows
+                .iter()
+                .map(|row| number::nearest(row.turn_ms))
+                .sum::<f64>()
+                / 60_000.0,
         }
     }
 
@@ -96,7 +102,8 @@ impl Week {
         if self.context_tokens == 0 {
             return 0.0;
         }
-        bytes as f64 / 4.0 * self.turns as f64 / self.context_tokens as f64
+        number::nearest(bytes) / 4.0 * number::of_count(self.turns)
+            / number::nearest(self.context_tokens)
     }
 }
 
@@ -146,8 +153,8 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
     let count = shown
         .iter()
         .map(|unit| unit.count)
-        .fold(0_u32, u32::saturating_add);
-    let sessions = Some(shown.len() as u32);
+        .fold(0_usize, usize::saturating_add);
+    let sessions = Some(shown.len());
     let largest_instance = shown
         .iter()
         .flat_map(|unit| unit.instances.iter())
@@ -160,8 +167,8 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
                 .max_by(|left, right| left.max_context.total_cmp(&right.max_context));
             ProblemArgs {
                 count: sessions,
-                total: Some(recent.len() as u32),
-                context_tokens: largest.map(|unit| unit.max_context as u64),
+                total: Some(recent.len()),
+                context_tokens: largest.map(|unit| whole(unit.max_context)),
                 messages: largest.map(|unit| unit.typed_messages),
                 ..ProblemArgs::default()
             }
@@ -169,7 +176,7 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
         Kind::BigOutput => ProblemArgs {
             count: Some(count),
             sessions,
-            size_chars: largest_instance.map(|(instance, _)| instance.figure as u64),
+            size_chars: largest_instance.map(|(instance, _)| whole(instance.figure)),
             tool: largest_instance.map(|(instance, _)| instance.name.clone()),
             ..ProblemArgs::default()
         },
@@ -187,30 +194,26 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
             ProblemArgs {
                 sessions,
                 count: Some(count),
-                calls: largest
-                    .and_then(|unit| unit.figure)
-                    .map(|calls| calls as u32),
-                context_tokens: largest.map(|unit| unit.max_context as u64),
+                calls: largest.map(|unit| unit.tool_calls),
+                context_tokens: largest.map(|unit| whole(unit.max_context)),
                 ..ProblemArgs::default()
             }
         }
         Kind::LongCall => ProblemArgs {
             sessions,
             count: Some(count),
-            minutes: Some(cost + 3.0 * f64::from(count)),
+            minutes: Some(cost + 3.0 * number::of_count(count)),
             longest_minutes: largest_instance.map(|(instance, _)| instance.figure),
             ..ProblemArgs::default()
         },
-        Kind::WaitTurns => {
-            let turns = |unit: &&Unit<'_>| unit.figure.unwrap_or(0.0) as u32;
-            ProblemArgs {
-                sessions,
-                turns: Some(shown.iter().map(turns).fold(0, u32::saturating_add)),
-                largest: shown.iter().map(turns).max(),
-                context_tokens: Some(cost as u64),
-                ..ProblemArgs::default()
-            }
-        }
+        // Every waiting turn is an instance over the threshold, so the count is the figure.
+        Kind::WaitTurns => ProblemArgs {
+            sessions,
+            turns: Some(count),
+            largest: shown.iter().map(|unit| unit.count).max(),
+            context_tokens: Some(whole(cost)),
+            ..ProblemArgs::default()
+        },
     }
 }
 
@@ -220,7 +223,7 @@ pub(super) struct Context<'a> {
     pub week: Week,
     pub previous: Option<&'a Findings>,
     /// The overlap sweep's peak over the last 7 days (`overlap::apply`).
-    pub overlap_peak: u32,
+    pub overlap_peak: usize,
 }
 
 /// The kind's cost over the last 7 days and that cost's share of the week, from the units that
@@ -228,7 +231,7 @@ pub(super) struct Context<'a> {
 fn week_cost(kind: Kind, shown: &[&Unit<'_>], week: &Week) -> (f64, f64) {
     let cost: f64 = shown.iter().map(|unit| unit.cost).sum();
     let denominator = if in_tokens(kind) {
-        week.context_tokens as f64
+        number::nearest(week.context_tokens)
     } else {
         week.turn_minutes
     };
@@ -287,7 +290,7 @@ pub(super) fn proposal(
         .and_then(|findings| findings.proposals.iter().find(|p| p.kind == kind));
     let trigger_at_ms = earlier.map_or(context.now_ms, |earlier| earlier.trigger_at_ms);
     let all = units(settled_rows, kind);
-    let count = starting_units(&all, context.now_ms, trigger_at_ms).len() as u32;
+    let count = starting_units(&all, context.now_ms, trigger_at_ms).len();
     let learning = (count < MIN_SESSIONS).then_some(Learning {
         count,
         total: MIN_SESSIONS,
@@ -297,7 +300,7 @@ pub(super) fn proposal(
         kind,
         net_share,
         cost: Cost {
-            tokens: in_tokens(kind).then_some(cost as u64),
+            tokens: in_tokens(kind).then_some(whole(cost)),
             minutes: (!in_tokens(kind)).then_some(cost),
             share,
         },
@@ -362,22 +365,21 @@ pub(super) fn slow_hooks(rows: &[&SessionRow], week: &Week) -> Vec<Notice> {
         .map(|(_, ms)| *ms)
         .fold(0, u64::saturating_add);
     let share = if week.turn_minutes > 0.0 {
-        all_ms as f64 / 60_000.0 / week.turn_minutes
+        number::nearest(all_ms) / 60_000.0 / week.turn_minutes
     } else {
         0.0
     };
     let mut slow: Vec<(f64, Notice)> = hooks
         .into_iter()
-        .filter(|(_, (runs, ms))| {
-            *runs >= SLOW_HOOK_RUNS && *ms as f64 / f64::from(*runs) > SLOW_HOOK_MS
-        })
-        .map(|(name, (runs, ms))| {
-            let average = ms as f64 / f64::from(runs);
+        .filter(|(_, (runs, _))| *runs >= SLOW_HOOK_RUNS)
+        .map(|(name, (runs, ms))| (name, runs, number::nearest(ms) / f64::from(runs)))
+        .filter(|(_, _, average)| *average > SLOW_HOOK_MS)
+        .map(|(name, runs, average)| {
             (
                 average,
                 Notice::SlowHook {
                     hook: name.to_owned(),
-                    average_ms: average.round() as u64,
+                    average_ms: whole(average.round()),
                     runs,
                     share,
                 },
