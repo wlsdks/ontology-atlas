@@ -1,0 +1,74 @@
+[
+  {
+    "answer": {
+      "commits": [
+        {
+          "author": "Jun",
+          "body": "",
+          "bodyCut": false,
+          "coAuthors": [],
+          "files": [
+            {
+              "kind": null,
+              "path": "map/domains/delivery.md",
+              "readAt": null,
+              "renamedFrom": null,
+              "slug": "domains/delivery",
+              "status": "added"
+            }
+          ],
+          "firstParent": "f60db6561d936183aa7067d93e4efbdac3cfaad1",
+          "hash": "031e1d5ca6eeddda01020f10707f60bde666b248",
+          "isMerge": false,
+          "isoTime": "2026-12-21T20:00:00+09:00",
+          "relativeTime": "2 days ago",
+          "shortHash": "031e1d5",
+          "subject": "Describe the delivery area",
+          "words": {
+            "added": 16,
+            "removed": 0
+          }
+        },
+        {
+          "author": "Jun",
+          "body": "",
+          "bodyCut": false,
+          "coAuthors": [],
+          "files": [
+            {
+              "kind": "capability",
+              "path": "map/capabilities/place-an-order.md",
+              "readAt": null,
+              "renamedFrom": null,
+              "slug": "capabilities/place-an-order",
+              "status": "modified"
+            }
+          ],
+          "firstParent": "3afdc9134fdfcae0a5b0f9dafdc6804be4def0b2",
+          "hash": "f60db6561d936183aa7067d93e4efbdac3cfaad1",
+          "isMerge": false,
+          "isoTime": "2026-12-21T15:00:00+09:00",
+          "relativeTime": "2 days ago",
+          "shortHash": "f60db65",
+          "subject": "Tell the customer when the stock is gone",
+          "words": {
+            "added": 3,
+            "removed": 0
+          }
+        }
+      ],
+      "inFolder": 2,
+      "lastCheck": 1797908400000.0,
+      "shared": [
+        {
+          "committedHere": false,
+          "path": "map/capabilities/place-an-order.md",
+          "uncommittedHere": true
+        }
+      ],
+      "total": 3,
+      "upstream": "origin/main"
+    },
+    "args": {}
+  }
+]

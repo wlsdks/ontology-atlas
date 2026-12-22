@@ -23,6 +23,8 @@ pub(crate) mod snapshot;
 pub(crate) mod status;
 pub(crate) mod summary_freshness;
 #[cfg(test)]
+mod screen_answers;
+#[cfg(test)]
 mod test_support;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
