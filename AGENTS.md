@@ -70,7 +70,7 @@ media the product ships
 | Task | Entry and required scope |
 |---|---|
 | Mechanical maintenance | Technical checks only |
-| One-way change: a public MCP, CLI or vault contract; a route added or removed; what leaves the machine; what an agent may write or approve; first-contact positioning | `pnpm decisions:find`; the person, moment and proof in the pull request; one `code-reviewer`; one decision record |
+| One-way change: a public MCP, CLI or vault contract; a route added or removed; what leaves the machine; what an agent may write or approve; first-contact positioning | `pnpm decisions:find`; the person, moment and proof in the pull request; a review by places (`/merge` §1); one decision record |
 | A page or copy that introduces Atlas (gateway, `/download`, README) | `marketer` brief, then `product-planner` and `/ui-build` |
 | Any other product behavior or copy | Build it for a named person and verify the behavior |
 | UI, interaction, topology, responsive, motion, or macOS workbench | The design trio (`/ui-build` §0-P) draws it from real data before the build and judges the result, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
