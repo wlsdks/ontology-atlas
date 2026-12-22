@@ -98,6 +98,11 @@ impl DiffedFile {
         self.names.iter().any(|name| is_secret_name(name))
     }
 
+    /// Whether it lies, or lay before a move, outside the folder.
+    pub(in super::super) fn is_outside(&self, vault_spec: &str) -> bool {
+        !self.names.iter().all(|name| is_inside(name, vault_spec))
+    }
+
     fn names_in(&self, vault_spec: &str) -> impl Iterator<Item = &str> {
         self.names
             .iter()

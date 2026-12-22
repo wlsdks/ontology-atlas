@@ -27,6 +27,9 @@ pub(crate) struct Passage {
     pub(super) part: Part,
     /// The property's name, or the nearest heading above; `None` before the first heading.
     pub(super) under: Option<String>,
+    /// Prose where the document's definition belongs: before the first `##`, or under the first
+    /// heading that names one.
+    pub(super) definition: bool,
     pub(super) segments: Vec<Segment>,
     /// Longer than one passage may be: the segments stop before its end.
     pub(super) cut: bool,
@@ -91,6 +94,7 @@ impl DocumentChange {
         self.passages.push(Passage {
             part: block.part,
             under: block.under.clone(),
+            definition: block.is_definition,
             segments: change.segments,
             cut: false,
         });

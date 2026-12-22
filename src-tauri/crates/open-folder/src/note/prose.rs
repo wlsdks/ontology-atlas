@@ -11,18 +11,53 @@ const DEFINITION_HEADINGS: [&str; 5] = [
     "overview",
 ];
 
-/// Whether the body holds prose where a definition belongs: before its first `##`, or under the
-/// first heading that names one. Asked when the first paragraph could not be read, so nobody is
+#[derive(Debug, Default, PartialEq)]
+enum Place {
+    #[default]
+    Lead,
+    Definition,
+    Elsewhere,
+}
+
+/// Where a body's definition belongs: before its first `##`, or under the first heading that names
+/// one. Follows a body read line by line.
+#[derive(Debug, Default)]
+pub struct DefinitionPlace {
+    place: Place,
+    definition_found: bool,
+}
+
+impl DefinitionPlace {
+    /// Reads one trimmed line outside a code block; whether it is a heading.
+    pub fn read_heading(&mut self, line: &str) -> bool {
+        if let Some(heading) = section_heading(line) {
+            self.place = if !self.definition_found && names_a_definition(heading) {
+                self.definition_found = true;
+                Place::Definition
+            } else {
+                Place::Elsewhere
+            };
+            return true;
+        }
+        let is_title = line
+            .strip_prefix('#')
+            .is_some_and(|rest| rest.starts_with(is_whitespace));
+        if is_title {
+            self.place = Place::Lead;
+        }
+        is_title
+    }
+
+    /// Whether what stands here is where a definition belongs.
+    pub fn is_here(&self) -> bool {
+        self.place != Place::Elsewhere
+    }
+}
+
+/// Whether the body holds prose where a definition belongs. Asked when the first paragraph could not be read, so nobody is
 /// told a definition is missing while one stands in the note. O(body).
 pub(super) fn holds_a_definition(body: &str) -> bool {
-    #[derive(PartialEq)]
-    enum Place {
-        Lead,
-        Definition,
-        Elsewhere,
-    }
-    let mut place = Place::Lead;
-    let mut definition_found = false;
+    let mut place = DefinitionPlace::default();
     let mut fenced = false;
     for raw in body.split('\n') {
         let line = trim(raw);
@@ -31,27 +66,14 @@ pub(super) fn holds_a_definition(body: &str) -> bool {
             continue;
         }
         if !fenced {
-            if let Some(heading) = section_heading(line) {
-                place = if !definition_found && names_a_definition(heading) {
-                    definition_found = true;
-                    Place::Definition
-                } else {
-                    Place::Elsewhere
-                };
-                continue;
-            }
-            if line
-                .strip_prefix('#')
-                .is_some_and(|rest| rest.starts_with(is_whitespace))
-            {
-                place = Place::Lead;
+            if place.read_heading(line) {
                 continue;
             }
             if line.is_empty() || line.contains(META_MODEL_REFERENCE) {
                 continue;
             }
         }
-        if place != Place::Elsewhere {
+        if place.is_here() {
             return true;
         }
     }

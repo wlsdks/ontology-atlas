@@ -15,8 +15,11 @@ use vault_document::{Document, first_heading};
 
 use super::changes::{PorcelainRow, file_time, get_porcelain_status, path_based_slug};
 use super::commits::{LOG_WITH_FILES, log_records};
-use super::document::withheld::{FileOnDisk, is_secret_name, read_without_links, withheld_names};
-use super::document::{staged_text_differs, validate_restore_source};
+use super::document::withheld::{
+    DiffedFile, FileOnDisk, diffed_files, is_secret_name, read_without_links, withheld_in,
+    withheld_names,
+};
+use super::document::{is_inside, staged_text_differs, validate_restore_source};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
@@ -117,6 +120,9 @@ pub struct GitPassages {
     documents: Vec<ChangedDocument>,
     /// Changed files in all; more than `documents` holds when the limit cut them.
     document_count: usize,
+    /// Files the commit changed outside the folder, a moved one once; they are never named.
+    /// `None` for the uncommitted folder and with `parent_not_fetched`.
+    outside_files: Option<usize>,
     /// The commit has a parent this computer never fetched, so nothing was compared.
     parent_not_fetched: bool,
 }
@@ -136,16 +142,14 @@ pub(super) struct Versions {
 pub(super) struct CommitChanges {
     pub(super) hash: String,
     pub(super) first_parent: Option<String>,
+    /// Of the folder alone, a renamed file as two.
     entries: Vec<(char, String)>,
+    /// Of the whole repository, a renamed file as one.
+    files: Vec<DiffedFile>,
 }
 
 impl CommitChanges {
-    /// `None` when the commit changed nothing in the folder.
-    pub(super) fn read(
-        repo_root: &Path,
-        vault_spec: &str,
-        commit: &str,
-    ) -> Result<Option<Self>, String> {
+    pub(super) fn read(repo_root: &Path, vault_spec: &str, commit: &str) -> Result<Self, String> {
         let commit = validate_restore_source(commit)?;
         let mut args = LOG_WITH_FILES.to_vec();
         args.extend([
@@ -155,34 +159,28 @@ impl CommitChanges {
             "--format=%x00%H%x00%P",
             "--end-of-options",
             &commit,
-            "--",
-            vault_spec,
         ]);
         let out = run_git(repo_root, &args)?;
-        if !out.success {
+        let records = log_records(&out.stdout, 2);
+        let record = records.first().filter(|_| out.success);
+        let Some(&[hash, parents]) = record.map(|record| record.fields.as_slice()) else {
             return Err(coded("git-command-failed", out.stderr));
-        }
-        Ok(log_records(&out.stdout, 2)
-            .into_iter()
-            .next()
-            .and_then(|record| {
-                let &[hash, parents] = record.fields.as_slice() else {
-                    return None;
-                };
-                Some(Self {
-                    hash: hash.to_string(),
-                    first_parent: parents
-                        .split(' ')
-                        .next()
-                        .filter(|parent| !parent.is_empty())
-                        .map(str::to_string),
-                    entries: record
-                        .entries
-                        .iter()
-                        .filter_map(|&(code, path)| Some((code.chars().next()?, path.to_string())))
-                        .collect(),
-                })
-            }))
+        };
+        let entries = record.map_or(&[][..], |record| &record.entries);
+        Ok(Self {
+            hash: hash.to_string(),
+            first_parent: parents
+                .split(' ')
+                .next()
+                .filter(|parent| !parent.is_empty())
+                .map(str::to_string),
+            entries: entries
+                .iter()
+                .filter(|(_, path)| is_inside(path, vault_spec))
+                .filter_map(|&(code, path)| Some((code.chars().next()?, path.to_string())))
+                .collect(),
+            files: files_of_commit(repo_root, hash)?,
+        })
     }
 
     /// At most `limit` files, a renamed document as one.
@@ -198,13 +196,7 @@ impl CommitChanges {
             .take(limit)
             .map(|(status, path)| (*status, path.as_str()))
             .collect();
-        let shown = [
-            "show",
-            "--format=",
-            "--diff-merges=first-parent",
-            &self.hash,
-        ];
-        let withheld = withheld_names(repo_root, &shown, vault_spec)?;
+        let withheld = withheld_in(&self.files, vault_spec);
         let commit = CommitEntries {
             hash: &self.hash,
             first_parent: self.first_parent.as_deref(),
@@ -230,6 +222,12 @@ impl CommitChanges {
                 .take_while(|line| !line.is_empty())
                 .any(|line| line.starts_with("parent ")))
     }
+}
+
+/// Every file `commit` changed against its first parent.
+pub(super) fn files_of_commit(repo_root: &Path, commit: &str) -> Result<Vec<DiffedFile>, String> {
+    let shown = ["show", "--format=", "--diff-merges=first-parent", commit];
+    diffed_files(repo_root, &shown)
 }
 
 /// A commit's files as [`log_records`] lists them, status and path.
@@ -423,6 +421,7 @@ fn answer(
             .map(|version| changed_document(version, repo_root, vault_dir, &mut room))
             .collect(),
         document_count,
+        outside_files: None,
         parent_not_fetched: false,
     }
 }
@@ -439,20 +438,24 @@ pub fn git_passages(vault_path: String, commit: Option<String>) -> Result<GitPas
             let (versions, files) = uncommitted_versions(&repo_root, &vault_dir, &vault_spec)?;
             return Ok(answer(versions, files, &repo_root, &vault_dir));
         };
-        let Some(changes) = CommitChanges::read(&repo_root, &vault_spec, &commit)? else {
-            return Ok(answer(Vec::new(), 0, &repo_root, &vault_dir));
-        };
+        let changes = CommitChanges::read(&repo_root, &vault_spec, &commit)?;
         if changes.is_parent_missing(&repo_root)? {
             return Ok(GitPassages {
                 documents: Vec::new(),
                 document_count: changes.entries.len(),
+                outside_files: None,
                 parent_not_fetched: true,
             });
         }
         let versions = changes.versions(&repo_root, &vault_spec, MAX_DOCUMENTS)?;
         let past_the_limit = changes.entries.len().saturating_sub(MAX_DOCUMENTS);
         let files = versions.len() + past_the_limit;
-        Ok(answer(versions, files, &repo_root, &vault_dir))
+        let outside = changes.files.iter();
+        let outside = outside.filter(|file| file.is_outside(&vault_spec)).count();
+        Ok(GitPassages {
+            outside_files: Some(outside),
+            ..answer(versions, files, &repo_root, &vault_dir)
+        })
     })
 }
 
@@ -522,7 +525,7 @@ fn uncommitted_versions(
 
 /// The names of the uncommitted folder that a secret file was renamed from or to. Git reads a rename
 /// only where a new name is staged, so without one there is nothing to ask.
-fn withheld_uncommitted(
+pub(super) fn withheld_uncommitted(
     repo_root: &Path,
     vault_spec: &str,
     rows: &[PorcelainRow],

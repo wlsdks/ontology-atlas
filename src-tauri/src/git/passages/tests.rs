@@ -501,9 +501,8 @@ fn both_versions_of_this_repositorys_documents_come_back_from_the_segments() {
     let commits = read_history(&repo_root, &vault, &spec, None, 60).unwrap();
     let mut compared = 0;
     for commit in serde_json::to_value(&commits).unwrap().as_array().unwrap() {
-        let changes = CommitChanges::read(&repo_root, &spec, commit["hash"].as_str().unwrap())
-            .unwrap()
-            .unwrap();
+        let changes =
+            CommitChanges::read(&repo_root, &spec, commit["hash"].as_str().unwrap()).unwrap();
         for version in changes.versions(&repo_root, &spec, usize::MAX).unwrap() {
             let Ok((old, new)) = version.compared() else {
                 continue;
@@ -540,4 +539,54 @@ fn block_texts(text: Option<&str>) -> Vec<(Part, String)> {
         .map(|block| (block.part, block.text))
         .filter(|(_, text)| !text.is_empty())
         .collect()
+}
+
+/// In this repository's own folder 108 of 112 documents define themselves before the first `##`,
+/// where the nearest heading is their title.
+#[test]
+fn the_definition_is_known_by_its_place_and_not_by_its_heading() {
+    let folder = Folder::new("passages-definition");
+    let text = |word: &str| {
+        format!(
+            "---\ndescription: {word}\n---\n\n# Order {word}\n\nLead {word}.\n\n```\n{word}\n```\n\n## Definition\n\nDefined {word}.\n\n### Notes\n\nNoted {word}.\n\n## Definition\n\nAgain {word}.\n"
+        )
+    };
+    folder.write("docs/order.md", &text("one"));
+    folder.commit_all("first");
+    folder.write("docs/order.md", &text("two"));
+    let change = folder.only(None).change;
+    let definitions: Vec<String> = change
+        .passages
+        .iter()
+        .filter(|passage| passage.definition)
+        .map(|passage| passage.segments[0].text.clone())
+        .collect();
+    assert_eq!(definitions, ["Lead ", "Defined "]);
+}
+
+#[test]
+fn files_outside_the_folder_are_counted_and_never_named() {
+    let folder = Folder::new("passages-outside");
+    fs::create_dir_all(folder.scratch.work.join("src")).unwrap();
+    let long = "a line of code that moves with its file\n".repeat(5);
+    folder.write("src/moved.txt", &long);
+    folder.write("src/gone.txt", "gone\n");
+    folder.commit_all("first");
+    folder.write("docs/order.md", "one\n");
+    folder.write("src/new.txt", "new\n");
+    folder
+        .scratch
+        .git(&["mv", "src/moved.txt", "src/place.txt"]);
+    folder.scratch.git(&["rm", "-q", "src/gone.txt"]);
+    let both = folder.commit_all("both");
+    let answer = folder.passages(Some(&both));
+    assert_eq!((answer.outside_files, answer.document_count), (Some(3), 1));
+    let sent = serde_json::to_string(&answer).unwrap();
+    assert!(!sent.contains("src/"), "{sent}");
+
+    folder.write("src/new.txt", "newer\n");
+    let elsewhere = folder.commit_all("elsewhere");
+    let answer = folder.passages(Some(&elsewhere));
+    assert_eq!((answer.outside_files, answer.document_count), (Some(1), 0));
+    assert_eq!(folder.passages(None).outside_files, None);
 }

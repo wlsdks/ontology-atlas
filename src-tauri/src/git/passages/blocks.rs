@@ -1,6 +1,7 @@
 //! A document as the places a reader names: its properties, and the headings, paragraphs, list
 //! items, table rows and code blocks of its body.
 
+use open_folder::DefinitionPlace;
 use serde::Serialize;
 use vault_document::Document;
 use vault_document::frontmatter::entry_parts;
@@ -22,6 +23,8 @@ pub(super) struct Block<'a> {
     /// Text a reader sees as one line is one line: a paragraph's line breaks are single spaces.
     /// Code and properties keep theirs.
     pub(super) text: String,
+    /// Prose where the document's definition belongs.
+    pub(super) is_definition: bool,
     /// As written, to tell a change of line breaks alone.
     pub(super) written: &'a str,
 }
@@ -39,6 +42,7 @@ pub(super) fn properties(document: &Document) -> Vec<Block<'_>> {
                 part: Part::Property,
                 under: Some(key.to_string()),
                 text: text.trim().to_string(),
+                is_definition: false,
                 written,
             })
         })
@@ -49,6 +53,7 @@ pub(super) fn body_blocks(body: &str) -> Vec<Block<'_>> {
     let mut reader = BodyReader {
         body,
         under: None,
+        place: DefinitionPlace::default(),
         open: None,
         found: Vec::new(),
     };
@@ -71,6 +76,7 @@ struct OpenBlock<'a> {
 struct BodyReader<'a> {
     body: &'a str,
     under: Option<String>,
+    place: DefinitionPlace,
     open: Option<OpenBlock<'a>>,
     found: Vec<Block<'a>>,
 }
@@ -101,6 +107,7 @@ impl<'a> BodyReader<'a> {
         if let Some(heading) = heading {
             self.push(Part::Heading, trimmed.to_string(), start..end);
             self.under = Some(heading.to_string());
+            self.place.read_heading(trimmed);
             return;
         }
         match self.open.as_mut() {
@@ -133,6 +140,7 @@ impl<'a> BodyReader<'a> {
             part,
             under: self.under.clone(),
             text,
+            is_definition: part == Part::Text && self.place.is_here(),
             written: self.body.get(written).unwrap_or_default(),
         });
     }

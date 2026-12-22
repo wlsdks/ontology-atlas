@@ -17,7 +17,7 @@ use withheld::{FileOnDisk, Withheld, is_secret_name, read_without_links, withhel
 
 #[cfg(test)]
 mod tests;
-pub(crate) mod text_before;
+pub(crate) mod version_text;
 pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]

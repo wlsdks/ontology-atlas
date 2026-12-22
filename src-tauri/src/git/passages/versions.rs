@@ -32,7 +32,7 @@ impl Text {
         String::from_utf8(bytes).map_or(Self::Unreadable, Self::Read)
     }
 
-    pub(super) fn as_read(&self) -> Option<&str> {
+    pub(crate) fn as_read(&self) -> Option<&str> {
         match self {
             Self::Read(text) => Some(text),
             _ => None,
