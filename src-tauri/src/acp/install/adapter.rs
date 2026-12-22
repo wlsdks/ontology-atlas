@@ -5,12 +5,13 @@
 //! session may start can fetch, and the npx process dies with the app as a session does.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::acp::detection::search_path::is_node_modules_bin;
 use crate::acp::launch::AcpLaunch;
 use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
 use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
@@ -214,14 +215,8 @@ pub(crate) fn fetch_args(launch: &AcpLaunch) -> Option<Vec<String>> {
 /// The fetch needs no package's own bins, and a vault's or repository's `node_modules/.bin` on
 /// an inherited PATH could shadow `node` (the session strips such entries too).
 pub(crate) fn path_without_package_bins(path_env: &str) -> String {
-    let kept = std::env::split_paths(path_env).filter(|dir| {
-        let package_bin = dir.file_name().is_some_and(|name| name == ".bin")
-            && dir
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|name| name == "node_modules");
-        !dir.as_os_str().is_empty() && !package_bin
-    });
+    let kept = std::env::split_paths(path_env)
+        .filter(|dir| !dir.as_os_str().is_empty() && !is_node_modules_bin(dir));
     std::env::join_paths(kept).map_or_default(|joined| joined.to_string_lossy().to_string())
 }
 

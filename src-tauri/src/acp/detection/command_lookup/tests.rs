@@ -163,3 +163,24 @@ fn managed_bin_dir_is_last_so_the_users_own_tool_wins() {
     );
     assert!(dirs.len() > 1);
 }
+
+/// A `claude` planted in a project's packages is never found, so detection and the sign-in never
+/// run it, even when no other one exists.
+#[test]
+fn a_program_in_a_projects_packages_is_never_found() {
+    let package_bin = std::env::temp_dir()
+        .join("project")
+        .join("node_modules")
+        .join(".bin");
+    let own_bin = std::env::temp_dir().join("own-bin");
+    let probe = FsProbe {
+        is_executable: &|path| path.starts_with(&package_bin),
+        list_dir: &|_| Vec::new(),
+        read_text: &|_| None,
+        login_ok: &|_, _, _, _| None,
+    };
+    let path = std::env::join_paths([&package_bin, &own_bin]).unwrap();
+    let dirs = candidate_bin_dirs(None, Some(&path), &probe, None, None);
+    assert_eq!(dirs.first(), Some(&own_bin));
+    assert_eq!(resolve_command("claude", &dirs, &probe), None);
+}

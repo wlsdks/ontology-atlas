@@ -1,6 +1,8 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use super::search_path::is_node_modules_bin;
+
 type LoginProbe<'a> = dyn Fn(&str, &Path, &[&str], &str) -> Option<bool> + 'a;
 
 /// Injected so tests judge without a real disk.
@@ -57,7 +59,8 @@ fn parse_version(name: &str) -> Option<Vec<u64>> {
     if parts.is_empty() { None } else { Some(parts) }
 }
 
-/// Order is a contract: the inherited `PATH` first; well-known locations only fill gaps.
+/// Order is a contract: the inherited `PATH` first; well-known locations only fill gaps. A
+/// project's `node_modules/.bin` on that `PATH` is never searched.
 pub(crate) fn candidate_bin_dirs(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
@@ -76,7 +79,7 @@ pub(crate) fn candidate_bin_dirs(
 
     if let Some(path) = path_env {
         for entry in std::env::split_paths(path) {
-            if !entry.as_os_str().is_empty() && entry.has_root() {
+            if entry.has_root() && !is_node_modules_bin(&entry) {
                 push(entry, &mut dirs);
             }
         }
