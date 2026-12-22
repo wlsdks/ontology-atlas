@@ -88,7 +88,7 @@ detail shows.
 Right, **the field**: one dot per file, grouped by folder. A dot is lit in a session's colour when that session
 certainly read it, a square when the file is not committed, a glow in the last minute, a ring when the file is not
 committed in two worktrees. The words name worktrees, never a conflict and never who edited: Git does not say who.
-A tag names a file only while its step runs or is the session's newest.
+A tag names a file only within the minute after the step that opened it.
 
 **Timeline.** A watch list left (this computer first, then sessions); a line with its area for cores or memory from raw
 5 s samples; under it bands for steps of 30 s or more with their command, flags for failed steps and commits, an amber
@@ -172,9 +172,9 @@ The website opens no repository: every Web cell is `Out of scope — the website
 | Reading | Out of scope — as above | labels without figures · Sessions: skeleton rows; field: `field.reading`; Timeline: `timeline.first` |
 | First minute | Out of scope — as above | figures from the second sample, about 5 s · Timeline: a short line from its start; commits before it may stand |
 | Hidden, then back | Out of scope — as above | last figures dim with their age until the first read · hidden over 10 s, steps and lights are gone and read again, `field.knownFrom` until then; Timeline: a gap, `computer.gap`, never joined |
-| No session | Out of scope — as above | figures as usual · `start.none.*`; field with grey squares; Timeline: this computer alone; Resources without sessions |
+| No session | Out of scope — as above | figures as usual · `start.none.title`, `empty.body`; field with grey squares; Timeline: this computer alone; Resources without sessions |
 | One session | Out of scope — as above | as usual · no ring legend; selecting it changes nothing on the field |
-| Twelve sessions | Out of scope — as above | as usual · rows of two lines, subagents as a count; hues for 1 to 5; list and watch list scroll |
+| Twelve sessions | Out of scope — as above | as usual · rows of two lines, subagents as a count; hues for 1 to 5; list and watch list scroll where they do not fit |
 | Waiting: one; several; pointer in the list; on another tab | Out of scope — as above | pill on the other tabs · one card; the longest as a card, others as rows; `bar.wait`; the pill |
 | Failed; quiet; finished, not looked at | Out of scope — as above | unchanged · the group's row with what failed, how long quiet, or files not committed |
 | Loaded | Out of scope — as above | red figures only when overloaded · Resources names the cause (`computer.cause.*`) |
@@ -190,11 +190,8 @@ The website opens no repository: every Web cell is `Out of scope — the website
 
 ## Copy
 
-New strings are in `messages/{en,ko,ja,zh}/workStatus.json` (`tab`, `bar`, `list`, `say`, `row`, `field`, `reads.files`,
-`timeline`, `resources`, `act.devServer`, `trees`, `platform`) and `atlasGit.json` (`monitorWorktrees`), listed under this
-spec in `tests/contract/messages/unread-message-keys.contract.test.ts` until a screen reads them. The 25 strings the
-product shows today change with their slice; their new words in four languages are in
-[the copy file](2026-12-22-work-monitor.copy.json). The Japanese and Chinese names were not tested with readers.
+The strings are in `messages/{en,ko,ja,zh}/workStatus.json` and, for the Git screen's line, `atlasGit.json`
+(`monitorWorktrees`). The Japanese and Chinese names were not tested with readers.
 
 | Key | Where it appears | English |
 |---|---|---|
@@ -216,7 +213,7 @@ the name before Running. No existing test does.
 
 ## New reads, as contracts
 
-Fields, never-lists and records are in `.claude/rules/surface-exceptions-workshop.md`, marked "Specified, not built". The
+Fields, never-lists and records are in `.claude/rules/surface-exceptions-workshop.md`, built. The
 safety review of 2026-12-22 is worked into R1, R4 and R7 to R9. All run only while Monitor is visible. Costs marked *measured* are **Mac**; the rest are estimates scaled from them.
 
 | Read | Page asks → Rust answers | Limits | Never leaves Rust | Cost at 20,000 files, 12 sessions |
@@ -272,7 +269,7 @@ a child Atlas spawned; an act may now also take one built from an offer's pid an
 The product designer's section. Pictures: files named `<tab>-<state>-<width>.png`, which the lead attaches to the pull request; the picture wins over a sentence here on arrangement, this sheet wins on values. All px are layout px. Widths: S = under 1200, M = 1200 to 1800, W = over 1800 (2400 is W under the shipped `.topology-ui-scale` zoom 1.1, so 2182 px wide; the title bar does not scale in the app, though it does in the pictures). Values marked "sample" in Data below are not read today.
 
 **Frame.** `PageHeaderBar` with the `panes` frame: title row 44, toolbar row 48, bottom line `--color-divider`. `TabBar placement="toolbar"`, `text-body-lg`, count after Sessions in `text-body` `--color-text-tertiary`. Page ground `--color-panel`. The text edge stands at the frame's gutter: 20 + 20 px from the rail at S and M, 66 at W.
-**Vitals** (right end of the toolbar, same place on every tab): label `text-body` tertiary, figure `text-display` weight 560 primary, unit `text-body` tertiary; gap 7 inside, 26 between (18 at S). Meter 126 x 16 for CPU (216 at W), 112 x 16 for memory (192 at W), radius 3, one cell a core or 4 GB, 1 px seams, empty cells `--color-border-strong`; no meter at S or on Resources. Ports in code type, two then `+n` (one at S). Overloaded: figure and word in `--workshop-act-text`. Off or unread: the words of `bar.off` / `bar.unread`, no figure. CPU and memory are one button to Resources; each port number is its own, to its row there.
+**Vitals** (right end of the toolbar, same place on every tab): label `text-body` tertiary, figure `text-display` weight 560 primary, unit `text-body` tertiary; gap 7 inside, 26 between (18 at S). Meter 126 x 16 for CPU (216 at W), 112 x 16 for memory (192 at W), radius 3, one cell a core or 4 GB, 1 px seams, empty cells `--color-border-strong`; no meter under 1400 px or on Resources, no unit under 1400. Ports in code type, two then `+n` (one under 1400). Overloaded: figure and word in `--workshop-act-text`. Off or unread: the words of `bar.off` / `bar.unread`, no figure. CPU and memory are one button to Resources; each port number is its own, to its row there.
 **Reads button**: the shipped `IconButton` (SlidersHorizontal, 28 px, tone muted), last in the toolbar; its panel opens with `right-0` instead of `left-0`. No other change to it.
 **Waiting pill** (tabs other than Sessions, 14 px after the tabs): height 32, radius card, padding 7 left 12 right, gap 8, ground `--color-amber-source-a12`, ink `--color-status-warning`; tile, name (max 120, 84 at S), "Needs you" at 560, age. More than one wait: `+n` after the age. Pictures `chart-waiting-1440`, `-1040`.
 **Tile** (the session's number, on every tab): 18 x 18 (16 in legends, plates and under bars), radius chip, 11.5/650, ink `--color-panel` on the session's colour; inverted (ink = colour, ground `--color-canvas`) only inside a coloured area. From 6 up the colour is `--work-session-more`.
@@ -306,7 +303,7 @@ The product designer's section. Pictures: files named `<tab>-<state>-<width>.png
 - Leaf grid: columns = round(sqrt(n x w / h)); pitch = w / columns by h / rows; dot radius = 22 % of the pitch between 0.6 and 1.8 (3.5 under 1,200 files). One dot is one file while the median pitch is at least 3 px, else 2, 4, 8 files, and the heading says so. Measured, 12,943 files, one file a dot: median pitch 3.3 at 1040, 5.4 at 1440, 7.4 at 1728, 9.9 at 2400; at 1040 5 % of dots are closer than 2.0.
 - Places hold: each file keeps a slot; a deleted file leaves a hole; a new file takes the first hole or one of the 6 % spare slots kept per leaf; a rename keeps its slot; a full leaf repacks alone. Plates freeze until a root or second folder appears or goes, or one drifts more than 10 %, or the page opens anew. A resize recomputes coordinates, never order.
 - Light: s = pitch / 7.2 held between 0.8 and 1.25. Read = disc radius 2.5 s; uncommitted = square 6.2 s, radius 1; newest session's colour, full strength at any age. Within 60 s: a halo of radius (11 + 7 g) x sqrt(clamp(pitch / 7, 1, 2)), the colour at 70 % to 24 % at 40 % of the radius to 0, and a white core of 1.3 s at 75 %. Changed in two worktrees: ring radius 5.6 s, 1.5 px, primary. While someone waits, marks drop to 84 % (the lowest that keeps all five hues over 3:1; session 3 is 3.1) and halos to 45 %.
-- Current file's tag: 28 high, radius card, `--color-canvas` ground, 1 px edge in the colour at 70 %, tile, file name in code body, 2 px lead to the dot. Only for a file opened by a running step or within 60 s; else the tile alone, 18 px, 2 px canvas ring. The tag never leaves its second folder: try dy -14, 12, -40, 24, -52, 38, -66 to the right (15 px off), left, then clamped; least overlap with names and tags wins; the name is cut in the middle down to 12 characters, then only the tile. A waiting or selected session's tile has a second 2 px ring, amber or its colour. Over 5 sessions: names for the 5 newest.
+- Current file's tag: 28 high, radius card, `--color-canvas` ground, 1 px edge in the colour at 70 %, tile, file name in code body, 2 px lead to the dot. Only for a file opened within the last minute, since a step's files are known only once it ended; else the tile alone, 18 px, 2 px canvas ring. The tag never leaves its second folder: try dy -14, 12, -40, 24, -52, 38, -66 to the right (15 px off), left, then clamped; least overlap with names and tags wins; the name is cut in the middle down to 12 characters, then only the tile. A waiting or selected session's tile has a second 2 px ring, amber or its colour. Over 5 sessions: names for the 5 newest.
 - Legend, 28 px row: heading 560 primary (with one session selected or hovered it names that session); unit and window tertiary; right: tiles of the sessions on the field (`6+` once for the neutrals) and "session number", the three marks, the ring and a 24 px button to the shared files. When it does not fit it drops, in order: the window, the unit (never while a dot is several files), the ring's words, the heading.
 **Sessions, pointer and keys.** Row hover: ground elevated, after 150 ms only its lights stay. Press, Enter: selects; again or Esc clears. Lit dot (nearest within 12 px): 18 px ring `--color-indigo-focus-ring`, card 380 wide (path 46 characters, then one row per session: tile, state, when), `Surface motion="overlay"`, elevated, border-strong, `--shadow-elevation-2`. Unlit dot: a one-line tooltip. Plates: nothing, arrow pointer. Canvas is `aria-hidden`; the opened row's files are its keyboard form, and focus on a file rings its dot. Shared files: 400 wide popover, 46 px rows, path then both sessions with their branches.
 
@@ -401,7 +398,7 @@ New e2e specs stand on `tests/e2e/work-status-bridge.ts`.
   (and its line in the `paths:` of `surface-exceptions-workshop.md`, or its glob test fails),
   the title bar's counts and their keys (`head.*`, `clock.*`, `computer.*` that no tab reads), and the
   tower spec's unread keys for the clock and rooms (`axis`, `foot`, `path`, `roster`, `tower.pressure`).
-- With the timeline: `signals/cpu-history.ts`, replaced by one history of load figures. At the close: the copy file.
+- With the timeline: `signals/cpu-history.ts`, replaced by one history of load figures. At the close the copy file, the clock's and rooms' keys, the `--work-run-*` tokens and the fit estimate went too.
 - Not used: `SessionTally` and `--measure-tally-cell`, which `feat/needs-input-layout` deletes.
 
 ## Build order
@@ -455,3 +452,10 @@ place of the picture's "can be removed", and one number from which colour stops 
 - 2026-12-22: after the review of the built steps slice: a skipped stretch is read back too, and a covered session gets its
   8 MiB again, at the same 2 MiB a read; a repository change clears the steps in Rust as well; a new conversation in the same
   process replaces the old steps; the masked forms are listed in the fifth exception.
+- 2026-12-22: built. What differs from the text above, each found while building: a step's files are known only when it ended,
+  so a tag names a file for a minute after and never while its step runs; the toolbar's bars and second port start at
+  1400 px, since the tabs and the pill need the room under it; a session pressed in a peak plate keeps the unit and span and
+  adds no Back step, as any choice within a tab; ports and names outside sessions leave the page 10 s after a hide; an agent
+  whose steps are not read is not called quiet for its age; `field.leftOut` says how many worktrees are not drawn in full, and
+  a load read that comes back is spoken. The copy file is deleted: its words are in the messages. Not checked here: criterion
+  8, which is a walk in the installed app, and the cost figures inside the app.
