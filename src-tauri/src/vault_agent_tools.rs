@@ -73,6 +73,8 @@ pub struct VaultAgentTool {
 pub struct VaultAgentToolReply {
     pub text: String,
     pub is_error: bool,
+    /// The server said it changed no file: it previewed, or found nothing to change.
+    pub wrote_nothing: bool,
 }
 
 static TOOLS: LazyLock<Vec<VaultAgentTool>> = LazyLock::new(load_tools);
@@ -165,10 +167,10 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
     })
 }
 
-/// The folder Atlas made the vault in: `<project>/atlas`, as the ACP chat pins it
-/// (`projectRootForVault`), and only while that project is a granted source and not a position
-/// the picker refuses (home, a system folder). Without it the server finds the repository by
-/// itself, which for `<project>/atlas` may be the vault alone.
+/// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
+/// source and not a position the picker refuses (home, a system folder). `read_picked_folder`
+/// tells the page the same answer, which its permission rules go by. Without it the server finds
+/// the repository by itself, which for `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {
         return None;
@@ -183,10 +185,23 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     .then(|| parent.to_path_buf())
 }
 
+/// `project_root` of a vault by the path the page holds, as a call names a folder.
+pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
+    let root = project_root(&vault_root(vault_path).ok()?)?;
+    Some(root.to_string_lossy().into_owned())
+}
+
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
 fn is_code_itself(vault: &Path) -> bool {
     confined_files::VaultRoot::open(vault)
         .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
+}
+
+/// Whether the repository the server would find around the vault is one the app refuses, and so
+/// never grants with the vault: Git answers with a home folder kept in Git from any folder below.
+fn stands_in_refused_repository(vault: &Path) -> bool {
+    vault.ancestors().any(|folder| folder.join(".git").exists())
+        && !matches!(crate::git::find_repo_root(vault), Ok(Some(_)))
 }
 
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.
@@ -203,7 +218,9 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     }
     kept.push(("OATLAS_VAULT".into(), vault.as_os_str().to_owned()));
     kept.push(("OATLAS_TOOL_PROFILE".into(), "construction".into()));
-    if let Some(root) = project_root(vault) {
+    if let Some(root) = project_root(vault)
+        .or_else(|| stands_in_refused_repository(vault).then(|| vault.to_path_buf()))
+    {
         kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
     }
     kept
@@ -267,6 +284,24 @@ fn stopped_unexpectedly(name: &str, reply: &VaultAgentToolReply) -> bool {
         && reply
             .text
             .starts_with(&format!("Error: Tool \"{name}\" stopped unexpectedly: "))
+}
+
+/// Whether a write's answer says no file changed: `changed` for the call, or for every row of a
+/// batch. An answer that says neither is not read as one or the other.
+fn says_nothing_was_written(text: &str) -> bool {
+    let Ok(answer) = serde_json::from_str::<Value>(text) else {
+        return false;
+    };
+    let changed = |row: &Value| row.get("changed").and_then(Value::as_bool);
+    changed(&answer).map_or_else(
+        || {
+            ["concepts", "relations", "patches"]
+                .iter()
+                .find_map(|rows| answer.get(rows)?.as_array())
+                .is_some_and(|rows| rows.iter().all(|row| changed(row) != Some(true)))
+        },
+        |changed| !changed,
+    )
 }
 
 /// One running server for one conversation and one vault.
@@ -583,10 +618,12 @@ impl Conversations {
             }
         };
         drop(held);
-        let (text, _) = cut_reply(&reply_text(&result));
+        let whole = reply_text(&result);
+        let (text, _) = cut_reply(&whole);
         self.remember(&key, name, &text);
         Ok(VaultAgentToolReply {
             is_error: result.get("isError").and_then(Value::as_bool) == Some(true),
+            wrote_nothing: says_nothing_was_written(&whole),
             text,
         })
     }
@@ -694,6 +731,9 @@ impl Conversations {
         )?;
         if stopped_unexpectedly(&write.name, &reply) {
             return Err(coded("tools-ended", "the tool stopped unexpectedly"));
+        }
+        if reply.wrote_nothing && !reply.is_error {
+            return Err(coded("tools-wrote-nothing", &write.name));
         }
         Ok(reply)
     }

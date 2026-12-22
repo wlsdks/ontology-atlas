@@ -122,6 +122,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 type PanelProps = Parameters<typeof VaultAgentPanel>[0];
@@ -246,6 +247,7 @@ describe('VaultAgentPanel', () => {
     // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
     native.on = true;
     vi.mocked(runAgentTurn).mockClear();
+    noteOpenedProject('/project/atlas', '/project');
     renderPanel({ vaultPath: '/project/atlas' });
     expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
     expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
@@ -497,6 +499,8 @@ describe('VaultAgentPanel', () => {
     it('asks again in another folder, so its code is never sent on the first folder\'s consent', async () => {
       native.on = true;
       vi.mocked(runAgentTurn).mockClear();
+      noteOpenedProject('/project-a/atlas', '/project-a');
+      noteOpenedProject('/project-b/atlas', '/project-b');
       const view = renderPanel({ vaultPath: '/project-a/atlas', provider: 'anthropic', localEndpoint: null });
       fireEvent.click(await screen.findByTestId('agent-scope-accept'));
       expect(await screen.findByTestId('construction-action')).toBeInTheDocument();

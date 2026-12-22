@@ -9,12 +9,12 @@ import { failureCopy, type FailureLookup } from '@/shared/lib/failures/failure-c
  */
 
 /**
- * The codes that prove a held write never reached the tool: the app refused it, or could not start
- * or reach the server, before the line went out (`vault_agent_tools.rs`), or the server refused
- * the call before running it (`tools-refused`, a JSON-RPC error). Any other rejection, a new code
- * or an uncoded one included, leaves the write unconfirmed: calling a write that may be on disk
- * "not written" is the one false sentence this card must not say. `approval-not-written.contract`
- * holds the list to `unanswered()`'s arms.
+ * The codes that prove a held write is not on disk: the app refused it, or could not start or
+ * reach the server, before the line went out (`vault_agent_tools.rs`); the server refused the call
+ * before running it (`tools-refused`, a JSON-RPC error); or it answered that it changed no file
+ * (`tools-wrote-nothing`). Any other rejection, a new code or an uncoded one included, leaves the
+ * write unconfirmed: calling a write that may be on disk "not written" is the one false sentence
+ * this card must not say. `approval-not-written.contract` holds the list to `unanswered()`'s arms.
  */
 export const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
   'held-write-unknown',
@@ -22,6 +22,7 @@ export const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
   'tool-arguments-invalid',
   'tools-unavailable',
   'tools-refused',
+  'tools-wrote-nothing',
   'vault-root-not-granted',
   'vault-path-unresolvable',
 ]);

@@ -19,19 +19,23 @@ use super::provider::{
 use super::scope::{ScopeCount, SendScope, counted_chars};
 use super::tool_branches::{
     CallEnd, CallPorts, GateQuestion, HeldWrite, ServerReply, ToolBranches, ToolExecution,
-    failed_execution,
+    failed_execution, naming_its_folder,
 };
 
-/// Rounds an ordinary turn may take: the structural ceiling on autonomous runaway.
-pub(crate) const AGENT_ROUND_CAP: u32 = 6;
-/// Rounds a Build from code turn may take: a survey, the concepts, the relations, a check, the
+/// Requests an ordinary turn may send, the closing one without tools included, so the screen can
+/// name it: the structural ceiling on autonomous runaway.
+pub(crate) const AGENT_ROUND_CAP: u32 = 7;
+/// The same for a Build from code turn: a survey, the concepts, the relations, a check, the
 /// binding and the finalize each need at least one. 24 x 16 calls stays below the bridge's 512.
 pub(crate) const CONSTRUCTION_ROUND_CAP: u32 = 24;
 /// Tool calls one round may make; the rest are answered without running.
 pub(crate) const AGENT_TOOL_CALLS_PER_ROUND: usize = 16;
-/// Folder characters after which a turn stops reading: once a round's reads pass it, the model
-/// is asked once more, with no tools, to answer from what it has read.
+/// Folder characters after which an ordinary turn stops reading: once a round's reads pass it, the
+/// model is asked once more, with no tools, to answer from what it has read.
 pub(crate) const AGENT_TURN_VAULT_CHAR_CAP: usize = 40_000;
+/// The same for a Build from code turn: every round may carry a full reply, and what was read
+/// stays about half of a 200,000-token window, since each request sends all of it again.
+pub(crate) const CONSTRUCTION_VAULT_CHAR_CAP: usize = 400_000;
 
 /// One send of one body, with the scope its audit line declares.
 pub(crate) struct OutboundSend<'a> {
@@ -89,6 +93,8 @@ pub(crate) trait Server {
     fn tools(&self) -> Vec<AgentTool>;
     /// `Err` carries the failure text; only its leading code reaches the model.
     fn call(&mut self, name: &str, args: &Json) -> Result<ServerReply, String>;
+    /// The project the vault stands in, when the person opened that too.
+    fn opened_project(&self) -> Option<String>;
 }
 
 /// The panel's answer to each gated call. `None` means the turn was cancelled while it waited;
@@ -316,10 +322,10 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
     let mut events = Events { sink, seq: 0 };
     let adapter = Adapter::for_turn(request.provider, request.construction);
     let model = adapter.model(request.model.as_deref());
-    let round_cap = if request.construction {
-        CONSTRUCTION_ROUND_CAP
+    let (round_cap, folder_budget) = if request.construction {
+        (CONSTRUCTION_ROUND_CAP, CONSTRUCTION_VAULT_CHAR_CAP)
     } else {
-        AGENT_ROUND_CAP
+        (AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP)
     };
     let tools = server.tools();
     let mut sender = Sender {
@@ -358,7 +364,8 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
         }
     };
 
-    while totals.rounds < round_cap {
+    // The last request is kept for the closing one below.
+    while totals.rounds + 1 < round_cap {
         if stop.is_requested() {
             finish!(AgentTurnEventBody::Cancelled);
         }
@@ -441,6 +448,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             if stop.is_requested() {
                 break;
             }
+            let call = naming_its_folder(call, || server.opened_project());
             let execution: ToolExecution = if index >= AGENT_TOOL_CALLS_PER_ROUND {
                 failed_execution(&call.name, "too_many_tool_calls_this_round")
             } else {
@@ -449,7 +457,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
                     gate: &mut *gate,
                     events: &mut events,
                 };
-                match branches.run(call, &mut site) {
+                match branches.run(&call, &mut site) {
                     CallEnd::Done(execution) => execution,
                     CallEnd::Failed(message) => failed_execution(
                         &call.name,
@@ -490,7 +498,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             finish!(AgentTurnEventBody::Cancelled);
         }
         // Past the folder budget the turn reads no more, and answers from what it has read.
-        if count.vault_chars() > AGENT_TURN_VAULT_CHAR_CAP {
+        if count.vault_chars() > folder_budget {
             break;
         }
     }

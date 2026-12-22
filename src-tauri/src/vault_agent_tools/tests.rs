@@ -723,6 +723,119 @@ fn a_handler_that_stopped_unexpectedly_on_apply_is_unconfirmed_and_a_refusal_is_
 }
 
 #[test]
+fn a_held_write_the_server_answered_without_writing_is_not_applied() {
+    let long_title = "x".repeat(REPLY_CHAR_CAP);
+    let nothing = [
+        json!({"ok": true, "changed": false, "confirmed": false}).to_string(),
+        json!({"ok": true, "slug": "elements/a", "changed": false}).to_string(),
+        json!({"concepts": [{"slug": "elements/a", "ok": false, "error": long_title}]}).to_string(),
+        json!({"relations": [{"ok": true, "alreadyExists": true, "changed": false}, {"ok": false}]})
+            .to_string(),
+        json!({"concepts": []}).to_string(),
+    ];
+    let written = [
+        json!({"ok": true, "changed": true, "confirmed": true}).to_string(),
+        json!({"concepts": [{"ok": false}, {"ok": true, "changed": true}]}).to_string(),
+        json!({"ok": true, "patches": [{"ok": true, "changed": true}]}).to_string(),
+        "Bound it.".to_string(),
+    ];
+    let vault = temp_dir("nothing-written");
+    let replies: Vec<Value> = nothing
+        .iter()
+        .chain(&written)
+        .map(|text| json!({"text": text}))
+        .collect();
+    std::fs::write(
+        vault.join(SCRIPTED_REPLIES),
+        Value::Array(replies).to_string(),
+    )
+    .unwrap();
+    let conversations = Conversations::default();
+    let vault_path = vault.to_string_lossy().into_owned();
+    let apply = || {
+        conversations.hold("main", "c1", &vault, "h", "patch_concept", "{}".into());
+        conversations.apply_held(fake_program, "main", "c1", &vault_path, "h")
+    };
+    for text in &nothing {
+        let refused = apply().map(|reply| reply.text);
+        assert_eq!(
+            refused,
+            Err("tools-wrote-nothing: patch_concept".to_string()),
+            "{text:.80}"
+        );
+    }
+    for text in &written {
+        assert!(apply().is_ok(), "{text}");
+    }
+    conversations.close("main", "c1");
+}
+
+fn git_repository(folder: &Path) {
+    let made = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(folder)
+        .status()
+        .unwrap();
+    assert!(made.success(), "git init");
+}
+
+/// The repository root the child is told, if any; without one it asks Git from the vault.
+fn told_repository(vault: &Path) -> Option<PathBuf> {
+    child_environment(vault)
+        .into_iter()
+        .find(|(name, _)| name == "OATLAS_REPO_ROOT")
+        .map(|(_, value)| PathBuf::from(value))
+}
+
+/// Git answers with a home folder kept in Git from any folder below it. The app takes no such
+/// folder for a repository (`git::find_repo_root`), so it is not the server's to read either. A
+/// bundle stands in for home here: the app refuses both alike.
+#[test]
+fn a_repository_the_app_refuses_is_not_the_childs_to_read() {
+    let base = temp_dir("refused-repository");
+    let refused = base.join("Home.app");
+    let vault = refused.join("notes");
+    std::fs::create_dir_all(&vault).unwrap();
+    git_repository(&refused);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    assert_eq!(told_repository(&vault), Some(vault.clone()));
+}
+
+/// Connected after the folder was opened, so no launch has granted the repository yet.
+#[test]
+fn a_map_inside_its_connected_repository_is_built_from_that_repository() {
+    let repository = temp_dir("connected-repository");
+    git_repository(&repository);
+    let vault = repository.join("docs/ontology");
+    std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    std::fs::write(
+        vault.join(".ontology-atlas/project-sources.json"),
+        json!({"contractVersion": 1, "bindings": [{
+            "projectSlug": "projects/shop",
+            "rootPath": repository.to_string_lossy(),
+            "kind": "git"
+        }]})
+        .to_string(),
+    )
+    .unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    assert_eq!(
+        told_repository(&vault),
+        None,
+        "the child is held to the map"
+    );
+    let mut git = Command::new("git");
+    git.args(["rev-parse", "--show-toplevel"])
+        .current_dir(&vault);
+    git.env_clear().envs(child_environment(&vault));
+    let top = String::from_utf8(git.output().unwrap().stdout).unwrap();
+    assert_eq!(
+        crate::verbatim::canonicalize(PathBuf::from(top.trim())).unwrap(),
+        crate::verbatim::canonicalize(&repository).unwrap()
+    );
+}
+
+#[test]
 fn a_vault_path_that_does_not_resolve_is_coded_before_a_child_starts() {
     let vault = temp_dir("unresolvable");
     let missing = vault.join("gone");

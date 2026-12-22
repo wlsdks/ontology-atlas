@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { AgentTurn, ScreenContextSnapshot } from '@/features/vault-agent';
-import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
+import { AGENT_ROUND_CAP, type AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 import { foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
 
@@ -22,7 +22,7 @@ interface RecordedCase { provider: string; name: string; question: string; scree
 interface Departure {
   file: string;
   case: string;
-  changes: ({ path: string; value: unknown } | { path: string; replace: { from: string; to: string } })[];
+  changes: ({ path: string; value: unknown } | { path: string; replace: { from: string; to: string } } | { path: string; remove: true })[];
 }
 
 const streams = readGolden<{ cases: { provider: string; name: string; events: AgentTurnEvent[] }[] }>('event-streams.json').cases;
@@ -65,7 +65,8 @@ function expectedTurn(entry: RecordedCase): AgentTurn {
     const keys = change.path.slice('turn.'.length).split(/[.[\]]+/).filter(Boolean);
     const last = keys.pop()!;
     const holder = keys.reduce<Record<string, unknown>>((node, key) => node[key] as Record<string, unknown>, turn);
-    holder[last] = 'value' in change ? change.value : String(holder[last]).replace(change.replace.from, change.replace.to);
+    if ('remove' in change) (holder as unknown as unknown[]).splice(Number(last), 1);
+    else holder[last] = 'value' in change ? change.value : String(holder[last]).replace(change.replace.from, change.replace.to);
   }
   return turn as unknown as AgentTurn;
 }
@@ -127,7 +128,7 @@ describe('a reply cut at the output limit', () => {
     const entry = recorded.find((candidate) => candidate.provider === 'anthropic' && candidate.name === 'tool-call-and-citation')!;
     const events: AgentTurnEvent[] = [
       { seq: 0, kind: 'text', paragraphs: [{ text: 'The first half of', citations: [] }], grounding: 'unread', sources: [], nextStep: null },
-      { seq: 1, kind: 'notice', code: 'output-limit', round: 1, cap: 6 },
+      { seq: 1, kind: 'notice', code: 'output-limit', round: 1, cap: AGENT_ROUND_CAP },
       { seq: 2, kind: 'done' },
     ];
     const turn = events.reduce((folded, event) => foldTurnEvent(folded, event, NOTICES), started(entry));

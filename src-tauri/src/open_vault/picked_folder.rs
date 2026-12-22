@@ -4,20 +4,43 @@ use confined_files::VaultRoot;
 use folder_answers::listed_folder::FOLDER_UNREADABLE;
 use folder_answers::picked_folder::{self, PickedFolder};
 use folder_answers::project_outline::{self, OutlineOf, ProjectOutline};
+use serde::Serialize;
 
 use super::pool::{Pool, run_on};
 use crate::vault::scope::{canonical_root, canonical_source_root};
+use crate::vault_agent_tools::project_root;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OpenedFolder {
+    #[serde(flatten)]
+    picked: PickedFolder,
+    /// The project the map stands in, when the person opened that project too; `null` when only
+    /// the map was opened, whatever its folder is called.
+    project_root: Option<String>,
+}
 
 /// Fails with `vault-root-not-granted` for a folder the person gave no access to, or
 /// `folder-unreadable`.
 #[tauri::command]
-pub(crate) async fn read_picked_folder(root_path: String) -> Result<PickedFolder, String> {
-    let read = move || {
-        let root = VaultRoot::open(&canonical_root(&root_path)?)
-            .map_err(|_| FOLDER_UNREADABLE.to_string())?;
-        Ok(picked_folder::read_picked_folder(&root))
+pub(crate) async fn read_picked_folder(root_path: String) -> Result<OpenedFolder, String> {
+    run_on(Pool::Read, move || Ok(opened_folder(&root_path))).await?
+}
+
+fn opened_folder(root_path: &str) -> Result<OpenedFolder, String> {
+    let path = canonical_root(root_path)?;
+    let root = VaultRoot::open(&path).map_err(|_| FOLDER_UNREADABLE.to_string())?;
+    let picked = picked_folder::read_picked_folder(&root);
+    let opens = match picked.map.as_deref() {
+        Some(map) if !map.is_empty() => path.join(map),
+        _ => path,
     };
-    run_on(Pool::Read, move || Ok(read())).await?
+    let project_root = project_root(&opens).map(|root| root.to_string_lossy().into_owned());
+    Ok(OpenedFolder {
+        picked,
+        project_root,
+    })
 }
 
 /// Fails with `source-root-not-granted` for a project the person gave no access to, or
@@ -41,6 +64,28 @@ fn outline_of(root_path: &str, of: OutlineOf) -> Result<ProjectOutline, String> 
 mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
+
+    #[test]
+    fn the_folder_around_a_map_is_its_project_only_when_it_was_opened() {
+        let base = crate::test_folder::TestFolder::plain("picked-project");
+        let project = base.join("shop");
+        let map = project.join("atlas");
+        std::fs::create_dir_all(&map).unwrap();
+        let project_of =
+            |path: &std::path::Path| opened_folder(&path.to_string_lossy()).unwrap().project_root;
+        let named = Some(project.to_string_lossy().into_owned());
+
+        let whole = EnforcedScope::granting(std::slice::from_ref(&project));
+        assert_eq!(project_of(&map), named, "the empty map Create opens");
+        let note = "---\nkind: project\ntitle: Shop\n---\n";
+        std::fs::write(map.join("shop.md"), note).unwrap();
+        assert_eq!(project_of(&map), named);
+        assert_eq!(project_of(&project), named, "the map inside is what opens");
+        drop(whole);
+
+        let _map_only = EnforcedScope::granting(std::slice::from_ref(&map));
+        assert_eq!(project_of(&map), None);
+    }
 
     #[test]
     fn a_project_is_not_listed_for_its_map_alone() {

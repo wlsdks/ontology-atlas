@@ -75,6 +75,8 @@ vi.mock('@/shared/lib/agent-undo', () => ({
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
 
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
+import { approvalOutcome } from './approval-outcome';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -421,6 +423,45 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
       reason: 'ask-every-write',
       calls: [{ name: 'connect_project_source', shown: 'Would bind it. Nothing written yet.', shownKind: 'preview', args: { ...input, confirm: true } }],
     });
+  });
+
+  it('knows a build was finished once its held finalize is applied, and not before', async () => {
+    runner.streams.push(writeTurn('finalize_project_meaning', { projectSlug: 'projects/p' }, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.buildFromCode('Build the map'); });
+    expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
+    await act(async () => { await result.current.apply(); });
+    expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  });
+
+  it('has the connected code read again after a write, applied at once or from the card', async () => {
+    const before = lookAtGitAgain();
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn('connect_project_source', { projectSlug: 'projects/p', rootPath: '/elsewhere' }, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    await act(async () => { await result.current.send('Connect it'); });
+    await act(async () => { await result.current.apply(); });
+    expect(lookAtGitAgain()).toBe(before + 3);
+  });
+
+  it('counts nothing for a write the server answered without writing, and still closes its undo step', async () => {
+    undo.ready = true;
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, applied: false } : event)));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
+    expect(undo.calls).toEqual(['begin', 'note', 'close', 'end']);
+  });
+
+  it('never says applied when the server answered that it wrote nothing', async () => {
+    bridge.rejection = 'tools-wrote-nothing: patch_concept';
+    runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'held'));
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('Fix it'); });
+    await act(async () => { await result.current.apply(); });
+    expect(result.current.approval?.status).toBe('failed');
+    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
+    expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
   });
 
   it('says which applied write the server refused', async () => {

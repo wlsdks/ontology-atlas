@@ -156,6 +156,7 @@ vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   isTrackedByUndo: async () => undo.tracked,
 }));
 
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
@@ -2107,6 +2108,7 @@ describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a
 
   async function startBuild(onWorkReceipt?: (receipt: AcpWorkReceipt) => void) {
     bridge.permissionVerdict = 'ask';
+    noteOpenedProject('/code/atlas', '/code');
     const startsBefore = bridge.starts;
     const hook = renderHook(() => useAcpSession({ runtimeId, vaultRoot: '/code/atlas', mcpServers: [{ name: 'atlas-vault' }], rememberChoices: true, onWorkReceipt }));
     const starting = hook.result.current.start();

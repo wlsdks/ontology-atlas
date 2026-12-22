@@ -17,6 +17,7 @@ import {
   isAgentUndoAvailable,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
@@ -25,6 +26,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
+import { FINALIZE_TOOL } from './transcript-view';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -128,6 +130,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     void closeVaultAgentTools(conversationId);
   }, [stop, resourceKey, conversationId]);
 
+  /** Connecting code changes no note, so the folder's refresh alone would not show it. */
+  const readWrittenFolder = useCallback(() => {
+    void vault.refresh();
+    lookAtGitAgain();
+  }, [vault]);
+
   const sendTurn = useCallback(
     async (text: string, { construction = false }: { construction?: boolean } = {}) => {
       const provider = args.provider;
@@ -161,6 +169,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const undoTaken = { value: false };
       const held: WaitingToolCall[] = [];
       let writesSent = 0;
+      /** A write let through the gate whose result has not landed. */
+      let writeOut = false;
       let reason: AgentToolApproval['reason'] = 'policy';
 
       // Everything below runs in try/finally: the turn reaches the app's bridge, which can reject,
@@ -195,9 +205,10 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           },
           async onEvent(event) {
             folded = foldTurnEvent(folded, event, args.notices);
-            if (event.kind === 'toolResult' && event.applied) {
+            if (event.kind === 'toolResult' && writeOut) {
+              writeOut = false;
               closeUndoGroup(conversationId);
-              if (event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
+              if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
             if (event.kind === 'writeHeld') held.push(waitingCall(event));
             // A turn's words and totals are drawn with the tool row that follows them, as they always were.
@@ -210,6 +221,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             if (decision.answer.kind === 'write' && decision.answer.apply) {
               noteUndoToolStarted(conversationId);
               writesSent += 1;
+              writeOut = true;
             }
             return decision.answer;
           },
@@ -245,13 +257,19 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         }
       }
       // The folder watch follows too; this makes the map current before the next question.
-      if (writesSent > 0) void vault.refresh();
+      if (writesSent > 0) readWrittenFolder();
     },
-    [args, systemPrompt, resourceKey, conversationId, addToSummary, vault],
+    [args, systemPrompt, resourceKey, conversationId, addToSummary, readWrittenFolder],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
   /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
   const buildFromCode = useCallback((request: string) => sendTurn(request, { construction: true }), [sendTurn]);
+
+  /** The card belongs to the last turn: a new one answers it first. */
+  const markFinalizeApplied = useCallback(() => {
+    setTurns((current) => current.map((turn, index) =>
+      index === current.length - 1 && turn.construction ? { ...turn, finalizeApplied: true } : turn));
+  }, []);
 
   /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */
   const apply = useCallback(async () => {
@@ -281,7 +299,10 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         if (!reply) failures.push({ id: call.id, text: 'desktop_bridge_unavailable', from: 'app' });
         else if ('rejected' in reply) failures.push({ id: call.id, text: reply.rejected, from: 'app' });
         else if (reply.isError) failures.push({ id: call.id, text: reply.text, from: 'tool' });
-        else addToSummary(countWrite(call.name, call.args));
+        else {
+          addToSummary(countWrite(call.name, call.args));
+          if (call.name === FINALIZE_TOOL) markFinalizeApplied();
+        }
       }
     } finally {
       if (undoTaken) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
@@ -289,9 +310,9 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       setApproval((latest) => latest?.id === current.id
         ? { ...latest, status: failures.length > 0 ? 'failed' : 'applied', ...(failures.length > 0 ? { failures } : {}) }
         : latest);
-      void vault.refresh();
+      readWrittenFolder();
     }
-  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, vault]);
+  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, markFinalizeApplied, readWrittenFolder]);
 
   const cancelApproval = useCallback(() => {
     setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));
