@@ -1,12 +1,12 @@
-import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates, useReviewRows } from "@/features/vault-ontology";
+import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { useProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
-import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
+import { recheckLineState } from "./recheck-line-counts";
+import { useToReviewCounts } from "./use-to-review-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
@@ -24,11 +24,7 @@ export function MapRecheckLine({ nodes, vaultHandle, onSelectNode }: {
   const t = useTranslations("topology.recheckLine");
   const navigate = useNavigate({ from: "/$locale" });
   const evidence = useMapEvidenceStates({ nodes, enabled: true });
-  const review = useReviewRows();
-  const counts = useMemo(
-    () => (review.reading ? null : recheckLineCounts(nodes ?? NO_NODES, review.rows, evidence.stalePaths)),
-    [nodes, review, evidence.stalePaths],
-  );
+  const counts = useToReviewCounts(nodes, evidence);
   const state = recheckLineState(counts, evidence.availability);
   if (state.kind === "hidden") return null;
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;

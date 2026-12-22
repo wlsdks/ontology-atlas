@@ -5,6 +5,7 @@ import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation
 import type { HexCamera } from "@/shared/lib/navigation/last-place";
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
+import { useToReviewCounts } from "../map-readouts/use-to-review-counts";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
 import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidenceAvailability } from "@/features/vault-ontology";
 
@@ -48,6 +49,7 @@ export function TopologyHexBoardSurface({
   const relief = useHexRelief();
   const evidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
   const measured = evidence.availability === "measured";
+  const toReview = useToReviewCounts(insightNodes, evidence)?.total ?? 0;
   const { placement, onPlacement } = useHexPlacement(vaultKey);
   const staleFiles = useMemo(() => {
     const m = new Map<string, string>();
@@ -111,7 +113,7 @@ export function TopologyHexBoardSurface({
         </span>
         <span data-testid="hex-board-legend-changed" className="flex items-center gap-1.5">
           <TrustSwatch fill="var(--map-hex-face-changed)" stroke="var(--color-status-warning)" strokeWidth={1.6} />
-          {t("legendChanged", { count: tally.changed })}
+          {toReview > tally.changed ? t("legendChangedPart", { count: tally.changed, total: toReview }) : t("legendChanged", { count: tally.changed })}
         </span>
         <span data-testid="hex-board-legend-unchecked" className="flex items-center gap-1.5">
           <TrustSwatch fill="var(--map-hex-face)" stroke="var(--map-hex-rim-unknown)" dashed />

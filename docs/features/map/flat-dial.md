@@ -30,8 +30,8 @@ itself is pointed at or selected, because place and name already say what it
 contains. Domain names are large, bold and horizontal,
 with a quieter caption naming the domain's reach in partner domains, "Depends on
 1 · Used by 3" (a zero side left out, figures aligned as table columns), or "No
-dependency with another domain" when it has none either way; a stale count
-follows it. The INDEX and the detail panel keep the membership counts. Capability names are one weight lighter, in the secondary ink.
+dependency with another domain" when it has none either way; how many of its
+members are to review, capabilities and elements, follows it, the count Neural's title gives. The INDEX and the detail panel keep the membership counts. Capability names are one weight lighter, in the secondary ink.
 Concepts outside every domain sit together under one caption with their count.
 
 The layout is deterministic: the domain order and positions come from
@@ -61,7 +61,7 @@ as the zoom opens. Concepts outside every domain shrink the same way, and an
 element dot never takes more of the pitch to its neighbour than leaves them apart. When the
 free map is too small for every title block, or the name rows alone would show
 the picture clearly larger, the layout is fitted to the name rows and the
-captions rest: a resting caption draws only a stale count, and a pointed-at or
+captions rest: a resting caption draws only what is to review, and a pointed-at or
 selected domain shows its whole caption; the resting lines, the scope line and
 the key still state the connections. A rebuild that keeps remembered
 positions keeps that choice. The hub reserves the circle

@@ -210,8 +210,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     (the recent-changes lens, which marks the View segment with a dot while on),
     layout (Auto-arrange, Replay) and the Documents door, and the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
-    counts the concepts to recheck ("3 to recheck · 1 changed after review · 1
-    needs a decision", each concept once) and opens Changes on To recheck; while
+    counts the concepts to review ("3 to review · 1 changed after review · 1
+    needs a decision", each concept once), the word and the count every legend and
+    domain title on the map uses, and opens Review on To review; while
     no code was compared it reads "Code not compared yet · Connect code folder"
     and selects the project whose code folder is not connected, where the source
     picker sits; with nothing due and the code compared it is hidden. Where the
@@ -243,7 +244,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   after the description (amber), or it was not compared (hatched, dashed rim), by
   the same rule and Git walk as the MCP server's `validate_vault`; a capability
   whose agent recheck still stands reads as matching. The legend counts the three
-  states, which sum to the capability tiles. The five changed tiles with the most
+  states, which sum to the capability tiles, and says how many of the folder's concepts to
+  review those capabilities are. The five changed tiles with the most
   direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
   full amber rim; the legend names number 1, or, with none changed, says every code
   feature matches its code. Hex alone rests coloured, in amber for that one fact
@@ -255,7 +257,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Code changed only" keeps the changed tiles, naming the
+  gaps between tiles, never across one. "◐ Only capabilities to review" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
   the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
@@ -313,7 +315,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project its own ink, named beside it at rest. In the app a stale concept's cell is
+  its cluster and the project its own ink, named beside it at rest. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`
@@ -326,7 +328,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   or context fails, the canvas painter draws the same frame as flat discs and lines
   with no shell; picking, names and every count are the same in both
   (`src/widgets/ontology-map/neural-gl/README.md`). Every domain carries its name and a count line (capabilities,
-  elements, stale) above its cluster, placed before any capability name. Titles
+  elements, to review) above its cluster, placed before any capability name. Titles
   stand nearest first: a title that would sit on another cluster or a nearer title
   fades out, and with a focus a receded title gives way to the lit names. While any
   of a cluster is on screen its title stays inside the free area under the chrome.
@@ -392,7 +394,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   reduced motion shows none and the fly-to arrives at once. Auto-arrange, Fit Map
   and `0` glide a turned cloud back to its rest pose and fit it; under reduced
   motion it arrives at once. The legend
-  at the bottom centre names capability, element and stale, the two arc keys
+  at the bottom centre names capability, element and to review, the two arc keys
   with a focus, and the indirect key with a selection that has indirect dependents. Pitch stays between 0.15 and 0.95 rad. After closing the detail
   panel, Fit Map leaves the retained selection and returns to the whole map. Gates:
   `tests/e2e/map/neural/`.
