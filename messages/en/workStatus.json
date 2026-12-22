@@ -12,7 +12,7 @@
     "ended": "Session ended",
     "started": "started {time}",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count, plural, one {# needs input} other {# need input}}",
+    "waiting": "{count, plural, one {# needs you} other {# need you}}",
     "cleanup": "{count} to clean up",
     "onStage": "{count} on stage",
     "below": "{count} below"

@@ -206,7 +206,7 @@
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "goTo_changes": "レビューへ移動",
       "goTo_workStatus": "実行中画面へ移動",
-      "goTo_forYou": "入力待ちへ移動",
+      "goTo_forYou": "確認待ちへ移動",
       "goTo_today": "今日へ移動",
       "goTo_organizationMap": "マップへ移動",
       "goTo_flow": "フローへ移動",
