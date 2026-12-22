@@ -6,16 +6,22 @@
 #                 `app_local_data_dir`, which are the app data folder on macOS
 #   path          under the place; `<…>` stands for a name made when it runs
 #   owner         the one module that writes it; a page file until that write is a Rust operation
-#   written_by    the owner's functions that write it
+#   written_by    the owner's functions that write it. One that only writes the path its caller gives
+#                 is in PASSES_ON of the test instead, and its callers are named here
+#   also_written_by  the functions of another module that write it too, by their whole names, or the
+#                 page file that does until that write is a Rust operation
 #   kind          record, derived, log or scratch: what a build does with a newer one (2.1)
 #   consent       true where it holds what the person allowed; absent, it holds none
 #   format        the number, or the name, this build writes, or takes a file that names none to
 #                 be; absent, neither writer nor reader has one
-#   format_of     the program whose format the bytes are, where that is not Atlas: a newer build of
-#                 Atlas changes nothing in them, so the line needs no `newer_case`
+#   format_of     the program whose format the bytes are, where that is not Atlas, one of the test's
+#                 closed list: a newer build of Atlas changes nothing in them, so the line needs no
+#                 `newer_case`
 #   format_field  how the file spells it, where that is not `format`
 #   cap           what the owner's code bounds it by, as it writes or as it reads; absent, nothing
 #   newer_case    the test that a newer build's file is kept as it is
+#   told_apart_by  where one case holds for several lines, the one module that tells a newer build's
+#                 file from this build's for all of them
 #
 # A temporary beside its target, and the copy a damaged file is set aside as, belong to the target's
 # line. Held by `crates/act-door/tests/app_files_inventory.rs`, and for the page's files by
@@ -25,7 +31,7 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist", "set_aside_damaged"]
+written_by = ["Registry::persist", "read_restorable"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -34,7 +40,7 @@ cap = "1 MiB"
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist_sources", "set_aside_damaged"]
+written_by = ["Registry::persist_sources", "read_restorable"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -191,11 +197,20 @@ kind = "derived"
 place = "app-data"
 base = "app_local_data_dir"
 path = "source-briefing/.ontology-atlas/llm-audit.jsonl"
-owner = "ontology_atlas::llm_audit::log_file"
-written_by = ["open_audit_file", "windows::open_audit_file"]
+owner = "ontology_atlas::llm_audit"
+written_by = ["reserve"]
 kind = "log"
 format = 1
 format_field = "v"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
+path = "source-briefing/.ontology-atlas/.gitignore"
+owner = "confined_files::vault_sidecar"
+written_by = ["VaultSidecar::write_ignore_if_absent"]
+kind = "derived"
+format_of = "Git"
 
 [[file]]
 place = "app-data"
@@ -223,15 +238,15 @@ kind = "derived"
 [[file]]
 place = "app-data"
 path = "models/bge-m3/model-f16.safetensors.converting"
-owner = "ontology_atlas::llm::embed::builtin::convert"
-written_by = ["convert"]
+owner = "ontology_atlas::llm::embed::builtin"
+written_by = ["ModelStore::convert_download"]
 kind = "scratch"
 
 [[file]]
 place = "app-data"
 path = "models/bge-m3/download/<file>.part"
 owner = "ontology_atlas::llm::embed::builtin::download"
-written_by = ["open_part"]
+written_by = ["Downloader::one"]
 kind = "derived"
 format_of = "Hugging Face"
 
@@ -254,7 +269,8 @@ kind = "record"
 place = "app-data"
 path = "runtimes/node/<archive>"
 owner = "ontology_atlas::acp::install::node"
-written_by = ["download_with_progress"]
+written_by = ["ensure_managed_node"]
+also_written_by = ["ontology_atlas::acp::install::setup::run::run_node"]
 kind = "scratch"
 
 [[file]]
@@ -277,7 +293,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.credentials.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["link_credentials"]
+written_by = ["prepare_isolated_config"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -308,7 +324,7 @@ format_of = "Codex"
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["link_credentials"]
+written_by = ["prepare_isolated_config"]
 kind = "derived"
 format_of = "Codex"
 
@@ -316,14 +332,14 @@ format_of = "Codex"
 place = "app-data"
 path = "bin/<program>"
 owner = "ontology_atlas::agent_setup::stable_copy"
-written_by = ["replace"]
+written_by = ["install_stable_copy"]
 kind = "derived"
 
 [[file]]
 place = "app-data"
 path = "bin/<program>.version"
 owner = "ontology_atlas::agent_setup::stable_copy"
-written_by = ["replace"]
+written_by = ["install_stable_copy"]
 kind = "derived"
 
 [[file]]
@@ -340,6 +356,7 @@ place = "vault"
 path = ".gitignore"
 owner = "confined_files::vault_sidecar"
 written_by = ["VaultSidecar::write_ignore_if_absent"]
+also_written_by = ["src/shared/lib/vault-folder/vault-sidecar.ts"]
 kind = "derived"
 format_of = "Git"
 
@@ -356,8 +373,8 @@ cap = "4,000 lines"
 [[file]]
 place = "vault"
 path = "llm-audit.jsonl"
-owner = "ontology_atlas::llm_audit::log_file"
-written_by = ["open_audit_file", "windows::open_audit_file"]
+owner = "ontology_atlas::llm_audit"
+written_by = ["reserve"]
 kind = "log"
 format = 1
 format_field = "v"
@@ -407,7 +424,7 @@ cap = "1 MiB"
 place = "vault"
 path = "analyses/<record>.md"
 owner = "ontology_atlas::analysis_archive"
-written_by = ["publish_exclusively", "publish_held"]
+written_by = ["append_after_open"]
 kind = "record"
 format = "atlas-analysis/v1"
 format_field = "analysis_schema"
@@ -416,8 +433,8 @@ cap = "2,000,000 bytes"
 [[file]]
 place = "vault"
 path = "meaning-transitions/<record>.md"
-owner = "ontology_atlas::meaning_transition_archive::confined"
-written_by = ["publish_in_open_parent"]
+owner = "ontology_atlas::meaning_transition_archive::append"
+written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 format = "atlas-meaning-transition/v2"
 format_field = "schema"
@@ -426,8 +443,8 @@ cap = "1,000,000 bytes"
 [[file]]
 place = "vault"
 path = "meaning-transitions/artifacts/<sha256>.artifact"
-owner = "ontology_atlas::meaning_transition_archive::confined"
-written_by = ["publish_in_open_parent"]
+owner = "ontology_atlas::meaning_transition_archive::append"
+written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 cap = "1,000,000 bytes"
 
@@ -435,7 +452,7 @@ cap = "1,000,000 bytes"
 place = "vault"
 path = "undone/<run>/<path>"
 owner = "ontology_atlas::git::recheck"
-written_by = ["Vault::write_over"]
+written_by = ["put_back"]
 kind = "record"
 
 [[file]]
@@ -513,17 +530,19 @@ path = "vault-index/<index format>/<vault key>/search.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [
   "create",
+  "delete_locked",
   "empty_in_place",
-  "empty_rows_in_place",
   "open_existing",
   "open_store_reader",
-  "reset_in_place",
-  "retire_unattached",
+  "retire_file",
+  "retire_for_open",
+  "set_aside",
 ]
 kind = "derived"
 format = 1001
 format_field = "user_version"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "cache"
@@ -531,27 +550,37 @@ path = "vault-index/<index format>/<vault key>/rows.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [
   "create",
-  "empty_in_place",
-  "empty_rows_in_place",
+  "delete_locked",
   "open_existing",
   "open_store_reader",
-  "reset_in_place",
-  "retire_unattached",
+  "retire_file",
+  "retire_for_open",
 ]
+also_written_by = ["vault_index::rows::put_checked"]
 kind = "derived"
 format = 1
 format_field = "user_version"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "cache"
 path = "vault-index/<index format>/<vault key>/vectors.sqlite"
 owner = "vault_index::vectors::writer"
 written_by = ["StoreWriter::locked"]
+also_written_by = [
+  "vault_index::lifecycle::create",
+  "vault_index::lifecycle::delete_locked",
+  "vault_index::lifecycle::open_existing",
+  "vault_index::lifecycle::open_store_reader",
+  "vault_index::lifecycle::retire_file",
+  "vault_index::lifecycle::retire_for_open",
+]
 kind = "derived"
 format = 2
 format_field = "user_version"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "cache"
@@ -560,6 +589,7 @@ owner = "vault_index::lifecycle"
 written_by = ["lock_writer", "try_lock_writer", "try_lock_writer_making_lock"]
 kind = "derived"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "cache"
@@ -568,6 +598,7 @@ owner = "vault_index::lifecycle"
 written_by = ["create_index_dir"]
 kind = "derived"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "cache"
@@ -576,6 +607,7 @@ owner = "vault_index::formats"
 written_by = ["adopt_earlier_index", "stamp_opened"]
 kind = "derived"
 newer_case = "a_second_build_keeps_the_first_builds_index"
+told_apart_by = "vault_index::location"
 
 [[file]]
 place = "log"

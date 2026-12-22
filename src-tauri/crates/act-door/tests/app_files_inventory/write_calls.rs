@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Expr, ImplItem, Item, ItemConst, ItemStatic, Lit, Stmt, TraitItem, Type, UseTree,
-    Visibility,
+    Attribute, Expr, ImplItem, Item, ItemConst, ItemStatic, Lit, Stmt, TraitItem, Type, Visibility,
 };
 
+use crate::names_in_use::{Names, crate_of, last_part, parent};
 use crate::shipped_source::{Module, attributes_of, ships};
 
 /// The end of a path that makes a file, gives it a name or fills it from another.
@@ -50,6 +50,84 @@ const WRITING_PATHS: [&str; 32] = [
 const WRITING_CRATE: &str = "tempfile";
 /// What an `OpenOptions` is asked before it opens a file it may write.
 const WRITING_OPTIONS: [&str; 4] = ["write", "append", "create", "create_new"];
+const OPTIONS: &str = "OpenOptions";
+
+/// These read the file their first argument names.
+const READS_ITS_FIRST: [&str; 5] = [
+    "fs::copy",
+    "fs::hard_link",
+    "fs::soft_link",
+    "fs::symlink",
+    "fs::symlink_file",
+];
+
+/// A file name a call is given: spelled there, or by a constant.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum GivenName {
+    Text(String),
+    Constant(String),
+}
+
+/// The functions that write the path they are given, among all the shipped ones.
+pub struct Helpers<'a> {
+    functions: Vec<&'a Function>,
+    names: BTreeSet<&'a str>,
+    /// Each method by its type's own name, so one of the same name on another type is told apart.
+    methods: BTreeSet<(&'a str, &'a str)>,
+}
+
+impl<'a> Helpers<'a> {
+    pub fn of(functions: &'a [Function], passes_on: &[&str]) -> Self {
+        Self {
+            functions: functions
+                .iter()
+                .filter(|function| passes_on.contains(&function.name.as_str()))
+                .collect(),
+            names: functions
+                .iter()
+                .map(|function| function.name.as_str())
+                .collect(),
+            methods: functions
+                .iter()
+                .filter_map(|function| {
+                    let (owner, _) = function.name.rsplit_once("::")?;
+                    Some((last_part(owner), method_of(&function.name)?))
+                })
+                .collect(),
+        }
+    }
+
+    fn within_reach_of(&self, caller: &str) -> impl Iterator<Item = &'a Function> {
+        self.functions
+            .iter()
+            .copied()
+            .filter(move |helper| caller.starts_with(&helper.reach))
+    }
+
+    /// Whether a method call can be of `helper`. A value whose type is not written beside it can
+    /// be of any type; one whose written type has its own method of that name is not of the
+    /// helper's.
+    fn is_method_of(&self, call: &Method, helper: &str) -> bool {
+        let Some(name) = method_of(helper).filter(|name| *name == call.name) else {
+            return false;
+        };
+        call.receiver.as_deref().is_none_or(|receiver| {
+            receiver == last_part(&parent(helper)) || !self.methods.contains(&(receiver, name))
+        })
+    }
+
+    /// A path that names a shipped function is a call of that one and no other.
+    fn is_call_of(&self, path: &str, helper: &str) -> bool {
+        path == helper || (!self.names.contains(path) && is_call_of(path, helper))
+    }
+}
+
+/// One method call and the type its value is written with.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct Method {
+    name: String,
+    receiver: Option<String>,
+}
 
 /// One shipped function, or one constant or macro that runs code.
 #[derive(Debug, Default)]
@@ -58,7 +136,13 @@ pub struct Function {
     /// Where it can be called from: its module, its crate, or anywhere when empty.
     reach: String,
     paths: BTreeSet<String>,
-    methods: BTreeSet<String>,
+    methods: BTreeSet<Method>,
+    /// What an `OpenOptions` in it is asked before it opens a file it may write.
+    asked: BTreeSet<String>,
+    /// The file name each call is given, by what is called; a method as `.name`.
+    given: BTreeSet<(String, GivenName)>,
+    /// The names it puts in place of another file's, which are file names whatever is called.
+    renamed_to: BTreeSet<GivenName>,
     /// Every text it spells, `c"…"` and `b"…"` included.
     pub texts: BTreeSet<String>,
     /// The bodies of the macros it calls, which are tokens and no parsed code.
@@ -66,47 +150,63 @@ pub struct Function {
 }
 
 impl Function {
-    /// The calls that write a file, `helpers` being the functions that write the path they are
-    /// given.
-    pub fn write_calls(&self, helpers: &[&Self]) -> BTreeSet<String> {
-        let within = |helper: &&&Self| self.name.starts_with(&helper.reach);
-        let helpers: Vec<&Self> = helpers.iter().filter(within).copied().collect();
+    /// The calls that write a file.
+    pub fn write_calls(&self, helpers: &Helpers<'_>) -> BTreeSet<String> {
+        let within: Vec<&Self> = helpers.within_reach_of(&self.name).collect();
         let mut calls: BTreeSet<String> = self
             .paths
             .iter()
-            .filter(|path| {
-                writes(path) || helpers.iter().any(|helper| is_call_of(path, &helper.name))
-            })
+            .filter(|path| self.writes_by(path, helpers, &within))
             .cloned()
             .collect();
-        if self.paths.iter().any(|path| builds_options(path)) {
-            let asked = WRITING_OPTIONS
-                .iter()
-                .filter(|name| self.methods.contains(**name));
-            calls.extend(asked.map(|name| format!("OpenOptions::{name}")));
+        if self.builds_options() {
+            calls.extend(self.asked.iter().map(|name| format!("OpenOptions::{name}")));
         }
-        let methods = helpers.iter().filter_map(|helper| method_of(&helper.name));
         calls.extend(
-            methods
-                .filter(|name| self.methods.contains(*name))
-                .map(|name| format!(".{name}")),
+            self.methods
+                .iter()
+                .filter(|call| {
+                    within
+                        .iter()
+                        .any(|helper| helpers.is_method_of(call, &helper.name))
+                })
+                .map(|call| format!(".{}", call.name)),
         );
-        if self.reads_a_database_only() {
-            calls.retain(|call| !ends_with(call, "Connection::open_with_flags"));
-        }
         calls
+    }
+
+    fn writes_by(&self, path: &str, helpers: &Helpers<'_>, within: &[&Self]) -> bool {
+        let only_reads =
+            self.reads_a_database_only() && ends_with(path, "Connection::open_with_flags");
+        (writes(path) && !only_reads)
+            || within
+                .iter()
+                .any(|helper| helpers.is_call_of(path, &helper.name))
+    }
+
+    /// The file names its write calls are given.
+    pub fn given_names(&self, helpers: &Helpers<'_>) -> impl Iterator<Item = &GivenName> {
+        let calls = self.write_calls(helpers);
+        let opens_to_write = self.builds_options() && !self.asked.is_empty();
+        self.given
+            .iter()
+            .filter(move |(called, _)| {
+                calls.contains(called) || (opens_to_write && called == ".open")
+            })
+            .map(|(_, name)| name)
+            .chain(&self.renamed_to)
     }
 
     /// The write calls a plain search finds in the bodies of the macros it calls. No parser saw
     /// them, so nothing says what they are given.
-    pub fn in_macros(&self, helpers: &[&Self]) -> BTreeSet<String> {
-        let of_helpers = helpers
-            .iter()
-            .filter(|helper| self.name.starts_with(&helper.reach))
-            .map(|helper| match method_of(&helper.name) {
-                Some(method) => format!(".{method}("),
-                None => format!("{}(", last_part(&helper.name)),
-            });
+    pub fn in_macros(&self, helpers: &Helpers<'_>) -> BTreeSet<String> {
+        let of_helpers =
+            helpers
+                .within_reach_of(&self.name)
+                .map(|helper| match method_of(&helper.name) {
+                    Some(method) => format!(".{method}("),
+                    None => format!("{}(", last_part(&helper.name)),
+                });
         WRITING_PATHS
             .iter()
             .map(|path| (*path).to_string())
@@ -120,9 +220,18 @@ impl Function {
             .collect()
     }
 
+    /// Whether it is a constant, by the case of its name.
+    pub fn is_a_constant(&self) -> bool {
+        !last_part(&self.name).contains(char::is_lowercase)
+    }
+
     /// The paths it names, a constant's among them.
     pub fn named(&self) -> impl Iterator<Item = &str> {
         self.paths.iter().map(String::as_str)
+    }
+
+    fn builds_options(&self) -> bool {
+        self.paths.iter().any(|path| builds_options(path))
     }
 
     fn reads_a_database_only(&self) -> bool {
@@ -145,10 +254,6 @@ fn builds_options(path: &str) -> bool {
 fn ends_with(path: &str, known: &str) -> bool {
     path.strip_suffix(known)
         .is_some_and(|before| before.is_empty() || before.ends_with("::"))
-}
-
-fn last_part(path: &str) -> &str {
-    path.rsplit("::").next().unwrap_or(path)
 }
 
 /// A method is called by its name alone, since a parser does not know a value's type.
@@ -203,7 +308,13 @@ fn read_item(names: &Names, item: &Item, all: &mut Vec<Function>) {
             for member in &part.items {
                 if let Some((name, visibility)) = shipped_member(member) {
                     let path = format!("{module}::{owner}::{name}");
-                    read(names, path, reach(module, visibility), all, |body| {
+                    // A trait's method is called wherever the trait is, not only in this module.
+                    let reach = match part.trait_ {
+                        Some(_) => crate_of(module),
+                        None => reach(module, visibility),
+                    };
+                    read(names, path, reach, all, |body| {
+                        body.types.insert("self".into(), owner.clone());
                         body.visit_impl_item(member);
                     });
                 }
@@ -260,7 +371,7 @@ fn shipped_member(member: &ImplItem) -> Option<(String, &Visibility)> {
 fn reach(module: &str, visibility: &Visibility) -> String {
     match visibility {
         Visibility::Public(_) => String::new(),
-        Visibility::Restricted(_) => module.split("::").next().unwrap_or_default().to_string(),
+        Visibility::Restricted(_) => crate_of(module),
         Visibility::Inherited => module.to_string(),
     }
 }
@@ -301,173 +412,127 @@ fn read<'n>(
             ..Function::default()
         },
         nested: Vec::new(),
+        types: BTreeMap::new(),
     };
     visit(&mut body);
     all.append(&mut body.nested);
     all.push(body.found);
 }
 
-/// What a module's `use` lines, those inside its functions included, make a first name mean.
-struct Names {
-    module: String,
-    children: BTreeSet<String>,
-    imported: BTreeMap<String, String>,
-    whole_modules: Vec<String>,
-}
-
-impl Names {
-    fn of(module: &Module, known: &BTreeSet<&str>) -> Self {
-        let below = format!("{}::", module.path);
-        let children = known
-            .range(below.as_str()..)
-            .take_while(|path| path.starts_with(&below))
-            .filter_map(|path| path.strip_prefix(&below))
-            .filter(|name| !name.contains("::"))
-            .map(ToString::to_string)
-            .collect();
-        let mut names = Self {
-            module: module.path.clone(),
-            children,
-            imported: BTreeMap::new(),
-            whole_modules: Vec::new(),
-        };
-        let mut lines = UseLines(Vec::new());
-        for item in &module.items {
-            lines.visit_item(item);
-        }
-        let mut imported = BTreeMap::new();
-        let mut whole_modules = Vec::new();
-        for line in &lines.0 {
-            let mut flat = Vec::new();
-            flatten(&line.tree, &mut Vec::new(), &mut flat);
-            for (name, parts) in flat {
-                let full = if line.leading_colon.is_some() {
-                    parts.join("::")
-                } else {
-                    names.resolve(&parts)
-                };
-                match name {
-                    Some(name) => {
-                        imported.insert(name, full);
-                    }
-                    None => whole_modules.push(full),
-                }
-            }
-        }
-        names.imported = imported;
-        names.whole_modules = whole_modules;
-        names
-    }
-
-    fn resolve(&self, parts: &[String]) -> String {
-        let Some((first, mut rest)) = parts.split_first() else {
-            return String::new();
-        };
-        let mut path = match first.as_str() {
-            "crate" => self
-                .module
-                .split("::")
-                .next()
-                .unwrap_or_default()
-                .to_string(),
-            "self" => self.module.clone(),
-            "super" => parent(&self.module),
-            name => match self.imported.get(name) {
-                Some(full) => full.clone(),
-                None if rest.is_empty() || self.children.contains(name) => {
-                    format!("{}::{name}", self.module)
-                }
-                None => name.to_string(),
-            },
-        };
-        while let Some(("super", after)) = rest
-            .split_first()
-            .map(|(next, after)| (next.as_str(), after))
-        {
-            path = parent(&path);
-            rest = after;
-        }
-        for part in rest {
-            path.push_str("::");
-            path.push_str(part);
-        }
-        path
-    }
-
-    /// A bare name may come from a module imported whole.
-    fn meanings(&self, parts: &[String]) -> Vec<String> {
-        let mut meanings = vec![self.resolve(parts)];
-        if let [name] = parts
-            && !self.imported.contains_key(name)
-        {
-            meanings.extend(
-                self.whole_modules
-                    .iter()
-                    .map(|module| format!("{module}::{name}")),
-            );
-        }
-        meanings
-    }
-}
-
-fn parent(path: &str) -> String {
-    path.rsplit_once("::")
-        .map_or(path, |(above, _)| above)
-        .to_string()
-}
-
-struct UseLines(Vec<syn::ItemUse>);
-
-impl<'ast> Visit<'ast> for UseLines {
-    fn visit_item_use(&mut self, line: &'ast syn::ItemUse) {
-        self.0.push(line.clone());
-    }
-}
-
-/// Each name a `use` line brings and its path; no name for a `*`.
-fn flatten(
-    tree: &UseTree,
-    before: &mut Vec<String>,
-    flat: &mut Vec<(Option<String>, Vec<String>)>,
-) {
-    match tree {
-        UseTree::Path(path) => {
-            before.push(path.ident.to_string());
-            flatten(&path.tree, before, flat);
-            before.pop();
-        }
-        UseTree::Name(name) if name.ident == "self" => {
-            flat.push((before.last().cloned(), before.clone()));
-        }
-        UseTree::Name(name) => flat.push((Some(name.ident.to_string()), with(before, &name.ident))),
-        UseTree::Rename(renamed) if renamed.ident == "self" => {
-            flat.push((Some(renamed.rename.to_string()), before.clone()));
-        }
-        UseTree::Rename(renamed) => {
-            flat.push((
-                Some(renamed.rename.to_string()),
-                with(before, &renamed.ident),
-            ));
-        }
-        UseTree::Glob(_) => flat.push((None, before.clone())),
-        UseTree::Group(group) => {
-            for part in &group.items {
-                flatten(part, before, flat);
-            }
-        }
-    }
-}
-
-fn with(before: &[String], last: &syn::Ident) -> Vec<String> {
-    let mut parts = before.to_vec();
-    parts.push(last.to_string());
-    parts
-}
-
 struct Body<'n> {
     names: &'n Names,
     found: Function,
     nested: Vec<Function>,
+    /// The type each value is written with: where it is declared, or by the constructor it is made
+    /// with. A value of any other origin has none here.
+    types: BTreeMap<String, String>,
+}
+
+impl Body<'_> {
+    fn meanings(&self, path: &syn::Path) -> Vec<String> {
+        let parts: Vec<String> = path
+            .segments
+            .iter()
+            .map(|part| part.ident.to_string())
+            .collect();
+        if path.is_ident("self") {
+            // The value, not the module.
+            Vec::new()
+        } else if path.leading_colon.is_some() {
+            vec![parts.join("::")]
+        } else {
+            self.names.meanings(&parts)
+        }
+    }
+
+    fn type_of(&self, value: &Expr) -> Option<String> {
+        match value {
+            Expr::Path(path) => self.types.get(&path.path.get_ident()?.to_string()).cloned(),
+            Expr::Struct(made) => made.path.segments.last().map(|part| part.ident.to_string()),
+            Expr::Call(call) => match &*call.func {
+                Expr::Path(path)
+                    if self
+                        .meanings(&path.path)
+                        .iter()
+                        .any(|to| builds_options(to)) =>
+                {
+                    Some(OPTIONS.into())
+                }
+                Expr::Path(path) => {
+                    let named = path_text(&path.path);
+                    let (owner, made) = named.rsplit_once("::")?;
+                    let owner = last_part(owner);
+                    (["new", "default"].contains(&made) && owner.starts_with(char::is_uppercase))
+                        .then(|| owner.to_string())
+                }
+                _ => None,
+            },
+            Expr::Macro(call) if call.mac.path.is_ident("vec") => Some("Vec".into()),
+            // Each setter of an `OpenOptions` answers it; its `open` answers a file.
+            Expr::MethodCall(call) if call.method != "open" => {
+                self.type_of(&call.receiver).filter(|name| name == OPTIONS)
+            }
+            Expr::Paren(inner) => self.type_of(&inner.expr),
+            Expr::Reference(inner) => self.type_of(&inner.expr),
+            _ => None,
+        }
+    }
+
+    /// Whether `call` asks an `OpenOptions` to write: its setters take one `bool`, which a lock's
+    /// `write` and a list's `append` do not. A value of no written type may be one.
+    fn asks_to_write(&self, call: &syn::ExprMethodCall) -> bool {
+        let [asked] = call.args.iter().collect::<Vec<_>>()[..] else {
+            return false;
+        };
+        let is_asked = match asked {
+            Expr::Lit(literal) => matches!(&literal.lit, Lit::Bool(yes) if yes.value),
+            Expr::Reference(_) => false,
+            _ => true,
+        };
+        is_asked
+            && WRITING_OPTIONS.iter().any(|name| call.method == name)
+            && self
+                .type_of(&call.receiver)
+                .is_none_or(|name| name == OPTIONS)
+    }
+
+    /// The name a call's argument ends in: `folder.join("name")` or `folder.with_file_name(NAME)`.
+    fn name_at_the_end_of(&self, argument: &Expr) -> Vec<GivenName> {
+        match argument {
+            Expr::Reference(inner) => self.name_at_the_end_of(&inner.expr),
+            Expr::Paren(inner) => self.name_at_the_end_of(&inner.expr),
+            Expr::MethodCall(call) if call.method == "join" || call.method == "with_file_name" => {
+                call.args
+                    .first()
+                    .map_or_default(|name| self.given_name(name))
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn given_name(&self, name: &Expr) -> Vec<GivenName> {
+        match name {
+            Expr::Lit(literal) => match &literal.lit {
+                Lit::Str(text) => vec![GivenName::Text(text.value())],
+                _ => Vec::new(),
+            },
+            Expr::Path(path) => self
+                .meanings(&path.path)
+                .into_iter()
+                .map(GivenName::Constant)
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn keep_given<'a>(&mut self, called: &str, arguments: impl Iterator<Item = &'a Expr>) {
+        let read_first = usize::from(READS_ITS_FIRST.iter().any(|known| ends_with(called, known)));
+        for argument in arguments.skip(read_first) {
+            for name in self.name_at_the_end_of(argument) {
+                self.found.given.insert((called.to_string(), name));
+            }
+        }
+    }
 }
 
 impl<'ast> Visit<'ast> for Body<'_> {
@@ -503,6 +568,9 @@ impl<'ast> Visit<'ast> for Body<'_> {
 
     fn visit_item_use(&mut self, _line: &'ast syn::ItemUse) {}
 
+    /// A doc comment is an attribute that spells a text.
+    fn visit_attribute(&mut self, _attribute: &'ast Attribute) {}
+
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
         let name = format!("{}::{}", self.found.name, function.sig.ident);
         let reach = self.names.module.clone();
@@ -512,21 +580,55 @@ impl<'ast> Visit<'ast> for Body<'_> {
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        let parts: Vec<String> = path
-            .segments
-            .iter()
-            .map(|part| part.ident.to_string())
-            .collect();
-        if path.leading_colon.is_some() {
-            self.found.paths.insert(parts.join("::"));
-        } else {
-            self.found.paths.extend(self.names.meanings(&parts));
-        }
+        self.found.paths.extend(self.meanings(path));
         visit::visit_path(self, path);
     }
 
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        visit::visit_local(self, local);
+        if let (syn::Pat::Ident(name), Some(value)) = (&local.pat, &local.init)
+            && let Some(written) = self.type_of(&value.expr)
+        {
+            self.types.insert(name.ident.to_string(), written);
+        }
+    }
+
+    fn visit_pat_ident(&mut self, name: &'ast syn::PatIdent) {
+        self.types.remove(&name.ident.to_string());
+        visit::visit_pat_ident(self, name);
+    }
+
+    fn visit_pat_type(&mut self, declared: &'ast syn::PatType) {
+        visit::visit_pat_type(self, declared);
+        if let syn::Pat::Ident(name) = &*declared.pat {
+            self.types
+                .insert(name.ident.to_string(), type_name(&declared.ty));
+        }
+    }
+
+    fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+        if let Expr::Path(path) = &*call.func {
+            for called in self.meanings(&path.path) {
+                self.keep_given(&called, call.args.iter());
+            }
+        }
+        visit::visit_expr_call(self, call);
+    }
+
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        self.found.methods.insert(call.method.to_string());
+        let name = call.method.to_string();
+        if self.asks_to_write(call) {
+            self.found.asked.insert(name.clone());
+        }
+        if name == "with_file_name"
+            && let Some(given) = call.args.first()
+        {
+            let names = self.given_name(given);
+            self.found.renamed_to.extend(names);
+        }
+        self.keep_given(&format!(".{name}"), call.args.iter());
+        let receiver = self.type_of(&call.receiver);
+        self.found.methods.insert(Method { name, receiver });
         visit::visit_expr_method_call(self, call);
     }
 
@@ -541,9 +643,8 @@ impl<'ast> Visit<'ast> for Body<'_> {
     }
 
     fn visit_macro(&mut self, call: &'ast syn::Macro) {
-        let body = call.tokens.to_string();
-        let texts = body.split('"').skip(1).step_by(2);
-        self.found.texts.extend(texts.map(ToString::to_string));
+        let (body, texts) = without_texts(&call.tokens.to_string());
+        self.found.texts.extend(texts);
         let spelled = [
             (" :: ", "::"),
             (" (", "("),
@@ -555,6 +656,52 @@ impl<'ast> Visit<'ast> for Body<'_> {
         .fold(body, |body, (spaced, plain)| body.replace(spaced, plain));
         self.found.macros.push(spelled);
     }
+}
+
+/// The code of a macro's body with its texts emptied, and those texts: what a message says is no
+/// call.
+fn without_texts(body: &str) -> (String, Vec<String>) {
+    let mut code = String::new();
+    let mut texts = Vec::new();
+    let mut rest = body;
+    while let Some(at) = rest.find('"') {
+        let (before, after) = (&rest[..at], &rest[at + 1..]);
+        code.push_str(before);
+        code.push('"');
+        if before.ends_with('\'') || before.ends_with("'\\") {
+            rest = after;
+            continue;
+        }
+        let hashes = before.len() - before.trim_end_matches('#').len();
+        let raw = before[..before.len() - hashes].ends_with('r');
+        let end = if raw {
+            after.find(&format!("\"{}", "#".repeat(hashes)))
+        } else {
+            end_of_text(after)
+        };
+        let end = end.unwrap_or(after.len());
+        texts.push(after[..end].to_string());
+        rest = &after[end..];
+        if let Some(closed) = rest.strip_prefix('"') {
+            code.push('"');
+            rest = closed;
+        }
+    }
+    code.push_str(rest);
+    (code, texts)
+}
+
+/// Where the first quote stands that no backslash escapes.
+fn end_of_text(text: &str) -> Option<usize> {
+    let mut escaped = false;
+    for (at, part) in text.char_indices() {
+        match part {
+            '"' if !escaped => return Some(at),
+            '\\' => escaped = !escaped,
+            _ => escaped = false,
+        }
+    }
+    None
 }
 
 fn attributes_of_expression(expression: &Expr) -> &[Attribute] {

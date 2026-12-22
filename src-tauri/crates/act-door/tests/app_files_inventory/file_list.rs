@@ -6,6 +6,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+/// How the name of a page file starts, which no Rust path does.
+const PAGE: &str = "src/";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileList {
@@ -16,21 +19,23 @@ struct FileList {
 #[serde(deny_unknown_fields)]
 pub struct Line {
     pub place: Place,
-    #[serde(rename = "base")]
-    _base: Option<Base>,
+    pub base: Option<Base>,
     pub path: String,
     pub owner: String,
     #[serde(default)]
     pub written_by: Vec<String>,
+    #[serde(default)]
+    pub also_written_by: Vec<String>,
     pub kind: Kind,
-    #[serde(default, rename = "consent")]
-    _consent: bool,
+    #[serde(default)]
+    pub consent: bool,
     pub format: Option<Format>,
     pub format_field: Option<String>,
     pub format_of: Option<String>,
     #[serde(rename = "cap")]
     _cap: Option<String>,
     pub newer_case: Option<String>,
+    pub told_apart_by: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -45,7 +50,7 @@ pub enum Place {
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Base {
+pub enum Base {
     AppConfigDir,
     AppLocalDataDir,
 }
@@ -78,11 +83,17 @@ impl fmt::Display for Kind {
 }
 
 impl Line {
-    /// The functions that write it, by their whole names.
+    /// The functions that write it, by their whole names; a page file is none of them.
     pub fn writers(&self) -> impl Iterator<Item = String> {
         self.written_by
             .iter()
             .map(|name| format!("{}::{name}", self.owner))
+            .chain(
+                self.also_written_by
+                    .iter()
+                    .filter(|name| !name.starts_with(PAGE))
+                    .cloned(),
+            )
     }
 
     /// The file's own name, when it is the same in every run.
@@ -98,7 +109,7 @@ impl Line {
 
     /// Whether the page writes it, through the command that saves the path it names.
     pub fn is_the_pages(&self) -> bool {
-        self.owner.starts_with("src/")
+        self.owner.starts_with(PAGE)
     }
 }
 
