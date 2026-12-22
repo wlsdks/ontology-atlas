@@ -42,6 +42,11 @@ The folder's own files decide, never a setting (`VaultShape`, from
   folder to its map, so switching folders never lands on a dead end, and a
   notice says why ("Measures is only in an organization folder, so this opened
   the map of {folder}."); the website answers with the not-found screen.
+  Wiki and Automations keep their address in every folder, but switching from a
+  folder whose menu has the screen to one whose menu lacks it moves to that
+  folder's map and says so ("{folder} has no Wiki in its menu, so this opened
+  its map."). Opening either by a key, a settings row or a run's door still
+  opens it.
 - An empty folder, or no folder, shows the codebase rail.
 - A folder of plain documents becomes one from the map's first card, with Use
   as an organization folder. The documents it counts are copied into

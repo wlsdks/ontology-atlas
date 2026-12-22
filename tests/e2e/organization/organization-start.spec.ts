@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, readDesktopFile } from "../desktop-rail-arrival-harness";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, readDesktopFile, storefrontFiles } from "../desktop-rail-arrival-harness";
 import { FIXTURE_FLOW, FIXTURE_MAP_GRAPH, FIXTURE_MEASURES, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 
 /**
@@ -115,6 +115,33 @@ test("Today leads with unread sources, and a description written in the panel ch
   expect(written.split("\n").filter((line) => !LEAD_TEXT.split("\n").includes(line))).toEqual([expect.stringMatching(/^summary: "?Approves refunds up to 500\."?$/)]);
   await saved.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => readDesktopFile(page, `${LEAD}.md`)).toBe(LEAD_TEXT);
+});
+
+test("a switch to a folder whose menu lacks Automations or the Wiki opens its map and says so", async ({ page }) => {
+  const codebaseRoot = "/Users/probe/storefront";
+  await installDesktopRailRuntime(page, {}, undefined, {
+    replaceFixture: true,
+    folders: { [DESKTOP_VAULT_ROOT]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT }, [codebaseRoot]: storefrontFiles() },
+    vaultPick: DESKTOP_VAULT_ROOT,
+  });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+  await mountDesktopVault(page, "en");
+  const openFolder = async (root: string) => {
+    await chooseDesktopFolder(page, root);
+    await page.getByTestId("vault-switch-chip").first().click();
+    await page.getByTestId("vault-switch-pick-other").click();
+  };
+  await page.getByTestId("app-nav-rail-item-automations").click();
+  await page.waitForURL(/\/en\/automations\//);
+  await openFolder(codebaseRoot);
+  await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
+  await expect(page.locator(toast).filter({ hasText: "storefront has no Automations in its menu, so this opened its map." })).toBeVisible();
+
+  await page.getByTestId("app-nav-rail-item-library").click();
+  await page.waitForURL(/\/en\/library\//);
+  await openFolder(DESKTOP_VAULT_ROOT);
+  await expect(page).toHaveURL(/\/en\/organization-map\/$/, { timeout: 30_000 });
+  await expect(page.locator(toast).filter({ hasText: "has no Wiki in its menu, so this opened its map." })).toBeVisible();
 });
 
 test("a folder of notes used as an organization folder brings them along as sources, and Undo takes only the copies back", async ({ page }) => {

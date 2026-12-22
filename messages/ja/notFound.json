@@ -5,6 +5,7 @@
   "appTitle": "このアドレスに画面はありません",
   "appBody": "リンクが古いか、いま開いているフォルダーにはない画面です。",
   "organizationOnlyRedirect": "{screen}は組織フォルダーにだけある画面なので、{folder}のマップを開きました。",
+  "menuLacksScreen": "{folder}のメニューには{screen}がないため、マップを開きました。",
   "map": "マップへ",
   "search": "検索",
   "home": "ホーム",

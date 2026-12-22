@@ -5,6 +5,7 @@
   "appTitle": "이 주소엔 화면이 없어요",
   "appBody": "링크가 오래됐거나, 지금 연 폴더에는 없는 화면이에요.",
   "organizationOnlyRedirect": "{screen} 화면은 조직 폴더에만 있어서 {folder}의 지도를 열었어요.",
+  "menuLacksScreen": "{folder}의 메뉴에는 {screen} 화면이 없어서 지도를 열었어요.",
   "map": "지도로 가기",
   "search": "검색",
   "home": "홈으로",

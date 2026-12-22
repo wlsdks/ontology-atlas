@@ -5,6 +5,7 @@
   "appTitle": "这个地址没有页面",
   "appBody": "链接可能已过期，或者当前打开的文件夹没有这个页面。",
   "organizationOnlyRedirect": "{screen} 只在组织文件夹中，所以打开了 {folder} 的地图。",
+  "menuLacksScreen": "{folder} 的菜单中没有{screen}，所以打开了它的地图。",
   "map": "前往地图",
   "search": "搜索",
   "home": "首页",
