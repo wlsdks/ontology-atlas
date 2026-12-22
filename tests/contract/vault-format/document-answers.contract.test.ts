@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { documentAnswersIn } from '../../../../../scripts/design/look/source-text-program.mjs';
-import { readDocumentAnswers } from './tauri-document-answers';
-import type { TauriInvoke } from './tauri-vault-runtime';
+import { documentAnswersIn } from '../../../scripts/design/look/source-text-program.mjs';
+import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
+import type { TauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 const STAMP = "(a person's answer, 2026-12-22)";
 const FILES = {
