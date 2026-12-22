@@ -159,6 +159,7 @@ export function FullDetail({
   // three cannot drift.
   const tProvenance = useTranslations("editProvenance");
   const tCode = useTranslations("codeReader");
+  const tEditor = useTranslations("vaultWidgets.editor");
   const tDatasheet = useTranslations("topology.nodeDatasheet");
   const getKindLabel = useOntologyKindLabel();
   const { show } = useToast();
@@ -192,8 +193,15 @@ export function FullDetail({
       empty: t("body.empty"),
       saving: t("body.saving"),
       keysHint: t("body.keysHint", { key: commandKey() }),
+      conflict: {
+        says: tEditor("saveConflict"),
+        takeFile: tEditor("conflictTakeFile"),
+        keepMine: tEditor("conflictKeepMine"),
+        fileShown: tEditor("conflictFileShown"),
+        backToMine: tEditor("conflictBackToMine"),
+      },
     }),
-    [t],
+    [t, tEditor],
   );
 
   // A concept that only other notes mention has no file to point at.

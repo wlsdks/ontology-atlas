@@ -48,7 +48,9 @@ export function InlineEditable({
   dataTestId,
 }: Props) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
+  // Null until something is typed: an untouched field follows a change from outside instead of writing the old words back.
+  const [typed, setDraft] = useState<string | null>(null);
+  const draft = typed ?? value;
   const [saving, setSaving] = useState(false);
   useTypedWords(editing && draft.trim() !== "" && draft !== value);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -68,12 +70,12 @@ export function InlineEditable({
 
   const enterEdit = () => {
     if (!editable || saving) return;
-    setDraft(value);
+    setDraft(null);
     setEditing(true);
   };
 
   const cancel = () => {
-    setDraft(value);
+    setDraft(null);
     setEditing(false);
   };
 
