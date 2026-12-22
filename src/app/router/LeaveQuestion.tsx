@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { answerQuit, followQuitAsks, tellWordsHeld } from '@/shared/lib/desktop-shell/tauri-quit';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
+import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import {
   answerAskedClose,
   askedClose,
@@ -22,7 +23,9 @@ import { Button, Dialog } from '@/shared/ui';
 
 const TITLE_ID = 'leave-question-title';
 
-const asksAbout = ({ current, next }: { current: MoveEnd; next: MoveEnd }) => moveDropsUnsavedText(current, next);
+/** Back over a modal closes the modal (`BackClosesLayer`), so no text behind it is at stake. */
+const asksAbout = ({ current, next, action }: { current: MoveEnd; next: MoveEnd; action: string }) =>
+  !(action === 'BACK' && modalStands()) && moveDropsUnsavedText(current, next);
 
 const WORDS = {
   leave: { title: 'title', body: 'body', stay: 'keepEditing', leave: 'discardAndLeave' },

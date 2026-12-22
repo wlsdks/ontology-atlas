@@ -508,12 +508,18 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
   }, [t, toast]);
   const saveNodeExplanation = useCallback(
     async (next: string) => {
-      if (!nodeEditTarget || !nodeBody || nodeBody.slug !== nodeEditTarget.vaultSlug) return;
+      if (!nodeEditTarget || !selectedOntologyNode || !nodeBody || nodeBody.slug !== nodeEditTarget.vaultSlug) return;
       if (documentLost) refuseLostDocument();
+      const slug = nodeEditTarget.vaultSlug;
+      const name = nameOf(selectedOntologyNode);
       try {
         const body = next.trim();
-        await vault.saveDocBody(nodeEditTarget.vaultSlug, body ? `${body}\n` : "", { expectedText: nodeBody.raw });
-        toast.show(t("explanationEdit.saved"), "success");
+        await runManualWrite({
+          slug,
+          name,
+          write: () => vault.saveDocBody(slug, body ? `${body}\n` : "", { expectedText: nodeBody.raw }),
+          message: t("explanationEdit.saved", { name }),
+        });
       } catch (error) {
         // A conflict says the file changed elsewhere and what the next save does, unlike a broken
         // disk.
@@ -522,7 +528,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         throw error;
       }
     },
-    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, vault, toast, t, whyNotSaved],
+    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, runManualWrite, selectedOntologyNode, vault, toast, t, whyNotSaved],
   );
   const readEditTarget = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return null;

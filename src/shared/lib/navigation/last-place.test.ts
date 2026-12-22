@@ -9,7 +9,11 @@ describe("isBareMapAddress", () => {
     expect(isBareMapAddress({ p: "" })).toBe(true);
   });
 
-  it.each(["p", "open", "view", "index", "create", "ask", "constellation", "hub"])("is not bare with %s", (key) => {
+  it("is bare with only the preferences the map writes there itself", () => {
+    expect(isBareMapAddress({ view: "neural", index: "1" })).toBe(true);
+  });
+
+  it.each(["p", "open", "create", "ask", "constellation", "hub"])("is not bare with %s", (key) => {
     expect(isBareMapAddress({ [key]: "x" })).toBe(false);
   });
 });

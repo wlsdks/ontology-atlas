@@ -47,11 +47,12 @@ export interface LastPlaceRecord {
 
 type AddressSearch = Readonly<Partial<Record<string, string | undefined>>>;
 
-const MAP_ADDRESS_KEYS: readonly string[] = Object.values(HOME_QUERY_KEYS);
+/** What a person can ask the map's address for: `view` and `index` only repeat preferences the map writes there itself. */
+const ASKED_KEYS: readonly string[] = Object.values(HOME_QUERY_KEYS).filter((key) => key !== HOME_QUERY_KEYS.view && key !== HOME_QUERY_KEYS.index);
 
-/** Whether the map's address names nothing: no key the map reads, so nothing the person asked for. */
+/** Whether the map's address asks for nothing the person chose. */
 export function isBareMapAddress(search: AddressSearch): boolean {
-  return MAP_ADDRESS_KEYS.every((key) => search[key] === undefined || search[key] === "");
+  return ASKED_KEYS.every((key) => search[key] === undefined || search[key] === "");
 }
 
 /**

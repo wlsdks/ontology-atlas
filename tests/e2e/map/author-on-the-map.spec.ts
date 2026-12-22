@@ -157,10 +157,13 @@ test('Back never reopens a closed card or editor, and an open card stands when t
   await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
   await page.getByTestId('map-detail-panel-action-create-linked').click();
   await page.getByTestId('create-node-title').fill('Cart');
+  const place = await page.getByTestId('create-node-parent').inputValue();
+  expect(place, 'the card opens inside the chosen concept').not.toBe('');
   await page.getByTestId('app-nav-rail-item-projects').click();
   await expect(card).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('create-node-title')).toHaveValue('Cart', { timeout: 15_000 });
+  await expect(page.getByTestId('create-node-parent')).toHaveValue(place);
 });
 
 test('the right-click menu stays whole in a small window at the largest text', async ({ page }) => {

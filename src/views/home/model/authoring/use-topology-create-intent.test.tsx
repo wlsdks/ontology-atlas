@@ -14,7 +14,7 @@ function Page({ intent, canCreate, seen, setRouteState }: {
   const [, setDocsDrawerOpen] = useState(false);
   const [, setFullDetailSlug] = useState<string | null>(null);
   useTopologyCreateIntent({
-    createNodeIntent: intent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen, setShortcutsOpen,
+    placeRoot: null, createNodeIntent: intent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen, setShortcutsOpen,
     setDocsDrawerOpen, setRouteState, topologyCanvasFocus: { setFullDetailSlug },
     topologyAuthoring: { canCreateNode: canCreate, createNodeOpen, setCreateNodeOpen, createSelection: null, firstKindToMake: null },
   });

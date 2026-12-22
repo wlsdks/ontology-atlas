@@ -15,6 +15,7 @@ import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 
+import { BackClosesLayer } from './BackClosesLayer';
 import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
@@ -59,6 +60,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <OntologyLiveBaselineInit />
                   <AcpChatPanelKeeper />
                   <LeaveQuestion />
+                  <BackClosesLayer />
                   <AppShell>
                     <Outlet />
                   </AppShell>
