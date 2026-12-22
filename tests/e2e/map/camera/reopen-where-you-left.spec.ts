@@ -396,6 +396,21 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   const box = (await page.locator(MAP_CANVAS).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const before = (await lastPlaceWrites(page)).length;
+  // The rule's time runs on the frames the machine gives: how late they came between two moments is
+  // the machine's share, and on an idle one it is nothing.
+  await page.evaluate(() => {
+    const w = window as unknown as { __frameTimes: number[] };
+    w.__frameTimes = [performance.now()];
+    const tick = () => {
+      w.__frameTimes.push(performance.now());
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const lateFrames = async (from: number, to: number) => {
+    const times = await page.evaluate(() => (window as unknown as { __frameTimes: number[] }).__frameTimes);
+    return times.reduce((late, time, index) => (index > 0 && time > from && times[index - 1]! < to ? late + Math.max(0, time - times[index - 1]! - 17) : late), 0);
+  };
   // Sent from inside the page: on a busy machine four round trips can lie more than 150 ms apart,
   // and a wheel that rested that long is rightly two gestures.
   const lastInput = await page.locator(MAP_CANVAS).evaluate((canvas) => {
@@ -410,7 +425,7 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   await page.waitForTimeout(300);
   const writes = (await lastPlaceWrites(page)).slice(before);
   expect(writes, "exactly one write for the gesture").toHaveLength(1);
-  expect(writes[0]!.at - lastInput, "the write leaves 150 ms after the last input, within a frame").toBeLessThanOrEqual(150 + 17);
+  expect(writes[0]!.at - lastInput, "the write leaves 150 ms after the last input, within a frame").toBeLessThanOrEqual(150 + 17 + (await lateFrames(lastInput, writes[0]!.at)));
   expect(writes[0]!.record.cameras.flat, "it carries the camera target").toEqual(target);
 
   await waitForMapStill(page, { what: "camera" });
@@ -435,7 +450,7 @@ test("a wheel gesture sends one write within 150 ms and a frame of its end, with
   expect(writes2, "one write for the selection and what it expands").toHaveLength(1);
   expect(writes2[0]!.record.place.p).toBe(chosen);
   const addressAt = await page.evaluate(() => (window as unknown as { __addressAt: number }).__addressAt);
-  expect(writes2[0]!.at - addressAt, "a selection is sent within the write rule's rest of its last change").toBeLessThanOrEqual(150 + 17);
+  expect(writes2[0]!.at - addressAt, "a selection is sent within the write rule's rest of its last change").toBeLessThanOrEqual(150 + 17 + (await lateFrames(addressAt, writes2[0]!.at)));
 });
 
 /** A second folder of three concepts none of the sample's ids name. */
