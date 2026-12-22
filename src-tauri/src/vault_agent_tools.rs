@@ -255,7 +255,9 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     } else {
         kept.push(("PATH".into(), "/usr/bin:/bin:/usr/sbin:/sbin".into()));
     }
-    kept.push(("OATLAS_VAULT".into(), vault.as_os_str().to_owned()));
+    // Both folders in one spelling: the server says whether they are one by comparing them.
+    let vault_folder = plainly_spelled(vault.to_path_buf()).into_os_string();
+    kept.push(("OATLAS_VAULT".into(), vault_folder));
     kept.push(("OATLAS_TOOL_PROFILE".into(), "construction".into()));
     if let Some(root) = project_root(vault)
         .or_else(|| stands_in_refused_repository(vault).then(|| vault.to_path_buf()))

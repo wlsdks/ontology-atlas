@@ -555,7 +555,8 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
         "an ungranted project is not handed over"
     );
     crate::vault::grants::grant_source_root(&project);
-    assert_eq!(root_seen("c2"), json!(project.to_string_lossy()));
+    let spelled = confined_files::real_path(&project).unwrap();
+    assert_eq!(root_seen("c2"), json!(spelled.to_string_lossy()));
     conversations.close_window(None);
 }
 
@@ -881,7 +882,17 @@ fn a_repository_the_app_refuses_is_not_the_childs_to_read() {
     std::fs::create_dir_all(&vault).unwrap();
     git_repository(&refused);
     let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
-    assert_eq!(told_repository(&vault), Some(vault.clone()));
+    assert_eq!(
+        told_repository(&vault),
+        Some(confined_files::real_path(&vault).unwrap())
+    );
+    let told = child_environment(&vault);
+    let folder = |wanted: &str| told.iter().find(|(name, _)| name == wanted).unwrap();
+    assert_eq!(
+        folder("OATLAS_VAULT").1,
+        folder("OATLAS_REPO_ROOT").1,
+        "one folder in one spelling, so the server can tell that they are one"
+    );
 }
 
 /// The map's own record of which folder each project's code is in, as anyone may have written it.
