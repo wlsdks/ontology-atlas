@@ -147,6 +147,14 @@ function fileName(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
+const PATHS_NAMED = 3;
+
+/** The first of `paths` by name and a count of the rest. */
+function namedPaths(paths: readonly string[]): string {
+  const rest = paths.length - PATHS_NAMED;
+  return [...paths.slice(0, PATHS_NAMED), ...(rest > 0 ? [`+${rest}`] : [])].join(", ");
+}
+
 function folderNameOf(path: string | null): string {
   if (!path) return "";
   const parts = path.split(/[\\/]/).filter(Boolean);
@@ -190,6 +198,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     busy: snapshotting,
   });
 
+  const uncompared = status?.uncompared ?? [];
   const upstream = status?.upstream ?? null;
   const branch = status?.branch ?? null;
   const tracking = remoteState === "tracking";
@@ -433,6 +442,11 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               fallbackCount={changeCount}
               pushFailure={props.snapshotPushFailure}
             />
+            {uncompared.length > 0 ? (
+              <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
+              </p>
+            ) : null}
           </>
         }
       />

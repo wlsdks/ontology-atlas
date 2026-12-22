@@ -22,6 +22,7 @@ mod named_programs;
 mod nested_repositories;
 mod pre_read;
 mod program_keys;
+mod replaced_filters;
 mod repo_path;
 mod repository;
 mod repository_files;
@@ -39,6 +40,7 @@ pub use config_overrides::{
 };
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
+pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
@@ -73,4 +75,14 @@ pub enum HardeningError {
     /// repository's own folder.
     #[error("git would read {0} whole, and it is not an ordinary file or is too large")]
     UnboundedFile(&'static str),
+    /// The run would store or write these files (from the top of the repository), and only the
+    /// repository's own config names the program they pass through. It does not run here, so what an
+    /// encrypting one keeps secret would be stored as plain text, or a document replaced by its
+    /// stored form. No `git` runs.
+    #[error("only this repository's own config names the filter of {}", .0.join(", "))]
+    FilterReplaced(Vec<String>),
+    /// `git` could not say which files such a filter covers, so a run that might store or write one
+    /// does not start.
+    #[error("the files this repository's own filters cover could not be listed")]
+    FilteredFilesUnread,
 }

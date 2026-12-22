@@ -1,3 +1,4 @@
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import {
   discardWorkaroundFix,
@@ -174,8 +175,11 @@ export function createFixRunsStore({
       } catch (error) {
         // Another fix of this place already runs: Git lists it, and the lens says so.
         const code = failureCodeOf(error);
+        // This one names the files, which the lens says with its sentence.
+        const refused = parseNativeError(error);
+        const reason = refused.code === 'git-repository-filter' ? refused.raw : (code ?? 'worktree-failed');
         const failed: FixRun[] =
-          code === 'already-running' ? [] : [{ placeId, shape, phase: 'startFailed', agent, branch: '', startedAt: now(), reason: code ?? 'worktree-failed', conversations: {} }];
+          code === 'already-running' ? [] : [{ placeId, shape, phase: 'startFailed', agent, branch: '', startedAt: now(), reason, conversations: {} }];
         publish({ ...state, runs: [...others, ...failed] });
       }
       onFixesChanged();

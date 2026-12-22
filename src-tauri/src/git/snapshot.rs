@@ -7,15 +7,17 @@ use std::path::Path;
 
 use super::changes::{
     ChangeEntry, SnapshotCounts, build_change_summary, build_commit_message, count_by_status,
-    find_staged_outside_vault, format_snapshot_summary, get_full_porcelain_status,
-    get_porcelain_status,
+    find_staged_outside_vault, format_snapshot_summary, get_folder_changes,
+    get_full_porcelain_status, get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
     get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
     require_repo_root, vault_pathspec,
 };
-use super::runner::{GitRun, run_git, run_git_with_deadline, run_network_git, validate_vault_dir};
+use super::runner::{
+    GitRun, refuse_filtered, run_git, run_git_with_deadline, run_network_git, validate_vault_dir,
+};
 use crate::coded_error::coded;
 
 /// The snapshot commit runs the person's own hooks, which may lint or test for minutes. Past this
@@ -218,7 +220,9 @@ pub struct GitSnapshotResult {
 
 /// Adds and commits only the vault scope. No changes is `reason:"no-changes"` and
 /// a requested push still goes. `set_upstream` is the explicit "send this branch"
-/// press and is never implied by `push`.
+/// press and is never implied by `push`. Refused whole when one of the changed documents passes
+/// through a filter only the repository's own config names: Atlas does not start it, and what it
+/// encrypts would be stored, and then sent, as plain text.
 #[tauri::command(async)]
 pub fn git_snapshot(
     vault_path: String,
@@ -232,7 +236,11 @@ pub fn git_snapshot(
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let set_upstream = set_upstream.unwrap_or(false);
 
-        let rows = get_porcelain_status(&repo_root, &pathspec)?;
+        let read = get_folder_changes(&repo_root, &pathspec)?;
+        // The whole folder or nothing: leaving these out would record a step the person did not ask
+        // for. Before the `add` below, so a refused press leaves the index as it was.
+        refuse_filtered(&read.unstorable())?;
+        let rows = read.rows;
         if rows.is_empty() {
             // A requested push still sends already recorded steps when nothing is new.
             let push_outcome = if push.unwrap_or(false) {

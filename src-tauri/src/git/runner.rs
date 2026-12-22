@@ -98,9 +98,55 @@ pub(crate) fn hardened_repository(root: &Path) -> hardened_git::Repository {
 }
 
 /// A config that cannot be read, or that names a program that cannot be turned off, leaves no
-/// guard, so the run is refused.
+/// guard, so the run is refused; so is one that would store or write documents whose filter only
+/// the repository's config names.
 fn refused(error: hardened_git::HardeningError) -> String {
-    coded("git-command-failed", error)
+    match error {
+        hardened_git::HardeningError::FilterReplaced(documents) => filter_refusal(&documents),
+        error => coded("git-command-failed", error),
+    }
+}
+
+/// The code of a refusal over documents that only this repository's own config passes through a
+/// program, to encrypt them for example. Atlas never starts that program (`hardened_git`).
+pub(crate) const REPOSITORY_FILTER: &str = "git-repository-filter";
+/// A refusal names this many documents and counts the rest.
+const DOCUMENTS_NAMED: usize = 5;
+
+fn filter_refusal(documents: &[String]) -> String {
+    let mut named = documents
+        .iter()
+        .take(DOCUMENTS_NAMED)
+        .cloned()
+        .collect::<Vec<_>>();
+    if documents.len() > DOCUMENTS_NAMED {
+        named.push(format!("+{}", documents.len() - DOCUMENTS_NAMED));
+    }
+    coded(REPOSITORY_FILTER, named.join(", "))
+}
+
+/// The files `question` asks for, from the top of the repository at `repo_root`.
+pub(crate) fn filtered_files(
+    repo_root: &Path,
+    options: &[String],
+    question: hardened_git::Filtered<'_>,
+) -> Result<Vec<String>, String> {
+    hardened_git::filtered_files(repo_root, options, question, app_environment()).map_err(refused)
+}
+
+/// Whether some filter of the repository runs in the person's own terminal and not here.
+pub(super) fn replaces_a_filter(repo_root: &Path) -> Result<bool, String> {
+    hardened_git::replaces_a_filter(repo_root, app_environment()).map_err(refused)
+}
+
+/// Refuses when there are any of these documents, before a command changes something of its own or
+/// says something else about them. The run that would store or write one is refused as well.
+pub(super) fn refuse_filtered(documents: &[String]) -> Result<(), String> {
+    if documents.is_empty() {
+        Ok(())
+    } else {
+        Err(filter_refusal(documents))
+    }
 }
 
 /// Every app `git` starts here: `hardened-git`'s one table of arguments, environment and config

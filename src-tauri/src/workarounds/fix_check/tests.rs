@@ -697,6 +697,37 @@ fn a_special_file_or_an_oversized_one_refuses_the_commit() {
 /// The review's reproduction: a check conversation rewrites the base worktree's `.git` file to lead
 /// into the person's own repository. The next check and the judge must not run `git` there: the
 /// checked-out branch stays checked out, and the base is made again from the record.
+/// Atlas stores the bytes as they are, so whoever names the filter, the file must not pass by it.
+#[test]
+fn a_file_git_would_filter_refuses_the_commit_and_is_in_no_object() {
+    let fixture = Fixture::with(|repo| {
+        write(repo, ".gitattributes", "*.key filter=shift\n");
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-qm", "attributes"]);
+    });
+    git(
+        &fixture.repo,
+        &["config", "filter.shift.clean", "tr a-z b-za"],
+    );
+    write(&fixture.worktree, "a.key", "a new secret\n");
+    let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
+    assert_eq!(
+        fixture.prepare().err().as_deref(),
+        Some("fix-not-committed:filtered:a.key")
+    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
+    let plain = git(&fixture.worktree, &["hash-object", "--no-filters", "a.key"]);
+    let objects = git(
+        &fixture.repo,
+        &[
+            "cat-file",
+            "--batch-all-objects",
+            "--batch-check=%(objectname)",
+        ],
+    );
+    assert!(!objects.contains(&plain), "{objects}");
+}
+
 #[test]
 fn a_base_whose_git_file_leads_into_the_checkout_is_remade_without_touching_it() {
     let fixture = Fixture::new();

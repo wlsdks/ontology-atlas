@@ -189,6 +189,23 @@ fn start_makes_a_worktree_and_branch_and_discard_takes_both_back_leaving_the_che
     );
 }
 
+/// As a tool that encrypts files in Git leaves it, with letters shifted instead: the worktree would
+/// hold the stored form.
+#[test]
+fn a_repository_whose_own_filter_covers_a_file_starts_no_fix_and_leaves_nothing() {
+    let scene = Scene::new();
+    scene.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    scene.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::write(scene.repo.join(".gitattributes"), "*.key filter=shift\n").unwrap();
+    fs::write(scene.repo.join("a.key"), "secret\n").unwrap();
+    scene.git(&["add", "."]);
+    scene.git(&["commit", "-qm", "secret"]);
+    let refused = scene.start(FOLDER, SHAPE).err();
+    assert_eq!(refused.as_deref(), Some("git-repository-filter: a.key"));
+    assert_eq!(scene.git(&["branch", "--list", "atlas/*"]), "");
+    assert_eq!(scene.git(&["worktree", "list"]).lines().count(), 1);
+}
+
 #[test]
 fn a_second_start_for_the_same_place_is_already_running() {
     let scene = Scene::new();

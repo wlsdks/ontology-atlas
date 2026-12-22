@@ -363,6 +363,18 @@ describe("AtlasGitPanel desktop", () => {
     expect(button).toHaveAccessibleDescription(/고친 문서가 없어요/);
   });
 
+  it("names the documents it cannot compare instead of leaving them out in silence", async () => {
+    const uncompared = ["a.secret.md", "b.secret.md", "c.secret.md", "d.secret.md"];
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, changedCount: 0, uncompared },
+      diff: { ...DIFF_WITH_CHANGES, count: 0, files: [], diff: "" },
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    expect(await screen.findByTestId("atlas-git-uncompared")).toHaveTextContent(
+      "a.secret.md, b.secret.md, c.secret.md, +1: 바뀌었는지 Atlas가 알 수 없어요.",
+    );
+  });
+
   it("offers a working start button — not a dead end — when the vault is outside a git repo", async () => {
     installDesktopGit({
       status: {

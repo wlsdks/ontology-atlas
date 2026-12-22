@@ -332,6 +332,7 @@
       "liveLock": "运行中的会话锁定了它",
       "files": "有主检出中没有的已忽略文件：{paths}",
       "secret": "包含 {paths},Atlas 从不删除它",
+      "filtered": "包含 {paths}，只有您自己终端中的 Git 才能重新写出它。请在终端运行 git worktree remove 删除",
       "originAhead": "origin 有此分支缺少的提交",
       "outside": "它的文件夹在此仓库文件夹之外，由创建它的应用管理",
       "changed": "Atlas 检查之后发生了变化",

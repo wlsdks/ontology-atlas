@@ -519,6 +519,33 @@ fn dropping_any_guard_lets_its_planted_item_go_or_changes_its_reason() {
     );
 }
 
+/// As a tool that encrypts files in Git leaves it, with letters shifted instead. Put back would
+/// have to write the file, which Atlas refuses, so the worktree is not offered for removal.
+#[test]
+fn a_worktree_with_a_file_only_the_repository_filters_stays_edited_or_not() {
+    let repo = Repo::new("filtered");
+    repo.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    repo.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    let other = repo.merged_worktree("feat/before");
+    fs::write(repo.main.join(".gitattributes"), "*.secret filter=shift\n").unwrap();
+    repo.git(&["add", ".gitattributes"]);
+    repo.commit_in(&repo.main, "plan.secret");
+    repo.push();
+    let path = repo.merged_worktree("feat/filtered");
+    let kept = Some(KeptReason::Filtered {
+        paths: vec!["plan.secret".into()],
+        more: 0,
+    });
+    for text in ["plan.secret", "edited"] {
+        fs::write(path.join("plan.secret"), text).unwrap();
+        let plan = plan::plan(&repo.main, &census(&repo), fetched());
+        let now = verdicts(&plan);
+        assert_eq!(now.get("branch:feat/filtered"), Some(&kept), "{now:?}");
+        assert_eq!(now.get("branch:feat/before"), Some(&None), "{now:?}");
+    }
+    assert!(other.exists());
+}
+
 #[test]
 fn an_act_whose_log_line_cannot_be_written_does_not_run() {
     let repo = Repo::new("log-first");

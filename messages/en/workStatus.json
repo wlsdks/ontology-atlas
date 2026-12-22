@@ -332,6 +332,7 @@
       "liveLock": "A running session locked it",
       "files": "Holds ignored files your main checkout does not have: {paths}",
       "secret": "Holds {paths}, which Atlas never deletes",
+      "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
       "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
       "changed": "Changed after Atlas checked it",

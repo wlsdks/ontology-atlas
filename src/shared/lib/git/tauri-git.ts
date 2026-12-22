@@ -73,6 +73,12 @@ export interface GitStatusResult {
   /** Upstream ref (e.g. origin/main); `null` means push is unavailable. */
   upstream: string | null;
   changedCount: number;
+  /**
+   * Documents that may be changed or not, none of them in `changedCount`: only this repository's own
+   * settings name the filter that would tell, and Atlas does not start it. Absent from an older
+   * bridge.
+   */
+  uncompared?: string[];
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;

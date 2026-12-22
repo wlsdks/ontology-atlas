@@ -11,9 +11,12 @@ use std::path::Path;
 use crate::HardeningError;
 use crate::argv::subcommand_of;
 use crate::late_config::setting_read_late;
-use crate::named_programs::{CONFIG_OUTPUT_LIMIT, NamedPrograms, PersonsPrograms, ReadRepository};
+use crate::named_programs::{
+    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, LFS, NamedPrograms, ReadRepository,
+};
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{Environment, Place};
+use crate::replaced_filters::{ContentUse, ReplacedFilters};
 
 /// The `-c` pairs that turn a repository's programs off.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -22,16 +25,20 @@ pub(crate) struct ConfigOverrides {
     pub(crate) every_verb: Vec<String>,
     /// Carried by every run but the snapshot commit, which runs the person's hooks.
     pub(crate) hooks_off: Vec<String>,
+    /// The filters that run in the person's own terminal and not here.
+    pub(crate) replaced: ReplacedFilters,
 }
 
-/// The overrides for a run of `subcommand` in `cwd`. `environment` is the one the run starts from.
-pub(crate) fn config_overrides_for(
+/// The overrides for the run `args` in `cwd`. `environment` is the one the run starts from.
+pub(crate) fn config_overrides_for<S: AsRef<str>>(
     cwd: &Path,
-    subcommand: Option<&str>,
+    args: &[S],
     environment: &Environment,
 ) -> Result<ConfigOverrides, HardeningError> {
-    let programs = programs_in_reach(cwd, environment, reach_of(subcommand), NESTED_LIMIT)?;
-    overrides_for(cwd, &programs, environment, CONFIG_OUTPUT_LIMIT)
+    let reach = reach_of(subcommand_of(args));
+    let programs = programs_in_reach(cwd, environment, reach, NESTED_LIMIT)?;
+    let content = ContentUse::of(cwd, args);
+    overrides_for(cwd, &programs, environment, CONFIG_OUTPUT_LIMIT, &content)
 }
 
 /// The setting of the repository in `cwd`, or of one inside it, that would start a program in the
@@ -68,7 +75,8 @@ pub fn discover_config_overrides_with_limit(
     let environment: Vec<_> = std::env::vars_os().collect();
     let place = Place::Around(cwd.to_path_buf());
     let programs = NamedPrograms::read(&place, &environment, limit)?;
-    overrides_for(cwd, &programs, &environment, CONFIG_OUTPUT_LIMIT)
+    let content = ContentUse::Compares;
+    overrides_for(cwd, &programs, &environment, CONFIG_OUTPUT_LIMIT, &content)
         .map(|overrides| overrides.every_verb)
 }
 
@@ -99,53 +107,98 @@ fn push_pair(pairs: &mut Vec<String>, pair: impl Into<String>) {
     pairs.push(pair.into());
 }
 
+/// The pairs for one filter a repository names. Where the person's own config gives it a program,
+/// that program is the value: their LFS still stores what it stored. An end without one passes the
+/// content on as it is where the run only compares, and stops `git` where the run would store or
+/// write it (`crate::replaced_filters`).
+fn push_filter(
+    pairs: &mut Vec<String>,
+    replaced: &mut ReplacedFilters,
+    (name, has_process): (&String, bool),
+    claimed: &ClaimedNames,
+    content: &ContentUse,
+) {
+    let process = format!("filter.{name}.process");
+    // No value takes a `process` back, and beside an empty one `git` starts no other program.
+    let process_value = claimed
+        .persons(&process)
+        .or_else(|| has_process.then_some(""));
+    let process_emptied = process_value.is_some_and(str::is_empty);
+    let mut is_stopped = false;
+    for end in [End::Clean, End::Smudge] {
+        let key = end.key(name);
+        let mut value = claimed.persons(&key).unwrap_or("cat");
+        if claimed.is_replaced(name, end, process_emptied) {
+            replaced.at(end).insert(name.clone());
+            if let Some(stop) = content.stops(end) {
+                value = stop;
+                is_stopped = true;
+            }
+        }
+        push_pair(pairs, format!("{key}={value}"));
+    }
+    if let Some(value) = process_value {
+        push_pair(pairs, format!("{process}={value}"));
+    }
+    // `git` stops at a required filter that started nothing or failed, and passes the content on at
+    // any other.
+    if is_stopped || process_emptied {
+        push_pair(pairs, format!("filter.{name}.required={is_stopped}"));
+    }
+}
+
 /// One value serves every repository a run enters, so a name a submodule claims is overridden in
-/// the outer one too. Where the person's own config gives the name a program, that program is the
-/// value: their LFS still stores what it stored.
+/// the outer one too.
 fn overrides_for(
     cwd: &Path,
     programs: &NamedPrograms,
     environment: &Environment,
     limit: u64,
+    content: &ContentUse,
 ) -> Result<ConfigOverrides, HardeningError> {
     let mut overrides = ConfigOverrides::default();
     let every_verb = &mut overrides.every_verb;
-    let replaced: Vec<&String> = programs
+    let drivers: Vec<&String> = programs
         .merge_drivers
         .iter()
         .filter_map(|(name, only_answers)| (!only_answers).then_some(name))
         .collect();
     let claims_none =
-        programs.filters.is_empty() && programs.lfs_extensions.is_empty() && replaced.is_empty();
-    let own = if claims_none {
-        PersonsPrograms::default()
+        programs.filters.is_empty() && programs.lfs_extensions.is_empty() && drivers.is_empty();
+    let claimed = if claims_none {
+        ClaimedNames::default()
     } else {
-        PersonsPrograms::read(&Place::Around(cwd.to_path_buf()), environment, limit)?
+        ClaimedNames::read(&Place::Around(cwd.to_path_buf()), environment, limit)?
     };
     for (name, has_process) in &programs.filters {
-        // Identity clean and smudge satisfy even a required filter (git-crypt).
-        for part in ["clean", "smudge"] {
-            let key = format!("filter.{name}.{part}");
-            let value = own.get(&key).unwrap_or("cat");
-            push_pair(every_verb, format!("{key}={value}"));
-        }
-        // Empty the process filter only when one is defined, so `git` falls back to the clean and
-        // smudge above; an empty `process=` on a clean-only filter breaks a required one.
-        let key = format!("filter.{name}.process");
-        if let Some(value) = own.get(&key).or_else(|| has_process.then_some("")) {
-            push_pair(every_verb, format!("{key}={value}"));
-        }
-    }
-    for key in &programs.lfs_extensions {
-        // `git-lfs` writes no extension down for a command that changes nothing.
-        push_pair(
+        push_filter(
             every_verb,
-            format!("{key}={}", own.get(key).unwrap_or("cat")),
+            &mut overrides.replaced,
+            (name, *has_process),
+            &claimed,
+            content,
         );
     }
-    for name in replaced {
+    for key in &programs.lfs_extensions {
+        let end = if key.ends_with(".smudge") {
+            End::Smudge
+        } else {
+            End::Clean
+        };
+        // `git-lfs` writes no extension down for a command that changes nothing, and stops at one
+        // that fails.
+        let mut value = claimed.persons(key).unwrap_or("cat");
+        if claimed.is_extension_replaced(key) {
+            overrides.replaced.at(end).insert(LFS.to_string());
+            if content.stops(end).is_some() {
+                value = "false";
+            }
+        }
+        push_pair(every_verb, format!("{key}={value}"));
+    }
+    for name in drivers {
         let key = format!("merge.{name}.driver");
-        let value = own.get(&key).unwrap_or(TEXT_MERGE);
+        let value = claimed.persons(&key).unwrap_or(TEXT_MERGE);
         push_pair(every_verb, format!("{key}={value}"));
         // Two common ancestors are merged first, without a person to ask: the built-in merge then
         // keeps the older binary file, which a driver cannot know to do.

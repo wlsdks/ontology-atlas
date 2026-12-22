@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
 import { Button, controlClass } from '@/shared/ui';
 
@@ -50,6 +51,7 @@ export function FixArea({
   actions: FixAreaActions;
 }) {
   const t = useTranslations('topology.workarounds');
+  const tFailure = useTranslations('failures');
   const shapeLabel = useShapeLabel();
   const press = <FixPress placeId={placeId} target={target} agentReady={agentReady} agent={agent} actions={actions} />;
 
@@ -100,9 +102,14 @@ export function FixArea({
       );
     }
     if (run.phase === 'startFailed') {
+      const refusal = parseNativeError(run.reason ?? '');
       return (
         <Block testId="workarounds-run-start-failed">
-          <Line>{t('result.startFailed', { agent: run.agent, reason: run.reason ?? '' })}</Line>
+          <Line>
+            {refusal.code === 'git-repository-filter'
+              ? `${tFailure(refusal.code)} (${refusal.detail})`
+              : t('result.startFailed', { agent: run.agent, reason: run.reason ?? '' })}
+          </Line>
           <Actions>
             {agentReady && target ? (
               <button type="button" className={actionClass(true)} onClick={() => actions.onFix(placeId, target.shape)}>

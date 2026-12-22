@@ -31,6 +31,7 @@
   "pushDone": "已提交 {count} 处并推送到 {upstream}",
   "pushFailed": "无法连接 {remote}。提交仍在这台电脑上。",
   "stagedOutsideNotice": "此文件夹之外已暂存的 {count} 处更改不受影响。",
+  "uncomparedNotice": "{paths}：Atlas 无法判断是否有更改。此仓库自己的 Git 设置会让内容经过一个程序，而 Atlas 不会启动它。请在自己的终端中用 Git 查看。",
   "historyEmpty": "还没有包含此文件夹的提交",
   "hashCopy": "复制提交哈希（{hash}）",
   "diffEmpty": "这是新文档，没有更早的版本可比较。",

@@ -8,8 +8,8 @@ use std::path::Path;
 
 use super::briefing::valid_hash;
 use super::changes::{
-    ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
-    format_snapshot_summary, get_porcelain_status, path_based_slug, read_kind_slug,
+    ChangeEntry, FolderChanges, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
+    format_snapshot_summary, get_folder_changes, path_based_slug, read_kind_slug,
 };
 use super::document::vault_document_path;
 use super::repo::{require_repo_root, vault_pathspec};
@@ -292,6 +292,21 @@ fn history_change_entry(
     })
 }
 
+/// What the patch of the folder is asked for: the folder, or its other changed documents when some
+/// pass through a filter Atlas does not run, whose lines would be the stored form against the
+/// document's own.
+fn patch_paths<'a>(read: &'a FolderChanges, pathspec: &'a str) -> Vec<&'a str> {
+    if read.filtered.is_empty() && read.uncompared.is_empty() {
+        return vec![pathspec];
+    }
+    read.rows
+        .iter()
+        .filter(|row| read.filtered.binary_search(&row.path).is_err())
+        .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
+        .map(String::as_str)
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDiffResult, String> {
     crate::blocking::in_place(|| {
@@ -299,20 +314,25 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
         let repo_root = require_repo_root(&vault_dir)?;
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
-        let rows = get_porcelain_status(&repo_root, &pathspec)?;
-        let changes = build_change_summary(&rows, &repo_root, &vault_dir);
+        let read = get_folder_changes(&repo_root, &pathspec)?;
+        let changes = build_change_summary(&read.rows, &repo_root, &vault_dir);
 
         let diff = if include_patch == Some(false) {
             String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            match run_git(&repo_root, &["diff", "HEAD", "--", &pathspec]) {
-                Ok(out) if out.success => out.stdout,
-                _ => match run_git(&repo_root, &["diff", "--", &pathspec]) {
-                    Ok(out) if out.success => out.stdout,
-                    _ => String::new(),
-                },
-            }
+            let paths = patch_paths(&read, &pathspec);
+            let patch = |before: &[&str]| {
+                let mut args = before.to_vec();
+                args.extend(&paths);
+                run_git(&repo_root, &args)
+                    .ok()
+                    .filter(|out| out.success && !paths.is_empty())
+                    .map(|out| out.stdout)
+            };
+            patch(&["diff", "HEAD", "--"])
+                .or_else(|| patch(&["diff", "--"]))
+                .unwrap_or_default()
         };
 
         Ok(diff_result(changes, diff))

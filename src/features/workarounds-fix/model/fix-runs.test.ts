@@ -113,6 +113,14 @@ describe('a fix run', () => {
     expect(run()).toMatchObject({ phase: 'working', conversations: { fixing: { cwd: '/w/fix', request: { text: 'Keep the API.' } } } });
   });
 
+  it('keeps the names of the files a repository filters when the start was refused over them', async () => {
+    const { store, run } = started();
+    const refused = 'git-repository-filter: a.key';
+    bridge.startWorkaroundFix.mockRejectedValueOnce(refused);
+    await store.start('/vault', 'concept:cart', 'focusLater', 'Agent');
+    expect(run()).toMatchObject({ phase: 'startFailed', reason: refused, branch: '' });
+  });
+
   it('says why a start failed, and leaves a fix already running to Git’s list', async () => {
     const { store, run, onFixesChanged } = started();
     bridge.startWorkaroundFix.mockRejectedValueOnce('worktree-failed');

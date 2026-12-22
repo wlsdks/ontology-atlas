@@ -14,8 +14,8 @@ use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
 use super::runner::{
-    hardened_repository, run_git, run_git_read_lines_bounded, run_git_with_deadline,
-    validate_vault_dir,
+    filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
+    run_git_with_deadline, validate_vault_dir,
 };
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
@@ -42,6 +42,8 @@ const COMMIT_DEADLINE: Duration = Duration::from_secs(60);
 const MARKS_MAX: usize = 4096;
 const DOCUMENT_MAX_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked:";
+/// A hold the page has a sentence for (`use-git-hold-sentence.ts`).
+const FILTER_HOLD: &str = "a filter only this repository's own config names";
 /// The journal format this build writes; a journal names it in `format`, and one without it is 1.
 const JOURNAL_FORMAT: u32 = 1;
 const NEWER_JOURNAL: &str = "recheck-journal-newer: a run journal written by a newer Atlas is kept \
@@ -577,6 +579,21 @@ impl Vault {
         get_head_hash(&self.repo_root)
     }
 
+    /// Why no commit can hold one of these documents, asked before any is rewritten: only the
+    /// repository's own config names its filter, so its plain text would be stored.
+    fn filter_hold(&self, repo_paths: &[String]) -> Option<RecheckHold> {
+        let stored = hardened_git::Filtered::Stored(repo_paths);
+        let detail = match filtered_files(&self.repo_root, &[], stored) {
+            Ok(documents) if documents.is_empty() => return None,
+            Ok(_) => FILTER_HOLD.to_string(),
+            Err(error) => short_detail(&error),
+        };
+        Some(RecheckHold {
+            reason: "git",
+            detail,
+        })
+    }
+
     /// The commit only when `HEAD` is still `expected_head` and Git may commit here now.
     fn commit_checked(
         &self,
@@ -748,6 +765,12 @@ fn commit_documents(
         result.outcome = "nothing";
         return Ok(result);
     }
+    let repo_paths: Vec<String> = taken.iter().map(|(_, path)| path.clone()).collect();
+    if let Some(hold) = vault.filter_hold(&repo_paths) {
+        result.outcome = "held";
+        result.hold = Some(hold);
+        return Ok(result);
+    }
     vault.write_pending(&PendingRun {
         round_id: round_id.to_string(),
         pass_id: pass_id.to_string(),
@@ -763,7 +786,6 @@ fn commit_documents(
         }
     }
     before_commit();
-    let repo_paths: Vec<String> = taken.iter().map(|(_, path)| path.clone()).collect();
     match vault.commit_checked(Some(expected_head), message, &repo_paths) {
         Ok(()) => {
             vault.remove_pending();
@@ -953,12 +975,22 @@ fn undo_run(
             ..RecheckUndo::default()
         });
     }
+    let repo_paths = paths
+        .iter()
+        .map(|path| vault.repo_path(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(hold) = vault.filter_hold(&repo_paths) {
+        return Ok(RecheckUndo {
+            outcome: "refused",
+            detail: Some(hold_detail(&hold)),
+            ..RecheckUndo::default()
+        });
+    }
     let mut result = RecheckUndo::default();
     // Per document: the vault path, Git's path, the text on disk before the undo and the text written.
     let mut written: Vec<(String, String, String, String)> = Vec::new();
     let parent = format!("{run_commit}^");
-    for path in paths {
-        let repo_path = vault.repo_path(&path)?;
+    for (path, repo_path) in paths.into_iter().zip(repo_paths) {
         let (Some(at_run), Some(before_run), Some(on_disk)) = (
             vault.committed(run_commit, &repo_path),
             vault.committed(&parent, &repo_path),

@@ -319,39 +319,133 @@ impl ReadRepository {
     }
 }
 
-/// The programs the person's own config gives to names a repository claims as well.
+/// What the config gives the names a repository claims: the person's own scopes, and the
+/// repository's.
 #[derive(Debug, Default)]
-pub(crate) struct PersonsPrograms {
-    values: BTreeMap<String, String>,
+pub(crate) struct ClaimedNames {
+    person: BTreeMap<String, String>,
+    repository: BTreeMap<String, String>,
 }
 
-impl PersonsPrograms {
+/// The filter `git lfs install` names, whose files the extensions of `git-lfs` apply to.
+pub(crate) const LFS: &str = "lfs";
+
+/// Which end of a filter content passes through: `clean` when `git` stores a file, `smudge` when it
+/// writes one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum End {
+    Clean,
+    Smudge,
+}
+
+impl End {
+    pub(crate) fn key(self, filter: &str) -> String {
+        let end = match self {
+            Self::Clean => "clean",
+            Self::Smudge => "smudge",
+        };
+        format!("filter.{filter}.{end}")
+    }
+}
+
+impl ClaimedNames {
     /// Read for every run: what a person's config says may hang on any of the files it includes.
     pub(crate) fn read(
         place: &Place,
         environment: &Environment,
         limit: u64,
     ) -> Result<Self, HardeningError> {
-        const KEYS: &str =
-            "^((filter|lfs)\\..*\\.(clean|smudge)|filter\\..*\\.process|merge\\..*\\.driver)$";
-        let mut own = Self::default();
+        const KEYS: &str = "^((filter|lfs)\\..*\\.(clean|smudge)|filter\\..*\\.(process|required)|merge\\..*\\.driver)$";
+        let mut claimed = Self::default();
         read_config(place, environment, KEYS, limit, |entry| {
             // A claimed name is text (see `NamedPrograms::add`), so another one is of no use here.
             let Ok(key) = std::str::from_utf8(entry.key) else {
                 return Ok(());
             };
-            if !REPOSITORY_SCOPES.contains(&entry.scope) {
+            if REPOSITORY_SCOPES.contains(&entry.scope) {
+                // Never handed to `git`, only compared.
+                let value = String::from_utf8_lossy(entry.value).into_owned();
+                claimed.repository.insert(key.to_string(), value);
+            } else {
                 let value = std::str::from_utf8(entry.value)
                     .map_err(|_| HardeningError::ProgramNameUnspeakable)?;
-                own.values.insert(key.to_string(), value.to_string());
+                claimed.person.insert(key.to_string(), value.to_string());
             }
             Ok(())
         })?;
-        Ok(own)
+        Ok(claimed)
     }
 
-    pub(crate) fn get(&self, key: &str) -> Option<&str> {
-        self.values.get(key).map(String::as_str)
+    /// The program the person's own config gives `key`.
+    pub(crate) fn persons(&self, key: &str) -> Option<&str> {
+        self.person.get(key).map(String::as_str)
+    }
+
+    /// What `git` itself would use for `key`: the repository's value goes before the person's.
+    fn effective(&self, key: &str) -> Option<&str> {
+        self.repository
+            .get(key)
+            .map(String::as_str)
+            .or_else(|| self.persons(key))
+    }
+
+    /// Whether content passes `end` of `filter` through a program in the person's own terminal and
+    /// through none here. `process_emptied` says that this crate gives the filter an empty
+    /// `process`, beside which `git` runs neither `clean` nor `smudge`.
+    pub(crate) fn is_replaced(&self, filter: &str, end: End, process_emptied: bool) -> bool {
+        let process = format!("filter.{filter}.process");
+        let command = end.key(filter);
+        // A person's `cat` stands in for no other program.
+        let named =
+            |value: Option<&str>| value.is_some_and(|value| !["", "cat"].contains(&value.trim()));
+        let persons_runs = named(self.persons(&process))
+            || (!process_emptied
+                && self.persons(&process).is_none()
+                && named(self.persons(&command)));
+        if persons_runs {
+            return false;
+        }
+        match (self.effective(&process), self.effective(&command)) {
+            (Some(program), _) if !program.is_empty() => true,
+            // With no program at all `git` passes the content on, or stops where one is required.
+            (Some(_), _) | (None, None | Some("")) => self.is_required(filter),
+            (None, Some(command)) => command.trim() != "cat",
+        }
+    }
+
+    /// Whether the person's own `git-lfs` would pass its files through the program `key` names, an
+    /// extension only the repository has.
+    pub(crate) fn is_extension_replaced(&self, key: &str) -> bool {
+        let runs_lfs = ["process", "clean", "smudge"]
+            .iter()
+            .filter_map(|end| self.persons(&format!("filter.{LFS}.{end}")))
+            .any(|program| !program.is_empty());
+        let program = self.effective(key).unwrap_or_default().trim();
+        runs_lfs && self.persons(key).is_none() && !["", "cat"].contains(&program)
+    }
+
+    fn is_required(&self, filter: &str) -> bool {
+        self.effective(&format!("filter.{filter}.required"))
+            .is_some_and(|value| {
+                !["false", "no", "off", "0"].contains(&value.to_ascii_lowercase().as_str())
+            })
+    }
+
+    /// The filters that pass `end` through a program, whoever names it.
+    pub(crate) fn filters_through_a_program(&self, end: End) -> BTreeSet<String> {
+        self.person
+            .keys()
+            .chain(self.repository.keys())
+            .filter_map(|key| Some(key.strip_prefix("filter.")?.rsplit_once('.')?.0))
+            .filter(|filter| {
+                let process = self.effective(&format!("filter.{filter}.process"));
+                let command = self.effective(&end.key(filter));
+                process
+                    .or(command)
+                    .is_some_and(|program| !program.is_empty() && program.trim() != "cat")
+            })
+            .map(str::to_string)
+            .collect()
     }
 }
 

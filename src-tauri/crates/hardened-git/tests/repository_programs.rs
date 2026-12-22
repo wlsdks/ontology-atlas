@@ -428,9 +428,9 @@ mod planted_programs {
     }
 
     /// Like `git-lfs`, a filter of the person's that asks `git` for `lfs.extension.<name>.clean` and
-    /// runs it. The repository only names the extension.
+    /// runs it. The repository only names the extension, whose files are then not stored without it.
     #[test]
-    fn an_extension_of_the_persons_filter_does_not_run() {
+    fn an_extension_of_the_persons_filter_does_not_run_and_its_files_are_not_stored() {
         for name in ["extension.x", "Extension.X"] {
             let folder = TempDir::new("lfs-extension");
             let own = folder.join("own.cfg");
@@ -449,14 +449,29 @@ mod planted_programs {
             let marker = folder.join("EXECUTED");
             set(&repo, &key, &format!("{}; cat", touch(&marker)));
 
-            let added = try_hardened(&repo, &["add", "--", "a.bin"], environment).expect("runs");
-            assert!(added.success(), "{}", added.stderr_text());
-            assert!(!marker.exists(), "{name}: the extension ran");
-            assert_eq!(
-                plain_git(&repo, &["cat-file", "blob", ":a.bin"]),
-                "data\n",
-                "{name}: the person's own filter still ran, with an extension that changes nothing"
+            let run = |args: &[&str]| try_hardened(&repo, args, environment.clone());
+            let refused = run(&["add", "--", "a.bin"]);
+            assert!(
+                matches!(
+                    &refused,
+                    Err(GitRunError::Hardening(HardeningError::FilterReplaced(files)))
+                        if files == &["a.bin"]
+                ),
+                "{name}: {refused:?}"
             );
+            plain_git(&repo, &["add", "--intent-to-add", "a.bin"]);
+            let _ = std::fs::remove_file(&marker);
+            assert!(run(&["diff"]).expect("runs").success());
+            assert!(!marker.exists(), "{name}: the extension ran");
+
+            // The value `git-lfs` would be given, should a file change after that answer.
+            let overrides = hardened_git::hardened_git_argv(
+                &repo,
+                &["commit", "-m", "x", "--", "beside.md"],
+                false,
+                &environment,
+            );
+            assert!(format!("{overrides:?}").contains(&format!("{key}=false")));
         }
     }
 

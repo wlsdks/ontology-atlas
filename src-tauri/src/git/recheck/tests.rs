@@ -953,3 +953,56 @@ fn a_commit_before_recovery_keeps_a_damaged_journal_and_an_unfinished_run() {
         .collect();
     assert_eq!(held, vec![b"{ cut short".to_vec()]);
 }
+
+/// As a tool that encrypts files in Git leaves it, with letters shifted instead.
+#[test]
+fn a_document_only_the_repository_filters_holds_the_run_and_its_undo_before_any_is_written() {
+    let (scratch, vault) = vault_in_repository("recheck-filter");
+    let journal = journaled(&scratch, &vault);
+    let run = committed_run(&scratch, &vault);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    let refund = read(&scratch, "docs/capabilities/refund.md");
+    let ship = read(&scratch, "docs/capabilities/ship.md");
+    scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::write(
+        scratch.work.join(".git/info/attributes"),
+        "docs/capabilities/refund.md filter=shift\n",
+    )
+    .unwrap();
+
+    let undone = undo_run(
+        &journal,
+        &run,
+        vec!["capabilities/refund.md".into()],
+        "docs: undo",
+        || {},
+    )
+    .unwrap();
+    assert_eq!(undone.outcome, "refused", "{undone:?}");
+    assert_eq!(undone.detail.as_deref(), Some(FILTER_HOLD));
+
+    let marked = |path: &str, text: &str| RecheckDocument {
+        path: path.into(),
+        before: text.into(),
+        after: format!("{text}More.\n"),
+    };
+    let result = commit(
+        &journal,
+        "pass-2",
+        &before,
+        vec![
+            marked("capabilities/ship.md", &ship),
+            marked("capabilities/refund.md", &refund),
+        ],
+    );
+    assert_eq!(result.outcome, "held", "{result:?}");
+    assert_eq!(
+        result.hold.map(|hold| hold.detail).as_deref(),
+        Some(FILTER_HOLD)
+    );
+    assert!(journal_is_empty(&journal));
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(read(&scratch, "docs/capabilities/ship.md"), ship);
+    assert_eq!(read(&scratch, "docs/capabilities/refund.md"), refund);
+}

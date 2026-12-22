@@ -14,6 +14,8 @@ pub(crate) mod kept_dates;
 pub(crate) mod recheck;
 pub(crate) mod releases;
 pub(crate) mod remote;
+#[cfg(test)]
+mod replaced_filter_tests;
 mod repo;
 mod runner;
 pub(crate) mod setup;
@@ -27,6 +29,6 @@ pub(crate) use repo::{find_repo_root, trusted_root};
 #[cfg(test)]
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
-    LocalReadFailure, git_command, hardened_repository, local_git_read, refusal_status,
-    validate_vault_dir,
+    LocalReadFailure, REPOSITORY_FILTER, filtered_files, git_command, hardened_repository,
+    local_git_read, refusal_status, validate_vault_dir,
 };

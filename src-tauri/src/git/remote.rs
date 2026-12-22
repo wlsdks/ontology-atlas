@@ -11,7 +11,7 @@ use super::repo::{
     divergence_counts, get_current_branch, get_head_hash, get_remote_url, get_upstream_ref,
     require_repo_root,
 };
-use super::runner::{run_git, run_network_git, validate_vault_dir};
+use super::runner::{GitRun, replaces_a_filter, run_git, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -42,6 +42,32 @@ fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize
         .then(|| out.stdout.lines().filter(|line| !line.is_empty()).count())
 }
 
+/// Receives, then merges what the branch follows. Where the repository's own config names a filter
+/// that does not run here, the two are separate runs, so that what the merge would write is known
+/// before it starts: a document it would write in its stored form refuses it, with the received
+/// commits kept.
+///
+/// `--no-rebase`: a branch with commits on both sides merges instead of failing on git's "how to
+/// reconcile" default, and Atlas never rewrites history the user already has.
+fn run_pull(repo_root: &Path) -> Result<GitRun, String> {
+    const PULL: [&str; 2] = ["pull", "--no-rebase"];
+    if !replaces_a_filter(repo_root)? {
+        return run_network_git(repo_root, &PULL);
+    }
+    let received = run_network_git(repo_root, &["fetch"])?;
+    if !received.success {
+        return Ok(received);
+    }
+    let followed = run_git(
+        repo_root,
+        &["rev-parse", "--symbolic-full-name", "@{upstream}"],
+    )?;
+    if !followed.success {
+        return Ok(followed);
+    }
+    run_network_git(repo_root, &[PULL[0], PULL[1], ".", followed.stdout.trim()])
+}
+
 /// Opt-in. Missing upstream, conflict and non-fast-forward return a clean `Err`.
 #[tauri::command(async)]
 pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
@@ -54,10 +80,8 @@ pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
             return Err(coded("no-upstream", format!("git push -u origin {branch}")));
         };
 
-        // `--no-rebase`: a branch with commits on both sides merges instead of failing on git's
-        // "how to reconcile" default, and Atlas never rewrites history the user already has.
         let before = get_head_hash(&repo_root);
-        let out = run_network_git(&repo_root, &["pull", "--no-rebase"])?;
+        let out = run_pull(&repo_root)?;
         if !out.success {
             let info = classify_git_error(&git_error_text(&out), "pull");
             return Err(classified_error_string(&info));

@@ -98,7 +98,7 @@ export interface KeptGroup {
   items: CleanupKept[];
 }
 
-/** Kept items grouped by reason, in Rust's order; ignored and secret paths are pooled per group. */
+/** Kept items grouped by reason, in Rust's order; the paths a reason names are pooled per group. */
 export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
   const groups = new Map<string, KeptGroup>();
   for (const item of kept) {
@@ -110,7 +110,7 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
       continue;
     }
     group.items.push(item);
-    if ((reason.kind === 'files' || reason.kind === 'secret') && group.reason.kind === reason.kind) {
+    if ((reason.kind === 'files' || reason.kind === 'secret' || reason.kind === 'filtered') && group.reason.kind === reason.kind) {
       const paths = [...new Set([...group.reason.paths, ...reason.paths])];
       group.reason = { kind: reason.kind, paths: paths.slice(0, 3), more: group.reason.more + reason.more + Math.max(0, paths.length - 3) };
     }

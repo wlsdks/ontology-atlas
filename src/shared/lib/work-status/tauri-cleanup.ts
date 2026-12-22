@@ -14,6 +14,7 @@ export type CleanupKeptReason =
   | { kind: 'liveLock' }
   | { kind: 'files'; paths: string[]; more: number }
   | { kind: 'secret'; paths: string[]; more: number }
+  | { kind: 'filtered'; paths: string[]; more: number }
   | { kind: 'originAhead' }
   | { kind: 'outside' }
   | { kind: 'changed' }
