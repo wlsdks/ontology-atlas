@@ -17,6 +17,7 @@ use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
     run_git_with_deadline, validate_vault_dir,
 };
+use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
 use crate::vault::save_over::Over;
 use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
@@ -381,10 +382,12 @@ pub fn git_uncommitted_paths(
             return Err(short_detail(&out.stderr));
         }
         let rows = parse_porcelain(&out.stdout);
+        let unseen = unseen_edits(&vault.repo_root, ".")?;
         let changed: std::collections::HashSet<&str> = rows
             .iter()
             .flat_map(|row| std::iter::once(&row.path).chain(&row.renamed_from))
             .map(String::as_str)
+            .chain(unseen.iter().filter_map(|name| str::from_utf8(name).ok()))
             .collect();
         Ok(UncommittedPaths {
             changed: wanted
@@ -551,7 +554,8 @@ impl Vault {
     }
 
     /// Git's own answer to "is this document at `HEAD` exactly as on disk": tracked in `HEAD`
-    /// and with no staged, unstaged or untracked change, line-ending rules applied.
+    /// and with no staged, unstaged or untracked change, line-ending rules applied. An edit status
+    /// does not show counts as one, since the commit would store it.
     fn clean_at_head(&self, repo_path: &str) -> bool {
         let tracked = run_git(
             &self.repo_root,
@@ -573,6 +577,7 @@ impl Vault {
                 ],
             )
             .is_ok_and(|out| out.success && out.stdout.is_empty())
+            && unseen_edits(&self.repo_root, repo_path).is_ok_and(|edited| edited.is_empty())
     }
 
     fn head(&self) -> Option<String> {
