@@ -148,6 +148,9 @@ export function scaleOf(high: number, capacity: number, unit: Unit, single: bool
   return { top, ticks: thirds ? [top / 3, (top / 3) * 2, top] : [top / 2, top] };
 }
 
+/** Below this a value reads 0.0. */
+export const NAMED_FROM = 0.05;
+
 export interface Peak {
   moment: Moment;
   /** The window's highest value. */
@@ -157,7 +160,7 @@ export interface Peak {
 /** The climbs worth a name, highest first: the high always, others over 30 % of it that stand highest within 9 % of the span. */
 export function peaksOf(moments: readonly Moment[], { fromMs, toMs }: TimeWindow, single: boolean): Peak[] {
   const high = moments.reduce<Moment | null>((best, moment) => (best === null || moment.value > best.value ? moment : best), null);
-  if (high === null) return [];
+  if (high === null || high.value < NAMED_FROM) return [];
   const floor = Math.max(high.value * 0.3, single ? 0.3 : 2.5);
   const reachMs = (toMs - fromMs) * 0.09;
   const others = moments.filter(moment => {

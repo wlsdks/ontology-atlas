@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { LoadRead, StepTrailRead, ToolUseStep, TrailStep } from "../../src/shared/lib/work-status/tauri-work-status";
 
 import { FIVE, monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
-import { openWorkStatus, setLoad, setTrail, type OpenOptions } from "./work-status-bridge";
+import { openWorkStatus, setHidden, setLoad, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /** Fifteen invented minutes of a computer with 18 cores and 64 GB, on the page's own paused clock. */
 
@@ -101,10 +101,12 @@ export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | 
   recordedS?: number;
   /** What the sample `agoS` before the end answers. */
   loadOf?: (agoS: number) => LoadRead;
+  /** Seconds before the end the page was hidden from and until. */
+  hidden?: readonly [fromAgoS: number, toAgoS: number];
 }
 
 /** Opens Monitor on Timeline and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
-export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900, loadOf = (agoS) => loadAt(agoS, samples), ...options }: TimelineOptions = {}) {
+export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900, loadOf = (agoS) => loadAt(agoS, samples), hidden, ...options }: TimelineOptions = {}) {
   const startMs = END_MS - (recordedS + SAMPLE_S) * 1000;
   await page.clock.install({ time: startMs });
   const world = monitorWorld(END_MS, samples);
@@ -119,7 +121,13 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
   await page.getByTestId("monitor-tab-timeline").click();
   await expect(page.getByTestId("timeline-chart")).toBeVisible();
   await page.clock.pauseAt(startMs + 1000);
-  await passTime(page, recordedS, 0, loadOf);
+  if (hidden) {
+    await passTime(page, recordedS, hidden[0], loadOf);
+    await setHidden(page, true);
+    await passTime(page, hidden[0] - SAMPLE_S, hidden[1], loadOf);
+    await setHidden(page, false);
+  }
+  await passTime(page, hidden ? hidden[1] - SAMPLE_S : recordedS, 0, loadOf);
 }
 
 /** Lets the samples from `fromAgoS` to `toAgoS` before the end land. */

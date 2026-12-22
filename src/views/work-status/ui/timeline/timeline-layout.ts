@@ -17,7 +17,7 @@ export const LANE = 24;
 const ABOVE_LANES = 12;
 const ABOVE_USES = 42;
 const TIME_AXIS = 40;
-const SPARE = 14;
+const SPARE = 18;
 
 export interface PlotFrame {
   left: number;

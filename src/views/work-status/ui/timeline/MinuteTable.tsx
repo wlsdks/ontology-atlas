@@ -9,7 +9,7 @@ import { clockMinute, figure } from './timeline-words';
 const HEAD_CLASS = 'pb-1.5 text-label font-normal text-[color:var(--color-text-tertiary)]';
 
 /** The plot's own values as text, one row a minute, newest first. */
-export function MinuteTable({ rows, single, startedAtMs, commandRoom, label }: { rows: readonly MinuteRow[]; single: MonitorSession | null; startedAtMs: number | null; commandRoom: number; label: string }) {
+export function MinuteTable({ rows, single, usesRead, startedAtMs, commandRoom, label }: { rows: readonly MinuteRow[]; single: MonitorSession | null; usesRead: boolean; startedAtMs: number | null; commandRoom: number; label: string }) {
   const t = useTranslations('workStatus');
   return (
     <div className="scrollbar-subtle absolute inset-x-6 bottom-0 top-16 overflow-y-auto pb-3">
@@ -38,7 +38,7 @@ export function MinuteTable({ rows, single, startedAtMs, commandRoom, label }: {
                   {why === 'before' && startedAtMs !== null ? t('timeline.recordedFrom', { time: clockMinute(startedAtMs) }) : why === 'closed' ? <span className="block truncate" title={t('computer.gap')}>{t('computer.gap')}</span> : '–'}
                 </td>
               )}
-              <td className="text-right">{toolUses}</td>
+              <td className="text-right">{usesRead ? t('timeline.uses', { count: toolUses }) : '–'}</td>
               <td className="pl-7.5">
                 {command ? (
                   <span className="flex items-center gap-2">

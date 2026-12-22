@@ -4,16 +4,14 @@ import { useTranslations } from 'use-intl';
 import type { MonitorSession } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
 import type { PlotFrame } from './timeline-layout';
-import type { Moment, Unit } from './timeline-series';
+import { NAMED_FROM, type Moment, type Unit } from './timeline-series';
 import { totalOf } from './timeline-work';
 import { clock, figure } from './timeline-words';
 
 const WIDTH = 264;
 const SESSIONS_NAMED = 5;
-/** Under half of the last digit shown. */
-const NAMED_FROM = 0.05;
 
-function Line({ mark, name, value }: { mark?: ReactNode; name: string; value: string | number }) {
+function Line({ mark, name, value }: { mark?: ReactNode; name: string; value: string }) {
   return (
     <div className="flex h-6 items-center gap-2">
       {mark}
@@ -31,7 +29,8 @@ interface MomentCardProps {
   /** In the order of the moment's parts. */
   sessions: readonly MonitorSession[];
   single: boolean;
-  toolUses: number;
+  /** `null`: not read. */
+  toolUses: number | null;
 }
 
 /** What was in use at the crosshair, and by whom. */
@@ -61,7 +60,7 @@ export function MomentCard({ moment, x, frame, unit, sessions, single, toolUses 
           <Line key={session.key} mark={<SessionTile number={session.number} hue={session.hue} size={16} />} name={session.name} value={figure(value)} />
         ))}
         {single ? null : <Line mark={<i className="size-4 rounded-chip bg-[color:var(--work-unheld)]" />} name={t('resources.outsidePrograms')} value={figure(Math.max(0, moment.value - totalOf(moment.parts)))} />}
-        <Line name={t('timeline.toolsColumn')} value={toolUses} />
+        {toolUses === null ? null : <Line name={t('timeline.toolsColumn')} value={t('timeline.uses', { count: toolUses })} />}
       </dl>
     </div>
   );

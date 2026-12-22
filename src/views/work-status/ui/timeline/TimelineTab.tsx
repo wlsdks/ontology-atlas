@@ -11,11 +11,11 @@ import type { Monitor } from '../../model/monitor-view';
 import { SessionTile } from '../SessionTile';
 import { PROBE, useCodeAdvance } from '../sessions/use-code-advance';
 import { useFrozen } from '../sessions/use-frozen';
-import { useBox } from './Drawing';
+import { useBox, type Box } from './Drawing';
 import { MinuteTable } from './MinuteTable';
 import { Plot } from './Plot';
 import { SessionSteps } from './SessionSteps';
-import type { TimelineSize } from './timeline-layout';
+import { LIST_WIDTH, STEPS_WIDTH, type TimelineSize } from './timeline-layout';
 import { minutesOf } from './timeline-minutes';
 import { momentAt, momentsIn, recordOf, windowOf } from './timeline-series';
 import { commitsOf, failuresOf, stepsKnownFromMs, stepsOf } from './timeline-work';
@@ -34,7 +34,13 @@ export function TimelineTab({ monitor }: { monitor: Monitor }) {
   const body = useRef<HTMLSpanElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const advance = useCodeAdvance(body, label);
+  const panes = useRef<HTMLDivElement>(null);
+  const room = useBox(panes);
   const off = !monitor.switches.load;
+  const { selected, trail } = monitor;
+  const steps = useMemo(() => (selected && size !== 's' ? stepsOf([selected], trail.hands) : []), [selected, size, trail.hands]);
+  // Told rather than measured, so the plot takes its new width in the frame the steps come in.
+  const box = room && { width: room.width - LIST_WIDTH[size] - (steps.length > 0 ? STEPS_WIDTH[size] : 0), height: room.height };
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col bg-[color:var(--color-panel)]', wide ? 'pl-11.5' : 'pl-5')}>
       <span aria-hidden className="pointer-events-none invisible absolute">
@@ -48,20 +54,18 @@ export function TimelineTab({ monitor }: { monitor: Monitor }) {
           <Button size="md" variant="primary" className="mt-4" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1">
+      <div ref={panes} className="flex min-h-0 flex-1">
         <WatchList monitor={monitor} size={size} />
-        <ChartPane monitor={monitor} size={size} off={off} codeAdvance={advance.label} />
-        {monitor.selected && size !== 's' && monitor.trail.status === 'read' ? <SessionSteps session={monitor.selected} trail={monitor.trail} size={size} codeAdvance={advance.label} /> : null}
+        <ChartPane monitor={monitor} size={size} box={box} off={off} codeAdvance={advance.label} />
+        {selected && steps.length > 0 ? <SessionSteps hue={selected.hue} steps={steps} width={STEPS_WIDTH[size]} codeAdvance={advance.label} /> : null}
       </div>
     </div>
   );
 }
 
-function ChartPane({ monitor, size, off, codeAdvance }: { monitor: Monitor; size: TimelineSize; off: boolean; codeAdvance: number }) {
+function ChartPane({ monitor, size, box, off, codeAdvance }: { monitor: Monitor; size: TimelineSize; box: Box | null; off: boolean; codeAdvance: number }) {
   const t = useTranslations('workStatus');
   const { address, go, load } = monitor;
-  const pane = useRef<HTMLElement>(null);
-  const box = useBox(pane);
   const [asTable, setAsTable] = useState(false);
 
   const [pointedMs, setPointedMs] = useState<number | null>(null);
@@ -91,13 +95,13 @@ function ChartPane({ monitor, size, off, codeAdvance }: { monitor: Monitor; size
   const capacity = unit === 'cpu' ? (history.computer?.coreCount ?? null) : history.computer && Math.round(history.computer.memoryBytes / BYTES_PER_GB);
 
   return (
-    <section ref={pane} aria-label={name} data-testid="timeline-chart" className="relative min-w-0 flex-1 overflow-hidden text-body leading-body">
+    <section aria-label={name} data-testid="timeline-chart" className="relative min-w-0 flex-1 overflow-hidden text-body leading-body">
       <h2 className="absolute left-6 top-4.5 flex items-center gap-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" style={{ maxWidth: `calc(100% - 21.25rem)` }}>
         {single ? <SessionTile number={single.number} hue={single.hue} /> : null}
         <span className="truncate" title={name}>{name}</span>
       </h2>
       {off || asTable ? null : failed ? (
-        <p role="status" className={subtitleClass}>{t('tower.failed')}</p>
+        <p className={subtitleClass}>{t('tower.failed')}</p>
       ) : capacity === null ? null : (
         <p className={subtitleClass}>
           {unit === 'cpu' ? t('timeline.unitCores', { total: capacity }) : t('timeline.unitMemory', { total: capacity })}
@@ -110,7 +114,7 @@ function ChartPane({ monitor, size, off, codeAdvance }: { monitor: Monitor; size
         <SegmentedControl ariaLabel={t('timeline.time')} testId="timeline-span" value={window.minutes} options={([5, 15] as const).map(minutes => ({ value: minutes, label: t('timeline.range', { minutes }) }))} onChange={next => go.setTimeline({ span: next })} />
       </div>
       {box === null ? null : asTable && !off ? (
-        <MinuteTable label={name} rows={minutesOf(history, sessions, single, steps, window)} single={single} startedAtMs={history.startedAtMs} commandRoom={Math.max(12, Math.floor((box.width - TABLE_SIDES) / (codeAdvance * 1.13)))} />
+        <MinuteTable label={name} rows={minutesOf(history, sessions, single, steps, window)} single={single} usesRead={monitor.switches.list} startedAtMs={history.startedAtMs} commandRoom={Math.max(12, Math.floor((box.width - TABLE_SIDES) / (codeAdvance * 1.13)))} />
       ) : (
         <>
           {!off && drawn.length === 0 && !failed ? <p className="absolute left-6 top-26 text-[color:var(--color-text-secondary)]">{t('timeline.first')}</p> : null}
@@ -122,6 +126,7 @@ function ChartPane({ monitor, size, off, codeAdvance }: { monitor: Monitor; size
             sessions={charted}
             single={single !== null}
             steps={steps}
+            usesRead={monitor.switches.list}
             stepsKnownFromMs={trail.status === 'read' ? stepsKnownFromMs(charted, trail.hands, window) : null}
             failures={single ? failuresOf(steps, window) : []}
             commits={commitsOf({ sessions, activity }, single, window)}

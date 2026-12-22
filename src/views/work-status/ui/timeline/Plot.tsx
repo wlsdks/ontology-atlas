@@ -22,7 +22,7 @@ const TIME_OFF_CROSSHAIR = 66;
 const UNREAD_WORDS_FROM = 92;
 /** A flag's words need this much before the next flag, and stand right of the pane's own heading. */
 const FLAG_WORDS = 64;
-const HEADING_WIDTH = 150;
+const HEADING_WIDTH = { plain: 150, knownFrom: 300 };
 
 const MOVES: Record<string, [plain: MomentMove, shifted: MomentMove]> = {
   ArrowLeft: ['back', 'minuteBack'],
@@ -49,6 +49,8 @@ export interface PlotProps {
   sessions: readonly MonitorSession[];
   single: boolean;
   steps: readonly SessionStep[];
+  /** The session list, which tells the tool uses, is read. */
+  usesRead: boolean;
   /** With every step newer than this known; `null`: all of them. */
   stepsKnownFromMs: number | null;
   failures: readonly number[];
@@ -59,7 +61,7 @@ export interface PlotProps {
 }
 
 /** The line with its areas, the commands under it and the tool uses under those, on one time axis. */
-export function Plot({ box, size, window, load, sessions, single, steps, stepsKnownFromMs, failures, commits, crosshair, onSession, codeAdvance }: PlotProps) {
+export function Plot({ box, size, window, load, sessions, single, steps, usesRead, stepsKnownFromMs, failures, commits, crosshair, onSession, codeAdvance }: PlotProps) {
   const t = useTranslations('workStatus');
   const stepWidth = useStepWidth(codeAdvance);
   const slider = useRef<HTMLDivElement>(null);
@@ -125,6 +127,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, stepsKn
   const summary = highest && load ? t('timeline.summary', { now: figure(load.moments.at(-1)!.value), high: figure(high), time: clockMinute(highest.atMs) }) : t(`timeline.${load?.unit ?? 'cpu'}`);
   const reading = shown ?? load?.moments.at(-1);
   const newestFailure = failures.at(-1);
+  const flagsFrom = frame.left + (stepsKnownFromMs === null ? HEADING_WIDTH.plain : HEADING_WIDTH.knownFrom);
 
   return (
     <div data-testid="timeline-plot" className="absolute inset-0">
@@ -178,23 +181,23 @@ export function Plot({ box, size, window, load, sessions, single, steps, stepsKn
       ))}
 
       <h3 className={cn(WORDS_CLASS, 'font-normal')} style={{ left: frame.left, top: frame.usesTop - 26 }}>
-        {t.rich('timeline.tools', { unit: words => <span className="opacity-85">{words}</span> })}
+        {usesRead ? t.rich('timeline.tools', { unit: words => <span className="opacity-85">{words}</span> }) : t('bar.off', { what: t('reads.list.label') })}
         {stepsKnownFromMs === null ? null : <span className="ml-3">{t('field.knownFrom', { time: clockMinute(stepsKnownFromMs) })}</span>}
       </h3>
-      <span aria-hidden className={cn(WORDS_CLASS, 'tabular-nums')} style={{ left: frame.right + 10, top: frame.usesTop - 8 }}>{uses.top}</span>
+      {usesRead ? <span aria-hidden className={cn(WORDS_CLASS, 'tabular-nums')} style={{ left: frame.right + 10, top: frame.usesTop - 8 }}>{t('timeline.uses', { count: uses.top })}</span> : null}
       {failures.map(atMs => (
-        <span key={atMs} data-testid="timeline-failure" title={`${t('timeline.failed')} · ${clock(atMs)}`} className="absolute size-2 rotate-45 rounded-micro bg-[color:var(--color-status-danger)]" style={{ left: x(atMs) - 4, top: frame.usesTop - 22 }} />
+        <span key={atMs} data-testid="timeline-failure" title={`${t('timeline.failed')} · ${clock(atMs)}`} className="absolute size-2 rotate-45 bg-[color:var(--color-status-danger)]" style={{ left: x(atMs) - 4, top: frame.usesTop - (x(atMs) > flagsFrom ? 22 : 9) }} />
       ))}
-      {newestFailure === undefined ? null : (
+      {newestFailure === undefined || x(newestFailure) < flagsFrom ? null : (
         <span aria-hidden className="pointer-events-none absolute whitespace-nowrap text-label font-[var(--font-weight-emphasis)] text-[color:var(--workshop-act-text)]" style={{ top: frame.usesTop - 26, ...(x(newestFailure) > frame.right - FLAG_WORDS ? { right: box.width - x(newestFailure) + 10 } : { left: x(newestFailure) + 10 }) }}>{t('timeline.failed')}</span>
       )}
       {commits.map(({ atMs, count }, index) => {
         const at = x(atMs);
         const next = commits[index + 1];
-        const spelled = at > frame.left + HEADING_WIDTH && (next === undefined || x(next.atMs) - at > FLAG_WORDS) && !failures.some(failure => x(failure) > at - 8 && x(failure) < at + FLAG_WORDS);
-        const words = count === 1 ? t('timeline.commit') : t('row.commits', { count });
+        const spelled = at > flagsFrom && (next === undefined || x(next.atMs) - at > FLAG_WORDS) && !failures.some(failure => x(failure) > at - 8 && x(failure) < at + FLAG_WORDS);
+        const words = t('timeline.commits', { count });
         return (
-          <span key={atMs} data-testid="timeline-commit" title={`${words} · ${clock(atMs)}`} className="absolute flex h-4.5 items-center whitespace-nowrap border-l-2 border-[color:var(--work-session-more)] pl-1.5 text-label text-[color:var(--color-text-secondary)]" style={{ left: at - 1, top: frame.usesTop - 26 }}>
+          <span key={atMs} data-testid="timeline-commit" title={`${words} · ${clock(atMs)}`} className={cn('absolute flex items-center whitespace-nowrap border-l-2 border-[color:var(--work-session-more)] pl-1.5 text-label text-[color:var(--color-text-secondary)]', spelled ? 'h-4.5' : 'h-2')} style={{ left: at - 1, top: frame.usesTop - (spelled ? 26 : 8) }}>
             <span className={cn(!spelled && 'sr-only')}>{words}</span>
           </span>
         );
@@ -220,7 +223,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, stepsKn
         <>
           <i aria-hidden className="pointer-events-none absolute w-px" style={{ left: crossX, top: frame.top - 34, height: frame.usesFoot - frame.top + 34, background: 'repeating-linear-gradient(to bottom, var(--color-text-tertiary) 0 3px, transparent 3px 6px)' }} />
           <i aria-hidden className="pointer-events-none absolute size-2.5 rounded-full border-2 border-[color:var(--color-panel)]" style={{ left: crossX - 4.5, top: y(shown.value) - 5, background: colour }} />
-          <MomentCard moment={shown} x={crossX} frame={frame} unit={load.unit} sessions={sessions} single={single} toolUses={usesAt(uses.bins, shown.atMs)} />
+          <MomentCard moment={shown} x={crossX} frame={frame} unit={load.unit} sessions={sessions} single={single} toolUses={usesRead ? usesAt(uses.bins, shown.atMs) : null} />
           <span aria-hidden data-testid="timeline-crosshair-time" className="pointer-events-none absolute flex h-5.5 w-14.5 items-center justify-center rounded-chip bg-[color:var(--color-elevated)] text-label tabular-nums text-[color:var(--color-text-primary)]" style={{ left: Math.max(frame.left, Math.min(crossX - 29, frame.right - 58)), top: frame.usesFoot + 6 }}>
             <span className="absolute inset-0 rounded-chip bg-[color:var(--color-overlay-3)]" />
             <span className="relative">{clock(shown.atMs)}</span>
