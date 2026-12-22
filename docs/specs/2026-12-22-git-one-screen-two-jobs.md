@@ -189,7 +189,11 @@ One component for both tabs: subject, *Add description*, the count, *Commit*, *a
 - **The person's index is safe.** `git commit --only`, with paths on standard input. An untracked name is first made known with `git add -N`, which stages no
   text; its undo runs on a refusal, on *Stop* and when that `add` itself fails. After a commit **the ticked paths, and every other path it holds that was not
   staged before,** are set to it in the index. Otherwise a file a hook edited reads as partly staged, and one a hook added is deleted by the next plain commit
-  anybody makes. A rename sends both names. In Repository, Atlas adds nothing to the message and requires a subject.
+  anybody makes. A rename sends both names. In Repository, Atlas adds nothing to the message.
+- **Repository requires a subject**; spaces alone are none. Commit does not wait for it: pressed without one, or with Enter in the subject field, it writes
+  nothing and runs no hook, the cursor goes into the field and one sentence under it says what is needed, until the first character that is not a space.
+  Ticks, description and *and push* stay. Where Commit already waits for another reason, that reason stands instead. Rust refuses an empty subject by itself
+  too. Ontology is not touched by this: Atlas can write a subject there.
 - **Hooks run.** Meanwhile the form says so, for how long, and offers *Stop*. There is no cut-off. After *Stop*, `HEAD` is read again, since a commit stopped in
   `post-commit` exists: the sentence says which it was. On Windows a job ends without `TERM`: a lock left there is named, never deleted. A refusal shows the
   last 12 lines of output under the button; message and ticks stay. Skipping hooks stays in the terminal.
@@ -382,6 +386,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Secret, binary, image, large, submodule, LFS, link | Out of scope — as above | the *Changed files* table · as there |
 | No name or email; the settings file is a link or lies elsewhere | Out of scope — as above | `identity.missing` and two fields, Commit waits; `identity.settingsElsewhere`, nothing written |
 | Hooks running | Out of scope — as above | `commit.hooks` with the time · Stop; the rest can be read |
+| Commit pressed with no subject, in Repository | Out of scope — as above | `commit.needsSubject` under the subject field, the cursor in it; nothing committed · type a subject |
 | Refused by a hook, by signing | Out of scope — as above | `commitRefused.title` with the output · Commit again |
 | Stopped: before the commit, or after it was made | Out of scope — as above | `commit.stopped`; `commit.stoppedAfter` · Commit again; Push |
 | Committed; and something else went in | Out of scope — as above | `commit.done`, counting all the commit holds; `commit.alsoHeld`, named · View commit; See the lines |
@@ -416,6 +421,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
 | `files.changedSince`, `files.changedSinceBody` | row; the file's heading | Read again first · This file changed after it was shown. Read it again to commit. |
+| `commit.needsSubject` | under the subject field | Enter a commit subject |
 | `commit.branchMoved` | after a refusal, under the button | Not committed. This folder switched from {shown} to {branch}. Press again to commit to {branch}. |
 | `commit.waitsStale`, `commit.changedSince` | under the waiting button; after a refusal | Changed after it was shown: {name} · Not committed. Changed after it was shown: {name} |
 | `files.partlyStaged`, `files.staged`, `files.partlyStagedTicked` | row while unticked, both; once ticked | Left out · partly staged · Left out · staged · Commits the whole file |
@@ -481,6 +487,7 @@ Paths are under `src-tauri/src/git/`.
    | a file written after it was shown: other size; same size with the old time put back; only its mode; a submodule on another commit | no new commit; the file is named |
    | the branch switched in a terminal after the page was drawn; `HEAD` detached likewise | no new commit; message and ticks stay; the sentence names the branch now here and the next press commits there; detached, Commit waits |
    | a document changed in 7 lines, two of them front matter, with a list mark; two neighbouring lines of over 120 characters, both changed; a document and a code file, each of 1,001 changed lines, then of 3,001 | the first is answered and drawn as lines, with no press: the added and removed lines, their numbers and their order are those of `git diff`; each long line stands over its own new one; the others start folded with their count; a press shows all 1,001, and 3,000 of 3,001 with what is not shown |
+   | a subject that is empty, or spaces, a tab and a full-width space, from the page and straight to the command; with a `pre-commit` that writes a marker | no new commit, no marker, index as before; on the page the cursor is in the subject field and ticks, description and *and push* stand |
    | two files unticked by hand, the rest committed | the two are still unticked |
    | a ticked file changed after its lines were shown; after only its row was | Commit waits and names it, and the old lines stay until *Read again*; the row renews itself, and Commit does not wait |
    | a `pre-commit` that edits and stages the ticked file; one that adds a file and updates another; a write during a sleeping hook | the commit exists; the result names exactly those files; the next status shows no file of the commit as staged, and a plain commit of one other file changes only that one; the same when the ticked file was staged before |
@@ -599,3 +606,4 @@ None.
 - 2026-12-22, approved by the lead: a document there is drawn as code is, no longer as merged words. **Three simulated readers did not decide this**: both forms
   let all three find every change, and on a 666-character paragraph two would still run `git diff` with the code form against one with the merged form. The
   reason is that the screen shows what Git will commit, in one form built and tested once. Slices 3 and 8. **1a is closed** unless a builder is blocked.
+- 2026-12-22, ruled by the lead after 1a closed: what Commit does without a subject was missing. Slice 9; the refusal in Rust is slice 4.
