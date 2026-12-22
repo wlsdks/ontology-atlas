@@ -8,10 +8,10 @@
     "pickerTitle": "打开本体文件夹"
   },
   "vaultDiffToaster": {
-    "added": "已新增：{name}",
-    "addedKind": "已新增 {kind}：{name}",
-    "edited": "已编辑：{name}",
-    "editedKind": "已编辑 {kind}：{name}",
+    "added": "在外部新增：{name}",
+    "addedKind": "在外部新增的{kind}：{name}",
+    "edited": "在外部更改：{name}",
+    "editedKind": "在外部更改的{kind}：{name}",
     "digestAdded": "新增 {breakdown}",
     "digestModified": "编辑 {breakdown}",
     "digestRemoved": "移除 {count} 项",
@@ -19,7 +19,9 @@
     "digestKindOther": "其他 {count} 项",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": "、"
+    "digestJoin": "、",
+    "outside": "在外部更改：{changes}",
+    "open": "打开文档"
   },
   "starterCta": {
     "errorFallback": "创建起步文件失败",

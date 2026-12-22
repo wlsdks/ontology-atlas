@@ -8,10 +8,10 @@
     "pickerTitle": "Open a folder"
   },
   "vaultDiffToaster": {
-    "added": "Added: {name}",
-    "addedKind": "{kind} added: {name}",
-    "edited": "Edited: {name}",
-    "editedKind": "{kind} edited: {name}",
+    "added": "Added outside: {name}",
+    "addedKind": "{kind} added outside: {name}",
+    "edited": "Changed outside: {name}",
+    "editedKind": "{kind} changed outside: {name}",
     "digestAdded": "{breakdown} added",
     "digestModified": "{breakdown} edited",
     "digestRemoved": "{count} removed",
@@ -19,7 +19,9 @@
     "digestKindOther": "{count} other",
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
-    "digestJoin": ", "
+    "digestJoin": ", ",
+    "outside": "Changed outside: {changes}",
+    "open": "Open document"
   },
   "starterCta": {
     "errorFallback": "Starter files were not created. Try again.",
