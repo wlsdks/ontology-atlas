@@ -31,11 +31,11 @@
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "fallback": "Until it can, no room can say whether its session waits for you. Atlas tries again within 10 seconds.",
     "reason": {
-      "notFound": "{tool} was not found in the folders Atlas looks in.",
       "timedOut": "{tool} did not answer within 5 seconds.",
       "failed": "{tool} ended with an error.",
       "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it."
-    }
+    },
+    "notInstalled": "{tool} is not on this computer, so there are no sessions to show."
   },
   "reads": {
     "title": "What this screen reads",

@@ -132,8 +132,8 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
   return read && read.rootPath === rootPath ? read.read : { status: 'pending' };
 }
 
-/** The list said it could not be read; `off`, `unsupported` and `noSession` are no failure. */
-const SESSION_FAILURES: ReadonlySet<SessionListStatus> = new Set(['notFound', 'timedOut', 'failed', 'unknownForm']);
+/** The list said it could not be read; `off`, `unsupported`, `noSession` and a computer without Claude Code (`notFound`) are no failure. */
+const SESSION_FAILURES: ReadonlySet<SessionListStatus> = new Set(['timedOut', 'failed', 'unknownForm']);
 
 /**
  * When this page first saw each session waiting, by worktree and pid. Kept across visits, so a row

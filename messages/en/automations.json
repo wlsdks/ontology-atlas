@@ -339,8 +339,7 @@
     "unread": "Atlas could not read {file}, so the map check's schedule is not shown and does not run. Other schedules are not affected."
   },
   "organization": {
-    "purpose": "An automation does one piece of this folder's work for you: something starts it, it reads the record, and it leaves a draft or a message for you to check.",
-    "notRunYet": "Atlas does not run automations yet. This screen shows what each one would do.",
+    "purpose": "An automation describes one piece of this folder's work: what starts it, what it reads, and the draft or message it leaves for you to check. Atlas does not run automations yet.",
     "reading": "Reading the automations",
     "readFailed": "The automations could not be read.",
     "readAgain": "Read again",

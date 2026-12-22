@@ -1,7 +1,7 @@
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
   DEFAULT_AUDIENCE_PLAIN,
-  readAudiencePlain,
+  readKeptAudiencePlain,
   resetAudiencePlain,
   subscribeAudiencePlain,
 } from '@/shared/lib/preferences/audience-preference';
@@ -28,7 +28,7 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'screen',
     labelKey: 'settingsScreen.viewModeLabel',
     preference: settingPreference({
-      read: readAudiencePlain,
+      read: readKeptAudiencePlain,
       fallback: DEFAULT_AUDIENCE_PLAIN,
       reset: resetAudiencePlain,
       subscribe: subscribeAudiencePlain,

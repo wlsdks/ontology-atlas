@@ -85,7 +85,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
   const toggle = () => setOpen(current => !current);
   return (
     <div ref={ref} className="relative flex flex-none items-center gap-1" data-session-list={line.kind}>
-      {line.kind === 'on' ? null : (
+      {line.kind === 'on' || line.kind === 'notInstalled' ? null : (
         <button
           type="button"
           data-testid="work-status-session-list"
@@ -134,7 +134,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
                 {s('unreadable', { tool, reason: s(`reason.${line.reason}`, { tool }) })} {s('fallback')}
               </p>
             ) : (
-              <p data-testid="work-status-session-list-now" className={CAPTION_CLASS}>{listOn ? r('list.caption') : s('off', { tool })}</p>
+              <p data-testid="work-status-session-list-now" className={CAPTION_CLASS}>{line.kind === 'notInstalled' ? s('notInstalled', { tool }) : listOn ? r('list.caption') : s('off', { tool })}</p>
             )}
           </ReadRow>
           <ReadRow id="names" label={r('names.label')} on={choices.names} onChange={writeSessionNamesRead}>

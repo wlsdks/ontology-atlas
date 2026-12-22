@@ -121,7 +121,7 @@ export interface AtlasGitStepSummary {
 const SUBJECT_PREFIX = "ontology snapshot:";
 
 /**
- * Reads back a subject we generated, e.g. `ontology snapshot: +2 concepts,
+ * Reads back a subject we generated, e.g. `ontology snapshot: +2 concepts, +1 file,
  * ~1 updated, →1 renamed, -1 removed (capabilities/foo, elements/bar, +3)`.
  * Anything else returns `matched:false` and is left alone — in a hand-written or
  * third-party commit the subject already is a person's own words.
@@ -155,9 +155,9 @@ export function describeSnapshotSubject(subject: string): AtlasGitStepSummary {
 
   const counts = { added: 0, updated: 0, renamed: 0, removed: 0 };
   for (const piece of rest.split(",").map((s) => s.trim()).filter(Boolean)) {
-    const added = /^\+(\d+) concepts?$/.exec(piece);
+    const added = /^\+(\d+) (?:concept|file)s?$/.exec(piece);
     if (added) {
-      counts.added = Number(added[1]);
+      counts.added += Number(added[1]);
       continue;
     }
     const updated = /^~(\d+) updated$/.exec(piece);

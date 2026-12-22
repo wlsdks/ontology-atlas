@@ -225,7 +225,8 @@ pub(super) fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
     }
 }
 
-/// Kind counts plus up to three representative slugs.
+/// Kind counts plus up to three representative slugs. An added file that is no Markdown note, such
+/// as an agent's settings, is counted as a file: only a note is a concept.
 pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
     let SnapshotCounts {
         added,
@@ -236,11 +237,18 @@ pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
     } = count_by_status(changes);
 
     let mut parts: Vec<String> = Vec::new();
-    if added > 0 {
-        parts.push(format!(
-            "+{added} concept{}",
-            if added == 1 { "" } else { "s" }
-        ));
+    let is_note =
+        |change: &&ChangeEntry| Path::new(&change.path).extension() == Some("md".as_ref());
+    let notes = changes
+        .iter()
+        .filter(|change| change.status == "added")
+        .filter(is_note)
+        .count();
+    for (count, noun) in [(notes, "concept"), (added - notes, "file")] {
+        if count > 0 {
+            let plural = if count == 1 { "" } else { "s" };
+            parts.push(format!("+{count} {noun}{plural}"));
+        }
     }
     if modified > 0 {
         parts.push(format!("~{modified} updated"));
