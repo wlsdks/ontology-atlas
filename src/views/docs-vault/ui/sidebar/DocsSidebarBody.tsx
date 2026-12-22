@@ -258,7 +258,7 @@ export function DocsSidebarBody({
   const orderSummary = `${t("orderMenuLabel")} · ${t(`orderSort.${sort}`)} · ${t(`orderGroup.${group}`)}`;
   const recentNotes = useRecentNotes();
   const recentlyChangedDocs = useMemo(
-    () => recentNotes.flatMap((slug) => (visibleDocSlugs.has(slug) ? docsBySlug.get(slug) ?? [] : [])),
+    () => (recentNotes ?? []).flatMap((slug) => (visibleDocSlugs.has(slug) ? docsBySlug.get(slug) ?? [] : [])),
     [recentNotes, docsBySlug, visibleDocSlugs],
   );
   const [recentlyChangedOpen, setRecentlyChangedOpen] = useState(false);
@@ -535,18 +535,21 @@ export function DocsSidebarBody({
           onSelect={onSelect}
           t={t}
         />
-        {recentlyChangedDocs.length > 0 ? (
+        {/* Drawn before Git has answered and with nothing to list, so the tree below never moves when dates arrive. */}
+        {docsBySlug.size > 0 ? (
           <section className="flex-none border-b border-[color:var(--color-overlay-2)] pb-1">
             <button
               type="button"
               onClick={() => setRecentlyChangedOpen((open) => !open)}
-              aria-expanded={recentlyChangedOpen}
+              aria-expanded={recentlyChangedOpen && recentlyChangedDocs.length > 0}
+              aria-busy={recentNotes === null}
+              disabled={recentlyChangedDocs.length === 0}
               data-testid="docs-sidebar-recently-changed-toggle"
               className={controlClass({ shape: "row", stacked: true, className: "gap-1.5 px-3 pb-1.5 pt-3 hover:text-[color:var(--color-text-secondary)]" })}
             >
               <Clock size={ICON_SIZE.sm} className="flex-none text-[color:var(--color-text-quaternary)]" aria-hidden />
               <span className="flex-1 font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-                {t("recentlyChangedHeader", { count: recentlyChangedDocs.length })}
+                {t("recentlyChangedHeader", { count: recentNotes === null ? "…" : recentlyChangedDocs.length })}
               </span>
               <ChevronDown
                 size={ICON_SIZE.sm}
@@ -554,7 +557,7 @@ export function DocsSidebarBody({
                 className={`flex-none text-[color:var(--color-text-quaternary)] transition-transform ${recentlyChangedOpen ? "rotate-180" : ""}`}
               />
             </button>
-            {recentlyChangedOpen ? (
+            {recentlyChangedOpen && recentlyChangedDocs.length > 0 ? (
               <>
                 <ul
                   data-testid="docs-sidebar-recently-changed-list"
