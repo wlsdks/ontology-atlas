@@ -1,0 +1,104 @@
+import type { ChatWaitResponse } from '@/features/agent-attention';
+import type { RunningAgent, RunningBoard, RunningChoice } from '@/shared/lib/work-status/signals/running-board';
+import type { HandKey, TrailStep, WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
+import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
+
+import type { WorktreeLoadState } from './use-worktree-load';
+
+export type MonitorTab = 'sessions' | 'timeline' | 'resources' | 'worktrees';
+
+/** `null`: neutral, session 6 and up. */
+export type SessionHue = 1 | 2 | 3 | 4 | 5 | null;
+
+/** Whether the open folder's map is of this repository, of another one, or missing. */
+export type MapOfRepository = 'same' | 'other' | 'none';
+
+/** What a press on a waiting row did, kept until its request leaves the board. */
+export interface AskAnswer {
+  choice: RunningChoice;
+  response: ChatWaitResponse;
+}
+
+export interface MonitorSession {
+  /** The registry's own, such as `k12`: never a pid, a name or Claude Code's id. */
+  key: string;
+  number: number;
+  hue: SessionHue;
+  agent: RunningAgent;
+  /** As shown. */
+  name: string;
+  endedAtMs: number | null;
+}
+
+/** What the page's address says; a value outside its list was dropped. */
+export interface MonitorAddress {
+  tab: MonitorTab;
+  session: string | null;
+  unit: 'cpu' | 'memory';
+  span: 5 | 15 | null;
+  at: number | null;
+}
+
+export interface MonitorGo {
+  /** Pushes one history entry. */
+  openTab(tab: MonitorTab, to?: { session?: string | null; at?: number | null; port?: number }): void;
+  /** Replaces the entry. */
+  select(session: string | null): void;
+  /** Replaces the entry. */
+  setTimeline(patch: Partial<Pick<MonitorAddress, 'unit' | 'span' | 'at'>>): void;
+}
+
+export interface MonitorActions {
+  answers: ReadonlyMap<string, AskAnswer>;
+  onAnswer(waitKey: string, choice: RunningChoice): void;
+  onOpenThere(waitKey: string): void;
+  /** Whether this request may take focus: only the first time it appears, with focus on nothing. */
+  claimFocus(waitKey: string): boolean;
+  onSeen(seenKey: string): void;
+  /** The pointer or focus is in the list, so no row moves. */
+  hold(held: boolean): void;
+}
+
+export interface HeldHand extends HandKey {
+  knownSinceMs: number;
+  steps: readonly TrailStep[];
+}
+
+/**
+ * `hands` is by `${pid}:${subagent ?? 0}`. It empties when the steps are switched off, when the
+ * repository changes and 10 s after the page is hidden, as Rust's own trail does.
+ */
+export interface StepTrailState {
+  status: 'off' | 'pending' | 'read' | 'unsupported';
+  hands: ReadonlyMap<string, HeldHand>;
+}
+
+/** Everything a tab of Monitor draws from; the tabs only read it. */
+export interface Monitor {
+  nowMs: number;
+  visible: boolean;
+  reading: boolean;
+  root: string;
+  repository: string;
+  baseBranch: string | null;
+  map: MapOfRepository;
+  platform: 'macos' | 'linux' | 'windows';
+  switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
+  sessionList: SessionListStatus;
+  /** Held while the pointer or focus is in the list. */
+  board: RunningBoard;
+  /** Never held, longest first. */
+  waits: readonly MonitorSession[];
+  /** By number. */
+  sessions: readonly MonitorSession[];
+  address: MonitorAddress;
+  selected: MonitorSession | null;
+  focusPort: number | null;
+  worktrees: readonly WorktreeRow[];
+  activity: ReadonlyMap<string, WorktreeActivity>;
+  pulse: Readonly<Record<string, WorktreePulse>> | null;
+  load: WorktreeLoadState;
+  trail: StepTrailState;
+  go: MonitorGo;
+  actions: MonitorActions;
+}

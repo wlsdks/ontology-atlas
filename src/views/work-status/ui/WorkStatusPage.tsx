@@ -40,6 +40,7 @@ import { ComputerPanel } from '@/widgets/workshop-tower';
 
 import { closeCleanupDialog, confirmCleanup, hideCleanup, isCleanupBusy, pressCleanup, putBackRemoved, removedCount, useCleanup } from '../model/cleanup-run';
 import { sessionListLine } from '../model/session-list-line';
+import type { AskAnswer, MapOfRepository } from '../model/monitor-view';
 import { useCommandReads } from '../model/use-command-reads';
 import { useFilePulse } from '../model/use-file-pulse';
 import { useRunningBoard } from '../model/use-running-board';
@@ -47,10 +48,8 @@ import { usePageVisible, useReadClock } from '../model/use-visible-clock';
 import { useWorkStatus } from '../model/use-work-status';
 import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { useWorktreeLoad, type LoadSampleEvent } from '../model/use-worktree-load';
-import type { AskAnswer } from './ask/AskBlock';
 import { answersStillOpen } from '../model/answers-still-open';
 import { useRunFigure } from './clock/run-figure';
-import type { MapOfRepository } from './detail/FilesOnMap';
 import type { RowActions } from './list/AgentRow';
 import { nameOf, RunningList } from './list/RunningList';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
@@ -161,7 +160,7 @@ export function WorkStatusPage() {
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
-  const board = useRunningBoard(input, loadMemory.hands, held);
+  const { board } = useRunningBoard(input, loadMemory.hands, held);
   const agents = useMemo(() => boardAgents(board), [board]);
   // An Atlas request on the board is answered here: the work card asking the same steps aside.
   const shownWaitKeys = useMemo(() => agents.flatMap(agent => (agent.ask?.kind === 'atlas' ? [agent.ask.waitKey] : [])), [agents]);
