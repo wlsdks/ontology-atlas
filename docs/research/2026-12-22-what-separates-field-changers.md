@@ -28,7 +28,7 @@ Success in the large studies means citations, grants, prices or ratings, not a
 changed field. The historical pairs were chosen because we know how they ended.
 The ranking, the agent steps and the tests are ours, and none was tried here.
 The files on [engineers](2026-12-22-what-the-best-engineers-do.md), [other
-practitioners](2026-12-22-what-the-best-practitioners-do.md) and
+practitioners](2026-12-22-what-studies-of-craft-support.md) and
 [checkers](2026-12-22-how-the-best-checkers-see.md) of the same day already
 cover writing expectations first, logging misfits, reframing, separate starts
 and selection; those are not repeated.
