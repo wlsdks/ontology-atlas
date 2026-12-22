@@ -224,8 +224,8 @@ path, conflicted ones left out, with what the merge itself made (`git merge-tree
 | any of these, when the store has no room, or the staged text is neither the merge's nor the one on disk | Abort waits and names it: copy the edit elsewhere and undo it in an editor |
 
 **Put back** after an abort returns each file as it stood, the merge's lines in it included, and says so. Before Git 2.38 there is no such comparison, so
-Abort is not offered: the reason and the command to copy stand there. A rebase, cherry-pick, revert or bisect is named, with its files and its two commands to
-copy.
+Abort is not offered: the reason, what the terminal's own abort would drop, and the command to copy stand there. The sentence names 2.38, so Rust's check uses
+that number. A rebase, cherry-pick, revert or bisect is named, with its files and its two commands to copy.
 
 ### All commits
 
@@ -372,8 +372,8 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `bar.pushSkipsHookShort`, `bar.pushSkipsHook`, `bar.pullInWay` | beside Push; its hint; after Pull | Skips the pre-push hook · Atlas skips the pre-push hook. · Not pulled. First move the file Pull would replace: {name} |
 | `merge.finish`, `merge.abort`, `merge.abortBody` | stopped merge | Finish merge · Abort merge · Your edits in {count} conflicted {file/files} go, and cannot be recovered. |
 | `merge.conflicts`, `merge.places`, `merge.remaining`, `merge.clean` | stopped merge | {count} {file/files} in conflict · {count} {conflict/conflicts} · Resolve {count} more {file/files} to finish. · {count} {file/files} merged without conflicts |
-| `merge.abortKept`, `merge.abortWaits`, `merge.abortInTerminal` | Abort's question; in place of its press; before Git 2.38 | Your later edits in {count} {file/files} merged without conflicts go too. Only these can be put back, until you close Atlas. · First copy your edits elsewhere, then undo them in your editor: {name} · This version of Git cannot tell your edits from the merge's. Abort in a terminal. |
-| `merge.aborted`, `merge.putBackEdits`, `merge.putBackNote` | result | Merge aborted. · Put back edits in {count} {file/files} · These files come back as they stood, with the merge's changes in them. |
+| `merge.abortKept`, `merge.abortWaits`, `merge.abortInTerminal` | Abort's question; in place of its press; before Git 2.38 | Your later edits in {count} {file/files} merged without conflicts go too. Only these can be put back, until you close Atlas. · First copy your edits elsewhere, then undo them in your editor: {name} · Atlas needs Git 2.38 or later to abort a merge. In a terminal, aborting drops your edits in conflicted files and everything staged. |
+| `merge.aborted`, `merge.putBackEdits`, `merge.putBackNote` | result | Merge aborted. · Put back your edits in {count} {file/files} · Each file comes back as it was just before the abort, the merge's changes included. |
 | `merge.pickSide`, `merge.keepOurs`, `merge.takeTheirs` | conflict without marks | Choose a side · Use this branch's file · Use the other side's file |
 | `merge.ready`, `merge.usesOurs`, `merge.usesTheirs`, `merge.fileKept`, `merge.fileDeleted` | a settled file | Resolved · This branch's file · Other side's file · File kept · File deleted |
 | `stopped.body`, `stopped.bodyConflicts`, `stopped.sideHere`, `stopped.sideApplied` | rebase, cherry-pick, revert, bisect stopped | Finish it or abort it in a terminal. · Fix the conflicts and run git add in a terminal, then continue. Or abort. · Already here · Being applied |
@@ -440,7 +440,7 @@ Paths are under `src-tauri/src/git/`.
    | during the stop a new file is staged, an untouched file is edited and staged, another edited only; then Abort | all three texts stand on disk; only the files the question named changed |
    | our side renamed a file theirs edited; then Abort | the folder equals `HEAD`: none of their text is left |
    | a file the merge brought cleanly is edited: staged; not staged | named; Abort succeeds; Put back returns the bytes it had |
-   | the same with the store full; with one text staged and another on disk; with Git older than 2.38 | nothing changes; the file is named, or the command to copy is shown |
+   | the same with the store full; with one text staged and another on disk; with Git older than 2.38 | nothing changes; the file is named; for Git 2.37 the sentence with the command, for 2.38 the button |
    | Pull, with an ignored and a new file where the incoming commits add, or rename a file to, those names | nothing is pulled; both are named; their bytes stand |
 4. **Nothing leaks, nothing leaves the repository (1a, 1b).** Checked: `repository_changes/tests.rs`, `identity/tests.rs`,
    `src-tauri/src/work_status/agent_sessions/tests.rs`, `commit-form.spec.ts`.
