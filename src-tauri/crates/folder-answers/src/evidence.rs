@@ -89,7 +89,7 @@ pub struct ChangedConcept {
     pub gone: bool,
     /// The first cited file that moved, in the order the note cites them; `null` when it is `path`.
     pub first_path: Option<String>,
-    /// When `path` moved; `null` for one gone.
+    /// When `path` moved or was deleted; `null` for one Git never held.
     pub changed_at: Option<String>,
     /// The commit that moved `path`.
     pub commit: Option<String>,

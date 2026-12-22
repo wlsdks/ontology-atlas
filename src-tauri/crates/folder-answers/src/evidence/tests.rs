@@ -141,6 +141,27 @@ fn a_concept_is_current_changed_or_in_neither_list() {
 }
 
 #[test]
+fn a_gone_file_is_dated_by_the_commit_that_deleted_it() {
+    let rows = rows(&CITING);
+    let mut git = citing_history(&rows);
+    let deleted = PathChange {
+        exists: false,
+        ..dated(Some(NEWEST))
+    };
+    git.cited.insert("src/gone.ts".to_string(), deleted);
+    let EvidenceReply::Measured { changed, .. } =
+        CitingNotes::of_concepts(&rows).states(&git, &HashSet::new())
+    else {
+        panic!("a measured answer");
+    };
+    let gone = changed
+        .iter()
+        .find(|changed| changed.gone)
+        .expect("a concept whose file is gone");
+    assert_eq!(gone.changed_at.as_deref(), Some(NEWEST));
+}
+
+#[test]
 fn a_file_that_changed_in_comments_alone_leaves_its_concept_current() {
     let rows = rows(&CITING);
     let git = citing_history(&rows);

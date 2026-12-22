@@ -25,7 +25,7 @@ path: string, gone: boolean,
  */
 firstPath: string | null,
 /**
- * When `path` moved; `null` for one gone.
+ * When `path` moved or was deleted; `null` for one Git never held.
  */
 changedAt: string | null,
 /**
