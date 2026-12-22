@@ -448,7 +448,7 @@ test.describe("an Atlas agent's command answered on its card", () => {
     await openStoppedAgent(page, 'en', false);
     await expect(page.getByTestId('for-you-allow')).toHaveCount(0);
     await expect(page.getByTestId('for-you-detail').getByRole('button')).toHaveCount(1);
-    await expect(page.getByTestId('for-you-foot')).toContainText('Atlas could not read the whole command');
+    await expect(page.getByTestId('for-you-foot')).toContainText('Only one short, plain command can be allowed here');
     await page.getByTestId('for-you-action').click();
     await expect(page).toHaveURL(/\/topology\//);
   });
