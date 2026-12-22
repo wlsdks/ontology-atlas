@@ -5,7 +5,7 @@ import { Button, Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import type { RecheckRow } from '../../model/recheck';
-import { canMarkChecked, canMarkStillTrue, rowScope } from '../../model/recheck-triage';
+import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { checkedDay, shortDate, useKindLabel, useRowLine } from './recheck-copy';
@@ -52,7 +52,7 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>
-      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={!board.steady || board.busy.has(scope)}
+      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={!board.steady || board.busy.has(scope) || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
       <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)] [word-break:keep-all]">{t('stillTrueNote')}</p>
     </> : null}

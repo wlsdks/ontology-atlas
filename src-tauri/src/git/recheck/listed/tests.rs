@@ -1,7 +1,5 @@
 use super::*;
-use crate::git::recheck::{
-    RecheckCommit, commit_as_seen, commit_documents, open_vault_with_journal,
-};
+use crate::git::recheck::{RecheckCommit, commit_as_seen, commit_in_turn, open_vault_with_journal};
 use crate::git::test_support::{Scratch, connect};
 use std::fs;
 use std::process::Command;
@@ -96,7 +94,7 @@ impl Shop {
             seen,
             vec![pressed],
             |documents| {
-                commit_documents(
+                commit_in_turn(
                     &vault,
                     "recheck-page",
                     "press-1",
@@ -231,6 +229,59 @@ fn a_press_leaves_a_document_that_says_something_else_than_it_did_and_a_part_nob
         (result.outcome, result.changed_meanwhile.as_slice()),
         ("nothing", &[PAY.to_string()][..])
     );
+}
+
+/// `card` written the way an agent may write a path from the repository's root.
+fn cites_card_as(shop: &Shop, path: &str) {
+    let card = format!("---\nkind: element\ntitle: Card\npath: {path}\n---\nA card.\n");
+    shop.commit(2, "docs: card", &[("docs/elements/card.md", &card)]);
+}
+
+#[test]
+fn a_file_cited_from_the_repository_root_is_looked_at_as_any_other() {
+    let shop = Shop::new("listed-dot-slash");
+    cites_card_as(&shop, "./src/card.ts");
+    shop.commit(3, "feat!: charge twice", &[("src/card.ts", "card(2);\n")]);
+    let moved = shop.commit(4, "refactor: pay", &[("src/pay.ts", "pay(2);\n")]);
+    let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
+    let told = behind(&standing);
+    assert_eq!(
+        told,
+        [
+            ("refactor: pay", "src/pay.ts"),
+            ("feat!: charge twice", "src/card.ts")
+        ]
+    );
+    let seen = standing.parts[0].seen.clone();
+    shop.commit(5, "feat!: charge again", &[("src/card.ts", "card(3);\n")]);
+    assert_eq!(shop.press(PAY, &[seen]).code_moved, [PAY]);
+}
+
+#[test]
+fn a_part_that_cites_a_path_git_cannot_be_asked_about_is_no_tidy_up_and_can_still_be_marked() {
+    let shop = Shop::new("listed-refused-path");
+    cites_card_as(&shop, "../elsewhere/card.ts");
+    let moved = shop.commit(4, "refactor: pay", &[("src/pay.ts", "pay(2);\n")]);
+    let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
+    assert!(standing.parts[0].changes.is_none());
+    let seen = standing.parts[0].seen.clone();
+    assert_eq!(shop.press(PAY, &[seen]).outcome, "committed");
+}
+
+#[test]
+fn a_part_listed_on_another_branch_is_not_marked_with_a_commit_this_one_does_not_hold() {
+    let shop = Shop::new("listed-off-branch");
+    let moved = shop.commit(3, "fix: pay", &[("src/pay.ts", "pay(2);\n")]);
+    shop.scratch.git(&["checkout", "-qb", "side"]);
+    shop.commit(4, "docs: a note", &[("note.txt", "a note\n")]);
+    let seen = shop.seen(PAY, "src/pay.ts", &moved);
+    shop.scratch.git(&["checkout", "-q", "main"]);
+    let result = shop.press(PAY, std::slice::from_ref(&seen));
+    assert_eq!(result.outcome, "nothing");
+    assert_eq!(result.off_branch, [PAY]);
+    assert!(result.code_moved.is_empty() && result.changed_meanwhile.is_empty());
+    let again = shop.seen(PAY, "src/pay.ts", &moved);
+    assert_eq!(shop.press(PAY, &[again]).outcome, "committed");
 }
 
 #[test]

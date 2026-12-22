@@ -45,7 +45,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -296,7 +296,7 @@ describe('Recheck', () => {
     expect(board.settle).toHaveBeenCalledWith('row:capability:parser', [expect.objectContaining({ name: 'parser' })], expect.objectContaining({ tier: 'first' }));
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY_GROUP, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY_GROUP }));
-    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], diskDiffers: [], alsoCommitted: [], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
     const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
@@ -335,7 +335,7 @@ describe('Recheck', () => {
     const { recheck, causes, page } = tenChanges();
     const { rerender } = render(page([]));
     const place = { groupKey: `first:${'0'.repeat(40)}`, tier: 'first' as const, title: 'change 0', meta: '' };
-    const presses = { 'press-1': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], rewritten: [], listed: [], scope: 'row:capability:p0', place } };
+    const presses = { 'press-1': { commit: 'c'.repeat(40), rows: [{ key: 'capability:p0', path: 'capabilities/p0.md' }], names: ['part 0'], rewritten: [], diskDiffers: [], alsoCommitted: [], listed: [], scope: 'row:capability:p0', place } };
     rerender(page([0], { presses, triage: triageRecheck(recheck, causes, 'en', { hidden: standsOf(recheck, ['capability:p0']), settledIn: new Map([[place.groupKey, 1]]) }) }));
     const settled = screen.getByTestId('recheck-settled');
     expect(settled).toHaveTextContent('part 0');
@@ -358,6 +358,40 @@ describe('Recheck', () => {
     const tidy = screen.getByTestId('recheck-tier-tidy');
     expect(within(tidy).queryAllByTestId('recheck-row')).toHaveLength(0);
     expect(within(tidy).getByTestId('recheck-notice')).toHaveTextContent('Not marked: schema could not be read.');
+  });
+
+  it('names on a closed group, and past its sixth row, why some of its parts were left', () => {
+    const { recheck, causes } = tenChanges();
+    const shared = recheck.groups[0].rows.map((row, at) => (at === 0 ? row : { ...row, commit: TIDY }));
+    const whole = { ...recheck, groups: [{ ...recheck.groups[0], rows: shared }] };
+    const notices = { [TIDY_GROUP]: { kind: 'edited' as const, keys: ['capability:p1', 'capability:p8'], unread: [] }, 'row:capability:p2': { kind: 'code-moved' as const, name: 'part 2' }, 'row:capability:p9': { kind: 'code-moved' as const, name: 'part 9' } };
+    render(view({ recheck: whole, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(whole, { notices }, new Map([...causes, [TIDY, STYLE]]))));
+    const tidy = screen.getByTestId('recheck-tier-tidy');
+    const said = (text: string) => [...tidy.querySelectorAll('p')].map((line) => line.textContent ?? '').filter((line) => line.includes(text));
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^part 1, part 8: This document/)]);
+    expect(said('the code of')).toEqual([expect.stringContaining('the code of part 2, part 9 changed')]);
+    fireEvent.click(within(tidy).getAllByRole('button', { expanded: false })[0]);
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^part 8: This document/), expect.stringMatching(/^This document/)]);
+    expect(said('the code of')).toEqual([expect.stringContaining('the code of part 9 changed'), expect.stringContaining('the code of part 2 changed')]);
+    fireEvent.click(within(tidy).getByRole('button', { name: /more/i }));
+    expect(said('This document changed after')).toEqual([expect.stringMatching(/^This document/), expect.stringMatching(/^This document/)]);
+  });
+
+  it('says what a hook added to the commit, and points to Undo only where Undo works', () => {
+    const recheck = stalePage();
+    const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }], names: ['schema'], rewritten: [], diskDiffers: ['schema'], alsoCommitted: ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/e.ts'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'let chains', meta: '' } };
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { presses: { 'press-1': press } }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    const said = screen.getAllByTestId('recheck-notice').map((line) => line.textContent);
+    expect(said).toEqual([expect.stringContaining('schema changed while Git was committing'), expect.stringContaining('src/a.ts, src/b.ts, src/c.ts and 2 more files')]);
+    expect(said[0]).not.toContain('Undo');
+    expect(said[1]).toContain('Undo does not take them back');
+  });
+
+  it('offers no Still true on a row until Git has said what is behind it', () => {
+    const recheck = stalePage();
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { awaiting: new Set(['capability:parser']) }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+    expect(screen.getAllByTestId('recheck-still-true')[0]).toBeDisabled();
   });
 
   it('does not say Git refused a commit when the press stopped before one', () => {

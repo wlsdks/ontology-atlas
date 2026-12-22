@@ -76,9 +76,10 @@ function DoneLines({ presses, board, under }: { presses: Presses; board: Recheck
 
 function PressNotices({ presses, board, also }: { presses: Presses; board: RecheckBoard; also?: string }) {
   const scopes = new Set([...presses.flatMap(([id, press]) => [id, press.scope]), ...(also === undefined ? [] : [also])]);
-  const rewritten = presses.flatMap(([, press]) => press.rewritten);
+  const allOf = (field: 'rewritten' | 'diskDiffers' | 'alsoCommitted') => [...new Set(presses.flatMap(([, press]) => press[field]))];
+  const byHook = [{ kind: 'rewritten', names: allOf('rewritten') }, { kind: 'disk-differs', names: allOf('diskDiffers') }, { kind: 'also-committed', names: allOf('alsoCommitted') }] as const;
   return <>
-    {rewritten.length > 0 ? <NoticeLine notice={{ kind: 'rewritten', names: rewritten }} className={NOTICE} /> : null}
+    {byHook.map((notice) => (notice.names.length > 0 ? <NoticeLine key={notice.kind} notice={notice} className={NOTICE} /> : null))}
     {[...scopes].map((scope) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
   </>;
 }
@@ -91,6 +92,8 @@ function useGroupMeta(): (group: TriageGroup) => string {
     ? t('causeMeta', { kind: kind(group.type), date: shortDate(locale, new Date(group.committedAt)) })
     : '';
 }
+
+const namesOf = (rows: readonly RecheckRow[]) => rows.map((row) => row.name).join(', ');
 
 function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, defaultOpen }: {
   tier: TierName; group: TriageGroup; board: RecheckBoard; selectedKey: string | null; onSelect: (row: RecheckRow) => void;
@@ -118,8 +121,11 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
   const presses = Object.entries(board.presses).filter(([, press]) => press.place.groupKey === group.key);
   if (group.rows.length === 0) return <SettledCard presses={presses} board={board} />;
   const edited = new Set(Object.values(board.notices).flatMap((notice) => (notice.kind === 'edited' ? notice.keys : [])));
-  const moved = group.rows.filter((row) => board.notices[rowScope(row)]?.kind === 'code-moved').map((row) => row.name);
   const rows = showAll ? group.rows : group.rows.slice(0, ROWS_SHOWN);
+  // A row that is not drawn cannot say itself why it was left.
+  const undrawn = open ? group.rows.slice(rows.length) : group.rows;
+  const editedNames = namesOf(undrawn.filter((row) => edited.has(rowKey(row))));
+  const leftBy = (kind: 'code-moved' | 'read-now') => namesOf(undrawn.filter((row) => board.notices[rowScope(row)]?.kind === kind));
   const showsCount = group.kind === 'change' || group.kind === 'gone';
   return <div data-testid="recheck-group" data-group-kind={group.kind} data-reason={group.reason} className={CARD}>
     <div className="flex min-h-10 items-center gap-2 pr-3">
@@ -140,7 +146,8 @@ function GroupCard({ tier, group, board, selectedKey, onSelect, title, meta, def
     </div>
     <DoneLines presses={presses} board={board} under={title} />
     <PressNotices presses={presses} board={board} also={group.key} />
-    {open || moved.length === 0 ? null : <NoticeLine notice={{ kind: 'code-moved', name: moved.join(', ') }} className={NOTICE} />}
+    {editedNames ? <p className={cn(NOTICE, 'text-label text-[color:var(--color-text-secondary)]')}>{`${editedNames}: ${t('skippedEdited')}`}</p> : null}
+    {(['code-moved', 'read-now'] as const).map((kind) => (leftBy(kind) ? <NoticeLine key={kind} notice={{ kind, name: leftBy(kind) }} className={NOTICE} /> : null))}
     {open ? <ul id={listId} className="border-t border-[color:var(--color-border-soft)]">
       {rows.map((row) => <li key={rowKey(row)} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
         <TriageRow row={row} line={rowLine(row)} selected={selectedKey === rowKey(row)} edited={edited.has(rowKey(row))} board={board} place={place} onSelect={onSelect} />
@@ -169,7 +176,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
         <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={(row.behind ?? row).path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
-        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}
+        {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope) || board.awaiting.has(rowKey(row))}
           hoverSurface="lift" hoverInk="strong"
           className={cn(!selected && 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100')}
           onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Chip> : null}
