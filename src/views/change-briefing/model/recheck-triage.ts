@@ -1,3 +1,4 @@
+import type { ChangeSince, ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { compareText, nameOrder } from '@/shared/lib/locale-text/text-order';
 import { commitType, isMarkedBreaking, isRevert, titleWithoutHead } from './change-digest';
@@ -6,7 +7,7 @@ import { MAP_CHECK_REASONS, type Recheck, type RecheckReason, type RecheckRow } 
 /**
  * Recheck's two tiers (`docs/specs/2026-12-17-recheck-page.md`): what to look at first, and the
  * concepts whose code only changed in commits that say they tidied it. Inside a tier, one group per
- * change that last moved the concepts' cited files.
+ * change: the newest that is not a tidy-up, or else the one that last moved the cited files.
  */
 
 /** Commit types that say a change only tidied code; any other type, or none, is looked at first. */
@@ -22,7 +23,7 @@ export interface RecheckCauseInfo {
 /** A person's or a reader's reason, a file that is gone, one change, or the rest of a tier. */
 export type TriageGroupKind = 'reason' | 'gone' | 'change' | 'other';
 
-/** The change that last moved a row's cited file, as its group and its details name it. */
+/** The change a row is told by, as its group and its details name it. */
 export interface TriageChange {
   commit: string;
   /** The change's title without its type, label or merge wrapper. */
@@ -33,7 +34,7 @@ export interface TriageChange {
 }
 
 export interface TriageGroup extends Partial<TriageChange> {
-  /** `reason:<reason>`, `gone`, the commit's name, or `other:<tier>`. */
+  /** `reason:<reason>`, `gone`, `<tier>:<commit>`, or `other:<tier>`. */
   key: string;
   kind: TriageGroupKind;
   reason?: RecheckReason;
@@ -53,7 +54,7 @@ export interface TriageTier {
 export interface RecheckTriage {
   first: TriageTier;
   tidy: TriageTier;
-  /** The known change behind each listed row, by its commit, whichever group the row stands in. */
+  /** The change each listed row is told by, by its commit, whichever group the row stands in. */
   changes: ReadonlyMap<string, TriageChange>;
   /** Distinct concepts in both tiers; the tab's count. */
   total: number;
@@ -64,6 +65,12 @@ const PLACING_ORDER: readonly RecheckReason[] = ['raised', 'changed-since-review
 
 export const rowKey = (row: Pick<RecheckRow, 'nodeId' | 'docSlug'>) => row.nodeId ?? `doc:${row.docSlug}`;
 
+/** The scope of a press on this row alone. */
+export const rowScope = (row: RecheckRow) => `row:${rowKey(row)}`;
+
+/** What a row was listed for: its part, the reason, and the change behind it. A mark settles this, not the part. */
+export const rowStand = (row: RecheckRow) => [rowKey(row), row.reason, row.pathGone ? 'gone' : 'moved', row.commit ?? `${row.path}@${row.changedAt}`].join('\0');
+
 /** `recheck` with the rows an Undo brought back that its last reading does not list yet. O(rows). */
 export function withReturned(recheck: Recheck, returned: readonly RecheckRow[]): Recheck {
   const listed = new Set(recheck.groups.flatMap((group) => group.rows.map(rowKey)));
@@ -73,6 +80,9 @@ export function withReturned(recheck: Recheck, returned: readonly RecheckRow[]):
   const groups = recheck.groups.filter((group) => group !== stale);
   return { ...recheck, groups: [...groups, { ...stale, reason: 'stale', rows: [...(stale?.rows ?? []), ...missing] }], total: recheck.total + missing.length };
 }
+
+/** One change can stand in both tiers: a tidy-up for one part, the last of several changes for another. */
+export const changeGroupKey = (tier: TierName, commit: string) => `${tier}:${commit}`;
 
 type RowOrder = (a: RecheckRow, b: RecheckRow) => number;
 
@@ -86,6 +96,34 @@ export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string)
   const type = commitType(cause.subject)?.toLowerCase();
   const read = causeCommit(commit, cause);
   return Boolean(type && TIDY_TYPES.has(type)) && !isMarkedBreaking(read) && !isRevert(read);
+}
+
+/** What is known of the changes behind a part since its document was last checked. */
+export interface ChangesBehind {
+  /** There is at least one, and each only tidied code. */
+  onlyTidied: boolean;
+  /** The newest that did more, with a cited file it touched; null when none did or they are not known. */
+  untidy: (RecheckCauseInfo & { commit: string; path: string }) | null;
+}
+
+/** Reads the changes behind one part of an answer, newest first. O(changes). */
+export function changesBehind(part: Pick<ListedPart, 'changes'>, changes: readonly ChangeSince[]): ChangesBehind {
+  if (!part.changes || part.changes.some(({ change }) => !changes[change])) return { onlyTidied: false, untidy: null };
+  const isTidy = ({ commit, breaking, reverts, ...cause }: ChangeSince) => !breaking && !reverts && isTidyCause(cause, commit);
+  const found = part.changes.find(({ change }) => !isTidy(changes[change]));
+  if (!found) return { onlyTidied: part.changes.length > 0, untidy: null };
+  const { commit, subject, committedAt } = changes[found.change];
+  return { onlyTidied: false, untidy: { commit, subject, committedAt, path: found.path } };
+}
+
+/** What the page knows beyond the list; whatever is left out counts as not known. */
+export interface TriageKnown {
+  /** By `rowStand`. */
+  behind?: ReadonlyMap<string, ChangesBehind>;
+  /** The `rowStand` of each row settled while the walk catches up. */
+  hidden?: ReadonlySet<string>;
+  /** How many rows were settled in each group, by its key: one with none left keeps its place, empty. */
+  settledIn?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -105,16 +143,13 @@ function nameChangeGroups(tier: TierName, groups: TriageGroup[], settledIn: Read
 
 /**
  * Splits the recheck list into the two tiers, each concept once under its strongest reason, leaving
- * out the nightly check's own groups and the concepts in `hidden` (settled while the walk catches
- * up). `settledIn` counts the rows settled in each group: one with none left keeps its place, empty.
- * O(n log n) over rows.
+ * out the nightly check's own groups and the hidden rows. O(n log n) over rows.
  */
 export function triageRecheck(
   recheck: Recheck,
   causes: ReadonlyMap<string, RecheckCauseInfo>,
   locale: string,
-  hidden: ReadonlySet<string> = new Set(),
-  settledIn: ReadonlyMap<string, number> = new Map(),
+  { behind = new Map(), hidden = new Set(), settledIn = new Map() }: TriageKnown = {},
 ): RecheckTriage {
   const named = nameOrder(locale);
   /** What a person has checked already stands under what they have not. */
@@ -123,42 +158,54 @@ export function triageRecheck(
   const rowsByReason = new Map(recheck.groups.filter((group) => !MAP_CHECK_REASONS.has(group.reason)).map((group) => [group.reason, group.rows]));
   const reasonGroups: TriageGroup[] = [];
   const gone: RecheckRow[] = [];
-  const firstChanges = new Map<string, TriageGroup>();
-  const tidyChanges = new Map<string, TriageGroup>();
+  const changeGroups = { first: new Map<string, TriageGroup>(), tidy: new Map<string, TriageGroup>() };
   const unnamed: RecheckRow[] = [];
   const changes = new Map<string, TriageChange>();
-  const groupOf = (commit: string, cause: RecheckCauseInfo): TriageGroup => {
-    const into = isTidyCause(cause, commit) ? tidyChanges : firstChanges;
+  const groupOf = (tier: TierName, commit: string, cause: RecheckCauseInfo): TriageGroup => {
+    const into = changeGroups[tier];
     const type = commitType(cause.subject)?.toLowerCase() ?? null;
-    const group = into.get(commit) ?? { key: commit, kind: 'change', commit, title: titleWithoutHead(cause.subject), type, committedAt: cause.committedAt, rows: [] };
+    const group = into.get(commit) ?? { key: changeGroupKey(tier, commit), kind: 'change', commit, title: titleWithoutHead(cause.subject), type, committedAt: cause.committedAt, rows: [] };
     into.set(commit, group);
     return group;
   };
-  for (const commit of settledIn.keys()) {
-    const cause = causes.get(commit);
-    if (cause) groupOf(commit, cause);
+  const subjects = new Map(causes);
+  for (const { untidy } of behind.values()) if (untidy) subjects.set(untidy.commit, untidy);
+  for (const key of settledIn.keys()) {
+    for (const tier of ['first', 'tidy'] as const) {
+      const commit = key.startsWith(`${tier}:`) ? key.slice(tier.length + 1) : '';
+      const cause = subjects.get(commit);
+      if (cause) groupOf(tier, commit, cause);
+    }
   }
   for (const reason of PLACING_ORDER) {
     const rows: RecheckRow[] = [];
     for (const row of rowsByReason.get(reason) ?? []) {
       const key = rowKey(row);
-      if (placed.has(key) || hidden.has(key)) continue;
+      if (placed.has(key) || hidden.has(rowStand(row))) continue;
       placed.add(key);
       if (reason !== 'stale') rows.push(row);
       else if (row.pathGone) gone.push(row);
-      else if (!row.commit || !causes.has(row.commit)) unnamed.push(row);
       else {
-        const group = groupOf(row.commit, causes.get(row.commit)!);
+        const known = behind.get(rowStand(row));
+        const told = known?.untidy?.commit ?? row.commit;
+        const cause = told ? subjects.get(told) : undefined;
+        if (!told || !cause) {
+          unnamed.push(row);
+          continue;
+        }
+        const isTidy = known?.onlyTidied === true && isTidyCause(cause, told);
+        const group = groupOf(isTidy ? 'tidy' : 'first', told, cause);
         const { commit, title, type, committedAt } = group as TriageGroup & TriageChange;
-        changes.set(row.commit, { commit, title, type, committedAt });
-        group.rows.push(row);
+        changes.set(told, { commit, title, type, committedAt });
+        const { untidy } = known ?? {};
+        group.rows.push(untidy && untidy.commit !== row.commit ? { ...row, behind: { commit: untidy.commit, path: untidy.path, changedAt: untidy.committedAt } } : { ...row, behind: undefined });
       }
     }
     if (rows.length > 0) reasonGroups.push({ key: `reason:${reason}`, kind: 'reason', reason, rows: rows.sort(byName) });
   }
   if (gone.length > 0) reasonGroups.push({ key: 'gone', kind: 'gone', rows: gone.sort(byName) });
-  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...firstChanges.values()], settledIn, NAMED_GROUP_LIMIT - reasonGroups.length, unnamed, byName)];
-  const tidyGroups = nameChangeGroups('tidy', [...tidyChanges.values()], settledIn, NAMED_GROUP_LIMIT, [], byName);
+  const firstGroups = [...reasonGroups, ...nameChangeGroups('first', [...changeGroups.first.values()], settledIn, NAMED_GROUP_LIMIT - reasonGroups.length, unnamed, byName)];
+  const tidyGroups = nameChangeGroups('tidy', [...changeGroups.tidy.values()], settledIn, NAMED_GROUP_LIMIT, [], byName);
   const count = (groups: TriageGroup[]) => groups.reduce((sum, group) => sum + group.rows.length, 0);
   const first = { tier: 'first' as const, count: count(firstGroups), groups: firstGroups };
   const tidy = { tier: 'tidy' as const, count: count(tidyGroups), groups: tidyGroups };

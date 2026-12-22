@@ -1,11 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildRecheck } from './recheck';
+import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { buildRecheck, type Recheck } from './recheck';
 import { useRecheckBoard } from './use-recheck-board';
 
-const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn() }));
+const git = vi.hoisted(() => ({ causes: vi.fn(), commit: vi.fn(), undo: vi.fn(), state: vi.fn(), look: vi.fn() }));
 const own = vi.hoisted(() => ({ marked: new Set<string>() }));
 
 vi.mock('use-intl', () => ({ useLocale: () => 'en' }));
@@ -18,9 +18,6 @@ vi.mock('@/entities/vault-session', async () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
-vi.mock('@/shared/lib/navigation/route-arrival-memory', () => ({
-  useArrivalMemory: <T,>(_key: string | null, fallback: T) => useState(fallback),
-}));
 vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   gitRecheckCauses: git.causes,
   gitRecheckCommit: git.commit,
@@ -28,9 +25,18 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   gitRecheckUndo: git.undo,
 }));
 
+vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look }));
+
 const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string) => `${text} marked` }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string, commit: string) => `${text} marked ${commit}` }));
+
+type ListedRow = { document: string; source: string | null };
+/** Git's state, with how the rows asked about stand at `head`. */
+const stateAt = (head: string, listed?: readonly ListedRow[], subjects: readonly object[] = []) => ({
+  repository: true, head, hold: null,
+  ...(listed ? { standing: { changes: subjects.map((said, at) => ({ commit: String(at + 7).repeat(40), committedAt: '2026-12-10T00:00:00Z', ...said })), parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: true, changes: subjects.map((_, change) => ({ change, path: 'src/older.rs' })) })) } } : {}),
+});
 
 const ledger = { markSelfWrite: (slug: string) => void own.marked.add(slug), unmarkSelfWrite: (slug: string) => void own.marked.delete(slug) };
 beforeEach(() => {
@@ -45,6 +51,9 @@ const recheck = buildRecheck({
   reviewRows: [],
   stalePaths: new Map([['capability:parser', { path: 'src/parse.rs', gone: false, commit: SHA, changedAt: '2026-12-16T05:02:00Z' }]]),
 });
+
+/** The press made on `scope`, by its id. */
+const pressOn = (board: ReturnType<typeof useRecheckBoard>, scope: string) => Object.entries(board.presses).find(([, press]) => press.scope === scope);
 
 const reviews = { busy: false, marks: {}, confirm: vi.fn(), release: vi.fn(), undo: vi.fn(), undoable: () => false };
 
@@ -77,7 +86,8 @@ describe('useRecheckBoard', () => {
     git.causes.mockImplementation(named);
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA, B) } });
     expect(result.current.ungrouped).toBe(true);
-    await waitFor(() => expect(groupsOf(result.current)).toEqual(['change a', 'change b']));
+    await waitFor(() => expect(result.current.readingCauses).toBe(false));
+    expect(groupsOf(result.current)).toEqual(['change a', 'change b']);
     expect(result.current.ungrouped).toBe(false);
     rerender({ list: listOf(B) });
     expect(groupsOf(result.current)).toEqual(['change b']);
@@ -113,8 +123,8 @@ describe('useRecheckBoard', () => {
 
   it('lists an undone row at once, before the folder is read again, and once the reading lists it too', async () => {
     git.causes.mockImplementation(named);
-    git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
-    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed));
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null });
     git.undo.mockResolvedValue({ outcome: 'undone', commit: C, undone: ['capabilities/a.md'], skipped: [], detail: null });
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list: listOf(SHA) } });
     await waitFor(() => expect(groupsOf(result.current)).toEqual(['change a']));
@@ -122,8 +132,8 @@ describe('useRecheckBoard', () => {
     act(() => result.current.settle('g', listOf(SHA).groups[0].rows, { groupKey: SHA, tier: 'first', title: '', meta: '' }));
     await waitFor(() => expect(result.current.triage.total).toBe(0));
     rerender({ list: listOf() });
-    act(() => result.current.undo('g'));
-    await waitFor(() => expect(result.current.presses.g).toBeUndefined());
+    act(() => result.current.undo(pressOn(result.current, 'g')![0]));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeUndefined());
     expect(result.current.triage.first.groups.map((group) => group.rows.map((row) => row.name))).toEqual([['a']]);
     rerender({ list: listOf(SHA) });
     expect(result.current.triage.total).toBe(1);
@@ -131,12 +141,12 @@ describe('useRecheckBoard', () => {
 
   it('marks what Still true and its Undo write as the app’s own, and nothing they left alone', async () => {
     git.causes.mockImplementation(named);
-    git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed));
     const list = listOf(SHA, B);
     const { result } = renderHook(() => useRecheckBoard(list, reviews));
     const rows = list.groups.flatMap((group) => group.rows);
     const during: string[][] = [];
-    const answer = { commit: C, changedMeanwhile: ['capabilities/b.md'], written: ['capabilities/a.md'], restored: [], detail: null, hold: null };
+    const answer = { commit: C, changedMeanwhile: ['capabilities/b.md'], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null };
     git.commit.mockImplementation(async () => {
       during.push([...own.marked]);
       return { ...answer, outcome: 'committed' };
@@ -144,14 +154,14 @@ describe('useRecheckBoard', () => {
     const place = { groupKey: 'g', tier: 'first', title: '', meta: '' } as const;
     await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', rows, place));
-    await waitFor(() => expect(result.current.presses.g).toBeDefined());
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeDefined());
     expect(during).toEqual([['capabilities/a', 'capabilities/b']]);
     expect([...own.marked]).toEqual(['capabilities/a']);
 
     own.marked.clear();
     git.undo.mockResolvedValue({ outcome: 'undone', commit: C, undone: ['capabilities/a.md'], skipped: [], detail: null });
-    act(() => result.current.undo('g'));
-    await waitFor(() => expect(result.current.presses.g).toBeUndefined());
+    act(() => result.current.undo(pressOn(result.current, 'g')![0]));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeUndefined());
     expect([...own.marked]).toEqual(['capabilities/a']);
 
     own.marked.clear();
@@ -164,8 +174,8 @@ describe('useRecheckBoard', () => {
 
   it('keeps the name of a row whose document could not be read, while it marks the others', async () => {
     git.causes.mockImplementation(named);
-    git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
-    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed));
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null });
     disk.read.mockImplementation(async (_root, path) => {
       if (path === 'capabilities/b.md') throw new Error('unreadable');
       return '# note';
@@ -174,8 +184,195 @@ describe('useRecheckBoard', () => {
     const { result } = renderHook(() => useRecheckBoard(list, reviews));
     await waitFor(() => expect(result.current.steady).toBe(true));
     act(() => result.current.settle('g', list.groups.flatMap((group) => group.rows), { groupKey: 'g', tier: 'first', title: '', meta: '' }));
-    await waitFor(() => expect(result.current.presses.g?.names).toEqual(['a']));
+    await waitFor(() => expect(pressOn(result.current, 'g')?.[1].names).toEqual(['a']));
     expect(result.current.notices.g).toEqual({ kind: 'edited', keys: [], unread: ['b'] });
     disk.read.mockImplementation(async () => '# note');
+  });
+});
+
+/** Parts by name, each with the commit its row names. */
+const partsAt = (commits: Record<string, string>, reviewRows: { slug: string; title: string; reason: 'raised' }[] = []): Recheck => buildRecheck({
+  locale: 'en',
+  nodes: Object.keys(commits).map((name) => ({ id: `capability:${name}`, title: name, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/${name}`] })) as never,
+  reviewRows,
+  stalePaths: new Map(Object.entries(commits).map(([name, commit]) => [`capability:${name}`, { path: `src/${name}.rs`, gone: false, commit, changedAt: '2026-12-16T05:02:00Z' }])),
+});
+
+describe('what a mark covers', () => {
+  const [ONE, TWO, LISTED, LATER, MARK] = ['1', '2', '3', '4', '5'].map((digit) => digit.repeat(40));
+  const place = { groupKey: ONE, tier: 'first', title: '', meta: '' } as const;
+  let head = LISTED;
+  let subjects: { subject: string; breaking: boolean; reverts: boolean }[] = [];
+  const committed = (paths: string[], extra = {}) => ({ outcome: 'committed', commit: MARK, changedMeanwhile: [], written: paths, restored: [], left: [], copy: null, rewritten: [], detail: null, hold: null, ...extra });
+  const pathsOf = (input: { documents: { path: string }[] }) => input.documents.map((document) => document.path);
+  beforeEach(() => {
+    head = LISTED;
+    subjects = [{ subject: 'feat: a', breaking: false, reverts: false }];
+    git.commit.mockReset();
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input)));
+    git.causes.mockImplementation(async (_root: string, commits: readonly string[]) => commits.map((commit) => ({ commit, subject: 'refactor: tidy', committedAt: '2026-12-16T05:02:00Z' })));
+    git.state.mockReset();
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt(head, listed, subjects));
+  });
+  const board = (list: Recheck) => renderHook(({ list }) => useRecheckBoard(list, reviews), { initialProps: { list } });
+  const steadied = async (result: { current: ReturnType<typeof useRecheckBoard> }) => {
+    await waitFor(() => expect(result.current.readingCauses).toBe(false));
+    await waitFor(() => expect(result.current.steady).toBe(true));
+  };
+  const staleRows = (list: Recheck) => list.groups.find((group) => group.reason === 'stale')!.rows;
+  const press = (result: { current: ReturnType<typeof useRecheckBoard> }, scope: string, rows: readonly ReturnType<typeof staleRows>[number][]) => act(() => result.current.settle(scope, rows, place));
+
+  it('lists a settled part again for a new change, and for a decision raised on it', async () => {
+    const list = partsAt({ a: ONE });
+    const { result, rerender } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(result.current.triage.total).toBe(0));
+    expect(result.current.settled).toBe(1);
+    rerender({ list: partsAt({ a: TWO }) });
+    expect(result.current.triage.total, 'a new change').toBe(1);
+    expect(result.current.settled).toBe(0);
+    rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'raised' }]) });
+    expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
+  });
+
+  it('marks the commit the row was listed at, not the one the repository stands at when it is pressed', async () => {
+    const list = partsAt({ a: ONE });
+    const { result } = board(list);
+    await steadied(result);
+    head = LATER;
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    expect(git.commit.mock.calls[0][0].documents[0].after).toBe(`# note marked ${LISTED}`);
+    expect(git.commit.mock.calls[0][0].expectedHead).toBe(LATER);
+  });
+
+  it('marks nothing when the code moved after the list was read, says so on the row and looks at Git again', async () => {
+    const list = partsAt({ a: ONE });
+    const { result } = board(list);
+    await steadied(result);
+    git.commit.mockImplementation(async (input) => committed([], { outcome: 'nothing', commit: null, codeMoved: pathsOf(input) }));
+    git.look.mockClear();
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(result.current.notices).toEqual({ 'row:capability:a': { kind: 'code-moved', name: 'a' } }));
+    expect(result.current.triage.total).toBe(1);
+    expect(git.look).toHaveBeenCalled();
+  });
+
+  it('marks nothing while Git does not say what the row stands on', async () => {
+    const list = partsAt({ a: ONE });
+    git.state.mockResolvedValue({ repository: true, head: LISTED, hold: null });
+    const { result } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(result.current.notices['row:a']).toEqual({ kind: 'failed', detail: 'Git did not answer' }));
+    expect(git.commit).not.toHaveBeenCalled();
+  });
+
+  it('calls a part a tidy-up only when every change since its document was checked is one', async () => {
+    subjects = [{ subject: 'refactor: tidy', breaking: false, reverts: false }, { subject: 'feat: charge twice', breaking: false, reverts: false }];
+    const { result } = board(partsAt({ a: ONE }));
+    await steadied(result);
+    expect(result.current.triage.tidy.count).toBe(0);
+    expect(result.current.triage.first.groups).toMatchObject([{ title: 'charge twice', rows: [{ commit: ONE, behind: { path: 'src/older.rs' } }] }]);
+    press(result, 'row:a', result.current.triage.first.groups[0].rows);
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    expect(git.commit.mock.calls[0][0].seen).toMatchObject([{ head: LISTED }]);
+  });
+
+  it('groups the rows once Git has said what is behind them, and calls none a tidy-up when it does not', async () => {
+    subjects = [{ subject: 'refactor: tidy', breaking: false, reverts: false }];
+    const { result } = board(partsAt({ a: ONE }));
+    expect(result.current.ungrouped).toBe(true);
+    await steadied(result);
+    expect(result.current.triage.tidy.count).toBe(1);
+    clearArrivalMemory();
+    git.state.mockResolvedValue({ repository: true, head: LISTED, hold: null });
+    const { result: silent } = board(partsAt({ a: ONE }));
+    await steadied(silent);
+    expect(silent.current.triage.tidy.count).toBe(0);
+    expect(silent.current.triage.first.count).toBe(1);
+  });
+
+  it('keeps the first press on a group, its count and its Undo, when the group is pressed again', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a, b] = staleRows(list);
+    const { result } = board(list);
+    await steadied(result);
+    press(result, ONE, [a]);
+    await waitFor(() => expect(result.current.triage.total).toBe(1));
+    await steadied(result);
+    press(result, ONE, [b]);
+    await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['a'], ['b']]);
+    expect(result.current.triage.total).toBe(0);
+    expect(result.current.settled).toBe(2);
+    const [first] = Object.keys(result.current.presses);
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: LATER, undone: ['capabilities/a.md'], skipped: [], detail: null });
+    act(() => result.current.undo(first));
+    await waitFor(() => expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['b']]));
+    expect(result.current.triage.total).toBe(1);
+  });
+
+  it('names only the parts still marked once an Undo took some of a press back', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input), { rewritten: pathsOf(input) }));
+    const { result } = board(list);
+    await steadied(result);
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.settled).toBe(2));
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: LATER, undone: ['capabilities/a.md'], skipped: ['capabilities/b.md'], detail: null });
+    act(() => result.current.undo(Object.keys(result.current.presses)[0]));
+    await waitFor(() => expect(result.current.triage.total).toBe(1));
+    expect(Object.values(result.current.presses)).toMatchObject([{ names: ['b'], rewritten: ['b'], rows: [{ key: 'capability:b' }] }]);
+    expect(result.current.settled).toBe(1);
+  });
+
+  it('has a second press wait until the first has committed', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const [a, b] = staleRows(list);
+    const { result } = board(list);
+    await steadied(result);
+    let running = false;
+    git.commit.mockImplementation(async (input) => {
+      if (running) return committed([], { outcome: 'refused', commit: null, detail: 'recheck-journal-unrecovered' });
+      running = true;
+      await Promise.resolve();
+      running = false;
+      return committed(pathsOf(input));
+    });
+    press(result, 'row:a', [a]);
+    press(result, 'row:b', [b]);
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(result.current.notices).toEqual({});
+    expect(Object.values(result.current.presses).flatMap((kept) => kept.names)).toEqual(['a', 'b']);
+  });
+
+  it('marks a part once when it is pressed by itself and then with its group', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const { result } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list).slice(0, 1));
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    expect(git.commit.mock.calls.map(([input]) => pathsOf(input))).toEqual([['capabilities/a.md'], ['capabilities/b.md']]);
+  });
+
+  it.each(['before', 'after'] as const)('shows a mark that committed %s the person came back', async (landed) => {
+    const list = partsAt({ a: ONE });
+    let land = () => undefined as void;
+    git.commit.mockImplementation((input) => new Promise((resolve) => { land = () => resolve(committed(pathsOf(input))); }));
+    const { result, unmount } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    unmount();
+    if (landed === 'before') await act(async () => land());
+    const back = board(list);
+    if (landed === 'after') await act(async () => land());
+    await waitFor(() => expect(Object.values(back.result.current.presses).map((kept) => kept.names)).toEqual([['a']]));
+    expect(back.result.current.settled).toBe(1);
+    expect(back.result.current.triage.total).toBe(0);
   });
 });

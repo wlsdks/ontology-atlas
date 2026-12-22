@@ -6,7 +6,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
   (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
 
 const HEAD = 'a'.repeat(40);
+const LISTED = 'b'.repeat(40);
 const PRESS = 'c'.repeat(40);
+/** A row's target, listed when the repository stood at `LISTED`. */
+const target = (key: string, docSlug = `capabilities/${key}`) => ({ key, docSlug, seen: { document: `${docSlug}.md`, source: null, head: LISTED, codeHead: LISTED, files: [] } });
 const text = (title: string) => `---\nkind: capability\ntitle: ${title}\npath: src/${title}.ts\n---\n\n${title} does one thing.\n`;
 
 /** The recheck's Git commands over a folder in memory: a commit writes the marked text, an undo puts the text before it back. */
@@ -36,14 +39,14 @@ function folder(files: Record<string, string>, state: Partial<RecheckGitState> =
 }
 
 describe('Still true on Recheck', () => {
-  it('adds exactly one evidence_checked line naming HEAD, and Undo puts every byte back', async () => {
+  it('adds exactly one evidence_checked line naming the commit it was listed at, and Undo puts every byte back', async () => {
     const original = text('pay');
     const { bridge, disk, calls } = folder({ 'capabilities/pay.md': original });
-    const outcome = await settleStillTrue(bridge, [{ key: 'capability:pay', docSlug: 'capabilities/pay' }], 'press-1');
+    const outcome = await settleStillTrue(bridge, [target('capability:pay', 'capabilities/pay')], 'press-1');
     expect(outcome).toMatchObject({ kind: 'settled', edited: [], unread: [], press: { commit: PRESS, rows: [{ key: 'capability:pay', path: 'capabilities/pay.md' }] } });
     const written = disk.get('capabilities/pay.md')!;
     const added = written.split('\n').filter((line) => !original.split('\n').includes(line));
-    expect(added).toEqual([`evidence_checked: ${HEAD}`]);
+    expect(added).toEqual([`evidence_checked: ${LISTED}`]);
     expect(written.split('\n').filter((line) => line !== added[0]).join('\n')).toBe(original);
     expect(calls[0]).toMatchObject({ roundId: RECHECK_PAGE_ROUND, paths: ['capabilities/pay.md'] });
     expect(calls[0].message).toMatch(/^docs: mark 1 concept still true/);
@@ -55,7 +58,7 @@ describe('Still true on Recheck', () => {
   it('marks a group in one commit and leaves a document edited since the list was read, named', async () => {
     const files = Object.fromEntries(['a', 'b', 'c'].map((name) => [`capabilities/${name}.md`, text(name)]));
     const { bridge, disk, calls } = folder(files, {}, ['capabilities/b.md']);
-    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => ({ key: name, docSlug: `capabilities/${name}` })), 'press-2');
+    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => target(name)), 'press-2');
     expect(calls).toHaveLength(1);
     expect(outcome).toMatchObject({ kind: 'settled', edited: ['b'] });
     if (outcome.kind !== 'settled') throw new Error('not settled');
@@ -67,10 +70,10 @@ describe('Still true on Recheck', () => {
 
   it('writes nothing on the remote default branch or without a repository', async () => {
     const held = folder({ 'capabilities/pay.md': text('pay') }, { hold: { reason: 'branch', detail: 'main' } });
-    expect(await settleStillTrue(held.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'held', reason: 'branch', detail: 'main' });
+    expect(await settleStillTrue(held.bridge, [target('pay')], 'p')).toEqual({ kind: 'held', reason: 'branch', detail: 'main' });
     expect(held.calls).toHaveLength(0);
     const outside = folder({}, { repository: false, head: null });
-    expect(await settleStillTrue(outside.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'failed', detail: 'no Git repository' });
+    expect(await settleStillTrue(outside.bridge, [target('pay')], 'p')).toEqual({ kind: 'failed', detail: 'no Git repository' });
   });
 
   it('marks the documents it can read and names the one it cannot', async () => {
@@ -78,7 +81,7 @@ describe('Still true on Recheck', () => {
     const { bridge, disk, calls } = folder(files);
     const read = bridge.read;
     bridge.read = (path) => (path === 'capabilities/b.md' ? Promise.reject(new Error('read refused')) : read(path));
-    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => ({ key: name, docSlug: `capabilities/${name}` })), 'p');
+    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => target(name)), 'p');
     expect(outcome).toMatchObject({ kind: 'settled', edited: [], unread: ['b'] });
     expect(calls[0].paths).toEqual(['capabilities/a.md', 'capabilities/c.md']);
     expect(disk.get('capabilities/b.md')).toBe(text('b'));
@@ -87,20 +90,42 @@ describe('Still true on Recheck', () => {
   it('commits nothing when no document can be read, and does not call that a refusal', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': text('pay') });
     bridge.read = () => Promise.reject(new Error('read refused'));
-    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: [], unread: ['pay'] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], unread: ['pay'], moved: [] });
     expect(calls).toHaveLength(0);
   });
 
   it('calls a press that stopped before the commit a failure, not a refused commit', async () => {
     const silent = folder({ 'capabilities/pay.md': text('pay') });
     silent.bridge.state = () => Promise.reject(new Error('no answer'));
-    expect(await settleStillTrue(silent.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'failed', detail: 'no answer' });
+    expect(await settleStillTrue(silent.bridge, [target('pay')], 'p')).toEqual({ kind: 'failed', detail: 'no answer' });
     expect(silent.calls).toHaveLength(0);
   });
 
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
-    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [], moved: [] });
     expect(calls).toHaveLength(0);
+  });
+
+  it('names a document a Git hook altered in the commit, beside the mark it kept', async () => {
+    const { bridge } = folder({ 'capabilities/pay.md': text('pay') });
+    const commit = bridge.commit;
+    bridge.commit = async (input) => ({ ...(await commit(input))!, rewritten: ['capabilities/pay.md'] });
+    const outcome = await settleStillTrue(bridge, [target('pay')], 'p');
+    expect(outcome).toMatchObject({ kind: 'settled', rewritten: ['pay'], press: { rows: [{ key: 'pay' }] } });
+  });
+
+  it('names a part whose code moved after it was listed, whether Git or the list said so, and marks the others', async () => {
+    const files = Object.fromEntries(['a', 'b', 'c'].map((name) => [`capabilities/${name}.md`, text(name)]));
+    const { bridge, calls } = folder(files, {}, ['capabilities/b.md']);
+    const commit = bridge.commit;
+    bridge.commit = async (input) => {
+      expect(input.seen.map((part) => part.document)).toEqual(input.documents.map((document) => document.path));
+      const { changedMeanwhile, ...answer } = (await commit(input))!;
+      return { ...answer, changedMeanwhile: [], codeMoved: changedMeanwhile };
+    };
+    const outcome = await settleStillTrue(bridge, [target('a'), target('b'), { ...target('c'), seen: null }], 'p');
+    expect(outcome).toMatchObject({ kind: 'settled', moved: ['c', 'b'], edited: [], press: { rows: [{ key: 'a' }] } });
+    expect(calls[0].paths).toEqual(['capabilities/a.md', 'capabilities/b.md']);
   });
 });

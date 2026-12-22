@@ -130,7 +130,7 @@ export function isRevert(commit: BriefingCommit) {
 }
 
 export function isMarkedBreaking(commit: BriefingCommit) {
-  return CONVENTIONAL_HEAD.exec(ownTitle(commit.subject, commit.message))?.[3] === '!' || Boolean(commit.message?.includes('BREAKING CHANGE'));
+  return CONVENTIONAL_HEAD.exec(ownTitle(commit.subject, commit.message))?.[3] === '!' || Boolean(commit.message?.match(/BREAKING[ -]CHANGE/));
 }
 
 /** The top-level directory holding most of a change's files; ties go to the name that sorts first. */

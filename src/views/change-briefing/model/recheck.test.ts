@@ -39,7 +39,7 @@ describe('the folder recheck list', () => {
   });
 
   it('counts a review only when it came after the code moved or was deleted', () => {
-    const checked = (stale: { gone: boolean; changedAt?: string }, day: string, reviewedNow?: ReadonlySet<string>) =>
+    const checked = (stale: { gone: boolean; changedAt?: string }, day: string, reviewedNow?: ReadonlyMap<string, string | null>) =>
       buildRecheck({
         locale: 'en', nodes, reviewRows: [], reviewedOn: new Map([['capabilities/checkout', day]]), reviewedNow,
         stalePaths: new Map([['capability:checkout', { path: 'src/checkout.ts', ...stale }]]),
@@ -49,7 +49,8 @@ describe('the folder recheck list', () => {
     expect(checked({ gone: true, changedAt: noon }, '2026-12-10')).toBe('2026-12-10');
     expect(checked({ gone: true }, '2026-12-01')).toBe('2026-12-01');
     expect(checked({ gone: false, changedAt: noon }, '2026-12-10')).toBeUndefined();
-    expect(checked({ gone: false, changedAt: noon }, '2026-12-10', new Set(['capabilities/checkout']))).toBe('2026-12-10');
+    expect(checked({ gone: false, changedAt: noon }, '2026-12-10', new Map([['capabilities/checkout', noon]]))).toBe('2026-12-10');
+    expect(checked({ gone: false, changedAt: '2026-12-10T15:00:00' }, '2026-12-10', new Map([['capabilities/checkout', noon]])), 'moved again after the review').toBeUndefined();
     expect(checked({ gone: false, changedAt: noon }, '2026-12-11')).toBe('2026-12-11');
   });
 

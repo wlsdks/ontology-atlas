@@ -163,3 +163,12 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
   count and the tiers count only parts whose code changed; the nightly check's findings stay
   listed below them, as before.
 - 2026-12-19: status set to historical. Built: the rail says Recheck (messages/en/navRail.json), shipped in #4649.
+- 2026-12-23: Review of the built page. A group pressed more than once keeps a line and an Undo for
+  each press, and one Undo takes back the press it stands beside, as its count says. Still true
+  writes `evidence_checked:` with the commit the row was listed at, not the one `HEAD` names at the
+  press; a part whose document or cited code changed in between is left unmarked and listed again.
+  A part stands under Tidy-ups only when every commit since its document was last checked, on every
+  file it cites, is of a tidy-up type and none reverts another or announces a breaking change,
+  footers included; when Git cannot say, it is looked at first. Such a part is grouped and told by
+  the newest change that is not a tidy-up, with a cited file that change touched, and only a part
+  whose changes are all tidy-ups by the last one. One change can have a group in each tier.

@@ -15,6 +15,46 @@ export interface RecheckGitState {
   branch: string | null;
   remoteDefault: string | null;
   hold: { reason: 'git' | 'branch'; detail: string } | null;
+  /** How the rows asked about stand; absent when none were asked about or Git could not say. */
+  standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
+}
+
+/** A row of Recheck's list as the page shows it (`src-tauri/src/git/recheck/listed.rs`). */
+export interface ListedRow {
+  document: string;
+  /** The connected code folder its files are in; `null` for the repository around the folder. */
+  source: string | null;
+  path: string;
+  commit: string | null;
+}
+
+/** What a mark on a part certifies: the commits its map and code stood at, and the paths it cites. */
+export interface SeenPart {
+  document: string;
+  source: string | null;
+  head: string;
+  codeHead: string;
+  files: string[];
+}
+
+export interface ListedPart extends SeenPart {
+  /** `false` when Git already says something newer of the part than its row does. */
+  isListed: boolean;
+  /**
+   * Every commit that touched a file the part cites since its document was last checked, newest
+   * first: its place in `changes` of the answer and the first cited file it touched. Absent or null
+   * when Git could not say.
+   */
+  changes?: { change: number; path: string }[] | null;
+}
+
+/** What one commit says of itself; `breaking` and `reverts` are read from its whole message. */
+export interface ChangeSince {
+  commit: string;
+  committedAt: string;
+  subject: string;
+  breaking: boolean;
+  reverts: boolean;
 }
 
 export interface RecheckDiff {
@@ -45,6 +85,8 @@ export interface RecheckCommitResult {
   copy: string | null;
   /** After a commit: documents whose committed text is not what Atlas wrote. */
   rewritten: string[];
+  /** Documents left as they are because their code is no longer what `seen` holds. */
+  codeMoved?: string[];
 }
 
 export interface RecheckUndoResult {
@@ -55,8 +97,9 @@ export interface RecheckUndoResult {
   detail: string | null;
 }
 
-export async function gitRecheckState(vaultPath: string): Promise<RecheckGitState | null> {
-  return (await invoke<RecheckGitState>('git_recheck_state', { vaultPath })) ?? null;
+/** `listed` also asks how those rows stand, all at the one `head` of the answer. */
+export async function gitRecheckState(vaultPath: string, listed?: readonly ListedRow[]): Promise<RecheckGitState | null> {
+  return (await invoke<RecheckGitState>('git_recheck_state', { vaultPath, ...(listed ? { listed: [...listed] } : {}) })) ?? null;
 }
 
 export async function gitRecheckDiffs(
@@ -93,6 +136,8 @@ export async function gitRecheckCommit(input: {
   expectedHead: string;
   message: string;
   documents: readonly RecheckDocumentWrite[];
+  /** What a person saw of each document; one that is not here, or is so no longer, is left as it is. */
+  seen?: readonly SeenPart[];
 }): Promise<RecheckCommitResult | null> {
   return (await invoke<RecheckCommitResult>('git_recheck_commit', { ...input, documents: [...input.documents] })) ?? null;
 }
