@@ -62,8 +62,13 @@ test.describe("Monitor's tabs", () => {
     expect(await historyLength(page), "selecting within a tab adds no step to Back").toBe(entries);
     await sessionButton(page, "feat-export-csv").click();
 
+    await tab(page, "timeline").click();
+    await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("Export as CSV");
     await tab(page, "resources").click();
     expect(query(page)).toBe(`?view=resources&${selected}`);
+    await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toHaveCount(1);
+    await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toContainText("Export as CSV");
+    await page.goBack();
     await page.goBack();
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
 
@@ -223,7 +228,8 @@ test.describe("Monitor's toolbar", () => {
       for (const width of [1040, 1100, 1199, 1200, 1300, 1399, 1400, 1440, 1512, 1800, 1040]) {
         await page.setViewportSize({ width, height: 800 });
         await expect.poll(() => pillGaps(page), { message: `at ${width}` }).toEqual([]);
-        expect(await toolbarProblems(page), `at ${width}`).toEqual([]);
+        // A frame may still be owed between the new size and the pill's own measure.
+        await expect.poll(() => toolbarProblems(page), { message: `at ${width}` }).toEqual([]);
         if (width === 1040) await expect(name, "no room for the name at the floor").toBeHidden();
         if (width !== 1800) continue;
         await expect(name, "room again, and both return").toBeVisible();
@@ -231,6 +237,20 @@ test.describe("Monitor's toolbar", () => {
       }
     });
   }
+
+  test("draws the selected tab's underline whole, on the toolbar's rule", async ({ page }) => {
+    await openMonitorFour(page);
+    for (const key of TABS) {
+      await tab(page, key).click();
+      const seen = () => tab(page, key).evaluate((button) => {
+        const list = button.closest("[role=tablist]")!;
+        const strip = list.getBoundingClientRect();
+        const line = list.querySelector("[data-selection-indicator]")!.getBoundingClientRect();
+        return Math.min(line.bottom, strip.bottom) - Math.max(line.top, strip.top);
+      });
+      await expect.poll(seen, { message: key }).toBe(2);
+    }
+  });
 
   test("stands Choose repository on the page name's line", async ({ page }) => {
     await openMonitorFour(page);
