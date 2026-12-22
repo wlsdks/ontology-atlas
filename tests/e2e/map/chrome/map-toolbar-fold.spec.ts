@@ -4,6 +4,7 @@ import { TEXT_SIZE_ROOT_PERCENT } from "../../../../src/shared/lib/preferences/t
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { answerWorkarounds, serveFakeWorkarounds } from "../../fake-workarounds-commands";
 import { openMapOnApp } from "../open-map-on-app";
+import { waitForBoxStill, waitFrames } from "../../settle";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 
 /**
@@ -60,6 +61,13 @@ async function expectOneRow(page: Page, where: string) {
   return read;
 }
 
+/** Narrows or widens the window and waits until the toolbar has folded for it. */
+async function standAtWidth(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 720 });
+  await waitFrames(page);
+  await waitForBoxStill(page.getByTestId("map-command-bar"));
+}
+
 const chatOf = (read: Awaited<ReturnType<typeof readToolbar>>) => read.pieces.find((piece) => piece.id === "topology-utility-action-lane")!;
 
 for (const locale of ["en", "ko"]) {
@@ -69,22 +77,19 @@ for (const locale of ["en", "ko"]) {
       await openMap(page, locale, textSize);
       const before = new Map<number, Awaited<ReturnType<typeof readToolbar>>>();
       for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await standAtWidth(page, width);
         before.set(width, await expectOneRow(page, `no visit at ${width}`));
       }
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.getByTestId("topology-index-row").nth(1).click();
       await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
       for (const width of [1440, 1280]) {
-        await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await standAtWidth(page, width);
         await expectOneRow(page, `panel open at ${width}`);
       }
       await page.keyboard.press("Escape");
       for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 720 });
-        await page.waitForTimeout(400);
+        await standAtWidth(page, width);
         const after = await expectOneRow(page, `one visit at ${width}`);
         const was = before.get(width)!;
         expect([chatOf(after).left, chatOf(after).top], `Chat did not move at ${width}`).toEqual([chatOf(was).left, chatOf(was).top]);
