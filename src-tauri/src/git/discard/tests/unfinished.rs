@@ -105,6 +105,17 @@ fn a_file_written_since_atlas_ended_is_not_replaced() {
     assert_eq!(text.as_deref(), Some("mine\n"));
 }
 
+#[test]
+fn a_file_there_is_no_room_for_stays_aside_whole() {
+    let planted = repository(&[(".env", "TOKEN=\n")]);
+    let mine = too_much(&planted, ".env");
+    atlas_ends(&planted, ".env", "written");
+    let listed = json!(git_held_texts(planted.vault()).unwrap());
+    assert_eq!(listed, json!([]));
+    let kept = asides(&planted)[0].join("file/.env");
+    assert_eq!(fs::read_to_string(kept).unwrap(), mine);
+}
+
 /// Another Atlas on this computer, in the middle of its act.
 #[test]
 fn a_file_that_a_running_atlas_has_aside_is_not_touched() {

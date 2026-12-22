@@ -138,6 +138,15 @@ fn a_file_whose_place_something_else_took_stays() {
     }
 }
 
+/// Git does not list what it ignores, and would delete it all the same.
+#[test]
+fn a_file_whose_place_an_ignored_file_took_stays() {
+    let planted = repository(&[(".gitignore", "*.log\n"), ("a", "one\n")]);
+    planted.remove("a");
+    planted.write("a/precious.log", "kept\n");
+    stays(&planted, "a", Reason::Discard(Refusal::NameTaken));
+}
+
 /// A commit's file under a folder that is now a new, staged file: unstaging the one would name both.
 #[test]
 fn a_staged_new_file_that_took_a_folders_name_stays() {
