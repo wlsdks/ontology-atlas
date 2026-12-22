@@ -661,7 +661,7 @@ export function OntologyHexBoardMap({
       mo.disconnect();
       settle?.();
     };
-  }, []);
+  }, [arrivalKeyRef]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
