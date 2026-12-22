@@ -3,18 +3,15 @@
 //!
 //! The section is the first one `uncertainty-missing` accepts, found by the validator's own
 //! heading, fence and placeholder rules (`body_findings`), so a section the check counts is the
-//! section read here. One pass over the body's lines, O(n) in its bytes.
+//! section read here. `section_items` reads the list, once over the body.
 
 use std::collections::HashSet;
 
-use answer_format::whitespace::trim;
 use serde::Serialize;
 
-use crate::body_findings::{
-    heading_names, is_fence_line, is_placeholder_line, is_title_line, kind_placeholders,
-    section_heading,
-};
+use crate::body_findings::{heading_names, is_placeholder_line, kind_placeholders};
 use crate::meaning_wording::UNCERTAINTY_HEADINGS;
+use crate::section_items::{SectionItem, after_mark, section_items};
 
 /// What an unknown asks for. An item of the section is never `Raised`: that comes from a
 /// person's reservation in the frontmatter.
@@ -64,62 +61,11 @@ pub fn is_not_mapped_line(line: &str) -> bool {
         .is_some_and(|rest| starts_with_prefix(rest.trim_start_matches(is_regex_space)))
 }
 
-/// Columns of leading space, a tab reaching the next multiple of four as CommonMark counts it.
-fn indent_columns(line: &str) -> usize {
-    line.chars()
-        .take_while(|character| matches!(character, ' ' | '\t'))
-        .fold(0, |columns, character| match character {
-            '\t' => columns + 4 - columns % 4,
-            _ => columns + 1,
-        })
-}
-
-/// The text after a list marker that a space, a tab or the line's end follows: a `-`, `*` or `+`
-/// bullet, or an ordered `1.` or `1)` of at most nine digits, as CommonMark allows.
-fn item_text(trimmed: &str) -> Option<&str> {
-    if let Some(text) = ["-", "*", "+"]
-        .into_iter()
-        .find_map(|bullet| after_mark(trimmed, bullet))
-    {
-        return Some(text);
-    }
-    let digits = trimmed.bytes().take_while(u8::is_ascii_digit).count();
-    if !(1..=9).contains(&digits) {
-        return None;
-    }
-    let rest = trimmed.get(digits..)?;
-    after_mark(rest, ".").or_else(|| after_mark(rest, ")"))
-}
-
-/// `---`, `* * *`, `___`: three or more of one of `-`, `*`, `_`, with only spaces or tabs between.
-fn is_thematic_break(trimmed: &str) -> bool {
-    let mut marks = trimmed
-        .chars()
-        .filter(|character| !matches!(character, ' ' | '\t'));
-    let Some(mark) = marks.next().filter(|mark| matches!(mark, '-' | '*' | '_')) else {
-        return false;
-    };
-    let mut count = 1;
-    for character in marks {
-        if character != mark {
-            return false;
-        }
-        count += 1;
-    }
-    count >= 3
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TaskBox {
     Absent,
     Open,
     Done,
-}
-
-/// The text after `mark` when a space, a tab or the end follows it.
-fn after_mark<'a>(text: &'a str, mark: &str) -> Option<&'a str> {
-    let rest = text.strip_prefix(mark)?;
-    (rest.is_empty() || rest.starts_with([' ', '\t'])).then(|| trim(rest))
 }
 
 /// The task box at the start of an item's text, and the text after it.
@@ -133,165 +79,42 @@ fn task_box(text: &str) -> (TaskBox, &str) {
     (TaskBox::Absent, text)
 }
 
-/// An item being read: where it starts, its text so far and its task box.
-struct OpenItem {
-    line: usize,
-    statement: String,
-    task: TaskBox,
-}
-
-impl OpenItem {
-    fn start(line: usize, text: &str) -> Self {
-        let (task, rest) = task_box(text);
-        Self {
-            line,
-            statement: rest.to_string(),
-            task,
-        }
+/// The item as an unknown, or `None` for a done task, a placeholder or a coverage line.
+fn unknown_of(item: &SectionItem, placeholders: &HashSet<String>) -> Option<UncertaintyItem> {
+    let (task, opening) = task_box(item.opening);
+    if task == TaskBox::Done {
+        return None;
     }
-
-    fn fold_in(&mut self, text: &str) {
-        if text.is_empty() {
-            return;
-        }
-        if !self.statement.is_empty() {
-            self.statement.push(' ');
-        }
-        self.statement.push_str(text);
+    let statement = item.text_from(opening);
+    if is_not_mapped_line(&statement) || is_placeholder_line(&statement, placeholders) {
+        return None;
     }
-
-    /// The item as an unknown, or `None` for a done task, a placeholder or a coverage line.
-    fn into_unknown(self, placeholders: &HashSet<String>) -> Option<UncertaintyItem> {
-        if self.task == TaskBox::Done
-            || is_not_mapped_line(&self.statement)
-            || is_placeholder_line(&self.statement, placeholders)
-        {
-            return None;
-        }
-        let asks_a_person = self.statement.trim_end().ends_with(['?', '\u{ff1f}']);
-        let state = if asks_a_person {
-            UnknownState::Question
-        } else if self.task == TaskBox::Open {
-            UnknownState::NeedsRun
-        } else {
-            UnknownState::Unread
-        };
-        Some(UncertaintyItem {
-            line: self.line,
-            statement: self.statement,
-            state,
-        })
-    }
-}
-
-/// Where a line stands against the section being read.
-struct SectionReader<'a> {
-    placeholders: &'a HashSet<String>,
-    items: Vec<UncertaintyItem>,
-    open: Option<OpenItem>,
-    /// The indent of the section's first bullet; a bullet no deeper starts an item.
-    base_indent: Option<usize>,
-    after_blank: bool,
-}
-
-impl SectionReader<'_> {
-    fn close_item(&mut self) {
-        if let Some(item) = self.open.take() {
-            self.items.extend(item.into_unknown(self.placeholders));
-        }
-    }
-
-    /// One line of the section outside fenced code, `\r` already taken off.
-    fn read_line(&mut self, number: usize, line: &str) {
-        let trimmed = trim(line);
-        if trimmed.is_empty() {
-            self.after_blank = true;
-            return;
-        }
-        let indent = indent_columns(line);
-        let is_top_level = self.base_indent.is_none_or(|base| indent <= base);
-        let after_blank = std::mem::replace(&mut self.after_blank, false);
-        // Before the bullet test, since `- - -` and `* * *` also read as bullets.
-        if is_thematic_break(trimmed) {
-            self.close_item();
-            return;
-        }
-        if let Some(text) = item_text(trimmed).filter(|_| is_top_level) {
-            self.close_item();
-            self.base_indent.get_or_insert(indent);
-            self.open = Some(OpenItem::start(number, text));
-            return;
-        }
-        // Text at the list's own indent after a blank line ends the item.
-        if is_top_level && after_blank {
-            self.close_item();
-            return;
-        }
-        if let Some(item) = self.open.as_mut() {
-            item.fold_in(item_text(trimmed).unwrap_or(trimmed));
-        }
-    }
-
-    /// A fence line inside the section: one at the list's own indent ends the item.
-    fn read_fence(&mut self, line: &str) {
-        if self
-            .base_indent
-            .is_none_or(|base| indent_columns(line) <= base)
-        {
-            self.close_item();
-        }
-        self.after_blank = false;
-    }
+    let asks_a_person = statement.trim_end().ends_with(['?', '\u{ff1f}']);
+    let state = if asks_a_person {
+        UnknownState::Question
+    } else if task == TaskBox::Open {
+        UnknownState::NeedsRun
+    } else {
+        UnknownState::Unread
+    };
+    Some(UncertaintyItem {
+        line: item.line,
+        statement,
+        state,
+    })
 }
 
 /// The unknowns the first uncertainty section of `body` records, in order. `first_line` is the
 /// line of the file `body` starts on, and `kind` decides which starter placeholders are skipped.
-///
-/// A top-level item is a `-`, `*` or `+` bullet or a `1.` or `1)` ordered item at the section's
-/// base indent; nested items and continuation lines fold into it, a thematic break ends it and is
-/// no item, fenced code is skipped, and `\r\n` reads as `\n`. Prose that is no item is not read.
+/// `section_items` says what an item is.
 pub fn uncertainty_items(kind: &str, body: &str, first_line: usize) -> Vec<UncertaintyItem> {
-    let mut reader = SectionReader {
-        placeholders: kind_placeholders(kind),
-        items: Vec::new(),
-        open: None,
-        base_indent: None,
-        after_blank: false,
-    };
-    let mut in_section = false;
-    let mut fenced = false;
-    for (offset, raw) in body.split('\n').enumerate() {
-        let line = raw.strip_suffix('\r').unwrap_or(raw);
-        let trimmed = trim(line);
-        if is_fence_line(trimmed) {
-            fenced = !fenced;
-            if in_section {
-                reader.read_fence(line);
-            }
-            continue;
-        }
-        if fenced {
-            continue;
-        }
-        if let Some(heading) = section_heading(trimmed) {
-            if in_section {
-                break;
-            }
-            in_section = heading_names(heading, &UNCERTAINTY_HEADINGS);
-            continue;
-        }
-        if is_title_line(trimmed) {
-            if in_section {
-                break;
-            }
-            continue;
-        }
-        if in_section {
-            reader.read_line(first_line + offset, line);
-        }
-    }
-    reader.close_item();
-    reader.items
+    let placeholders = kind_placeholders(kind);
+    section_items(body, first_line, |heading| {
+        heading_names(heading, &UNCERTAINTY_HEADINGS)
+    })
+    .iter()
+    .filter_map(|item| unknown_of(item, placeholders))
+    .collect()
 }
 
 #[cfg(test)]

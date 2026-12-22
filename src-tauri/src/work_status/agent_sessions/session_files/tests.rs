@@ -1156,7 +1156,7 @@ mod steps_lease {
                 .is_some_and(|runs| runs.iter().any(|run| run.get("steps").is_some()))
     }
 
-    /// Running and the rail's Needs input count asking in turn every 2 s: the lease holds, the
+    /// Running and the rail's Needs you count asking in turn every 2 s: the lease holds, the
     /// cursors and counts stay, and no file is read again from its tail.
     #[test]
     fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {

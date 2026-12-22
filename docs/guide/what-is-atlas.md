@@ -49,7 +49,7 @@ The map shows the same concepts in two views: **Flat** and **Neural**.
 Other screens in the app read the same folder, among them **Wiki** (source
 documents and wiki pages), **Domains**, **Harness** (what an agent reads in your
 repository and what checks its work), **Review** (what to recheck after an
-agent's work, and merged changes), **Git**, **Needs input** (what only you
+agent's work, and merged changes), **Git**, **Needs you** (what only you
 can decide) and **Running** (which agent works where).
 
 ## For a customer's organization (FDE)
