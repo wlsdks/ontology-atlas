@@ -205,6 +205,7 @@ const isolatedUnitFiles = [
   'src/entities/meaning-transition/lib/meaning-transition-coordinator.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
   'src/entities/vault-session/model/held-folder/held-open.test.ts',
+  'src/entities/vault-session/model/local-vault/vault-handle.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter-scaffold.test.ts',
   'src/entities/vault-session/model/local-vault/vault-starter.test.ts',
   'src/entities/vault-session/model/use-summary-freshness.test.ts',
