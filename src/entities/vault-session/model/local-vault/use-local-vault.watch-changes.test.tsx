@@ -7,7 +7,6 @@ const opened = vi.hoisted(() => ({ paths: [] as string[], clear() { this.paths =
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
-  listTauriEntryNames: vi.fn(async () => [] as string[]),
   createTauriVaultHandle: vi.fn(),
   getTauriVaultRootPath: vi.fn((h: { rootPath?: string }) => h?.rootPath),
   pickTauriVaultDirectory: vi.fn(),

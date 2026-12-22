@@ -134,8 +134,8 @@ export function useVaultChoice({
       // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
       if (!handle) return NOT_OPENED;
       /*
-       * Picking the project means its map: `resolve-picked-vault-folder.ts` narrows to `atlas/`
-       * and says why it is never silent. Code with no map is handed to the create confirm.
+       * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
+       * another folder than the picked one. Code with no map is handed to the create confirm.
        */
       // A creation door already chose the folder's shape, so its folder is never diverted.
       const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: !options.starter });

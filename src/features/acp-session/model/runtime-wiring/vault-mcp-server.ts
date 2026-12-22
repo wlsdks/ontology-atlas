@@ -1,7 +1,7 @@
 import type { McpServerLaunch } from '@/shared/config';
 
 /** Wires the loaded vault into ACP without a user-written config; a Codex name collision silently discards the injected server, so use a distinct session name. */
-import { PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
+import { isNotedCodeFolder, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export const VAULT_MCP_SERVER_NAME = 'atlas-vault';
 
@@ -104,7 +104,7 @@ export function vaultMcpServers(
 /** null when the vault is not one Atlas created: recognition is by `PROJECT_VAULT_DIR` only, since naming the parent of `~/notes` as a code root would point the survey at a home directory. */
 export function projectRootForVault(vaultPath: string): string | null {
   const trimmed = vaultPath.trim().replace(/[/\\]+$/, '');
-  if (!trimmed) return null;
+  if (!trimmed || isNotedCodeFolder(trimmed)) return null;
   const parts = trimmed.split(/[/\\]/);
   const name = parts.pop();
   if (name !== PROJECT_VAULT_DIR) return null;

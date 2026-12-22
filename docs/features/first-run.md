@@ -127,12 +127,21 @@ code folder and finishing the map included, apply without a card unless Ask
 before every write is on. It does not launch a step-by-step popup tour. The
 optional automatic folder-opening guide remains controlled in Screen settings.
 
-Picking a code folder in the folder picker (the rail's folder switcher, the first-run Open, the
-Library's Open folder) whose root holds a build manifest and no map shows the same confirm as Build
-from code, with the exact `<project>/atlas` path; nothing is written until Create, which opens that
+What a picked folder is comes from its contents, never from a folder name or a README alone
+(`src-tauri/crates/folder-answers/src/picked_folder.rs`). A map is a folder whose notes say so in
+their frontmatter (a map kind, the vault README's kind, or an organization type) or that holds the
+app's records: the picked folder itself, else its `atlas/`, else its `docs/ontology/`, and the
+screen says when the one inside opened. A map opened by itself is listed under its project's name.
+A folder is code when its root holds a build file or it has more source files than notes, its own
+`docs/`, hidden, dependency and build folders left out. A map kept anywhere else is not looked for;
+picking that folder opens it.
+
+Picking a code folder with no map in the folder picker (the rail's folder switcher, the first-run
+Open, the Library's Open folder) shows the same confirm as Build from code, with the exact `<project>/atlas` path; nothing is written until Create, which opens that
 folder, goes to the map and asks a ready agent for the first map. Open as it is opens the picked
-folder unchanged. A creation door's folder, a bare Git repository and a folder of Markdown open as
-they are, a recent folder reopens as before, and the open map stays drawn while the picker is up.
+folder unchanged; it is the only way on when `atlas/` already holds other files, since a map is
+never made among them. Build from code continues in a map the project already has, in either place. A
+creation door's folder, a bare Git repository and a folder of Markdown open as they are, a recent folder reopens as before, and the open map stays drawn while the picker is up.
 
 Entering Map from another screen reveals the existing start actions for an empty
 folder or concepts without relationships. These states do not mount a canvas, so

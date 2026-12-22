@@ -1,0 +1,344 @@
+//! What a folder a person picked is: a map, code that keeps its map inside, code with no map yet, or
+//! documents. Read from what the notes say of themselves and from the source files there, never from
+//! a name alone: a module called `atlas` with a README is no map, and a `projects` folder in a
+//! repository does not make the repository one.
+
+use std::collections::VecDeque;
+use std::path::Path;
+
+use confined_files::{ListedName, VaultRoot, vault_walk_skips_folder};
+use serde::Serialize;
+#[cfg(feature = "typescript")]
+use ts_rs::TS;
+use vault_document::Document;
+use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR};
+
+/// Where a project keeps its map, nearest first: where Atlas makes one, then beside the documents.
+const MAP_PLACES: [&str; 2] = ["atlas", "docs/ontology"];
+/// The folders a map files its notes under.
+const NOTE_FOLDERS: [&str; 5] = [
+    "projects",
+    "domains",
+    "capabilities",
+    "elements",
+    ORGANIZATION_DIR,
+];
+/// What the app keeps beside a folder it has opened as a map.
+const RECORDS_FOLDER: &str = ".ontology-atlas";
+/// The vault's own README names this kind.
+const README_KIND: &str = "vault-readme";
+
+/// A build says the folder is code before a file of it is counted.
+const BUILD_FILES: [&str; 22] = [
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+    "pyproject.toml",
+    "setup.py",
+    "requirements.txt",
+    "Pipfile",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts",
+    "build.sbt",
+    "build.zig",
+    "Gemfile",
+    "composer.json",
+    "Package.swift",
+    "pubspec.yaml",
+    "mix.exs",
+    "CMakeLists.txt",
+    "meson.build",
+    "deno.json",
+];
+const BUILD_EXTENSIONS: [&str; 5] = ["sln", "slnx", "csproj", "fsproj", "xcodeproj"];
+const SOURCE_EXTENSIONS: [&str; 51] = [
+    "c", "cc", "cjs", "clj", "cpp", "cs", "cts", "cu", "dart", "erl", "ex", "exs", "f90", "fs",
+    "go", "groovy", "h", "hpp", "hs", "ipynb", "java", "jl", "js", "jsx", "kt", "kts", "lua", "m",
+    "mjs", "ml", "mm", "mts", "nim", "php", "pl", "ps1", "py", "r", "rb", "rs", "scala", "sh",
+    "sol", "sql", "svelte", "swift", "tf", "ts", "tsx", "vue", "zig",
+];
+/// Folders whose files are not the project's own work, besides those the vault walk skips.
+const BORROWED_FOLDERS: [&str; 5] = ["vendor", "target", "venv", "Pods", "third_party"];
+/// Documents of a repository say nothing of whether it is code.
+const DOCUMENT_FOLDERS: [&str; 2] = ["docs", "doc"];
+
+/// A person waits on this answer, so each look is bounded. Notes are read nearest the top first,
+/// where a map's own project and README stand.
+const MAX_NOTES_READ: usize = 200;
+const MAX_NAMES: usize = 4000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PickedFolder {
+    /// Where the map stands below the folder: empty for the folder itself, `null` when no note
+    /// anywhere it is looked for says it is one.
+    pub map: Option<String>,
+    /// Holds a build file, or more source files than notes.
+    pub is_code: bool,
+    /// An `atlas` folder there holds something else, so a map cannot be made in it.
+    pub atlas_taken: bool,
+}
+
+/// O(names of the folder, at most `MAX_NAMES`) and the bytes of at most `MAX_NOTES_READ` notes in
+/// each place a map is looked for. A folder that cannot be listed holds nothing.
+pub fn read_picked_folder(root: &VaultRoot) -> PickedFolder {
+    let top = names_in(root, "");
+    let map = map_place(root, &top);
+    PickedFolder {
+        is_code: is_code(root, &top),
+        atlas_taken: map.as_deref() != Some("atlas") && !names_in(root, "atlas").is_empty(),
+        map,
+    }
+}
+
+fn map_place(root: &VaultRoot, top: &[ListedName]) -> Option<String> {
+    // The folder's own concepts come first: a map may hold a folder called `atlas` of its own.
+    let own = NOTE_FOLDERS
+        .iter()
+        .filter(|folder| {
+            top.iter()
+                .any(|entry| entry.is_folder && entry.name == **folder)
+        })
+        .map(|folder| (*folder, true));
+    if holds_map_notes(root, std::iter::once(("", false)).chain(own)) {
+        return Some(String::new());
+    }
+    MAP_PLACES
+        .iter()
+        .find(|place| {
+            holds_map_notes(root, std::iter::once((**place, true))) || holds_records(root, place)
+        })
+        .copied()
+        .or_else(|| holds_records(root, "").then_some(""))
+        .map(str::to_string)
+}
+
+/// A map with no concept yet, once opened, holds only the app's records.
+fn holds_records(root: &VaultRoot, folder: &str) -> bool {
+    root.list_names(folder, MAX_NAMES).is_ok_and(|names| {
+        names
+            .iter()
+            .any(|entry| entry.is_folder && entry.name == RECORDS_FOLDER)
+    })
+}
+
+/// Whether a note in one of `folders` says it is a map's, each with whether its subfolders count.
+fn holds_map_notes<'a>(root: &VaultRoot, folders: impl Iterator<Item = (&'a str, bool)>) -> bool {
+    let mut pending: VecDeque<(String, bool)> = folders
+        .map(|(folder, deep)| (folder.to_string(), deep))
+        .collect();
+    let mut notes_left = MAX_NOTES_READ;
+    let mut names_left = MAX_NAMES;
+    while let Some((folder, deep)) = pending.pop_front() {
+        for entry in names_in(root, &folder) {
+            if notes_left == 0 || names_left == 0 {
+                return false;
+            }
+            names_left -= 1;
+            let path = below(&folder, &entry.name);
+            if entry.is_folder {
+                if deep {
+                    pending.push_back((path, true));
+                }
+            } else if has_extension(&entry.name, &["md"]) {
+                notes_left -= 1;
+                if is_map_note(root, &path) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// A concept, the map's own README, or an organization document: what the note's own frontmatter says.
+fn is_map_note(root: &VaultRoot, path: &str) -> bool {
+    let Some(file) = root.confined_file(Path::new(path)) else {
+        return false;
+    };
+    let Ok(Some(snapshot)) = file.read_snapshot() else {
+        return false;
+    };
+    let note = Document::from_bytes(snapshot.bytes);
+    let frontmatter = note.frontmatter();
+    let kind = frontmatter.text("kind").map(str::trim);
+    let is_organization_note = path.split('/').any(|part| part == ORGANIZATION_DIR)
+        && frontmatter
+            .text("type")
+            .is_some_and(|name| !name.trim().is_empty());
+    is_organization_note
+        || kind.is_some_and(|kind| kind == README_KIND || MAP_KINDS.contains(&kind))
+}
+
+fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
+    if top.iter().any(|entry| {
+        BUILD_FILES.contains(&entry.name.as_str()) || has_extension(&entry.name, &BUILD_EXTENSIONS)
+    }) {
+        return true;
+    }
+    let (mut sources, mut notes, mut names_left) = (0_usize, 0_usize, MAX_NAMES);
+    let mut pending = VecDeque::from([String::new()]);
+    while let Some(folder) = pending.pop_front() {
+        for entry in names_in(root, &folder) {
+            if names_left == 0 {
+                return sources > notes;
+            }
+            names_left -= 1;
+            let name = entry.name.as_str();
+            if !entry.is_folder {
+                sources += usize::from(has_extension(name, &SOURCE_EXTENSIONS));
+                notes += usize::from(has_extension(name, &["md"]));
+                continue;
+            }
+            let is_documents = folder.is_empty() && DOCUMENT_FOLDERS.contains(&name);
+            if !is_documents && !BORROWED_FOLDERS.contains(&name) {
+                pending.push_back(below(&folder, name));
+            }
+        }
+    }
+    sources > notes
+}
+
+/// The names a map could be read from, in name order: nothing hidden, and no folder a package
+/// manager or a build writes.
+fn names_in(root: &VaultRoot, folder: &str) -> Vec<ListedName> {
+    let mut names = root.list_names(folder, MAX_NAMES).unwrap_or_default();
+    names.retain(|entry| {
+        let is_skipped = entry.is_folder && vault_walk_skips_folder(&entry.name);
+        !entry.name.starts_with('.') && !is_skipped
+    });
+    names.sort_by(|left, right| left.name.cmp(&right.name));
+    names
+}
+
+fn below(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{folder}/{name}")
+    }
+}
+
+fn has_extension(name: &str, extensions: &[&str]) -> bool {
+    name.rsplit_once('.').is_some_and(|(stem, extension)| {
+        !stem.is_empty()
+            && extensions
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use open_folder::{SentFile, SentFolder};
+
+    const CONCEPT: &str = "---\nkind: domain\ntitle: Pay\n---\n";
+    const PROSE: &str = "# Read me first\n";
+
+    fn picked(files: &[(&str, &str)]) -> PickedFolder {
+        use base64::Engine;
+        let files: Vec<SentFile> = files
+            .iter()
+            .map(|(path, text)| SentFile {
+                relative_path: (*path).to_string(),
+                mtime_ms: 1,
+                bytes: Some(base64::engine::general_purpose::STANDARD.encode(text)),
+            })
+            .collect();
+        read_picked_folder(SentFolder::new(&files).expect("files").root())
+    }
+
+    fn map_of(files: &[(&str, &str)]) -> Option<String> {
+        picked(files).map
+    }
+
+    #[test]
+    fn a_map_is_what_its_notes_say_and_never_a_readme_or_a_folder_name() {
+        let shop = ("package.json", "{}");
+        let atlas = Some("atlas".to_string());
+        let beside_docs = Some("docs/ontology".to_string());
+        let own = Some(String::new());
+        assert_eq!(map_of(&[shop, ("atlas/domains/pay.md", CONCEPT)]), atlas);
+        assert_eq!(
+            map_of(&[shop, ("docs/ontology/domains/pay.md", CONCEPT)]),
+            beside_docs
+        );
+        let readme = "---\nkind: vault-readme\n---\n";
+        assert_eq!(map_of(&[shop, ("atlas/README.md", readme)]), atlas);
+        assert_eq!(map_of(&[("domains/pay.md", CONCEPT)]), own);
+        assert_eq!(
+            map_of(&[("organization/roles/lead.md", "---\ntype: role\n---\n")]),
+            own
+        );
+        assert_eq!(
+            map_of(&[(".ontology-atlas/a.json", "{}"), ("notes.md", PROSE)]),
+            own
+        );
+        for no_map in [
+            [shop, ("atlas/README.md", PROSE)],
+            [shop, ("atlas/index.ts", "")],
+            [shop, ("docs/ontology/what-is-an-ontology.md", PROSE)],
+            [shop, ("domains/README.md", PROSE)],
+            [shop, ("projects/web/index.ts", "")],
+            [shop, ("wiki/setup.md", PROSE)],
+            [shop, ("samples/shop/domains/pay.md", CONCEPT)],
+        ] {
+            assert_eq!(map_of(&no_map), None, "{no_map:?}");
+        }
+    }
+
+    #[test]
+    fn a_project_called_atlas_is_told_from_the_map_folder_of_that_name() {
+        let project = [
+            ("README.md", PROSE),
+            ("package.json", "{}"),
+            ("docs/ontology/project.md", "---\nkind: project\n---\n"),
+        ];
+        assert_eq!(map_of(&project), Some("docs/ontology".to_string()));
+        let map = [("domains/pay.md", CONCEPT), ("atlas/naming.md", CONCEPT)];
+        assert_eq!(map_of(&map), Some(String::new()));
+    }
+
+    #[test]
+    fn code_is_told_by_a_build_file_or_by_its_source_files() {
+        let code = |files: &[(&str, &str)]| picked(files).is_code;
+        assert!(code(&[("README.md", PROSE), ("Cargo.toml", "")]));
+        assert!(code(&[("Shop.sln", "")]));
+        assert!(code(&[
+            ("README.md", PROSE),
+            ("tool/run.py", ""),
+            ("tool/read.py", "")
+        ]));
+        assert!(code(&[
+            ("run.sh", ""),
+            ("docs/a.md", PROSE),
+            ("docs/b.md", PROSE),
+            ("docs/c.md", PROSE),
+        ]));
+        assert!(!code(&[("README.md", PROSE)]));
+        assert!(!code(&[
+            ("a.md", PROSE),
+            ("b.md", PROSE),
+            ("export.py", "")
+        ]));
+        assert!(!code(&[
+            ("a.md", PROSE),
+            ("node_modules/x/a.js", ""),
+            ("vendor/b.js", "")
+        ]));
+        assert!(!code(&[]));
+    }
+
+    #[test]
+    fn an_atlas_folder_of_code_is_taken_and_a_map_or_an_empty_one_is_not() {
+        let taken = |files: &[(&str, &str)]| picked(files).atlas_taken;
+        assert!(taken(&[("atlas/index.ts", "")]));
+        assert!(!taken(&[("atlas/domains/pay.md", CONCEPT)]));
+        assert!(!taken(&[("src/index.ts", "")]));
+    }
+}

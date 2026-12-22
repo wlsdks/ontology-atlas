@@ -202,3 +202,18 @@ held: Array<[number, number]>, };
 export type MapKindCounts = { project: number, domain: number, capability: number, element: number, };
 
 export type ListedFolder = { "outcome": "read", contents: FolderContents, mapSummary: VaultMapSummary, } | { "outcome": "over-cap" };
+
+export type PickedFolder = {
+/**
+ * Where the map stands below the folder: empty for the folder itself, `null` when no note
+ * anywhere it is looked for says it is one.
+ */
+map: string | null,
+/**
+ * Holds a build file, or more source files than notes.
+ */
+isCode: boolean,
+/**
+ * An `atlas` folder there holds something else, so a map cannot be made in it.
+ */
+atlasTaken: boolean, };

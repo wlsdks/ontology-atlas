@@ -3,23 +3,17 @@ import { useTranslations } from 'use-intl';
 
 import { CURRENT_LOCAL_FS_HANDLE_ID, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import {
-  listTauriDirectoryNames,
-  ensureTauriChildDirectory,
-} from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { readPickedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
+import { ensureTauriChildDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { pickTauriVaultDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-import {
-  PROJECT_VAULT_DIR,
-  pickedTheMapFolder,
-  projectAlreadyHasVault,
-  projectVaultLocation,
-  type ProjectVaultLocation,
-} from './project-vault-location';
+import { projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
-/** Nothing is created until `confirm` runs from a screen that showed `location.displayPath` (`local-first.md`). An existing `atlas` folder is reused and reported, never overwritten. */
+import { PROJECT_VAULT_DIR, projectVaultLocation, type ProjectVaultLocation } from './project-vault-location';
+
+/** Nothing is created until `confirm` runs from a screen that showed `location.displayPath` (`local-first.md`). An existing map is reused and reported, never overwritten. */
 type BuildFromCodeStage = 'idle' | 'choosing' | 'confirm' | 'creating';
 
 export interface BuildFromCodeState {
@@ -28,8 +22,8 @@ export interface BuildFromCodeState {
   location: ProjectVaultLocation | null;
   reusesExisting: boolean;
   pickedMapFolder: boolean;
-  /** A folder picked to open already has an `atlas/` without Markdown: source code, never a map. */
-  atlasHoldsCode: boolean;
+  /** An `atlas/` there holds something that is no map, so none can be made in it. */
+  atlasTaken: boolean;
   errorText: string | null;
 }
 
@@ -44,7 +38,7 @@ const IDLE: BuildFromCodeState = {
   location: null,
   reusesExisting: false,
   pickedMapFolder: false,
-  atlasHoldsCode: false,
+  atlasTaken: false,
   errorText: null,
 };
 
@@ -54,31 +48,26 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
 
   const reset = useCallback(() => setState(IDLE), []);
 
-  /**
-   * Shows the confirm for a folder already chosen. `asPicked`: a code folder picked to open, which
-   * the opener already found has no map, so its own name and any `atlas/` in it are taken as they are.
-   */
-  const offerProject = useCallback(async (picked: string | null, { asPicked = false }: { asPicked?: boolean } = {}) => {
-    const pickedMapFolder = !asPicked && pickedTheMapFolder(picked);
-    const location = projectVaultLocation(
-      pickedMapFolder ? (picked ?? '').replace(/[/\\]+[^/\\]+$/, '') : picked,
-    );
+  /** Shows the confirm for a folder already chosen, by what Rust read in it (`picked_folder.rs`). */
+  const offerProject = useCallback(async (picked: string | null) => {
+    // Reading needs no consent.
+    // eslint-disable-next-line no-restricted-syntax -- confirm still shows the path, and the create below reports a permission problem
+    const folder = picked ? await readPickedFolder(picked).catch(() => null) : null;
+    const map = folder?.map ?? null;
+    // The map itself was picked, so the code is the project it stands in.
+    const project = picked && map === '' && !folder?.isCode ? projectAroundMap(picked) : null;
+    const location = projectVaultLocation(picked, map ?? undefined);
     if (!location) {
       setState({ ...IDLE, errorText: '' });
       return;
     }
-    // Listing is a read, so it needs no consent, and it decides between create and reuse copy.
-    let reusesExisting = false;
-    try {
-      reusesExisting = projectAlreadyHasVault(await listTauriDirectoryNames(location.projectRoot));
-    } catch {
-      // An unreadable project is not fatal: confirm still shows the path, and the create below
-      // surfaces a permission problem.
-    }
-    // The opener redirects into an `atlas/` that holds Markdown, so one still here holds none.
-    const atlasHoldsCode = asPicked && reusesExisting;
     setState({
-      stage: 'confirm', location, reusesExisting: reusesExisting && !atlasHoldsCode, pickedMapFolder, atlasHoldsCode, errorText: null,
+      stage: 'confirm',
+      location: project ? { ...location, projectRoot: project } : location,
+      reusesExisting: map !== null,
+      pickedMapFolder: project !== null,
+      atlasTaken: map === null && folder?.atlasTaken === true,
+      errorText: null,
     });
   }, []);
 
@@ -100,10 +89,10 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
   /** Reachable only from `confirm`. */
   const confirm = useCallback(async () => {
     const location = state.location;
-    if (!location || state.stage !== 'confirm' || state.atlasHoldsCode) return;
+    if (!location || state.stage !== 'confirm' || state.atlasTaken) return;
     setState((s) => ({ ...s, stage: 'creating', errorText: null }));
     try {
-      await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
+      if (!state.reusesExisting) await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
       const now = Date.now();
       await openRecord({
         id: CURRENT_LOCAL_FS_HANDLE_ID,
@@ -119,7 +108,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       // Staying on `confirm` keeps the path and button, so a fixable failure is one press from retry.
       setState((s) => ({ ...s, stage: 'confirm', errorText: failureCodeOrEmpty(error) }));
     }
-  }, [state.location, state.stage, state.atlasHoldsCode, openRecord, handoff]);
+  }, [state.location, state.stage, state.reusesExisting, state.atlasTaken, openRecord, handoff]);
 
   return { ...state, chooseProject, offerProject, confirm, reset };
 }
