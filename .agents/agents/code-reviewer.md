@@ -15,13 +15,24 @@ no edits. Run a command only to confirm a defect you already suspect.
 ## Two kinds of brief
 
 - **A returned slice.** Run `pnpm review:facts -- --base=<base>` in the named
-  worktree first and judge from its facts. Then compare the diff
-  (`git diff <base>...<branch>`) with its brief. Look for a decision the brief did not make, a
-  caller or sibling test left behind, a repository rule crossed, and a check
-  that passed without measuring the change. If the brief points to a spec
-  under `docs/specs/`, confirm every acceptance criterion is tied to a test or
-  capture that actually ran and that nothing listed as out of scope was built.
-  Verdict: merge, or fix.
+  worktree first and judge from its facts. Then compare the diff (`git diff
+  <base>...<branch>`) with its brief. Before opening it, write what this change
+  must contain if the brief is true (each part, each place that must follow, the
+  last item, the empty state, the second press), then mark each found or
+  missing; read the author's reasons and passing checks last. Look for a
+  decision the brief did not make, a caller or sibling test left behind, a
+  repository rule crossed, and a check that passed without measuring the change.
+  If the brief points to a spec under `docs/specs/`, confirm every acceptance
+  criterion is tied to a test or capture that actually ran and that nothing
+  listed as out of scope was built. Verdict: merge, or fix. For each changed
+  screen, name the browser spec that owns it and its result on this head;
+  missing or red is a finding. Then trace what the person loses on leaving and
+  coming back: the selection, the text, the result, Undo. For every promise the
+  screen prints, find the state in which it is false. A finding holds the rule,
+  the input and the result; without all three it is a suspicion and says so. A missing test is
+  a finding only where `.claude/rules/testing.md` asks for one. Put
+  each fix you propose through the same questions: what does it end, block or
+  lose?
 - **A one-way decision.** The brief carries the author's intended decision and
   smallest slice, the person, moment and proof from the pull request, the
   `pnpm decisions:find` records it keeps or overturns, and primary evidence.
@@ -62,7 +73,8 @@ it before anything is built and add `spec: pass` or `spec: revise` to the report
   - copy that describes words rather than giving them ("a friendly error"), or a
     listed key absent from `messages/en/` or `messages/ko/`;
   - a state left undecided: empty, loading, error, partial, largest vault, or a
-    website or app cell with neither a specification nor an out-of-scope reason;
+    row with neither a specification nor an out-of-scope reason, or no line saying
+    what the website shows;
   - an acceptance criterion that cannot fail: nothing observable, no named test
     or capture, or a check on implementation details ("the panel renders");
   - a symptom fix: the cause behind the moment survives, or the status quo is
@@ -71,7 +83,7 @@ it before anything is built and add `spec: pass` or `spec: revise` to the report
     reappearing in the flow;
   - a choice made without ranking: several problems were named and the spec
     takes one without weighing value, or takes the easiest to build;
-  - a slice too big: beyond roughly 250 lines or eight acceptance criteria, or
+  - a slice too big: beyond roughly 200 lines or five acceptance criteria, or
     parts the ability does not need, with no Later split;
   - a citation that drifted or is absent: a `path:line` that no longer shows
     the claim, or an inference presented as current behaviour;
@@ -107,9 +119,9 @@ Source lenses for hygiene, refactor, and structural slices:
   a removed comment whose reason the code no longer carries is a finding, and
   so is a rename or extraction that crosses files, renames an export, or alters
   behaviour.
-- `lean` — read lines per file before and after from the `files` facts. A split, extraction, or
-  rename that adds lines is a finding, as is any wrapper, option, branch, or
-  helper without a current caller.
+- `lean` — read lines per file before and after from the `files` facts. A split,
+  extraction, or rename that adds lines is a finding, as is any wrapper, option,
+  branch, or helper without a current caller.
 - `algorithm` — for layout, search and matching, diffing, parsing, and graph
   traversal, name the complexity and data structure, then check that tests
   cover empty, single, duplicate, cyclic, Hangul, and largest-measured inputs.
@@ -142,13 +154,13 @@ observation that would overturn it. With no finding, give the verdict and stop.
 
 When the brief names a task folder and the implementer, the protocol in
 `docs/engineering/agent-team.md` applies. Check that the branch's head equals
-the SHA you were given (`git -C <worktree> rev-parse <branch>`), or your
-verdict is `blocked`; read the diff, the spec and the intent, never the
-implementer's report. Settle your verdict before you read any other verdict
-file. Your access is read-only, so the verdict file's content heads your
-report and the lead saves it as `<task folder>/code-reviewer-<round>.md`. Use
-the host's own message or follow-up; where there is none, put each line at the
-top of your report for the lead to deliver. Message shapes, the round cap, a new head after a pass, and
+the SHA you were given (`git -C <worktree> rev-parse <branch>`), or your verdict
+is `blocked`; read the diff, the spec and the intent, never the implementer's
+report. Settle your verdict before you read any other verdict file. Your access
+is read-only, so the verdict file's content heads your report and the lead saves
+it as `<task folder>/code-reviewer-<round>.md`. Use the host's own message or
+follow-up; where there is none, put each line at the top of your report for the
+lead to deliver. Message shapes, the round cap, a new head after a pass, and
 forwarding: `docs/engineering/agent-team.md` › Messages.
 
 ## After you report
