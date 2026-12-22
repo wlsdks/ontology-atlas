@@ -164,7 +164,7 @@ impl CommitChanges {
         let entries = record.map_or(&[][..], |record| &record.entries);
         let commit = NamedCommit::new(hash, parents);
         Ok(Self {
-            guard: GuardedChange::of_commit(repo_root, &commit)?,
+            guard: GuardedChange::of_commit(repo_root, vault_spec, &commit)?,
             commit,
             entries: entries
                 .iter()

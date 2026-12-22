@@ -11,12 +11,13 @@ use super::changes::{
     ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
     format_snapshot_summary, get_porcelain_status, path_based_slug, shown_kind_slug,
 };
-use super::document::withheld::GuardedChange;
+use super::document::withheld::{GuardedChange, moved_by_commits};
 use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
+use crate::coded_error::coded;
 
 mod message;
 #[cfg(test)]
@@ -188,11 +189,23 @@ pub(super) fn read_history(
         commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
     }
     let named: Vec<NamedCommit> = commits.iter().map(GitCommitInfo::named).collect();
-    let guards = GuardedChange::of_commits(repo_root, &named)?;
     let vault_spec = vault_pathspec(repo_root, vault_dir);
-    let uncommitted = GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec)?;
-    withhold_names(repo_root, vault_dir, &mut commits, &guards, &uncommitted);
-    count_words(repo_root, &vault_spec, &mut commits, &guards);
+    let (withheld, uncommitted) = std::thread::scope(|scope| {
+        let uncommitted =
+            scope.spawn(|| GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec));
+        let withheld = moved_by_commits(repo_root, &vault_spec, &named);
+        (withheld, uncommitted.join())
+    });
+    let withheld = withheld?;
+    let uncommitted =
+        uncommitted.map_err(|_| coded("git-command-failed", "a reader stopped"))??;
+    withhold_names(repo_root, vault_dir, &mut commits, &withheld, &uncommitted);
+    let old_names = if pathspec == vault_spec {
+        vec![None; commits.len()]
+    } else {
+        old_names(repo_root, &vault_spec, &commits, &named)?
+    };
+    count_words(repo_root, &mut commits, &withheld, &old_names);
     Ok(commits)
 }
 
@@ -202,13 +215,13 @@ fn withhold_names(
     repo_root: &Path,
     vault_dir: &Path,
     commits: &mut [GitCommitInfo],
-    guards: &[GuardedChange],
+    withheld: &[BTreeSet<String>],
     uncommitted: &GuardedChange,
 ) {
     let mut last_change: HashMap<String, bool> = HashMap::new();
-    for (commit, guard) in commits.iter_mut().zip(guards) {
+    for (commit, withheld) in commits.iter_mut().zip(withheld) {
         for file in &mut commit.files {
-            let is_withheld = guard.withheld().contains(&file.path);
+            let is_withheld = withheld.contains(&file.path);
             let was_last = *last_change
                 .entry(file.path.clone())
                 .or_insert_with(|| is_withheld || uncommitted.withheld().contains(&file.path));
@@ -220,22 +233,55 @@ fn withhold_names(
     }
 }
 
+/// Where a rename gave one document its name in the folder, the name it had, for each of `commits`.
+/// Its own history lists only the new one, and every word would read as added.
+fn old_names(
+    repo_root: &Path,
+    vault_spec: &str,
+    commits: &[GitCommitInfo],
+    named: &[NamedCommit],
+) -> Result<Vec<Option<String>>, String> {
+    commits
+        .iter()
+        .zip(named)
+        .map(|(commit, named)| {
+            let [file] = commit.files.as_slice() else {
+                return Ok(None);
+            };
+            if file.status != "added" {
+                return Ok(None);
+            }
+            let change = GuardedChange::of_commit(repo_root, vault_spec, named)?;
+            let old = change.renamed_from(&file.path);
+            Ok(old
+                .filter(|old| is_inside(old, vault_spec))
+                .map(str::to_string))
+        })
+        .collect()
+}
+
 /// The words of every listed commit, all their documents read in one batch. A read that fails
 /// leaves them uncounted and the rows whole.
 fn count_words(
     repo_root: &Path,
-    vault_spec: &str,
     commits: &mut [GitCommitInfo],
-    guards: &[GuardedChange],
+    withheld: &[BTreeSet<String>],
+    old_names: &[Option<String>],
 ) {
     let listed: Vec<CommitEntries<'_>> = commits
         .iter()
-        .zip(guards)
-        .map(|(commit, guard)| CommitEntries {
+        .zip(withheld)
+        .zip(old_names)
+        .map(|((commit, withheld), old_name)| CommitEntries {
             hash: &commit.hash,
             first_parent: commit.first_parent.as_deref(),
-            entries: entries_with_old_names(&commit.files, guard, vault_spec),
-            withheld: guard.withheld(),
+            entries: commit
+                .files
+                .iter()
+                .map(|file| (status_letter(&file.status), file.path.as_str()))
+                .chain(old_name.as_deref().map(|old| ('D', old)))
+                .collect(),
+            withheld,
         })
         .collect();
     // A shallow clone's last commit names no parent, so all it holds would read as added.
@@ -249,26 +295,6 @@ fn count_words(
     for (commit, versions) in commits.iter_mut().zip(versions) {
         commit.words = words_of(&versions).filter(|_| !is_shallow || commit.first_parent.is_some());
     }
-}
-
-/// The files as listed, and, where one document's own history lists only the new name of a rename,
-/// the old one too: without it every word would read as added.
-fn entries_with_old_names<'a>(
-    files: &'a [ChangeEntry],
-    guard: &'a GuardedChange,
-    vault_spec: &str,
-) -> Vec<(char, &'a str)> {
-    let mut entries: Vec<(char, &str)> = files
-        .iter()
-        .map(|file| (status_letter(&file.status), file.path.as_str()))
-        .collect();
-    if let [('A', path)] = entries.as_slice()
-        && let Some(old) = guard.renamed_from(path)
-        && is_inside(old, vault_spec)
-    {
-        entries.push(('D', old));
-    }
-    entries
 }
 
 fn status_letter(status: &str) -> char {
@@ -496,7 +522,7 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiff
         }
 
         let commit = NamedCommit::read(&repo_root, rev)?;
-        let guard = GuardedChange::of_commit(&repo_root, &commit)?;
+        let guard = GuardedChange::of_commit(&repo_root, &pathspec, &commit)?;
         // A merge's default combined diff holds only its conflict resolutions, often nothing.
         let shown = [
             "show",

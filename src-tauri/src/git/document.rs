@@ -85,11 +85,12 @@ fn text_in_folder(vault_dir: &Path, repo_root: &Path, repo_rel: &str) -> Result<
 /// What `commit` changed in one document, against its first parent.
 fn diff_at_commit(
     repo_root: &Path,
+    vault_spec: &str,
     repo_rel: String,
     commit: &str,
 ) -> Result<GitDocumentDiffResult, String> {
     let commit = NamedCommit::read(repo_root, &validate_restore_source(commit)?)?;
-    if GuardedChange::of_commit(repo_root, &commit)?.would_print(&repo_rel) {
+    if GuardedChange::of_commit(repo_root, vault_spec, &commit)?.would_print(&repo_rel) {
         return Ok(GitDocumentDiffResult::withheld(
             repo_rel,
             false,
@@ -139,7 +140,7 @@ pub fn git_document_diff(
         }
 
         if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            return diff_at_commit(&repo_root, repo_rel, hash);
+            return diff_at_commit(&repo_root, &vault_spec, repo_rel, hash);
         }
 
         let rows = get_porcelain_status(&repo_root, &repo_rel)?;

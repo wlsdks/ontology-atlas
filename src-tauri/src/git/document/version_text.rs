@@ -187,7 +187,7 @@ impl Folder {
         if !is_file {
             return Ok(Some(Text::NotDocument));
         }
-        let guard = GuardedChange::of_commit(&self.repo_root, commit)?;
+        let guard = GuardedChange::of_commit(&self.repo_root, &self.vault_spec, commit)?;
         let wanted = Wanted {
             commit: &commit.hash,
             path,

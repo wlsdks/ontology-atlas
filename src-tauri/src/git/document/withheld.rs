@@ -1,7 +1,7 @@
 //! What no Git read sends: the text of a file whose name says it holds a secret, before or after a
 //! rename in the same change, and whatever a link leads to. Such a file is named, never read.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::Path;
 
@@ -21,14 +21,14 @@ mod raw_diff;
 mod tests;
 
 pub(in super::super) use raw_diff::DiffedFile;
-use raw_diff::read_changes;
+use raw_diff::{DELETIONS, RENAMES, RENAMES_OVER, moved_names, read_changes};
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const FILES_PER_RUN: usize = 128;
 /// Commits named in one run, for the same reason.
 const COMMITS_PER_RUN: usize = 400;
-/// Merges read at one time.
-const READERS: usize = 8;
+/// Git runs waited for at one time.
+const READERS: usize = 12;
 /// The most of one secret file that is compared with a changed one; no key file comes near it.
 const MAX_SECRET_BYTES: u64 = 1024 * 1024;
 
@@ -79,11 +79,15 @@ pub(in super::super) struct GuardedChange {
 
 impl GuardedChange {
     fn of(files: Vec<DiffedFile>) -> Self {
-        let withheld = withheld_names(&files);
+        let withheld = files
+            .iter()
+            .filter(|file| file.names.iter().any(|name| is_secret_name(name)))
+            .flat_map(|file| file.names.clone())
+            .collect();
         Self { files, withheld }
     }
 
-    /// Repository-relative, outside the folder too.
+    /// Repository-relative.
     pub(in super::super) fn withheld(&self) -> &BTreeSet<String> {
         &self.withheld
     }
@@ -110,44 +114,25 @@ impl GuardedChange {
         self.files.iter().find_map(|file| file.old_name_of(path))
     }
 
+    /// `commit` against its first parent.
     pub(in super::super) fn of_commit(
         repo_root: &Path,
+        vault_spec: &str,
         commit: &NamedCommit,
     ) -> Result<Self, String> {
-        let read = Self::of_commits(repo_root, std::slice::from_ref(commit))?;
-        Ok(read.into_iter().next().unwrap_or_default())
-    }
-
-    /// Each commit against its first parent, in the order given.
-    pub(in super::super) fn of_commits(
-        repo_root: &Path,
-        commits: &[NamedCommit],
-    ) -> Result<Vec<Self>, String> {
-        let mut read = Vec::with_capacity(commits.len());
-        for commits in commits.chunks(COMMITS_PER_RUN) {
-            let hashes: Vec<&str> = commits.iter().map(|commit| commit.hash.as_str()).collect();
-            let shown = [&LOG_OF_FILES[..], &["--no-walk=unsorted"]].concat();
-            let changes = read_changes(repo_root, &shown, &hashes)?;
-            if changes.len() != commits.len() {
-                return Err(coded("git-command-failed", "a commit is missing"));
-            }
-            read.extend(changes.into_iter().map(|change| Self::of(change.files)));
-        }
-        let merges: Vec<(usize, String)> = commits
+        let shown = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES].concat();
+        let read = read_changes(repo_root, &shown, &[&commit.hash], &[])?;
+        let mut change = Self::of(read.into_iter().next().unwrap_or_default().files);
+        let took_one_away = change
+            .files
             .iter()
-            .enumerate()
-            .filter(|(_, commit)| commit.is_merge)
-            .filter_map(|(at, commit)| {
-                let first_parent = commit.first_parent.as_ref()?;
-                Some((at, format!("{first_parent}..{}", commit.hash)))
-            })
-            .collect();
-        for (at, moved) in moved_before(repo_root, &merges)? {
-            if let Some(merge) = read.get_mut(at) {
-                merge.withheld.extend(moved);
-            }
+            .filter_map(DiffedFile::name_left)
+            .any(is_secret_name);
+        if commit.is_merge || took_one_away {
+            let moved = moved_by_commits(repo_root, vault_spec, std::slice::from_ref(commit))?;
+            change.withheld.extend(moved.into_iter().flatten());
         }
-        Ok(read)
+        Ok(change)
     }
 
     /// What no commit holds yet. A file is withheld too when Git's index renamed it from a secret
@@ -157,26 +142,33 @@ impl GuardedChange {
         vault_dir: &Path,
         vault_spec: &str,
     ) -> Result<Self, String> {
-        let read = |options: &[&str], ends: &[&str]| -> Result<Vec<DiffedFile>, String> {
-            let change = read_changes(repo_root, options, ends)?.into_iter().next();
-            Ok(change.unwrap_or_default().files)
+        let read = |options: &[&str], ends: &[&str], paths: &[&str]| {
+            let change = read_changes(repo_root, options, ends, paths)?
+                .into_iter()
+                .next();
+            Ok::<_, String>(change.unwrap_or_default().files)
         };
+        let diff = [&["diff"], &RENAMES[..]].concat();
         let Some(head) = get_head_hash(repo_root) else {
-            return Ok(Self::of(read(&["diff"], &[])?));
+            return Ok(Self::of(read(&diff, &[], &[])?));
         };
-        let mut change = Self::of(read(&["diff"], &["HEAD"])?);
-        let gone: Vec<&str> = change
+        let mut change = Self::of(read(&diff, &["HEAD"], &[])?);
+        let gone: BTreeSet<&str> = change
             .files
             .iter()
-            .filter_map(DiffedFile::secret_name_left)
+            .filter_map(DiffedFile::name_left)
+            .filter(|name| is_secret_name(name))
             .collect();
         if gone.is_empty() {
             return Ok(change);
         }
-        let mut moved = withheld_names(&read(&["diff", "--cached"], &["HEAD"])?);
-        moved.extend(moved_on_disk(
-            repo_root, vault_dir, vault_spec, &head, &gone,
-        )?);
+        let paths = paths_with_folder(&gone, vault_spec);
+        let mut moved = moved_on_disk(repo_root, vault_dir, vault_spec, &head, &gone)?;
+        for options in [&["diff"][..], &["diff", "--cached"]] {
+            let options = [options, &RENAMES_OVER].concat();
+            let files = read(&options, &["HEAD"], &paths)?;
+            moved.extend(moved_names(&files, &BTreeSet::new()));
+        }
         change.withheld.extend(moved);
         Ok(change)
     }
@@ -231,49 +223,136 @@ const LOG_OF_FILES: [&str; 5] = [
     "--format=%x00%H",
 ];
 
-fn withheld_names(files: &[DiffedFile]) -> BTreeSet<String> {
-    let withheld = files.iter().filter(|file| file.withheld);
-    withheld.flat_map(|file| file.names.clone()).collect()
-}
-
-/// For each range a merge brought in, the names its commits gave a secret file's text, however
-/// often they were renamed after. The merge's own diff shows such a file as new.
-fn moved_before(
+/// For each commit, the names of the folder that it gave a secret file's text. A merge's are also
+/// those of the commits it brought in, whose renames its own diff shows as new files.
+pub(in super::super) fn moved_by_commits(
     repo_root: &Path,
-    merges: &[(usize, String)],
-) -> Result<Vec<(usize, BTreeSet<String>)>, String> {
-    let read = |(at, range): &(usize, String)| {
-        let mut moved = BTreeSet::new();
-        for commit in read_changes(repo_root, &LOG_OF_FILES, &[range])?
-            .into_iter()
-            .rev()
-        {
-            for file in commit.files {
-                if file.withheld || file.names.iter().any(|name| moved.contains(name)) {
-                    moved.extend(file.names);
-                }
+    vault_spec: &str,
+    commits: &[NamedCommit],
+) -> Result<Vec<BTreeSet<String>>, String> {
+    let brought_in = |commit: &NamedCommit| {
+        let first_parent = commit.first_parent.as_ref()?;
+        commit
+            .is_merge
+            .then(|| format!("{first_parent}..{}", commit.hash))
+    };
+    let ranges: Vec<Option<String>> = commits.iter().map(brought_in).collect();
+    // A range of one merge by its place among the commits; the commits themselves have no range.
+    let mut asked: Vec<(Option<usize>, Vec<&str>)> = commits
+        .chunks(COMMITS_PER_RUN)
+        .map(|commits| {
+            (
+                None,
+                commits.iter().map(|commit| commit.hash.as_str()).collect(),
+            )
+        })
+        .collect();
+    let ranges = ranges.iter().enumerate();
+    asked.extend(ranges.filter_map(|(at, range)| Some((Some(at), vec![range.as_deref()?]))));
+
+    let places: HashMap<&str, usize> = commits
+        .iter()
+        .enumerate()
+        .map(|(at, commit)| (commit.hash.as_str(), at))
+        .collect();
+    let mut moved = vec![BTreeSet::new(); commits.len()];
+    for read in read_together(&asked, |(merge, ends)| {
+        Ok((
+            *merge,
+            moves_among(repo_root, vault_spec, ends, merge.is_some())?,
+        ))
+    }) {
+        let (merge, by_hash) = read?;
+        for (hash, names) in by_hash {
+            let place = merge.or_else(|| places.get(hash.as_str()).copied());
+            if let Some(commit) = place.and_then(|at| moved.get_mut(at)) {
+                commit.extend(names);
             }
         }
-        Ok((*at, moved))
-    };
-    if let [merge] = merges {
-        return Ok(vec![read(merge)?]);
     }
-    let share = merges.len().div_ceil(READERS).max(1);
+    Ok(moved)
+}
+
+/// `read` of each item, [`READERS`] at a time: each waits for its own Git.
+fn read_together<T: Sync, R: Send>(
+    items: &[T],
+    read: impl Fn(&T) -> Result<R, String> + Sync,
+) -> Vec<Result<R, String>> {
+    let read = &read;
+    let share = items.len().div_ceil(READERS).max(1);
     std::thread::scope(|scope| {
-        let readers: Vec<_> = merges
+        let readers: Vec<_> = items
             .chunks(share)
-            .map(|merges| scope.spawn(move || merges.iter().map(read).collect::<Vec<_>>()))
+            .map(|items| scope.spawn(move || items.iter().map(read).collect::<Vec<_>>()))
             .collect();
+        let stopped = |_| vec![Err(coded("git-command-failed", "a reader stopped"))];
         readers
             .into_iter()
-            .flat_map(|reader| {
-                reader
-                    .join()
-                    .unwrap_or_else(|_| vec![Err(coded("git-command-failed", "a reader stopped"))])
-            })
+            .flat_map(|reader| reader.join().unwrap_or_else(stopped))
             .collect()
     })
+}
+
+/// By hash, the names each of the commits `ends` gave a secret file's text, in a range also through
+/// a rename of a rename. Only the commits that take such a file away are read for renames.
+fn moves_among(
+    repo_root: &Path,
+    vault_spec: &str,
+    ends: &[&str],
+    is_range: bool,
+) -> Result<HashMap<String, BTreeSet<String>>, String> {
+    let walk: &[&str] = if is_range { &[] } else { &["--no-walk"] };
+    let list = [&LOG_OF_FILES[..], walk, &DELETIONS].concat();
+    let deletions = read_changes(repo_root, &list, ends, &[])?;
+    let pair = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES_OVER].concat();
+    let mut read: HashMap<String, Vec<DiffedFile>> = HashMap::new();
+    let mut followed = BTreeSet::new();
+    loop {
+        let mut gone = BTreeSet::new();
+        let mut hashes = Vec::new();
+        for change in &deletions {
+            let mut secret = change
+                .files
+                .iter()
+                .filter_map(DiffedFile::name_left)
+                .filter(|name| followed.contains(*name) || is_secret_name(name))
+                .peekable();
+            if !read.contains_key(&change.hash) && secret.peek().is_some() {
+                hashes.push(change.hash.as_str());
+                gone.extend(secret);
+            }
+        }
+        let paths = paths_with_folder(&gone, vault_spec);
+        for hashes in hashes.chunks(COMMITS_PER_RUN) {
+            // One that Git leaves out holds nothing of the folder, and is asked no second time.
+            read.extend(hashes.iter().map(|hash| ((*hash).to_string(), Vec::new())));
+            let changes = read_changes(repo_root, &pair, hashes, &paths)?;
+            read.extend(
+                changes
+                    .into_iter()
+                    .map(|change| (change.hash, change.files)),
+            );
+        }
+        let known = followed.len();
+        if is_range {
+            for files in read.values() {
+                followed.extend(moved_names(files, &followed));
+            }
+        }
+        if hashes.is_empty() && followed.len() == known {
+            let moved = |(hash, files): (String, Vec<_>)| (hash, moved_names(&files, &followed));
+            return Ok(read.into_iter().map(moved).collect());
+        }
+    }
+}
+
+/// Where a file that is gone could have been moved in the folder. Past what one command line holds
+/// the whole repository is asked.
+fn paths_with_folder<'a>(gone: &BTreeSet<&'a str>, vault_spec: &'a str) -> Vec<&'a str> {
+    if vault_spec == "." || gone.len() > FILES_PER_RUN {
+        return Vec::new();
+    }
+    gone.iter().copied().chain([vault_spec]).collect()
 }
 
 /// The folder's changed files that hold exactly the last committed bytes of a file of `gone` that
@@ -283,7 +362,7 @@ fn moved_on_disk(
     vault_dir: &Path,
     vault_spec: &str,
     head: &str,
-    gone: &[&str],
+    gone: &BTreeSet<&str>,
 ) -> Result<BTreeSet<String>, String> {
     let failed = |error| coded("git-command-failed", error);
     let missing: Vec<BlobAt> = gone

@@ -1,11 +1,12 @@
 use super::is_secret_name;
-use super::raw_diff::{Change, DiffedFile};
+use super::raw_diff::{DiffedFile, moved_names};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
 use crate::git::test_support::Scratch;
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fs;
 
 const SECRET: &str = "TOKEN=hunter2";
@@ -174,19 +175,15 @@ fn a_change_too_large_to_compare_withholds_every_new_text() {
         code: code.to_string(),
         old_id: "0".to_string(),
         new_id: "1".to_string(),
-        withheld: is_secret_name(&name),
         names: vec![name],
     };
-    let change = |count: usize, gone: &str| {
+    let withheld = |count: usize, gone: &str| {
         let mut files = vec![file("D", gone.to_string()), file("M", "kept.md".into())];
         files.extend((1..count).map(|n| file("D", format!("old/{n}.md"))));
         files.extend((0..count).map(|n| file("A", format!("new/{n}.md"))));
-        let rewritten = files.clone();
-        let mut change = Change { files };
-        change.withhold_moved(&rewritten);
-        change.files.iter().filter(|file| file.withheld).count()
+        moved_names(&files, &BTreeSet::new()).len()
     };
-    assert_eq!(change(1_001, ".env"), 1_002);
-    assert_eq!(change(1_000, ".env"), 1);
-    assert_eq!(change(1_001, "a.md"), 0);
+    assert_eq!(withheld(1_001, ".env"), 1_002);
+    assert_eq!(withheld(1_000, ".env"), 1);
+    assert_eq!(withheld(1_001, "a.md"), 0);
 }
