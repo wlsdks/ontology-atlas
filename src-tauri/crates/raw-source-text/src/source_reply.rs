@@ -35,7 +35,7 @@ pub struct SourceFile<'a> {
     /// In lowercase hex.
     pub sha256: String,
     /// Whole milliseconds since 1970, as every vault read gives a file's time.
-    pub mtime_ms: i128,
+    pub mtime_ms: i64,
 }
 
 /// What was read, and the facts of the very bytes it was read from.
@@ -43,7 +43,7 @@ pub struct SourceFile<'a> {
 #[serde(rename_all = "camelCase")]
 pub struct SourceReply<T> {
     sha256: String,
-    mtime_ms: i128,
+    mtime_ms: i64,
     byte_length: u64,
     #[serde(flatten)]
     read: T,

@@ -149,6 +149,10 @@ pub(super) struct ChangeEntry {
 }
 
 /// The time of the file at `path` as a row carries it, `None` when there is none.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a file time in milliseconds is far below 2^53"
+)]
 pub(super) fn file_time(path: &Path) -> Option<f64> {
     let modified = fs::symlink_metadata(path).ok()?.modified().ok()?;
     Some(crate::vault::read::whole_milliseconds_since_epoch(modified) as f64)

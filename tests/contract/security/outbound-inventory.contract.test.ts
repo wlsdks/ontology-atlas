@@ -123,7 +123,7 @@ describe('outbound inventory', () => {
       .filter(([host]) => !rowHosts.has(host) && !exceptedHosts.has(host))
       .map(([host, files]) => `${host} (${[...new Set(files)].join(', ')})`);
     const missingUpdater = updaterHosts().filter((host) => !rowHosts.has(host) && !exceptedHosts.has(host));
-    expect([...missing, ...missingUpdater]).toEqual([]);
+    expect([...missing, ...missingUpdater], '[R-OBS-5] nothing leaves this computer unlisted: add the host to outbound-paths.ts, or keep the data here').toEqual([]);
   });
 
   it('names no host that the scan cannot see', () => {

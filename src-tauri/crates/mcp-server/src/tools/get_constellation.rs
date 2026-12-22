@@ -22,9 +22,9 @@ use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
 
 const DEFAULT_LIMIT: usize = 50;
-const MAX_LIMIT: f64 = 100.0;
+const MAX_LIMIT: usize = 100;
 const DEFAULT_RELATION_LIMIT: usize = 100;
-const MAX_RELATION_LIMIT: f64 = 200.0;
+const MAX_RELATION_LIMIT: usize = 200;
 
 const LIST_CONTRACT: &str = "savedConstellationList:v1";
 const CONTEXT_CONTRACT: &str = "savedConstellationContext:v1";
@@ -58,15 +58,6 @@ struct ContextAnswer<'a> {
     source: &'a CollectionsSource,
     #[serde(flatten)]
     context: saved_constellations::ConstellationContext<'a>,
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the number was checked to be a whole number and is bounded by the argument's maximum"
-)]
-fn count(number: f64) -> usize {
-    number as usize
 }
 
 fn unavailable_guidance(
@@ -173,9 +164,9 @@ fn one(
 }
 
 pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
-    let offset = optional_non_negative_integer(arguments, "offset", None)?.map_or(0, count);
-    let limit = optional_positive_integer(arguments, "limit", Some(MAX_LIMIT))?
-        .map_or(DEFAULT_LIMIT, count);
+    let offset = optional_non_negative_integer(arguments, "offset", None)?.unwrap_or(0);
+    let limit =
+        optional_positive_integer(arguments, "limit", Some(MAX_LIMIT))?.unwrap_or(DEFAULT_LIMIT);
     let relation_limit =
         optional_positive_integer(arguments, "relationLimit", Some(MAX_RELATION_LIMIT))?;
     let dependency_limit =
@@ -207,8 +198,8 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             &ContextRequest {
                 offset,
                 limit,
-                relation_limit: relation_limit.map_or(DEFAULT_RELATION_LIMIT, count),
-                dependency_limit: dependency_limit.map_or(DEFAULT_RELATION_LIMIT, count),
+                relation_limit: relation_limit.unwrap_or(DEFAULT_RELATION_LIMIT),
+                dependency_limit: dependency_limit.unwrap_or(DEFAULT_RELATION_LIMIT),
             },
         ),
     }

@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
 import { blankComments } from '../../../scripts/quality/source-language/inventory.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
 import { APP_RECORDS } from '../../helpers/save-conflict';
 
 /**
@@ -30,8 +30,7 @@ const AROUND_THE_DOOR = /\.(?:createWritable|removeEntry)\(|\bcreateWritable\s*:
 const UNREAD = /\b(?:writeAppRecord|removeAppRecord|openAppRecordFile)\(|['"`]uncheckedAppRecord['"`]/;
 
 const code = (file: string) => blankComments(file, readFileSync(file, 'utf8'));
-const sources = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { encoding: 'utf8' })
-  .split('\n')
+const sources = repositoryFiles('src')
   .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|spec|fixture)\.tsx?$/.test(file));
 const matching = (pattern: RegExp) => sources.filter((file) => pattern.test(code(file))).sort();
 

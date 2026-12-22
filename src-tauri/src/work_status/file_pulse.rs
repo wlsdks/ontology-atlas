@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
 use notify_debouncer_full::notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -73,9 +73,7 @@ static WATCHER: Mutex<Option<Live>> = Mutex::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 pub(super) fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64)
+    ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
 /// One ask, pause or switch at a time, so a pause can never land inside an ask and be undone by it.
@@ -311,7 +309,8 @@ pub(crate) fn watcher_is_alive() -> bool {
 
 #[cfg(test)]
 pub(crate) fn set_ask_lapse(lapse: Duration) {
-    ASK_LAPSE_MS.store(lapse.as_millis() as u64, Ordering::Relaxed);
+    let lapse_ms = u64::try_from(lapse.as_millis()).unwrap_or(u64::MAX);
+    ASK_LAPSE_MS.store(lapse_ms, Ordering::Relaxed);
 }
 
 #[cfg(test)]

@@ -595,9 +595,8 @@ fn leased_read(
     asked: Asked<'_>,
 ) -> Option<LoadAnswer> {
     lease.renew();
-    let epoch_seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs() as i64);
+    let epoch_seconds =
+        ::confined_files::epoch_milliseconds(std::time::SystemTime::now()).max(0) / 1000;
     let read = SAMPLER
         .try_lock()
         .ok()?

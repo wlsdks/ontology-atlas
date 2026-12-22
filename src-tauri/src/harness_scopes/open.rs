@@ -5,7 +5,6 @@ use serde::Serialize;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 pub(super) const SETTINGS_MAX_BYTES: u64 = 1024 * 1024;
 
@@ -122,8 +121,7 @@ fn read_bounded(file: fs::File) -> Result<SettingsBytes, OpenFailure> {
     let modified_ms = metadata
         .modified()
         .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|elapsed| elapsed.as_millis() as u64);
+        .and_then(|time| u64::try_from(::confined_files::epoch_milliseconds(time)).ok());
     Ok(SettingsBytes {
         size: bytes.len() as u64,
         bytes,

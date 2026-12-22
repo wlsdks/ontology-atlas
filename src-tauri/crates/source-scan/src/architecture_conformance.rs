@@ -287,20 +287,20 @@ pub fn evaluate_architecture_conformance(
         .roles
         .iter()
         .map(|role| {
-            let mut matched: Vec<&String> = files_by_role
+            let mut role_files: Vec<&String> = files_by_role
                 .get(role.id.as_str())
                 .map_or_default(|files| files.iter().collect());
-            matched.sort_by(|left, right| answer_format::utf16::compare(left, right));
+            role_files.sort_by(|left, right| answer_format::utf16::compare(left, right));
             RoleReport {
                 id: role.id.clone(),
                 paths: role.paths.clone(),
-                matched_file_count: matched.len(),
-                matched_files: matched
+                matched_file_count: role_files.len(),
+                matched_files: role_files
                     .iter()
                     .take(MATCHED_FILE_SAMPLE_LIMIT)
                     .map(|file| (*file).clone())
                     .collect(),
-                matched_files_limited: matched.len() > MATCHED_FILE_SAMPLE_LIMIT,
+                matched_files_limited: role_files.len() > MATCHED_FILE_SAMPLE_LIMIT,
             }
         })
         .collect();

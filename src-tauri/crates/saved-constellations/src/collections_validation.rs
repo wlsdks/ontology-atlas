@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use answer_format::number::safe_integer;
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use serde::Serialize;
@@ -16,8 +17,6 @@ use vault_document::schema::is_node_uid;
 const MAX_FOLDER_NAME_UNITS: usize = 120;
 const MAX_PURPOSE_UNITS: usize = 4000;
 const MAX_ITEM_LABEL_UNITS: usize = 240;
-/// `Number.MAX_SAFE_INTEGER`, the largest whole number a JavaScript order can be.
-const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 const INVALID_FOLDER: &str = "A collection folder is invalid.";
 const INVALID_ITEM: &str = "A collection item is invalid.";
@@ -74,19 +73,9 @@ pub struct Collections {
     pub items: Vec<Item>,
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the number was checked to be a whole number between zero and the largest safe integer"
-)]
+/// An order: a whole number from zero up that JavaScript holds exactly.
 fn safe_order(value: Option<&Value>) -> Option<u64> {
-    let number = value?;
-    if let Some(whole) = number.as_u64() {
-        return (whole <= MAX_SAFE_INTEGER).then_some(whole);
-    }
-    let float = number.as_f64()?;
-    (float.fract() == 0.0 && (0.0..=MAX_SAFE_INTEGER as f64).contains(&float))
-        .then_some(float as u64)
+    u64::try_from(safe_integer(value?.as_f64()?)?).ok()
 }
 
 fn text_of<'a>(fields: &'a Map<String, Value>, key: &str) -> Option<&'a str> {

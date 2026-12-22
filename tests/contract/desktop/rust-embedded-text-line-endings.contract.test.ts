@@ -5,6 +5,7 @@ import { posix } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
 /**
  * A file Rust takes in with `include_str!` or `include_bytes!` becomes bytes of the program, so the
  * line ends Git checks it out with are what the program says: Git for Windows checks text out as
@@ -28,7 +29,7 @@ const git = (...args: string[]) =>
 /** Every repository path a literal `include_str!`/`include_bytes!` names, the call split over lines included. */
 function embeddedFiles(): string[] {
   const found = new Set<string>();
-  for (const file of git('ls-files', '-z', '--', 'src-tauri/**/*.rs').split('\0').filter(Boolean)) {
+  for (const file of repositoryFiles('src-tauri/**/*.rs', { tracked: true })) {
     const text = readFileSync(posix.join(ROOT, file), 'utf8');
     for (const match of text.matchAll(/include_(?:str|bytes)!\(\s*"((?:[^"\\]|\\.)*)"\s*\)/g)) {
       found.add(posix.normalize(posix.join(posix.dirname(file), match[1])));
@@ -58,7 +59,7 @@ describe('every file the Rust code embeds is checked out with LF on Windows too'
   });
 
   it('pins each one to LF', () => {
-    const tracked = new Set(git('ls-files', '-z', '--', ...embedded).split('\0').filter(Boolean));
+    const tracked = new Set(repositoryFiles(embedded, { tracked: true }));
     expect(embedded.filter((file) => !tracked.has(file)), 'an embedded file Git does not track').toEqual([]);
     const unpinned = embedded.filter((file) => ends.get(file) !== 'lf' && text.get(file) !== 'unset');
     expect(unpinned, 'an embedded file neither eol=lf nor binary').toEqual([]);

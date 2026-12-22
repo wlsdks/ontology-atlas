@@ -604,9 +604,9 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
             .unwrap()
     };
 
-    let bare = commit(launch_path);
+    let unaided = commit(launch_path);
     assert!(
-        !bare.status.success(),
+        !unaided.status.success(),
         "the fixture is live: the launch PATH alone cannot find the program"
     );
     let rebuilt = commit(&search_path_from(Some(&home), Some(launch_path)));

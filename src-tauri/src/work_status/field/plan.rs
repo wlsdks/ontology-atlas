@@ -11,7 +11,7 @@ use super::FolderKind;
 /// A folder this deep is one grid, whatever it holds.
 const DEEPEST_FOLDER: usize = 4;
 /// A repository with fewer files has room to draw every folder.
-const FEW_FILES: usize = 1200;
+const FEW_FILES: f64 = 1200.0;
 /// How far past a limit a folder or the repository must go before it is drawn the other way, so
 /// one that hovers at a limit does not lay the field out again and again.
 const LIMIT_SLACK: f64 = 0.1;
@@ -119,12 +119,12 @@ fn is_under(files: usize, limit: f64, was_under: Option<bool>) -> bool {
         Some(false) => 1.0 - LIMIT_SLACK,
         None => 1.0,
     };
-    (files as f64) < limit * slack
+    answer_format::number::of_count(files) < limit * slack
 }
 
 impl Limits {
     fn of(files: usize, few: bool) -> Self {
-        let all = files as f64;
+        let all = answer_format::number::of_count(files);
         Self {
             root_folder: all * ROOT_FOLDER_SHARE,
             inner_folder: if few { 0.0 } else { all * INNER_FOLDER_SHARE },
@@ -143,7 +143,7 @@ impl Plan {
         let planned = (!planned.cells.is_empty()).then_some(planned);
         let of_few_files = is_under(
             files.len(),
-            FEW_FILES as f64,
+            FEW_FILES,
             planned.map(|plan| plan.of_few_files),
         );
         let mut grids = Vec::new();

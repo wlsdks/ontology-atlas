@@ -817,7 +817,7 @@ pub fn propose_project_source(
     let confidence = if summary.total == 0 {
         ProposalConfidence::Medium
     } else {
-        match summary.supported as f64 / summary.total as f64 {
+        match answer_format::number::share(summary.supported, summary.total) {
             ratio if ratio >= HIGH_SUPPORT => ProposalConfidence::High,
             ratio if ratio >= MEDIUM_SUPPORT => ProposalConfidence::Medium,
             _ => ProposalConfidence::Low,

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
@@ -251,7 +252,11 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
   const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
-  assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
+  assert.deepEqual(
+    gatesLaneCommands(full).filter((command) => compilesRust([command])),
+    ['cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory'],
+    'one small test crate, and never the release program, compiles among the gates',
+  );
 });
 
 test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {
@@ -390,7 +395,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   );
 
   const workflow = readFileSync(new URL('../../.github/workflows/windows-beta-check.yml', import.meta.url), 'utf8');
-  const [clippy, format] = RUST_LINT_COMMAND.split(' && ').slice(1);
+  const [clippy, format] = RUST_LINT_COMMAND.split(' && ');
   const job = (name) => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
     assert.ok(start > -1, `windows-beta-check.yml has no ${name} job`);
@@ -415,7 +420,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   const planRulesStep = job('plan').slice(job('plan').lastIndexOf('\n      - name:', planRules), planRules);
   assert.doesNotMatch(planRulesStep, /\n {8}if:/, "the planner's rules run without a condition");
   // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
-  assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
+  assert.ok(job('format-rust').includes(`run: ${format}`), '[R-LINT-4] rustfmt runs in format-rust, with no configuration of its own');
   assert.match(job('format-rust'), /components: rustfmt/);
   assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
@@ -566,7 +571,7 @@ test('per-file lint carries the warning ratchet', () => {
   const plan = buildImpactPlan({ files: ['src/shared/lib/cn.ts'] });
   const lint = plan.lanes.gates.commands.find((command) => command.includes('exec eslint'));
   assert.ok(lint, 'changed source must plan a lint command');
-  assert.match(lint, /--max-warnings 0/);
+  assert.match(lint, /--max-warnings 0/, '[R-LINT-4] the lint lane allows no warning');
 });
 
 test('every non-test source file reaches the browser; its own tests do not', () => {
@@ -987,7 +992,7 @@ test('every lane that lays the map out takes the layout program from one job by 
     const next = text.indexOf('\n      - ', at + 1);
     return text.slice(at, next < 0 ? text.length : next);
   };
-  const program = 'src-tauri/target/release/site-data';
+  const program = 'src-tauri/target/local/site-data';
   const checks = read('checks');
   for (const name of ['layout_program', 'gates_needs_layout_program', 'perf_needs_layout_program']) {
     assert.ok(job(checks, 'plan').includes(`      ${name}: \${{ steps.impact.outputs.${name} }}\n`), name);
@@ -1017,7 +1022,7 @@ test('every lane that lays the map out takes the layout program from one job by 
     if (key === 'unit') assert.match(step(lane, 'Download the layout program'), /if: env\.ACTIVE == 'true'$/m);
     else assert.ok(lane.includes(`NEED_LAYOUT: \${{ needs.plan.outputs.${key}_needs_layout_program }}`), key);
     assert.match(step(lane, 'Wait for the layout program'), /--artifact=layout-program --job="Layout program"/);
-    assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/release$/m);
+    assert.match(step(lane, 'Download the layout program'), /name: layout-program\n {10}path: src-tauri\/target\/local$/m);
     assert.match(step(lane, 'Make the layout program runnable after the checkout'), new RegExp(`chmod \\+x ${program} && touch ${program}`));
     const order = ['Checkout', 'Wait for the layout program', 'Download the layout program', 'Make the layout program runnable after the checkout', run]
       .map((name) => lane.indexOf(`      - name: ${name}`));

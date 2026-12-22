@@ -278,7 +278,7 @@ pub(super) fn finalize_query(
             outcome: outcome.into(),
             http_status,
             response_chars,
-            duration_ms: started.elapsed().as_millis() as u64,
+            duration_ms: llm_audit::elapsed_ms(started),
         },
     )
     .map_err(blocked)

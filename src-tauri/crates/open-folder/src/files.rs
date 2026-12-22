@@ -123,7 +123,7 @@ pub(crate) fn read_note(note: &NoteFile) -> NoteRead {
     }
     match note.file.read_snapshot() {
         Ok(Some(snapshot)) => {
-            let mtime = i64::try_from(snapshot.stamp.modified_whole_milliseconds()).unwrap_or(0);
+            let mtime = snapshot.stamp.modified_whole_milliseconds();
             NoteRead::Read(HeldNote {
                 row: Arc::new(document_row(&note.path, snapshot.bytes, mtime)),
                 stamp: snapshot.stamp,

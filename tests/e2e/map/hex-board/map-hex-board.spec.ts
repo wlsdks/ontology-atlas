@@ -117,6 +117,7 @@ async function settled(page: Page) {
 test("hex board writes the address only on a real change: stale-only and 20 foreign address writes stay bounded", async ({ page }) => {
   test.setTimeout(240_000);
   const vault = dogfoodEvidenceVault();
+  await page.clock.install();
   await page.setViewportSize({ width: 1512, height: 982 });
   // Count every history write the page makes, from before the app loads, and separately the
   // writes that name a map view — the app's own. (The framework also re-stamps its router
@@ -143,11 +144,10 @@ test("hex board writes the address only on a real change: stale-only and 20 fore
   let before = await writes();
   await page.getByTestId("hex-board-stale-only").click();
   await expect(page.getByTestId("hex-board-stale-only")).toHaveAttribute("aria-pressed", "true");
-  // measurement window: the claim is that no address write follows the press, so the window has to outlast any deferred write.
-  await page.waitForTimeout(1_500);
+  // No address write follows the press, and a deferred one would land within this second and a half.
+  await page.clock.runFor(1_500);
   await page.getByTestId("hex-board-stale-only").click();
-  // measurement window: as above, for the second press.
-  await page.waitForTimeout(1_500);
+  await page.clock.runFor(1_500);
   expect((await writes()) - before, "stale only wrote the address").toBeLessThanOrEqual(1);
 
   // Another writer re-writes the address without `view` 20 times, announcing each one with a popstate the way
@@ -163,8 +163,8 @@ test("hex board writes the address only on a real change: stale-only and 20 fore
       await new Promise((r) => setTimeout(r, 50));
     }
   });
-  // measurement window: the claim is that the board never answers a foreign write, so the count is read after a window a deferred answer would land in.
-  await page.waitForTimeout(1_500);
+  // The board never answers a foreign write, a deferred answer included.
+  await page.clock.runFor(1_500);
   const total = (await writes()) - before;
   const answered = (await viewWrites()) - viewBefore;
   console.log(`[hex history] foreign=20 total writes=${total} view writes=${answered}`);

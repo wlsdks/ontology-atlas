@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import "../lib/test-git/own-git-config.mjs";
 import { inspectCodexRunContract } from "../lib/desktop/codex-run-contract.mjs";
 import { extractCommentTokens } from "../quality/source-language/inventory.mjs";
 
@@ -111,7 +112,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ desktop native vault bridge tests build the sidecar, then cover WebView handle shim, agent config validation, Rust path guard, and a manifest from cached rows equal to one from files/,
+    /✓ desktop native vault bridge tests cover WebView handle shim, agent config validation, Rust path guard, and a manifest from cached rows equal to one from files/,
   );
   assert.match(
     result.stdout,

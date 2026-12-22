@@ -89,7 +89,7 @@ pub use real_paths::{is_within, is_within_folding_case, real_path};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
 pub use set_aside::{SET_ASIDE_KEPT, prune_set_aside, set_aside};
-pub use settle_rule::{SETTLE_NANOSECONDS, is_settled_at, now_nanoseconds};
+pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
     AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
     raw_source_file_for_slug, unwritable_slug_reason,

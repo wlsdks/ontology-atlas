@@ -33,14 +33,14 @@ use self::protocol::{
 };
 use super::save_over::{EditOf, SaveOver};
 use super::scope::{canonical_root, normalize_relative_path};
-use super::write::{remove_vault_entry, write_vault_text_file};
+use super::write::{is_the_version_read, reading, remove_vault_entry, write_vault_text_file};
 use crate::blocking::run_blocking;
 use crate::open_vault::session::HeldFolders;
 
 /// A note as the save read it.
 struct ReadNote {
     text: String,
-    modified_ms: i128,
+    modified_ms: i64,
 }
 
 fn relative_path(slug: &str) -> Result<String, String> {
@@ -75,11 +75,11 @@ fn missing(slug: &str) -> String {
 }
 
 /// The conflict sentence the WebView turns into its conflict error, as the writer words it.
-fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i128>) -> String {
+fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i64>) -> String {
     VaultConflict {
         slug: format!("{slug}.md"),
         expected_modified: expected_ms.map(ModifiedTime::from_milliseconds),
-        current_modified: current_ms.map(|ms| ModifiedTime::from_milliseconds(ms as f64)),
+        current_modified: current_ms.map(reading),
     }
     .to_string()
 }
@@ -87,7 +87,7 @@ fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i128>) -> S
 /// Refuses a note changed since the version the person saw, by its time in whole milliseconds.
 fn check_version(slug: &str, of: EditOf, note: &ReadNote) -> Result<(), String> {
     match of {
-        EditOf::SeenAt(expected) if expected.floor() as i128 != note.modified_ms => {
+        EditOf::SeenAt(expected) if !is_the_version_read(expected, Some(note.modified_ms)) => {
             Err(conflict(slug, Some(expected), Some(note.modified_ms)))
         }
         EditOf::SeenAt(_) | EditOf::Preview => Ok(()),

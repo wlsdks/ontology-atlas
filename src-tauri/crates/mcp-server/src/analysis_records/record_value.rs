@@ -75,12 +75,8 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(RecordValue::Number(value as f64))
     }
 
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a script reads every number as a double"
-    )]
     fn visit_u64<E>(self, value: u64) -> Result<RecordValue, E> {
-        Ok(RecordValue::Number(value as f64))
+        Ok(RecordValue::Number(answer_format::number::nearest(value)))
     }
 
     fn visit_f64<E>(self, value: f64) -> Result<RecordValue, E> {

@@ -10,6 +10,7 @@ import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
 
 import { targetDraftReady, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
@@ -54,6 +55,7 @@ export function SetTargetDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
   const valueId = useId();
   const valueLabelId = useId();
@@ -106,16 +108,7 @@ export function SetTargetDialog({
 
   const refusalAt = (field: TargetField) => {
     if (!refusal || refusal.field !== field) return undefined;
-    return (
-      <span data-testid="measure-set-target-refusal" data-field={field} className="flex flex-col items-start gap-1">
-        <span>{t(refusal.key as 'map.hand.refusal.general')}</span>
-        {refusal.code ? (
-          <span className="break-all text-caption leading-caption text-[color:var(--color-text-tertiary)]">
-            {t('map.hand.codeLabel', { code: refusal.code })}
-          </span>
-        ) : null}
-      </span>
-    );
+    return <span data-testid="measure-set-target-refusal" data-field={field}>{t(refusal.key as 'map.hand.refusal.general')}</span>;
   };
   const fieldAlert = (field: TargetField) => {
     const text = refusalAt(field);
@@ -220,7 +213,12 @@ export function SetTargetDialog({
           className="w-full"
         />
 
-        {fieldAlert('general')}
+        {refusal?.field === 'general' ? (
+          <div className="flex min-w-0 flex-col gap-1">
+            {fieldAlert('general')}
+            <FailureDetails label={tFailure('details')} raw={refusal.code} />
+          </div>
+        ) : null}
 
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-set-target-cancel">

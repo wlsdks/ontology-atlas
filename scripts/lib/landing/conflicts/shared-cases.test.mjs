@@ -9,21 +9,19 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { giveOwnGitHome } from '../../test-git/own-git-config.mjs';
 import { createGit } from './git.mjs';
 import { planMerge } from './settle.mjs';
 
+giveOwnGitHome();
+
 const { cases } = JSON.parse(readFileSync(new URL('../../../../tests/fixtures/worktree-conflict-cases.json', import.meta.url), 'utf8'));
-const env = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
-  GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-};
 
 /** The case's commits, on branches `main`, `a` and `b`. */
 function build(t, { base, a, b, steps }) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-shared-case-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const git = (...args) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const commit = (files, subject) => {
     for (const [file, text] of Object.entries(files)) {
       const at = path.join(root, file);
@@ -37,7 +35,6 @@ function build(t, { base, a, b, steps }) {
     git('commit', '-q', '-m', subject);
   };
   git('init', '-q', '-b', 'main');
-  for (const [key, value] of [['user.name', 'Fixture'], ['user.email', 'fixture@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.excludesFile', 'ignores-nothing']]) git('config', key, value);
   commit(base, 'base');
   git('branch', 'a');
   git('branch', 'b');
@@ -45,7 +42,7 @@ function build(t, { base, a, b, steps }) {
     git('checkout', '-q', on);
     if (merge && files) {
       // The merge stops, and the files are how the branch settled it.
-      spawnSync('git', ['merge', '-q', '--no-commit', merge], { cwd: root, env });
+      spawnSync('git', ['merge', '-q', '--no-commit', merge], { cwd: root });
       commit(files, `${on} settles ${merge}`);
     } else if (merge) git('merge', '-q', '--no-ff', '-m', `merge ${merge}`, merge);
     else commit(files, `${on} changes files`);

@@ -20,7 +20,7 @@ const GROUP_CLEAR: f64 = 80.0;
 
 fn title(text: &str) -> TitleSize {
     TitleSize {
-        width: 6.2 * text.chars().count() as f64 + 4.0,
+        width: 6.2 * f64::from(u32::try_from(text.chars().count()).unwrap()) + 4.0,
         height: 16.0,
     }
 }
@@ -124,7 +124,7 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        (state % below.max(1) as u64) as usize
+        usize::try_from(state % below.max(1) as u64).unwrap()
     };
     let unit = |at: usize| format!("units/u{at:03}");
     let mut documents: Vec<UnitLayoutDocument> = Vec::new();
@@ -139,7 +139,7 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
     let count = units * members;
     for at in 0..count {
         let home = (next(10) != 0).then(|| unit(next(units)));
-        let rank = next(6) as u8;
+        let rank = u8::try_from(next(6)).unwrap();
         let id = format!("documents/d{at:04}-{}", "x".repeat(next(14)));
         documents.push(member(&id, home.as_deref(), rank));
         let any_document = next(5) == 0;
@@ -163,8 +163,8 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
 /// (`src-tauri/crates/organization-documents/src/organization_map.rs`): 6.2 px a
 /// narrow character and 11 px a wide one at 11 px, plus 4; a hub's at its unit's size over a
 /// caption line at least 160 wide.
-fn estimated_title(chars: u64, wide: u64, hub: Option<bool>) -> TitleSize {
-    let at_label = (chars - wide) as f64 * 6.2 + wide as f64 * 11.0;
+fn estimated_title(chars: u32, wide: u32, hub: Option<bool>) -> TitleSize {
+    let at_label = f64::from(chars - wide) * 6.2 + f64::from(wide) * 11.0;
     match hub {
         None => TitleSize {
             width: (at_label + 4.0).min(160.0),
@@ -184,7 +184,7 @@ fn estimated_title(chars: u64, wide: u64, hub: Option<bool>) -> TitleSize {
 /// two (three steps at most), a hub at least 28 (top-level) or 22, times 1.15, plus 2.
 fn estimated_mark(degree: usize, hub: Option<bool>) -> f64 {
     let step = if degree < 2 { 0 } else { degree.ilog2().min(3) };
-    let mut radius = 14.0 * 1.26_f64.powi(step as i32);
+    let mut radius = 14.0 * 1.26_f64.powi(step.cast_signed());
     if let Some(top) = hub {
         radius = radius.max(if top { 28.0 } else { 22.0 });
     }
@@ -234,6 +234,7 @@ fn from_shape(text: &str) -> UnitLayoutInput {
             let kind = d["type"].as_str().unwrap();
             let parent = d["parent"].as_str().map(str::to_string);
             let hub = (kind == "unit").then_some(parent.is_none());
+            let count = |of: &str| u32::try_from(d[of].as_u64().unwrap()).unwrap();
             UnitLayoutDocument {
                 id: id.to_string(),
                 place: if kind == "unit" {
@@ -246,11 +247,7 @@ fn from_shape(text: &str) -> UnitLayoutInput {
                     }
                 },
                 mark: estimated_mark(degree(id), hub),
-                title: estimated_title(
-                    d["titleChars"].as_u64().unwrap(),
-                    d["wide"].as_u64().unwrap(),
-                    hub,
-                ),
+                title: estimated_title(count("titleChars"), count("wide"), hub),
             }
         })
         .collect();
@@ -542,7 +539,7 @@ fn a_unit_with_many_members_keeps_its_spokes_clear_in_tall_columns() {
         input.documents.push(member(
             &format!("roles/r{at:02}"),
             Some("units/large"),
-            (at % 3) as u8,
+            at % 3,
         ));
     }
     let layout = assert_sound(&input);
@@ -700,7 +697,7 @@ fn a_folder_with_no_units_falls_back_to_loose_groups() {
     for at in 0..40 {
         input
             .documents
-            .push(member(&format!("work/w{at:02}"), None, (at % 6) as u8));
+            .push(member(&format!("work/w{at:02}"), None, at % 6));
     }
     for at in 0..30 {
         input.links.push(link(

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import '../lib/test-git/own-git-config.mjs';
 import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, lockTrains } from '../lib/landing/pr-land/landing-lock.mjs';
 import { REQUIRED_CONTEXTS, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-land/fake-github.mjs';

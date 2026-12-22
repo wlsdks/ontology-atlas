@@ -76,11 +76,17 @@ fn runs_as_appimage(
     appimage.is_some_and(|path| !path.is_empty()) && (inside_appdir || inside_mount)
 }
 
+/// Whether a program lies at `path`. A development build of the app carries an empty stand-in for a
+/// server nobody built (`build.rs`), which is no program.
+pub(crate) fn is_built(path: &std::path::Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
+}
+
 /// Async: an AppImage's first Connect copies the program, which must not hold the window.
 #[tauri::command(async)]
 pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
     crate::blocking::in_place(|| match resolve_bundled_binary() {
-        Ok(path) if path.is_file() => match path_for_agents(&app, path) {
+        Ok(path) if is_built(&path) => match path_for_agents(&app, path) {
             Ok(path) => BundledServer {
                 path: Some(path.to_string_lossy().into_owned()),
                 available: true,
@@ -160,6 +166,18 @@ fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_stand_in_is_no_built_program() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let program = folder.path().join(MCP_BINARY_NAME);
+        assert!(!is_built(&program));
+        std::fs::write(&program, "").expect("a stand-in");
+        assert!(!is_built(&program));
+        std::fs::write(&program, "program").expect("a program");
+        assert!(is_built(&program));
+        assert!(!is_built(folder.path()));
+    }
 
     #[test]
     fn only_an_appimage_this_executable_runs_from_moves_the_path() {

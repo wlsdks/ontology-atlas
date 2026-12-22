@@ -8,6 +8,7 @@
 
 use std::cmp::Ordering;
 use std::fmt::Write as _;
+use std::str::FromStr;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 
 /// One instant with the offset it was written in.
@@ -59,11 +60,11 @@ impl Timestamp {
             if digits == 0 {
                 return None;
             }
-            let mut value = 0u32;
-            for (index, byte) in fraction.bytes().take(digits.min(9)).enumerate() {
-                value += u32::from(byte - b'0') * 10u32.pow(8 - index as u32);
+            let mut place = NANOS_PER_SECOND;
+            for byte in fraction.bytes().take(digits.min(9)) {
+                place /= 10;
+                nanosecond += u32::from(byte - b'0') * place;
             }
-            nanosecond += value;
             rest = fraction.get(digits..)?;
         }
         let offset = parse_offset(rest)?;
@@ -264,42 +265,40 @@ pub(crate) fn parse_ctime_utc(text: &str) -> Option<i64> {
     if parts.next().is_some() {
         return None;
     }
-    let small = |part: &str, most: usize| -> Option<u32> {
-        (!part.is_empty() && part.len() <= most && part.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| part.parse().ok())
-            .flatten()
-    };
     let mut clock = clock.split(':');
-    let (hour, minute, second) = (
-        small(clock.next()?, 2)?,
-        small(clock.next()?, 2)?,
-        small(clock.next()?, 2)?,
+    let (hour, minute, second): (u8, u8, u8) = (
+        short_number(clock.next()?, 2)?,
+        short_number(clock.next()?, 2)?,
+        short_number(clock.next()?, 2)?,
     );
     if clock.next().is_some() || hour > 23 || minute > 59 || second > 60 {
         return None;
     }
-    let month = MONTHS
-        .iter()
-        .position(|name| names_match(month, name))
-        .and_then(|index| Month::try_from(index as u8 + 1).ok())?;
-    let date = Date::from_calendar_date(
-        small(year, 4)? as i32,
-        month,
-        u8::try_from(small(day, 2)?).ok()?,
-    )
-    .ok()?;
+    let month = (1..)
+        .zip(MONTHS)
+        .find(|(_, name)| names_match(month, name))
+        .and_then(|(number, _)| Month::try_from(number).ok())?;
+    let date =
+        Date::from_calendar_date(short_number(year, 4)?, month, short_number(day, 2)?).ok()?;
     let weekday = WEEKDAYS
         .iter()
         .position(|name| names_match(weekday, name))?;
     if usize::from(date.weekday().number_days_from_monday()) != weekday {
         return None;
     }
-    let time = Time::from_hms(hour as u8, minute as u8, second.min(59) as u8).ok()?;
+    let time = Time::from_hms(hour, minute, second.min(59)).ok()?;
     Some(
         PrimitiveDateTime::new(date, time)
             .assume_utc()
             .unix_timestamp(),
     )
+}
+
+/// `text` as a number, when it is one to `most` digits and nothing else.
+fn short_number<T: FromStr>(text: &str, most: usize) -> Option<T> {
+    (text.len() <= most && text.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| text.parse().ok())
+        .flatten()
 }
 
 const WEEKDAYS: [&str; 7] = [

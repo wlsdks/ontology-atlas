@@ -40,19 +40,19 @@ pub(crate) fn timebase() -> (u64, u64) {
 
 /// `HOST_VM_INFO64`: page counts by kind.
 pub(crate) fn vm_statistics() -> Option<libc::vm_statistics64> {
-    let mut stats = MaybeUninit::<libc::vm_statistics64>::zeroed();
+    let mut page_counts = MaybeUninit::<libc::vm_statistics64>::zeroed();
     let mut count = libc::HOST_VM_INFO64_COUNT;
     // SAFETY: the buffer is one `vm_statistics64`, and `count` says so in its units.
     let status = unsafe {
         libc::host_statistics64(
             host(),
             libc::HOST_VM_INFO64,
-            stats.as_mut_ptr().cast(),
+            page_counts.as_mut_ptr().cast(),
             &raw mut count,
         )
     };
     // SAFETY: the call succeeded and filled the struct, which holds only integers.
-    (status == libc::KERN_SUCCESS).then(|| unsafe { stats.assume_init() })
+    (status == libc::KERN_SUCCESS).then(|| unsafe { page_counts.assume_init() })
 }
 
 /// `HOST_CPU_LOAD_INFO`: ticks per CPU state, indexed by `CPU_STATE_*`.

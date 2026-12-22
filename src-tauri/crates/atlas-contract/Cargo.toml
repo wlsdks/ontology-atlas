@@ -1,0 +1,25 @@
+[package]
+name = "atlas-contract"
+version = "0.1.0"
+description = "The words every crate shares about an operation: its kinds, who answers them and its failure codes"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[dependencies]
+serde = "1"
+
+[dev-dependencies]
+# The doc-tests show that a wrong addition to the catalogue does not compile, so they name the
+# catalogue. Cargo allows this circle for tests only.
+act-door = { path = "../act-door" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

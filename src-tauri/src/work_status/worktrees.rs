@@ -12,7 +12,7 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Instant, UNIX_EPOCH};
+use std::time::Instant;
 
 use serde::Serialize;
 
@@ -364,8 +364,7 @@ fn base_row(
             std::fs::symlink_metadata(common_dir.join("worktrees").join(&id).join("locked"))
                 .and_then(|meta| meta.modified())
                 .ok()
-                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                .map(|elapsed| elapsed.as_millis() as u64);
+                .and_then(|time| u64::try_from(::confined_files::epoch_milliseconds(time)).ok());
         WorktreeLock {
             state,
             tool: parsed

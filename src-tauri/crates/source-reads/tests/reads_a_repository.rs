@@ -96,11 +96,11 @@ fn a_symbol_is_read_with_its_callee_and_each_path_a_stranger_could_plant_is_refu
 #[test]
 fn a_link_a_binary_file_and_a_line_past_the_range_limit_are_refused_by_name() {
     let (base, root) = repository(&[("src/a.ts", "export const a = 1;\n")]);
-    let real = std::fs::canonicalize(base.path()).expect("real");
-    std::os::unix::fs::symlink("/etc/hosts", real.join("src/escape.ts")).expect("link");
-    std::fs::write(real.join("src/binary.ts"), b"export const a = 1;\0\0").expect("binary");
+    let folder = std::fs::canonicalize(base.path()).expect("real");
+    std::os::unix::fs::symlink("/etc/hosts", folder.join("src/escape.ts")).expect("link");
+    std::fs::write(folder.join("src/binary.ts"), b"export const a = 1;\0\0").expect("binary");
     std::fs::write(
-        real.join("src/wide.ts"),
+        folder.join("src/wide.ts"),
         format!("const w = '{}';\n", "x".repeat(9000)),
     )
     .expect("wide");

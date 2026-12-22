@@ -74,6 +74,31 @@ export const rules = [
     matches: [/^docs\/(?!ontology\/|records\/(?!README)|archive\/|audits\/|benchmark\/|prototypes\/|(?:DECISIONS|CHANGELOG|PO-PILOT)\.md$).+\.md$/, /^docs\/\.moved\.json$/, /^scripts\/lib\/docs\/doc-types\.mjs$/, /^scripts\/docs\/improvements-index\.mjs$/, /^scripts\/data\/research-sources\.json$/],
   },
   {
+    order: 235,
+    // A changed failure message breaks it as a changed document does. Of the scripts only those that
+    // print an id are named: a script that starts to print one changes the rulebook with it.
+    command: 'pnpm architecture:check',
+    reason: 'the design package, or a file whose checks print rule ids, changed — each rule has one owner statement, one row and a check that names it',
+    matches: [
+      /^docs\/architecture\/.+\.md$/,
+      /^scripts\/(?:docs\/.+|ci\/classify-change\.test)\.mjs$/,
+      /^src-tauri\/.+\.rs$/,
+      /^src-tauri\/(?:Cargo|clippy)\.toml$/,
+      /^(?:src|tests)\/.+\.test\.tsx?$/,
+    ],
+  },
+  {
+    order: 237,
+    command: 'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory',
+    reason: 'shipped Rust, a crate\'s tests or manifest, or the list of files changed — every file the app writes has its line in src-tauri/app-files.toml',
+    matches: [
+      /^src-tauri\/app-files\.toml$/,
+      // A crate's tests too: the list names the test that a newer build's file is kept.
+      /^src-tauri\/(?:src|crates\/[^/]+\/(?:src|tests))\/.+\.rs$/,
+      /^src-tauri\/(?:crates\/[^/]+\/)?Cargo\.toml$/,
+    ],
+  },
+  {
     order: 240,
     command: 'pnpm test:guide-examples',
     reason: 'public guide ontology examples and the external judgment probe must satisfy their contracts',
@@ -96,11 +121,11 @@ export const rules = [
   {
     order: 260,
     command: 'pnpm test:docs:checks',
-    reason: 'docs surface, doc-link, doc-metadata, doc-move or research tooling, or the list of sources, changed',
+    reason: 'docs surface, doc-link, doc-metadata, doc-move, design-package or research tooling, or the list of sources, changed',
     matches: [
       /^scripts\/docs\/build-docs-surface\.(?:mjs|test\.mjs)$/,
       /^scripts\/docs\/check-doc-links\.(?:mjs|test\.mjs)$/,
-      /^scripts\/docs\/(?:check-doc-meta|docs-move|new-doc|doc-history|improvements-index)\.(?:mjs|test\.mjs)$/,
+      /^scripts\/docs\/(?:architecture-check|check-comment-refs|check-doc-meta|docs-move|new-doc|doc-history|improvements-index)\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/docs\/(?:docs-surface|doc-links|doc-types)\.mjs$/,
       /^scripts\/(?:lib\/)?research\/.+\.mjs$/,
       /^scripts\/data\/research-sources\.json$/,

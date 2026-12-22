@@ -361,13 +361,13 @@ pub(crate) fn verified_admin(common: &Path, worktree: &Path) -> Option<PathBuf> 
         return None;
     }
     let pointer = fs::read_to_string(&dot_git).ok()?;
-    let pointed = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
-    let pointed = if pointed.is_absolute() {
-        pointed.to_path_buf()
+    let target = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
+    let target = if target.is_absolute() {
+        target.to_path_buf()
     } else {
-        worktree.join(pointed)
+        worktree.join(target)
     };
-    (dunce::canonicalize(pointed).ok()? == admin).then_some(admin)
+    (dunce::canonicalize(target).ok()? == admin).then_some(admin)
 }
 
 /// The options that pin a `git` Atlas runs on a fix's or a check's worktree to that worktree's

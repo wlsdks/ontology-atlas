@@ -3,6 +3,7 @@ import type { useTranslations } from "use-intl";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import { buildCompileBrief, type LibraryUiModel } from "@/features/library";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import type { useToast } from "@/shared/ui";
 
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
@@ -38,12 +39,8 @@ export function useCompileSender({ agent, model, locale, nativeVaultRootPath, t,
       );
       return true;
     } catch (error) {
-      toast.show(
-        t("wiki.compileFailed", {
-          reason: error instanceof Error ? error.message : String(error),
-        }),
-        "error",
-      );
+      reportWebviewError("error", error);
+      toast.show(t("wiki.compileFailed"), "error");
       return false;
     }
   }, [agent, locale, model.hashes, model.wikiPages, nativeVaultRootPath, t, toast]);

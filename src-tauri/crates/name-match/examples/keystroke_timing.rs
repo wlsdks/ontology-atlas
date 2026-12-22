@@ -33,8 +33,10 @@ struct KeystrokeScript {
 }
 
 /// The nearest-rank quantile of sorted times.
-fn quantile(sorted: &[f64], share: f64) -> f64 {
-    let rank = ((share * sorted.len() as f64).ceil() as usize).clamp(1, sorted.len());
+fn quantile(sorted: &[f64], percent: usize) -> f64 {
+    let rank = (percent * sorted.len())
+        .div_ceil(100)
+        .clamp(1, sorted.len());
     sorted.get(rank - 1).copied().unwrap_or(0.0)
 }
 
@@ -82,8 +84,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     println!(
         "  p50 {:.3} ms, p95 {:.3} ms, max {:.3} ms",
-        quantile(&timings, 0.5),
-        quantile(&timings, 0.95),
+        quantile(&timings, 50),
+        quantile(&timings, 95),
         timings.last().copied().unwrap_or(0.0)
     );
     Ok(())

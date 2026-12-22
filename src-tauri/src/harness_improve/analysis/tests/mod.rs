@@ -103,6 +103,7 @@ pub(super) fn showing(
     let mut row = row(session8, started_at_ms);
     if kind == Kind::WideSubagent {
         row.subagent = true;
+        row.tool_calls = u32::try_from(super::records::whole(figure)).unwrap();
         row.figures.retain(|own| own.kind != Kind::LongSession);
         row.figures.push(KindFigure {
             kind,
@@ -122,7 +123,7 @@ pub(super) fn showing(
     row
 }
 
-pub(super) fn set(row: &mut SessionRow, kind: Kind, figure: Option<f64>, count: u32, cost: f64) {
+pub(super) fn set(row: &mut SessionRow, kind: Kind, figure: Option<f64>, count: usize, cost: f64) {
     if let Some(own) = row.figures.iter_mut().find(|own| own.kind == kind) {
         own.figure = figure;
         own.count = count;

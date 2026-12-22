@@ -90,7 +90,7 @@ pub(crate) fn try_lock_byte(file: &File, offset: u64) -> io::Result<bool> {
     let mut overlapped = OVERLAPPED {
         Anonymous: OVERLAPPED_0 {
             Anonymous: OVERLAPPED_0_0 {
-                Offset: offset as u32,
+                Offset: (offset & 0xFFFF_FFFF) as u32,
                 OffsetHigh: (offset >> 32) as u32,
             },
         },
@@ -112,7 +112,7 @@ pub(crate) fn try_lock_byte(file: &File, offset: u64) -> io::Result<bool> {
         return Ok(true);
     }
     let error = io::Error::last_os_error();
-    if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32) {
+    if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION.cast_signed()) {
         Ok(false)
     } else {
         Err(error)

@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
 import { blankComments } from "../../../scripts/quality/source-language/inventory.mjs";
+import { repositoryFiles } from "../../helpers/repository-files";
 
 const LICENSED = {
   "src/shared/lib/map-canvas/webgl-probe.ts": "the renderer probe that decides whether WebGL is hardware",
@@ -15,9 +15,8 @@ const LICENSED = {
 const WEBGL = /getContext\(\s*["'`](?:webgl2?|experimental-webgl)["'`]|\bWebGLRenderer\b/;
 
 function productSources(): string[] {
-  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "src", "app"], { encoding: "utf8" })
-    .split("\n")
-    .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file) && existsSync(file));
+  return repositoryFiles(["src", "app"])
+    .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.(test|spec)\.tsx?$/.test(file));
 }
 
 function opensWebgl(file: string, source: string): boolean {

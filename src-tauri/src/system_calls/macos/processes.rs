@@ -66,7 +66,7 @@ pub(crate) fn short_record(pid: libc::pid_t) -> Option<ShortRecord> {
         .pbsi_comm
         .iter()
         .take_while(|byte| **byte != 0)
-        .map(|byte| *byte as u8)
+        .map(|byte| byte.cast_unsigned())
         .collect();
     Some(ShortRecord {
         parent: info.pbsi_ppid,
@@ -83,13 +83,12 @@ pub(crate) fn vnode_path_info(pid: libc::pid_t) -> Option<libc::proc_vnodepathin
 /// The executable's path as the kernel stores it.
 pub(crate) fn executable_path(pid: libc::pid_t) -> Option<Vec<u8>> {
     /// `PROC_PIDPATHINFO_MAXSIZE` in `<libproc.h>`.
-    const PATH_MAX_BYTES: usize = 4 * 1024;
-    let mut buffer = vec![0u8; PATH_MAX_BYTES];
+    const PATH_MAX_BYTES: u32 = 4 * 1024;
+    let mut buffer = vec![0u8; PATH_MAX_BYTES as usize];
     // SAFETY: the buffer holds `PATH_MAX_BYTES` bytes, the size the call is told.
-    let written =
-        unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), PATH_MAX_BYTES as u32) };
+    let written = unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), PATH_MAX_BYTES) };
     let written = usize::try_from(written).ok().filter(|count| *count > 0)?;
-    buffer.truncate(written.min(PATH_MAX_BYTES));
+    buffer.truncate(written.min(buffer.len()));
     Some(buffer)
 }
 
@@ -102,7 +101,7 @@ struct SocketRecord {
     kind: libc::c_int,
     /// Padding, then the other end's port.
     after_kind: [u32; 2],
-    /// In network byte order.
+    /// In network byte order, in the first two bytes.
     local_port: libc::c_int,
     before_tcp_state: [u8; 72],
     tcp_state: libc::c_int,
@@ -184,8 +183,9 @@ fn listening_tcp_port(pid: libc::pid_t, descriptor: i32) -> Option<u16> {
     }
     // SAFETY: the buffer was zeroed and holds only integers, valid for any bit pattern.
     let record = unsafe { record.assume_init() };
+    let [high, low, ..] = record.local_port.to_ne_bytes();
     (record.kind == KIND_TCP && record.tcp_state == STATE_LISTEN)
-        .then(|| u16::from_be(record.local_port as u16))
+        .then_some(u16::from_be_bytes([high, low]))
 }
 
 fn resource_usage<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
@@ -211,7 +211,7 @@ pub(crate) fn resource_usage_v4(pid: libc::pid_t) -> Option<libc::rusage_info_v4
 /// it; NaN when the kernel does not answer.
 #[cfg(test)]
 pub(crate) fn footprint_mib(pid: u32) -> (f64, f64) {
-    let mib = |bytes: u64| bytes as f64 / 1_048_576.0;
+    let mib = |bytes: u64| answer_format::number::nearest(bytes) / 1_048_576.0;
     libc::pid_t::try_from(pid)
         .ok()
         .and_then(resource_usage_v4)
@@ -234,7 +234,7 @@ mod tests {
         let record = short_record(own).expect("its own record");
         assert_eq!(
             record.parent,
-            rustix::process::getppid().map_or(0, |pid| pid.as_raw_nonzero().get() as u32)
+            rustix::process::getppid().map_or(0, |pid| pid.as_raw_nonzero().get().cast_unsigned())
         );
         assert_eq!(record.real_uid, rustix::process::getuid().as_raw());
         assert!(!record.name.is_empty() && record.name.len() <= 16);

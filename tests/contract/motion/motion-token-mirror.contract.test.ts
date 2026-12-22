@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +11,7 @@ import {
   STAGGER,
 } from "../../../src/shared/motion";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
  * CSS and JS mirror for motion tokens: framer-motion cannot read CSS `var()` in numeric transition
@@ -194,8 +194,7 @@ describe("motion token mirror: CSS ramp and JS copy", () => {
     expect(writesLinearCurve("a{transition-timing-function:linear(0, 0.5, 1)}")).toBe(true);
     expect(writesLinearCurve("CSS.supports('transition-timing-function', 'linear(0, 1)')")).toBe(false);
     expect(writesLinearCurve(CSS), "a stylesheet rule types a linear() curve").toBe(false);
-    const files = execFileSync("git", ["ls-files", "src", "app"], { cwd: process.cwd(), encoding: "utf8" })
-      .split("\n")
+    const files = repositoryFiles(["src", "app"])
       .filter((file) => /\.tsx?$/.test(file))
       .filter((file) => !/\.(?:test|spec)\.tsx?$/.test(file) && file !== "src/shared/motion/spring.ts");
     expect(files.length, "the source walk found nothing").toBeGreaterThan(100);

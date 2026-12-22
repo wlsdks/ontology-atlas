@@ -159,13 +159,13 @@ impl Containment {
         }
         let mut own_elements = vec![Vec::new(); count];
         for element in graph.of_kind(ConceptKind::Element) {
-            let owned = owner
+            let elements = owner
                 .get(element)
                 .copied()
                 .flatten()
                 .and_then(|o| own_elements.get_mut(o));
-            if let Some(owned) = owned {
-                owned.push(element);
+            if let Some(elements) = elements {
+                elements.push(element);
             }
         }
         Self {

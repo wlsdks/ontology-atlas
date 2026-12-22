@@ -140,13 +140,15 @@ mod tests {
     #[test]
     fn the_reader_stops_after_one_overflow_byte() {
         tauri::async_runtime::block_on(async {
-            let bytes = vec![b'x'; MAX_OUTPUT_BYTES as usize * 3];
+            let bytes = vec![b'x'; usize::try_from(MAX_OUTPUT_BYTES).unwrap() * 3];
             let mut remaining = bytes.as_slice();
             assert!(matches!(
                 read_pipe(&mut remaining, MAX_OUTPUT_BYTES).await,
                 Err(CaptureError::TooLarge)
             ));
-            assert!(bytes.len() - remaining.len() <= MAX_OUTPUT_BYTES as usize + 1);
+            assert!(
+                bytes.len() - remaining.len() <= usize::try_from(MAX_OUTPUT_BYTES).unwrap() + 1
+            );
         });
     }
 
@@ -156,7 +158,7 @@ mod tests {
         let (success, stdout) =
             run(node(&script), Duration::from_secs(5)).expect("complete budget-sized output");
         assert!(success);
-        assert_eq!(stdout.len(), MAX_OUTPUT_BYTES as usize);
+        assert_eq!(stdout.len(), usize::try_from(MAX_OUTPUT_BYTES).unwrap());
     }
 
     #[test]

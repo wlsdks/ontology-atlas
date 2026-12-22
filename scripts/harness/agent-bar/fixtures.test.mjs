@@ -3,21 +3,23 @@
 // on every case, so a verifier cannot find the fault by running them.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { branchWithCommits, copyFixture, FIXTURES, git, initRepo, KEYS, readKey } from './materialize.mjs';
 import { fixPostPass, materializeMeasure, materializePostPass, materializeRetract } from './probes.mjs';
 import { checkRanked, tapResults } from './score.mjs';
 
-const scratch = () => mkdtempSync(join(tmpdir(), 'agent-bar-fixture-'));
+const SCRATCH = mkdtempSync(join(tmpdir(), 'agent-bar-fixture-'));
+after(() => rmSync(SCRATCH, { recursive: true, force: true }));
+const scratch = () => mkdtempSync(join(SCRATCH, 'case-'));
 
 // A nested `node --test` inherits NODE_TEST_CONTEXT and reports to its parent instead of exiting 1.
 function plainEnv(extra = {}) {
-  const env = { ...process.env, ...extra };
+  const env = { ...process.env, TMPDIR: SCRATCH, ...extra };
   delete env.NODE_TEST_CONTEXT;
   return env;
 }

@@ -1,8 +1,12 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 
+import en from '../../../../messages/en.json';
+import ko from '../../../../messages/ko.json';
+import { AgentSetupCard } from '../ui/AgentSetupCard';
 import type { SetupPlan } from './agent-setup';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
@@ -130,7 +134,7 @@ describe('useAgentSetup', () => {
     vi.mocked(deps.plan).mockRejectedValueOnce('install-failed:could not read the app folder');
     const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
     await settle();
-    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'installFailed', reason: 'could not read the app folder' } });
+    expect(result.current.phase).toEqual({ kind: 'failed', error: { code: 'installFailed', raw: 'install-failed:could not read the app folder' } });
   });
 
   it('keeps what Remove could not delete on screen, in Rust\'s words', async () => {
@@ -161,5 +165,45 @@ describe('useAgentSetup', () => {
     await settle();
     expect(changed).toHaveBeenCalledTimes(2);
     stop();
+  });
+});
+
+describe('AgentSetupCard, stopped', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const showCard = (deps: AgentSetupDeps, [locale, messages]: readonly [string, typeof en]) =>
+    render(
+      <IntlProvider locale={locale} messages={messages}>
+        <AgentSetupCard runtimeId="claude-acp" removable deps={deps} />
+      </IntlProvider>,
+    );
+  const LANGUAGES = [['en', en], ['ko', ko as unknown as typeof en]] as const;
+
+  it.each(LANGUAGES.flatMap((language) => ['install-failed:npm error code E404', 'plan-mismatch'].map((raw) => [language[0], raw, language] as const)))(
+    'says in %s that Claude could not be set up, with %s whole under Details', async (_, raw, language) => {
+      const { deps } = fakeComputer(fromNothing);
+      vi.mocked(deps.plan).mockRejectedValueOnce(raw);
+      const { container } = showCard(deps, language);
+      await settle();
+      expect(screen.getByRole('alert')).toHaveTextContent(language[1].agentSetup.error.installFailed);
+      expect(container).not.toHaveTextContent(raw);
+      fireEvent.click(screen.getByRole('button', { name: language[1].acpChat.trouble.details }));
+      expect(screen.getByText(raw)).toBeInTheDocument();
+    });
+
+  it('says what a failed Remove left, never the operating system\'s words', async () => {
+    const raw = 'remove-failed:Permission denied (os error 13)';
+    const { deps } = fakeComputer(signInOnly);
+    vi.mocked(deps.remove).mockRejectedValueOnce(raw);
+    const { container } = showCard(deps, LANGUAGES[0]);
+    await settle();
+    fireEvent.click(screen.getByTestId('agent-setup-remove'));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('agent-setup-remove-error')).toHaveTextContent(en.agentSetup.remove.failed);
+    expect(container).not.toHaveTextContent('Permission denied');
+    fireEvent.click(screen.getByRole('button', { name: en.acpChat.trouble.details }));
+    expect(screen.getByText(raw)).toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
+import "../lib/test-git/own-git-config.mjs";
 const SCRIPT = resolve("scripts/desktop-release/check-macos-release-source.mjs");
 const tag = "v1.2.3";
 const annotatedSha = "c".repeat(40);

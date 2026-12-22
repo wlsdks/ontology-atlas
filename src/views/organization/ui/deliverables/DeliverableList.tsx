@@ -3,9 +3,11 @@ import { CircleAlert, FileText, PenLine } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button } from '@/shared/ui';
 import { CONTROL_DISABLED_CLASS } from '@/shared/ui/control-class';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import type {
   Deliverable,
   DeliverableKind,
@@ -102,6 +104,9 @@ export function DeliverableList({
   onReadAgain: () => void;
 }) {
   const t = useTranslations('organization');
+  const tFailure = useTranslations('acpChat.trouble');
+  const failureSentence = useFailureSentence();
+  const listFailure = listRead.state === 'failed' ? failureSentence(listRead.reason, t('deliverables.listFailed')) : null;
   const isSelected = (path: string) => selection.kind === 'deliverable' && selection.path === path;
   const pending = writing && !items.some((item) => item.path === writing.path) ? writing : null;
   return (
@@ -155,9 +160,12 @@ export function DeliverableList({
           <span className={META}>{t('deliverables.listReading')}</span>
         </li>
       ) : listRead.state === 'failed' ? (
-        <li data-testid="deliverable-list-failed" role="alert" className={cn(ROW, 'h-auto gap-2 py-3')}>
-          <span className="text-body leading-body text-[color:var(--color-text-primary)]">{t('deliverables.listFailed')}</span>
-          {listRead.reason ? <span className={cn(META, 'break-words')}>{listRead.reason}</span> : null}
+        <li data-testid="deliverable-list-failed" className={cn(ROW, 'h-auto gap-2 py-3')}>
+          <div role="alert" className="flex min-w-0 flex-col gap-1">
+            <p className="text-body leading-body text-[color:var(--color-text-primary)]">{t('deliverables.listFailed')}</p>
+            {listFailure?.code ? <p className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{listFailure.sentence}</p> : null}
+          </div>
+          <FailureDetails label={tFailure('details')} raw={listRead.reason} />
           <Button size="sm" variant="outline" data-testid="deliverable-list-read-again" onClick={onReadAgain} className="self-start">
             {t('readAgain')}
           </Button>

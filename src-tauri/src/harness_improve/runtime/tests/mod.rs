@@ -159,7 +159,7 @@ impl Parts for StepParts {
             started_at_ms: file.changed_at_ms,
             figures: vec![KindFigure {
                 kind: Kind::BigOutput,
-                figure: Some(bytes as f64),
+                figure: Some(answer_format::number::of_count(bytes)),
                 count: 1,
                 cost: 0.0,
             }],
@@ -187,7 +187,7 @@ impl Parts for StepParts {
                 net_share: 0.05,
                 cost: Cost::default(),
                 problem: ProblemArgs {
-                    sessions: u32::try_from(evidence.len()).ok(),
+                    sessions: Some(evidence.len()),
                     ..ProblemArgs::default()
                 },
                 evidence,

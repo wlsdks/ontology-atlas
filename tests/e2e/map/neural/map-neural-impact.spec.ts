@@ -118,8 +118,8 @@ async function expectMapRests(page: Page, what: string) {
     }, { message: `the map kept drawing after ${what}`, timeout: 15_000 })
     .toBe(true);
   const quietFrom = await lastAwake(page);
-  // measurement window: 1 s in which a resting map must record no awake frame.
-  await page.waitForTimeout(1_000);
+  // One second of the page's clock, in which a resting map records no awake frame.
+  await page.clock.runFor(1_000);
   expect(await lastAwake(page), `the map woke again after ${what}`).toBe(quietFrom);
 }
 
@@ -159,6 +159,7 @@ test.describe("Neural's impact on the dogfood vault", () => {
   test.setTimeout(180_000);
 
   test("selecting a concept lights everything that depends on it, by distance, then rests", async ({ page }) => {
+    await page.clock.install();
     const { vault, legend } = await openNeural(page);
     const id = idOf("element", SUBJECT);
     const expected = impactFromFiles(vault.files, SUBJECT);
@@ -183,6 +184,7 @@ test.describe("Neural's impact on the dogfood vault", () => {
   });
 
   test("pointing across an axon and off it does not replay a selection's spread", async ({ page }) => {
+    await page.clock.install();
     await openNeural(page);
     await selectAndSpread(page, idOf("element", SUBJECT));
     const crossing = await axonCrossing(page);
@@ -210,8 +212,8 @@ test.describe("Neural's impact on the dogfood vault", () => {
       await waitFrames(page, 4);
     }
     await page.getByTestId("app-nav-rail-item-workStatus").hover();
-    // measurement window: longer than a whole spread, so a replay would be sampled while it runs.
-    await page.waitForTimeout(1_500);
+    // Longer than a whole spread on the page's clock, so a replay would be sampled while it runs.
+    await page.clock.runFor(1_500);
     const sampled = await page.evaluate(() => {
       const host = window as unknown as { __spreadLow: number; __relationLit: boolean; __sampling: boolean };
       host.__sampling = false;
@@ -223,6 +225,7 @@ test.describe("Neural's impact on the dogfood vault", () => {
   });
 
   test("pointing at the same concept without selecting it lights only its direct ends", async ({ page }) => {
+    await page.clock.install();
     const { vault, legend } = await openNeural(page);
     const id = idOf("element", SUBJECT);
     const expected = impactFromFiles(vault.files, SUBJECT);

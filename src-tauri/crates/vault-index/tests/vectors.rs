@@ -33,6 +33,15 @@ fn model() -> Model {
     }
 }
 
+/// The bench's: a pseudo-random number from -1 to 1.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "the top 24 bits are what a single float holds whole"
+)]
+fn noise(state: u64) -> f32 {
+    (state >> 40) as f32 / (1u64 << 23) as f32 - 1.0
+}
+
 /// The bench's stand-in: a pseudo-random vector seeded by the text's SHA-256.
 fn fake(text: &str) -> Vec<f32> {
     let digest = Sha256::digest(text.as_bytes());
@@ -42,7 +51,7 @@ fn fake(text: &str) -> Vec<f32> {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            (state >> 40) as f32 / (1u64 << 23) as f32 - 1.0
+            noise(state)
         })
         .collect()
 }
@@ -141,19 +150,19 @@ fn corrupt_page_of(vault: &TempVault, name: &str) {
     let conn = rusqlite::Connection::open(&path).unwrap();
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
         .unwrap();
-    let root: i64 = conn
+    let root: u32 = conn
         .query_row(
             "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
             [name],
             |row| row.get(0),
         )
         .unwrap();
-    let page: i64 = conn
+    let page: u32 = conn
         .query_row("PRAGMA page_size", [], |row| row.get(0))
         .unwrap();
     drop(conn);
     let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
-    file.seek(SeekFrom::Start(((root - 1) * page) as u64))
+    file.seek(SeekFrom::Start(u64::from(root - 1) * u64::from(page)))
         .unwrap();
     file.write_all(&vec![0xAB; page as usize]).unwrap();
 }
@@ -672,7 +681,7 @@ fn a_stopped_build_resumes_wiki_first_without_asking_twice() {
     let vault = TempVault::new("vectors-stop");
     write_sections(&vault, 30, 5);
     let plan_taken = plan(&vault);
-    let total = plan_taken.remaining().passages as usize;
+    let total = usize::try_from(plan_taken.remaining().passages).unwrap();
     let wiki = plan_taken
         .files()
         .iter()
@@ -697,7 +706,7 @@ fn a_stopped_build_resumes_wiki_first_without_asking_twice() {
     );
 
     let resumed = prepare_all(&vault, &mut asked);
-    assert_eq!(resumed.passages as usize, total - first_batch.len());
+    assert_eq!(resumed.passages, (total - first_batch.len()) as u64);
     let distinct: BTreeSet<&String> = asked.iter().collect();
     assert_eq!((asked.len(), distinct.len()), (total, total));
     let status = vectors::status(&vault.root, &model()).unwrap().unwrap();

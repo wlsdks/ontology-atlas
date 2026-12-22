@@ -24,7 +24,7 @@ pub(crate) fn window_button_origin(
 ) -> (f64, f64) {
     let y = (bar_height - height) / 2.0;
     let left = (bar_height - width) / 2.0;
-    (left + index as f64 * spacing, y)
+    (left + answer_format::number::of_count(index) * spacing, y)
 }
 
 /// Puts the main window's buttons on the title bar. AppKit lays them out again on a resize, a

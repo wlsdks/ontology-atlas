@@ -457,7 +457,7 @@ mod tests {
         let mut version = body.clone();
         version[0] = 1;
         let mut kind = body.clone();
-        kind[21] = NodeKind::ALL.len() as u8;
+        kind[21] = u8::try_from(NodeKind::ALL.len()).unwrap();
         let mut hub = body;
         *hub.last_mut().unwrap() = 2;
         for malformed in [trailing, version, kind, hub] {
