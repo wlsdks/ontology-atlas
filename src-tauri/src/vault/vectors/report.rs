@@ -85,7 +85,7 @@ impl Rate {
             return None;
         }
         let seconds = end.checked_sub(start)?.as_secs_f64();
-        Some(done_now.saturating_sub(done_then) as f64 / seconds)
+        Some(answer_format::number::nearest(done_now.saturating_sub(done_then)) / seconds)
     }
 }
 
@@ -112,7 +112,7 @@ mod tests {
                 alive += 1;
             }
         }
-        assert_eq!(alive, 1 + (10_000 / MAX_GAP.as_millis() as u64));
+        assert_eq!(alive, 1 + 10_000 / MAX_GAP.as_millis());
     }
 
     #[test]

@@ -7,7 +7,6 @@ use serde::Serialize;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,7 +131,7 @@ const MAX_TEXT_TAIL_BYTES: u64 = 1024 * 1024;
 )]
 fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Result<String> {
     use std::io::{Seek, SeekFrom};
-    const CHUNK_BYTES: u64 = 16 * 1024;
+    const CHUNK_BYTES: usize = 16 * 1024;
 
     let mut file = fs::File::open(path)?;
     let end = file.metadata()?.len();
@@ -141,8 +140,10 @@ fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Res
     let mut newlines = 0;
     let mut chunks: Vec<Vec<u8>> = Vec::new();
     while start > floor && newlines <= max_lines {
-        let from = start.saturating_sub(CHUNK_BYTES).max(floor);
-        let mut chunk = vec![0_u8; (start - from) as usize];
+        let from = start.saturating_sub(CHUNK_BYTES as u64).max(floor);
+        let length =
+            usize::try_from(start - from).map_or(CHUNK_BYTES, |left| left.min(CHUNK_BYTES));
+        let mut chunk = vec![0_u8; length];
         file.seek(SeekFrom::Start(from))?;
         file.read_exact(&mut chunk)?;
         newlines += chunk.iter().filter(|byte| **byte == b'\n').count();
@@ -172,21 +173,15 @@ pub(crate) fn read_vault_binary_file(
     })
 }
 
-/// Whole milliseconds since 1970, rounded down, negative before it: the integer the WebView gets as
-/// a file's `lastModified`, as `confined_files::FileStamp::modified_whole_milliseconds` gives it.
-pub(crate) fn whole_milliseconds_since_epoch(time: SystemTime) -> i128 {
-    match time.duration_since(UNIX_EPOCH) {
-        Ok(after) => after.as_millis() as i128,
-        Err(before) => -(before.duration().as_nanos().div_ceil(1_000_000) as i128),
-    }
-}
+/// The integer the WebView gets as a file's `lastModified`, as
+/// `confined_files::FileStamp::modified_whole_milliseconds` gives it.
+pub(crate) use ::confined_files::epoch_milliseconds as whole_milliseconds_since_epoch;
 
 fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
     let metadata = file.metadata().map_err(|err| err.to_string())?;
     let modified = metadata.modified().map_err(|err| err.to_string())?;
-    let last_modified = i64::try_from(whole_milliseconds_since_epoch(modified))
-        .map_err(|_| String::from("the file's modification time is out of range"))?;
+    let last_modified = whole_milliseconds_since_epoch(modified);
     let mut stamped = last_modified.to_le_bytes().to_vec();
     // `read_to_end` makes room for the file's own size and answers an error when there is none,
     // where a `Vec` made that large up front would end the app.
@@ -210,8 +205,11 @@ mod tests {
 
         let (stamp, bytes) = stamped.split_at(8);
         assert_eq!(bytes, body.as_slice());
-        let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
-        assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
+        let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap();
+        assert_eq!(
+            u128::try_from(i64::from_le_bytes(stamp.try_into().unwrap())),
+            Ok(expected)
+        );
     }
 
     /// A sparse file can claim any size, and room no allocator gives must be a refusal: asked for
@@ -302,8 +300,8 @@ mod tests {
         assert_eq!(writes.get(), 1, "the racing write did not run");
         assert_eq!(read.text, "the newer text");
         assert_eq!(
-            read.last_modified,
-            crate::vault::walk::metadata_mtime_ms(&note).unwrap() as i128
+            u128::try_from(read.last_modified),
+            Ok(crate::vault::walk::metadata_mtime_ms(&note).unwrap())
         );
     }
 
@@ -325,22 +323,24 @@ mod tests {
             )
             .unwrap();
         let root = dir.to_string_lossy().into_owned();
-        let expected = -315_532_800_251_i128;
+        let expected = -315_532_800_251_i64;
 
         let single = super::read_vault_text_file(root.clone(), "old.md".into()).unwrap();
         assert_eq!(single.text, "# 1960");
-        assert_eq!(single.last_modified, expected);
+        assert_eq!(single.last_modified, expected.into());
         let stamped = super::read_stamped_bytes(&note).unwrap();
         assert_eq!(
             i64::from_le_bytes(stamped[..8].try_into().unwrap()),
-            expected as i64
+            expected
         );
 
         tauri::async_runtime::block_on(crate::vault::write::write_vault_text_file(
             root,
             "old.md".into(),
             "# saved".into(),
-            crate::vault::save_over::SaveOver::ReadAt(expected as f64),
+            crate::vault::save_over::SaveOver::ReadAt(
+                crate::vault::write::reading(expected.into()).milliseconds(),
+            ),
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");

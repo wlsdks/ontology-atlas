@@ -149,7 +149,7 @@ impl Surroundings for VaultFolder<'_> {
     }
 
     fn now_ms(&self) -> i64 {
-        i64::try_from(whole_milliseconds_since_epoch(SystemTime::now())).unwrap_or_default()
+        whole_milliseconds_since_epoch(SystemTime::now())
     }
 
     fn receipt(&mut self) -> String {

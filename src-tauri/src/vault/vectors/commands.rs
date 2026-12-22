@@ -19,8 +19,12 @@ use std::path::Path;
 use std::sync::Arc;
 use tauri::AppHandle;
 
-/// `vectors.sqlite` is about this many bytes per byte of Markdown (the spec's file budget).
-const VECTORS_PER_TEXT_BYTE: f64 = 1.1;
+/// The bytes `vectors.sqlite` takes for `text_bytes` of Markdown, about 1.1 for each (the spec's
+/// file budget).
+fn vectors_room(text_bytes: u64) -> u64 {
+    text_bytes.saturating_add(text_bytes / 10)
+}
+
 /// The store's limit on a model's name, its source prefix included (`vault_index::vectors`).
 const STORE_MODEL_NAME_MAX_CHARS: usize = 200;
 
@@ -38,7 +42,7 @@ impl Vectors {
             .flatten()
             .and_then(|index| index.indexed_text().ok())
             .unwrap_or((0, 0));
-        let vectors_room = (text_bytes as f64 * VECTORS_PER_TEXT_BYTE) as u64;
+        let vectors_room = vectors_room(text_bytes);
         let builtin = match self.sources.builtin() {
             Ok(builtin) => {
                 let runtime = builtin.runtime();
