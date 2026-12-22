@@ -35,15 +35,12 @@ fn as_the_page_spells_it(vault_path: &str, bound: &str) -> String {
 }
 
 fn unbound_folder(vault_path: &str, vault: &Path) -> Option<String> {
-    opened_project(vault_path).or_else(|| inferred_folder(vault).map(shown))
+    opened_project(vault_path)
+        .or_else(|| inferred_folder(vault).map(|folder| folder.to_string_lossy().into_owned()))
 }
 
 fn inferred_folder(vault: &Path) -> Option<PathBuf> {
     infer_source_folder(vault)
         .map(|found| found.root)
         .filter(|root| crate::vault_root_rejection(root).is_none())
-}
-
-fn shown(folder: PathBuf) -> String {
-    folder.to_string_lossy().into_owned()
 }

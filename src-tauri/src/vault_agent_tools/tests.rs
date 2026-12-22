@@ -1041,7 +1041,7 @@ fn a_build_is_offered_only_for_code_the_server_will_read() {
     let nested = map_in("shop/docs/own-history");
     git_repository(&nested);
     let beside = map_in("notes");
-    let _scope = EnforcedScope::granting(&[base.to_path_buf()]);
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&*base));
     let reach = |map: &Path| code_reach(&map.to_string_lossy()).unwrap().code;
     for map in [&inside, &nested, &beside] {
         assert_eq!(reach(map), ConnectedCode::None, "{map:?}");
