@@ -1396,3 +1396,34 @@ fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() 
     );
     assert_eq!(result.outcome, "committed", "{result:?}");
 }
+
+#[test]
+fn a_document_whose_name_the_disk_keeps_decomposed_is_no_file_a_hook_added() {
+    let (scratch, vault) = vault_in_repository("recheck-decomposed-name");
+    let name = "capabilities/\u{1100}\u{1167}\u{11af}\u{110c}\u{1166}.md";
+    fs::write(
+        scratch.work.join("docs").join(name),
+        STALE.replace("Pay", "pay"),
+    )
+    .unwrap();
+    scratch.git(&["add", "docs"]);
+    scratch.git(&["commit", "-qm", "a decomposed name"]);
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let opened = journaled(&scratch, &vault);
+    let result = commit(&opened, "pass-1", &head, vec![document(name, "pay")]);
+    assert_eq!(result.outcome, "committed");
+    assert_eq!(result.also_committed, Vec::<String>::new());
+    let undo = undo_run(
+        &opened,
+        &result.commit.unwrap(),
+        result.written,
+        "docs: undo",
+        || {},
+    )
+    .unwrap();
+    assert_eq!(undo.undone, [name]);
+    assert_eq!(
+        read(&scratch, &format!("docs/{name}")),
+        STALE.replace("Pay", "pay")
+    );
+}
