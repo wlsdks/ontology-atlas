@@ -108,7 +108,8 @@ export function buildCodexMcpAddCommandTemplate(
 
 /**
  * Registers the folder with Claude Code for the project it maps. Claude Code keeps the entry in its
- * own settings under the folder it runs in, so the command goes to the project first.
+ * own settings under the Git repository of the folder it runs in, so the command goes to the project
+ * first, and refuses a name it already holds there, so the entry before it is removed.
  */
 export function buildClaudeMcpAddCommand(
   vaultPath: string,
@@ -121,7 +122,7 @@ export function buildClaudeMcpAddCommand(
     { OATLAS_VAULT: vaultPath, OATLAS_REPO_ROOT: projectRoot },
     launch,
   );
-  return `cd ${shellQuote(projectRoot)} && ${add}`;
+  return `cd ${shellQuote(projectRoot)} && { claude mcp remove ontology-atlas -s local 2>/dev/null; ${add}; }`;
 }
 
 function addCommandOf(

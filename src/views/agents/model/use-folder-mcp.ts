@@ -9,11 +9,10 @@ import {
   useLocalVault,
   type AgentClientId,
 } from '@/entities/vault-session';
-import { projectRootForVault } from '@/features/acp-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-import type { AgentClient, McpFacts } from './agent-paths';
+import { projectConnectedByCommand, type AgentClient, type McpFacts } from './agent-paths';
 
 export type ConnectFeedback = 'idle' | 'busy' | 'failed' | 'copied';
 
@@ -33,8 +32,7 @@ export function useFolderMcp() {
   const status = vault.agentConfigStatus;
   const { ensureAgentConfigs } = vault;
   const vaultPath = (vault.handle && getTauriVaultRootPath(vault.handle)) || null;
-  /** The code project this folder maps from inside it. Its agents start there and never read a config file here. */
-  const projectRoot = vaultPath ? projectRootForVault(vaultPath) : null;
+  const projectRoot = projectConnectedByCommand(vaultPath);
 
   const mcpFactsOf = useCallback(
     (client: AgentClient): Omit<McpFacts, 'agentPresent'> => ({

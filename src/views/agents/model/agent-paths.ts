@@ -1,5 +1,5 @@
 import type { AGENT_CLIENTS, AgentClientId } from '@/entities/vault-session';
-import { isGuardedRuntime } from '@/features/acp-session';
+import { isGuardedRuntime, projectRootForVault } from '@/features/acp-session';
 import { SETS_UP_IN_APP } from '@/features/agent-setup';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
@@ -265,4 +265,13 @@ export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label'
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return `${runtime.label} ${runtime.description} ${runtime.id}`.toLowerCase().includes(needle);
+}
+
+/**
+ * The code project a map sits inside, whose agents start there and never read a config file in the
+ * map's own folder; null for any other folder. The command that connects them is written for a POSIX
+ * shell, so a Windows path keeps the files.
+ */
+export function projectConnectedByCommand(vaultPath: string | null | undefined): string | null {
+  return vaultPath?.startsWith('/') ? projectRootForVault(vaultPath) : null;
 }

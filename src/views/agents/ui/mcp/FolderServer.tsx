@@ -91,7 +91,8 @@ export function FolderServerBand({
       <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2 xl:col-start-3 xl:justify-end">
         {handle ? (
           <>
-            <AgentSetupSection openerLabel={t('checkAgain')} />
+            {/* It reads the connection files, which an agent connected by a command never opens. */}
+            {connectedCount === null ? null : <AgentSetupSection openerLabel={t('checkAgain')} />}
             <Chip
               size="md"
               tone="secondary"

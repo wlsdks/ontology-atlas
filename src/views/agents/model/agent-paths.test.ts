@@ -12,6 +12,7 @@ import {
   wireOf,
   type McpFacts,
   type RuntimeFacts,
+  projectConnectedByCommand,
 } from './agent-paths';
 
 function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
@@ -106,6 +107,15 @@ describe('chat lane', () => {
 
   it('draws a bar for an agent with no ACP entry', () => {
     expect(chatLaneOf(null, true)).toEqual({ state: 'none', reason: 'noAcp', action: null });
+  });
+});
+
+describe('projectConnectedByCommand', () => {
+  it('is the project around its map folder, on a path a POSIX shell can take', () => {
+    expect(projectConnectedByCommand('/r/shop/atlas')).toBe('/r/shop');
+    expect(projectConnectedByCommand('/r/notes')).toBeNull();
+    expect(projectConnectedByCommand('C:\\r\\shop\\atlas')).toBeNull();
+    expect(projectConnectedByCommand(null)).toBeNull();
   });
 });
 
