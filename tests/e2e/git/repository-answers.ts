@@ -61,6 +61,15 @@ export function linesLike(recordedPath: string, at: string, more: Partial<GitFil
   return { ...structuredClone(lines), path: at, stamp: `stamp of ${at}`, ...more };
 }
 
+/** For a file with no lines of its own, those of a recorded file that changed the same way: a deleted one has only removed lines. */
+const LINES_OF_CHANGE = {
+  added: linesLike("src/new.ts", ""),
+  deleted: linesLike("src/gone.ts", ""),
+  modified: linesLike("src/app.ts", ""),
+  conflict: linesLike("src/app.ts", ""),
+  renamed: linesLike("map/new-name.md", ""),
+};
+
 /** A recorded commit under another hash, with the files given. */
 export function commitLike(hash: string, more: Partial<GitRepositoryCommit> = {}): GitRepositoryCommit {
   const found = recorded("git_repository_commit").map((each) => each.answer as GitRepositoryCommit | null).find((each) => each?.body);
@@ -74,7 +83,7 @@ export interface RepositoryAnswers {
   /** The whole history, newest first; the bridge pages and searches it as Rust does. */
   commits?: GitPastCommit[];
   ownName?: string | null;
-  /** Lines by path; every other file answers the recorded lines of `src/app.ts`. */
+  /** Lines by path; every other file answers those recorded for it, or for one that changed the same way. */
   lines?: GitFileLines[];
   /** Opened commits; every other one answers a recorded commit. */
   opened?: GitRepositoryCommit[];
@@ -84,7 +93,7 @@ export interface RepositoryAnswers {
 export async function answerRepository(page: Page, answers: RepositoryAnswers): Promise<void> {
   const history = answers.commits ?? (recorded("git_repository_history")[1]!.answer as { commits: GitPastCommit[] }).commits;
   await page.addInitScript(
-    ({ changes, commits, ownName, lines, opened, plainLines, plainCommit }) => {
+    ({ changes, commits, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
         __repository: { changes: unknown[]; lines: typeof lines; calls: { command: string; args: unknown }[] };
@@ -119,11 +128,18 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           case "git_file_lines": {
             const asked = (args.files as { path: string }[]).map((file) => file.path);
             const opens = args.open as string[];
-            const listed = (nowChanges() as { rows?: { path: string; stamp: string }[] }).rows ?? [];
+            type Listed = { path: string; stamp?: string; change: keyof typeof linesOfChange };
+            const listed: Listed[] = args.commit === null
+              ? ((nowChanges() as { rows?: Listed[] }).rows ?? [])
+              : (opened.find((each) => each.hash === args.commit) ?? plainCommit).paths;
             return asked.map((path) => {
               const own = repository.lines.filter((each) => each.path === path);
-              const answer = own.find((each) => (each.content.form === "lines") === opens.includes(path)) ?? own[0] ?? { ...plainLines, path };
-              return { ...answer, stamp: args.commit === null ? (listed.find((row) => row.path === path)?.stamp ?? null) : null };
+              const row = listed.find((each) => each.path === path);
+              const answer = own.find((each) => (each.content.form === "lines") === opens.includes(path))
+                ?? own[0]
+                ?? recordedLines.find((each) => each.path === path)
+                ?? { ...linesOfChange[row?.change ?? "modified"], path };
+              return { ...answer, stamp: row?.stamp ?? null };
             });
           }
           case "git_repository_commit": {
@@ -141,7 +157,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
       };
     },
     { changes: answers.changes, commits: history, ownName: answers.ownName ?? history[0]?.author ?? null,
-      lines: answers.lines ?? [], opened: answers.opened ?? [], plainLines: linesLike("src/app.ts", "src/app.ts"), plainCommit: commitLike("") },
+      lines: answers.lines ?? [], opened: answers.opened ?? [], recordedLines: [...linesByPath.values()], linesOfChange: LINES_OF_CHANGE, plainCommit: commitLike("") },
   );
 }
 
