@@ -1,4 +1,5 @@
-import { ChevronDown, FolderOpen, FolderPlus, HardDrive } from 'lucide-react';
+import { ChevronDown, FolderOpen, FolderPlus, HardDrive, X } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -105,7 +106,8 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const t = useTranslations('vaultSwitch');
   const tExample = useTranslations('firstRun.example');
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
-  const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
+  const { open: pickFolder, openRecent, forgetRecent, close: closeFolder, status: vaultStatus } = vault;
+  const navigate = useNavigate({ from: '/$locale' });
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const headerFact = useContext(SwitcherHeaderFactContext);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -229,6 +231,13 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   }, [setOpen, pickFolder]);
 
   /* New's dialog outlives the popover the way the review does below: focus moves to the chip first. */
+  /** Back to the start screen, which the map of an open example stands over. */
+  const handleCloseExample = useCallback(() => {
+    setOpen(false);
+    void closeFolder();
+    void navigate({ to: '/$locale/' });
+  }, [closeFolder, navigate, setOpen]);
+
   const handleNew = useCallback(() => {
     triggerRef.current?.focus({ preventScroll: true });
     setOpen(false);
@@ -432,6 +441,22 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
             {example ? tExample('openMine') : t('pickAnotherFolder')}
           </span>
         </button>
+        {example ? (
+          <button
+            type="button"
+            data-testid="vault-switch-close-example"
+            onClick={handleCloseExample}
+            disabled={busy}
+            className={controlClass({
+              shape: 'row',
+              hoverSurface: 'lift',
+              className: 'gap-2 px-3 py-2',
+            })}
+          >
+            <X size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+            <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">{tExample('close')}</span>
+          </button>
+        ) : null}
         {alternatives.length > 0 ? (
           <>
             <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />
