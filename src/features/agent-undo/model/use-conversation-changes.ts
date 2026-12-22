@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { documentsWithUnsavedText } from '@/entities/docs-vault';
 import {
   announceUndoChanges,
   readUndoChanges,
@@ -10,7 +11,6 @@ import {
 } from '@/shared/lib/agent-undo';
 import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
-import { heldByEditor } from './held-by-editor';
 import { undoFailure, type UndoFailure } from './undo-reason';
 
 export interface ConversationChangesState {
@@ -69,14 +69,9 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
   const listed = current.changes;
   const undo = useCallback(async (groupId: string | null) => {
     if (!rootPath || !conversationId || !key) return;
-    const held = heldByEditor(rootPath, listed, groupId);
-    if (held.length > 0) {
-      change(key, { refused: held, failure: null });
-      return;
-    }
     change(key, { undoing: groupId ?? 'all', failure: null });
     try {
-      const outcome = await undoAgentChanges(rootPath, conversationId, groupId);
+      const outcome = await undoAgentChanges(rootPath, conversationId, groupId, documentsWithUnsavedText(rootPath));
       change(key, { changes: outcome.changes, refused: outcome.refused, undoing: null });
       announceUndoChanges(conversationId);
     } catch (error) {
@@ -84,7 +79,7 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
       // It may have stopped after some writes were back, so the list is read again.
       announceUndoChanges(conversationId);
     }
-  }, [change, conversationId, key, listed, rootPath]);
+  }, [change, conversationId, key, rootPath]);
 
   return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
 }

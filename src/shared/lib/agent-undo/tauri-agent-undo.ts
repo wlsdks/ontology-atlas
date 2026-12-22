@@ -121,7 +121,10 @@ export function readUndoChanges(rootPath: string, conversationId: string): Promi
   return invoke<UndoConversationChanges>('agent_undo_changes', { rootPath, conversationId });
 }
 
-/** Puts back one write group, or every group of the conversation still standing with `groupId` null. */
-export function undoAgentChanges(rootPath: string, conversationId: string, groupId: string | null): Promise<UndoOutcome> {
-  return ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId });
+/**
+ * Puts back one write group, or every group of the conversation still standing with `groupId` null.
+ * `unsaved` names the documents an editor holds words for: a file a turn made stays under them.
+ */
+export function undoAgentChanges(rootPath: string, conversationId: string, groupId: string | null, unsaved: readonly string[]): Promise<UndoOutcome> {
+  return ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId, unsaved });
 }

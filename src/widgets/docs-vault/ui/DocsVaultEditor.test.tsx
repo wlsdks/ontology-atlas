@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
-import { editorHoldsText, type VaultDoc } from '@/entities/docs-vault';
+import { documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -52,6 +52,13 @@ describe('DocsVaultEditor', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('knows a Korean document by its name whether a disk spells it whole or in parts', () => {
+    const release = holdEditorText('local:상점', '결정');
+    expect(editorHoldsText(`/Users/me/${'상점'.normalize('NFD')}`, `${'결정'.normalize('NFD')}.md`)).toBe(true);
+    release();
+    expect(editorHoldsText('/Users/me/상점', '결정.md')).toBe(false);
+  });
+
   it('is known to hold unsaved words from the first keystroke until they are saved, closed or not', async () => {
     const editor = (onSave = vi.fn()) => <DocsVaultEditor vaultScope="local:shop" doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />;
     const holds = () => editorHoldsText('/Users/me/shop', `${doc.slug}.md`);
@@ -63,6 +70,7 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     expect(holds()).toBe(true);
     expect(editorHoldsText('/Users/me/other', `${doc.slug}.md`)).toBe(false);
+    expect(documentsWithUnsavedText('/Users/me/shop')).toEqual([doc.slug]);
     render(editor(vi.fn().mockResolvedValue(undefined)));
     fireEvent.keyDown(await screen.findByDisplayValue('typed'), { key: 's', metaKey: true });
     await waitFor(() => expect(holds()).toBe(false));

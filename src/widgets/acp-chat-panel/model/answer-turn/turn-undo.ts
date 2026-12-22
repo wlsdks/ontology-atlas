@@ -1,5 +1,5 @@
 import type { AcpEvent } from '@/features/acp-session';
-import { heldByEditor } from '@/features/agent-undo';
+import { documentsWithUnsavedText } from '@/entities/docs-vault';
 import {
   announceUndoChanges,
   isAgentUndoAvailable,
@@ -86,12 +86,9 @@ export async function undoTurnGroups(rootPath: string, conversationId: string, g
     changes = await readUndoChanges(rootPath, conversationId);
     for (const id of groups.toReversed()) {
       if (allUndone(changes, [id])) continue;
-      let held = heldByEditor(rootPath, changes, id)[0];
-      if (!held) {
-        const outcome = await undoAgentChanges(rootPath, conversationId, id);
-        changes = outcome.changes;
-        held = outcome.refused[0];
-      }
+      const outcome = await undoAgentChanges(rootPath, conversationId, id, documentsWithUnsavedText(rootPath));
+      changes = outcome.changes;
+      const held = outcome.refused[0];
       if (held) return { refused: held.files[0]?.reason ?? 'edited', file: held.files[0]?.path ?? null, some: some() };
     }
     return null;

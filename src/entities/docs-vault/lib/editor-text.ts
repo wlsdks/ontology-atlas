@@ -1,4 +1,4 @@
-import { readStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import { storedTextKeys } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 import { vaultScopeKey } from './vault-scope-key';
 
@@ -23,12 +23,20 @@ export function holdEditorText(vaultScope: string, slug: string): () => void {
 }
 
 /**
- * Whether the document editor holds words for the file at `path` that the file does not. Whatever
- * takes a file away again asks this beside the file's own text: the words would go with it.
- * `folder` is the folder's path, or its name on disk.
+ * The documents of `folder` (its path, or its name on disk) the editor holds words for that their
+ * files do not, by slug, composed: a disk may spell a Korean name in parts where the editor has it whole.
+ */
+export function documentsWithUnsavedText(folder: string): string[] {
+  const handleName = folder.split(/[\\/]+/).filter(Boolean).at(-1);
+  const ofFolder = draftStorageKey(vaultScopeKey({ isLocalLoaded: true, handleName }), '').normalize('NFC');
+  const keys = new Set([...typing, ...storedTextKeys()].map((key) => key.normalize('NFC')));
+  return [...keys].filter((key) => key.startsWith(ofFolder)).map((key) => key.slice(ofFolder.length));
+}
+
+/**
+ * Whether the editor holds such words for the file at `path`. Whatever takes a file away again asks
+ * this beside the file's own text: the words would go with it.
  */
 export function editorHoldsText(folder: string, path: string): boolean {
-  const handleName = folder.split(/[\\/]+/).filter(Boolean).at(-1);
-  const key = draftStorageKey(vaultScopeKey({ isLocalLoaded: true, handleName }), path.replace(/\.md$/u, ''));
-  return typing.has(key) || readStoredText(key) !== null;
+  return documentsWithUnsavedText(folder).includes(path.replace(/\.md$/u, '').normalize('NFC'));
 }

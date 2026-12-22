@@ -16,4 +16,7 @@ pub trait VaultWriter {
     /// Deletes the file at the vault-relative `path`, only while it holds `replaces`; a file already
     /// gone is no error.
     fn remove(&self, path: &str, replaces: &[u8]) -> Result<(), String>;
+    /// The person typed words for the file at `path` that it does not hold yet. A file the turn
+    /// made stays while they do: taken away, it would leave them no document to be saved into.
+    fn holds_unsaved_words(&self, path: &str) -> bool;
 }

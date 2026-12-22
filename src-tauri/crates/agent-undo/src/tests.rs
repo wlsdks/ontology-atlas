@@ -9,6 +9,10 @@ use super::*;
 struct PlainWriter(PathBuf);
 
 impl VaultWriter for PlainWriter {
+    fn holds_unsaved_words(&self, _: &str) -> bool {
+        false
+    }
+
     fn write(
         &self,
         path: &str,

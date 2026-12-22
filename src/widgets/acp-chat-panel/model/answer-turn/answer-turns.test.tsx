@@ -20,7 +20,7 @@ const native = vi.hoisted(() => {
   const changes = (id: string) => ({
     conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null,
   });
-  const invoke = async (command: string, args: { conversationId: string; groupId?: string | null }) => {
+  const invoke = async (command: string, args: { conversationId: string; groupId?: string | null; unsaved?: string[] }) => {
     const id = args.conversationId;
     const groups = store.groups.get(id) ?? [];
     if (command === 'agent_undo_begin_turn') {
@@ -39,6 +39,8 @@ const native = vi.hoisted(() => {
       const groupId = args.groupId ?? null;
       store.undoCalls.push(groupId);
       if (groupId !== null && store.broken.has(groupId)) throw new Error('undo-write-failed');
+      const underWords = groups.find((group) => group.id === groupId)?.files.find((file) => file.change === 'created' && args.unsaved?.includes(file.path.replace(/\.md$/u, '')));
+      if (underWords) return { restored: [], refused: [{ id: groupId, files: [{ path: underWords.path, reason: 'edited' }] }], changes: changes(id) };
       const refused = groupId !== null && store.refuse.has(groupId);
       store.groups.set(id, groups.map((group) => (!refused && (groupId === null || group.id === groupId) ? { ...group, undone: true } : group)));
       return { restored: [], refused: refused ? [{ id: groupId, files: [{ path: 'a.md', reason: 'laterWrite' }] }] : [], changes: changes(id) };
@@ -405,7 +407,6 @@ describe('undo', () => {
     const release = holdEditorText(`local:${ROOT.split('/').at(-1)}`, 'one');
     await turns.undo(KEY);
     release();
-    expect(native.store.undoCalls).toEqual([]);
     expect(turnNow()).toMatchObject({ phase: 'settled', undo: { refused: 'edited', file: 'one.md', some: false } });
   });
 

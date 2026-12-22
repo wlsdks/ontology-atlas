@@ -79,17 +79,20 @@ describe('Changed this conversation', () => {
 
     fireEvent.click(within(groups[0]!).getByTestId('agent-undo-group-button'));
     await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
-    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1' });
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1', unsaved: [] });
   });
 
-  it('keeps a page the agent made while the editor holds unsaved words for it', async () => {
-    tauri.invoke.mockImplementation((command: string) => command === 'agent_undo_changes' ? Promise.resolve(rename) : Promise.reject(new Error(`unexpected ${command}`)));
+  it.each([['one group', 'agent-undo-group-button'], ['all of them', 'agent-undo-all']])('names the documents with unsaved words when it undoes %s, and says what stayed for them', async (_what, press) => {
+    tauri.invoke.mockImplementation((command: string, args: { unsaved?: string[] }) => {
+      if (command === 'agent_undo_changes') return Promise.resolve(rename);
+      const files = (args.unsaved ?? []).map((slug) => ({ path: `${slug}.md`, reason: 'edited' }));
+      return Promise.resolve({ restored: [], refused: [{ id: '1-1', files }], changes: rename });
+    });
     show();
     const release = holdEditorText('local:vault', 'concepts/new-name');
-    fireEvent.click((await screen.findAllByTestId('agent-undo-group-button'))[0]!);
+    fireEvent.click((await screen.findAllByTestId(press))[0]!);
     release();
     expect(await screen.findByTestId('agent-undo-refused')).toHaveTextContent('Not undone: concepts/new-name.md.');
-    expect(tauri.invoke.mock.calls.map(([command]) => command)).not.toContain('agent_undo_undo');
   });
 
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
@@ -106,7 +109,7 @@ describe('Changed this conversation', () => {
     expect(await screen.findByTestId('agent-undo-unrecorded')).toHaveTextContent(en.agentUndo.unrecorded);
     fireEvent.click(screen.getByTestId('agent-undo-all'));
     await waitFor(() => expect(screen.queryByTestId('agent-undo-unrecorded')).toBeNull());
-    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: null });
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: null, unsaved: [] });
   });
 
   it('says in the reader\'s words why an undo stopped, never the store\'s English', async () => {
