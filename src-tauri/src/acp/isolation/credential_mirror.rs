@@ -202,6 +202,7 @@ pub(super) enum Mirrored {
     /// The app's keychain item holds it, or the person's own sign-in, which is left alone.
     InKeychain,
     /// The terminal has a login and writing the app's item failed.
+    #[cfg(target_os = "macos")]
     WriteFailed,
     /// No terminal login to copy, or several that disagree.
     Nothing,
@@ -298,12 +299,17 @@ fn terminal_login_file(home: &Path) -> std::path::PathBuf {
 /// Whether a session start would find the login the terminal's own `claude` uses and copy or link
 /// it: its file, or on macOS its keychain item. `None` when the keychain does not answer. Reads
 /// only, and never a secret: a terminal signed in some other way (an API key) keeps neither.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only a keychain can leave the question unanswered"
+    )
+)]
 pub(super) fn terminal_login_is_copyable(home: &Path) -> Option<bool> {
-    if terminal_login_file(home).exists() {
-        return Some(true);
-    }
+    let in_its_file = terminal_login_file(home).exists();
     #[cfg(target_os = "macos")]
-    {
+    if !in_its_file {
         let lookups = [
             DEFAULT_CLAUDE_CREDENTIALS_SERVICE,
             &claude_credentials_service(&home.join(".claude")),
@@ -316,7 +322,7 @@ pub(super) fn terminal_login_is_copyable(home: &Path) -> Option<bool> {
             return None;
         }
     }
-    Some(false)
+    Some(in_its_file)
 }
 
 /// Whether the login a session start would copy is a terminal profile's and can still sign in, for
@@ -339,7 +345,7 @@ pub(super) fn a_profile_login_would_be_copied(home: &Path) -> bool {
 }
 
 /// An access token that has not lapsed, or one a refresh token can renew.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 fn login_can_sign_in(secret: &str, now: time::OffsetDateTime) -> bool {
     let Ok(login) = serde_json::from_str::<serde_json::Value>(secret) else {
         return false;

@@ -93,19 +93,25 @@ pub(crate) fn holds_app_login(runtime_id: &str, app_data_dir: &Path) -> bool {
 }
 
 /// `None` when only the keychain could say, and it does not.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "only a keychain can leave the question unanswered"
+    )
+)]
 fn holds_login(config_dir: &Path) -> Option<bool> {
-    let in_a_file = std::fs::symlink_metadata(config_dir.join(".credentials.json")).is_ok();
-    if in_a_file || signed_in_here(config_dir) {
-        return Some(true);
-    }
+    let in_the_folder = std::fs::symlink_metadata(config_dir.join(".credentials.json")).is_ok()
+        || signed_in_here(config_dir);
     #[cfg(target_os = "macos")]
-    return match look_up(&claude_credentials_service(config_dir)) {
-        Lookup::Present => Some(true),
-        Lookup::Absent => Some(false),
-        Lookup::Unanswered => None,
-    };
-    #[cfg(not(target_os = "macos"))]
-    Some(false)
+    if !in_the_folder {
+        return match look_up(&claude_credentials_service(config_dir)) {
+            Lookup::Present => Some(true),
+            Lookup::Absent => Some(false),
+            Lookup::Unanswered => None,
+        };
+    }
+    Some(in_the_folder)
 }
 
 /// The folders the terminal's login could not be copied into since Atlas started: until a copy

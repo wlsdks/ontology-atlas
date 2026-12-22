@@ -46,8 +46,9 @@ impl IsolationSpec {
 
     /// Claude Code on macOS keeps a login in a keychain item named after the folder; Codex keeps
     /// its own in the folder's file.
+    #[cfg(target_os = "macos")]
     fn keeps_login_in_keychain(&self) -> bool {
-        cfg!(target_os = "macos") && self.id == "claude-acp"
+        self.id == "claude-acp"
     }
 }
 
@@ -322,7 +323,7 @@ fn bring_terminal_login(
             }
             current_login::note_copy(dir, true);
         }
-        Mirrored::WriteFailed | Mirrored::Nothing if source.exists() => {
+        _ if source.exists() => {
             let linked = link_credentials(&source, &link);
             current_login::note_copy(dir, linked.is_ok());
             linked?;
@@ -330,6 +331,7 @@ fn bring_terminal_login(
             // the only working login.
             clear_shadowing_credentials(dir, cli, path_env);
         }
+        #[cfg(target_os = "macos")]
         Mirrored::WriteFailed => current_login::note_copy(dir, false),
         Mirrored::Nothing => {}
     }
