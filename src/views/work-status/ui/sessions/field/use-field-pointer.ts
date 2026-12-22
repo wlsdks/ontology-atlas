@@ -28,6 +28,12 @@ export interface FieldPointer {
 export function useFieldPointer(box: RefObject<HTMLElement | null>, field: FieldGeometry, marks: readonly Mark[]): FieldPointer {
   const [held, setHeld] = useState<{ field: FieldGeometry; pointed: Pointed } | null>(null);
   const resting = useRef<CancelDelay | undefined>(undefined);
+  /** `held` before it is drawn: the pointer may leave in the frame that opens a card. */
+  const latest = useRef(held);
+  const hold = (next: typeof held) => {
+    latest.current = next;
+    setHeld(next);
+  };
   /** Escape closed this dot's card; it stays closed until the pointer finds another. */
   const dismissed = useRef<number | null>(null);
   useEffect(() => () => resting.current?.(), []);
@@ -42,8 +48,9 @@ export function useFieldPointer(box: RefObject<HTMLElement | null>, field: Field
   };
   const turnTo = (next: Pointed | null) => {
     resting.current?.();
-    if (next?.dot === pointed?.dot && next?.isLit === pointed?.isLit) return;
-    resting.current = afterRest(() => setHeld(next && { field, pointed: next }), pointed?.isLit ? LEAVE_REST_MS : OPEN_REST_MS);
+    const open = latest.current?.field === field ? latest.current.pointed : null;
+    if (next?.dot === open?.dot && next?.isLit === open?.isLit) return;
+    resting.current = afterRest(() => hold(next && { field, pointed: next }), open?.isLit ? LEAVE_REST_MS : OPEN_REST_MS);
   };
   const litAt = (event: { clientX: number; clientY: number }) => nearestDot(field, lit, pointOf(event), REACH_PX);
 
@@ -54,7 +61,7 @@ export function useFieldPointer(box: RefObject<HTMLElement | null>, field: Field
     close: () => {
       resting.current?.();
       dismissed.current = pointed?.dot ?? null;
-      setHeld(null);
+      hold(null);
     },
     litAt,
     handlers: {
