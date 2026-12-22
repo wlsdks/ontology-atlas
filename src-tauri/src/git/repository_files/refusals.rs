@@ -12,8 +12,7 @@ use super::listing::{ChangedFile, How, Known, Listing, Mode};
 use super::{ended_by_nul, names_of};
 use crate::git::document::withheld::{FileOnDisk, read_without_links};
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::runner::{filtered_files, run_git, run_git_with_input};
-use crate::git::snapshot::removed_but_kept;
+use crate::git::runner::{file_names, filtered_files, run_git, run_git_with_input};
 
 /// The most of one file that is searched for the marks of a conflict.
 const LONGEST_SEARCHED: u64 = 8 * 1024 * 1024;
@@ -30,7 +29,9 @@ pub(in super::super) enum NoTick {
     OwnRepository,
     /// Only this repository's own config names its filter, which Atlas does not start.
     Filter,
-    /// The names differ only in letter case, which this disk does not tell apart.
+    /// The name it had before still finds a file: itself, when the names differ only in letter case
+    /// and this disk does not tell them apart, or another that stands there again. A commit of both
+    /// names reads each from the disk.
     LetterCase,
     /// A new file outside a sparse checkout, which Git does not take.
     Sparse,
@@ -107,7 +108,7 @@ pub(in super::super) fn judge(
         attributes,
     };
     let (kept, unregistered, outside) = (kept??, unregistered??, outside?);
-    let folded = same_name_to_the_disk(repo_root, files)?;
+    let folded = with_a_file_under_the_old_name(repo_root, files)?;
     for file in files {
         let is_in = |names: &BTreeSet<String>| names.contains(&file.path);
         let reason = if file.how == How::Conflict {
@@ -133,13 +134,38 @@ pub(in super::super) fn judge(
     Ok(judged)
 }
 
-/// The names among `files` that were taken out of Git and still stand on disk.
+/// The names among `files` that were taken out of Git and are still on this computer
+/// (`git rm --cached`). `git commit -- <file>` reads each file of the last commit from the disk again,
+/// ignored or not, so it would record the text the person just took out. Only a commit of the index
+/// alone records such a removal, and that is a terminal's.
 fn kept_on_disk(repo_root: &Path, files: &[ChangedFile]) -> Result<BTreeSet<String>, String> {
     if !files.iter().any(|file| file.how == How::Deleted) {
         return Ok(BTreeSet::new());
     }
-    let kept = removed_but_kept(repo_root, ".")?;
-    Ok(kept.iter().map(|name| readable(name)).collect())
+    let removed = file_names(
+        repo_root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "-z",
+            // Beside a new file with the same text, Git calls the removal a rename.
+            "--no-renames",
+            "--diff-filter=D",
+            "--ignore-submodules=none",
+            "--",
+        ],
+    )?;
+    let held = HeldFiles::of(repo_root);
+    let mut kept = BTreeSet::new();
+    for name in removed {
+        let stands = is_stored_by_git(&held.path(&name));
+        // On a disk that folds letter case the old name still finds a file that was only renamed.
+        if stands && !held.holds(&name)? {
+            kept.insert(readable(&name));
+        }
+    }
+    Ok(kept)
 }
 
 /// The folders whose commit this repository cannot take: a repository that `.gitmodules` does not
@@ -213,9 +239,9 @@ fn outside_the_checkout(
         .collect())
 }
 
-/// The files whose old and new name find one file on this disk: a rename in the index, or a removal
-/// and a new file where Git was told that the disk tells the names apart.
-fn same_name_to_the_disk(
+/// The renamed files whose old name finds a file on this disk, and those of a removal and a new file
+/// where Git was told that the disk tells the two names apart.
+fn with_a_file_under_the_old_name(
     repo_root: &Path,
     files: &[ChangedFile],
 ) -> Result<BTreeSet<String>, String> {
@@ -224,8 +250,7 @@ fn same_name_to_the_disk(
     let mut is_removed_in_name_alone = false;
     for file in files.iter().filter(|file| file.known == Known::Tracked) {
         if let Some(old) = &file.old_path {
-            // Its old name alone says nothing: `add -N` of the new one leaves the old in the index.
-            if held.on_disk(old.as_bytes()) == held.on_disk(file.path.as_bytes()) {
+            if is_stored_by_git(&repo_root.join(old)) {
                 same.insert(file.path.clone());
             }
         } else if file.how == How::Deleted
@@ -244,6 +269,13 @@ fn same_name_to_the_disk(
         }
     }
     Ok(same)
+}
+
+/// Whether a commit of this name would store what stands there: anything but a folder, or a folder
+/// that is a repository.
+pub(in super::super) fn is_stored_by_git(place: &Path) -> bool {
+    std::fs::symlink_metadata(place)
+        .is_ok_and(|found| !found.is_dir() || std::fs::symlink_metadata(place.join(".git")).is_ok())
 }
 
 fn holds_nothing_to_commit(file: &ChangedFile, judged: &Judged) -> bool {

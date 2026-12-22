@@ -24,7 +24,7 @@ mod tests;
 pub(super) use differences::Difference;
 pub(super) use listing::{ChangedFile, How, Listing, Mode, Staged};
 pub(super) use on_disk::{LARGEST_READ, OnDisk, Seen, look_at};
-pub(super) use refusals::{Judged, NoTick, judge};
+pub(super) use refusals::{Judged, NoTick, is_stored_by_git, judge};
 
 /// Files named in one run, so a command line stays under Windows's 32,767 characters.
 const LONGEST_COMMAND_LINE: usize = 16 * 1024;

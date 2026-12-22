@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 #[cfg(unix)]
 use super::differences::one_difference;
-use super::test_support::Planted;
+use super::test_support::{Planted, numbered};
 use super::*;
 use crate::git::runner::hardened_repository;
 
@@ -321,6 +321,28 @@ fn a_name_that_changed_in_letter_case_alone_has_no_tick_where_the_disk_folds_it(
     assert_eq!(
         planted.reasons(),
         reasons([("note.txt", same), ("c.txt", None)])
+    );
+}
+
+/// `git commit --only` reads the old name of a rename from the disk as well.
+#[test]
+fn a_rename_whose_old_name_holds_a_file_again_has_no_tick() {
+    let text = numbered(10);
+    let files = [("old.txt", text.as_str()), ("into", &numbered(12))];
+    let planted = Planted::new("old-name-again", &files);
+    planted.git(&["mv", "old.txt", "new.txt"]);
+    // A folder in the old file's place is no file to read.
+    planted.git(&["mv", "into", "moved"]);
+    planted.write("into/a.txt", "one\n");
+    planted.write("old.txt", "another text\n");
+    assert_eq!(
+        planted.reasons(),
+        reasons([
+            ("new.txt", Some(NoTick::LetterCase)),
+            ("old.txt", None),
+            ("moved", None),
+            ("into/a.txt", None),
+        ])
     );
 }
 

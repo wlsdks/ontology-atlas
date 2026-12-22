@@ -25,6 +25,7 @@ pub(crate) mod remote;
 mod replaced_filter_tests;
 mod repo;
 pub(crate) mod repository_changes;
+pub(crate) mod repository_commit;
 mod repository_files;
 pub(crate) mod repository_history;
 mod runner;

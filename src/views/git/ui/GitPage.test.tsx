@@ -67,7 +67,7 @@ function answerWith(answers: Record<string, Answer> = {}) {
 }
 
 const called = (command: string) => native.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
-const WRITES = ["git_init", "git_set_remote", "git_fetch", "git_pull", "git_push_only", "git_restore_file", "git_snapshot"];
+const WRITES = ["git_init", "git_set_remote", "git_fetch", "git_pull", "git_push_only", "git_restore_file"];
 
 async function openPage(address = "/ko/git/") {
   window.history.replaceState(null, "", address);
