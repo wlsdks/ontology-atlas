@@ -89,7 +89,7 @@ media the product ships
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate a check of your own
 work, except research links (`citation-checker`). Agent models and effort: `docs/engineering/agent-effort.md` (Opus
-judges and builds; lookups run cheaper; none on Fable).
+judges and builds; Sonnet repairs small screens and looks up; none on Fable).
 Disclose shared-context reviews. Subagents do not stash,
 delete worktrees, or run `git add -A`.
 
