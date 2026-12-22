@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import type { GitChangedRow } from "@/shared/lib/git/repository/changes";
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Checkbox, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -82,6 +83,7 @@ export const FileRow = memo(function FileRow({
         onFocus={() => onFocus(index)}
         onClick={() => onOpen(index)}
         onKeyDown={(event) => {
+          if (isImeComposing(event)) return;
           if (event.key === "Enter") onRead(index);
           else if (event.key === " " && !row.noTick) onTick(row.path, !ticked);
           else if (event.key !== " ") return;

@@ -47,11 +47,7 @@ export function Checkbox({ ref, label, tone = "full", indeterminate = false, cla
         <input
           ref={setBox}
           type="checkbox"
-          className={cn(
-            CONTROL_DISABLED_CLASS,
-            "motion-checkbox-box peer col-start-1 row-start-1 m-0 size-4 shrink-0 cursor-[inherit] appearance-none rounded-micro border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
-            BOX[tone],
-          )}
+          className={`${CONTROL_DISABLED_CLASS} motion-checkbox-box peer col-start-1 row-start-1 m-0 size-4 shrink-0 cursor-[inherit] appearance-none rounded-micro border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] ${BOX[tone]}`}
           {...rest}
         />
         {indeterminate ? (
