@@ -126,11 +126,16 @@ the far ends of its lines and the lit capabilities, then lit element names. A
 forced name keeps off every domain title when any placement can, and under a
 lit picture, unless it is the selection or the agent's focus, keeps to the sides
 clear of title blocks when any is and is left out when each of those would
-print within one name pad of another concept's name; the detail panel still lists it. A lit
+print within one name pad of another concept's name, unless it ends one of a
+selection's lines. That end is always named wherever the free map shows it: with
+no clear place beside its mark it takes the nearest clear one two to eight rows
+off it, tied to the mark by a leader, neither of them near the selection's ring;
+and an element's dot that its capability's disc covers comes out over the disc
+while it ends such a line. A lit
 element name also keeps the selected title gap
 from every domain title, prefers a side clear of every disc, never sits on the
 selection's ring, and one with no side clear of names and the ring is left out
-rather than overprinted. Under a lit picture a lit name tries its
+rather than overprinted, unless it ends one of the selection's lines. Under a lit picture a lit name tries its
 sides in a fixed order (right, left, below, above) and takes the first that no
 lit line crosses and no other name or disc occupies. A selection's far end has
 four more sides after those, one row above or below its mark to the right or

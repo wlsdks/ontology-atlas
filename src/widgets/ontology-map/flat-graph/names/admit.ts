@@ -3,7 +3,7 @@ import { crowdShare, LIT_DOT_SHARE, ORPHAN_ROOM } from "../marks";
 import { openedElements } from "../open";
 import { candidates, degreeOf, type Candidate } from "./candidates";
 import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./lit-lines";
-import { chooseSide, elementDotRadius, isStarMember, openDomainStar } from "./sides";
+import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlockOf, hubCaptionBox, orphanCaption, projectName, titleMayRise } from "./titles";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
@@ -11,6 +11,8 @@ import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 
 /** Air, px, the selection's name keeps from every disc not its own. */
 const SELECTED_NAME_AIR_PX = 8;
+/** Air, px, a far end's name set off its mark keeps from the selection's ring, so it never reads as the selection's. */
+const FAR_NAME_AIR_PX = 24;
 /** The axes a free map may cut an open star's rim along. */
 const AXES = ["x", "y"] as const;
 
@@ -67,11 +69,12 @@ export function admit(
   const ringCentre = selectedId !== null ? layout.positions.get(selectedId) ?? null : null;
   const ringRadius = selectedId !== null ? (input.discRadius(selectedId) + tokens.selectedRingGapPx + tokens.selectedRingPx) / scale : 0;
   // The ring is a circle: a name beside it on a diagonal is clear of it, which its bounding box would deny.
-  const onRing = (at: Point, group: readonly PlacedName[]) => ringCentre !== null && group.some((n) => {
+  const onRing = (at: Point, group: readonly PlacedName[], airPx = 0) => ringCentre !== null && group.some((n) => {
     const b = worldBox(at, n.box, scale);
     const dx = Math.max(b.minX - ringCentre.x, 0, ringCentre.x - b.maxX);
     const dy = Math.max(b.minY - ringCentre.y, 0, ringCentre.y - b.maxY);
-    return dx * dx + dy * dy < ringRadius * ringRadius;
+    const reach = ringRadius + airPx / scale;
+    return dx * dx + dy * dy < reach * reach;
   });
   const fan = input.selected ? openedElements(model, layout, input.focusId, tokens, input.focusId === null ? 0 : input.discRadius(input.focusId), scale, input.growth) : null;
   const fanCentre = fan ? layout.positions.get(fan.capabilityId)! : null;
@@ -389,6 +392,32 @@ export function admit(
       conceptNames.add(at, n.box);
     }
   };
+  /** Whether `cand` is the far end of one of the selection's lines, outside its open star, whose members have sides of their own. */
+  const isFarEnd = (cand: Candidate) => selectedId !== null && cand.id !== selectedId && input.named.has(cand.id) && !isStarMember(input, cand.id);
+  const farTries = (cand: Candidate): PlacedName[][] => {
+    const beside = cand.tries().flat().find((n) => n.dy === 0);
+    const at = anchor(cand.id);
+    // Neither the name nor its leader comes near the selection's ring, or it would read as the selection's.
+    const offSelection = (group: readonly PlacedName[]) => !onRing(at, group, FAR_NAME_AIR_PX) && !group.some((n) => {
+      if (ringCentre === null) return false;
+      const s = leaderSegment(n, Math.abs(n.dx) - tokens.nameGapPx, tokens.namePadPx);
+      const r = ringRadius;
+      return segmentCrossesBox(at.x + s.x0 / scale, at.y + s.y0 / scale, at.x + s.x1 / scale, at.y + s.y1 / scale, { minX: ringCentre.x - r, maxX: ringCentre.x + r, minY: ringCentre.y - r, maxY: ringCentre.y + r });
+    });
+    return beside ? farNames(beside, tokens).filter(offSelection) : [];
+  };
+  /** Names `cand` off its mark, at the first place clear of every mark, name and title across the step, off the lit lines where one is. */
+  const placeFar = (cand: Candidate) => {
+    const at = anchor(cand.id);
+    const clear = (group: readonly PlacedName[]) => offAllMarks(at, group) && !hits(words, at, group) && offTitles(at, group, 0) && leaderClearAt(at, group);
+    const chosen = chooseSide(farTries(cand), clear, (group) => crossed(at, group));
+    if (!chosen) return;
+    for (const n of chosen.side) {
+      n.backed = chosen.backed;
+      place(n);
+      conceptNames.add(at, n.box);
+    }
+  };
   const alternates = new Map<string, PlacedName[]>();
   const fallbacks = new Map<string, PlacedName[]>();
   const sideCosts: number[] = [];
@@ -571,6 +600,9 @@ export function admit(
   if (starDomain !== null) placeStarMembers();
   if (input.lit !== null) for (const cand of pending) if (!ids.has(cand.id) && !cand.element && input.lit.has(cand.id) && !isStarMember(input, cand.id)) tryPlace(cand, false, false, "row");
   for (const cand of pending) if (!ids.has(cand.id) && input.named.has(cand.id)) tryPlace(cand, true);
+  // A line that ends at a mark without a name leaves the person to guess: a far end crowded out of every
+  // place beside its mark takes the nearest clear one off it. O(unnamed ends × `FAR_ROWS` × names).
+  for (const cand of pending) if (!ids.has(cand.id) && isFarEnd(cand)) placeFar(cand);
   // A folded star is a mass: at rest it names only its most connected few, and a folded orphan group none.
   const folded = (roomKey: string) => crowdShare(layout, roomKey, tokens, lowest, input.growth) < 1;
   const restNames = new Map<string, number>();
@@ -628,14 +660,18 @@ export function admit(
     const keeps = n.id === input.focusId || input.named.has(n.id) || fan?.offsets.has(n.id) === true;
     if ((n.role === "capability" || n.role === "element") && keeps && !offAllMarks(anchor(n.id), [n])) n.backed = true;
   }
+  // The far end of a selection's line, named or not, keeps every place it may take, so the frame can
+  // name it wherever the free map shows it.
   // Every other capability a step names keeps its remaining one-line sides, so the frame can name it
   // clear of chrome its own side runs under: a zoom that pushes a name under a panel moves it rather
   // than dropping it. The focus is never hidden, and a member's sides were kept above. O(names × sides).
   for (const cand of pending) {
-    if (cand.element || cand.id === input.focusId || !ids.has(cand.id) || fallbacks.has(cand.id) || alternates.has(cand.id) || !model.capabilityById.has(cand.id)) continue;
+    const farEnd = isFarEnd(cand);
+    if (!farEnd && (cand.element || cand.id === input.focusId || !ids.has(cand.id) || fallbacks.has(cand.id) || alternates.has(cand.id) || !model.capabilityById.has(cand.id))) continue;
     const all = cand.tries();
     const chosen = sides.get(cand.id);
-    const rest = all.flatMap((group, i) => (i !== chosen && group.length === 1 && group[0]!.leader !== true ? [group[0]!] : []));
+    const rest = all.flatMap((group, i) => (i !== chosen && group.length === 1 && (farEnd || group[0]!.leader !== true) ? [group[0]!] : []));
+    if (farEnd) for (const group of farTries(cand)) rest.push(...group);
     if (rest.length > 0) fallbacks.set(cand.id, rest);
   }
   const anchors = new Map<string, Point>();

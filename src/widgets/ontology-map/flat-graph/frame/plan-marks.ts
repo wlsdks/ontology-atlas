@@ -219,6 +219,8 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
     // Only a disc larger than the dot covers it, and never the selection's own, which its ring marks.
     const coverR = !visible || elementId === F.selectedId || elementId === F.leavingId ? 0 : itemR;
     let clear = coverR > r ? Math.hypot(elementAt.x - itemAt.x, elementAt.y - itemAt.y) - coverR - r : ROOM_WHOLE_PX;
+    // A selection's line may end at a dot its capability's disc covers: the dot comes out over the disc, or the line would point at nothing.
+    if (attention.selected && attention.named.has(elementId)) clear = Math.max(clear, ROOM_WHOLE_PX * F.focusness);
     if (visible && elementId !== F.selectedId && elementId !== F.leavingId && movedRoom(elementId) !== undefined) clear = Math.min(clear, crowdClear(elementId, r, elementAt));
     const shown = uncovered * smoothstep(ROOM_GONE_PX, ROOM_WHOLE_PX, clear);
     if (shown <= DRAWN_INK) continue;

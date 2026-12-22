@@ -718,7 +718,7 @@ describe("selection reach", () => {
     expect(reachText(labels, { needs: 0, neededBy: 0 })).toBeNull();
   });
 
-  it.each(VAULTS)("prints no concept name over another for any selection in the %s vault, leaving out the name that would", (_name, vault) => {
+  it.each(VAULTS)("prints no concept name over another for any selection in the %s vault, and leaves none of its ends out", (_name, vault) => {
     const layout = layoutOf(vault);
     const overprinted: string[] = [];
     let leftOut = 0;
@@ -762,7 +762,7 @@ describe("selection reach", () => {
     expect(strayLeaders, "only a far end's name leaves its row").toEqual([]);
     expect(struckNames, "no leader runs through a name").toEqual([]);
     expect(hoverLeaders, "pointing moves no name off its row").toEqual([]);
-    expect(leftOut, "some selection has a capability name with no legible side").toBeGreaterThan(0);
+    expect(leftOut, "a far end with no name").toBe(0);
     expect(overprinted).toEqual([]);
   });
 
@@ -792,7 +792,7 @@ describe("selection reach", () => {
     }
   });
 
-  it("drops a lit element name with no free side rather than overprint, after the selection and capabilities", () => {
+  it("sets a lit element's name off its mark where no side is free, rather than drop or overprint it", () => {
     const elementIds = Array.from({ length: 8 }, (_, k) => `x${k}`);
     const crowded = modelOf(
       [...nodes, ...elementIds.map((id) => ({ id, kind: "element", title: `implementation role ${id}` }))],
@@ -807,9 +807,7 @@ describe("selection reach", () => {
       for (const id of ["b", "c", "e", "f", "g"]) expect(admitted.ids.has(id), `capability ${id} at ${scale}`).toBe(true);
       expect(overlapping(admitted.names.filter((n) => n.role !== "domain" && n.role !== "units" && n.role !== "project"), layout, scale, fanAnchors(crowded, layout, scale, "a")), `at ${scale}`).toEqual([]);
     });
-    const namedElements = admissions.map((admitted) => elementIds.filter((id) => admitted.ids.has(id)).length);
-    expect(namedElements[0], "a crowded zoom drops element names").toBeLessThan(elementIds.length);
-    expect(namedElements.at(-1), "a closer zoom names more of them").toBeGreaterThan(namedElements[0]!);
+    for (const admitted of admissions) expect(elementIds.filter((id) => !admitted.ids.has(id))).toEqual([]);
   });
 });
 

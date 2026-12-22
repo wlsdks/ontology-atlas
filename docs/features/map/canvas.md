@@ -258,7 +258,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   gaps between tiles, never across one. "◐ Code changed only" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
-  the tiles (8–96 px): names appear once every name fits its face, title
+  the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
   names from 28 px, and below that each region is one nameplate; "⬡ Region names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
