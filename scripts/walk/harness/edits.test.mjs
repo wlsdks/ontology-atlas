@@ -24,7 +24,7 @@ test("every edit still fits the source it changes", () => {
   }
 });
 
-test("no file panel and no other program can open from a hidden walk", () => {
+test("no file panel, no other program and no Trash of the person's is reached from a hidden walk", () => {
   const files = rustSources();
   assert.ok(files.length > 100, `read ${files.length} Rust files`);
   const left = files

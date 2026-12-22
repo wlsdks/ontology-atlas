@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use confined_files::next_unguessable_temporary_name;
 
 use super::Standing;
+use crate::coded_error::coded;
 
 /// Whether nothing stands at `path` of the repository and nothing on the way to it but folders.
 /// Git, told to write a file there, first deletes what does: a folder with all it holds, or a file
@@ -70,11 +71,11 @@ impl Aside {
 
     /// Back to its place. When something stands there by now the file stays aside, and the error
     /// says where.
-    pub(in super::super) fn give_back(self) -> io::Result<()> {
+    pub(in super::super) fn give_back(self) -> Result<(), String> {
         let back = move_exclusively(&self.file, &self.place);
         let path = self.path.clone();
         self.over();
-        back.map_err(|error| io::Error::new(error.kind(), format!("{error}: {path}")))
+        back.map_err(|error| coded("git-file-aside", format!("{error}: {path}")))
     }
 
     /// The act is done and the file is needed no more.

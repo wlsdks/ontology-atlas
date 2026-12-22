@@ -47,9 +47,7 @@ pub(super) fn put_back(repo_root: &Path, number: u32) -> Result<GitPutBackAnswer
     }
     let mut changed = Vec::new();
     for file in wanted {
-        let is_back = write(repo_root, &file)
-            .map_err(|error| coded("git-put-back-failed", format!("{}: {error}", file.path)))?;
-        if is_back {
+        if write(repo_root, &file)? {
             let_go(file.number);
         } else {
             changed.push(file);
@@ -82,29 +80,31 @@ fn let_go(number: u32) {
 }
 
 /// Whether the file is back: not when its place holds what the act did not leave there.
-fn write(repo_root: &Path, file: &Wanted) -> std::io::Result<bool> {
+fn write(repo_root: &Path, file: &Wanted) -> Result<bool, String> {
+    let failed =
+        |error: std::io::Error| coded("git-put-back-failed", format!("{}: {error}", file.path));
     let place = repo_root.join(&file.path);
     let now = Left::read(repo_root, &file.path);
     if now == Left::Nothing {
         if !is_free(repo_root, &file.path) {
             return Ok(false);
         }
-        return match Ready::beside(&place, &file.was)? {
-            Some(ready) => is_placed(ready.place(&place)),
+        return match Ready::beside(&place, &file.was).map_err(failed)? {
+            Some(ready) => is_placed(ready.place(&place)).map_err(failed),
             None => Ok(true),
         };
     }
     if !file.left.is_still(&now) {
         return Ok(false);
     }
-    let ready = Ready::beside(&place, &file.was)?;
-    let replaced = Aside::take(repo_root, &file.path)?;
+    let ready = Ready::beside(&place, &file.was).map_err(failed)?;
+    let replaced = Aside::take(repo_root, &file.path).map_err(failed)?;
     if !file.left.is_still(&Left::read(repo_root, replaced.path())) {
         replaced.give_back()?;
         return Ok(false);
     }
     if let Some(ready) = ready
-        && !is_placed(ready.place(&place))?
+        && !is_placed(ready.place(&place)).map_err(failed)?
     {
         // What the act left is in Git, or in what replaced it.
         replaced.throw_away();

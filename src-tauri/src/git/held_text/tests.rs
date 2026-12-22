@@ -282,7 +282,7 @@ fn a_file_taken_aside_and_left_there_goes_back_unless_another_took_its_place() {
     let kept = aside.path().to_string();
     planted.write("notes/b.txt", "newer\n");
     let error = aside.give_back().unwrap_err();
-    assert!(error.to_string().contains(&kept), "{error}");
+    assert!(error.contains("git-file-aside") && error.contains(&kept));
     assert_eq!(text(&planted, "notes/b.txt"), "newer\n");
     assert_eq!(text(&planted, &kept), "one\n");
 }

@@ -11,8 +11,10 @@ use crate::git::briefing::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
+use crate::git::discard::{git_discard, git_discard_ask};
 use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
+use crate::git::held_text::{git_held_text, git_held_texts, git_put_back};
 use crate::git::incoming::git_incoming;
 use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
@@ -92,7 +94,79 @@ fn per_briefed_path(
     asked.paths.iter().map(read).collect()
 }
 
-const READS: [(&str, Read); 15] = [
+/// Name, old name and stamp of each changed file of the repository at `vault`.
+fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
+    let changes = json!(git_repository_changes(vault.to_string()).unwrap_or_default());
+    let rows = changes["rows"].as_array().cloned().unwrap_or_default();
+    rows.iter()
+        .map(|row| {
+            let text = |name: &str| row[name].as_str().map(str::to_string);
+            (
+                text("path").unwrap(),
+                text("oldPath"),
+                text("stamp").unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap().flatten() {
+        let (at, kind) = (to.join(entry.file_name()), entry.file_type().unwrap());
+        if kind.is_dir() {
+            copy_folder(&entry.path(), &at);
+        } else if kind.is_symlink() {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(fs::read_link(entry.path()).unwrap(), at).unwrap();
+        } else {
+            fs::copy(entry.path(), at).unwrap();
+        }
+    }
+}
+
+/// Every answer about the files that can be discarded, once each is and somebody changed it again.
+/// It changes a copy, for the other reads.
+fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
+    let copy = crate::test_folder::TestFolder::plain("sweep-discard");
+    let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
+    let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
+    copy_folder(&root, &copy);
+    let vault = copy.to_string_lossy().into_owned();
+    let mut answers = Vec::new();
+    for (path, old_path, stamp) in changed_files(&vault) {
+        answers.push(answered(git_discard(
+            vault.clone(),
+            path.clone(),
+            old_path,
+            stamp,
+            true,
+            None,
+        )));
+        // A name whose folder is a file or a link now stays as it is.
+        let _ = fs::write(copy.join(path), "newer\n");
+    }
+    let held = json!(git_held_texts(vault.clone()).unwrap());
+    answers.push(held.to_string());
+    for act in held.as_array().unwrap() {
+        let number = u32::try_from(act["putBack"].as_u64().unwrap()).unwrap();
+        answers.push(answered(git_held_text(vault.clone(), number)));
+        answers.push(answered(git_put_back(vault.clone(), number)));
+    }
+    answers
+}
+
+const READS: [(&str, Read); 17] = [
+    ("git_discard_ask", |asked| {
+        changed_files(&asked.vault)
+            .into_iter()
+            .map(|(path, old_path, stamp)| {
+                answered(git_discard_ask(asked.vault.clone(), path, old_path, stamp))
+            })
+            .collect()
+    }),
+    // With the answers of the press, the list and Put back.
+    ("git_held_text", discarded_and_changed_again),
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -209,9 +283,13 @@ const READS: [(&str, Read); 15] = [
     }),
 ];
 
-/// Registered `git::` commands that no scenario here covers: they write, or send names, times,
+/// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+const NOT_READ_HERE: [&str; 36] = [
+    "git_discard",
+    "git_held_texts",
+    "git_put_back",
+    "git_show_trashed",
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -320,7 +398,12 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
     let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
     // The rows of the status carry names and states alone, and the count is a number.
-    let without_text = ["git_status", "git_incoming", "git_changed_file_count"];
+    let without_text = [
+        "git_status",
+        "git_incoming",
+        "git_changed_file_count",
+        "git_discard_ask",
+    ];
     sent.retain(|name| !without_text.contains(name));
     // Its folder cannot be planted elsewhere, see `bound_vault`.
     #[cfg(not(unix))]
