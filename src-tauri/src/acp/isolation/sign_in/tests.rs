@@ -39,7 +39,7 @@ fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
     assert_eq!(sign_in_isolated(&checks, &config, "/bin"), Ok(()));
     assert!(signed_in_here(&config));
 
-    forget_signed_in_here(&config);
+    forget_signed_in_here(&config).expect("the mark goes");
     let refused = fake_cli(&base, "exit 1");
     assert!(sign_in_isolated(&refused, &config, "/bin").is_err());
     assert!(!signed_in_here(&config), "a failed sign-in left the mark");

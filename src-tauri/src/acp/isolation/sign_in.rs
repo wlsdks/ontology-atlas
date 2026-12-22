@@ -19,8 +19,8 @@ pub(crate) fn signed_in_here(config_dir: &Path) -> bool {
     mark_path(config_dir).is_file()
 }
 
-pub(crate) fn forget_signed_in_here(config_dir: &Path) {
-    let _ = std::fs::remove_file(mark_path(config_dir));
+pub(super) fn forget_signed_in_here(config_dir: &Path) -> std::io::Result<()> {
+    super::gone(std::fs::remove_file(mark_path(config_dir)))
 }
 
 fn mark_path(config_dir: &Path) -> PathBuf {

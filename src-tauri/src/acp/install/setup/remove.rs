@@ -48,9 +48,8 @@ pub(crate) fn remove_setup(runtime_id: &str, app_data: &Path) -> Result<(), Stri
 
     // The same deletion as Reconnect, without preparing the folder again.
     if crate::acp::isolation::isolation_for(runtime_id).is_some() {
-        let dir = app_data.join("agent-config").join(runtime_id);
-        crate::acp::isolation::remove_shadow_credentials(&dir);
-        gone(std::fs::remove_dir_all(&dir))?;
+        crate::acp::isolation::clear_app_folder(runtime_id, app_data)
+            .map_err(|kept| format!("remove-failed:{kept}"))?;
     }
     Ok(())
 }

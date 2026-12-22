@@ -1,4 +1,4 @@
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -14,6 +14,15 @@ pub(crate) fn run(
     limit: Duration,
     max_bytes: u64,
 ) -> Result<(bool, String), CaptureError> {
+    run_to_exit(command, limit, max_bytes).map(|(status, stdout)| (status.success(), stdout))
+}
+
+/// As `run`, for a caller whose program says different things with different exit codes.
+pub(crate) fn run_to_exit(
+    command: Command,
+    limit: Duration,
+    max_bytes: u64,
+) -> Result<(ExitStatus, String), CaptureError> {
     // Synchronous callers also occupy Tauri's workers; this runtime drives its own I/O and timer.
     std::thread::Builder::new()
         .name("bounded-output".into())
@@ -33,7 +42,7 @@ async fn capture(
     command: Command,
     limit: Duration,
     max_bytes: u64,
-) -> Result<(bool, String), CaptureError> {
+) -> Result<(ExitStatus, String), CaptureError> {
     #[cfg(unix)]
     let command = {
         use std::os::unix::process::CommandExt;
@@ -52,7 +61,7 @@ async fn capture(
     let result = tokio::time::timeout(limit, async {
         let text = read_pipe(stdout, max_bytes).await?;
         let status = child.wait().await.map_err(|_| CaptureError::Unavailable)?;
-        Ok((status.success(), text))
+        Ok((status, text))
     })
     .await;
     let error = match result {

@@ -335,7 +335,7 @@ fn each_verb_is_the_one_the_program_takes() {
 fn a_test_builds_keychain_command_runs_a_stand_in() {
     use super::test_support::KeychainStandIn;
 
-    assert_eq!(super::keychain_command().get_program(), "/usr/bin/false");
+    assert_eq!(super::keychain_command().get_program(), "/bin/sh");
 
     let stand_in = KeychainStandIn::install(&[]);
     let program = super::keychain_command().get_program().to_owned();
@@ -344,7 +344,7 @@ fn a_test_builds_keychain_command_runs_a_stand_in() {
         "the stand-in runs from the test's folder: {program:?}"
     );
     drop(stand_in);
-    assert_eq!(super::keychain_command().get_program(), "/usr/bin/false");
+    assert_eq!(super::keychain_command().get_program(), "/bin/sh");
 
     let again = KeychainStandIn::install(&[(&["probe", "-s", "item"], "answer")]);
     let output = super::keychain_command()

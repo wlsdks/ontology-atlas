@@ -1,22 +1,24 @@
 mod credential_mirror;
 mod keychain;
+mod removal;
 mod sign_in;
 
+#[cfg(all(target_os = "macos", test))]
+pub(crate) use keychain::test_support as test_keychain;
+pub(crate) use removal::{clear_app_folder, gone, remove_app_login};
 pub(crate) use sign_in::{
     SIGN_IN_FOLDER_ENV, sign_in_command, sign_in_isolated, signed_in_here, stop_sign_in,
 };
 
 use std::path::{Path, PathBuf};
 
-#[cfg(target_os = "macos")]
-use super::bounded_command::KEYCHAIN_PROBE_TIMEOUT;
 use super::bounded_command::{LOGIN_PROBE_TIMEOUT, bounded_output};
 use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;
 use credential_mirror::mirror_terminal_login;
 #[cfg(target_os = "macos")]
-use keychain::{DELETE_ITEM, FIND_ITEM, keychain_command};
+use keychain::{DELETE_ITEM, Lookup, keychain_command, look_up};
 
 /// Only measured executors: guessed env vars or credential files silently break login.
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +30,21 @@ pub(crate) struct IsolationSpec {
     pub user_config_dir: &'static str,
     /// The settings file `prepare_isolated_config` writes, whose presence says the folder is prepared.
     pub settings_file: &'static str,
+    /// What the agent keeps its conversations in, and lists them from. Remove and Reconnect leave
+    /// these and delete everything else, so a file nobody listed here never keeps an account.
+    pub chats: &'static [&'static str],
+}
+
+impl IsolationSpec {
+    pub(crate) fn dir(&self, app_data_dir: &Path) -> PathBuf {
+        app_data_dir.join("agent-config").join(self.id)
+    }
+
+    /// Claude Code on macOS keeps a login in a keychain item named after the folder; Codex keeps
+    /// its own in the folder's file.
+    fn keeps_login_in_keychain(&self) -> bool {
+        cfg!(target_os = "macos") && self.id == "claude-acp"
+    }
 }
 
 const ISOLATION: &[IsolationSpec] = &[
@@ -37,6 +54,7 @@ const ISOLATION: &[IsolationSpec] = &[
         credentials_file: ".credentials.json",
         user_config_dir: ".claude",
         settings_file: "settings.json",
+        chats: &["projects"],
     },
     IsolationSpec {
         id: "codex-acp",
@@ -44,6 +62,9 @@ const ISOLATION: &[IsolationSpec] = &[
         credentials_file: "auth.json",
         user_config_dir: ".codex",
         settings_file: "config.toml",
+        // Codex builds the rest (`state_<n>.sqlite`) again from these; a chat's name is only in the
+        // index.
+        chats: &["sessions", "archived_sessions", "session_index.jsonl"],
     },
 ];
 
@@ -51,11 +72,18 @@ pub(crate) fn isolation_for(id: &str) -> Option<&'static IsolationSpec> {
     ISOLATION.iter().find(|s| s.id == id)
 }
 
+/// Claude Code deletes a chat nobody opened for this many days, 30 unless told otherwise. A chat
+/// Remove promised to keep must not go that way later.
+const KEPT_CHAT_DAYS: u32 = 3650;
+
 /// Sessions never inherit the user's global settings: pre-allowed entries such as `Bash(*)`
 /// pass in every mode, so these settings, not the protocol, make the gate. Nothing is allowed;
 /// only secret files are denied.
 fn isolated_claude_settings() -> String {
-    let settings = serde_json::json!({ "permissions": isolated_claude_permissions() });
+    let settings = serde_json::json!({
+        "permissions": isolated_claude_permissions(),
+        "cleanupPeriodDays": KEPT_CHAT_DAYS,
+    });
     format!("{settings:#}\n")
 }
 
@@ -222,7 +250,7 @@ pub(crate) fn prepare_isolated_config(
     let spec =
         isolation_for(runtime_id).ok_or_else(|| format!("isolation-unsupported:{runtime_id}"))?;
 
-    let dir = app_data_dir.join("agent-config").join(spec.id);
+    let dir = spec.dir(app_data_dir);
     std::fs::create_dir_all(&dir).map_err(|err| format!("config-dir-failed:{err}"))?;
 
     let settings = if spec.id == "codex-acp" {
@@ -261,11 +289,7 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
     {
         let service = claude_credentials_service(config_dir);
         // Check first: deleting a missing item can raise a macOS approval dialog.
-        let mut find = keychain_command();
-        find.args([FIND_ITEM, "-s", &service]);
-        // An `svce` line means the item exists.
-        let found = bounded_output(find, KEYCHAIN_PROBE_TIMEOUT);
-        if !found.is_some_and(|out| out.contains(&service)) {
+        if look_up(&service) != Lookup::Present {
             return;
         }
 
@@ -289,29 +313,6 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (config_dir, cli, path_env);
-    }
-}
-
-/// Unconditional, because it runs only on an explicit "reconnect".
-pub(crate) fn remove_shadow_credentials(config_dir: &Path) {
-    // The item is the app's own sign-in when marked; without it the mark would keep the folder
-    // from following the terminal again.
-    sign_in::forget_signed_in_here(config_dir);
-    #[cfg(target_os = "macos")]
-    {
-        let service = claude_credentials_service(config_dir);
-        let mut find = keychain_command();
-        find.args([FIND_ITEM, "-s", &service]);
-        if !bounded_output(find, KEYCHAIN_PROBE_TIMEOUT).is_some_and(|out| out.contains(&service)) {
-            return;
-        }
-        let mut del = keychain_command();
-        del.args([DELETE_ITEM, "-s", &service]);
-        let _ = bounded_output(del, KEYCHAIN_PROBE_TIMEOUT);
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = config_dir;
     }
 }
 
@@ -354,11 +355,11 @@ pub(crate) fn probe_isolated_logged_out(
 pub(crate) fn shadow_credentials_present(config_dir: &Path) -> Option<bool> {
     #[cfg(target_os = "macos")]
     {
-        let service = claude_credentials_service(config_dir);
-        let mut find = keychain_command();
-        find.args([FIND_ITEM, "-s", &service]);
-        let out = bounded_output(find, KEYCHAIN_PROBE_TIMEOUT)?;
-        Some(out.contains(&service))
+        match look_up(&claude_credentials_service(config_dir)) {
+            Lookup::Present => Some(true),
+            Lookup::Absent => Some(false),
+            Lookup::Unanswered => None,
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {

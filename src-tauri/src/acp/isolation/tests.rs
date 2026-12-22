@@ -1,7 +1,7 @@
 use super::*;
 use crate::acp::registry::registry_agent;
 #[cfg(target_os = "macos")]
-use keychain::test_support::KeychainStandIn;
+use keychain::{FIND_ITEM, test_support::KeychainStandIn};
 
 /// One keychain call on the app folder's own item, as the stand-in logs it.
 #[cfg(target_os = "macos")]
@@ -50,6 +50,14 @@ fn isolated_config_never_inherits_a_permissive_allow_list() {
             .all(|rule| rule.as_str().is_some_and(|r| r.starts_with("Read(//**/"))),
         "deny holds only read rules for secret files"
     );
+}
+
+/// Claude Code deletes a chat untouched for 30 days unless the settings say otherwise, and a chat
+/// Remove promised to keep must still be there after that.
+#[test]
+fn the_settings_keep_a_chat_nobody_opens_for_ten_years() {
+    let settings: serde_json::Value = serde_json::from_str(&isolated_claude_settings()).unwrap();
+    assert_eq!(settings["cleanupPeriodDays"], 3650);
 }
 
 /// Claude Code turns a read deny into a sandbox read deny: one on `.git` makes `git status` fail
@@ -391,37 +399,6 @@ fn the_app_folder_status_check_ignores_an_inherited_environment() {
     assert_eq!(logged_out, Some(true));
 }
 
-#[test]
-fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
-    let dir_temp = tempfile::tempdir().expect("a temporary folder");
-    let dir = dir_temp.path().join("atlas-acp-forget");
-    std::fs::create_dir_all(&dir).expect("folder");
-    std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
-    #[cfg(target_os = "macos")]
-    let keychain = keychain_holding_the_app_item(&dir);
-    remove_shadow_credentials(&dir);
-    assert!(!signed_in_here(&dir));
-    #[cfg(target_os = "macos")]
-    assert_eq!(
-        keychain.calls(),
-        [
-            app_item_call(FIND_ITEM, &dir),
-            app_item_call(DELETE_ITEM, &dir),
-        ],
-        "the app's own item is looked up, then deleted"
-    );
-}
-
-/// Deleting a missing item can raise a macOS approval dialog, so reconnect only looks.
-#[cfg(target_os = "macos")]
-#[test]
-fn reconnect_leaves_a_missing_app_item_alone() {
-    let dir = crate::test_folder::TestFolder::new("acp-forget-none");
-    let keychain = KeychainStandIn::install(&[]);
-    remove_shadow_credentials(&dir);
-    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
-}
-
 /// The doctor's shadow check reads the item's presence from the lookup alone.
 #[cfg(target_os = "macos")]
 #[test]
@@ -432,9 +409,17 @@ fn the_doctor_learns_whether_the_app_item_exists() {
         assert_eq!(shadow_credentials_present(&dir), Some(true));
         assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
     }
-    let keychain = KeychainStandIn::install(&[]);
-    assert_eq!(shadow_credentials_present(&dir), Some(false));
-    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+    {
+        let keychain = KeychainStandIn::install(&[]);
+        assert_eq!(shadow_credentials_present(&dir), Some(false));
+        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+    }
+    let _locked = KeychainStandIn::locked();
+    assert_eq!(
+        shadow_credentials_present(&dir),
+        None,
+        "a keychain that does not answer read as one without the item"
+    );
 }
 
 /// An app item shadowing the linked terminal login is deleted only when the folder's own status

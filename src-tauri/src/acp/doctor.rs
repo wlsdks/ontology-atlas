@@ -168,7 +168,7 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     let Some(spec) = acp::isolation::isolation_for(ctx.runtime_id) else {
         return finish(out);
     };
-    let dir = ctx.app_data_dir.join("agent-config").join(spec.id);
+    let dir = spec.dir(ctx.app_data_dir);
     out.push(if dir.join(spec.settings_file).is_file() {
         AcpCheck::ok("config-dir", Some(dir.display().to_string()))
     } else {
@@ -248,12 +248,6 @@ fn finish(mut out: Vec<AcpCheck>) -> Vec<AcpCheck> {
     out
 }
 
-/// Only executors with measured isolation have one.
-fn isolated_dir(ctx: &DoctorContext<'_>) -> Option<PathBuf> {
-    acp::isolation::config_env_for(ctx.runtime_id)?;
-    Some(ctx.app_data_dir.join("agent-config").join(ctx.runtime_id))
-}
-
 fn npx_package(ctx: &DoctorContext<'_>) -> Option<String> {
     match &acp::registry::registry_agent(ctx.runtime_id)?.launch {
         acp::registry::RegistryLaunch::Npx { package, .. } => Some(package.clone()),
@@ -276,9 +270,10 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
         // mirror is removed first, or the preparation finds it already matching and keeps it.
         "config-dir" | "credentials-link" | "shadow-keychain" => {
             if check_id == "shadow-keychain"
-                && let Some(dir) = isolated_dir(ctx)
+                && let Some(spec) = acp::isolation::isolation_for(ctx.runtime_id)
             {
-                acp::isolation::remove_shadow_credentials(&dir);
+                acp::isolation::remove_app_login(spec.id, &spec.dir(ctx.app_data_dir))
+                    .map_err(|kept| format!("repair-failed:{kept}"))?;
             }
             acp::isolation::prepare_isolated_config(
                 ctx.runtime_id,
@@ -315,22 +310,16 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
     }
 }
 
-/// Deletes only what the app created (config folder, link, keychain item, a login made in the
-/// app included) and rebuilds, or the next session starts without a gate or fails.
+/// Deletes what the app keeps in the agent's folder (its sign-in, settings and links, a login made
+/// in the app included) but the past chats, and builds the settings again, or the next session
+/// starts without a gate. A sign-in that stays stops it before anything else is deleted.
 pub(crate) fn reset_connection(ctx: &DoctorContext<'_>) -> Result<(), String> {
-    let Some(dir) = isolated_dir(ctx) else {
+    if acp::isolation::isolation_for(ctx.runtime_id).is_none() {
         // Nothing app-created to delete, so success.
         return Ok(());
-    };
-
-    acp::isolation::remove_shadow_credentials(&dir);
-
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => return Err(format!("reset-failed:{err}")),
     }
-
+    acp::isolation::clear_app_folder(ctx.runtime_id, ctx.app_data_dir)
+        .map_err(|kept| format!("reset-failed:{kept}"))?;
     acp::isolation::prepare_isolated_config(
         ctx.runtime_id,
         ctx.app_data_dir,
@@ -486,6 +475,9 @@ mod tests {
 
         let dir = app_data.join("agent-config").join("claude-acp");
         std::fs::write(dir.join("junk.json"), "{}").unwrap();
+        let chat = dir.join("projects").join("chat.jsonl");
+        std::fs::create_dir_all(dir.join("projects")).unwrap();
+        std::fs::write(&chat, "what was said").unwrap();
 
         reset_connection(&c).unwrap();
 
@@ -493,6 +485,7 @@ mod tests {
             !dir.join("junk.json").exists(),
             "the old file survived relinking"
         );
+        assert_eq!(std::fs::read_to_string(&chat).unwrap(), "what was said");
         // Deleting alone leaves the next session without a gate.
         assert!(
             dir.join("settings.json").is_file(),
@@ -501,6 +494,34 @@ mod tests {
         assert!(
             dir.join(".credentials.json").exists(),
             "the link was not recreated"
+        );
+    }
+
+    /// Reconnect and the old sign-in's fix fail when the keychain keeps the login, and the app's
+    /// own sign-in is still known as the person's: nothing copies the terminal's over it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_login_the_keychain_keeps_fails_the_press_and_stays_the_persons_own() {
+        let (_base, home, app) = fresh_dirs("kept");
+        let mut c = ctx(&app, Some(&home));
+        let dir = app.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+        std::fs::write(dir.join("junk.json"), "{}").unwrap();
+        let _keychain = acp::isolation::test_keychain::KeychainStandIn::locked();
+
+        let reset = reset_connection(&c).unwrap_err();
+        assert!(reset.starts_with("reset-failed:sign-in-kept:"), "{reset}");
+        c.shadow_present = Some(true);
+        let repair = repair(&c, "shadow-keychain").unwrap_err();
+        assert!(
+            repair.starts_with("repair-failed:sign-in-kept:"),
+            "{repair}"
+        );
+        assert!(acp::isolation::signed_in_here(&dir) && dir.join("junk.json").exists());
+        assert!(
+            !dir.join("settings.json").exists(),
+            "the folder was prepared"
         );
     }
 
