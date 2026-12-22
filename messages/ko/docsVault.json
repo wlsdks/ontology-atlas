@@ -31,14 +31,14 @@
     "ariaLabel": "파일 맨 위 frontmatter의 지도 항목",
     "collapsedSummary": "속성 {count}개",
     "close": "frontmatter 닫기",
-    "editAction": "kind / domain / title / 이름 수정",
-    "editKindLabel": "Kind",
-    "editKindMoveHint": "저장하면 파일을 {path}로 옮기고, 이 문서를 가리키는 참조도 새 slug로 함께 고쳐요.",
-    "editDomainLabel": "Domain",
+    "editAction": "종류 / 도메인 / 제목 / 이름 수정",
+    "editKindLabel": "종류",
+    "editKindMoveHint": "저장하면 파일을 {path}로 옮기고, 이 문서를 가리키는 참조도 함께 고쳐요.",
+    "editDomainLabel": "도메인",
     "editDomainNone": "없음",
-    "editTitleLabel": "Title",
+    "editTitleLabel": "제목",
     "editDisplayNameLabel": "표시 이름 · {language}",
-    "editDisplayNameHint": "지도·목록·검색은 화면 언어의 이름으로 보여 줘요. 비워 두면 Title이 보여요.",
+    "editDisplayNameHint": "지도·목록·검색은 화면 언어의 이름으로 보여 줘요. 비워 두면 제목이 보여요.",
     "editSave": "저장",
     "editSaving": "저장 중…",
     "editCancel": "취소",
@@ -109,11 +109,8 @@
     "codeLocationsCopyAriaLabel": "{path} 경로 복사",
     "issueSeverityError": "오류",
     "issueSeverityWarning": "경고",
-    "setKindAction": "종류 정하기",
     "editKindUnset": "아직 정해지지 않음",
-    "diagnosticAriaLabel": "이 문서가 지도에 없는 이유",
-    "notOnMapTitle": "이 문서는 지도에 없어요. 종류가 정해지지 않았어요",
-    "notOnMapBody": "종류(kind)를 정하면 이 문서가 지도의 개념이 되고, 에이전트가 인용할 수 있게 돼요."
+    "diagnosticAriaLabel": "이 문서가 지도에 없는 이유"
   },
   "readingAids": {
     "backToTop": "맨 위로",
@@ -402,5 +399,15 @@
   },
   "tree": {
     "kindFolder": "{kind} {folder}"
+  },
+  "emptyFolder": {
+    "title": "이 폴더에는 아직 문서가 없어요",
+    "body": "쓴 내용은 이 폴더에 마크다운 파일로 남아요.",
+    "create": "문서 만들기",
+    "starter": "시작 문서 만들기",
+    "starterBody": "에이전트 없이 시작할 때 써요. 이 폴더에 기본 문서 5개와 에이전트 설정 파일을 만들어요. 나중에 고치거나 지워도 돼요.",
+    "starterBusy": "만드는 중…",
+    "starterFailed": "시작 문서를 모두 만들지 못했어요. 저장된 파일은 그대로 있어요. 폴더의 쓰기 권한과 여유 공간을 확인한 뒤 다시 시도해 주세요. 다시 시도해도 기존 파일을 덮어쓰지 않아요.",
+    "retry": "다시 시도"
   }
 }

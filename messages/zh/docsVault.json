@@ -109,11 +109,8 @@
     "codeLocationsCopyAriaLabel": "复制路径 {path}",
     "issueSeverityError": "错误",
     "issueSeverityWarning": "警告",
-    "setKindAction": "设置类型",
     "editKindUnset": "尚未设置",
-    "diagnosticAriaLabel": "这篇文档为什么不在地图上",
-    "notOnMapTitle": "这篇文档不在地图上：尚未设置类型",
-    "notOnMapBody": "设置类型后，这篇文档就会成为地图上的概念，智能体可以引用。"
+    "diagnosticAriaLabel": "这篇文档为什么不在地图上"
   },
   "readingAids": {
     "backToTop": "回到顶部",
@@ -402,5 +399,15 @@
   },
   "tree": {
     "kindFolder": "{kind} {folder}"
+  },
+  "emptyFolder": {
+    "title": "这个文件夹里还没有文档",
+    "body": "你写的内容会以 Markdown 文件保存在这个文件夹里。",
+    "create": "新建文档",
+    "starter": "创建入门文档",
+    "starterBody": "不使用智能体时从这里开始。Atlas 会在此文件夹中创建 5 篇基础文档和智能体设置文件，之后可以修改或删除。",
+    "starterBusy": "正在创建…",
+    "starterFailed": "未能完成初始文档的创建。已保存的文件会保留。请检查文件夹的写入权限和可用空间，然后重试。已有文件不会被覆盖。",
+    "retry": "重试"
   }
 }

@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction, ComponentProps } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
-import { ArrowLeft, ClipboardCheck, Menu, PanelLeft, Search } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Menu, PanelLeft, Plus, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AppSettingsMenu } from '@/widgets/app-settings-menu';
 import { cn } from '@/shared/lib/cn';
@@ -25,6 +25,7 @@ export function DocsVaultHeader({
   setPaletteQuery,
   treeToolsHostRef,
   showPageHeading,
+  onlyCreate,
 }: {
   legacyDocumentMode: boolean;
   docListCollapsed: boolean;
@@ -40,8 +41,11 @@ export function DocsVaultHeader({
   setPaletteQuery: Dispatch<SetStateAction<string | null>>;
   treeToolsHostRef?: (element: HTMLDivElement | null) => void;
   showPageHeading: boolean;
+  /** In a folder without a document, the one tool drawn: the "+" of the list that is not there yet. */
+  onlyCreate: (() => void) | null;
 }) {
   const t = useTranslations('docsVault');
+  const tSidebar = useTranslations('vaultWidgets.parts.sidebar');
   const hostsTreeTools = treeToolsHostRef !== undefined;
 
   // While the list is expanded, zone-l ends at the document pane's left edge so tabs sit
@@ -155,9 +159,20 @@ export function DocsVaultHeader({
         aria-hidden
         className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-px bg-[color:var(--color-border-soft)]"
       />
-      {identityZone}
-      {tabsZone}
-      {toolsZone}
+      {onlyCreate ? (
+        <DocsHeaderTile
+          icon={<Plus size={ICON_SIZE.lg} aria-hidden />}
+          title={tSidebar('newDocButtonLabel')}
+          data-testid="docs-sidebar-new-doc"
+          onClick={onlyCreate}
+        />
+      ) : (
+        <>
+          {identityZone}
+          {tabsZone}
+          {toolsZone}
+        </>
+      )}
     </header>
   );
 }
