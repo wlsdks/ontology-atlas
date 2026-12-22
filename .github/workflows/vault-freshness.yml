@@ -18,7 +18,8 @@ name: Vault freshness
 # this is an FYI, not a merge gate.
 
 # Draft, 2026-09-12. A draft runs nothing, like every other lane;
-# `ready_for_review` is what `pnpm pr:land` fires once per landing.
+# `ready_for_review` is what `pnpm pr:land` fires once per landing. A landing train is skipped: its
+# pull requests had this comment already and its own closes with it (91 of 190 runs in four days).
 #
 # No `merge_group` trigger: this workflow produces no required status context,
 # and its whole output is a comment on a pull request, which a merge group does
@@ -58,7 +59,7 @@ jobs:
     # budget: 30s when main's `site-data` program is restored; 180s when it is built (the layout
     # program job's 150 s on a miss, plus this job's own 30 s)
     timeout-minutes: 10
-    if: ${{ github.event.pull_request != null && github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue') }}
+    if: ${{ github.event.pull_request != null && github.event.pull_request.draft == false && !startsWith(github.head_ref, 'train/') && !contains(github.event.pull_request.labels.*.name, 'landing-queue') }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
