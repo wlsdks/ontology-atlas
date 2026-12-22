@@ -436,11 +436,13 @@ fn iterate(rows: &mut [f32], edges: &[Edge], barnes_hut: bool, regions: &mut Vec
             store(rows, n + NODE_DY, (dy * MAX_FORCE) / force);
         }
         let (dx, dy) = (read(rows, n + NODE_DX), read(rows, n + NODE_DY));
-        let (old_dx, old_dy) = (read(rows, n + NODE_OLD_DX), read(rows, n + NODE_OLD_DY));
+        let old = Point {
+            x: read(rows, n + NODE_OLD_DX),
+            y: read(rows, n + NODE_OLD_DY),
+        };
         let swinging = read(rows, n + NODE_MASS)
-            * libm::sqrt((old_dx - dx) * (old_dx - dx) + (old_dy - dy) * (old_dy - dy));
-        let traction =
-            libm::sqrt((old_dx + dx) * (old_dx + dx) + (old_dy + dy) * (old_dy + dy)) / 2.0;
+            * libm::sqrt((old.x - dx) * (old.x - dx) + (old.y - dy) * (old.y - dy));
+        let traction = libm::sqrt((old.x + dx) * (old.x + dx) + (old.y + dy) * (old.y + dy)) / 2.0;
         let speed = (0.1 * libm::log(1.0 + traction)) / (1.0 + libm::sqrt(swinging));
         let x = read(rows, n + NODE_X) + dx * (speed / SLOW_DOWN);
         store(rows, n + NODE_X, x);

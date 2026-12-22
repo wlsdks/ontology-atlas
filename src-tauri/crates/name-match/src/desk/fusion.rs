@@ -90,7 +90,7 @@ pub fn fuse_scored_lists<T>(
     for entry in &mut entries {
         entry.score = total(&entry.scores, weights);
     }
-    let mut moves: Vec<(usize, usize)> = Vec::new();
+    let mut folds: Vec<(usize, usize)> = Vec::new();
     for (at, entry) in entries.iter().enumerate() {
         let mut host: Option<&Entry<T>> = None;
         let mut host_at = 0;
@@ -113,12 +113,12 @@ pub fn fuse_scored_lists<T>(
             }
         }
         if host.is_some() {
-            moves.push((at, host_at));
+            folds.push((at, host_at));
         }
     }
-    let movers: HashSet<usize> = moves.iter().map(|&(at, _)| at).collect();
-    for (at, host) in moves {
-        if movers.contains(&host) {
+    let folding: HashSet<usize> = folds.iter().map(|&(at, _)| at).collect();
+    for (at, host) in folds {
+        if folding.contains(&host) {
             continue;
         }
         let Some(moved) = entries.get_mut(at) else {

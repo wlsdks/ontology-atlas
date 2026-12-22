@@ -102,7 +102,7 @@ describe('map dock conversation frame', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.retrySave }));
     const failure = await screen.findByTestId('analysis-workbench-error');
     expect(screen.getByRole('alert')).toHaveTextContent(messages.analysisWorkbench.save.error);
-    fireEvent.click(within(failure).getByRole('button', { name: messages.analysisWorkbench.errorDetails }));
+    fireEvent.click(within(failure).getByRole('button', { name: messages.acpChat.trouble.details }));
     expect(await within(failure).findByText('permission revoked')).toBeVisible();
   });
   it('offers no retry for a record whose turn left its folder, only the export', () => {

@@ -35,7 +35,7 @@ export type ValueField = 'name' | 'value' | 'when' | 'sample' | 'basis' | 'by' |
 export interface ValueRefusal {
   key: string;
   field: ValueField;
-  /** The raw refusal, shown in small text under a general sentence so a report carries it. */
+  /** The raw refusal, under Details below a general sentence so a report carries it. */
   code: string | null;
 }
 

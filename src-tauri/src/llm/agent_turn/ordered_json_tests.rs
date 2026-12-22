@@ -1,8 +1,6 @@
 //! The ordered JSON tree: what `JSON.parse` accepts, what `JSON.stringify` prints.
 
-use super::ordered_json::{
-    Json, js_normalized, js_number, parse, to_pretty_text, to_serde, to_text,
-};
+use super::ordered_json::{Json, js_normalized, parse, to_pretty_text, to_serde, to_text};
 
 #[test]
 fn numbers_print_as_javascript_prints_them() {
@@ -18,9 +16,17 @@ fn numbers_print_as_javascript_prints_them() {
         (-1.5, "-1.5"),
         (5e-324, "5e-324"),
         (1_765_756_800_000.0, "1765756800000"),
+        // Halfway between two shortest texts, JavaScript takes the even digit.
+        (2.0_f64.powi(-25), "2.9802322387695312e-8"),
+        (2.0_f64.powi(49) + 0.25, "562949953421312.2"),
     ];
     for (number, printed) in cases {
-        assert_eq!(js_number(number), printed, "{number:e}");
+        let received = Json::Number(format!("{number:e}"));
+        assert_eq!(
+            js_normalized(&received),
+            Json::Number(printed.into()),
+            "{number:e}"
+        );
     }
 }
 

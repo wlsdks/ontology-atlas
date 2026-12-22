@@ -127,13 +127,13 @@ server; every agent read and write goes through that server.
 
 The MCP server is the Rust program `ontology-atlas-mcp`, the crate
 `src-tauri/crates/mcp-server`. It is one compiled program for every channel: the
-macOS app and the Windows installer carry it, `pnpm mcp:build-binary` places it
-in `src-tauri/binaries/` for a source checkout, and the `.mcpb` bundle and the
+macOS app and the Windows installer carry it, `pnpm mcp:build-local` places it
+in `src-tauri/binaries/local/` for a source checkout, and the `.mcpb` bundle and the
 container image are built from the same crate. There is no JavaScript server and
 no Node or Bun runtime behind it.
 
 `mcp/src/index.js` is only the source launcher. It starts the program built into
-`src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment
+`src-tauri/binaries/local/ontology-atlas-mcp-<triple>`, passes arguments, environment
 and the standard streams through, and refuses with the reason when the program is
 missing, older than the checkout, or still being built. The `post-merge` and
 `post-checkout` Git hooks start that build in the background when a pull or a
@@ -275,8 +275,8 @@ budgets for memory and CPU. Its problem definition
 (`docs/specs/2026-12-01-atlas-core-slices.md`) order the work; Workshop's agent
 terminals come first (decision
 `docs/records/decisions/2026-12-01-atlas-core-architecture-b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5.md`).
-Nothing in it is built yet; where it and the code differ, the code is today's
-truth.
+Of it, the crate kinds and the catalogue below are built; where it and the code
+differ, the code is today's truth.
 
 ### Crates: three kinds, and the register
 
@@ -302,8 +302,19 @@ A domain is one of the architecture's thirteen (`vault`, `library`,
 `connected-source`, `repository`, `hosted-sessions`, `machine`,
 `conversations`, `standing-work`, `agent-setup`, `harness`,
 `consent-and-settings`, `record`, `shell`) or `shared`, for a crate that serves
-every domain and owns none of their facts. The page calls the app through Tauri
-commands typed where they are; no dispatcher stands in front of them.
+every domain and owns none of their facts.
+
+The page calls the app by name through Tauri's `invoke`. The app's one invoke
+handler (`src-tauri/src/transports/page.rs`) asks the catalogue of typed
+operations first (`Catalogue::dispatch` in `act-door`, over the traits of
+`atlas-contract`); a name the catalogue does not hold goes on, unread, to the
+list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
+stood before it. A query is answered on the calling thread, a fetch on the
+blocking pool, and a panic in either fails that one call. The page receives the
+value alone, or the failure's code as the rejection, as a command sends them. The
+app's catalogue is empty today, so every command is still answered by the list
+(design: `docs/architecture/acts.md`, section 2).
+
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
 for every edge its kinds forbid, and writes the register below, which a hand
@@ -315,8 +326,10 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 
 | Crate | Kind | Domain | Folder |
 |---|---|---|---|
+| `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
+| `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |

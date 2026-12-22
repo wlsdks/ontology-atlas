@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
+import "../../../scripts/lib/test-git/own-git-config.mjs";
 import { isAreaGate } from "../../../scripts/quality/source-areas.mjs";
 import { judgeRatchet, RAISES_DIR, raiseProblems, readRaises } from "../lib/ratchet-base";
 

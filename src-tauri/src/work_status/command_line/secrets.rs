@@ -610,17 +610,17 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
         _ => return None,
     }
     // In JSON, YAML and prose a `,` ends a value; in a shell word it does not.
-    let quoted = quoted_value(bytes, at);
-    let is_program_text = quoted.is_some() && spaced;
+    let inner = quoted_value(bytes, at);
+    let is_program_text = inner.is_some() && spaced;
     if separator != Some(b':') && !is_header_name(name) && !is_program_text {
         let word = secret_part(bytes, at, quotes.around(bytes, at), Part::Whole)?;
         // `TOKEN=\"a b\"c`: the shell that reads the inner string takes both.
-        return match quoted {
+        return match inner {
             Some((start, end)) if start == at + 2 && end > word.to => span(start, end),
             _ => Some(word),
         };
     }
-    if let Some((start, end)) = quoted {
+    if let Some((start, end)) = inner {
         return span(start, end);
     }
     let start = at;

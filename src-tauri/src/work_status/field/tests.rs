@@ -75,7 +75,7 @@ fn places(field: &Field) -> BTreeMap<String, (f64, f64)> {
     positions(&field.answer())
         .into_iter()
         .enumerate()
-        .filter_map(|(dot, place)| Some((dot as u32, place?)))
+        .filter_map(|(dot, place)| Some((u32::try_from(dot).unwrap(), place?)))
         .flat_map(|(dot, place)| {
             field
                 .names_of(dot)
@@ -86,7 +86,7 @@ fn places(field: &Field) -> BTreeMap<String, (f64, f64)> {
 }
 
 fn dot_of(field: &Field, path: &str) -> u32 {
-    (0..positions(&field.answer()).len() as u32)
+    (0..u32::try_from(positions(&field.answer()).len()).unwrap())
         .find(|dot| field.names_of(*dot).iter().any(|name| name == path))
         .expect("the file has a dot")
 }
@@ -106,7 +106,7 @@ fn a_treemap_fills_its_area_in_proportion() {
     let weights = [60, 60, 40, 30, 20, 20, 10];
     let areas = squarified(&weights, area);
     for (weight, part) in weights.iter().zip(&areas) {
-        let share = *weight as f64 / 240.0 * area.w * area.h;
+        let share = answer_format::number::of_count(*weight) / 240.0 * area.w * area.h;
         assert!((part.w * part.h - share).abs() < 1e-6, "{part:?}");
         assert!(part.w / part.h < 3.0 && part.h / part.w < 3.0, "{part:?}");
         assert!(part.x >= area.x - 1e-9 && part.x + part.w <= area.x + area.w + 1e-9);
@@ -166,7 +166,7 @@ fn every_dot_stands_in_its_folder_and_a_folder_is_one_run_of_dots() {
     let roots: Vec<_> = read.folders.iter().filter(|one| one.level == 1).collect();
     assert_eq!(
         roots.iter().map(|one| one.dots).sum::<u32>(),
-        places.len() as u32
+        u32::try_from(places.len()).unwrap()
     );
     let src = roots.iter().find(|one| one.path == "src").expect("src");
     let inside: Vec<_> = read.folders.iter().filter(|one| one.level == 2).collect();
@@ -174,7 +174,7 @@ fn every_dot_stands_in_its_folder_and_a_folder_is_one_run_of_dots() {
     assert_eq!(run(src).end, run(inside[2]).end);
     assert_eq!(
         read.leaves.iter().map(|leaf| leaf.dots).sum::<u32>(),
-        places.len() as u32
+        u32::try_from(places.len()).unwrap()
     );
 }
 

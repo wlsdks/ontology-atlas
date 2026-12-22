@@ -30,7 +30,7 @@ use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 use std::sync::TryLockError;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 
@@ -411,9 +411,7 @@ impl Reader {
 }
 
 pub(super) fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64)
+    ::confined_files::epoch_milliseconds(SystemTime::now()).max(0)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,

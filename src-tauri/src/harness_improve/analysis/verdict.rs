@@ -7,9 +7,10 @@ use crate::harness_improve::contract::{
     Judgment, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict, WAIT_RULE,
     WATCH_SESSIONS,
 };
+use answer_format::number;
 
 /// Sessions on each side a judgment needs at least.
-pub const MIN_SESSIONS: u32 = 3;
+pub const MIN_SESSIONS: usize = 3;
 /// The starting point keeps at most this many sessions, the latest.
 pub const STARTING_SESSIONS: usize = 20;
 const STARTING_DAYS: u64 = 30;
@@ -23,10 +24,8 @@ const T_975: [f64; 18] = [
 ];
 
 /// t₀.₉₇₅ for `df` degrees of freedom, `None` outside 2..=19.
-pub fn t_975(df: u32) -> Option<f64> {
-    T_975
-        .get(usize::try_from(df).ok()?.checked_sub(2)?)
-        .copied()
+pub fn t_975(df: usize) -> Option<f64> {
+    T_975.get(df.checked_sub(2)?).copied()
 }
 
 /// The sessions a starting point measured at `at_ms` would hold: known figures, started before
@@ -72,7 +71,7 @@ pub fn starting_point(
     StartingPoint {
         mean,
         deviation: deviation(&values, mean),
-        sessions: values.len() as u32,
+        sessions: values.len(),
     }
 }
 
@@ -97,7 +96,7 @@ fn deviation(values: &[f64], mean: f64) -> f64 {
         return 0.0;
     }
     let squares: f64 = values.iter().map(|value| (value - mean).powi(2)).sum();
-    (squares / (values.len() - 1) as f64).sqrt()
+    (squares / number::of_count(values.len() - 1)).sqrt()
 }
 
 /// Sessions started after the Keep with a known figure, earliest first.
@@ -115,7 +114,7 @@ fn after_values(units: &[Unit<'_>], keep_at_ms: u64) -> Vec<f64> {
 /// `WAIT_RULE`, reads Not enough history at once and for good.
 pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Option<Judgment> {
     let after = after_values(units, keep.at_ms);
-    let na = after.len() as u32;
+    let na = after.len();
     let point = &keep.starting_point;
     let not_enough = Judgment {
         kind: Verdict::NotEnough,
@@ -142,7 +141,9 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
     }
     // A starting point holds at most 20 sessions; a larger count from elsewhere uses df 19.
     let t = t_975(point.sessions.saturating_sub(1).min(19))?;
-    let half = t * point.deviation * (1.0 / f64::from(na) + 1.0 / f64::from(point.sessions)).sqrt();
+    let half = t
+        * point.deviation
+        * (1.0 / number::of_count(na) + 1.0 / number::of_count(point.sessions)).sqrt();
     let (low, high) = (point.mean - half, point.mean + half);
     let after_mean = mean(&after)?;
     let kind = if after_mean < low {

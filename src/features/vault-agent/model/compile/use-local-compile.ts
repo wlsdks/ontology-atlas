@@ -32,8 +32,8 @@ export interface LocalCompileSession {
   turn: { id: string } | null;
   card: CompileConsentCard | null;
   failure: LocalCompileFailure | null;
-  /** The folder could not be read again after the writing stopped. */
-  refreshFailed: boolean;
+  /** Set when the folder could not be read again after the writing stopped. */
+  refreshFailure: { thrown: unknown } | null;
   writtenPaths: string[];
   targets: string[];
   /** A structured tool snapshot for the Library's bounded activity overlay. */
@@ -88,7 +88,7 @@ export function useLocalCompile({
   const [turn, setTurn] = useState<LocalCompileSession["turn"]>(null);
   const [card, setCard] = useState<CompileConsentCard | null>(null);
   const [failure, setFailure] = useState<LocalCompileFailure | null>(null);
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [refreshFailure, setRefreshFailure] = useState<LocalCompileSession["refreshFailure"]>(null);
   const [writtenPaths, setWrittenPaths] = useState<string[]>([]);
   const [toolActivity, setToolActivity] = useState<LocalCompileSession["toolActivity"]>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -133,7 +133,7 @@ export function useLocalCompile({
       setStatus("running");
       setCard(null);
       setFailure(null);
-      setRefreshFailed(false);
+      setRefreshFailure(null);
       setWrittenPaths([]);
       setToolActivity(null);
 
@@ -246,7 +246,7 @@ export function useLocalCompile({
     }
     if (outcome.status === "failed") {
       setWrittenPaths(outcome.writtenPaths);
-      setRefreshFailed(outcome.refreshError !== undefined);
+      setRefreshFailure("refreshError" in outcome ? { thrown: outcome.refreshError } : null);
     }
     const changed = outcome.status === "conflict"
       ? outcome.conflictedPaths
@@ -260,10 +260,10 @@ export function useLocalCompile({
   const dismiss = useCallback(() => {
     setCard(null);
     setFailure(null);
-    setRefreshFailed(false);
+    setRefreshFailure(null);
     setWrittenPaths([]);
     setStatus("idle");
   }, []);
 
-  return { status, originVaultScope, turn, card, failure, refreshFailed, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
+  return { status, originVaultScope, turn, card, failure, refreshFailure, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
 }

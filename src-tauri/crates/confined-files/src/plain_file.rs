@@ -196,6 +196,7 @@ mod platform {
     #[allow(
         clippy::cast_sign_loss,
         clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
         clippy::unnecessary_cast,
         reason = "the same casts `std::os::unix::fs::MetadataExt` makes, so a stamp read this way equals one read from a handle"
     )]
@@ -276,15 +277,16 @@ mod platform {
     }
 
     /// One byte far past any real file. A Windows byte-range lock is mandatory only for the bytes
-    /// it names, so a lock here orders appenders without failing a reader of the lines.
-    const APPEND_LOCK_OFFSET: u64 = 0x7FFF_FFFF_FFFF_FFFE;
+    /// it names, so a lock here orders appenders without failing a reader of the lines. Low half first.
+    const APPEND_LOCK_OFFSET: [u32; 2] = [0xFFFF_FFFE, 0x7FFF_FFFF];
 
     fn append_lock_range() -> OVERLAPPED {
+        let [low, high] = APPEND_LOCK_OFFSET;
         OVERLAPPED {
             Anonymous: OVERLAPPED_0 {
                 Anonymous: OVERLAPPED_0_0 {
-                    Offset: APPEND_LOCK_OFFSET as u32,
-                    OffsetHigh: (APPEND_LOCK_OFFSET >> 32) as u32,
+                    Offset: low,
+                    OffsetHigh: high,
                 },
             },
             ..Default::default()
@@ -365,7 +367,7 @@ mod platform {
                 GetFinalPathNameByHandleW(
                     file.as_raw_handle(),
                     buffer.as_mut_ptr(),
-                    buffer.len() as u32,
+                    u32::try_from(buffer.len()).unwrap_or(u32::MAX),
                     0,
                 )
             } as usize;
@@ -413,7 +415,7 @@ mod platform {
                 file.as_raw_handle(),
                 FileAttributeTagInfo,
                 (&raw mut tag).cast(),
-                std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+                u32::try_from(std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>()).unwrap_or(u32::MAX),
             )
         };
         let is_reparse_point = info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
@@ -426,11 +428,11 @@ mod platform {
                 file.as_raw_handle(),
                 FileBasicInfo,
                 (&raw mut basic).cast(),
-                std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+                u32::try_from(std::mem::size_of::<FILE_BASIC_INFO>()).unwrap_or(u32::MAX),
             )
         };
         let changed_ns = if basic_read != 0 && basic.ChangeTime > 0 {
-            ticks_to_ns(basic.ChangeTime as u64)
+            ticks_to_ns(basic.ChangeTime.cast_unsigned())
         } else {
             0
         };

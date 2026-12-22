@@ -10,7 +10,7 @@
  *                              places this clone's stored build of the same sources, if there is one,
  *                              and builds nothing; the `post-checkout` hook runs it for a new worktree
  *
- * The program is Cargo's own release output, `src-tauri/target/release/site-data`. Its callers
+ * The program is Cargo's own output, `src-tauri/target/local/site-data`. Its callers
  * refuse it when it is older than a file it is built from (`siteDataRefusal`), so after a
  * successful build its time is set to now: Cargo leaves a program it did not need to relink with
  * its old time, and an edit to a file Cargo does not read (a manifest comment) would otherwise be
@@ -32,11 +32,11 @@ export const SITE_DATA_BUILD_COMMAND = 'node scripts/packaging/build-site-data.m
 
 const PROGRAM_CRATE = 'site-data';
 /** The Cargo command that builds the program, without the manifest path; part of its store key. */
-export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--release', '--locked', '-p', PROGRAM_CRATE]);
+export const SITE_DATA_CARGO_BUILD = Object.freeze(['build', '--profile', 'local', '--locked', '-p', PROGRAM_CRATE]);
 
 /** Where the built program is in the checkout at `root`. */
 export function siteDataProgramPath(root, platform = process.platform) {
-  return path.join(root, 'src-tauri', 'target', 'release', `site-data${platform === 'win32' ? '.exe' : ''}`);
+  return path.join(root, 'src-tauri', 'target', 'local', `site-data${platform === 'win32' ? '.exe' : ''}`);
 }
 
 /** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */

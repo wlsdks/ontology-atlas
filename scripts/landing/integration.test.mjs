@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 
+import '../lib/test-git/own-git-config.mjs';
 import { runSuggestFocusedChecks } from '../ci/suggest-focused-checks.mjs';
 import { makeGit } from './bundle-branches.mjs';
 import { add, components, installAfterMerge, integrationBranch, prBody, prunePlanFor, runIntegration, start, WORKTREE_SETUP } from './integration.mjs';
@@ -25,8 +26,6 @@ function fixture(fn) {
   try {
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
     sh('init', '-q', '-b', 'main');
-    sh('config', 'user.name', 'Fixture');
-    sh('config', 'user.email', 'fixture@example.invalid');
     commitIn(root, 'shared.txt', 'one\ntwo\nthree\n', 'base');
     sh('remote', 'add', 'origin', bare);
     sh('push', '-q', '-u', 'origin', 'main');

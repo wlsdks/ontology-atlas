@@ -61,6 +61,16 @@ pub fn hypot(x: f64, y: f64) -> f64 {
     libm::sqrt(sum) * max
 }
 
+/// A number of steps, rounds or rows worked out in floats, as the whole number it counts: its
+/// fraction dropped, 0 below zero and the largest count past it.
+#[expect(
+    clippy::cast_sign_loss,
+    reason = "nothing is counted below zero, and a float cast saturates"
+)]
+pub fn whole_count(count: f64) -> u32 {
+    count as u32
+}
+
 /// `Math.round`: halves round toward positive infinity.
 pub fn round_half_up(x: f64) -> f64 {
     let floor = libm::floor(x);

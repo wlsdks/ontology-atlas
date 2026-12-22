@@ -54,7 +54,8 @@ impl Notes {
             if !(odd.starts_with("display_ko")
                 && front.iter().any(|key| key.starts_with("display_ko")))
             {
-                let at = self.below(front.len() as u64 + 1) as usize;
+                let at = usize::try_from(self.below(front.len() as u64 + 1))
+                    .expect("a place in the list");
                 front.insert(at, odd);
             }
         }

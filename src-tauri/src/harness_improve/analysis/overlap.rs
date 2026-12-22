@@ -12,6 +12,7 @@
 
 use super::WEEK_MS;
 use crate::harness_improve::contract::{Instance, Kind, KindFigure, SessionRow};
+use answer_format::number;
 use std::collections::{HashMap, HashSet};
 
 /// The name an overlapped command's instance carries.
@@ -24,7 +25,7 @@ struct Command {
     start: u64,
     overlap_ms: u64,
     /// The most long commands running at one instant of this one inside the window.
-    at_once: u32,
+    at_once: usize,
 }
 
 /// Events at one time sort ends first, so touching commands do not overlap; then starts; then
@@ -89,12 +90,12 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Swept {
     }
     events.sort_unstable();
     let mut running: Vec<usize> = Vec::new();
-    let mut per_file: HashMap<usize, u32> = HashMap::new();
+    let mut per_file: HashMap<usize, usize> = HashMap::new();
     let mut last = 0_u64;
     for (time, kind, id) in events {
         if time > last {
             let span = time - last;
-            let total = running.len() as u32;
+            let total = running.len();
             let mut sessions: HashSet<&str> = HashSet::new();
             for running_id in &running {
                 let Some(file) = commands_out.get(*running_id).map(|command| command.file) else {
@@ -132,7 +133,7 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Swept {
             *per_file.entry(file).or_insert(0) += 1;
         }
         if (from..=to).contains(&time) {
-            let total = running.len() as u32;
+            let total = running.len();
             for running_id in &running {
                 if let Some(command) = commands_out.get_mut(*running_id) {
                     command.at_once = command.at_once.max(total);
@@ -150,7 +151,7 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Swept {
 /// ones, and returns the peak: the most long commands running at one instant in the 7 days
 /// before `now_ms`. A row whose long commands are unknown gets an unknown figure, which raises
 /// nothing.
-pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
+pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> usize {
     let Swept {
         commands,
         session_ms,
@@ -174,21 +175,24 @@ pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
                 .fold(0, u64::saturating_add)
         })
     };
-    let mut files_ms: HashMap<&str, u64> = HashMap::new();
+    let mut session_sum_ms: HashMap<&str, u64> = HashMap::new();
     for (file, row) in rows.iter().enumerate() {
-        let sum = files_ms.entry(row.session8.as_str()).or_insert(0);
+        let sum = session_sum_ms.entry(row.session8.as_str()).or_insert(0);
         *sum = sum.saturating_add(file_ms(file));
     }
     let clock_share: Vec<f64> = rows
         .iter()
         .enumerate()
         .map(|(file, row)| {
-            let files = files_ms.get(row.session8.as_str()).copied().unwrap_or(0);
+            let files = session_sum_ms
+                .get(row.session8.as_str())
+                .copied()
+                .unwrap_or(0);
             let clock = session_ms.get(&row.session8).copied().unwrap_or(0);
             if files == 0 {
                 0.0
             } else {
-                clock as f64 * file_ms(file) as f64 / files as f64
+                number::nearest(clock) * number::nearest(file_ms(file)) / number::nearest(files)
             }
         })
         .collect();
@@ -206,7 +210,7 @@ pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
         row.figures.push(KindFigure {
             kind: Kind::Overlap,
             figure: known.then_some(minutes),
-            count: overlapped.len() as u32,
+            count: overlapped.len(),
             cost: minutes,
         });
         let mut instances: Vec<Instance> = overlapped
@@ -215,7 +219,7 @@ pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
                 kind: Kind::Overlap,
                 name: COMMAND.to_owned(),
                 at_ms: command.start,
-                figure: command.overlap_ms as f64 / 60_000.0,
+                figure: number::nearest(command.overlap_ms) / 60_000.0,
                 at_once: (command.at_once > 0).then_some(command.at_once),
             })
             .collect();

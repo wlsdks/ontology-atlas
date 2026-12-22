@@ -554,7 +554,7 @@ fn a_folder_caps_what_it_reads_and_says_what_it_left_out() {
     std::fs::create_dir_all(&automations).unwrap();
     let huge = format!(
         "---\ntitle: Huge\n---\n{}",
-        "x".repeat(AUTOMATION_FILE_MAX_BYTES as usize)
+        "x".repeat(usize::try_from(AUTOMATION_FILE_MAX_BYTES).unwrap())
     );
     std::fs::write(automations.join("a-huge.md"), huge).unwrap();
     let unknown_keys: String = (0..MOST_REFUSALS_PER_FILE + 7)

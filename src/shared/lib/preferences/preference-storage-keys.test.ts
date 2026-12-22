@@ -345,7 +345,10 @@ describe("stored appearance, agent, workshop and library preferences", () => {
 
   it.each(writable)("$name writes its string to $key", (preference) => {
     preference.write?.();
-    expect(window.localStorage.getItem(preference.key)).toBe(preference.writtenRaw);
+    expect(
+      window.localStorage.getItem(preference.key),
+      "[R-CFG-9] a stored key keeps its name and form: a rename loses every saved choice",
+    ).toBe(preference.writtenRaw);
   });
 
   it("the Neural view still reads from the 3D flag and the coupling arrangement key", () => {

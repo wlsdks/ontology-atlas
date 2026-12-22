@@ -213,7 +213,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     expect(result.current.status).toBe('failed');
     expect(result.current.writtenPaths).toEqual(['wiki/records.md']);
     expect(result.current.failure).toEqual({ kind: 'thrown', during: 'write', error: new Error('disk full') });
-    expect(result.current.refreshFailed).toBe(true);
+    expect(result.current.refreshFailure).toEqual({ thrown: new Error('cannot reload') });
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });

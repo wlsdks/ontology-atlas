@@ -74,6 +74,15 @@ fn cloud_graph(rows: &MapRows) -> CloudGraph<'_> {
     CloudGraph::new(concepts.collect(), links)
 }
 
+/// `at` as a reply carries it, unless that is no finite number.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a reply carries single floats"
+)]
+fn drawn(at: f64) -> Option<f32> {
+    Some(at as f32).filter(|at| at.is_finite())
+}
+
 fn encode(asked: &Asked<'_>, cloud: &Cloud, started: Instant) -> Result<Vec<u8>, WireError> {
     let places = MapRows::places(&asked.ids);
     let concepts = &asked.rows.concepts;
@@ -87,11 +96,7 @@ fn encode(asked: &Asked<'_>, cloud: &Cloud, started: Instant) -> Result<Vec<u8>,
     out.count(cloud.places.len());
     for axis in 0..3 {
         for at in cloud.places.iter().filter_map(|point| point.get(axis)) {
-            let at = *at as f32;
-            if !at.is_finite() {
-                return Err(WireError::Failed);
-            }
-            out.f32(at);
+            out.f32(drawn(*at).ok_or(WireError::Failed)?);
         }
     }
     for domain in &cloud.clusters {

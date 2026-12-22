@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * ontology-atlas-mcp from a source checkout. The server is the Rust program `pnpm mcp:build-binary`
- * builds into `src-tauri/binaries/`; this file only starts it, so every agent config that names
+ * ontology-atlas-mcp from a source checkout. The server is the Rust program `pnpm mcp:build-local`
+ * builds into `src-tauri/binaries/local/`; this file only starts it, so every agent config that names
  * `node <checkout>/mcp/src/index.js` keeps working. It holds no server logic and imports nothing
  * from this package: a checkout that has not built the program must still be able to say so.
  *
@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 const PROGRAM = 'ontology-atlas-mcp';
 const SERVER_CRATE = 'mcp-server';
 
-/** Beside the program: `{ "pid": <build process>, "log": "<file>" }` while a build after a pull runs. */
+/** In `src-tauri/binaries/`: `{ "pid": <build process>, "log": "<file>" }` while a build after a pull runs. */
 export const BUILD_MARKER = `.${PROGRAM}-build.json`;
 
 const TRIPLES = {
@@ -51,7 +51,7 @@ function say(...lines) {
   }
 }
 
-const BUILD_ADVICE = 'Run `pnpm mcp:build-binary` in the checkout, then restart your agent.';
+const BUILD_ADVICE = 'Run `pnpm mcp:build-local` in the checkout, then restart your agent.';
 
 /** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */
 function crateFolders(workspace, crate, found = new Set()) {
@@ -103,11 +103,29 @@ export function serverBuildInputs(checkout) {
   return files.filter(existsSync);
 }
 
-/** Where this platform's built program is, or null on a platform Atlas does not build for. */
+/**
+ * Where `pnpm mcp:build-local` puts this platform's program, or null on a platform Atlas does not
+ * build for. The app is packaged from the folder above, so no local build can enter it.
+ */
 export function programPath(checkout) {
   const triple = TRIPLES[`${process.platform} ${process.arch}`];
   if (!triple) return null;
-  return path.join(checkout, 'src-tauri', 'binaries', `${PROGRAM}-${triple}${process.platform === 'win32' ? '.exe' : ''}`);
+  return path.join(checkout, 'src-tauri', 'binaries', 'local', `${PROGRAM}-${triple}${process.platform === 'win32' ? '.exe' : ''}`);
+}
+
+/**
+ * The program to start: the newer of the local build and the one the app is packaged from (CI places
+ * its program there too), as `{ program, builtMs }`, or null. An empty file is the stand-in a debug
+ * build of the app leaves for Tauri, never a program.
+ */
+export function builtProgram(checkout) {
+  const local = programPath(checkout);
+  if (local === null) return null;
+  const built = [local, path.join(path.dirname(local), '..', path.basename(local))].flatMap((program) => {
+    const file = statSync(program, { throwIfNoEntry: false });
+    return file?.isFile() && file.size > 0 ? [{ program, builtMs: file.mtimeMs }] : [];
+  });
+  return built.sort((a, b) => b.builtMs - a.builtMs)[0] ?? null;
 }
 
 /** The log of a build after a pull that is still running, or null. */
@@ -155,9 +173,8 @@ function refuseStale() {
 }
 
 function launch(checkout) {
-  const program = programPath(checkout);
-  if (program === null) refuseUnsupported();
-  const builtMs = existsSync(program) ? statSync(program).mtimeMs : null;
+  if (programPath(checkout) === null) refuseUnsupported();
+  const { program, builtMs } = builtProgram(checkout) ?? { program: null, builtMs: null };
   const inputs = serverBuildInputs(checkout);
   const newestMs = inputs.length === 0 ? null : Math.max(...inputs.map((file) => statSync(file).mtimeMs));
   const current = builtMs !== null && (newestMs === null || builtMs >= newestMs);

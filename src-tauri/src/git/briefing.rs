@@ -885,19 +885,19 @@ fn read_patch_identity(
     if resolve().ok().as_ref() != Some(&before) {
         return ChangeBriefingPatch::unavailable("stale");
     }
-    let mut patch = String::from_utf8_lossy(&out.bytes).into_owned();
-    let truncated = out.truncated || patch.len() > PATCH_BYTES;
-    let mut end = patch.len().min(PATCH_BYTES);
-    while !patch.is_char_boundary(end) {
+    let mut diff = String::from_utf8_lossy(&out.bytes).into_owned();
+    let truncated = out.truncated || diff.len() > PATCH_BYTES;
+    let mut end = diff.len().min(PATCH_BYTES);
+    while !diff.is_char_boundary(end) {
         end -= 1;
     }
-    patch.truncate(end);
-    let binary = patch
+    diff.truncate(end);
+    let binary = diff
         .lines()
         .any(|line| line.starts_with("Binary files ") && line.ends_with(" differ"));
     ChangeBriefingPatch {
         status: if binary { "binary" } else { "measured" }.into(),
-        patch,
+        patch: diff,
         truncated,
     }
 }

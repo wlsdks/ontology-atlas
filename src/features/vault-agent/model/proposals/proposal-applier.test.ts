@@ -190,7 +190,7 @@ describe('proposal-applier', () => {
       refresh: vi.fn(async () => { throw new Error('reload failed'); }),
     });
     await expect(applyProposal(target, port, { snapshotLabel: 'x' })).resolves.toEqual({
-      status: 'failed', error: new Error('disk full'), refreshError: 'Error: reload failed',
+      status: 'failed', error: new Error('disk full'), refreshError: new Error('reload failed'),
       writtenPaths: ['capabilities/payment.md'], snapshotSha: null,
     });
   });

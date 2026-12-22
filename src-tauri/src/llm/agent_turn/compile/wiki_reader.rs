@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 
+use answer_format::number;
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use vault_document::Document;
@@ -21,8 +22,6 @@ use super::{count, grouped};
 
 const CHUNK_CHAR_CAP: usize = 4_000;
 const NEW_NAME_MAX_CHARS: usize = 80;
-/// `Number.MAX_SAFE_INTEGER`.
-const LARGEST_CURSOR: f64 = 9_007_199_254_740_991.0;
 
 /// A page a call names: listed, or a new one at the top of `wiki/`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -525,8 +524,7 @@ impl WikiReader {
 
 /// A cursor the model sent back: a whole number from zero, at most JavaScript's largest exact one.
 fn whole_cursor(value: &Json) -> Option<usize> {
-    let number = value.as_f64()?;
-    ((0.0..=LARGEST_CURSOR).contains(&number) && number.fract() == 0.0).then_some(number as usize)
+    usize::try_from(number::safe_integer(value.as_f64()?)?).ok()
 }
 
 impl Target {

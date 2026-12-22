@@ -209,8 +209,8 @@ pub(crate) fn create_first_free_entry_with<T>(
         ))
         .map_err(|error| error.to_string())?;
         match create_new_file_at(parent, name.as_c_str(), create_mode) {
-            Ok(file) => {
-                created = Some((name, file));
+            Ok(temporary) => {
+                created = Some((name, temporary));
                 break;
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -300,8 +300,8 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
             ));
         };
         match create_new_file_at(parent, temporary_name.as_c_str(), create_mode) {
-            Ok(file) => {
-                created = Some((temporary_name, file));
+            Ok(temporary) => {
+                created = Some((temporary_name, temporary));
                 break;
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}

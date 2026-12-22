@@ -4,6 +4,7 @@
 //! last, so it grows without limit on a graph that is rich in cycles. It is a number that may pass
 //! any integer, so it is held as one.
 
+use answer_format::number;
 use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, NodeId};
@@ -61,7 +62,7 @@ pub fn estimate_traversal(
         next.sort_unstable();
         next.dedup();
         edge_scans += candidate_edges;
-        potential *= candidate_edges.max(1) as f64;
+        potential *= number::of_count(candidate_edges.max(1));
         for node in &next {
             visited.insert(*node);
         }

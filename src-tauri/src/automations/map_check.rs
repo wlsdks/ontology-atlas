@@ -354,9 +354,9 @@ fn check_repository(
         place_of: if folders.is_empty() {
             HashMap::new()
         } else {
-            let mut held = OpenFolder::new(vault, 1);
-            held.open(&Cancellation::default(), &mut |_: FolderMessage| {});
-            EvidenceRows::of(&held).sources_by_path(&code.choice)
+            let mut folder = OpenFolder::new(vault, 1);
+            folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
+            EvidenceRows::of(&folder).sources_by_path(&code.choice)
         },
         connected: folders
             .iter()

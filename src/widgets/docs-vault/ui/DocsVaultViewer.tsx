@@ -7,6 +7,8 @@ import {
   type VaultDoc,
 } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
+import { toErrorMessage } from '@/shared/lib/failures/error-message';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -17,6 +19,7 @@ import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
 import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
 import { createMarkdownComponents } from './viewer/create-markdown-components';
 import type { ViewerCitation } from './viewer/render-markdown-link';
@@ -86,6 +89,7 @@ export function DocsVaultViewer({
 }: Props) {
   const t = useTranslations('vaultWidgets.viewer');
   const libraryT = useTranslations('library');
+  const tFailure = useTranslations('acpChat.trouble');
   const reducedMotion = usePrefersReducedMotion();
   /*
    * A body already read once arrives painted: the memory key carries mtime
@@ -101,7 +105,8 @@ export function DocsVaultViewer({
   if (read !== null && read !== painted) setPainted(read);
   const raw = (read ?? painted)?.body ?? null;
   const titled = (read ?? painted)?.titled ?? false;
-  const [error, setError] = useState<string | null>(null);
+  const failureSentence = useFailureSentence();
+  const [error, setError] = useState<{ thrown: unknown } | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
   const intent = useFocusIntent();
   const scrollToAnchor = useCallback(
@@ -141,7 +146,7 @@ export function DocsVaultViewer({
       })
       .catch((caughtError) => {
         if (cancelled) return;
-        setError(caughtError instanceof Error ? caughtError.message : String(caughtError));
+        setError({ thrown: caughtError });
       });
     return () => {
       cancelled = true;
@@ -230,14 +235,12 @@ export function DocsVaultViewer({
     : "mx-auto max-w-[var(--measure-doc-column)] px-10 py-10";
 
   if (error) {
+    const read = failureSentence(error.thrown, t('loadFailed'));
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-        <div className="text-body text-[color:var(--color-text-tertiary)]">
-          {t('loadFailed')}
-        </div>
-        <div className="font-mono text-label text-[color:var(--color-text-quaternary)]">
-          {error}
-        </div>
+      <div data-testid="docs-viewer-failed" className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+        <p className="text-body text-[color:var(--color-text-secondary)]">{t('loadFailed')}</p>
+        {read.code !== null ? <p className="max-w-prose text-balance break-keep text-body text-[color:var(--color-text-tertiary)]">{read.sentence}</p> : null}
+        <FailureDetails label={tFailure('details')} raw={toErrorMessage(error.thrown)} className="max-w-prose" />
       </div>
     );
   }

@@ -398,11 +398,11 @@ fn read_line(line: &str, title_of: &impl Fn(&str) -> Option<String>) -> ReadLine
         let before = rest.get(..open).unwrap_or_default();
         text.push_str(before);
         own_text.push_str(before);
-        let link = inside.get(..close).unwrap_or_default();
+        let reference = inside.get(..close).unwrap_or_default();
         rest = inside.get(close + 2..).unwrap_or_default();
-        let (target, label) = match link.split_once('|') {
+        let (target, label) = match reference.split_once('|') {
             Some((target, label)) => (target.trim(), Some(label.trim())),
-            None => (link.trim(), None),
+            None => (reference.trim(), None),
         };
         let (slug, says) = match target.split_once('#') {
             Some((slug, says)) => (slug.trim(), says.trim()),

@@ -133,7 +133,7 @@ fn hash_continuity_file(
             .link_target(relative)
             .map_err(|err| err.to_string())?;
         let remaining = CONTINUITY_MAX_HASH_BYTES.saturating_sub(inventory.hashed_bytes);
-        let copied = remaining.min(bytes.len() as u64) as usize;
+        let copied = usize::try_from(remaining).map_or(bytes.len(), |room| room.min(bytes.len()));
         inventory
             .hasher
             .update(bytes.get(..copied).unwrap_or_default());

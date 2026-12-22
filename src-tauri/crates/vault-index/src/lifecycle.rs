@@ -42,7 +42,7 @@ const INDEX_FILE_NAMES: [&str; 14] = [
 const SEARCH_SCHEMA: &str = include_str!("../sql/search.sql");
 /// Table layout and segmentation together: either changing means a rebuild, never an `ALTER`.
 const TABLES_VERSION: i32 = 1;
-pub(crate) const SCHEMA_VERSION: i32 = TABLES_VERSION * 1000 + SEGMENTATION_VERSION as i32;
+pub(crate) const SCHEMA_VERSION: i32 = TABLES_VERSION * 1000 + SEGMENTATION_VERSION.cast_signed();
 
 /// One SQLite file of a vault's index: its name, its tables, and the `user_version` that keeps it.
 pub(crate) struct Store {

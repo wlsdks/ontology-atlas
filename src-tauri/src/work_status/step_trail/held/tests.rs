@@ -289,7 +289,7 @@ fn a_serial_of_another_time_or_repository_is_answered_whole() {
     );
 
     let serial = held.read(root(), &none, None).expect("a trail").serial;
-    for pid in 100..=100 + GONE_KEPT as u32 {
+    for pid in (100..).take(GONE_KEPT + 1) {
         let short = HandKey {
             pid,
             subagent: None,

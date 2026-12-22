@@ -66,13 +66,13 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
       ;;
     *"Could not start"*)
       if [ -f "$(pwd)/mcp/package.json" ]; then
-        FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
+        FIX="pnpm mcp:build-local && $HEALTH_COMMAND"
       fi
       HEADLINE="Ontology tools cannot start: the MCP program would not run — no ontology context this session."
       ;;
     *"has not built it"*|*"older than this checkout"*)
       if [ -f "$(pwd)/mcp/package.json" ]; then
-        FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
+        FIX="pnpm mcp:build-local && $HEALTH_COMMAND"
       fi
       # The vault was never read, so the headline must not blame it.
       HEADLINE="Ontology tools cannot start: the MCP program is not built — no ontology context this session."

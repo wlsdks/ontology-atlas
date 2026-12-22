@@ -440,13 +440,13 @@ fn narrowed_search(
     let (narrowing, missing) = resolve(names, &filters)?;
     let offer = match &request.offer {
         Some(shown) => {
-            let mut named = Vec::with_capacity(shown.len());
+            let mut words = Vec::with_capacity(shown.len());
             for shown in shown {
                 if let Some(value) = value_of(names, &shown.value)? {
-                    named.push((value, shown.name.clone()));
+                    words.push((value, shown.name.clone()));
                 }
             }
-            Some(Arc::new(OfferWords::new(named)))
+            Some(Arc::new(OfferWords::new(words)))
         }
         None => None,
     };

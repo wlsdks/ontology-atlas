@@ -11,7 +11,13 @@ const CYCLE: [f64; 5] = [8.0, 12.0, 10.0, 9.0, 11.0];
 
 fn session(index: usize, started_at_ms: u64, value: f64) -> SessionRow {
     let mut row = row(&format!("{index:08x}"), started_at_ms);
-    set(&mut row, KIND, Some(value), u32::from(value > 20.0), value);
+    set(
+        &mut row,
+        KIND,
+        Some(value),
+        usize::from(value > 20.0),
+        value,
+    );
     row
 }
 
@@ -32,7 +38,7 @@ fn keep(at_ms: u64, point: StartingPoint) -> LedgerKeep {
     }
 }
 
-fn point(mean: f64, deviation: f64, sessions: u32) -> StartingPoint {
+fn point(mean: f64, deviation: f64, sessions: usize) -> StartingPoint {
     StartingPoint {
         mean,
         deviation,
@@ -432,13 +438,13 @@ fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
 }
 
 /// `after(..)` as main sessions waiting `turns` turns each, counted under `rule`.
-fn waiting_after(from_ms: u64, count: usize, turns: f64, rule: u32) -> Vec<SessionRow> {
+fn waiting_after(from_ms: u64, count: usize, turns: usize, rule: u32) -> Vec<SessionRow> {
     let mut rows = after(from_ms, count, 0.0);
     for row in &mut rows {
         row.figures.push(KindFigure {
             kind: Kind::WaitTurns,
-            figure: Some(turns),
-            count: turns as u32,
+            figure: Some(answer_format::number::of_count(turns)),
+            count: turns,
             cost: 0.0,
         });
         row.wait_rule = rule;
@@ -459,7 +465,7 @@ fn a_waiting_starting_point_from_the_earlier_rule_reads_not_enough_history() {
     let keep_at = T0;
     let now = keep_at + 9 * DAY_MS;
     let earlier = judge(
-        waiting_after(keep_at, 15, 30.0, WAIT_RULE),
+        waiting_after(keep_at, 15, 30, WAIT_RULE),
         waiting_keep(keep_at, 0),
         now,
     );
@@ -469,7 +475,7 @@ fn a_waiting_starting_point_from_the_earlier_rule_reads_not_enough_history() {
         "a baseline counted by fewer rules would read Worse"
     );
     let current = judge(
-        waiting_after(keep_at, 15, 30.0, WAIT_RULE),
+        waiting_after(keep_at, 15, 30, WAIT_RULE),
         waiting_keep(keep_at, WAIT_RULE),
         now,
     );
@@ -479,7 +485,7 @@ fn a_waiting_starting_point_from_the_earlier_rule_reads_not_enough_history() {
 #[test]
 fn a_gone_row_from_the_earlier_rule_leaves_its_waiting_figure_unknown() {
     let keep_at = T0;
-    let mut sessions = waiting_after(keep_at, 15, 30.0, 0);
+    let mut sessions = waiting_after(keep_at, 15, 30, 0);
     for row in &mut sessions {
         row.gone = true;
     }

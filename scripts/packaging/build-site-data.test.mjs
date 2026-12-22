@@ -63,7 +63,7 @@ test('a missing program is refused with the build command', () => {
 
 test('a program older than one of its sources is refused naming that source and the build command', () => {
   for (const file of siteDataBuildInputs(root)) dated(file, 1_000);
-  const program = plant('src-tauri/target/release/site-data');
+  const program = plant('src-tauri/target/local/site-data');
   dated(program, 2_000);
   assert.equal(siteDataRefusal(root, 'darwin'), null);
 
@@ -75,7 +75,7 @@ test('a program older than one of its sources is refused naming that source and 
 
 test('a newer test file, example or note does not make the program stale', () => {
   for (const file of siteDataBuildInputs(root)) dated(file, 1_000);
-  dated(plant('src-tauri/target/release/site-data'), 2_000);
+  dated(plant('src-tauri/target/local/site-data'), 2_000);
   for (const relative of [
     'src-tauri/crates/site-data/tests/program.rs',
     'src-tauri/crates/site-data/README.md',

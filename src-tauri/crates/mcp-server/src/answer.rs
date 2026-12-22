@@ -180,7 +180,8 @@ mod tests {
                 r#""structuredContent":{"ok":false,"errorCode":"unknown_tool","#,
                 r#""error":"Unknown tool: nope. Allowed tools: add_concepts, validate_vault.","receivedTool":"nope","#,
                 r#""allowedTools":["add_concepts","validate_vault"]},"isError":true}"#
-            )
+            ),
+            "[R-ERR-13] a tool's failure is an answer the agent can read, with isError and the structure"
         );
     }
 

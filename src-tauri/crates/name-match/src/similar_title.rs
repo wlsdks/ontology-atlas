@@ -7,6 +7,7 @@
 
 use std::collections::HashSet;
 
+use answer_format::number;
 use answer_format::whitespace::collapse_whitespace;
 use icu_properties::CodePointMapData;
 use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
@@ -71,7 +72,7 @@ fn title_similarity(a: &str, b: &str) -> f64 {
         return 0.0;
     }
     let union = words_a.len() + words_b.len() - shared;
-    shared as f64 / union as f64
+    number::share(shared, union)
 }
 
 /// The single highest-scoring close match of the same `kind` for the title being typed, the first

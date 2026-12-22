@@ -4,26 +4,27 @@
  * A crate's key holds its own files and those of every workspace crate it depends on, every
  * `Cargo.toml`, `Cargo.lock`, the toolchain, Cargo's and nextest's configuration, the flags, the
  * environment, and each repository path its Rust reaches outside those folders (`crateReads`). A
- * crate that can climb to a folder no literal names is keyed on the whole content tree instead, and
- * on the commit too when it starts Git. What Cargo or the workspace cannot tell gives no key.
+ * climb out of them is resolved by `rust-climbs.mjs` or declared in `declared-climbs.mjs`; a crate
+ * with any other is keyed on the whole content tree instead, and on the commit too when it starts
+ * Git. What Cargo or the workspace cannot tell gives no key.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 
 import { APP_PACKAGE, MCP_PACKAGE, rustFilesOf as rustSources, withSourceReads, workspaceGraph } from '../../../ci/rust-impact.mjs';
 import { rustTestCrates } from '../../../ci/rust-test-crates.mjs';
 import { boundedClosure } from '../check-passes.mjs';
+import { DECLARED_CLIMBS } from './declared-climbs.mjs';
 import { climbingPaths } from './named-paths.mjs';
+import { readsByClimbing } from './rust-climbs.mjs';
 import { hashFolder } from './snapshot.mjs';
 
 const WORKSPACE = 'src-tauri';
 const MANIFEST = `${WORKSPACE}/Cargo.toml`;
 const CRATES = `${WORKSPACE}/crates`;
-const MCP_BUILD = 'pnpm mcp:build-binary';
-const MCP_BUILD_SCRIPT = 'scripts/packaging/build-mcp-binary.mjs';
 const RUST_TEST_SCRIPT = 'scripts/ci/rust-test.mjs';
 const WINDOWS_LINT_SCRIPT = 'scripts/ci/lint-rust-windows.mjs';
 const INSTALLED_LOCK = 'node_modules/.pnpm/lock.yaml';
@@ -41,8 +42,8 @@ const TEST_FILE = /(?:^|\/)(?:tests?|benches|examples)\/|(?:^|\/|_)tests?\.rs$/;
 const INCLUDED = /\binclude(?:_str|_bytes)?!\s*\([^;]*?\)/g;
 const MANIFEST_BASE = /\bCARGO_MANIFEST_DIR\b|\bfile!\(/;
 const ANY_BASE = /\bCARGO_MANIFEST_DIR\b|\bfile!\(|\bcurrent_dir\(\)|(?:Path::new|PathBuf::from)\("\.\."/;
-const CLIMBS = /\bancestors\(|\.parent\(|\.pop\(/;
-const BARE_UP = /"\.\."/g;
+/** What the app's build script and macros read beside its Rust: the files to bundle are named here. */
+const APP_CONFIGURATION = /^src-tauri\/tauri[\w.]*\.conf\.json$/;
 const STARTS_GIT = /Command::new\("git"\)|\bhardened_git\b|\bgit_command\b/;
 
 const selection = (text) => {
@@ -87,12 +88,21 @@ export function parseRustStep(command) {
 
 /**
  * What `crate`'s Rust reaches outside the folders of the crates it is built from: `files`,
- * `folders`, `tree` when it can build a path no literal names, `git` when it starts Git, `env` the
- * variables it reads. All of its own Rust counts; a dependency's counts only where it is compiled
+ * `folders`, `wide` each climb nobody can name, which makes the whole tree its input, `git` when it
+ * starts Git (`gitHere` when a source nobody declared also reads a folder of the repository), `env`
+ * the variables it reads. All of its own Rust counts; a dependency's counts only where it is compiled
  * into the crate, since its tests do not run here.
  */
-function crateReads(crate, built, { snapshot, read }) {
-  const reads = { files: new Set(), folders: new Set(), tree: false, git: false, env: new Set(), installed: false };
+function crateReads(crate, built, { snapshot, read, declared }) {
+  const reads = { files: new Set(), folders: new Set(), wide: [], git: false, gitHere: false, env: new Set(), installed: false };
+  if (crate.name === APP_PACKAGE) {
+    for (const file of snapshot.paths.filter((path) => APP_CONFIGURATION.test(path))) {
+      const named = climbingPaths(read(file), { file, crate: crate.dir, snapshot });
+      for (const path of named.files) reads.files.add(path);
+      for (const path of named.folders) reads.folders.add(path);
+    }
+  }
+  const roots = rustFilesOf(crate, snapshot).flatMap((file) => declared[file]?.root ?? []);
   for (const pkg of built) {
     const own = pkg.name === crate.name;
     for (const file of rustFilesOf(pkg, snapshot)) {
@@ -105,15 +115,18 @@ function crateReads(crate, built, { snapshot, read }) {
       const compiled = own || build ? text : text.replace(/#\[cfg\(test\)\]\s*mod \w+ \{[\s\S]*$/, '');
       const whole = own || build || MANIFEST_BASE.test(compiled);
       const scanned = whole ? compiled : [...text.matchAll(INCLUDED)].map((match) => match[0]).join('\n');
-      const named = climbingPaths(scanned, { file, crate: pkg.dir, snapshot });
-      for (const path of named.files) reads.files.add(path);
-      for (const path of named.folders) reads.folders.add(path);
-      if (named.root) reads.tree = true;
-      if (!whole || !(own ? ANY_BASE : MANIFEST_BASE).test(compiled)) continue;
-      const ups = [...compiled.matchAll(BARE_UP)].length;
-      if (CLIMBS.test(compiled) || ups > 1) reads.tree = true;
-      else if (ups === 1 && !pkg.dir.includes('/')) reads.tree = true;
-      else if (ups === 1) reads.folders.add(posix.dirname(pkg.dir));
+      const climbs = whole && ((own ? ANY_BASE : MANIFEST_BASE).test(compiled) || (own && roots.some((name) => compiled.includes(`${name}()`))));
+      const named = climbingPaths(scanned, { file, crate: pkg.dir, snapshot, bare: !climbs });
+      const climbed = climbs
+        ? readsByClimbing(compiled, { crate: pkg.dir, snapshot, roots: own ? roots : [], declaration: declared[file] })
+        : { files: [], folders: [], unknown: named.root ? ['a literal that climbs to the repository'] : [] };
+      const isRead = (path) => !declared[file]?.notRead?.includes(path);
+      const folders = [...[...named.folders].filter(isRead), ...climbed.folders];
+      for (const path of [...[...named.files].filter(isRead), ...climbed.files]) reads.files.add(path);
+      for (const path of folders) reads.folders.add(path);
+      reads.wide.push(...climbed.unknown.map((climb) => `${file}: ${climb}`));
+      const outside = folders.some((path) => !path.startsWith(`${crate.dir}/`) && path !== crate.dir);
+      if (own && !declared[file] && outside && STARTS_GIT.test(text)) reads.gitHere = true;
     }
   }
   return reads;
@@ -174,7 +187,7 @@ function personalCargoConfig(env) {
  */
 export function rustContext(step, {
   root = process.cwd(), snapshot, env = process.env, spawn = spawnSync, prepare = [],
-  tools = rustTools, workspace = cargoWorkspace, personal = personalCargoConfig,
+  tools = rustTools, workspace = cargoWorkspace, personal = personalCargoConfig, declared = DECLARED_CLIMBS,
 } = {}) {
   if (!snapshot || env.RUST_CRATES !== undefined) return null;
   try {
@@ -189,7 +202,6 @@ export function rustContext(step, {
     const scripts = boundedClosure([
       ...(step.kind === 'rust-test' ? [RUST_TEST_SCRIPT] : []),
       ...(step.kind === 'rust-clippy-windows' ? [WINDOWS_LINT_SCRIPT] : []),
-      ...(prepare.includes(MCP_BUILD) ? [MCP_BUILD_SCRIPT] : []),
     ], { root, checkEscapes: false });
     if (!scripts.bounded) return null;
     const manifests = snapshot.paths.filter((path) => path.startsWith(`${CRATES}/`) && /\/(?:Cargo|clippy)\.toml$/.test(path));
@@ -200,7 +212,7 @@ export function rustContext(step, {
       ...[...WORKSPACE_FILES, ...manifests, ...scripts.files].map((path) => `${path}\0${snapshot.fileDigest(path)}`),
       ...WORKSPACE_FOLDERS.map((folder) => `${folder}\0${snapshot.folderDigest(folder)}`),
     ];
-    return { root, snapshot, env, graph, units, shared };
+    return { root, snapshot, env, graph, units, shared, declared, wide: new Map() };
   } catch {
     return null;
   }
@@ -208,28 +220,30 @@ export function rustContext(step, {
 
 /** The parts of one crate's key, by name; `crateKey` hashes them. */
 function crateInputs(name, context) {
-  const { snapshot, graph, env, root } = context;
+  const { snapshot, graph, env, root, declared } = context;
   const built = builtFrom(name, graph);
   const crate = built.find((pkg) => pkg.name === name);
-  const reads = crateReads(crate, built, { snapshot, read: (file) => readFileSync(join(root, file), 'utf8') });
+  const reads = crateReads(crate, built, { snapshot, read: (file) => readFileSync(join(root, file), 'utf8'), declared });
   const parts = built.map((pkg) => `${pkg.dir}\0${snapshot.folderDigest(pkg.dir, pkg.name === APP_PACKAGE ? [CRATES] : [])}`);
   for (const path of [...reads.files].sort()) parts.push(`${path}\0${snapshot.fileDigest(path)}`);
   for (const path of [...reads.folders].sort()) parts.push(`${path}\0${snapshot.folderDigest(path)}`);
   for (const variable of [...reads.env].sort()) parts.push(`env\0${variable}=${env[variable] ?? ''}`);
   if (reads.installed) parts.push(`${INSTALLED_LOCK}\0${snapshot.fileDigest(INSTALLED_LOCK)}`);
-  if (reads.tree) {
-    parts.push(`tree\0${snapshot.tree}`);
-    if (reads.git) parts.push(`head\0${snapshot.head}`);
-  } else if (reads.git && [...reads.folders].length > 0) parts.push(`head\0${snapshot.head}`);
+  const wide = reads.wide.length > 0;
+  if (wide) parts.push(`tree\0${snapshot.tree}`);
+  if (wide ? reads.git : reads.gitHere) parts.push(`head\0${snapshot.head}`);
   // The app's build and tests look at the folder the web build fills; Git ignores it.
   if (name === APP_PACKAGE) parts.push(`app folder\0${hashFolder(join(root, WORKSPACE, 'target/desktop-frontend')) ?? 'none'}`);
   return { parts, reads };
 }
 
+/** One crate's key, or null; `context.wide` gets the climbs that made its key the whole tree. */
 export function crateKey(name, context) {
   try {
     const hash = createHash('sha256');
-    for (const part of [`crate\0${name}`, ...context.shared, ...crateInputs(name, context).parts]) hash.update(`${part}\0\n`);
+    const { parts, reads } = crateInputs(name, context);
+    if (reads.wide.length > 0) context.wide.set(name, reads.wide);
+    for (const part of [`crate\0${name}`, ...context.shared, ...parts]) hash.update(`${part}\0\n`);
     return hash.digest('hex');
   } catch {
     return null;

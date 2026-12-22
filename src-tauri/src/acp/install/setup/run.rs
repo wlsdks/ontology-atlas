@@ -14,8 +14,8 @@ use crate::acp::install::{cli, node};
 /// One progress report: the step, its place in the run, and the bytes of the whole run so far.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Progress {
-    pub step: u32,
-    pub steps: u32,
+    pub step: usize,
+    pub steps: usize,
     pub kind: StepKind,
     pub stage: &'static str,
     /// Download bytes of the run done so far and in all; `None` where a step's size is unknown.
@@ -81,13 +81,11 @@ pub(crate) fn run_plan(
     let before = Before::take(plan);
     let total = plan.download_bytes();
     let done_before = std::cell::Cell::new(Some(0u64));
-    let count = steps.len() as u32;
     for (index, step) in steps.iter().enumerate() {
-        let at = index as u32 + 1;
         let tell = |stage: &'static str, received: Option<u64>, note: Option<String>| {
             report(Progress {
-                step: at,
-                steps: count,
+                step: index + 1,
+                steps: steps.len(),
                 kind: step.kind,
                 stage,
                 done: done_before.get().map(|done| done + received.unwrap_or(0)),
@@ -128,7 +126,7 @@ fn run_node(
     plan: &Plan,
     step: &Step,
     effects: &dyn Effects,
-    stop: &AtomicBool,
+    stop_pressed: &AtomicBool,
     tell: &dyn Fn(&'static str, Option<u64>, Option<String>),
 ) -> Result<(), String> {
     let artifact = plan.node_artifact.ok_or("unsupported")?;
@@ -140,7 +138,7 @@ fn run_node(
         Action::CheckSha256 { sha256, .. } if sha256 == artifact.sha256 => {}
         _ => return Err("plan-mismatch".to_string()),
     }
-    let fetch = |url: &str, to: &Path, stop: &AtomicBool| {
+    let fetch = |url: &str, to: &Path, stop_pressed: &AtomicBool| {
         match download {
             Action::Download {
                 url: shown,
@@ -148,20 +146,28 @@ fn run_node(
             } if shown == url && shown_to == to => {}
             _ => return Err("plan-mismatch".to_string()),
         }
-        effects.download(url, to, artifact.bytes, stop, &|received| {
+        effects.download(url, to, artifact.bytes, stop_pressed, &|received| {
             tell("downloading", Some(received), None);
         })
     };
     let run = |command: Command| {
         matches_shown(&command, extract)?;
-        effects.run(command, stop, &|_| {})
+        effects.run(command, stop_pressed, &|_| {})
     };
     let report = |stage: &'static str, _: Option<u64>, _: Option<u64>| {
         if stage != "downloading" {
             tell(stage, None, None);
         }
     };
-    node::install_node(&plan.app_data, &artifact, &fetch, &run, stop, &report).map(|_| ())
+    node::install_node(
+        &plan.app_data,
+        &artifact,
+        &fetch,
+        &run,
+        stop_pressed,
+        &report,
+    )
+    .map(|_| ())
 }
 
 /// A step that is one command: built from its action, checked against its line, then run.
@@ -169,7 +175,7 @@ fn run_command(
     plan: &Plan,
     step: &Step,
     effects: &dyn Effects,
-    stop: &AtomicBool,
+    stop_pressed: &AtomicBool,
     tell: &dyn Fn(&'static str, Option<u64>, Option<String>),
 ) -> Result<(), String> {
     let [action] = step.actions.as_slice() else {
@@ -181,7 +187,7 @@ fn run_command(
         std::fs::create_dir_all(cli::managed_cli_prefix(&plan.app_data))
             .map_err(|err| format!("install-failed:{err}"))?;
     }
-    effects.run(command, stop, &|line| {
+    effects.run(command, stop_pressed, &|line| {
         tell("installing", None, Some(line.to_string()));
     })
 }
@@ -190,7 +196,7 @@ fn run_connector(
     plan: &Plan,
     step: &Step,
     effects: &dyn Effects,
-    stop: &AtomicBool,
+    stop_pressed: &AtomicBool,
 ) -> Result<(), String> {
     let [action] = step.actions.as_slice() else {
         return Err("plan-mismatch".to_string());
@@ -203,7 +209,7 @@ fn run_connector(
         working_dir: plan.app_data.clone(),
     };
     matches_shown(&fetch_command(&fetch)?, action)?;
-    effects.fetch_connector(fetch, stop)
+    effects.fetch_connector(fetch, stop_pressed)
 }
 
 /// The command for a `Run` action: its program, arguments and named variables, plus the PATH

@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { repositoryFiles } from '../../helpers/repository-files';
+
 /**
  * Blocks an entry of `tests/fixtures/` no source names: a fixture outlives the test that read it,
  * and `knip` follows imports, not a path a test opens.
@@ -12,13 +14,13 @@ const ROOT = process.cwd();
 const FIXTURES = path.join(ROOT, 'tests/fixtures');
 
 const SOURCE = /\.(?:rs|ts|tsx|mjs|mts|js|json)$/;
-const GENERATED = /(?:^|\/)(?:node_modules|target|dist|data|fixtures)\//;
+/** Fixtures are asked about on their own below; `data` folders hold inputs, not code. */
+const NOT_A_READER = /(?:^|\/)(?:data|fixtures)\//;
 
 function sources(directory: string): string[] {
-  return readdirSync(path.join(ROOT, directory), { recursive: true, encoding: 'utf8' })
-    .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => SOURCE.test(file) && !GENERATED.test(file))
-    .map((file) => readFileSync(path.join(ROOT, directory, file), 'utf8'));
+  return repositoryFiles(directory)
+    .filter((file) => SOURCE.test(file) && !NOT_A_READER.test(file))
+    .map((file) => readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
 /** A module fixture is imported without its extension (`@/tests/fixtures/name`). */

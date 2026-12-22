@@ -349,12 +349,11 @@ fn set_down(
 ) {
     let chips = chips(all, fan_most);
     for (one, &at) in all.iter().zip(places.iter()).filter(|(one, _)| one.shown) {
-        let placed = Placed {
+        ground.put(Placed {
             at,
             r: one.r,
             chip: None,
-        };
-        ground.put(placed);
+        });
     }
     let seeds = places.to_vec();
     for (number, chip) in chips.iter().enumerate() {
@@ -414,12 +413,11 @@ fn set_down(
                 at = found.map_or(own, |(at, _)| at);
             }
             places[member] = at;
-            let placed = Placed {
+            ground.put(Placed {
                 at,
                 r,
                 chip: Some(number),
-            };
-            ground.put(placed);
+            });
         }
     }
 }

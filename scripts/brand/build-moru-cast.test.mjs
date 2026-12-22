@@ -6,13 +6,16 @@ import { CAST, CAST_PINK, CAST_ROWS, castPoses, castSources, drawCast, recoloure
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
 const MORU = ['171923', '17192d', '50569c', '6d73d2', '555451', '777572', '99968f', 'aaa9a5', 'b8b4aa', '9399e5'];
-const sources = castSources(), drawn = drawCast();
-const hexes = data => { const found = new Set(); for (let p = 0; p < data.length; p += 4) if (data[p + 3]) found.add([0, 1, 2].map(i => data[p + i].toString(16).padStart(2, '0')).join('')); return found; };
+/** The poses are cut and cleaned once, and the cast drawn once over them, when a test first asks. */
+let cut, cast;
+const sources = () => cut ??= castSources();
+const drawn = async () => cast ??= drawCast(await sources());
+const hexes = data => { const found = new Set(); for (let p = 0; p < data.length; p += 4) if (data[p + 3]) found.add(data.readUIntBE(p, 3)); return new Set([...found].map(colour => colour.toString(16).padStart(6, '0'))); };
 const outside = (data, character) => [...hexes(data)].filter(hex => !MORU.includes(hex) && hex !== CAST_PINK && hex !== CAST[character].body && hex !== CAST[character].belly);
 const raw = input => sharp(input).ensureAlpha().raw().toBuffer();
 
 test('the grey row a character is drawn over is the catalogue\'s own', async () => {
-  const strips = new Map((await drawn).map(({ row, grey }) => [row, grey]));
+  const strips = new Map((await drawn()).map(({ row, grey }) => [row, grey]));
   assert.equal(strips.size, Object.keys(CAST_ROWS).length);
   for (const [row, clip] of Object.entries(CAST_ROWS)) {
     assert.ok(strips.get(row).equals(await raw(`assets/brand/moru/sprites/128/authored/moru-${clip}.png`)), `${row} is not the catalogue's ${clip}`);
@@ -20,14 +23,14 @@ test('the grey row a character is drawn over is the catalogue\'s own', async () 
 });
 
 test('a cast row holds only Moru\'s ink and its own pair, and an undressed character is the grey row recoloured', async () => {
-  for (const { row, character, grey, data } of await drawn) {
+  for (const { row, character, grey, data } of await drawn()) {
     assert.deepEqual(outside(data, character), [], `${row} for ${character} holds colours outside its palette`);
     if (CAST[character].pieces.length === 0) assert.ok(data.equals(recoloured(grey, CAST[character])), `${row} for ${character} changed a pose`);
   }
 });
 
 test('the 64px poses come from the catalogue reducer with exact ink and no stray colour', async () => {
-  const { rows, rest } = await sources;
+  const { rows, rest } = await sources();
   for (const row of ['waiting', 'galumph-left']) {
     const pack = await raw(`assets/brand/moru/sprites/64/authored/moru-${CAST_ROWS[row]}.png`);
     for (const character of Object.keys(CAST)) {
@@ -48,7 +51,7 @@ test('the 64px poses come from the catalogue reducer with exact ink and no stray
 const PIECE_FLOOR = 100;
 
 test('a character with a head piece wears it in every pose of every row', async () => {
-  for (const { row, character, grey, data, width } of await drawn) {
+  for (const { row, character, grey, data, width } of await drawn()) {
     const look = CAST[character], bare = recoloured(grey, look);
     if (look.pieces.length === 0) continue;
     for (let frame = 0; frame < width / 128; frame++) {

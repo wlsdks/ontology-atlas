@@ -511,12 +511,12 @@ pub(super) fn walk(
     for (offset, (hash, message)) in pairs.iter().enumerate() {
         kinds.push(match commit_type(message) {
             Some(kind) => {
-                if let Some(at) = types.iter().position(|known| known == kind) {
-                    at as i32
-                } else {
+                let known = types.iter().position(|known| known == kind);
+                let at = known.unwrap_or_else(|| {
                     types.push(kind.to_string());
-                    (types.len() - 1) as i32
-                }
+                    types.len() - 1
+                });
+                i32::try_from(at).unwrap_or(-1)
             }
             None => -1,
         });

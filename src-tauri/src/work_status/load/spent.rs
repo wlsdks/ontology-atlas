@@ -7,6 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use answer_format::number::nearest;
+
 use super::source::Usage;
 use crate::work_status::agent_processes::ProcessFacts;
 
@@ -120,8 +122,9 @@ impl Totals {
             .children_cpu_ns
             .saturating_sub(before.1)
             .saturating_sub(given_ns);
-        let wall_ns = now.saturating_duration_since(self.at).as_nanos() as f64;
-        (own + children) as f64 / wall_ns.max(1.0)
+        let wall_ns = now.saturating_duration_since(self.at).as_nanos();
+        let wall_ns = nearest(u64::try_from(wall_ns).unwrap_or(u64::MAX));
+        nearest(own + children) / wall_ns.max(1.0)
     }
 }
 
@@ -194,7 +197,10 @@ mod tests {
                     .filter_map(|(fact, usage)| {
                         let given = given.get(&fact.pid).copied().unwrap_or(0);
                         let cores = previous.cores_until(self.at, fact, (*usage)?, given);
-                        Some((fact.pid, (cores * GAP.as_secs_f64()).round() as u64))
+                        Some((
+                            fact.pid,
+                            Duration::from_secs_f64(cores * GAP.as_secs_f64() + 0.5).as_secs(),
+                        ))
                     })
                     .filter(|(_, seconds)| *seconds > 0)
                     .collect()

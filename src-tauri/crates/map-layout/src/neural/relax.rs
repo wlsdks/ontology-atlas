@@ -14,7 +14,7 @@ use super::octree::{COINCIDENT_SQUARED, Octree, add, minus, squared};
 use super::volume::{cluster_anchors, cluster_radius};
 use super::{At, FIT_RADIUS, Link, Point3, length};
 use crate::concept_graph::ConceptKind;
-use crate::seed::{hypot, round_half_up};
+use crate::seed::{hypot, round_half_up, whole_count};
 use crate::stop::Stop;
 
 /// A ceiling: relaxation ends earlier once nothing moves further than [`SETTLE_EPSILON`].
@@ -103,7 +103,7 @@ pub(super) fn relax(
         ITERATIONS
     } else {
         let share = (ITERATIONS * EXACT_MAX) as f64 / count as f64;
-        ITERATIONS_MIN.max(round_half_up(share) as usize)
+        ITERATIONS_MIN.max(whole_count(round_half_up(share)) as usize)
     };
     let mut crowd = (count > EXACT_MAX).then(|| Crowd::over(&groups, &radius, threads));
     let mut force = vec![[0.0; 3]; count];

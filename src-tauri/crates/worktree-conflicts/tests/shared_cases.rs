@@ -142,12 +142,16 @@ fn atlas_says_collides_exactly_when_the_real_merge_stops() {
     let table = include_str!("../../../../tests/fixtures/worktree-conflict-cases.json");
     let table: Table = serde_json::from_str(table).expect("the table");
     assert!(table.cases.len() > 10, "the table holds its cases");
-    // Each case is a repository of its own, so they need not wait for each other.
-    std::thread::scope(|scope| {
-        for case in &table.cases {
-            scope.spawn(move || check(case));
-        }
-    });
+    // Each case is a repository of its own. All of them at once held a small computer's Git past the
+    // time a read is given.
+    let at_once = std::thread::available_parallelism().map_or(1, |cores| cores.get().div_ceil(2));
+    for cases in table.cases.chunks(at_once) {
+        std::thread::scope(|scope| {
+            for case in cases {
+                scope.spawn(move || check(case));
+            }
+        });
+    }
 }
 
 fn check(case: &Case) {

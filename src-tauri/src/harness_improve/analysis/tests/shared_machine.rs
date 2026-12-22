@@ -10,6 +10,7 @@ use crate::harness_improve::analysis::{DAY_MS, MAX_LONG_COMMANDS, findings};
 use crate::harness_improve::contract::{
     DismissMode, Dismissed, Findings, FindingsInput, Kind, KindFigure, SessionFile, SessionRow,
 };
+use answer_format::number;
 use std::path::PathBuf;
 
 const SESSION_ID: &str = "c0000001-1111-4222-8333-000000000001";
@@ -207,12 +208,12 @@ fn a_typed_message_ends_a_run_of_waiting_turns() {
 }
 
 /// A main session showing `turns` waiting turns that re-read `tokens`.
-fn waiting_row(session8: &str, started_at_ms: u64, turns: f64, tokens: f64) -> SessionRow {
+fn waiting_row(session8: &str, started_at_ms: u64, turns: usize, tokens: f64) -> SessionRow {
     let mut own = row(session8, started_at_ms);
     own.figures.push(KindFigure {
         kind: Kind::WaitTurns,
-        figure: Some(turns),
-        count: turns as u32,
+        figure: Some(number::of_count(turns)),
+        count: turns,
         cost: tokens,
     });
     own
@@ -250,14 +251,14 @@ const NOW: u64 = T0 + 10 * DAY_MS;
 #[test]
 fn nine_waiting_turns_raise_nothing_and_ten_do() {
     let nine = vec![
-        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 9.0, 300_000.0),
-        waiting_row("aaaaaaa2", NOW - DAY_MS, 9.0, 300_000.0),
+        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 9, 300_000.0),
+        waiting_row("aaaaaaa2", NOW - DAY_MS, 9, 300_000.0),
     ];
     assert!(check(nine, NOW).proposals.is_empty());
 
     let ten = vec![
-        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 10.0, 300_000.0),
-        waiting_row("aaaaaaa2", NOW - DAY_MS, 12.0, 300_000.0),
+        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 10, 300_000.0),
+        waiting_row("aaaaaaa2", NOW - DAY_MS, 12, 300_000.0),
     ];
     let found = check(ten, NOW);
     assert_eq!(kinds(&found), [Kind::WaitTurns]);
@@ -274,8 +275,8 @@ fn nine_waiting_turns_raise_nothing_and_ten_do() {
 #[test]
 fn reuse_and_wait_over_the_bar_show_only_the_higher() {
     let mut sessions = vec![
-        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 10.0, 300_000.0),
-        waiting_row("aaaaaaa2", NOW - DAY_MS, 10.0, 300_000.0),
+        waiting_row("aaaaaaa1", NOW - 2 * DAY_MS, 10, 300_000.0),
+        waiting_row("aaaaaaa2", NOW - DAY_MS, 10, 300_000.0),
     ];
     for own in &mut sessions {
         if let Some(repeat) = own
@@ -591,7 +592,8 @@ fn a_sessions_parallel_subagents_count_its_overlap_once_on_the_clock() {
     assert_eq!(proposal.kind, Kind::Overlap);
     // The first session overlaps from its first subagent's start to its last one's end; the
     // second until that end, its last second alone.
-    let clock = (10 * MINUTE + 2 * second + 10 * MINUTE - second) as f64 / MINUTE as f64;
+    let clock =
+        number::nearest(10 * MINUTE + 2 * second + 10 * MINUTE - second) / number::nearest(MINUTE);
     let minutes = proposal.cost.minutes.unwrap_or_default();
     assert!(
         (minutes - clock).abs() < 1e-9,

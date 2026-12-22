@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
 use crate::force_atlas2::{Spring, run_force_atlas2};
-use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit};
+use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit, whole_count};
 use crate::separate::{Body, separate_unless_stopped};
 use crate::stop::Stop;
 use crate::{Bounds, CapabilityDependency, Item, LayoutTokens, Point};
@@ -87,7 +87,7 @@ fn budgeted_iterations(iterations: u32, body_count: usize) -> u32 {
     }
     let ratio = FULL_ITERATION_BODIES as f64 / body_count as f64;
     let budget = round_half_up(f64::from(iterations) * (ratio * ratio)).max(1.0);
-    iterations.min(budget as u32)
+    iterations.min(whole_count(budget))
 }
 
 /// Members by dependency degree, most first, then by id: the order the spiral seeds them in.

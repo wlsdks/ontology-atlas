@@ -25,6 +25,15 @@ fn entry<'a>(name: &'a str, data: &'a [u8]) -> Entry<'a> {
     }
 }
 
+/// A length as a ZIP header holds it.
+fn four_bytes(length: usize) -> u32 {
+    u32::try_from(length).expect("a small archive")
+}
+
+fn two_bytes(length: usize) -> u16 {
+    u16::try_from(length).expect("a small archive")
+}
+
 fn zip_of(entries: &[Entry<'_>]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut directory = Vec::new();
@@ -34,17 +43,19 @@ fn zip_of(entries: &[Entry<'_>]) -> Vec<u8> {
         } else {
             compress_to_vec(entry.data, 6)
         };
-        let declared = entry.declared.unwrap_or(entry.data.len() as u32);
+        let declared = entry
+            .declared
+            .unwrap_or_else(|| four_bytes(entry.data.len()));
         let method: u16 = if entry.stored { 0 } else { 8 };
-        let offset = out.len() as u32;
+        let offset = four_bytes(out.len());
         out.extend(0x0403_4b50_u32.to_le_bytes());
         out.extend([20, 0, 0, 0]);
         out.extend(method.to_le_bytes());
         out.extend([0; 4]);
         out.extend(0_u32.to_le_bytes());
-        out.extend((packed.len() as u32).to_le_bytes());
+        out.extend(four_bytes(packed.len()).to_le_bytes());
         out.extend(declared.to_le_bytes());
-        out.extend((entry.name.len() as u16).to_le_bytes());
+        out.extend(two_bytes(entry.name.len()).to_le_bytes());
         out.extend([0, 0]);
         out.extend(entry.name.as_bytes());
         out.extend(&packed);
@@ -53,20 +64,20 @@ fn zip_of(entries: &[Entry<'_>]) -> Vec<u8> {
         directory.extend(method.to_le_bytes());
         directory.extend([0; 4]);
         directory.extend(0_u32.to_le_bytes());
-        directory.extend((packed.len() as u32).to_le_bytes());
+        directory.extend(four_bytes(packed.len()).to_le_bytes());
         directory.extend(declared.to_le_bytes());
-        directory.extend((entry.name.len() as u16).to_le_bytes());
+        directory.extend(two_bytes(entry.name.len()).to_le_bytes());
         directory.extend([0; 12]);
         directory.extend(offset.to_le_bytes());
         directory.extend(entry.name.as_bytes());
     }
-    let start = out.len() as u32;
+    let start = four_bytes(out.len());
     out.extend(&directory);
     out.extend(0x0605_4b50_u32.to_le_bytes());
     out.extend([0; 4]);
-    out.extend((entries.len() as u16).to_le_bytes());
-    out.extend((entries.len() as u16).to_le_bytes());
-    out.extend((directory.len() as u32).to_le_bytes());
+    out.extend(two_bytes(entries.len()).to_le_bytes());
+    out.extend(two_bytes(entries.len()).to_le_bytes());
+    out.extend(four_bytes(directory.len()).to_le_bytes());
     out.extend(start.to_le_bytes());
     out.extend([0, 0]);
     out
