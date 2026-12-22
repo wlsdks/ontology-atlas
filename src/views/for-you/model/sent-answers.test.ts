@@ -4,7 +4,7 @@ import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { draftAfter } from './answer-draft-return';
 import { asksQuestion, forYouRowKey, type ForYouQuestionRow } from './for-you-row';
-import { folderAnswersOf } from './sent-answers';
+import { folderAnswersOf, KEPT_ANSWERS, keepSentRow } from './sent-answers';
 import { answeredSince } from './use-for-you-count';
 import { shownRunOwner } from './use-shown-work';
 
@@ -44,6 +44,17 @@ describe('the answers of the open folder', () => {
     expect([...answers.turns.keys()]).toEqual(['a', 'b', 'c']);
     expect(answers.answered).toEqual(['q']);
     expect([...answers.sent.values()]).toEqual([row]);
+  });
+
+  it('holds the latest answers sent, and lets the oldest go past that many', () => {
+    const keys = Array.from({ length: KEPT_ANSWERS + 1 }, (_, at) => `k${at}`);
+    for (const key of keys) keepSentRow(key, { ...row, slug: key });
+    // Sent again, the second is among the newest.
+    keepSentRow('k1', { ...row, slug: 'k1' });
+    keepSentRow('last', { ...row, slug: 'last' });
+    const held = [...folderAnswersOf(new Map([...keys, 'last'].map((key) => [key, turn({ key, slug: key })])), '/v').sent.values()].map((kept) => kept.slug);
+    expect(held).toHaveLength(KEPT_ANSWERS);
+    expect(held).toEqual([...keys.filter((key) => key !== 'k0' && key !== 'k2'), 'last']);
   });
 
   it('changes its stamp when an answer settles or is undone, not while it is written', () => {

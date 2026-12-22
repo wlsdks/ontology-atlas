@@ -69,6 +69,8 @@
     "asking": "{agent} needs your permission",
     "seeRequest": "See the request",
     "written": "Written into the document",
+    "writtenUnder": "Written under “{list}”",
+    "unverifiedList": "Unverified lines",
     "keptOpen": "The question is still open. Your answer is under it.",
     "said": "{agent} said",
     "notWritten": "Your answer was not written. Send it again.",
@@ -83,7 +85,8 @@
     "undoFailed": "Undo did not finish. Check the document.",
     "undone": "Undone. The question is open again.",
     "next": "Next item",
-    "leaves": "The question is gone from the document. You can undo later too, in the conversation.",
+    "leaves": "The question is gone from the document.",
+    "undoHere": "You can undo it here until you go on to the next item.",
     "conversation": "See the conversation"
   },
   "blocked": {

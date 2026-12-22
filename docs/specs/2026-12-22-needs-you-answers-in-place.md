@@ -19,7 +19,7 @@ Chinese copy lives in `messages/`.
 | 1 | Answered here: a document's question, and an Atlas agent's command or outside-access request. Kept documents, writes, changes to review and Claude Code sessions keep today's button | A row is answered here only if an existing path already answers it and the page shows everything the answer approves | A field for kept documents: no writer may change one, so the page would need a second way to write |
 | 2 | The turn runs in the same conversation Review › Unverified uses. This page shows it inside the row's own item, with no dock. **See the conversation** opens Review | The person learns what became of their answer without leaving or watching | A dock here: it takes the width the question and document need, and would hold a second list of the same work |
 | 3 | Before: the planned change stands beside the field, and only ⌘↵ or the button sends. After: **Undo** stays with the answered row. An allowed command has no undo, and the card says so before the press | The guard costs nothing on a right answer, and a wrong one can be taken out of the document whole | A confirmation (routine, so it gets pressed unread); a delayed send (each answer pays seconds; undo already restores the files) |
-| 4 | After an answer the selection stays on that row. It leaves the counts when the turn starts and leaves the queue when the person leaves the page after seeing the result. After Allow or Deny the row goes and the next is selected | The selection moves only when its row leaves, as today | Moving on to the next question: it speeds clearing and hides the result |
+| 4 | After an answer the selection stays on that row. It leaves the counts when the turn starts and leaves the queue once the person went on to the next item and then leaves the page. After Allow or Deny the row goes and the next is selected | The selection moves only when its row leaves, as today | Moving on to the next question: it speeds clearing and hides the result |
 | 5 | No field without the document's text. No bulk answer, suggested answer or one-press answer to a question. Enter never sends from the queue | A person cannot answer what they could not read here | A recommended answer from the agent: the question exists because the agent could not decide |
 | 6 | Review keeps its field. Both screens use one field, one draft and one turn state per question | The same question is one thing in two places | Removing Review's field: a person settling a whole document there would be sent away, which is today's fault reversed |
 
@@ -192,7 +192,7 @@ New keys are under `forYou`. Reused unchanged: `unknowns.answerAction` (Record t
 | `turn.writing` / `turn.stop` | {agent} is writing it into the document / Stop |
 | `turn.meanwhile` | You can look at other items meanwhile. |
 | `turn.asking` / `turn.seeRequest` | {agent} needs your permission / See the request |
-| `turn.written` | Written into the document |
+| `turn.written` / `writtenUnder` | Written into the document / Written under “{list}”, the list as the document half names it |
 | `turn.keptOpen` | The question is still open. Your answer is under it. |
 | `turn.said` / `answer.again` | {agent} said / Write here to answer again |
 | `turn.notWritten` | Your answer was not written. Send it again. |
@@ -201,7 +201,7 @@ New keys are under `forYou`. Reused unchanged: `unknowns.answerAction` (Record t
 | `turn.partly` | This is not finished. The document was partly changed. |
 | `turn.undoDoes` | Undo opens the question again. |
 | `turn.next` | Next item |
-| `turn.leaves` | The question is gone from the document. You can undo later too, in the conversation. |
+| `turn.leaves` / `undoHere` | The question is gone from the document. / You can undo it here until you go on to the next item. |
 | `turn.undone` | Undone. The question is open again. |
 | `turn.conversation` | See the conversation |
 | `blocked.working` | You can send when the agent finishes. Your text stays. |
@@ -307,3 +307,8 @@ in this slice; both faults under Today are fixed with it.
   English document in English, an English one into a Korean document in Korean, and an answer that contradicts the
   document was kept beneath its question with the reason said. An answer written on the question's own line now
   reads as partly done, never as written.
+- 2026-12-22: used by hand with a real agent, two rules were wrong. A seen result left with the page, so a person who
+  opened the document to check it came back to no result and no Undo: now leaving forgets nothing, and a result goes
+  only after Next item and then leaving, or when the app closes. The passage stood without its list, so "no judge of
+  its own" written under Excludes read as a yes: the result now names the list. Undo is no longer promised in the
+  conversation, which Review › Unverified gives no way to open once nothing in it waits.

@@ -10,7 +10,7 @@ import { answerTurnKey, answerTurns, useFolderAgents, useUnverifiedConversation,
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
-import { answerSectionOf, folderForAnswers, isUnderWay, questionStandingOf } from './answer-turn';
+import { answerSectionOf, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { forYouRowAddress } from './for-you-row-address';
 import { forgetAnswer, keepSentRow } from './sent-answers';
@@ -36,19 +36,19 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
   // The folder now says it itself, and will say when it is over.
   if (refused && folder === refused.why) setRefused(null);
 
-  // A result the person had open is seen: leaving the page lets it go. One that came meanwhile waits here.
-  const seen = useRef(new Map<string, AnswerTurn>());
+  // Leaving forgets only what the person moved on from: they leave to check a result, too. By turn, with its start.
+  const movedOn = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const turn of turns.values()) if (!isUnderWay(turn) && asksQuestion(selectedKey, turn)) seen.current.set(turn.key, turn);
+    for (const turn of turns.values()) if (asksQuestion(selectedKey, turn)) movedOn.current.delete(turn.key);
   }, [selectedKey, turns]);
   useEffect(() => {
-    const held = seen.current;
+    const done = movedOn.current;
     return () => {
-      for (const [key, turn] of held) {
+      for (const [key, startedAt] of done) {
         const now = answerTurns.read().get(key);
-        if (now?.startedAt === turn.startedAt && now.undo !== 'running') forgetAnswer(key);
+        if (now?.startedAt === startedAt && now.undo !== 'running') forgetAnswer(key);
       }
-      held.clear();
+      done.clear();
     };
   }, []);
 
@@ -75,14 +75,15 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
     onSend: (row) => void send(row),
+    onMoveOn: (row) => {
+      const turn = turns.get(keyOf(row));
+      if (turn && !isUnderWay(turn)) movedOn.current.set(turn.key, turn.startedAt);
+    },
     onCancel: (turn) => answerTurns.cancel(turn.key),
     onStop: (turn) => answerTurns.stop(turn.key),
     onUndo: (turn) => void answerTurns.undo(turn.key),
     onOpenDocument: (row) => {
-      const turn = turns.get(keyOf(row)) ?? null;
-      // The page sends them to look, so the result and their words wait for them to come back.
-      if (turn && questionStandingOf(row, turn) === 'check') seen.current.delete(turn.key);
-      const section = answerSectionOf(row.document, turn?.passage ?? null);
+      const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
     // A question gone from its document has no line for Unverified to stand on.

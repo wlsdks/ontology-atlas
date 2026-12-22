@@ -67,12 +67,16 @@ export function rowMarkOf(turn: AnswerTurn | null, draft: string): RowMark | nul
   return stage === 'keptOpen' ? 'keptOpen' : null;
 }
 
-/** The heading of the document's section an answer stands under, for opening the document there; `null` in its opening. */
-export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): 'Includes' | 'Excludes' | 'Uncertainty' | null {
+export type AnswerSection = 'Includes' | 'Excludes' | 'Uncertainty';
+
+/** The heading of the document's list an answer stands in; `null` in its opening, or where the row does not show it. */
+export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): AnswerSection | null {
   if (!passage) return null;
   if (passage.under !== null) return 'Uncertainty';
   const holds = (lines: readonly string[] = []) => lines.some((line) => line.includes(passage.text));
-  return holds(document?.includes) ? 'Includes' : holds(document?.excludes) ? 'Excludes' : null;
+  if (holds(document?.includes)) return 'Includes';
+  if (holds(document?.excludes)) return 'Excludes';
+  return holds(document?.unverified.map((line) => line.statement)) ? 'Uncertainty' : null;
 }
 
 /**

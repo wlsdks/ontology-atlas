@@ -79,28 +79,50 @@ describe('sending from Needs you', () => {
   });
 });
 
-describe('a result the person has seen', () => {
-  const seen = (outcome: AnswerTurn['outcome'], left: boolean) => {
-    const page = answers(turnOf({ outcome }));
-    return { ...page, asked: { ...row, asSent: row, left } };
+describe('a result the person leaves on the page', () => {
+  /** The page with its answer's row open, and another beside it. */
+  const page = (next: Partial<AnswerTurn> = {}) => {
+    const turn = turnOf(next);
+    panel.turns = new Map([[turn.key, turn]]);
+    return renderHook(
+      ({ selected }: { selected: ForYouQuestionRow }) => useAnswers({ rootPath: '/v', turns: panel.turns as Map<string, AnswerTurn>, selectedKey: questionKey(selected), open: vi.fn(), onGone: vi.fn() }),
+      { initialProps: { selected: row }, wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider> },
+    );
   };
 
-  it('is let go when they leave the page', () => {
-    seen('lost', true).unmount();
-    expect(panel.forget).toHaveBeenCalledWith('q:Shared?');
+  it('waits for them, whatever became of the answer and wherever they went', () => {
+    for (const outcome of ['written', 'keptOpen', 'lost', 'partly', null] as const) {
+      const { result, rerender, unmount } = page({ outcome });
+      act(() => result.current.onOpenDocument({ ...row, asSent: row, left: true }));
+      // Another row picked by hand is no "next item".
+      rerender({ selected: other });
+      unmount();
+    }
+    expect(panel.forget).not.toHaveBeenCalled();
   });
 
-  it('waits, their words beside it, when they leave to check the document it sends them to', () => {
-    for (const outcome of ['lost', 'partly', null] as const) {
-      const { result: page, unmount, asked, open } = seen(outcome, true);
-      act(() => page.current.onOpenDocument(asked));
-      expect(open).toHaveBeenCalledTimes(1);
-      unmount();
-      expect(panel.forget, String(outcome)).not.toHaveBeenCalled();
-    }
-    const { result: page, unmount, asked } = seen('written', true);
-    act(() => page.current.onOpenDocument(asked));
+  it('goes with them once they moved on from it, unless they came back to it', () => {
+    const { result, rerender, unmount } = page();
+    act(() => result.current.onMoveOn(row));
+    rerender({ selected: other });
+    rerender({ selected: row });
     unmount();
-    expect(panel.forget).toHaveBeenCalledTimes(1);
+    expect(panel.forget).not.toHaveBeenCalled();
+    const again = page();
+    act(() => again.result.current.onMoveOn(row));
+    again.rerender({ selected: other });
+    expect(panel.forget).not.toHaveBeenCalled();
+    again.unmount();
+    expect(panel.forget.mock.calls).toEqual([['q:Shared?']]);
+  });
+
+  it('stays when it came after they moved on, or its undo still runs', () => {
+    for (const next of [{ phase: 'writing', endedAt: null, outcome: null }, { undo: 'running' }] as const) {
+      const { result, rerender, unmount } = page(next);
+      act(() => result.current.onMoveOn(row));
+      rerender({ selected: other });
+      unmount();
+    }
+    expect(panel.forget).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
 import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
-import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
+import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, INTO_THE_EXCLUDES_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
 import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
 import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
@@ -168,7 +168,7 @@ async function finish(page: Page, { harness, documents }: Opened, trial: AnswerT
 test.describe('a question answered where it is read', () => {
   test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
 
-  test('stands written beside the words as typed, out of every count, and leaves once seen', async ({ page }) => {
+  test('stands written beside the words as typed, out of every count, and leaves once moved on from', async ({ page }) => {
     const opened = await openNeedsYou(page);
     await expect(badge(page)).toHaveText('2');
     await send(page, opened, LONG);
@@ -185,7 +185,7 @@ test.describe('a question answered where it is read', () => {
 
     await rowOf(page, LONG).click();
     await finish(page, opened, LONG);
-    await expect(turnLine(page)).toHaveText('Written into the document');
+    await expect(turnLine(page)).toHaveText('Written under “Covers”');
     await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(LONG.written);
     await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
     await expect(badge(page)).toHaveText('1');
@@ -193,11 +193,74 @@ test.describe('a question answered where it is read', () => {
     await expect(rowOf(page, SHORT)).toBeFocused();
     await expect(field(page)).toHaveValue(SHORT.typed);
 
-    // Seen, then left: only the open question is there on return.
+    // Moved on from, then left: only the open question is there on return.
     await leave(page);
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(rowOf(page, SHORT)).toBeVisible();
     await expect(rowOf(page, LONG)).toHaveCount(0);
+  });
+
+  test('stays for a person who opened the document to check it, with its Undo and out of every count', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await stageOf(page).getByTestId('for-you-open-document').click();
+    await expect(page.getByTestId('for-you')).toHaveCount(0);
+    // Every later return finds it too, not the first alone.
+    for (const comeBack of ['from the document', 'from the map']) {
+      await page.getByTestId('app-nav-rail-item-forYou').click();
+      await expect(rowOf(page, LONG), comeBack).toHaveAttribute('aria-current', 'true');
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+      await expect(stageOf(page).getByTestId('for-you-undo')).toBeEnabled();
+      await expect(badge(page)).toHaveText('1');
+      await expect(page.getByTestId('for-you-head')).toContainText('1 question waiting');
+      await leave(page);
+    }
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(badge(page)).toHaveText('2');
+    expect(opened.documents.texts.get(LONG.slug)).toBe(LONG.text);
+  });
+
+  for (const trial of [INTO_THE_COVERS_LIST, INTO_THE_EXCLUDES_LIST]) {
+    test(`opens the document at the line written: "${trial.written.slice(0, 32)}"`, async ({ page }) => {
+      const opened = await openNeedsYou(page, [trial]);
+      await send(page, opened, trial);
+      await finish(page, opened, trial);
+      await stageOf(page).getByTestId('for-you-open-document').click();
+      await expect(page.getByTestId('docs-reading-pane').getByText(trial.written)).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const { form, trial } of [{ form: 'a sheet', trial: LONG }, { form: 'a card', trial: SHORT }]) {
+    test(`holds the document still under ${form} while an answer is typed`, async ({ page }) => {
+      const opened = await openNeedsYou(page, [trial]);
+      const plan = stageOf(page).getByTestId('for-you-planned');
+      const heightOf = async (part: typeof plan) => (await part.boundingBox())!.height;
+      const top = async () => (await stageOf(page).getByTestId('for-you-definition').boundingBox())!.y;
+      await waitForAnimationsDone(page.locator('body'));
+      const [start, oneLine] = [await top(), await heightOf(plan)];
+      for (let typed = 10; typed <= trial.typed.length; typed += 10) {
+        await field(page).fill(trial.typed.slice(0, typed));
+        expect(await top(), `after ${typed} characters`).toBe(start);
+      }
+      expect(await heightOf(plan), 'the planned line never wrapped, so this proved nothing').toBeGreaterThan(oneLine);
+      // A card grows by the buttons of the turn it started; a sheet has their place.
+      if (trial === SHORT) return;
+      await send(page, opened, trial);
+      await waitForAnimationsDone(page.locator('body'));
+      expect(await top()).toBe(start);
+    });
+  }
+
+  test('says which list a line went into, whose heading is what makes it a no', async ({ page }) => {
+    const opened = await openNeedsYou(page, [INTO_THE_EXCLUDES_LIST], {}, 'ko');
+    await send(page, opened, INTO_THE_EXCLUDES_LIST);
+    await finish(page, opened, INTO_THE_EXCLUDES_LIST);
+    await expect(turnLine(page)).toHaveText('문서의 ‘다루지 않는 것’에 기록했어요');
+    await expect(stageOf(page).getByTestId('for-you-document-excludes').getByRole('heading')).toContainText('다루지 않는 것');
   });
 
   test('marks an answer among what the document covers, addresses it there, and never scrolls by itself', async ({ page }) => {
@@ -418,6 +481,7 @@ test.describe('an answer, captured', () => {
   test.use({ colorScheme: 'dark' });
   const CAPTURES = [
     { name: 'written-covers', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written' },
+    { name: 'written-excludes', trial: INTO_THE_EXCLUDES_LIST, change: INTO_THE_EXCLUDES_LIST.write, stage: 'written' },
     { name: 'written-also', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written', also: ['capabilities/vault-conversation-agent.md', 'domains/customer-work.md', 'project.md'] },
     { name: 'written-paragraph', trial: A_SECOND_PARAGRAPH, change: A_SECOND_PARAGRAPH.write, stage: 'written' },
     { name: 'keptOpen', trial: UNDER_ITS_QUESTION, change: UNDER_ITS_QUESTION.write, stage: 'keptOpen' },

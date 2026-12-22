@@ -69,6 +69,8 @@
     "asking": "{agent} 在等待你的许可",
     "seeRequest": "查看请求",
     "written": "已写入文档",
+    "writtenUnder": "已写入文档的“{list}”",
+    "unverifiedList": "未验证的行",
     "keptOpen": "问题仍未关闭。你的回答写在问题下面。",
     "said": "{agent} 的说明",
     "notWritten": "你的回答没有写入文档。请重新发送。",
@@ -83,7 +85,8 @@
     "undoFailed": "撤销没有完成。请检查文档。",
     "undone": "已撤销。问题重新打开了。",
     "next": "下一项",
-    "leaves": "问题已从文档中删除。以后也可以在对话中撤销。",
+    "leaves": "问题已从文档中删除。",
+    "undoHere": "进入下一项之前，可以在这里撤销。",
     "conversation": "查看对话"
   },
   "blocked": {

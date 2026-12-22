@@ -9,7 +9,7 @@ import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
 import { Button } from '@/shared/ui';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { addedWords, isUnderWay, type AnswerStage } from '../../model/answer-turn';
+import { addedWords, answerSectionOf, isUnderWay, type AnswerSection, type AnswerStage } from '../../model/answer-turn';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
 import { openingWords } from '../../model/opening-words';
 import { STAMP, WrittenLine } from '../DocumentText';
@@ -42,6 +42,9 @@ const CAPTION = {
   undone: 'turn.undone',
 } as const satisfies Record<Exclude<AnswerStage, 'planned'>, string>;
 
+/** What the document half calls each list. A line's list is part of what it says: read alone, one under Excludes says the opposite. */
+const LIST = { Includes: 'document.includes', Excludes: 'document.excludes', Uncertainty: 'turn.unverifiedList' } as const satisfies Record<AnswerSection, string>;
+
 const WATCH_DOT = <span className="size-2 rounded-full bg-[color:var(--workshop-watch)]" />;
 /** Where the person has something to do or look at; an answer that landed has its check. */
 const MARK: Partial<Record<AnswerStage, ReactNode>> = {
@@ -60,6 +63,11 @@ export function AgentCaption({ row, stage, turn, swap }: { row: ForYouQuestionRo
   const t = useTranslations('forYou');
   const tAnswer = useTranslations('unknowns');
   const running = isUnderWay(turn);
+  const list = stage === 'written' ? answerSectionOf(row.document, turn?.passage ?? null) : null;
+  const says = () => {
+    if (stage === 'planned') return tAnswer('diffLabel');
+    return list ? t('turn.writtenUnder', { list: t(LIST[list]) }) : t(CAPTION[stage], { agent: turn?.agent ?? '' });
+  };
   const elapsed = useWorkRunElapsed(turn && running ? { phase: 'running', startedAt: turn.startedAt, endedAt: turn.endedAt } : null);
   return (
     <HalfCaption
@@ -69,7 +77,7 @@ export function AgentCaption({ row, stage, turn, swap }: { row: ForYouQuestionRo
       right={running ? <span className="tabular-nums">{elapsed}</span> : stage === 'planned' || stage === 'written' ? <span className="font-mono">{row.slug.split('/').at(-1)}.md</span> : null}
     >
       <span role="status" data-testid="for-you-turn" data-answer-stage={stage}>
-        <span key={stage} className={cn('inline-block', swap)}>{stage === 'planned' ? tAnswer('diffLabel') : t(CAPTION[stage], { agent: turn?.agent ?? '' })}</span>
+        <span key={stage} className={cn('inline-block', swap)}>{says()}</span>
       </span>
     </HalfCaption>
   );
@@ -126,6 +134,7 @@ export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow
   const tAnswer = useTranslations('unknowns');
   if (turn === null || stage === 'planned' || stage === 'connecting') return <PlannedChange row={row} answer={turn?.typed ?? answer} />;
   const { passage } = turn;
+  const list = answerSectionOf(row.document, passage);
   const lines = {
     running: (
       <>
@@ -157,7 +166,7 @@ export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow
     ended: (
       <>
         <Said turn={turn} />
-        {passage ? <ChangeLine sign="+" where={t('questionLine', { line: passage.line })}><span className={PRIMARY}><Passage passage={passage} row={row} code="text-label" /></span></ChangeLine> : null}
+        {passage ? <ChangeLine sign="+" where={list ? t(LIST[list]) : t('questionLine', { line: passage.line })}><span className={PRIMARY}><Passage passage={passage} row={row} code="text-label" /></span></ChangeLine> : null}
       </>
     ),
   };

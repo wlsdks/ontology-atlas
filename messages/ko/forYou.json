@@ -69,6 +69,8 @@
     "asking": "{agent}가 허락을 기다려요",
     "seeRequest": "요청 보기",
     "written": "문서에 기록했어요",
+    "writtenUnder": "문서의 ‘{list}’에 기록했어요",
+    "unverifiedList": "미검증 줄",
     "keptOpen": "질문이 아직 열려 있어요. 답은 질문 아래에 적혔어요.",
     "said": "{agent}의 말",
     "notWritten": "답이 문서에 적히지 않았어요. 다시 보내 주세요.",
@@ -83,7 +85,8 @@
     "undoFailed": "되돌리기를 끝내지 못했어요. 문서를 확인해 주세요.",
     "undone": "되돌렸어요. 질문이 다시 열렸어요.",
     "next": "다음 항목",
-    "leaves": "질문은 문서에서 지워졌어요. 나중에도 대화에서 되돌릴 수 있어요.",
+    "leaves": "질문은 문서에서 지워졌어요.",
+    "undoHere": "다음 항목으로 넘어가기 전까지 여기서 되돌릴 수 있어요.",
     "conversation": "대화 보기"
   },
   "blocked": {

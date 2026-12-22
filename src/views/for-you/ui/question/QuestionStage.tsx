@@ -31,6 +31,8 @@ export interface ForYouAnswers {
   refusedOf?: (row: Pick<ForYouQuestionRow, 'slug' | 'statement'>) => SendRefusal | null;
   onDraft: (row: ForYouQuestionRow, text: string) => void;
   onSend: (row: ForYouQuestionRow) => void;
+  /** The person went on to the next item from this one: its result, if it has one, is done with. */
+  onMoveOn: (row: ForYouQuestionRow) => void;
   onCancel: (turn: AnswerTurn) => void;
   onStop: (turn: AnswerTurn) => void;
   onUndo: (turn: AnswerTurn) => void;
@@ -63,6 +65,14 @@ const ACTS = 'flex min-h-8 items-center self-start gap-4 text-body leading-body'
 const RULE = 'border-t border-[color:var(--color-border-strong)] pt-3';
 /** Halves share three rows: captions, bodies, actions, each level with the other's. */
 const HALF = 'row-span-3 grid min-w-0 grid-rows-subgrid';
+/**
+ * The bodies' row is as tall as the field ever grows and the actions' row holds two lines, whatever is
+ * typed and once it goes: a planned line that wraps, or a turn that starts, must not move the
+ * document under the reader's eyes.
+ */
+const HALVES = 'grid grid-cols-2 grid-rows-[auto_12rem_minmax(3.375rem,auto)]';
+/** Over the document the agent's half holds room for a planned answer of three lines, for the same reason. */
+const OVER_FLOOR = 'min-h-43';
 
 /**
  * A question and where it is answered: the question, the answer and the agent's half stay in view
@@ -152,7 +162,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   ) : null;
   let personActs: ReactNode;
   if (paired) {
-    personActs = <>{next}{stage === 'written' ? <Says>{t('turn.leaves')}</Says> : null}</>;
+    personActs = <>{next}{stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t('turn.undoHere')}`}</Says> : null}</>;
   } else if (underWay) {
     personActs = stage === 'asking' ? null : <Says>{t('turn.meanwhile')}</Says>;
   } else if (answers.agent === null && !answers.checking) {
@@ -190,23 +200,23 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
   let answerBand: ReactNode;
   if (beside) {
     answerBand = (
-      <div className="grid grid-cols-2 grid-rows-[auto_minmax(0,1fr)_auto] gap-x-[var(--for-you-halves)] [--for-you-halves:2.5rem] @min-[1421px]/for-you:[--for-you-halves:3.5rem] @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={cn(HALVES, 'gap-x-[var(--for-you-halves)] [--for-you-halves:2.5rem] @min-[1421px]/for-you:[--for-you-halves:3.5rem] @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)_minmax(0,1fr)]')}>
         <div data-testid="for-you-person" className={HALF}>
           <HalfCaption className="mb-2">{paired ? t('answer.yours') : tAnswer('answerLabel')}</HalfCaption>
           {paired ? (
             // One line runs over both halves and the space between them.
-            <div className={cn(RULE, 'relative min-h-32 before:absolute before:-top-px before:left-full before:w-[var(--for-you-halves)] before:border-t before:border-[color:var(--color-border-strong)]', swap)}>
-              <PaneScroll focusable className="max-h-48">{typed}</PaneScroll>
+            <div className={cn(RULE, 'relative flex min-h-0 flex-col before:absolute before:-top-px before:left-full before:w-[var(--for-you-halves)] before:border-t before:border-[color:var(--color-border-strong)]', swap)}>
+              <PaneScroll focusable>{typed}</PaneScroll>
             </div>
           ) : (
-            <div className="flex min-h-32 flex-col">{field}</div>
+            <div className="flex min-h-0 flex-col">{field}</div>
           )}
           <div className={cn(ACTS, 'mt-3.5')}>{personActs}</div>
         </div>
         <div data-testid="for-you-agent" className={HALF}>
           {agentCaption}
-          <div className={cn(RULE, 'min-h-32')}><PaneScroll focusable className="max-h-56">{agentBody}</PaneScroll></div>
-          {agentActs('mt-3.5')}
+          <div className={cn(RULE, 'flex min-h-0 flex-col')}><PaneScroll focusable>{agentBody}</PaneScroll></div>
+          {agentActs('mt-3.5 self-start')}
         </div>
       </div>
     );
@@ -247,7 +257,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onSeeR
           {agentOver ? (
             <div data-testid="for-you-agent" className={says ? 'mb-7' : undefined}>
               {agentCaption}
-              <div className="pt-1">{agentBody}</div>
+              <div className={cn(OVER_FLOOR, 'pt-1')}>{agentBody}</div>
               {agentActs('mt-2.5')}
             </div>
           ) : null}

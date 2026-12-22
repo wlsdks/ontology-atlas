@@ -59,13 +59,17 @@ Needs input), and the waiting count stays on its tile.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
-- A sent answer runs in the conversation Review › Unverified docks, with no chat on this page; See the
-  conversation opens it there. The item
+- A sent answer runs in the conversation Review › Unverified docks, with no chat on this page. See the
+  conversation goes to that screen, which opens the dock by itself only while something in it waits for
+  the person. The item
   shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
   the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
-- What became of the answer is read from the document, never from what the agent says: written, with
+- The answer and the agent's part keep one height while an answer is typed and written, so the document
+  below them stays still.
+- What became of the answer is read from the document, never from what the agent says: written, naming
+  the document's list the line went into (Covers, Leaves out, unverified lines) when it is in one, with
   the passage beside the words as typed and marked in the document below; still open, with the answer
   under it and the agent's reason quoted; not written, with the words back in the field; gone with no
   answer found; not finished, with or without a change; or the document could not be read. A question
@@ -75,9 +79,10 @@ Needs input), and the waiting count stays on its tile.
 - Undo takes back that answer's writes alone and puts the words back in the field. When the turn wrote
   other files too, a line beside Undo names them before it is pressed. An undo that stops short says
   beside the button why, which file held it back and whether part went back; pressing again goes on.
-- A result the person has seen leaves the queue when they leave the page; one that came while they were
-  away waits here, and so does one that sent them to check the document. Words Atlas could not find in
-  the document stay as the question's draft.
+- Leaving the page forgets no result: the row they left is open on return, with its Undo. A result goes
+  once the person went on from it with Next item (J) and then leaves the page, or when the app closes.
+  The page holds the latest 64 answers sent. Open the document shows the section the line went into.
+  Words Atlas could not find in the document stay as the question's draft.
 - A memory proposal shows its note with the file it would go into, then its evidence at once: the
   whole finding, up to five sessions and what the note adds to every session start.
 - A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
@@ -217,7 +222,8 @@ Needs input), and the waiting count stays on its tile.
   keeps its row and leaves the counts, and the draft leaves the field only when the document took it.
 - `tests/e2e/for-you-answers.spec.ts`: a stand-in agent that always says it is done while the
   document takes, loses or refuses the answer; an undo of the second of two answers; no send while
-  another agent is stopped; a result that waits for a person who left.
+  another agent is stopped; a result that waits for a person who left, with its Undo, and goes once
+  they moved on; the document opened at the line written, and still while an answer is typed.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
   as Improve offers it.
 - `src-tauri/src/harness_improve/memory/tests.rs`

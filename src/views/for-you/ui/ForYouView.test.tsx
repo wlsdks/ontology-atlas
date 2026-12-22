@@ -88,7 +88,7 @@ const waiting: ForYouSourceReads = {
 
 /** No answer under way, and an agent free to write one. */
 const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
-  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
+  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onMoveOn: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
   onUndo: vi.fn(), onOpenDocument: vi.fn(), onOpenConversation: vi.fn(), onConnect: vi.fn(), ...next,
 });
 
@@ -899,6 +899,48 @@ describe('Answering a question', () => {
     fireEvent.click(within(stage()).getByTestId('for-you-next'));
     expect(shownRows()[1]).toHaveFocus();
     expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(other.statement);
+  });
+
+  it('counts going to the next item, by its button or its key, as done with this one; no other way off it', () => {
+    const onMoveOn = vi.fn();
+    renderView(reads({ ...asked, asSent: asked, left: true }, other), { answers: withTurn({ outcome: 'written' }, { onMoveOn }) });
+    fireEvent.click(shownRows()[1]!);
+    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
+    expect(row()).toHaveAttribute('aria-current', 'true');
+    expect(onMoveOn).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
+    expect(onMoveOn).toHaveBeenCalledTimes(1);
+    fireEvent.click(row());
+    fireEvent.click(within(stage()).getByTestId('for-you-next'));
+    expect(onMoveOn.mock.calls.map(([moved]) => (moved as { statement: string }).statement)).toEqual([asked.statement, asked.statement]);
+  });
+
+  it('names the list a line went into beside the result, in the words over that list, and nothing where it is unknown', () => {
+    const passage = { line: 12, text: 'A judge of its own.', stamp: "(a person's answer, 1970-01-31)", under: null };
+    const { document: heading, turn: says } = enMessages.forYou;
+    const holding = (next: Partial<RowDocument>) => ({ ...asked, asSent: asked, left: true, document: { ...cacheDocument, ...next } });
+    const line = `${passage.text} ${passage.stamp}`;
+    for (const [next, caption] of [
+      [{ includes: [line] }, `Written under “${heading.includes}”`],
+      [{ excludes: ['Eviction', line] }, `Written under “${heading.excludes}”`],
+      [{ unverified: [{ line: 12, statement: line }] }, `Written under “${says.unverifiedList}”`],
+      [{ definition: line }, says.written],
+    ] as const) {
+      renderView(reads(holding(next as Partial<RowDocument>)), { answers: withTurn({ outcome: 'written', passage }) });
+      expect(within(stage()).getByTestId('for-you-turn')).toHaveTextContent(new RegExp(`^${caption}$`));
+      cleanup();
+    }
+    renderView(reads(holding({ excludes: [line] })), { answers: withTurn({ outcome: 'partly', passage }) });
+    expect(within(stage()).getByTestId('for-you-agent')).toHaveTextContent(`${heading.excludes}${line}`);
+  });
+
+  it('offers Undo in words only where there is one', () => {
+    const { leaves, undoHere } = enMessages.forYou.turn;
+    for (const [undo, says] of [['ready', `${leaves} ${undoHere}`], ['none', leaves]] as const) {
+      renderView(reads({ ...asked, asSent: asked, left: true }), { answers: withTurn({ outcome: 'written', undo }) });
+      expect(within(stage()).getByText(leaves, { exact: false })).toHaveTextContent(new RegExp(`^${says}$`));
+      cleanup();
+    }
   });
 
   it('offers no next item on the last row', () => {
