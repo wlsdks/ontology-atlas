@@ -9,14 +9,8 @@ fn classify_git_error_detects_non_fast_forward() {
 
 #[test]
 fn classify_git_error_detects_hook_rejection() {
-    let info = classify_git_error("pre-commit hook failed", "commit");
+    let info = classify_git_error("remote: pre-receive hook declined", "push");
     assert_eq!(info.code, "pre-commit-hook");
-}
-
-#[test]
-fn classify_git_error_commit_fallback() {
-    let info = classify_git_error("something weird happened", "commit");
-    assert_eq!(info.code, "commit-rejected");
 }
 
 #[test]
@@ -32,32 +26,10 @@ fn classify_git_error_names_a_pull_that_cannot_reconcile() {
     }
 }
 
-/// The class each text gets, in the order the tests run. A commit's text is its hooks' output,
-/// so the pull and push classes never apply to it: the pre-commit framework prints "Check for
-/// merge conflicts....Passed" on every run.
+/// The class each text gets, in the order the tests run.
 #[test]
-fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
-    let cases: [(&str, &str, &str); 17] = [
-        (
-            "Check for merge conflicts....Passed\nflake8....Failed\n- hook id: flake8",
-            "commit",
-            "pre-commit-hook",
-        ),
-        (
-            "error: gpg failed to sign the data",
-            "commit",
-            "gpg-sign-failed",
-        ),
-        (
-            "fatal: cannot do a partial commit during a merge.",
-            "commit",
-            "merge-in-progress",
-        ),
-        (
-            "updates were rejected; conflict",
-            "commit",
-            "commit-rejected",
-        ),
+fn the_class_order_is_pinned() {
+    let cases: [(&str, &str, &str); 13] = [
         (
             "! [rejected] main -> main (non-fast-forward)",
             "push",

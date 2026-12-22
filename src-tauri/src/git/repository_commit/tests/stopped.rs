@@ -4,7 +4,7 @@
 use super::hooks::wait_for;
 use super::*;
 
-fn an_edit_and_a_new_file(label: &str) -> Planted {
+pub(super) fn an_edit_and_a_new_file(label: &str) -> Planted {
     let planted = Planted::with_a_name(label, &[("a.txt", "one\n"), ("b.txt", "one\n")]);
     planted.write("a.txt", "two\n");
     planted.write("b.txt", "staged\n");
@@ -60,31 +60,35 @@ fn a_commit_that_cannot_be_signed_says_so() {
     git_works_on(&planted);
 }
 
-/// `Planted` gives its own Git a name in the environment, and the command has the person's.
-#[test]
-fn a_commit_without_a_whole_name_is_not_made_up() {
-    let planted = an_edit_and_a_new_file("commit-no-name");
-    let shown = planted.shown(&["a.txt", "new.txt"]);
+/// The answer of `press` where the person of this computer has no Git settings of their own.
+pub(super) fn without_own_settings(press: impl FnOnce() -> Value) -> Value {
     let folder = crate::test_folder::TestFolder::new("commit-no-own-config");
     let path = std::env::var("PATH").unwrap();
     let git =
         format!("GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PATH='{path}' exec git \"$@\"");
     crate::test_program::write_stand_in(&folder.join("git"), &git);
-    let without_own_settings = || {
-        let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
-        let answer = planted.press(shown.clone());
-        drop(own_git);
-        answer
-    };
+    let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+    let answer = press();
+    drop(own_git);
+    answer
+}
+
+/// `Planted` gives its own Git a name in the environment, and the command has the person's.
+#[test]
+fn a_commit_without_a_whole_name_is_not_made_up() {
+    let planted = an_edit_and_a_new_file("commit-no-name");
+    let shown = planted.shown(&["a.txt", "new.txt"]);
     for missing in ["user.email", "user.name"] {
         planted.set_a_name();
         planted.git(&["config", "--unset", missing]);
-        planted.refuses(json!({ "state": "noIdentity" }), without_own_settings);
+        planted.refuses(json!({ "state": "noIdentity" }), || {
+            without_own_settings(|| planted.press(shown.clone()))
+        });
     }
 }
 
 /// Presses Stop once `ready` stands, and answers what the commit came to.
-fn press_and_stop(planted: &Planted, shown: Vec<FileChosen>, ready: &str) -> Value {
+pub(super) fn press_and_stop(planted: &Planted, shown: Vec<FileChosen>, ready: &str) -> Value {
     let (ready, vault) = (planted.work.join(ready), planted.vault());
     std::thread::scope(|scope| {
         scope.spawn(|| {
@@ -146,6 +150,25 @@ fn a_second_press_while_one_runs_makes_no_second_commit() {
     assert_only_what_was_chosen(&planted, &first, 1);
     assert_eq!(second["state"], "locked");
     assert_eq!(planted.git(&["rev-list", "--count", "HEAD"]), "2");
+}
+
+/// Git itself holds a second one back by now, but Stop has to reach the first all the same.
+#[test]
+fn stop_still_ends_the_first_commit_after_a_second_press() {
+    let planted = an_edit_and_a_new_file("commit-twice-stopped");
+    let shown = planted.shown(&["a.txt"]);
+    planted.hook("pre-commit", "touch .git/hook-runs; exec sleep 20");
+    let (work, vault) = (planted.work.as_path(), planted.vault());
+    let first = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            wait_for(&work.join(".git/hook-runs"));
+            let second = press_in(vault.clone(), Some("main"), "again", shown.clone());
+            assert_eq!(second["state"], "locked");
+            assert_eq!(git_commit_stop(vault.clone()), Ok(true));
+        });
+        planted.press(shown.clone())
+    });
+    assert_eq!(first, json!({ "state": "stopped", "stillStaged": [] }));
 }
 
 /// The first of two names is known by the time Git fails at the second.

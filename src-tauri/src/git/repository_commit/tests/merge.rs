@@ -1,17 +1,18 @@
 //! A merge that Git stopped, finished through [`commit_stopped_merge`].
 
 use super::hooks::wait_for;
+use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
 use crate::git::repository_files::look_at;
 
 /// The files that were in conflict, each settled in its own way.
-const SETTLED: [&str; 3] = ["edited.txt", "gone.txt", "ours.txt"];
+pub(super) const SETTLED: [&str; 3] = ["edited.txt", "gone.txt", "ours.txt"];
 
 /// `side` was merged into `main` and stopped. `edited.txt` was settled in an editor and is not
 /// staged, `gone.txt` was deleted as `side` has it, and `ours.txt` is as `main` has it. The merge
 /// brought `brought.txt`, and since the stop the person staged `mine.txt` and changed `loose.txt`.
-fn settled_merge(label: &str) -> Planted {
+pub(super) fn settled_merge(label: &str) -> Planted {
     let planted = Planted::unborn(label);
     planted.set_a_name();
     let write = |files: &[&str], text: &str| {
@@ -195,7 +196,7 @@ fn a_merge_that_cannot_be_signed_named_or_written_stays_stopped() {
     let planted = settled_merge("merge-no-name");
     planted.git(&["config", "--unset", "user.email"]);
     let nobody = json!({ "state": "noIdentity" });
-    planted.stays_stopped(&nobody, || planted.finish());
+    planted.stays_stopped(&nobody, || without_own_settings(|| planted.finish()));
     planted.set_a_name();
 
     planted.git(&["config", "commit.gpgsign", "true"]);

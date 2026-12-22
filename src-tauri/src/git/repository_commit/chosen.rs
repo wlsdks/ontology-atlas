@@ -14,9 +14,9 @@ pub(super) struct Chosen {
 }
 
 impl Chosen {
-    /// The files `asked` for among those of `listing`. The error names those it does not have as
-    /// they were shown, and none when nothing was asked for: Git would take that for everything.
-    pub(super) fn among(listing: &Listing, asked: &[FileChosen]) -> Result<Self, Vec<String>> {
+    /// The files `asked` for among those of `listing`, and the names of those it does not have as
+    /// they were shown.
+    pub(super) fn among(listing: &Listing, asked: &[FileChosen]) -> (Self, Vec<String>) {
         let listed: BTreeMap<&str, &ChangedFile> = listing
             .files
             .iter()
@@ -38,10 +38,7 @@ impl Chosen {
                 _ => unlisted.push(path.to_string()),
             }
         }
-        if chosen.files.is_empty() || !unlisted.is_empty() {
-            return Err(unlisted);
-        }
-        Ok(chosen)
+        (chosen, unlisted)
     }
 
     /// The names whose file the commit takes from the disk.

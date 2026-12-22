@@ -53,27 +53,6 @@ fn find_staged_outside_vault_dot_pathspec_never_flags() {
 }
 
 #[test]
-fn build_commit_message_embeds_auto_summary_for_custom_message() {
-    let changes = vec![ChangeEntry {
-        path: "docs/a.md".into(),
-        status: "added".into(),
-        kind: None,
-        slug: "a".into(),
-        renamed_from: None,
-        read_at: None,
-    }];
-    let msg = build_commit_message(
-        "my subject",
-        "ontology snapshot: +1 concept (a)",
-        &changes,
-        true,
-    );
-    assert!(msg.starts_with("my subject\n\n"));
-    assert!(msg.contains("ontology snapshot: +1 concept (a)"));
-    assert!(msg.contains("  A  docs/a.md"));
-}
-
-#[test]
 fn read_kind_slug_extracts_frontmatter_fields() {
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = dir_temp.path().join("atlas-git-test");

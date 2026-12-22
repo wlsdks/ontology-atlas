@@ -25,12 +25,6 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
     let first_line = first_nonempty_line(raw);
 
-    // A commit's text is mostly its hooks' output, where the words of a pull or a push mean
-    // nothing: the pre-commit framework prints "Check for merge conflicts....Passed" every run.
-    if operation == "commit" {
-        return classify_commit_error(&text, first_line);
-    }
-
     // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
     // remote. The remote was reached and refused the key. First, because an agent that does not use a
     // key says before it that "signing failed".
@@ -153,26 +147,6 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
             None => format!("git {operation}"),
         }),
         guidance: None,
-    }
-}
-
-fn classify_commit_error(text: &str, first_line: Option<String>) -> GitErrorInfo {
-    let (code, guidance) = if text.contains("cannot do a partial commit") {
-        ("merge-in-progress", Some("git status"))
-    } else if text.contains("gpg failed to sign")
-        || text.contains("signing failed")
-        || (text.contains("gpg") && text.contains("sign"))
-    {
-        ("gpg-sign-failed", Some("git config commit.gpgsign false"))
-    } else if text.contains("pre-commit") || text.contains("commit-msg") || text.contains("hook") {
-        ("pre-commit-hook", None)
-    } else {
-        ("commit-rejected", None)
-    };
-    GitErrorInfo {
-        code,
-        note: first_line,
-        guidance: guidance.map(String::from),
     }
 }
 

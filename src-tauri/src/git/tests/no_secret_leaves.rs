@@ -316,7 +316,7 @@ const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict
 
 /// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 42] = [
+const NOT_READ_HERE: [&str; 41] = [
     "git_conflict_settle",
     "git_merge_abort",
     "git_merge_abort_ask",
@@ -353,7 +353,6 @@ const NOT_READ_HERE: [&str; 42] = [
     "git_recheck_undo",
     "git_restore_file",
     "git_set_remote",
-    "git_snapshot",
     "git_source_briefing",
     "git_source_release_span",
     "git_source_release_walk",

@@ -12,8 +12,7 @@ use super::listing::{ChangedFile, How, Known, Listing, Mode};
 use super::{ended_by_nul, names_of};
 use crate::git::document::withheld::{FileOnDisk, read_without_links};
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::runner::{filtered_files, run_git, run_git_with_input};
-use crate::git::snapshot::removed_but_kept;
+use crate::git::runner::{file_names, filtered_files, run_git, run_git_with_input};
 
 /// The most of one file that is searched for the marks of a conflict.
 const LONGEST_SEARCHED: u64 = 8 * 1024 * 1024;
@@ -37,7 +36,8 @@ pub(in super::super) enum NoTick {
     /// A new file outside a sparse checkout, which Git does not take.
     Sparse,
     /// Git finds nothing to commit in it alone: only its line ends differ, it is again as the last
-    /// commit has it, or its edit is one Git was told not to look at.
+    /// commit has it, its edit is one Git was told not to look at, or a folder stands where the file
+    /// was, and Git takes the name for all below it.
     LineEnds,
 }
 
@@ -126,7 +126,8 @@ pub(in super::super) fn judge(
         } else if is_in(&outside) {
             Some(NoTick::Sparse)
         } else {
-            holds_nothing_to_commit(file, &judged).then_some(NoTick::LineEnds)
+            let is_nothing = holds_nothing_to_commit(file, &judged);
+            (is_nothing || has_a_folder_in_its_place(repo_root, file)).then_some(NoTick::LineEnds)
         };
         judged
             .reasons
@@ -135,13 +136,38 @@ pub(in super::super) fn judge(
     Ok(judged)
 }
 
-/// The names among `files` that were taken out of Git and still stand on disk.
+/// The names among `files` that were taken out of Git and are still on this computer
+/// (`git rm --cached`). `git commit -- <file>` reads each file of the last commit from the disk again,
+/// ignored or not, so it would record the text the person just took out. Only a commit of the index
+/// alone records such a removal, and that is a terminal's.
 fn kept_on_disk(repo_root: &Path, files: &[ChangedFile]) -> Result<BTreeSet<String>, String> {
     if !files.iter().any(|file| file.how == How::Deleted) {
         return Ok(BTreeSet::new());
     }
-    let kept = removed_but_kept(repo_root, ".")?;
-    Ok(kept.iter().map(|name| readable(name)).collect())
+    let removed = file_names(
+        repo_root,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "-z",
+            // Beside a new file with the same text, Git calls the removal a rename.
+            "--no-renames",
+            "--diff-filter=D",
+            "--ignore-submodules=none",
+            "--",
+        ],
+    )?;
+    let held = HeldFiles::of(repo_root);
+    let mut kept = BTreeSet::new();
+    for name in removed {
+        let stands = is_stored_by_git(&held.path(&name));
+        // On a disk that folds letter case the old name still finds a file that was only renamed.
+        if stands && !held.holds(&name)? {
+            kept.insert(readable(&name));
+        }
+    }
+    Ok(kept)
 }
 
 /// The folders whose commit this repository cannot take: a repository that `.gitmodules` does not
@@ -252,6 +278,21 @@ fn with_a_file_under_the_old_name(
 pub(in super::super) fn is_stored_by_git(place: &Path) -> bool {
     std::fs::symlink_metadata(place)
         .is_ok_and(|found| !found.is_dir() || std::fs::symlink_metadata(place.join(".git")).is_ok())
+}
+
+/// Whether a name that the commit would hold no more is a folder's now. The old file goes with a file
+/// of that folder: with the new name of a rename into it, or with one that is ticked there.
+fn has_a_folder_in_its_place(repo_root: &Path, file: &ChangedFile) -> bool {
+    let gone = match &file.old_path {
+        Some(old) => old,
+        None if file.how == How::Deleted => &file.path,
+        None => return false,
+    };
+    let below = file.path.strip_prefix(gone.as_str());
+    let place = repo_root.join(gone);
+    !below.is_some_and(|below| below.starts_with('/'))
+        && std::fs::symlink_metadata(&place).is_ok_and(|it| it.is_dir())
+        && !is_stored_by_git(&place)
 }
 
 fn holds_nothing_to_commit(file: &ChangedFile, judged: &Judged) -> bool {

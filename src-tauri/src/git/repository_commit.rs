@@ -8,6 +8,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -196,13 +197,41 @@ struct Press<'a> {
     running: Running,
 }
 
+/// What the end of Git's run says of a commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ended {
+    /// It was made.
+    Made,
+    /// Nothing: a commit stopped in `post-commit` is made.
+    Stopped,
+    /// None was made, unless something else ended Git.
+    Failed,
+}
+
+impl Ended {
+    fn of(run: &Result<StoppableRun, String>) -> Self {
+        // Git's word for a commit that stands beside an index it could not write.
+        let is_made =
+            |run: &GitRun| run.success || run.stderr.contains("fatal: repository has been updated");
+        match run {
+            Ok(StoppableRun::Finished(run)) if is_made(run) => Self::Made,
+            Ok(StoppableRun::Stopped) => Self::Stopped,
+            Ok(StoppableRun::Finished(_)) | Err(_) => Self::Failed,
+        }
+    }
+}
+
 /// What a commit under way leaves to the kind it is.
 trait Commit {
-    /// The one of `since` that this press made. `is_finished` is whether Git says that it did.
-    fn among<'s>(&self, since: &'s [Since], is_finished: bool) -> Option<&'s str>;
+    /// The one of `since`, newest first, that this press made. Another program may commit to the
+    /// branch before it and after it.
+    fn among<'s>(&self, since: &'s [Since], ended: Ended) -> Option<&'s Since>;
+    /// The names that are no more as they were shown, where another program left a commit that
+    /// failed nothing to do.
+    fn overtaken(&self) -> Option<Vec<String>>;
     /// Takes back what was done to the index for it, and names what another Git kept there.
     fn undo(&self) -> Vec<String>;
-    fn made(&self, commit: &str, is_stopped: bool) -> Result<GitCommitAnswer, String>;
+    fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String>;
 }
 
 impl<'a> Press<'a> {
@@ -244,10 +273,14 @@ impl<'a> Press<'a> {
         if listing.branch.is_none() || listing.branch.as_deref() != branch {
             return Ok(GitCommitAnswer::BranchMoved);
         }
-        let chosen = match Chosen::among(&listing, files) {
-            Ok(chosen) => chosen,
-            Err(paths) => return Ok(GitCommitAnswer::Changed { paths }),
-        };
+        let (chosen, mut paths) = Chosen::among(&listing, files);
+        let look = || side_by_side(&chosen.files, |file| look_at(repo_root, file, 0).stamp);
+        // Git would take no file for every file.
+        if chosen.files.is_empty() || !paths.is_empty() {
+            paths.extend(chosen.unlike(&look()?));
+            paths.sort_unstable();
+            return Ok(GitCommitAnswer::Changed { paths });
+        }
         let head = listing.head.as_deref();
         let (judged, index, expected) = std::thread::scope(|scope| {
             let judged = scope.spawn(|| judge(repo_root, &listing, &chosen.files, None));
@@ -261,8 +294,7 @@ impl<'a> Press<'a> {
         }
         // After the ids were taken: a write before this look is refused here, and a later one is
         // found in the commit.
-        let seen = side_by_side(&chosen.files, |file| look_at(repo_root, file, 0).stamp)?;
-        let paths = chosen.unlike(&seen);
+        let paths = chosen.unlike(&look()?);
         if !paths.is_empty() {
             return Ok(GitCommitAnswer::Changed { paths });
         }
@@ -309,21 +341,32 @@ impl<'a> Press<'a> {
         commit: &dyn Commit,
     ) -> Result<GitCommitAnswer, String> {
         let is_stopped = self.running.is_stopped();
-        // Asked whatever Git answered: a commit stopped in `post-commit` is made.
-        let is_finished = matches!(&ended, Ok(StoppableRun::Finished(run)) if run.success);
+        let how = Ended::of(&ended);
+        // Asked whatever Git answered.
         let since = made::commits_since(self.repo_root, head);
-        let made = since
-            .as_deref()
-            .map(|since| commit.among(since, is_finished));
-        if let Ok(Some(made)) = made {
+        if let Ok(since) = &since {
             // When that cannot be read it is an error that says the commit was made: nobody may
             // take it for one that holds only what was chosen.
-            return commit
-                .made(made, is_stopped)
-                .map_err(|error| coded("commit-made-not-compared", error));
+            let not_compared = |error| coded("commit-made-not-compared", error);
+            if let Some(made) = commit.among(since, how) {
+                return commit.made(made, is_stopped).map_err(not_compared);
+            }
+            if how == Ended::Made && !since.is_empty() {
+                return Err(not_compared(String::new()));
+            }
         }
+        let has_failed_beside_another =
+            how == Ended::Failed && !matches!(&since, Ok(it) if it.is_empty());
+        let overtaken = has_failed_beside_another
+            .then(|| commit.overtaken())
+            .flatten();
         let still_staged = commit.undo();
         since?;
+        if let Some(paths) = overtaken
+            && still_staged.is_empty()
+        {
+            return Ok(GitCommitAnswer::Changed { paths });
+        }
         match ended? {
             StoppableRun::Stopped => Ok(stopped(still_staged)),
             StoppableRun::Finished(run) if run.success => {
@@ -347,31 +390,70 @@ struct ChosenCommit<'a> {
 }
 
 impl ChosenCommit<'_> {
-    /// Whether it holds what was expected, or at least says it.
-    fn is(&self, commit: &str) -> bool {
+    /// Whether `commit` changes a chosen file, and whether it holds every one as expected.
+    fn holds(&self, commit: &Since, names: &BTreeSet<&str>) -> Result<(bool, bool), String> {
         let repo_root = self.press.repo_root;
-        let unlike = self.expected.unlike(repo_root, commit);
-        let is_message = |subject| {
-            run_git(repo_root, &["log", "-1", "--format=%B", commit])
-                .is_ok_and(|message| message.stdout.contains(subject))
-        };
-        unlike.is_ok_and(|unlike| unlike.is_empty())
-            || matches!(self.press.message, Message::Written { subject, .. } if is_message(subject))
+        let held = entries::held_by(repo_root, commit.parent(), &commit.hash)?;
+        if !held.iter().any(|it| names.contains(it.path.as_str())) {
+            return Ok((false, false));
+        }
+        let unlike = self.expected.unlike(repo_root, &commit.hash)?;
+        let is_as_expected = !unlike.iter().any(|name| names.contains(name.as_str()));
+        Ok((true, is_as_expected))
     }
 }
 
 impl Commit for ChosenCommit<'_> {
-    fn among<'s>(&self, since: &'s [Since], is_finished: bool) -> Option<&'s str> {
-        let stands_on = |it: &&Since| it.parents.first().map(String::as_str) == self.head;
-        let commit = since.first().filter(stands_on).or_else(|| since.last())?;
-        (is_finished || self.is(&commit.hash)).then_some(&commit.hash)
+    /// Known by what it holds and what it says. A hook may change either, and both only where Git
+    /// says that a commit was made and no other one stands beside it.
+    fn among<'s>(&self, since: &'s [Since], ended: Ended) -> Option<&'s Since> {
+        if let ([only], Ended::Made) = (since, ended) {
+            return Some(only);
+        }
+        let Message::Written { subject, .. } = self.press.message else {
+            return None;
+        };
+        let names = self.chosen.names();
+        let (mut by_message, mut by_content) = (None, None);
+        for commit in since {
+            let (is_of_a_file, is_as_expected) =
+                self.holds(commit, &names).unwrap_or((false, false));
+            let is_said = match ended {
+                Ended::Failed => commit.has_the_line(subject),
+                Ended::Made | Ended::Stopped => commit.says(subject),
+            };
+            if is_as_expected && is_said {
+                return Some(commit);
+            }
+            let is_said = match ended {
+                Ended::Made => is_said,
+                Ended::Stopped | Ended::Failed => commit.has_the_line(subject),
+            };
+            if is_of_a_file && is_said {
+                by_message = by_message.or(Some(commit));
+            }
+            if is_as_expected {
+                by_content = by_content.or(Some(commit));
+            }
+        }
+        // Where Git failed only both signs count: whoever committed the same files made it fail.
+        by_message.or(by_content).filter(|_| ended != Ended::Failed)
+    }
+
+    fn overtaken(&self) -> Option<Vec<String>> {
+        let repo_root = self.press.repo_root;
+        let unlike = self.expected.unlike(repo_root, "HEAD").ok()?;
+        let mut names = self.chosen.names().into_iter();
+        let is_all_there = names.all(|name| !unlike.contains(name));
+        let files = self.chosen.files.iter();
+        is_all_there.then(|| files.map(|file| file.path.clone()).collect())
     }
 
     fn undo(&self) -> Vec<String> {
         self.intended.undo(self.press.repo_root)
     }
 
-    fn made(&self, commit: &str, is_stopped: bool) -> Result<GitCommitAnswer, String> {
+    fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String> {
         made::answer(
             self.press.repo_root,
             self.head,

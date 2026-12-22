@@ -331,7 +331,7 @@ fn a_rename_whose_old_name_holds_a_file_again_has_no_tick() {
     let files = [("old.txt", text.as_str()), ("into", &numbered(12))];
     let planted = Planted::new("old-name-again", &files);
     planted.git(&["mv", "old.txt", "new.txt"]);
-    // A folder in the old file's place is no file to read.
+    // Of a folder in the old file's place Git reads every file.
     planted.git(&["mv", "into", "moved"]);
     planted.write("into/a.txt", "one\n");
     planted.write("old.txt", "another text\n");
@@ -340,8 +340,41 @@ fn a_rename_whose_old_name_holds_a_file_again_has_no_tick() {
         reasons([
             ("new.txt", Some(NoTick::LetterCase)),
             ("old.txt", None),
-            ("moved", None),
+            ("moved", Some(NoTick::LineEnds)),
             ("into/a.txt", None),
+        ])
+    );
+}
+
+/// Git takes the old name for all below it. An empty folder is refused too, and a rename into the
+/// folder takes the old name along.
+#[test]
+fn a_file_with_a_folder_in_its_place_has_no_tick() {
+    let (one, two) = (numbered(10), numbered(14));
+    let files = [
+        ("a", "1\n"),
+        ("b", "2\n"),
+        ("c", one.as_str()),
+        ("gone", &two),
+    ];
+    let planted = Planted::new("folder-in-its-place", &files);
+    for file in ["a", "b", "gone"] {
+        planted.remove(file);
+    }
+    planted.write("a/new.txt", "new\n");
+    fs::create_dir(planted.work.join("b")).unwrap();
+    planted.git(&["mv", "c", "d"]);
+    fs::create_dir(planted.work.join("c")).unwrap();
+    planted.git(&["mv", "d", "c/d"]);
+    let nothing = Some(NoTick::LineEnds);
+    assert_eq!(
+        planted.reasons(),
+        reasons([
+            ("a", nothing),
+            ("a/new.txt", None),
+            ("b", nothing),
+            ("c/d", None),
+            ("gone", None),
         ])
     );
 }

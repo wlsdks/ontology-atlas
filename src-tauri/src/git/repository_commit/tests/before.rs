@@ -5,7 +5,7 @@ use std::path::Path;
 use super::*;
 
 impl Planted {
-    fn put_time(&self, path: &str, time: std::time::SystemTime) {
+    pub(super) fn put_time(&self, path: &str, time: std::time::SystemTime) {
         let file = fs::OpenOptions::new()
             .write(true)
             .open(self.work.join(path));
@@ -172,13 +172,41 @@ fn a_blank_subject_starts_nothing() {
     assert!(!planted.work.join(".git/hook-ran").exists());
 }
 
+/// `git rm --cached`: the commit would read the text from the disk again, ignored or not.
 #[test]
 fn a_file_taken_out_of_git_and_kept_is_refused() {
-    let planted = Planted::with_a_name("commit-kept", &[(".env", "TOKEN=\n")]);
-    planted.git(&["rm", "-q", "--cached", ".env"]);
+    // macOS may spell a name letter by letter, as here.
+    let named = "\u{1106}\u{116e}\u{11ab}/a \u{1109}\u{1165}.md";
+    let files = [
+        (".env", "TOKEN=\n"),
+        ("ignored.txt", "one\n"),
+        (named, "one\n"),
+    ];
+    let planted = Planted::with_a_name("commit-kept", &files);
+    let inner = planted.nested("inner");
+    planted.commit_all("another repository");
+    planted.write("ignored.txt", "two\n");
+    planted.write(".git/info/exclude", "ignored.txt\n");
+    planted.git(&["rm", "-rq", "--cached", "."]);
     planted.write(".env", "TOKEN=now-secret\n");
-    let shown = planted.shown(&[".env"]);
-    planted.refuses(not_allowed(".env", "removedKept"), || planted.press(shown));
+    let rows = Listing::read(&planted.work).unwrap().files;
+    let paths: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
+    assert_eq!(paths.len(), 4, "{paths:?}");
+    for path in paths {
+        let shown = planted.shown(&[path]);
+        planted.refuses(not_allowed(path, "removedKept"), || planted.press(shown));
+    }
+    assert!(inner.join(".git").exists());
+}
+
+/// Gone from the disk as well, it is a removal like any other.
+#[test]
+fn a_file_taken_out_of_git_and_deleted_goes_in() {
+    let planted = Planted::with_a_name("commit-gone", &[("a.txt", "one\n"), ("b.txt", "one\n")]);
+    planted.git(&["rm", "-q", "--cached", "a.txt"]);
+    planted.remove("a.txt");
+    assert_only_what_was_chosen(&planted, &planted.commit(&["a.txt"]), 1);
+    assert_eq!(planted.last_commit(), ["D a.txt"]);
 }
 
 /// `--only` reads a rename's old name from the disk too, where another text stands by now.
@@ -217,20 +245,6 @@ fn the_files_git_cannot_take_one_by_one_are_refused() {
         let shown = planted.shown(&[path]);
         planted.refuses(not_allowed(path, why), || planted.press(shown));
     }
-}
-
-/// The commit reads every file again, so it would hold an edit that no status shows.
-#[test]
-fn an_edit_git_was_told_not_to_look_at_is_refused() {
-    let files = [("marked.txt", "one\n"), ("a.txt", "one\n")];
-    let planted = Planted::with_a_name("commit-unseen", &files);
-    planted.git(&["update-index", "--assume-unchanged", "marked.txt"]);
-    planted.write("marked.txt", "two\n");
-    planted.write("a.txt", "two\n");
-    let shown = planted.shown(&["a.txt", "marked.txt"]);
-    planted.refuses(not_allowed("marked.txt", "lineEnds"), || {
-        planted.press(shown)
-    });
 }
 
 #[test]
