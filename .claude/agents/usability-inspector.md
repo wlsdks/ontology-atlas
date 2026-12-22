@@ -72,6 +72,9 @@ Commands and steps: `pnpm walk` alone prints them.
 - You did it, twice, from a fresh start; the second time by another kind of
   input where there is one. What fails only through the tool goes under tool
   faults, never under findings.
+- A press that did nothing is not yet your mistake: agents tend to blame their
+  own click for a fault of the product, and it goes unreported. Name what shows
+  which it was.
 - You compared what the screen says with the file or Git itself.
 - It names the checklist item and what the person loses: work, trust, place or
   time. What only displeases you goes in a separate short list.
