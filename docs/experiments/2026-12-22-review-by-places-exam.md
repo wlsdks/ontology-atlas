@@ -139,3 +139,5 @@ Written with AI agents; edited by the maintainer.
 Text CC BY 4.0; code MIT.
 
 Follow-up (2026-12-23): one reviewer sent the places one message at a time scored 63.1 against 70.7 for the team, marked again by new judges, and every due review now goes to the team, no longer only one-way changes [newer post](2026-12-23-one-reviewer-led-place-by-place.md).
+
+Follow-up (2026-12-23): no pair of places kept more than 64.0 points where all three found 73.6, so three stay; the lead now joins their reports and drops nothing, and the finisher, whose report alone scored 70.7 to 70.9 but named a few faults no place had, is added for one-way changes only [newer post](2026-12-23-which-places-a-review-needs.md).
