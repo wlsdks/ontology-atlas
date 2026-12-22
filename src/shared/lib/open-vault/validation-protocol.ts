@@ -17,7 +17,20 @@ export type ProblemCounts = { errors: number, warnings: number,
 /**
  * The documents with at least one error.
  */
-documentsWithErrors: number, };
+documentsWithErrors: number,
+/**
+ * The first of them, in the folder's order.
+ */
+withErrors: Array<DocumentWithError>, };
+
+/**
+ * A document to open, by the address and the name a person knows it by.
+ */
+export type DocumentWithError = { slug: string,
+/**
+ * Absent when the document writes no title of its own.
+ */
+title?: string, };
 
 /**
  * A kind change being edited.
