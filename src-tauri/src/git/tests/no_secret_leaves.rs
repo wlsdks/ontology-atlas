@@ -642,3 +642,14 @@ fn a_cited_file_that_a_secret_passed_through() {
         );
     }
 }
+
+/// Checked out with the line breaks another system asks for.
+#[test]
+fn a_secret_moved_without_git_with_other_line_breaks() {
+    let scratch = Scratch::new("sweep-breaks");
+    write(&scratch, "credentials/a.md", DOCUMENT);
+    let first = commit_all(&scratch, "secret");
+    fs::remove_file(scratch.work.join("credentials/a.md")).unwrap();
+    write(&scratch, "settings.md", &DOCUMENT.replace('\n', "\r\n"));
+    nothing_leaves(&scratch, &["settings.md"], &[&first]);
+}

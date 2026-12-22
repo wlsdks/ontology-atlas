@@ -1,5 +1,9 @@
 //! What no Git read sends: the text of a file whose name says it holds a secret, before or after a
 //! rename in the same change, and whatever a link leads to. Such a file is named, never read.
+//!
+//! The limit is what Git does not pair with the file the text came from, whatever its size: a small
+//! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
+//! the second of two edited copies, and a rename made by the merge commit itself.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;

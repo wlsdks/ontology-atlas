@@ -484,3 +484,15 @@ fn a_commit_named_by_a_long_hash_is_read() {
     let answer = sent(&git_text_at(vault, "a.md".into(), head).unwrap());
     assert_eq!(answer["text"], "one\n");
 }
+
+/// A search that did not run is no answer, and no restore may be offered on it.
+#[test]
+fn a_search_for_the_identity_that_fails_is_an_error() {
+    let scratch = Scratch::new("version-search-fails");
+    let folder = Folder::open(&scratch.vault()).unwrap();
+    let text = "---\nuid: u-abc-1\n---\nA thing.\n";
+    assert_eq!(folder.holds_identity_of(text), Ok(false));
+    fs::write(scratch.work.join(".git/index"), "no index").unwrap();
+    let error = folder.holds_identity_of(text).unwrap_err();
+    assert!(error.starts_with("git-command-failed"), "{error}");
+}
