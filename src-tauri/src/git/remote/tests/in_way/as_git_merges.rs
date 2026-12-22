@@ -21,7 +21,11 @@ impl Pair {
             &["update-index", "-q", "--refresh"][..],
             &["pull", "-q", "--no-rebase"],
         ] {
-            let _ = Command::new("git").args(args).current_dir(&copy).output();
+            let out = Command::new("git").args(args).current_dir(&copy).output();
+            eprintln!(
+                "{args:?}: {}",
+                String::from_utf8_lossy(&out.unwrap().stderr)
+            );
         }
         let is_taken = |name: &&&str| contents(self.here(), name) != contents(&copy, name);
         let taken = names.iter().filter(is_taken).map(ToString::to_string);
@@ -56,9 +60,8 @@ impl Pair {
 
 /// A file's text, a link's target, or the files of a folder.
 fn contents(folder: &Path, name: &str) -> BTreeMap<PathBuf, Vec<u8>> {
-    let path = folder.join(name);
     let mut found = BTreeMap::new();
-    let mut paths = vec![path.clone()];
+    let mut paths = vec![folder.join(name)];
     while let Some(path) = paths.pop() {
         let Ok(stands) = fs::symlink_metadata(&path) else {
             continue;
@@ -287,9 +290,10 @@ fn an_old_git_tells_a_forward_and_no_merge_with_a_rename_or_an_option() {
         git_in(other, &["mv", "old/a.md", "renamed.md"]);
         theirs(other);
     });
-    let _old = forward.with_old_git();
-    forward.stops_for(&["old/c.md"]);
-    drop(_old);
+    {
+        let _old = forward.with_old_git();
+        forward.stops_for(&["old/c.md"]);
+    }
 
     let renamed = Pair::new("in-way-old-rename", &files);
     renamed.scratch.git(&["mv", "old", "new"]);
@@ -306,5 +310,119 @@ fn an_old_git_tells_a_forward_and_no_merge_with_a_rename_or_an_option() {
             Err("pull-not-foreseeable: git < 2.38".to_string())
         );
         assert_eq!(before, pair.state());
+    }
+}
+
+/// Nothing is lost where the merge writes what is there already. Git refuses an untracked file by
+/// itself, whatever its text, so that one is still named.
+#[test]
+fn an_ignored_file_that_is_what_the_merge_writes_stops_nothing() {
+    use std::os::unix::fs::symlink;
+    let same = [
+        "line\nbreak",
+        "메모.md",
+        "link",
+        "\u{1106}\u{1166}.md",
+        "\"a\" \\ b",
+    ];
+    let pair = Pair::new("in-way-same", &[]);
+    let fill = |folder: &Path| {
+        for name in same {
+            match name {
+                "link" => symlink("../away", folder.join(name)).unwrap(),
+                _ => write(folder, name, "same\n"),
+            }
+        }
+    };
+    pair.ignore("*\n");
+    fill(pair.here());
+    pair.arrives(|other| {
+        fill(other);
+        write(other, "first.md", "theirs\n");
+        write(other, "second.md", "theirs\n");
+    });
+    write(pair.here(), "first.md", "mine\n");
+    symlink("first.md", pair.here().join("second.md")).unwrap();
+    let mut names = same.to_vec();
+    names.extend(["first.md", "second.md"]);
+    pair.stops_where_git_takes(&names, &["first.md", "second.md"]);
+    for name in ["first.md", "second.md"] {
+        fs::remove_file(pair.here().join(name)).unwrap();
+    }
+    pair.brings_beside(&same, same.len() + 2);
+
+    let pair = Pair::new("in-way-same-untracked", &[]);
+    write(pair.here(), "note.md", "same\n");
+    pair.arrives(|other| write(other, "note.md", "same\n"));
+    pair.stops_for(&["note.md"]);
+}
+
+/// The bytes are those Git writes here, line ends included, not those of the commit.
+#[test]
+fn line_ends_are_compared_as_git_writes_them() {
+    for (setting, text, is_same) in [
+        ("true", "one\r\ntwo\r\n", true),
+        ("input", "one\r\ntwo\r\n", false),
+        ("false", "one\r\ntwo\r\n", false),
+        ("true", "one\r\nTWO\r\n", false),
+    ] {
+        let name = format!("in-way-ends-{setting}-{}", text.contains("TWO"));
+        let pair = Pair::new(&name, &[]);
+        pair.config("core.autocrlf", setting);
+        pair.ignore("note.txt\n");
+        write(pair.here(), "note.txt", text);
+        pair.arrives(|other| write(other, "note.txt", "one\ntwo\n"));
+        if is_same {
+            pair.brings_beside(&["note.txt"], 1);
+        } else {
+            pair.stops_where_git_takes(&["note.txt"], &["note.txt"]);
+        }
+    }
+}
+
+/// A sparse checkout keeps `big/` off the disk, so the merge writes nothing there, unless both sides
+/// changed a file of it: that one Git lays out to be settled.
+#[test]
+fn a_file_the_sparse_patterns_keep_away_stops_nothing() {
+    for cone in ["--cone", "--no-cone"] {
+        let files = [("big/a", "a\n"), ("docs/a", "a\n"), ("top", "t\n")];
+        let sparse = |name: &str| {
+            let pair = Pair::new(&format!("in-way-sparse{cone}-{name}"), &files);
+            let wanted: &[&str] = match cone {
+                "--cone" => &["docs"],
+                _ => &["/*", "!/big/"],
+            };
+            let args = [&["sparse-checkout", "set", cone], wanted].concat();
+            pair.scratch.git(&args);
+            pair
+        };
+        let pair = sparse("adds");
+        pair.ignore("cache\n");
+        write(pair.here(), "big/cache", "mine\n");
+        write(pair.here(), "docs/cache", "mine\n");
+        pair.arrives(|other| {
+            write(other, "big/cache", "theirs\n");
+            write(other, "docs/cache", "theirs\n");
+        });
+        let names = ["big/cache", "docs/cache"];
+        pair.stops_where_git_takes(&names, &["docs/cache"]);
+        fs::remove_file(pair.here().join("docs/cache")).unwrap();
+        pair.brings_beside(&["big/cache"], 2);
+
+        let pair = sparse("collides");
+        pair.scratch.git(&["sparse-checkout", "disable"]);
+        pair.scratch.commit("big/a", "ours\n");
+        let wanted: &[&str] = if cone == "--cone" {
+            &["docs"]
+        } else {
+            &["/*", "!/big/"]
+        };
+        pair.scratch
+            .git(&[&["sparse-checkout", "set", cone], wanted].concat());
+        pair.ignore("big\n");
+        let _ = fs::remove_dir_all(pair.here().join("big"));
+        write(pair.here(), "big", "mine\n");
+        pair.arrives(|other| write(other, "big/a", "theirs\n"));
+        pair.stops_where_git_takes(&["big"], &["big"]);
     }
 }

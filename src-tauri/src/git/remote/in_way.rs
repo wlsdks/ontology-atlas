@@ -12,13 +12,16 @@ use hardened_git::GitOutput;
 use crate::coded_error::coded;
 use crate::git::classify::{classified_error_string, classify_git_error, git_error_text};
 use crate::git::held_files::{HeldFiles, bytes_of, readable};
+use crate::git::remote::already_there::{Met, already_there};
 use crate::git::remote::merge_terms::{MergeTerms, not_foreseeable};
-use crate::git::runner::{run_git, run_network_git_bytes};
+use crate::git::runner::{run_git, run_git_with_input, run_network_git_bytes};
 use crate::git::unseen_edits::unseen_edits;
 
 /// What stands on disk where merging `heads` into `HEAD` would write a file, and is ignored or
 /// untracked: each file, or the folder (ending in `/`) in which Git holds nothing. An edit Git was
-/// told not to show is named too, where the merge would undo it. In order of name.
+/// told not to show is named too, where the merge would undo it. In order of name. Left out is an
+/// ignored file that is what the merge writes ([`already_there`]), and one the sparse patterns keep
+/// off the disk.
 ///
 /// Refuses when the merge cannot be told beforehand ([`not_foreseeable`]).
 pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
@@ -39,14 +42,16 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
     };
     let terms = MergeTerms::read(repo_root)?;
     let forwards = !has_own_commits && terms.may_forward && terms.known().is_ok();
-    let coming = if forwards {
+    let mut coming = if forwards {
         changes(repo_root, &["HEAD", head])?
     } else {
         merged(repo_root, head, &terms)?
     };
+    keep_what_is_laid_out(repo_root, &mut coming)?;
 
     let held = HeldFiles::of(repo_root);
     let mut found = BTreeSet::new();
+    let mut met = Vec::new();
     for (name, change) in &coming {
         match change.kind {
             Kind::Gone => {}
@@ -54,9 +59,20 @@ pub(super) fn files_in_the_way(repo_root: &Path, heads: &[String]) -> Result<Vec
             Kind::Edited => {
                 look_above(&held, name, &mut found)?;
             }
-            Kind::New => look_at(&held, name, change.is_repository, &mut found)?,
+            Kind::New => {
+                let stands = look_at(&held, name, change.mode == REPOSITORY, &mut found)?;
+                met.extend(stands.map(|stands| Met {
+                    name,
+                    is_link: stands.is_symlink(),
+                    id: &change.id,
+                    writes_a_link: change.mode == LINK,
+                }));
+            }
         }
     }
+    let same = already_there(repo_root, &held, &met);
+    let met = met.iter().filter(|it| !same.contains(it.name));
+    found.extend(met.map(|it| held.on_disk(it.name)));
     if !forwards || terms.sets_aside {
         found.extend(taken_by_a_reset(
             repo_root, &held, &coming, forwards, &terms,
@@ -86,9 +102,17 @@ enum Kind {
 
 struct Change {
     kind: Kind,
-    /// Another repository's commit: of that Git makes a folder, or leaves the one that is there.
-    is_repository: bool,
+    /// As Git writes it, of what is there after.
+    mode: String,
+    /// The id of its content after.
+    id: String,
+    /// Both sides changed it, and it is laid out for the person to settle.
+    is_conflict: bool,
 }
+
+const LINK: &str = "120000";
+/// Another repository's commit: of that Git makes a folder, or leaves the one that is there.
+const REPOSITORY: &str = "160000";
 
 /// Files by name, and what changes in each.
 type Changes = BTreeMap<Vec<u8>, Change>;
@@ -99,6 +123,7 @@ fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
     let mut args = vec![
         "diff",
         "--raw",
+        "--no-abbrev",
         "-z",
         "--no-renames",
         "--ignore-submodules=none",
@@ -119,14 +144,16 @@ fn changes(repo_root: &Path, between: &[&str]) -> Result<Changes, String> {
             Some(b'M') => Kind::Edited,
             _ => Kind::New,
         };
-        let is_repository = facts.split(|byte| *byte == b' ').nth(1) == Some(b"160000");
-        (
-            name.to_vec(),
-            Change {
-                kind,
-                is_repository,
-            },
-        )
+        let facts = readable(facts);
+        let mut facts = facts.split(' ').skip(1).map(String::from);
+        let mode = facts.next().unwrap_or_default();
+        let change = Change {
+            kind,
+            mode,
+            id: facts.nth(1).unwrap_or_default(),
+            is_conflict: false,
+        };
+        (name.to_vec(), change)
     });
     Ok(entries.collect())
 }
@@ -147,9 +174,17 @@ fn merged(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Changes, S
     match out.code {
         // 1 is a merge with conflicts, which has a tree too.
         Some(0 | 1) => {
-            let tree = out.stdout.split(|byte| *byte == 0).next();
-            let tree = tree.and_then(|tree| std::str::from_utf8(tree).ok());
-            changes(repo_root, &["HEAD", tree.unwrap_or_default()])
+            let mut printed = out.stdout.split(|byte| *byte == 0);
+            let tree = readable(printed.next().unwrap_or_default());
+            let mut coming = changes(repo_root, &["HEAD", &tree])?;
+            // `<mode> <id> <stage>`, a tab, and the name.
+            for conflict in printed {
+                let name = conflict.splitn(2, |byte| *byte == b'\t').nth(1);
+                if let Some(change) = name.and_then(|name| coming.get_mut(name)) {
+                    change.is_conflict = true;
+                }
+            }
+            Ok(coming)
         }
         // An option this Git does not know: it is older than 2.38, or than `-X` here.
         Some(129) => merged_by_name(repo_root, head, terms),
@@ -190,6 +225,25 @@ fn merged_by_name(repo_root: &Path, head: &str, terms: &MergeTerms) -> Result<Ch
     Ok(coming)
 }
 
+/// Leaves out what a sparse checkout keeps off the disk: the merge changes that in the index alone,
+/// unless it is a conflict. A Git before 2.41 does not tell the patterns, and all of it stays in.
+fn keep_what_is_laid_out(repo_root: &Path, coming: &mut Changes) -> Result<(), String> {
+    let sparse = ["config", "--type=bool", "--get", "core.sparseCheckout"];
+    if run_git(repo_root, &sparse)?.stdout.trim() != "true" {
+        return Ok(());
+    }
+    let names = coming.keys().flat_map(|name| [name, &b"\0"[..]].concat());
+    let names: Vec<u8> = names.collect();
+    let rules = ["sparse-checkout", "check-rules", "-z"];
+    if let Ok(out) = run_git_with_input(repo_root, &rules, &names)
+        && out.success()
+    {
+        let laid_out: BTreeSet<_> = out.stdout.split(|byte| *byte == 0).collect();
+        coming.retain(|name, change| change.is_conflict || laid_out.contains(&name[..]));
+    }
+    Ok(())
+}
+
 /// Why `git` gave no answer, as a pull would have said it.
 fn refusal(run: GitOutput) -> String {
     classified_error_string(&classify_git_error(&git_error_text(&run.into()), "pull"))
@@ -220,7 +274,9 @@ fn taken_by_a_reset(
             || (!terms.sets_aside && (is_staged || on_disk.iter().any(collides))));
     if sets_aside || gives_up {
         for (name, _) in on_disk.iter().filter(|(_, it)| it.kind != Kind::Edited) {
-            look_at(held, name, false, &mut found)?;
+            if look_at(held, name, false, &mut found)?.is_some() {
+                found.insert(held.on_disk(name));
+            }
         }
     }
     if gives_up {
@@ -252,30 +308,28 @@ fn look_above(
     Ok(true)
 }
 
-/// Adds to `found` what the merge would take away to write the new file `name`: what stands for one
-/// of its folders, else the file there, or what Git does not hold in a folder there.
+/// What the merge would take away to write the new file `name`. Adds to `found` what stands for one of
+/// its folders, or what Git does not hold in a folder there; returns the file there when Git does not
+/// hold it.
 fn look_at(
     held: &HeldFiles<'_>,
     name: &[u8],
     is_repository: bool,
     found: &mut BTreeSet<Vec<u8>>,
-) -> Result<(), String> {
+) -> Result<Option<fs::Metadata>, String> {
     if !look_above(held, name, found)? {
-        return Ok(());
+        return Ok(None);
     }
     let Some(stands) = stands_at(held, name)? else {
-        return Ok(());
+        return Ok(None);
     };
     if !stands.is_dir() {
-        if !held.holds(name)? {
-            found.insert(held.on_disk(name));
-        }
-        return Ok(());
+        return Ok((!held.holds(name)?).then_some(stands));
     }
-    if is_repository {
-        return Ok(());
+    if !is_repository {
+        not_held_in(held, held.on_disk(name), found)?;
     }
-    not_held_in(held, held.on_disk(name), found)
+    Ok(None)
 }
 
 /// What `name` finds on disk; a link is itself, not what it points at.

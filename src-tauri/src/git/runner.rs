@@ -291,6 +291,21 @@ pub(super) fn run_git_with_deadline(
     }
 }
 
+/// A local question that `git` reads from `stdin`, answered as it printed it. Names go in and out as
+/// bytes.
+pub(super) fn run_git_with_input(
+    cwd: &Path,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    let terms = RunTerms {
+        stdin: Some(stdin),
+        deadline: Some(NETWORK_GIT_DEADLINE),
+        ..RunTerms::default()
+    };
+    run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, "git-timeout"))
+}
+
 /// How a run the person may stop ended.
 #[derive(Debug)]
 pub(super) enum StoppableRun {

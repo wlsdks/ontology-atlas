@@ -18,6 +18,7 @@ use super::runner::{
 };
 use crate::coded_error::coded;
 
+mod already_there;
 mod in_way;
 mod merge_terms;
 #[cfg(test)]
