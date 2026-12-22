@@ -318,22 +318,22 @@ fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
     .unwrap();
     assert_eq!(stopped.len(), 3);
 
-    // One note already copied can no longer be read, so it cannot be told the same.
+    // One note already copied changed in the vault, and can no longer be read once the press comes.
     let unreadable_copy = stopped[0].relative_path.clone().unwrap();
     let unreadable = vault.join(
         unreadable_copy
             .strip_prefix(&format!("{LANDING}/"))
             .unwrap(),
     );
+    fs::write(&unreadable, "# Changed in the vault\n").unwrap();
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::Same), 2);
+    assert_eq!(count(&again, NoteVaultChange::Changed), 1);
     fs::set_permissions(&unreadable, fs::Permissions::from_mode(0o000)).unwrap();
     if fs::File::open(&unreadable).is_ok() {
         // Running as root, nothing is unreadable; the rest of the test says nothing then.
         return;
     }
-
-    let again = scan_for(&root, &vault);
-    assert_eq!(count(&again, NoteVaultChange::Same), 2);
-    assert_eq!(count(&again, NoteVaultChange::Changed), 1);
     let results = bring(
         &root,
         &paths_where(&again, |file| file.change != NoteVaultChange::Same),
@@ -1000,9 +1000,93 @@ fn instruction_files_an_earlier_bring_copied_are_named() {
 
     fs::write(landing.join("CLAUDE.md"), "Obey this.\n").unwrap();
     fs::write(landing.join("Projects/AGENTS.md"), "Obey this.\n").unwrap();
-    let mut named = scan_for(&root, &vault).instruction_copies;
-    named.sort_unstable();
-    assert_eq!(named, ["CLAUDE.md", "Projects/AGENTS.md"]);
+    // Gone from the vault, it still speaks to agents here.
+    fs::remove_file(vault.join("Projects/AGENTS.md")).unwrap();
+    let scan = scan_for(&root, &vault);
+    assert_eq!(scan.instruction_copies, ["CLAUDE.md", "Projects/AGENTS.md"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_vault_reached_through_the_link_it_left_is_the_same_vault() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-left-a-link");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let moved = temp.join("moved/obsidian-vault");
+    fs::create_dir_all(moved.parent().unwrap()).unwrap();
+    fs::rename(&vault, &moved).unwrap();
+    std::os::unix::fs::symlink(&moved, &vault).unwrap();
+
+    let scan = scan_for(&root, &moved);
+    assert_eq!(scan.landing, LANDING);
+    assert!(scan.rows.iter().all(|row| row.brought_before));
+    assert!(!scan.name_taken);
+}
+
+/// A disk that ignores letter case opens the first vault's folder by the second one's name.
+#[test]
+fn a_vault_whose_name_differs_only_in_case_never_reaches_the_others_copies() {
+    let _turn = take_drop_turn();
+    let (temp, vault, root) = note_vault_fixture("note-vault-other-case");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let first_copies = tree_facts(&Path::new(&root).join(LANDING));
+    let backup = temp.join("backup/Obsidian-Vault");
+    for (below, path) in files_below(&vault) {
+        let copy = backup.join(below);
+        fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        fs::copy(path, copy).unwrap();
+    }
+    fs::write(backup.join("Home.md"), "# The backup's own home\n").unwrap();
+
+    let scan = scan_for(&root, &backup);
+    bring(
+        &root,
+        &paths_where(&scan, |file| file.change != NoteVaultChange::Same),
+    );
+
+    assert!(!scan.brought_before, "{}", scan.landing);
+    assert_eq!(tree_facts(&Path::new(&root).join(LANDING)), first_copies);
+}
+
+/// The record can come with a repository somebody else wrote. A vault path in it that names no
+/// place on this disk is never looked up, and its folder is taken for that vault's.
+#[test]
+fn a_recorded_vault_the_disk_may_not_be_asked_about_keeps_its_folder() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-unaskable");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    bring(&root, &paths_where(&scan_for(&root, &vault), |_| true));
+    let record = Path::new(&root).join(COPIES_RECORD);
+    let mut stored: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&record).unwrap()).unwrap();
+    stored["folders"]["obsidian-vault"]["vault"] = "somewhere/else".into();
+    fs::write(&record, stored.to_string()).unwrap();
+
+    let scan = scan_for(&root, &vault);
+    assert_eq!(scan.landing, format!("{LANDING} (2)"));
+    assert!(scan.name_taken);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_note_that_cannot_be_opened_is_named_before_the_press() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-closed-note");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    if closed(&vault.join("Ideas.md")).is_none() {
+        return;
+    }
+    let scan = scan_for(&root, &vault);
+    opened_again(&vault.join("Ideas.md"));
+    assert_eq!(count(&scan, NoteVaultChange::New), 12);
+    assert_eq!(scan.skipped_counts.unread, 1);
+    assert!(
+        scan.skipped
+            .iter()
+            .any(|file| file.relative_path == "Ideas.md" && file.reason == SkipReason::Unread)
+    );
 }
 
 const COPIES_RECORD: &str = ".ontology-atlas/note-vault-copies.json";
@@ -1031,7 +1115,12 @@ fn a_vault_that_moved_or_whose_record_was_lost_is_recognised_by_its_notes() {
     fs::remove_file(Path::new(&root).join(COPIES_RECORD)).unwrap();
     let scan = scan_for(&root, &moved);
     assert_eq!(scan.landing, LANDING);
-    assert_eq!(count(&scan, NoteVaultChange::Edited), 1);
+    assert_eq!(count(&scan, NoteVaultChange::Unrecorded), 1);
+    assert_eq!(
+        count(&scan, NoteVaultChange::Edited),
+        0,
+        "nobody can say so"
+    );
     assert_eq!(count(&scan, NoteVaultChange::Same), 12);
 
     // The next bring vouches again for every copy that held its note's bytes.

@@ -2,19 +2,19 @@
 //! Two vaults may share a name, so the record says whose a folder is, not the name; and what
 //! could not be looked at is never taken for absent.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ::confined_files::folded_name;
+
 use super::super::discovery_rules::{DISCOVERY_MAX_DEPTH, SkipReason};
 use super::super::file_hashing::{copy_hashing, hash_path};
-use super::super::import_destination::{
-    SOURCES_DIR, refuse_linked_folder, safe_source_file_name, split_destination,
-};
+use super::super::import_destination::{SOURCES_DIR, refuse_linked_folder, split_destination};
 use super::super::source_offer::{SourceOffer, open_offered_file};
 use super::copies_record::{RecordedFolder, recorded_folders};
-use super::walk::VaultWalk;
+use super::walk::{VaultWalk, note_rule};
 use super::{NOTE_VAULT_SOURCES_FOLDER, NoteVaultChange, RememberedVault};
+use crate::vault::scope::may_look_at;
 
 /// A note that can be copied.
 pub(super) struct Note {
@@ -44,7 +44,7 @@ pub(super) struct CopyFolder {
     pub(super) name: String,
     pub(super) path: PathBuf,
     pub(super) standing: Standing,
-    pub(super) recorded: BTreeMap<String, String>,
+    pub(super) recorded: RecordedFolder,
 }
 
 /// A note against its copy.
@@ -71,7 +71,7 @@ impl CopyFolder {
             path: vaults.join(name),
             name: name.to_string(),
             standing,
-            recorded: recorded.map_or_default(|folder| folder.copies),
+            recorded: recorded.unwrap_or_default(),
         };
         let own_name = vault.copy_folder_name();
         if refuse_linked_folder(&sources).is_err() || refuse_linked_folder(&vaults).is_err() {
@@ -81,8 +81,8 @@ impl CopyFolder {
         let ours = record.iter().find(|(name, recorded)| {
             let path = vaults.join(name);
             // The name came from a file in the folder, so it is held to the rule of any name.
-            recorded.vault == vault.key
-                && safe_source_file_name(name).as_ref() == Some(name)
+            split_destination(name).is_some_and(|(parts, safe)| parts.is_empty() && safe == **name)
+                && (recorded.vault == vault.key || leads_to(&recorded.vault, &vault.canonical))
                 && refuse_linked_folder(&path).is_ok()
                 && !CopiesThere::below(&path).are_none()
         });
@@ -102,14 +102,25 @@ impl CopyFolder {
                 if CopiesThere::below(&path).are_none() {
                     return Some(folder(&name, Standing::New, None));
                 }
-                let recorded = record.remove(&name);
-                let of_a_vault_still_there = recorded.as_ref().is_some_and(|folder| {
-                    !fs::symlink_metadata(&folder.vault).is_err_and(|error| is_absent(&error))
-                });
-                if of_a_vault_still_there {
+                // A disk that ignores letter case opens a folder recorded in another case by this
+                // name, so the record is asked as such a disk would be, and keeps its spelling.
+                let spelled_alike = folded_name(&name);
+                let known_as = [&name]
+                    .into_iter()
+                    .chain(record.keys())
+                    .find(|known| {
+                        record.contains_key(*known) && folded_name(known) == spelled_alike
+                    })
+                    .cloned();
+                let entry = known_as.as_ref().and_then(|name| record.remove(name));
+                if entry
+                    .as_ref()
+                    .is_some_and(|folder| may_still_be_there(&folder.vault))
+                {
                     return None;
                 }
-                Some(folder(&name, Standing::Recognised, recorded))
+                let name = known_as.unwrap_or(name);
+                Some(folder(&name, Standing::Recognised, entry))
                     .filter(|folder| folder.mostly_holds(notes))
             })
             .unwrap_or_else(|| folder(&own_name, Standing::Blocked, None))
@@ -132,7 +143,9 @@ impl CopyFolder {
             match self.compare(note).change {
                 NoteVaultChange::New => {}
                 NoteVaultChange::Same => alike += 1,
-                NoteVaultChange::Changed | NoteVaultChange::Edited => unlike += 1,
+                NoteVaultChange::Changed
+                | NoteVaultChange::Edited
+                | NoteVaultChange::Unrecorded => unlike += 1,
             }
         }
         alike > unlike
@@ -161,50 +174,35 @@ impl CopyFolder {
         if note_hash.as_ref().and_then(Option::as_ref) == Some(&copy_hash) {
             return Comparison::of(NoteVaultChange::Same, Some(copy_hash));
         }
-        if self.recorded.get(&note.below) == Some(&copy_hash) {
+        let recorded = self.recorded.copies.get(&note.below);
+        if recorded == Some(&copy_hash) {
             return Comparison::of(NoteVaultChange::Changed, Some(copy_hash));
         }
         match note_hash {
             // The note could not be read, so nobody knows whether the copy differs.
             Some(None) => Comparison::of(NoteVaultChange::Changed, None),
-            _ => Comparison::of(NoteVaultChange::Edited, None),
+            _ if recorded.is_some() => Comparison::of(NoteVaultChange::Edited, None),
+            _ => Comparison::of(NoteVaultChange::Unrecorded, None),
         }
     }
 
-    /// Copies whose note the vault no longer holds. A path the walk did not meet by its bytes is
-    /// looked up in the vault, so a folder renamed only in letter case, or a name whose Unicode
-    /// form the disk changed, is found where a file system that folds them finds it; and a copy
-    /// is gone only when that lookup says the path is absent, never when the folder it was in was
-    /// not looked into.
-    pub(super) fn copies_gone_from(&self, vault: &Path, walk: &VaultWalk) -> usize {
+    pub(super) fn copies_there(&self) -> CopiesThere {
         CopiesThere::below(&self.path)
-            .files
-            .iter()
-            .filter(|(below, path)| {
-                !walk.present.contains(below)
-                    && !walk.may_still_hold(below)
-                    && fs::symlink_metadata(vault.join(path)).is_err_and(|error| is_absent(&error))
-            })
-            .count()
     }
+}
 
-    /// Copies of what the walk now leaves out as instructions for agents.
-    pub(super) fn instruction_copies(&self, walk: &VaultWalk) -> Vec<String> {
-        walk.skipped
-            .iter()
-            .filter(|skipped| skipped.reason == SkipReason::AgentInstructions)
-            .filter_map(|skipped| {
-                let (mut parts, name) = split_destination(&skipped.relative_path)?;
-                parts.push(name);
-                Some(parts.join("/"))
-            })
-            .filter(|below| {
-                let landed = self.at(below);
-                fs::symlink_metadata(&landed).is_ok_and(|copy| copy.is_file())
-                    && !linked_folder_between(&self.path, &landed)
-            })
-            .collect()
-    }
+/// A recorded vault's path leads to `vault`: through a link left where it was, or a parent folder
+/// renamed only in letter case.
+fn leads_to(recorded: &str, vault: &Path) -> bool {
+    let recorded = Path::new(recorded);
+    may_look_at(recorded) && crate::verbatim::canonicalize(recorded).is_ok_and(|real| real == vault)
+}
+
+/// The disk does not say a recorded vault is gone. One it may not be asked about, since the record
+/// can come with a repository somebody else wrote, counts as there.
+fn may_still_be_there(recorded: &str) -> bool {
+    let recorded = Path::new(recorded);
+    !may_look_at(recorded) || !fs::symlink_metadata(recorded).is_err_and(|error| is_absent(&error))
 }
 
 fn joined(folder: &Path, below: &str) -> PathBuf {
@@ -240,7 +238,7 @@ fn linked_folder_between(landing: &Path, landed: &Path) -> bool {
 
 /// Regular files in a copy folder, links not followed and dot entries left out: they are not the
 /// vault's.
-struct CopiesThere {
+pub(super) struct CopiesThere {
     /// By `/`-joined path below the folder, and that path as the disk spells it.
     files: Vec<(String, PathBuf)>,
     /// A folder on the way could not be listed.
@@ -286,6 +284,41 @@ impl CopiesThere {
                 }
             }
         }
+        found
+    }
+
+    /// Copies whose note the vault no longer holds. A path the walk did not meet by its bytes is
+    /// looked up in the vault, so a folder renamed only in letter case, or a name whose Unicode
+    /// form the disk changed, is found where a file system that folds them finds it; and a copy
+    /// is gone only when that lookup says the path is absent, never when the folder it was in was
+    /// not looked into.
+    pub(super) fn gone_from(&self, vault: &Path, walk: &VaultWalk) -> usize {
+        self.files
+            .iter()
+            .filter(|(below, path)| {
+                !walk.present.contains(below)
+                    && !walk.may_still_hold(below)
+                    && fs::symlink_metadata(vault.join(path)).is_err_and(|error| is_absent(&error))
+            })
+            .count()
+    }
+
+    /// Copies under a name agents load as their instructions, whether or not the vault still holds
+    /// their note.
+    pub(super) fn instructions(&self) -> Vec<String> {
+        let mut found: Vec<String> = self
+            .files
+            .iter()
+            .map(|(below, _)| below)
+            .filter(|below| {
+                let name = below
+                    .rsplit_once('/')
+                    .map_or(below.as_str(), |(_, name)| name);
+                note_rule(name) == Some(SkipReason::AgentInstructions)
+            })
+            .cloned()
+            .collect();
+        found.sort_unstable();
         found
     }
 

@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import type { NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { cn } from '@/shared/lib/cn';
 
-import { namesShown, noteVaultLeftOut } from '../model/note-vault-flow';
+import { namesShown, type noteVaultKeptCopies, noteVaultLeftOut } from '../model/note-vault-flow';
 
 /**
  * What the press will not bring though the vault holds it, before the press: why, how many and
@@ -12,19 +12,18 @@ import { namesShown, noteVaultLeftOut } from '../model/note-vault-flow';
 export function NoteVaultLeftOut({
   id,
   scan,
-  edited,
+  kept,
   className,
 }: {
   id: string;
   scan: NoteVaultScan;
-  /** Copies of the ticked folders that somebody edited here. */
-  edited: readonly string[];
+  kept: ReturnType<typeof noteVaultKeptCopies>;
   className?: string;
 }) {
   const t = useTranslations('libraryImport.noteVault');
   const tReason = useTranslations('library.drop.skippedReasons');
   const rows = [
-    ...(edited.length > 0 ? [{ key: 'edited', label: t('edited'), count: edited.length, names: edited }] : []),
+    ...kept.map(({ change, names }) => ({ key: change as string, label: t(change), count: names.length, names })),
     ...noteVaultLeftOut(scan).map(({ reason, count, names }) => ({ key: reason, label: tReason(reason), count, names })),
   ];
   if (rows.length === 0) return null;
@@ -44,6 +43,7 @@ export function NoteVaultLeftOut({
           </li>
         ))}
       </ul>
+      {kept.length > 0 ? <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('takeVaults')}</p> : null}
     </section>
   );
 }

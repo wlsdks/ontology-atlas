@@ -199,12 +199,6 @@ test.describe("an Obsidian vault comes in as sources", () => {
     await expect(lines.nth(0)).toContainText("Projects/Project Alpha.md");
     await expect(lines.nth(1)).toContainText("Design tokens/, People/passwords.md");
     expect(await copiesAsked(page)).toBe(0);
-    if (process.env.NOTE_VAULT_SHOT) {
-      await page.getByTestId("library-import-dialog").screenshot({ path: `${process.env.NOTE_VAULT_SHOT}.png` });
-      await lines.nth(3).scrollIntoViewIfNeeded();
-      await confirm.getByTestId("library-import-note-vault-copy").scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `${process.env.NOTE_VAULT_SHOT}-page.png` });
-    }
     await expect(confirm.getByTestId("library-import-note-vault-copy")).toHaveText("Bring 2 changes");
   });
 });

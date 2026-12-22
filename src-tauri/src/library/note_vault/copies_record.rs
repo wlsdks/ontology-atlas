@@ -85,12 +85,12 @@ pub(super) fn recorded_folders(root: &Path) -> BTreeMap<String, RecordedFolder> 
     }
 }
 
-/// Replaces what the record says of `folder`, keeping every other folder's part as it was.
+/// Adds what one import placed to what the record says of its folder, keeping every other folder's
+/// part as it was.
 fn record_folder(
     root: &Path,
-    folder: &str,
-    vault: &str,
-    copies: &BTreeMap<String, String>,
+    bring: &NoteVaultBring,
+    placed: &BTreeMap<String, String>,
 ) -> Result<(), String> {
     let sidecar = VaultSidecar::new(root.to_path_buf());
     let mut attempt = 1;
@@ -106,9 +106,10 @@ fn record_folder(
                 (CopiesRecord::empty(), Replaces::NoFile)
             }
         };
-        let entry = record.folders.entry(folder.to_string()).or_default();
-        entry.vault = vault.to_string();
-        entry.copies.clone_from(copies);
+        bring.add_to(
+            record.folders.entry(bring.folder.clone()).or_default(),
+            placed,
+        );
         let text = serde_json::to_string(&record).map_err(|error| error.to_string())?;
         match sidecar.replace_text(RECORD_FILENAME, &text, replaces) {
             Err(SidecarError::Changed(_)) if attempt < WRITE_ATTEMPTS => attempt += 1,
@@ -122,9 +123,32 @@ fn record_folder(
 pub(crate) struct NoteVaultBring {
     pub(super) vault: String,
     pub(super) folder: String,
-    /// The copies the scan could vouch for: the recorded ones, and any that held their note's
-    /// bytes, whoever wrote them.
-    pub(super) known: BTreeMap<String, String>,
+    /// What the record said of the folder when it was scanned.
+    pub(super) recorded: RecordedFolder,
+    /// The copies that held their note's bytes at the scan, whoever wrote them.
+    pub(super) alike: BTreeMap<String, String>,
+}
+
+impl NoteVaultBring {
+    /// Another import may have recorded newer copies since the scan, so of what the scan vouched
+    /// for only the paths the record still tells the same of are filled in.
+    fn add_to(&self, entry: &mut RecordedFolder, placed: &BTreeMap<String, String>) {
+        if entry.vault != self.vault && entry.vault != self.recorded.vault {
+            entry.copies.clear();
+        }
+        entry.vault.clone_from(&self.vault);
+        for (below, hash) in self.recorded.copies.iter().chain(&self.alike) {
+            let since = entry.copies.get(below);
+            if since.is_none() || since == self.recorded.copies.get(below) {
+                entry.copies.insert(below.clone(), hash.clone());
+            }
+        }
+        entry.copies.extend(
+            placed
+                .iter()
+                .map(|(below, hash)| (below.clone(), hash.clone())),
+        );
+    }
 }
 
 /// How one offer of a note vault lands.
@@ -157,10 +181,70 @@ impl BroughtCopies {
         let Some(bring) = self.bring else {
             return;
         };
-        let mut copies = bring.known.clone();
-        copies.extend(self.placed);
-        if let Err(error) = record_folder(root, &bring.folder, &bring.vault, &copies) {
+        if let Err(error) = record_folder(root, &bring, &self.placed) {
             log::warn!("the note-vault copies could not be recorded: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn copies(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(below, hash)| ((*below).to_string(), (*hash).to_string()))
+            .collect()
+    }
+
+    /// A large bring ends after the confirm was opened again: the second bring was compared with
+    /// the record as it stood before the first one's hashes.
+    #[test]
+    fn a_bring_scanned_earlier_takes_back_nothing_another_recorded_since() {
+        let before = RecordedFolder {
+            vault: "/v".into(),
+            copies: copies(&[("a.md", "a1"), ("b.md", "b1")]),
+            kept_as_found: Map::new(),
+        };
+        let bring = NoteVaultBring {
+            vault: "/v".into(),
+            folder: "v".into(),
+            recorded: before.clone(),
+            alike: copies(&[("a.md", "a-old"), ("b.md", "b-alike"), ("d.md", "d1")]),
+        };
+        let mut entry = RecordedFolder {
+            copies: copies(&[("a.md", "a2"), ("b.md", "b1"), ("c.md", "c1")]),
+            ..before
+        };
+
+        bring.add_to(&mut entry, &copies(&[("e.md", "e1")]));
+
+        let expected = [
+            ("a.md", "a2"),
+            ("b.md", "b-alike"),
+            ("c.md", "c1"),
+            ("d.md", "d1"),
+            ("e.md", "e1"),
+        ];
+        assert_eq!(entry.copies, copies(&expected));
+    }
+
+    #[test]
+    fn a_folder_another_vault_took_meanwhile_keeps_none_of_its_hashes() {
+        let bring = NoteVaultBring {
+            vault: "/v".into(),
+            folder: "v".into(),
+            recorded: RecordedFolder::default(),
+            alike: BTreeMap::new(),
+        };
+        let mut entry = RecordedFolder {
+            vault: "/other".into(),
+            copies: copies(&[("a.md", "theirs")]),
+            kept_as_found: Map::new(),
+        };
+        bring.add_to(&mut entry, &copies(&[("b.md", "ours")]));
+        assert_eq!(entry.vault, "/v");
+        assert_eq!(entry.copies, copies(&[("b.md", "ours")]));
     }
 }

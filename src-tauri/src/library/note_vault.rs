@@ -59,6 +59,9 @@ pub enum NoteVaultChange {
     /// The copy holds bytes Atlas has no record of writing there, so it may hold the person's
     /// words: no bring replaces it.
     Edited,
+    /// The copy differs and nothing says who changed which: Atlas has no record of writing it. It
+    /// may hold somebody's words, so no bring replaces it either.
+    Unrecorded,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -107,6 +110,10 @@ pub struct NoteVaultScanProgress {
     pub files: usize,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate fact the confirm says, in the shape the page reads"
+)]
 #[derive(Clone, Debug, serde::Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -124,7 +131,8 @@ pub struct NoteVaultScan {
     /// Top-level notes first, then first-level folders by lowercase name; a row with nothing
     /// to copy is left out.
     pub rows: Vec<NoteVaultRow>,
-    /// Another vault's copies hold this vault's name, so its first copies go to a numbered folder.
+    /// The folder with this vault's name holds copies Atlas cannot match to it, so its first copies
+    /// go to a numbered folder.
     pub name_taken: bool,
     /// Files in the landing folder no longer in the vault; they stay.
     pub gone: usize,
@@ -359,13 +367,14 @@ fn scan_vault(
     report.landing = landing_of(&folder.name);
     report.brought_before = folder.holds_earlier_copies();
     report.name_taken = folder.standing == Standing::New && folder.name != vault.copy_folder_name();
-    if report.brought_before {
-        report.instruction_copies = folder.instruction_copies(&walk);
-    }
     report.rows = rows;
-    // A capped walk did not see every note, so it cannot say which copies are gone.
-    if !walk.truncated && report.brought_before {
-        report.gone = folder.copies_gone_from(&vault.canonical, &walk);
+    if report.brought_before {
+        let there = folder.copies_there();
+        report.instruction_copies = there.instructions();
+        // A capped walk did not see every note, so it cannot say which copies are gone.
+        if !walk.truncated {
+            report.gone = there.gone_from(&vault.canonical, &walk);
+        }
     }
     report.state = if !report.rows.is_empty() || walk.icloud_only > 0 {
         NoteVaultScanState::Ready
@@ -423,16 +432,16 @@ fn offered_rows(
     vault: &RememberedVault,
     key_prefix: &str,
 ) -> (Vec<NoteVaultRow>, Offers) {
-    let mut known = folder.recorded.clone();
-    known.extend(
-        compared.iter().filter_map(|(comparison, note)| {
-            Some((note.below.clone(), comparison.vouched.clone()?))
-        }),
-    );
+    let alike = compared
+        .iter()
+        .filter(|(comparison, _)| comparison.change == NoteVaultChange::Same)
+        .filter_map(|(comparison, note)| Some((note.below.clone(), comparison.vouched.clone()?)))
+        .collect();
     let bring = Arc::new(NoteVaultBring {
         vault: vault.key.clone(),
         folder: folder.name.clone(),
-        known,
+        recorded: folder.recorded.clone(),
+        alike,
     });
     let mut rows: BTreeMap<Option<(String, String)>, NoteVaultRow> = BTreeMap::new();
     let mut offers = Vec::with_capacity(compared.len());

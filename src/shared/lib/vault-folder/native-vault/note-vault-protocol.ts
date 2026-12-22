@@ -19,7 +19,7 @@ name: string, };
 /**
  * A note against its copy at the same path under the landing folder.
  */
-export type NoteVaultChange = "new" | "changed" | "same" | "edited";
+export type NoteVaultChange = "new" | "changed" | "same" | "edited" | "unrecorded";
 
 export type NoteVaultFile = {
 /**
@@ -73,7 +73,8 @@ broughtBefore: boolean,
  */
 rows: Array<NoteVaultRow>,
 /**
- * Another vault's copies hold this vault's name, so its first copies go to a numbered folder.
+ * The folder with this vault's name holds copies Atlas cannot match to it, so its first copies
+ * go to a numbered folder.
  */
 nameTaken: boolean,
 /**

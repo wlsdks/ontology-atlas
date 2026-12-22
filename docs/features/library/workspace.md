@@ -749,7 +749,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   hidden). It ticks nothing; the disabled press reads **Copy notes**. Under the list,
   **Not brought from this vault** gives each reason with its count and first five names
   (named like a secret, instructions for agents, not looked into, and copies of the ticked
-  folders edited here); then instruction files an earlier bring copied, what is and is not
+  folders edited here or with no record of which side changed) and says how to take the
+  vault's version of a kept copy; then instruction files an earlier bring copied, what is and is not
   copied, and what leaves the computer. A numbered folder says why. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
@@ -757,8 +758,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
   folders brought before and counts new, changed and unchanged notes by path and the
   copies whose note left the vault; **Bring N changes** copies new notes and replaces
-  changed copies (`replaced`, counted as added), and gone ones stay. A copy edited here is
-  never replaced, and another vault of the same name gets `<vault> (2)/`: which vault a folder
+  changed copies (`replaced`, counted as added), and gone ones stay. A copy edited here, or
+  differing with no record of it, is never replaced, and another vault of the same name gets `<vault> (2)/`: which vault a folder
   came from and what Atlas wrote there are in `.ontology-atlas/note-vault-copies.json`. Only
   offers from a note-vault scan replace a file or skip the sha256 refusal; an absent file
   gets that one name, never `(2)`, so a stopped bring finishes next time. Atlas parses no link into an

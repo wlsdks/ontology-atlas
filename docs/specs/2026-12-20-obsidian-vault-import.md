@@ -383,7 +383,9 @@ first; reverse by ticking all by default if walkers tick every folder 4 of 5 tim
 - 2026-12-23: the confirm says all of that before the press. Under the folders,
   **Not brought from this vault** lists each reason with its count and first
   five names: a secret-like name, instructions for agents, not looked into, and
-  the edited copies of the ticked folders. It also says why a folder is numbered
+  the copies of the ticked folders that stay: edited here, or, with no record of
+  who changed which (a bring before the record existed), `unrecorded`. It says
+  how to take the vault's version instead. It also says why a folder is numbered
   and names the instruction files an earlier bring copied. The secret-name rule
   stays as wide for folders as for files. Decision: "Bringing a vault again
   keeps a copy the person edited" (2026-12-23).

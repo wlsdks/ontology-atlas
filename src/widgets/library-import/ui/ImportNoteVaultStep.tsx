@@ -10,8 +10,8 @@ import {
   isBringAgain,
   namesShown,
   noteVaultChangeCounts,
-  noteVaultEditedCopies,
   noteVaultFilesToCopy,
+  noteVaultKeptCopies,
   noteVaultRowKey,
 } from '../model/note-vault-flow';
 import type { NoteVaultState } from '../model/use-note-vault';
@@ -73,7 +73,7 @@ export function ImportNoteVaultStep({
         <p role="status" data-testid={`${id}-${scan.state}`} className="max-w-prose break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
           {t(scan.state, { name: scan.vault })}
         </p>
-        <NoteVaultLeftOut id={id} scan={scan} edited={[]} />
+        <NoteVaultLeftOut id={id} scan={scan} kept={[]} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="ghost" onClick={onBack}>
             {tImport('back')}
@@ -175,7 +175,7 @@ export function ImportNoteVaultStep({
         })}
       </ul>
 
-      <NoteVaultLeftOut id={id} scan={scan} edited={noteVaultEditedCopies(scan, ticked)} className="mt-3" />
+      <NoteVaultLeftOut id={id} scan={scan} kept={noteVaultKeptCopies(scan, ticked)} className="mt-3" />
 
       <div className="mt-3 flex flex-col gap-2">
         {scan.instructionCopies.length > 0 ? (

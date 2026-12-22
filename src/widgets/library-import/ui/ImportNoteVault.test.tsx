@@ -150,21 +150,26 @@ describe('a vault whose name another vault took', () => {
     native.scan.mockResolvedValue({ ...FIRST, landing: 'sources/obsidian/obsidian-vault (2)', nameTaken: true });
     draw({ droppedNoteVault: VAULT });
     await confirm();
-    expect(screen.getByTestId('library-import-note-vault-landing')).toHaveTextContent('Another vault with this name was brought before');
+    expect(screen.getByTestId('library-import-note-vault-landing')).toHaveTextContent('already holds copies Atlas cannot match to this vault');
   });
 });
 
 describe('a vault brought again', () => {
-  it('names the copies edited here that it keeps, for the ticked folders alone', async () => {
+  it('names the copies it keeps and why, for the ticked folders alone', async () => {
     native.scan.mockResolvedValue(scanOf([
       row(null, [file('Ideas.md', 'edited'), file('Inbox.md', 'changed')], true),
-      row('Projects', [file('Projects/Alpha.md', 'edited')]),
+      row('Projects', [file('Projects/Alpha.md', 'unrecorded')]),
     ], { broughtBefore: true }));
     draw({ droppedNoteVault: VAULT });
     await confirm();
     expect(leftOut()).toEqual([['edited', 'Edited here since the last bring, so your copy stays1Ideas.md']]);
     fireEvent.click(rowOf('Projects'));
-    expect(leftOut()).toEqual([['edited', 'Edited here since the last bring, so your copy stays2Ideas.md, Projects/Alpha.md']]);
+    expect(leftOut()).toEqual([
+      ['edited', 'Edited here since the last bring, so your copy stays1Ideas.md'],
+      ['unrecorded', 'Different here with no record of which side changed, so the copy here stays1Projects/Alpha.md'],
+    ]);
+    expect(screen.getByTestId('library-import-note-vault-left-out')).toHaveTextContent('delete its copy here and bring the vault again');
+    expect(copyButton()).toHaveTextContent('Bring 1 change');
   });
 
   it('names instruction files an earlier bring already copied', async () => {

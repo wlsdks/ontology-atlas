@@ -44,10 +44,9 @@ pub(super) fn copy_source_into(
 }
 
 /// Windows lacks `openat`/`O_NOFOLLOW`: the folder is resolved as `write_vault_text_file`
-/// resolves it, then held open and checked on its handle (`HeldFolder`), and every name is
-/// created through that handle, so a junction swapped in after the check carries nothing out of
-/// the vault. A name taken, even by a link, is passed over; a copy that fails removes only the file
-/// it created.
+/// resolves it, then held open and checked on its handle (`HeldFolder`), and the copy is made
+/// through that handle, so a junction swapped in after the check carries nothing out of the vault.
+/// A name taken, even by a link, is passed over; a copy that fails leaves nothing behind.
 #[cfg(windows)]
 pub(super) fn copy_source_into(
     root_path: &str,
@@ -71,32 +70,27 @@ fn copy_source_into_after_check(
     let probe = crate::resolve_write_target_inside(root_path, &format!("{folder_relative}/name"))?;
     after_check();
     let (folder, _) = crate::vault::scope::held_parent(&probe)?;
-    for name in names {
-        if let Some((hash, length)) = create_copy(&folder, &name, source)? {
-            return Ok(Some((hash, length, name)));
-        }
-    }
-    Ok(None)
+    create_copy(&folder, names, source)
 }
 
-/// The copy written into a new file `name` of `folder`, or `None` when the name is taken.
+/// The copy written whole under the first of `names` still free in `folder`, or `None` when every
+/// one was taken. A copy cut short, by a crash too, never holds a note's name.
 #[cfg(windows)]
 fn create_copy(
     folder: &::confined_files::HeldFolder,
-    name: &str,
+    names: impl Iterator<Item = String>,
     source: &mut Watched<'_, impl Read>,
-) -> Result<Option<(String, u64)>, String> {
-    let mut file = match folder.create_new(std::ffi::OsStr::new(name)) {
-        Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
-        Err(error) => return Err(write_failure(error.kind())),
-    };
-    let mut written = None;
-    if let Ok(copied) = source.copy_into(&mut file, &mut written) {
-        return Ok(Some(copied));
-    }
-    let _ = ::confined_files::HeldFolder::discard_new(file);
-    Err(source.failure(written))
+) -> Result<Option<(String, u64, String)>, String> {
+    let (mut copied, mut failed) = (None, None);
+    let placed = folder
+        .create_first_free_with(names.map(std::ffi::OsString::from), |file| {
+            copied = Some(source.copy_into(file, &mut failed)?);
+            Ok(())
+        })
+        .map_err(|error| source.failure(failed.or_else(|| Some(error.kind()))))?;
+    Ok(copied
+        .zip(placed)
+        .map(|((hash, length), name)| (hash, length, name.to_string_lossy().into_owned())))
 }
 
 /// What a note-vault copy found at its path and did there.
@@ -232,8 +226,9 @@ pub(super) fn place_source_at(
     match fs::symlink_metadata(&target) {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             rewind(source)?;
-            match create_copy(&folder, name, &mut Watched::new(source, source_hash))? {
-                Some((hash, length)) => Ok((Placed::Created, hash, length)),
+            let names = std::iter::once(name.to_string());
+            match create_copy(&folder, names, &mut Watched::new(source, source_hash))? {
+                Some((hash, length, _)) => Ok((Placed::Created, hash, length)),
                 None => Err("import-destination-unwritable".into()),
             }
         }

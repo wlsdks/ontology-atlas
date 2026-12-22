@@ -276,6 +276,10 @@ fn walk_file(entry: &fs::DirEntry, name: &str, within: &str, walk: &mut VaultWal
         Err(_) => walk.leave_unread(&below, below.clone()),
         Ok(metadata) if only_in_the_cloud(&metadata) => walk.icloud_only += 1,
         Ok(_) if walk.files.len() >= NOTE_VAULT_MAX_FILES => walk.truncated = true,
+        // Its bytes are on this disk, so opening it starts no download.
+        Ok(_) if fs::File::open(entry.path()).is_err() => {
+            walk.leave_unread(&below, below.clone());
+        }
         Ok(_) => walk.files.push(WalkedFile {
             path: entry.path(),
             within: below,
