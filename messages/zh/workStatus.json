@@ -138,7 +138,7 @@
     },
     "other": "其他程序",
     "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。",
-    "windows": "在 Windows 上，Atlas 还不读取这台电脑的负载，因此不做判断。工作树和会话仍会显示。",
+    "noLoadSource": "Atlas 只在 macOS 上读取这台电脑的负载，因此在这里不做判断。工作树和会话仍会显示。",
     "subagents": {
       "title": "{count} 个子代理正在运行",
       "row": "{type} · {model} · {where}",
@@ -248,6 +248,7 @@
     "finished": "{age} 前结束",
     "ran": "{age} 前运行"
   },
+  "noProcessSource": "在 Windows 上，Atlas 不读取正在运行的程序。",
   "start": {
     "line": "可开始的位置 {count}",
     "all": "全部显示",

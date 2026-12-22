@@ -409,7 +409,7 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         move || {
             let id = plan.runtime_id.as_str();
             emit_install_progress(&reporter, id, "adapter", "downloading", None, None, None);
-            let on_spawn = |pid| recorder.record_pid(id, pid);
+            let on_spawn = |key| recorder.record_process(id, key);
             let outcome = adapter::run_fetch(&plan, &on_spawn, &|bytes| {
                 emit_install_progress(
                     &reporter,

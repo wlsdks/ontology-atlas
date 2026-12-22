@@ -89,6 +89,9 @@ pub fn binding_failure(tool: &str, failure: BindingWriteFailure) -> ToolError {
         BindingWriteFailure::Malformed => format!(
             "{tool} blocked: {SOURCE_STATE_RELATIVE_PATH} is malformed. Re-run connect_project_source with repair: true to discard and rewrite it."
         ),
+        BindingWriteFailure::Newer => format!(
+            "{tool} blocked: {SOURCE_STATE_RELATIVE_PATH} was written by a newer Atlas and is kept as it is. repair: true cannot replace it; connect the source in that Atlas."
+        ),
         BindingWriteFailure::Persistence => {
             format!("{tool} could not persist the binding (persistence_failed).")
         }
@@ -176,6 +179,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let view = VaultView::read(permit)?;
     let selection = select_source_folder(context, permit.vault(), view.documents(), arguments)?;
     let repair = sent_flag(arguments, "repair") == Some(true);
+    if matches!(selection.bindings, BindingsRead::Newer) {
+        return Err(binding_failure(
+            "connect_project_source",
+            BindingWriteFailure::Newer,
+        ));
+    }
     if matches!(selection.bindings, BindingsRead::Malformed) && !repair {
         return Err(ToolError::failed(format!(
             "connect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is malformed. Inspect it, then re-run with repair: true to discard and rewrite it."

@@ -24,4 +24,9 @@ pub(crate) mod summary_freshness;
 mod test_support;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
-pub(crate) use runner::{git_command, hardened_repository, refusal_status, validate_vault_dir};
+#[cfg(test)]
+pub(crate) use runner::stand_in;
+pub(crate) use runner::{
+    LocalReadFailure, git_command, hardened_repository, local_git_read, refusal_status,
+    validate_vault_dir,
+};

@@ -1,5 +1,7 @@
-//! Where a vault's index lives: one folder per canonical vault path, under the OS cache directory,
-//! outside the vault and Git, never synced, and purgeable by the OS.
+//! Where a vault's index lives: one folder per canonical vault path, inside a folder named by this
+//! build's index format, under the OS cache directory, outside the vault and Git, never synced,
+//! and purgeable by the OS. Builds of another format keep their own folder beside it, so neither
+//! discards the other's index (`docs/architecture/detail/persistence.md` 2.1).
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -11,18 +13,77 @@ const INDEXES_FOLDER: &str = "vault-index";
 /// can point its Delete at another folder.
 pub const INDEX_DIR_OVERRIDE_ENV: &str = "OATLAS_INDEX_DIR";
 pub(crate) const VAULT_KEY_HEX_CHARS: usize = 16;
+/// The stores an index folder holds; their versions name the folder and decide whether an earlier
+/// build's index can be moved in.
+pub(crate) const STORES: [&crate::lifecycle::Store; 3] = [
+    &crate::lifecycle::SEARCH,
+    &crate::rows::ROWS,
+    &crate::vectors::VECTORS,
+];
+
+/// Names this build's folder under the indexes' top folder: each store's version, then the
+/// passage version, joined by `-` (`1001-1-2-4`). Any version that changes changes the name, so
+/// two builds whose files differ never share a folder.
+const INDEX_FORMAT: [i64; 4] = [
+    STORES[0].version as i64,
+    STORES[1].version as i64,
+    STORES[2].version as i64,
+    crate::passage::PASSAGE_VERSION as i64,
+];
+const _: () = {
+    assert!(
+        STORES.len() + 1 == INDEX_FORMAT.len(),
+        "a store added to STORES names the index folder too"
+    );
+    let [search, rows, vectors, passage] = INDEX_FORMAT;
+    assert!(
+        search > 0 && rows > 0 && vectors > 0 && passage > 0,
+        "a store version must be positive to name the index folder"
+    );
+};
 
 pub const fn index_dir_override_honoured() -> bool {
     cfg!(any(debug_assertions, feature = "index-dir-override"))
 }
 
-pub fn indexes_root() -> io::Result<PathBuf> {
+/// The folder every build's format folder sits in.
+pub(crate) fn indexes_top() -> io::Result<PathBuf> {
     if index_dir_override_honoured()
         && let Some(dir) = std::env::var_os(INDEX_DIR_OVERRIDE_ENV).filter(|dir| !dir.is_empty())
     {
         return Ok(PathBuf::from(dir));
     }
     Ok(os_cache_dir()?.join(APP_IDENTIFIER).join(INDEXES_FOLDER))
+}
+
+/// This build's indexes, one folder per vault.
+pub fn indexes_root() -> io::Result<PathBuf> {
+    Ok(indexes_top()?.join(format_folder_name()))
+}
+
+pub(crate) fn format_folder_name() -> String {
+    INDEX_FORMAT
+        .iter()
+        .map(i64::to_string)
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// Whether `name` is a format folder's: whole numbers joined by `-`, as any build names its own.
+pub(crate) fn is_format_folder_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Where a build from before format folders kept the index this build keeps at `dir`: the vault's
+/// key folder directly under the top folder.
+pub(crate) fn earlier_shared_dir(dir: &Path) -> Option<PathBuf> {
+    let format = dir.parent()?;
+    (format.file_name()? == format_folder_name().as_str())
+        .then(|| Some(format.parent()?.join(dir.file_name()?)))
+        .flatten()
 }
 
 #[cfg(target_os = "macos")]

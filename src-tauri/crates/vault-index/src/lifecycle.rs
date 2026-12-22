@@ -1,13 +1,14 @@
 //! Creating, checking, setting aside, discarding and deleting a vault's index files. Every path
 //! that finds the index missing, older, newer or damaged ends in the same first-open code.
 
+use crate::formats;
 use crate::segment::SEGMENTATION_VERSION;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension};
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 pub(crate) const SEARCH_FILE: &str = "search.sqlite";
 pub(crate) const ROWS_FILE: &str = "rows.sqlite";
@@ -21,7 +22,7 @@ const DAMAGED_SUFFIX: &str = ".damaged";
 const SQLITE_SIDE_SUFFIXES: [&str; 2] = ["-wal", "-shm"];
 /// Files the operating system drops into any folder a person browses; they never block a delete
 /// and are removed with the index.
-const OS_LITTER: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+pub(crate) const OS_LITTER: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 const INDEX_FILE_NAMES: [&str; 14] = [
     SEARCH_FILE,
     "search.sqlite-wal",
@@ -83,7 +84,7 @@ pub(crate) fn search_path(dir: &Path) -> PathBuf {
     dir.join(SEARCH_FILE)
 }
 
-fn store_path(dir: &Path, store: &Store) -> PathBuf {
+pub(crate) fn store_path(dir: &Path, store: &Store) -> PathBuf {
     dir.join(store.file)
 }
 
@@ -100,10 +101,16 @@ pub(crate) fn is_damage(error: &rusqlite::Error) -> bool {
     )
 }
 
-/// Creates the vault's index folder, private to the user account, with its marker.
+/// Creates the vault's index folder, private to the user account, with its marker, and stamps its
+/// format folder as opened. A folder missing here that a build from before format folders left at
+/// the shared path, of this build's versions, is moved in rather than rebuilt.
 pub(crate) fn create_index_dir(dir: &Path) -> io::Result<()> {
     if let Some(parent) = dir.parent() {
         fs::create_dir_all(parent)?;
+        formats::stamp_opened(parent)?;
+    }
+    if !dir.exists() {
+        formats::adopt_earlier_index(dir);
     }
     fs::create_dir_all(dir)?;
     #[cfg(unix)]
@@ -235,8 +242,19 @@ pub(crate) fn try_lock_writer(dir: &Path) -> io::Result<Option<WriterLock>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
+    try_lock_file(file, &path)
+}
+
+/// The lock if no one holds it now, making the lock file a folder lacks: another build's folder
+/// may never have had one.
+pub(crate) fn try_lock_writer_making_lock(dir: &Path) -> io::Result<Option<WriterLock>> {
+    let path = dir.join(LOCK_FILE);
+    try_lock_file(create_private_file(&path)?, &path)
+}
+
+fn try_lock_file(file: File, path: &Path) -> io::Result<Option<WriterLock>> {
     match file.try_lock() {
-        Ok(()) if names_locked_file(&file, &path) => Ok(Some(WriterLock { _file: file })),
+        Ok(()) if names_locked_file(&file, path) => Ok(Some(WriterLock { _file: file })),
         Ok(()) | Err(fs::TryLockError::WouldBlock) => Ok(None),
         Err(fs::TryLockError::Error(error)) => Err(error),
     }
@@ -560,7 +578,7 @@ fn remove_side_files(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn remove_if_present(path: &Path) -> io::Result<()> {
+pub(crate) fn remove_if_present(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -729,55 +747,4 @@ pub(crate) fn delete_vectors_locked(dir: &Path, lock: WriterLock) -> io::Result<
         return delete_locked(dir, lock);
     }
     Ok(())
-}
-
-/// The index holds each document's words, so it should not outlive its use: a folder opened at
-/// least every two weeks keeps its index, and one left longer pays one rebuild (seconds, even at
-/// 50,000 files) when it is opened again.
-pub(crate) const UNUSED_AFTER: Duration = Duration::from_hours(336);
-
-/// Deletes the index of every vault whose folder is confirmed gone or that was not opened for
-/// `UNUSED_AFTER`. A folder whose lock is held (a build or delete is running) is skipped, and an
-/// index that cannot be read is kept: neither is evidence that it is unused.
-pub(crate) fn sweep_orphans(root: &Path, now: SystemTime) -> usize {
-    let mut removed = 0;
-    for dir in index_folders(root) {
-        let Ok(Some(lock)) = try_lock_writer(&dir) else {
-            continue;
-        };
-        if is_stale(&dir, now) && delete_locked(&dir, lock).is_ok() && !dir.exists() {
-            removed += 1;
-        }
-    }
-    removed
-}
-
-/// Stale when the vault folder is gone or every index file says it was last used more than
-/// `UNUSED_AFTER` ago; a folder holding only `rows.sqlite` or `vectors.sqlite` is judged by it.
-fn is_stale(dir: &Path, now: SystemTime) -> bool {
-    let recorded: Vec<(String, Option<String>)> = [SEARCH_FILE, ROWS_FILE, VECTORS_FILE]
-        .iter()
-        .filter_map(|file| {
-            let conn = Connection::open_with_flags(
-                dir.join(file),
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-            )
-            .ok()?;
-            let vault = read_meta(&conn, META_VAULT_PATH).ok()??;
-            Some((vault, read_meta(&conn, META_LAST_USED_MS).ok()?))
-        })
-        .collect();
-    let Some((vault, _)) = recorded.first() else {
-        return false;
-    };
-    let vault_gone =
-        fs::symlink_metadata(vault).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
-    let last_used = recorded
-        .iter()
-        .filter_map(|(_, used)| used.as_deref()?.parse::<u64>().ok())
-        .max();
-    let unused_for = last_used
-        .map(|ms| SystemTime::UNIX_EPOCH + Duration::from_millis(ms))
-        .and_then(|used| now.duration_since(used).ok());
-    vault_gone || unused_for.is_some_and(|age| age > UNUSED_AFTER)
 }

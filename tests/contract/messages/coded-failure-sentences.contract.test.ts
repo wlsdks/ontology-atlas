@@ -129,7 +129,7 @@ const BUILT_AT_RUN_TIME: { where: string; argument: string; codes: (files: Shipp
     argument: 'timeout_code',
     codes: (files) => {
       const runner = files.find(({ where }) => where === 'src-tauri/src/git/runner.rs')!.code;
-      return [...runner.matchAll(/run_in_own_group\([^;]*?"([a-z-]+)"/g)].map(([, code]) => code!);
+      return [...runner.matchAll(/(?<!fn )run_in_own_group\([^;]*?"([a-z-]+)"/g)].map(([, code]) => code!);
     },
   },
   {

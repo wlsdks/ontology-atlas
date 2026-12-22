@@ -18,6 +18,10 @@ use std::fs;
 const RECORD_LIMIT: usize = 1_000_000;
 const ARTIFACT_LIMIT: usize = 1_000_000;
 
+/// Without a stable vault identity no archive entry point reads or writes, and no member is made.
+#[cfg(not(unix))]
+const UNAVAILABLE: &str = "meaning transition archival is unavailable on this platform because stable vault identity is not implemented";
+
 const DIRECTORY: &str = ".ontology-atlas/meaning-transitions";
 const ARTIFACT_DIRECTORY: &str = ".ontology-atlas/meaning-transitions/artifacts";
 
@@ -52,7 +56,7 @@ pub(crate) fn observe_meaning_transition_root(
     #[cfg(not(unix))]
     {
         let _ = root;
-        Err("meaning transition archival is unavailable on this platform because stable vault identity is not implemented".into())
+        Err(UNAVAILABLE.into())
     }
 }
 

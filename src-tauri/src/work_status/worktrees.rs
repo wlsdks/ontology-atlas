@@ -13,10 +13,11 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
-use crate::git::refusal_status;
+use crate::child_process::process_key::ProcessKey;
+use crate::git::{LocalReadFailure, refusal_status};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
-use super::git_read::{GitFailure, git_read, read_admin_file, read_first_line};
+use super::git_read::{git_read, read_admin_file, read_first_line};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 const AUTHOR_MAX_CHARS: usize = 200;
@@ -68,8 +69,8 @@ pub(crate) struct WorktreeRow {
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
-    /// The pid of an Atlas agent session whose folder lies in this worktree.
-    acp_pid: Option<u32>,
+    /// The pid of each Atlas agent session whose folder lies in this worktree, ascending.
+    acp_pids: Vec<u32>,
     /// Agent programs whose own working folder lies in this worktree and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
 }
@@ -171,17 +172,19 @@ pub(crate) fn standing_of(
     }
 }
 
-fn failure_status(failure: GitFailure, folder: &Path) -> &'static str {
+fn failure_status(failure: LocalReadFailure, folder: &Path) -> &'static str {
     match failure {
-        GitFailure::Missing => "git-missing",
-        GitFailure::Unstartable => "unreadable",
-        GitFailure::Refused => refusal_status(folder.ancestors()),
+        LocalReadFailure::Missing => "git-missing",
+        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge | LocalReadFailure::TimedOut => {
+            "unreadable"
+        }
+        LocalReadFailure::Refused => refusal_status(folder.ancestors()),
     }
 }
 
 pub(super) fn read_repository(
     chosen: &Path,
-    acp_roots: &[(u32, PathBuf)],
+    acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
 ) -> Result<RepositoryRead, &'static str> {
     let refused = |failure| failure_status(failure, chosen);
@@ -346,7 +349,7 @@ fn base_row(
         last_commit_at: None,
         last_commit_author: None,
         lock,
-        acp_pid: None,
+        acp_pids: vec![],
         agent_processes: vec![],
     }
 }
@@ -495,14 +498,18 @@ fn normalized_paths(rows: &[WorktreeRow]) -> Vec<PathBuf> {
     rows.iter().map(|row| normalize(&row.path)).collect()
 }
 
-fn attach_acp_sessions(rows: &mut [WorktreeRow], acp_roots: &[(u32, PathBuf)]) {
+fn attach_acp_sessions(rows: &mut [WorktreeRow], acp_roots: &[(ProcessKey, PathBuf)]) {
     let paths = normalized_paths(rows);
-    for (pid, folder) in acp_roots {
+    for (key, folder) in acp_roots {
         if let Some(row) = deepest_row(&paths, folder).and_then(|index| rows.get_mut(index))
             && !row.missing
         {
-            row.acp_pid = Some(*pid);
+            row.acp_pids.push(key.pid());
         }
+    }
+    for row in rows {
+        row.acp_pids.sort_unstable();
+        row.acp_pids.dedup();
     }
 }
 
