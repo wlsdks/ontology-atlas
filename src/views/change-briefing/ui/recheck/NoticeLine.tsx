@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
-import type { BoardNotice } from '../../model/use-recheck-board';
+import type { BoardNotice } from '../../model/recheck-desk';
 
 /** Why a press of Still true, or its Undo, changed nothing, in the words the recheck's runs use. */
 export function NoticeLine({ notice, className }: { notice: BoardNotice; className?: string }) {

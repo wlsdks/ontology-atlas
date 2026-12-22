@@ -6,7 +6,8 @@ import { Chip, RowButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
 import { canMarkStillTrue, rowKey, type TierName, type TriageGroup, type TriageTier } from '../../model/recheck-triage';
-import type { BoardNotice, PressPlace, RecheckBoard, ScopedPress } from '../../model/use-recheck-board';
+import type { BoardNotice, PressPlace, ScopedPress } from '../../model/recheck-desk';
+import type { RecheckBoard } from '../../model/use-recheck-board';
 import { shortDate, useGroupTitle, useKindLabel, useRowLine } from './recheck-copy';
 import { NoticeLine } from './NoticeLine';
 

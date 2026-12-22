@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -10,8 +10,9 @@ import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { rowKey, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage, type TierName } from './recheck-triage';
-import { settleStillTrue, undoStillTrue, type SettleBridge, type SettledPress } from './recheck-settle';
+import { rowKey, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
+import { settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
+import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
 
 const NO_DOCS: readonly VaultDoc[] = [];
@@ -21,36 +22,8 @@ const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
  * the second one never marks the row that has just come into the first one's place.
  */
 const STANDS_FOR_MS = 600;
-const NO_PRESSES: Record<string, ScopedPress> = {};
-const NO_ROWS: readonly RecheckRow[] = [];
 /** How long an undone row stands on its own word: longer than the list takes to be read again, which then lists it. */
 const RETURNS_WITHIN_MS = 30_000;
-
-/** Where a press was made, so its line and Undo stay there after its rows leave the list. */
-export interface PressPlace {
-  groupKey: string;
-  tier: TierName;
-  /** The group's title and meta as they read at the press. */
-  title: string;
-  meta: string;
-}
-
-/** A press that committed, kept under the row or group it was made from so its Undo stays there. */
-export interface ScopedPress extends SettledPress {
-  names: string[];
-  /** The rows it settled, so its Undo lists them at once. */
-  listed: readonly RecheckRow[];
-  place: PressPlace;
-}
-
-/** What the last press or Undo from a row or group could not do. */
-export type BoardNotice =
-  | { kind: 'edited'; keys: string[]; unread: string[] }
-  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
-  | { kind: 'head-moved' }
-  | { kind: 'refused'; detail: string }
-  | { kind: 'failed'; detail: string }
-  | { kind: 'undo-refused'; detail: string };
 
 export interface RecheckBoard {
   triage: RecheckTriage;
@@ -65,10 +38,9 @@ export interface RecheckBoard {
   /** Git refused the read of the commits behind the rows: they stand without their subjects. */
   causesUnread: boolean;
   areaOf: (row: RecheckRow) => string | null;
-  presses: Readonly<Record<string, ScopedPress>>;
-  notices: Readonly<Record<string, BoardNotice>>;
-  /** Scopes whose press or Undo is running. */
-  busy: ReadonlySet<string>;
+  presses: DeskState['presses'];
+  notices: DeskState['notices'];
+  busy: DeskState['busy'];
   canWrite: boolean;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
@@ -95,6 +67,25 @@ function useStoodStill(list: string): boolean {
   return stood === list;
 }
 
+function without<Value>(record: Readonly<Record<string, Value>>, key: string): Record<string, Value> {
+  const { [key]: _dropped, ...rest } = record;
+  return rest;
+}
+
+function tell(desk: RecheckDesk, scope: string, notice: BoardNotice | null): void {
+  desk.change(({ notices }) => ({ notices: notice ? { ...notices, [scope]: notice } : without(notices, scope) }));
+}
+
+async function run(desk: RecheckDesk, scope: string, work: () => Promise<void>): Promise<void> {
+  if (desk.read().busy.has(scope)) return;
+  desk.change(({ busy }) => ({ busy: new Set(busy).add(scope) }));
+  try {
+    await work();
+  } finally {
+    desk.change(({ busy }) => ({ busy: new Set([...busy].filter((other) => other !== scope)) }));
+  }
+}
+
 /** What is known of the changes behind the rows, for one open folder. */
 interface KnownCauses {
   root: string | null;
@@ -107,8 +98,8 @@ const unnamedOf = (commits: readonly string[], map: ReadonlyMap<string, RecheckC
 
 /**
  * Recheck's state over the folder's recheck list: the change behind each stale concept, read once
- * per commit; the two tiers; and the presses of Still true made here, kept for the session so
- * their Undo and the progress survive a visit to a document.
+ * per commit; the two tiers; and the presses of Still true made here, kept on the folder's desk so
+ * their Undo and the progress survive a visit to a document, made before or after the commit lands.
  */
 export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>): RecheckBoard {
   const vault = useLocalVaultState('handle', 'manifest');
@@ -150,15 +141,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [heldNow, readingCauses, rootPath, setHeld, unnamed]);
   const causeMap = known.map;
 
-  const [presses, setPresses] = useArrivalMemory<Record<string, ScopedPress>>(`${identity}:recheck-presses`, NO_PRESSES);
-  const pressesRef = useRef(presses);
-  useEffect(() => {
-    pressesRef.current = presses;
-  }, [presses]);
-  const [returned, setReturned] = useArrivalMemory(`${identity}:recheck-returned`, NO_ROWS);
-  useEffect(() => (returned.length === 0 ? undefined : holdFor(() => setReturned(NO_ROWS), RETURNS_WITHIN_MS)), [returned, setReturned]);
-  const [notices, setNotices] = useState<Record<string, BoardNotice>>({});
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [desk, { presses, notices, busy, returned }] = useRecheckDesk(identity);
+  useEffect(() => (returned.length === 0 ? undefined : holdFor(() => desk.change(() => ({ returned: [] })), RETURNS_WITHIN_MS)), [desk, returned]);
+  // What was read here is not told again on the next visit; what comes in the meantime is.
+  useEffect(() => () => desk.change(() => ({ notices: {} })), [desk]);
 
   const settledRows = useMemo(() => Object.values(presses).flatMap(({ listed, rows }) => {
     const marked = new Set(rows.map((row) => row.key));
@@ -191,59 +177,43 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     undo: (input) => ownWrite(ledger, input.paths, () => gitRecheckUndo({ vaultPath: rootPath, ...input }), (result) => result?.undone),
   } : null), [ledger, rootPath]);
 
-  const running = useRef(new Set<string>());
-  const run = useCallback(async (scope: string, work: () => Promise<void>) => {
-    if (running.current.has(scope)) return;
-    running.current.add(scope);
-    setBusy(new Set(running.current));
-    try {
-      await work();
-    } finally {
-      running.current.delete(scope);
-      setBusy(new Set(running.current));
-    }
-  }, []);
-  const notice = useCallback((scope: string, next: BoardNotice | null) => {
-    setNotices((previous) => {
-      const { [scope]: _dropped, ...rest } = previous;
-      return next ? { ...rest, [scope]: next } : rest;
-    });
-  }, []);
-
   const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
     if (!bridge || !steadyNow.current) return;
     const targets = rows.filter((row) => row.docSlug !== null).map((row) => ({ key: rowKey(row), docSlug: row.docSlug! }));
     const byKey = new Map(rows.map((row) => [rowKey(row), row]));
-    void run(scope, async () => {
+    void run(desk, scope, async () => {
       const outcome = await settleStillTrue(bridge, targets, newPassId());
       if (outcome.kind === 'settled') {
         const listed = outcome.press.rows.flatMap(({ key }) => byKey.get(key) ?? []);
         const press = { ...outcome.press, names: listed.map((row) => row.name), listed, place };
-        setPresses({ ...pressesRef.current, [scope]: press });
+        desk.change((now) => ({ presses: { ...now.presses, [scope]: press } }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
         const unread = outcome.unread.flatMap((key) => byKey.get(key)?.name ?? []);
-        notice(scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
-      } else notice(scope, outcome);
+        tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
+      } else tell(desk, scope, outcome);
     });
-  }, [bridge, notice, run, setPresses, steadyNow]);
+  }, [bridge, desk, steadyNow]);
 
   const undo = useCallback((scope: string) => {
-    const press = pressesRef.current[scope];
-    if (!bridge || !press) return;
-    void run(scope, async () => {
+    if (!bridge) return;
+    void run(desk, scope, async () => {
+      const press = desk.read().presses[scope];
+      if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
       if (outcome.kind === 'refused') {
-        notice(scope, { kind: 'undo-refused', detail: outcome.detail });
+        tell(desk, scope, { kind: 'undo-refused', detail: outcome.detail });
         return;
       }
-      const { [scope]: _undone, ...rest } = pressesRef.current;
-      const left = press.rows.filter((row) => !outcome.keys.includes(row.key));
-      setReturned(press.listed.filter((row) => outcome.keys.includes(rowKey(row))));
-      setPresses(left.length > 0 ? { ...rest, [scope]: { ...press, rows: left } } : rest);
-      notice(scope, null);
+      const undone = new Set(outcome.keys);
+      const left = press.rows.filter((row) => !undone.has(row.key));
+      desk.change((now) => ({
+        returned: [...now.returned.filter((row) => !undone.has(rowKey(row))), ...press.listed.filter((row) => undone.has(rowKey(row)))],
+        presses: left.length > 0 ? { ...now.presses, [scope]: { ...press, rows: left } } : without(now.presses, scope),
+      }));
+      tell(desk, scope, null);
     });
-  }, [bridge, notice, run, setPresses, setReturned]);
+  }, [bridge, desk]);
 
   const docOf = useCallback((row: RecheckRow) => (row.docSlug === null ? undefined : docs.find((doc) => doc.slug === row.docSlug)), [docs]);
   const { confirm, undo: undoReview, undoable, marks } = reviews;

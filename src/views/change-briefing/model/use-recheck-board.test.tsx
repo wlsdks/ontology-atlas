@@ -224,4 +224,21 @@ describe('what a mark covers', () => {
     rerender({ list: partsAt({ a: ONE }, [{ slug: 'capabilities/a', title: 'a', reason: 'raised' }]) });
     expect(result.current.triage.first.groups.map((group) => group.reason), 'a decision').toEqual(['raised']);
   });
+
+  it.each(['before', 'after'] as const)('shows a mark that committed %s the person came back', async (landed) => {
+    const list = partsAt({ a: ONE });
+    let land = () => undefined as void;
+    git.commit.mockImplementation((input) => new Promise((resolve) => { land = () => resolve(committed(pathsOf(input))); }));
+    const { result, unmount } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    unmount();
+    if (landed === 'before') await act(async () => land());
+    const back = board(list);
+    if (landed === 'after') await act(async () => land());
+    await waitFor(() => expect(Object.values(back.result.current.presses).map((kept) => kept.names)).toEqual([['a']]));
+    expect(back.result.current.settled).toBe(1);
+    expect(back.result.current.triage.total).toBe(0);
+  });
 });
