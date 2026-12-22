@@ -25,7 +25,9 @@ job at a time.
 
 ## Two kinds of brief
 
-- **Before a slice: the design note.** For the change the brief names, state
+- **Before a slice: the design note.** First move the problem: write three framings,
+  one that drops a stated requirement and one in which the obstacle does the work,
+  and the fact that rejects two. For the change the brief names, state
   the input size that matters (notes, relations, files, rows) and write one
   line of arithmetic per hot path. Pick the data structure, the complexity,
   the type shape and the module boundary, and name what each rejected
@@ -42,6 +44,11 @@ job at a time.
 1. **Evidence before verdict.** Each claim the change makes (faster, smaller,
    safer, simpler) has a check that would have failed without it, with its
    command and output. A test that passes by construction proves nothing.
+   Before calling a model or a prototype proof, list the states it cannot express
+   (one process dies and another lives, a reboot, restored or older files, a line
+   somebody added as well as one removed, another system), add or exclude each
+   with a reason, and give that list to the reviewer. Ask what a design that does
+   nothing, or always waits, would score on the same proof.
 2. **Cost at real input size.** Hidden quadratic work, a rescan or rebuild per
    item, allocation in a loop that grows with the vault, a linear lookup where
    an index fits. Algorithmic code states its complexity in a name, type or one
@@ -66,8 +73,10 @@ job at a time.
    the machine gets written design first.
 9. **Tests that can fail.** Properties, public interfaces, invalid input; never
    a restatement of the code (`.claude/rules/testing.md`).
-10. **Each finding names the requirement or risk it protects.** Taste and style
-    do not block. A finding you would write a third time becomes a check:
+10. **Each finding names the requirement or risk it protects.** Rank by how
+    likely as well as how bad. Put your own fix through the list you used on the
+    design: what if its caller dies, and who then waits for ever? Taste and
+    style do not block. A finding you would write a third time becomes a check:
     propose the lint, contract or rule line once.
 
 ## Report

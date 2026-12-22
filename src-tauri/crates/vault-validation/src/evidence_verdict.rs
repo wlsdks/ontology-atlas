@@ -45,6 +45,20 @@ pub struct Judgement {
     pub gone: Vec<String>,
 }
 
+impl Judgement {
+    /// The file that moved last, the first cited one on a tie. O(moved).
+    pub fn last_moved(&self) -> Option<&MovedPath> {
+        let mut last: Option<(&MovedPath, Option<i64>)> = None;
+        for moved in &self.moved {
+            let moved_at = parse_iso(&moved.changed_at);
+            if last.is_none_or(|(_, latest)| moved_at > latest) {
+                last = Some((moved, moved_at));
+            }
+        }
+        last.map(|(moved, _)| moved)
+    }
+}
+
 /// One (document commit, cited file) pair.
 pub type EvidencePair = (String, String);
 
@@ -168,6 +182,27 @@ mod tests {
         );
         let unseen = judge_evidence(doc, None, None, &[entry("a", None)]);
         assert_eq!(unseen.reason, Some("path-not-walked"));
+    }
+
+    #[test]
+    fn the_file_that_moved_last_is_found_wherever_it_is_cited() {
+        let older = change(true, false, Some("2026-02-01T00:00:00+00:00"));
+        let newer = change(true, false, Some("2026-02-01T00:00:00-05:00"));
+        let entry = |path, change| CitedEntry { path, change };
+        let judged = judge_evidence(
+            Some("2026-01-10T00:00:00+00:00"),
+            None,
+            None,
+            &[
+                entry("a", Some(&older)),
+                entry("b", Some(&newer)),
+                entry("c", Some(&newer)),
+            ],
+        );
+        assert_eq!(
+            judged.last_moved().map(|moved| moved.path.as_str()),
+            Some("b")
+        );
     }
 
     #[test]

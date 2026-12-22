@@ -1,5 +1,6 @@
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from '@/features/library-rounds';
+import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
@@ -27,10 +28,14 @@ export interface RecheckRow {
   /** The cited file whose change made the concept stale: the one that moved last. */
   path?: string;
   pathGone?: boolean;
-  /** The commit that moved `path`, the change the row is grouped under; null when Git named none. */
+  /** The connected code folder `path` is in; `null` for the repository around the map. */
+  source?: string | null;
+  /** The commit that moved `path`; null when Git named none. The row is grouped under it, or under `behind`. */
   commit?: string | null;
   /** When `path` last changed. */
   changedAt?: string | null;
+  /** The newest change of its code that is not a tidy-up, with a file it touched, when later ones are. The row is told by it; a mark still covers the row as it was listed. */
+  behind?: { commit: string; path: string; changedAt: string };
   /** The day a person's standing review of the document was made, when it came after `path` moved or was deleted. */
   checkedOn?: string;
   /** Files its text names that are gone. */
@@ -57,11 +62,11 @@ export interface RecheckInput {
   nodes: readonly KnowledgeGraphNode[];
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
-  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null }>;
+  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'> }>;
   /** The day of each standing review: confirmed, and the document unchanged since. */
   reviewedOn?: ReadonlyMap<string, string>;
-  /** Documents whose review was written in this run of the app, so after everything listed here. */
-  reviewedNow?: ReadonlySet<string>;
+  /** By document whose review was written in this run of the app: when the code it answered had last moved. */
+  reviewedNow?: ReadonlyMap<string, string | null>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
   locale: string;
@@ -73,12 +78,12 @@ const localDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE');
 /**
  * The day `docSlug` was checked, or null when that review came before its code moved. A review holds
  * only its day: on the day of the move, a deleted file counts as seen and a changed one does not,
- * unless the review was written here.
+ * unless the review was written here and the code has not moved again.
  */
 function checkedAfter(input: RecheckInput, docSlug: string | null, stale: { gone: boolean; changedAt?: string | null }): string | null {
   const day = docSlug === null ? undefined : input.reviewedOn?.get(docSlug);
   if (day === undefined || docSlug === null) return null;
-  if (input.reviewedNow?.has(docSlug) || !stale.changedAt) return day;
+  if (!stale.changedAt || input.reviewedNow?.get(docSlug) === stale.changedAt) return day;
   const moved = localDay(stale.changedAt);
   return day > moved || (stale.gone && day === moved) ? day : null;
 }
@@ -120,6 +125,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       ...(node.summary ? { summary: node.summary } : {}),
       path: stale.path,
       pathGone: stale.gone,
+      source: stale.source?.connected ? stale.source.root : null,
       commit: stale.commit ?? null,
       changedAt: stale.changedAt ?? null,
       ...(checkedOn !== null ? { checkedOn } : {}),

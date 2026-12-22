@@ -1,60 +1,30 @@
 # Responsive sweep
 
-Run only when the `/ui-proof` row names it: affected bands for a
-breakpoint-local change, the full matrix for a new surface or information
-architecture.
-
-- A **breakpoint** is a width where layout changes (`md` 768px, `lg` 1024px).
-- A **rect** is the measured `getBoundingClientRect()` geometry.
-- **Chrome** is the frame around content: header, toolbar, tab bar, and panels.
-
-Static class reading misses live defects; only computed geometry proves them.
-
-## Width matrix
+Run when the `/ui-proof` row names it: the affected bands for a local change,
+the whole table for a new surface.
 
 | Viewport | Band |
 |---|---|
-| 600×900 | phone/small portrait tablet; below `md` |
-| 768×1024 | `md` boundary; side panels begin, tab bar remains |
-| 834×1112 | 11-inch tablet |
-| 1024×768 | `lg` boundary; vertical navigation begins, tab bar leaves |
-| 1440×900 | 14-inch laptop; labels progressively compact |
-| 1920×1080 | FHD |
-| 2560×1440 | QHD |
+| 600×900 | below `md` |
+| 768×1024 | `md`: side panels begin, the tab bar remains |
+| 1024×768 | `lg`: vertical navigation begins, the tab bar leaves |
+| 1440×900 | laptop; labels compact |
+| 1920×1080, 2560×1440 | wide |
 
-Use the router's returned bands. A local chrome or layout repair does not
-independently require the full matrix. If additional breakpoints are affected,
-update the change facts and use the resulting scope.
-
-## Measure every affected band
+The app's smallest window is 1040×720; only the website is swept below it.
 
 ```bash
-pnpm ui:audit -- --url=http://localhost:<your port> --route=<route?guides=off> --widths=<the router's bands>
+pnpm ui:audit -- --url=http://localhost:<your port> --route=<route?guides=off> --widths=<bands> --shots=<scratchpad dir>
 ```
 
-Reproduce the exact state in the URL (`?index=expanded`, `?recent=auto`) and
-keep `guides=off`; the first-run overlay otherwise captures every
-`elementFromPoint`. The script measures overflow, intercepted controls,
-overlap and small targets at each width; add `--shots=<scratchpad dir>` for the
-screenshots. After it, capture the affected representative state with the
-computer-use capability and record app/window identity, accessibility owner and
-screenshot path; browser screenshots do not replace that capture.
+- Reproduce the exact state in the URL (`?index=expanded`, `?recent=auto`).
+- Reading classes does not prove a layout. Tailwind may emit `max-*` before
+  `min-*`, so `max-lg:pb-X` can lose to `md:py-Y`: write an unconditional base
+  plus an `lg:` override and measure the computed value.
+- Top utility chips compact below `2xl`; after adding one, measure its overlap
+  with search at 1440px.
+- Targets on touch: `docs/DESIGN-SYSTEM.md`, "Touch & responsive contract
+  (website)".
 
-## Standing rules
-
-- `docs/DESIGN-SYSTEM.md`, “Touch & responsive contract (website),” is canonical.
-  The app's smallest window is 1040×720; only the website is swept below it.
-  Coarse-pointer 44px targets on the website are decided only by
-  `@media (pointer: coarse)`.
-- Tailwind `max-*` output may precede `min-*`, so `max-lg:pb-X` can lose to
-  `md:py-Y`. Prefer an unconditional base plus `lg:` override and measure the
-  computed `paddingBottom`.
-- Top utility chips intentionally compact below `2xl`. After adding one, measure
-  its overlap with search at 1440px.
-
-## Report
-
-Open with the verdict in one line (pass, or the defects and their bands), then
-the `pnpm ui:audit` summary lines, the Computer Use evidence, the applied fix,
-and the remeasured summary.
-Do not claim “responsive is fine” from Tailwind reasoning alone.
+Report the verdict and its bands in one line, then the summary as printed, the
+fix and the remeasured summary.

@@ -11,9 +11,10 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
-import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
+import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
 import { libraryConversationKey } from "../../lib/turns/conversation-key";
 import type { ComponentProps } from "react";
 import type { LibraryAgentOpeningRequest } from "../../model/turns/library-turn-requests";
@@ -41,6 +42,7 @@ export function LibraryAgentDock({
   answerFold,
   knownSlugs,
   onClose,
+  requestHost,
   judgeWrite,
   autoDecide,
   onTurnStarted,
@@ -69,6 +71,8 @@ export function LibraryAgentDock({
   answerFold?: { request: string; line: string; doorLabel: string; onOpen: () => void } | null;
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
+  /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */
+  requestHost?: LibraryRequestHost;
   /** Judges a wiki page write before the permission card asks; see `judgePageWrite`. */
   judgeWrite?: (request: PageWriteRequest) => PageWriteVerdict | null;
   /** Allows a wiki page write that fits without a card; see `LibraryPage`. */
@@ -277,6 +281,44 @@ export function LibraryAgentDock({
     within: [frameRef],
   });
 
+  const keepKey = libraryConversationKey(vaultRoot, runtime.id);
+  const conversation: AcpChatPanelProps = {
+    parksTurns: "chosen",
+    runtimeId: runtime.id,
+    runtimeLabel: runtime.label,
+    runtimes,
+    onRuntimeChange,
+    vaultRoot,
+    askDoor: DESTINATION_ADDRESS.library,
+    mcpServers,
+    sessionEnabled: open && settled,
+    resumeLatest: true,
+    putAway: !open,
+    openingRequest,
+    answerFold: answerFold ?? null,
+    judgeWrite,
+    autoDecide,
+    onTurnStarted,
+    onTurnActivityChange,
+    onTurnToolActivityChange,
+    onTerminalToolObservation,
+    onTurnStopChange,
+    onTurnWorkChange,
+    turnReadOnly,
+    turnOutlivesScreen,
+    knownSlugs,
+    noticeActions,
+    systemPromptAppendix: LIBRARY_HANDOFF_APPENDIX,
+  };
+  useLeaving(vaultRoot, () => requestHost?.leave({ keepKey, props: conversation, request: openingRequest }));
+  useReplacedRequest({
+    vaultRoot,
+    keepKey,
+    request: openingRequest,
+    nameOf: (request) => requestHost?.nameOf(request),
+    giveBack: (...replaced) => requestHost?.giveReplacedBack(...replaced),
+  });
+
   return (
     <div
       ref={frameRef}
@@ -346,33 +388,8 @@ export function LibraryAgentDock({
           <AcpDockHeader title={tChat("dockTitle")} onClose={onClose} />
           {panelMounted ? <AcpChatPanel
             key={runtime.id}
-            keepKey={libraryConversationKey(vaultRoot, runtime.id)}
-            parksTurns="chosen"
-            runtimeId={runtime.id}
-            runtimeLabel={runtime.label}
-            runtimes={runtimes}
-            onRuntimeChange={onRuntimeChange}
-            vaultRoot={vaultRoot}
-            askDoor={DESTINATION_ADDRESS.library}
-            mcpServers={mcpServers}
-            sessionEnabled={open && settled}
-            resumeLatest
-            putAway={!open}
-            openingRequest={openingRequest}
-            answerFold={answerFold ?? null}
-            judgeWrite={judgeWrite}
-            autoDecide={autoDecide}
-            onTurnStarted={onTurnStarted}
-            onTurnActivityChange={onTurnActivityChange}
-            onTurnToolActivityChange={onTurnToolActivityChange}
-            onTerminalToolObservation={onTerminalToolObservation}
-            onTurnStopChange={onTurnStopChange}
-            onTurnWorkChange={onTurnWorkChange}
-            turnReadOnly={turnReadOnly}
-            turnOutlivesScreen={turnOutlivesScreen}
-            knownSlugs={knownSlugs}
-            noticeActions={noticeActions}
-            systemPromptAppendix={LIBRARY_HANDOFF_APPENDIX}
+            keepKey={keepKey}
+            {...conversation}
             beforeComposer={
               onFileAnswer ? (
                 // The save offer stands under the answer it files, not in the index column.

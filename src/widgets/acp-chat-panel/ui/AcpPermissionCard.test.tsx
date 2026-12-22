@@ -6,8 +6,11 @@ import { describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import enMessages from '../../../../messages/en.json';
 import { EXIT_WINDOW_MS } from '@/shared/lib/render-timing/use-presence';
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { AcpPermissionCard } from './AcpPermissionCard';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
+
+noteOpenedProject('/Users/dana/my-product/atlas', '/Users/dana/my-product');
 
 const KO = koMessages.acpChat.permission;
 // Noon UTC in mid-2026 is the same calendar year in every time zone; epoch 100 ms read 1969 west of UTC.

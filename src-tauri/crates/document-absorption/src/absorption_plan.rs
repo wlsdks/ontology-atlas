@@ -60,6 +60,8 @@ pub struct PlanSummary {
 #[derive(Debug, Clone)]
 pub struct AbsorptionPlan {
     pub source_label: String,
+    /// The source's frontmatter ([`crate::sections::DocumentSections::frontmatter`]).
+    pub frontmatter: String,
     pub title: Option<String>,
     pub intro: String,
     pub sections: Vec<PlannedSection>,
@@ -127,6 +129,7 @@ pub fn plan_absorption(
     };
     AbsorptionPlan {
         source_label: label.to_string(),
+        frontmatter: split.frontmatter,
         title: split.title,
         intro: split.intro,
         sections,

@@ -209,35 +209,35 @@ pub(crate) const PACKAGE_SIZES: &[(&str, &str, StepSize)] = &[
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.119.0",
+        "@agentclientprotocol/claude-agent-acp@0.119.2",
         "darwin-arm64",
         StepSize {
-            download: 162_030_475,
-            disk: 346_709_096,
+            download: 163_257_955,
+            disk: 349_219_333,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.119.0",
+        "@agentclientprotocol/claude-agent-acp@0.119.2",
         "darwin-x64",
         StepSize {
-            download: 161_193_325,
-            disk: 325_513_152,
+            download: 162_363_257,
+            disk: 327_739_709,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.119.0",
+        "@agentclientprotocol/claude-agent-acp@0.119.2",
         "win-x64",
         StepSize {
-            download: 170_234_938,
-            disk: 335_880_528,
+            download: 171_324_944,
+            disk: 338_032_461,
         },
     ),
     (
-        "@agentclientprotocol/claude-agent-acp@0.119.0",
+        "@agentclientprotocol/claude-agent-acp@0.119.2",
         "linux-x64",
         StepSize {
-            download: 167_308_223,
-            disk: 333_782_893,
+            download: 168_432_056,
+            disk: 335_969_130,
         },
     ),
 ];

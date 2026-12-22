@@ -151,7 +151,7 @@ impl CitingNotes {
                     changed.extend(changed_concept(
                         (at, position(source)),
                         note,
-                        judged,
+                        &judged,
                         git,
                         code,
                     ));
@@ -222,7 +222,7 @@ fn commit_of(code: &CodeFacts, path: &str) -> Option<String> {
 fn changed_concept(
     (concept, source): (u32, u32),
     note: &EvidenceConcept,
-    judged: Judgement,
+    judged: &Judgement,
     git: &GitFacts,
     code: &CodeFacts,
 ) -> Option<ChangedConcept> {
@@ -230,32 +230,28 @@ fn changed_concept(
         .documents
         .get(&note.doc_path)
         .and_then(|change| change.last_changed_at.clone());
-    // The last to move is the concept's newest cause, the first cited one on a tie.
-    let mut newest = None;
-    for moved in &judged.moved {
-        let moved_at = parse_iso(&moved.changed_at);
-        if newest.is_none_or(|(_, latest)| moved_at > latest) {
-            newest = Some((moved, moved_at));
-        }
-    }
-    let Some((newest, _)) = newest else {
-        let path = judged.gone.into_iter().next()?;
-        // Its last commit is the one that deleted it.
-        let changed_at = code
-            .cited
-            .get(&path)
-            .and_then(|change| change.last_changed_at.clone());
+    let last_moved = judged.last_moved();
+    if let Some(path) = judged.gone.first() {
+        // A deleted file's last commit is the one that deleted it.
+        let deletions = judged
+            .gone
+            .iter()
+            .filter_map(|path| code.cited.get(path)?.last_changed_at.as_deref());
+        let changes = deletions.chain(last_moved.map(|moved| moved.changed_at.as_str()));
         return Some(ChangedConcept {
             concept,
-            path,
+            path: path.clone(),
             gone: true,
             source,
-            first_path: None,
-            changed_at,
+            first_path: judged.moved.first().map(|moved| moved.path.clone()),
+            changed_at: changes
+                .max_by_key(|changed_at| parse_iso(changed_at))
+                .map(ToString::to_string),
             commit: None,
             document_changed_at,
         });
-    };
+    }
+    let newest = last_moved?;
     Some(ChangedConcept {
         concept,
         path: newest.path.clone(),

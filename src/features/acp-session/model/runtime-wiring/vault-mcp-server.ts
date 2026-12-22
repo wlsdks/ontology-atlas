@@ -1,6 +1,6 @@
 /** Wires the loaded vault into ACP without a user-written config. */
 import { VAULT_MCP_SERVER_NAME, type McpServerLaunch } from '@/shared/config';
-import { isNotedCodeFolder, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
+import { isNotedCodeFolder, openedProjectOf, PROJECT_VAULT_DIR } from '@/shared/lib/vault-folder/project-vault-dir';
 
 export { VAULT_MCP_SERVER_NAME };
 
@@ -83,7 +83,7 @@ export function vaultMcpServers(
    * so the server gate is on for the rest, an unmeasured runtime included.
    */
   const serverGate = options?.ownsWriteGate === true ? null : 'on';
-  const projectRoot = options?.sourceRoot??projectRootForVault(vaultPath);
+  const projectRoot = options?.sourceRoot??openedProjectOf(vaultPath);
   return [
     {
       name: VAULT_MCP_SERVER_NAME,
@@ -91,8 +91,7 @@ export function vaultMcpServers(
       args: [...launch.args],
       env: [
         { name: 'OATLAS_VAULT', value: vaultPath },
-        // With the vault at `<project>/atlas`, MCP would resolve its code root to the vault itself; `projectRootForVault`
-        // returns a path only for the shape Atlas creates.
+        // With the vault at `<project>/atlas`, MCP would resolve its code root to the vault itself.
         ...(projectRoot ? [{ name: 'OATLAS_REPO_ROOT', value: projectRoot }] : []),
         ...(serverGate ? [{ name: 'OATLAS_WRITE_CONSENT', value: serverGate }] : []),
       ],
@@ -100,7 +99,10 @@ export function vaultMcpServers(
   ];
 }
 
-/** null when the vault is not one Atlas created: recognition is by `PROJECT_VAULT_DIR` only, since naming the parent of `~/notes` as a code root would point the survey at a home directory. */
+/**
+ * The folder above a vault placed as Atlas places one, `<project>/atlas`, by its name alone; null for any other shape.
+ * For wording and setup commands only: what may be read, bound or sent goes by `openedProjectOf`, the app's own answer.
+ */
 export function projectRootForVault(vaultPath: string): string | null {
   const trimmed = vaultPath.trim().replace(/[/\\]+$/, '');
   if (!trimmed || isNotedCodeFolder(trimmed)) return null;

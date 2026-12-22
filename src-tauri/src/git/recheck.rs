@@ -12,10 +12,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use self::listed::{ListedRow, SeenPart, Standing};
+use self::turn::Turn;
 use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
 use super::document::withheld::{GuardedChange, SecretLines};
+use super::kept_dates::KeptDates;
 use super::repo::{find_repo_root, get_head_hash, read_head, vault_pathspec};
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
@@ -28,8 +31,11 @@ use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
 use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 
 pub mod causes;
+pub(crate) mod listed;
+mod since;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 /// Under the app's data folder, never the opened folder: a journal in the folder could be
 /// planted to make Atlas write chosen text into its documents when the folder opens.
@@ -74,34 +80,57 @@ pub struct RecheckGitState {
     branch: Option<String>,
     remote_default: Option<String>,
     hold: Option<RecheckHold>,
+    /// How the rows asked about stand; absent when none were asked about or Git could not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    standing: Option<Standing>,
 }
 
 /// Where a recheck may commit, read before any agent turn. Held only for a reason Git gives:
 /// no commit yet, a detached HEAD, an operation in progress, or the remote's known default
-/// branch checked out. With no remote, or no default recorded, the run goes ahead.
+/// branch checked out. With no remote, or no default recorded, the run goes ahead. With `listed`,
+/// also how the rows the page shows stand, so that a later press certifies what was shown.
 #[tauri::command(async)]
-pub fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
+pub fn git_recheck_state(
+    app: tauri::AppHandle,
+    vault_path: String,
+    listed: Option<Vec<ListedRow>>,
+) -> Result<RecheckGitState, String> {
+    use tauri::Manager;
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
-        let Some(repo_root) = find_repo_root(&vault_dir)? else {
-            return Ok(RecheckGitState {
-                repository: false,
-                repo_root: None,
-                head: None,
-                branch: None,
-                remote_default: None,
-                hold: None,
-            });
-        };
-        let place = commit_place(&repo_root);
-        Ok(RecheckGitState {
-            repository: true,
-            repo_root: Some(repo_root.to_string_lossy().into_owned()),
-            head: place.head,
-            branch: place.branch,
-            remote_default: place.remote_default,
-            hold: place.hold,
-        })
+        let mut state = recheck_state(&vault_path)?;
+        if let Some(rows) = listed.filter(|_| state.head.is_some()) {
+            state.standing = listed::standing(&app.state::<KeptDates>(), &vault_path, rows)
+                .unwrap_or_else(|error| {
+                    log::warn!("how the listed parts stand could not be read: {error}");
+                    None
+                });
+        }
+        Ok(state)
+    })
+}
+
+fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
+    let vault_dir = validate_vault_dir(vault_path)?;
+    let Some(repo_root) = find_repo_root(&vault_dir)? else {
+        return Ok(RecheckGitState {
+            repository: false,
+            repo_root: None,
+            head: None,
+            branch: None,
+            remote_default: None,
+            hold: None,
+            standing: None,
+        });
+    };
+    let place = commit_place(&repo_root);
+    Ok(RecheckGitState {
+        repository: true,
+        repo_root: Some(repo_root.to_string_lossy().into_owned()),
+        head: place.head,
+        branch: place.branch,
+        remote_default: place.remote_default,
+        hold: place.hold,
+        standing: None,
     })
 }
 
@@ -571,6 +600,20 @@ pub struct RecheckCommit {
     /// After a commit: documents whose committed text is not what Atlas wrote (a hook changed
     /// them). The commit stays for the person to undo.
     rewritten: Vec<String>,
+    /// Documents of a page's press whose code is no longer what the person saw, left as they are.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    code_moved: Vec<String>,
+    /// Documents of a page's press that were listed at a commit this branch does not hold, left as
+    /// they are: nobody else could tell what such a mark names.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    off_branch: Vec<String>,
+    /// Of `rewritten`, the documents whose text on disk is not the committed one, so no undo can
+    /// take them back.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    disk_differs: Vec<String>,
+    /// Files a hook put in the commit beside the documents, by their path in the repository.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    also_committed: Vec<String>,
 }
 
 struct Vault {
@@ -611,6 +654,17 @@ fn journal_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .app_data_dir()
         .map(|dir| dir.join(JOURNAL_FOLDER))
         .map_err(|error| error.to_string())
+}
+
+/// The blob at `revision:repo_path` as Git stores it, at most `DOCUMENT_MAX_BYTES`.
+fn committed_text(repo_root: &Path, revision: &str, repo_path: &str) -> Option<String> {
+    let object = format!("{revision}:{repo_path}");
+    let size = run_git(repo_root, &["cat-file", "-s", &object]).ok()?;
+    if !size.success || size.stdout.trim().parse::<u64>().ok()? > DOCUMENT_MAX_BYTES {
+        return None;
+    }
+    let out = run_git(repo_root, &["cat-file", "blob", &object]).ok()?;
+    out.success.then_some(out.stdout)
 }
 
 enum CommitStop {
@@ -654,15 +708,8 @@ impl Vault {
         write_vault_text_file_blocking(self.root.clone(), relative.to_string(), text, over)
     }
 
-    /// The blob at `revision:repo_path` as Git stores it, at most `DOCUMENT_MAX_BYTES`.
     fn committed(&self, revision: &str, repo_path: &str) -> Option<String> {
-        let object = format!("{revision}:{repo_path}");
-        let size = run_git(&self.repo_root, &["cat-file", "-s", &object]).ok()?;
-        if !size.success || size.stdout.trim().parse::<u64>().ok()? > DOCUMENT_MAX_BYTES {
-            return None;
-        }
-        let out = run_git(&self.repo_root, &["cat-file", "blob", &object]).ok()?;
-        out.success.then_some(out.stdout)
+        committed_text(&self.repo_root, revision, repo_path)
     }
 
     /// Git's own answer to "is this document at `HEAD` exactly as on disk": tracked in `HEAD`
@@ -734,6 +781,66 @@ impl Vault {
         } else {
             Err(CommitStop::Refused(short_detail(&git_error_text(&out))))
         }
+    }
+
+    fn wait_turn(&self) -> Turn {
+        Turn::wait(self.turn_name())
+    }
+
+    fn try_turn(&self) -> Option<Turn> {
+        Turn::try_now(self.turn_name())
+    }
+
+    fn turn_name(&self) -> &Path {
+        self.journal
+            .as_deref()
+            .unwrap_or_else(|| Path::new(&self.root))
+    }
+
+    /// Whether the document on disk is the committed one, its line endings aside.
+    fn is_as_committed(&self, relative: &str, repo_path: &str) -> bool {
+        let (Some(on_disk), Some(committed)) =
+            (self.read(relative), self.committed("HEAD", repo_path))
+        else {
+            return false;
+        };
+        with_line_endings_of(&committed, &on_disk) == on_disk
+    }
+
+    /// Whether the document stands on disk as committed. `git commit --only` leaves the index with
+    /// the text from before a hook altered it, which no run or undo would touch again, so the index
+    /// follows the commit; it is left alone when the document differs, as it may hold a person's work.
+    fn settle_index(&self, relative: &str, repo_path: &str) -> bool {
+        if !self.is_as_committed(relative, repo_path) {
+            return false;
+        }
+        if !self.clean_at_head(repo_path) {
+            let args = ["reset", "-q", "--", repo_path];
+            if let Err(error) = run_git_with_deadline(&self.repo_root, &args, self.commit_deadline)
+            {
+                log::warn!("a committed document's index entry could not be renewed: {error}");
+            }
+        }
+        true
+    }
+
+    /// The files other than `repo_paths` that differ between `from` and `HEAD`.
+    fn also_committed(&self, from: &str, repo_paths: &[String]) -> Vec<String> {
+        let Some(changed) = listed::changed_files(&self.repo_root, from, "HEAD") else {
+            log::warn!("the files of a recheck's commit could not be read");
+            return Vec::new();
+        };
+        // Git can print composed a name the disk keeps decomposed.
+        let documents: Vec<_> = repo_paths
+            .iter()
+            .map(|path| vault_document::nfc(path))
+            .collect();
+        let mut others: Vec<String> = changed
+            .into_iter()
+            .filter(|file| !documents.contains(&vault_document::nfc(file)))
+            .collect();
+        others.sort_unstable();
+        others
     }
 
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
@@ -815,7 +922,12 @@ fn is_pass_id(value: &str) -> bool {
 /// branch, only while Git may commit here, `HEAD` is `expected_head` and each document still
 /// holds what the run read. When Git refuses, each document that still holds what Atlas wrote is
 /// put back; one a person changed since is left and named, and the text taken out is kept under
-/// `.ontology-atlas/undone/`.
+/// `.ontology-atlas/undone/`. With `seen`, a document whose text or code is no longer what the
+/// person saw is left as it is too.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a Tauri command takes each argument by its name on the page"
+)]
 #[tauri::command(async)]
 pub fn git_recheck_commit(
     app: tauri::AppHandle,
@@ -825,25 +937,92 @@ pub fn git_recheck_commit(
     expected_head: String,
     message: String,
     documents: Vec<RecheckDocument>,
+    seen: Option<Vec<SeenPart>>,
 ) -> Result<RecheckCommit, String> {
     crate::blocking::in_place(|| {
         let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
         if !is_pass_id(&round_id) || !is_pass_id(&pass_id) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
-        commit_documents(
+        let Some(seen) = seen else {
+            return commit_documents(
+                &vault,
+                &round_id,
+                &pass_id,
+                &expected_head,
+                &message,
+                documents,
+                || {},
+            );
+        };
+        commit_as_seen(
             &vault,
-            &round_id,
-            &pass_id,
+            &vault_path,
             &expected_head,
-            &message,
+            &seen,
             documents,
-            || {},
+            |documents| {
+                commit_in_turn(
+                    &vault,
+                    &round_id,
+                    &pass_id,
+                    &expected_head,
+                    &message,
+                    documents,
+                    || {},
+                )
+            },
         )
     })
 }
 
+/// Has `commit`, once this folder has no other run, take only the documents that are still what
+/// `seen` holds. It refuses a `HEAD` that
+/// is no longer `expected_head`, so what is compared here is what it commits on.
+fn commit_as_seen(
+    vault: &Vault,
+    vault_path: &str,
+    expected_head: &str,
+    seen: &[SeenPart],
+    documents: Vec<RecheckDocument>,
+    commit: impl FnOnce(Vec<RecheckDocument>) -> Result<RecheckCommit, String>,
+) -> Result<RecheckCommit, String> {
+    if !is_commit_name(expected_head) {
+        return Err("recheck-request-invalid".into());
+    }
+    let _turn = vault.wait_turn();
+    let pressed = listed::compare_with_seen(vault, vault_path, expected_head, seen, documents)?;
+    let mut result = commit(pressed.as_seen)?;
+    result.changed_meanwhile.extend(pressed.changed);
+    result.code_moved = pressed.code_moved;
+    result.off_branch = pressed.off_branch;
+    Ok(result)
+}
+
+/// Commits `documents` once no other run of this folder is going.
 fn commit_documents(
+    vault: &Vault,
+    round_id: &str,
+    pass_id: &str,
+    expected_head: &str,
+    message: &str,
+    documents: Vec<RecheckDocument>,
+    before_commit: impl FnOnce(),
+) -> Result<RecheckCommit, String> {
+    let _turn = vault.wait_turn();
+    commit_in_turn(
+        vault,
+        round_id,
+        pass_id,
+        expected_head,
+        message,
+        documents,
+        before_commit,
+    )
+}
+
+/// The commit itself, for a caller that holds the folder's turn.
+fn commit_in_turn(
     vault: &Vault,
     round_id: &str,
     pass_id: &str,
@@ -908,7 +1087,11 @@ fn commit_documents(
             vault.remove_pending();
             result.outcome = "committed";
             result.commit = vault.head();
+            result.also_committed = vault.also_committed(expected_head, &repo_paths);
             for (document, repo_path) in taken {
+                if !vault.settle_index(&document.path, &repo_path) {
+                    result.disk_differs.push(document.path.clone());
+                }
                 let as_written = vault.read(&document.path).as_deref()
                     == Some(document.after.as_str())
                     && vault.clean_at_head(&repo_path);
@@ -973,7 +1156,8 @@ pub struct RecheckRecovered {
 /// After Atlas quit between writing a run's documents and committing them: puts back each that
 /// still holds what Atlas wrote and was never committed. `None` when no run was left open.
 /// Only the journal this app wrote is read; a file in the opened folder is never trusted. A newer
-/// Atlas's journal is left for it, and one this build cannot read is set aside.
+/// Atlas's journal is left for it, and one this build cannot read is set aside. While a run of this
+/// Atlas is going, its journal is not a left one and nothing is put back.
 #[tauri::command(async)]
 pub fn git_recheck_recover(
     app: tauri::AppHandle,
@@ -986,6 +1170,7 @@ pub fn git_recheck_recover(
 }
 
 fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
+    let _turn = vault.try_turn()?;
     let pending = match vault.read_journal() {
         Journal::Run(pending) => pending,
         Journal::Absent | Journal::Newer => return None,
@@ -1045,13 +1230,14 @@ fn with_line_endings_of(text: &str, like: &str) -> String {
 /// unless a person changed it meanwhile.
 #[tauri::command(async)]
 pub fn git_recheck_undo(
+    app: tauri::AppHandle,
     vault_path: String,
     run_commit: String,
     paths: Vec<String>,
     message: String,
 ) -> Result<RecheckUndo, String> {
     crate::blocking::in_place(|| {
-        let vault = open_vault(&vault_path)?;
+        let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
         if !is_commit_name(&run_commit) || message.trim().is_empty() {
             return Err("recheck-request-invalid".into());
         }
@@ -1074,6 +1260,7 @@ fn undo_run(
     message: &str,
     before_commit: impl FnOnce(),
 ) -> Result<RecheckUndo, String> {
+    let _turn = vault.wait_turn();
     if let Some(hold) = commit_place(&vault.repo_root).hold {
         return Ok(RecheckUndo {
             outcome: "refused",
@@ -1145,7 +1332,10 @@ fn undo_run(
         Ok(()) => {
             result.outcome = "undone";
             result.commit = vault.head();
-            result.undone = written.into_iter().map(|(path, ..)| path).collect();
+            for (path, repo_path, ..) in written {
+                vault.settle_index(&path, &repo_path);
+                result.undone.push(path);
+            }
         }
         Err(stop) => {
             restore_undo(vault, &written, &mut result);

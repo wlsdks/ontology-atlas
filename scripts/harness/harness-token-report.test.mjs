@@ -16,7 +16,7 @@ test('counts one response once even when each content block is logged separately
     JSON.stringify({ type: 'user', message: { content: 'usage of the tool' } }),
     turn('b', 300, 5, 7),
   ]);
-  assert.deepEqual(summary, { turns: 2, context: 417, cacheRead: 400, cacheWrite: 15, output: 47, maxContext: 306, startContext: 111 });
+  assert.deepEqual(summary, { turns: 2, context: 417, cacheRead: 400, cacheWrite: 15, output: 47, maxContext: 306, startContext: 111, model: null, cost: NaN, leadMessages: 0 });
 });
 
 test('reads lead and subagent transcripts of matching projects inside the date range', async () => {
@@ -64,6 +64,19 @@ test('counts an agent-teams teammate apart from the lead and attaches it to the 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('compares builders by model: what a run cost and how often the lead wrote after the brief', async () => {
+  const reply = (id, model, usage) => JSON.stringify({ type: 'assistant', message: { id, model, usage } });
+  const fromLead = JSON.stringify({ type: 'user', origin: { kind: 'coordinator' }, message: { content: 'one thing has to change' } });
+  const notice = JSON.stringify({ type: 'user', origin: { kind: 'task-notification' }, message: { content: 'a task of the coordinator ended' } });
+  const usage = { input_tokens: 100_000, cache_read_input_tokens: 1_000_000, cache_creation_input_tokens: 300_000, cache_creation: { ephemeral_1h_input_tokens: 100_000 }, output_tokens: 10_000 };
+  const sonnet = await summarizeTurns([reply('a', 'claude-sonnet-5-6', usage), fromLead, notice, reply('b', '<synthetic>', { output_tokens: 0 })]);
+  const opus = await summarizeTurns([reply('a', 'claude-opus-5-6', usage)]);
+  assert.deepEqual([sonnet.model, sonnet.cost.toFixed(2), sonnet.leadMessages], ['sonnet', '1.30', 1]);
+  assert.deepEqual([opus.model, opus.cost.toFixed(2), opus.leadMessages], ['opus', '2.60', 0]);
+  const lines = formatReport([sonnet, opus].map((run) => ({ ...run, type: 'implementer' })), { window: null, caps: {} });
+  assert.ok(lines.includes('implementer on sonnet: 1 runs, $1.30 at the median, $1 in all, 1.0 messages from the lead a run after the brief'));
 });
 
 test('counts runs that grew past the compaction window or ran over their turn cap', () => {

@@ -78,6 +78,10 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("server_tools.rs", "crate::vault_agent_tools::Conversations"),
     ("server_tools.rs", "crate::vault_agent_tools::Program"),
     ("server_tools.rs", "crate::vault_agent_tools::allowed_tools"),
+    (
+        "server_tools.rs",
+        "crate::vault_agent_tools::folder_to_connect",
+    ),
 ];
 
 /// Production sources of `agent_turn/`; tests are left out so a test's own transport is not

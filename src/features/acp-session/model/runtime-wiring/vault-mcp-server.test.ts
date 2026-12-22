@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { noteCodeFolder } from '@/shared/lib/vault-folder/project-vault-dir';
+import { noteCodeFolder, noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import {
   hasVaultMcpServer,
+  projectRootForVault,
   VAULT_MCP_SERVER_NAME,
   vaultAlreadyRegisters,
   vaultMcpServers,
@@ -102,30 +103,22 @@ describe('repository root: when the map is inside the project, the code is one l
       (e) => e.name === 'OATLAS_REPO_ROOT',
     )?.value ?? null;
 
-  it('passes the parent as the code root for a vault inside a project', () => {
-    expect(rootOf(vaultMcpServers(launch, '/Users/dana/my-product/atlas'))).toBe(
-      '/Users/dana/my-product',
-    );
+  it('passes the project the app found around the map', () => {
+    noteOpenedProject('/Users/dana/my-product/atlas/', '/Users/dana/my-product');
+    expect(rootOf(vaultMcpServers(launch, '/Users/dana/my-product/atlas'))).toBe('/Users/dana/my-product');
   });
 
-  /*
-   * ⚠️ The narrow half, and the reason the old code guessed nothing. A vault somebody keeps at
-   * `~/notes` has no project above it; naming its parent as a code root would point the survey at
-   * their home directory.
-   */
-  it('passes nothing, as before, for a shape we did not create', () => {
-    expect(rootOf(vaultMcpServers(launch, '/Users/dana/notes'))).toBeNull();
-    expect(rootOf(vaultMcpServers(launch, '/Users/dana/Documents/my-ontology'))).toBeNull();
+  it('passes nothing for a folder called atlas until the app has answered, or once its answer is none', () => {
+    expect(rootOf(vaultMcpServers(launch, '/Users/dana/atlas'))).toBeNull();
+    noteOpenedProject('/Users/dana/atlas', '/Users/dana');
+    noteOpenedProject('/Users/dana/atlas', null);
+    expect(rootOf(vaultMcpServers(launch, '/Users/dana/atlas'))).toBeNull();
   });
+});
 
-  it('passes nothing for a repository that is itself called atlas, whose folder above is not its code', () => {
-    noteCodeFolder('/Users/dana/dev/atlas/');
-    expect(rootOf(vaultMcpServers(launch, '/Users/dana/dev/atlas'))).toBeNull();
-  });
-
-  it('an atlas at the filesystem root has no project', () => {
-    expect(rootOf(vaultMcpServers(launch, '/atlas'))).toBeNull();
-  });
+it('names the folder above only for a map placed as Atlas places one', () => {
+  noteCodeFolder('/Users/dana/dev/atlas/');
+  expect(['/Users/dana/shop/atlas/', '/Users/dana/notes', '/Users/dana/dev/atlas', '/atlas'].map(projectRootForVault)).toEqual(['/Users/dana/shop', null, null, null]);
 });
 
 describe('vault entries are found by name, since the list is no longer only ours', () => {

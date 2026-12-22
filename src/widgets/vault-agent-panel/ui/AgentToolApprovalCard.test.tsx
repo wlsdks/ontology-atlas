@@ -26,7 +26,7 @@ const LABELS: AgentToolApprovalLabels = {
 
 const catalogue: Record<string, string> = failures;
 const CALL_FAILED = vaultAgentPanel.approval.callFailed;
-const outcomeOf = (state: AgentToolApproval) => approvalOutcome(state.failures, { lookup: (code) => catalogue[code], callFailed: CALL_FAILED });
+const outcomeOf = (state: AgentToolApproval) => approvalOutcome(state.failures, { lookup: (code) => catalogue[code], callFailed: CALL_FAILED, sourceAccessRequired: '' });
 
 function Card({ state }: { state: AgentToolApproval }) {
   return <AgentToolApprovalCard approval={state} outcome={outcomeOf(state)} labels={LABELS} onApply={vi.fn()} onCancel={vi.fn()} />;

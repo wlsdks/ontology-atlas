@@ -139,12 +139,12 @@ export async function readListedFolder(files) {
 /**
  * What a picked folder made of `files` is, as `read_picked_folder` answers.
  * @param {FolderFile[]} files
- * @returns {Promise<import("../../../src/shared/lib/open-vault/tree-facts-protocol").PickedFolder>}
+ * @returns {Promise<import("../../../src/shared/lib/open-vault/tree-facts-protocol").OpenedFolder>}
  */
 export async function readPickedFolder(files) {
   const answered = await asked({ command: "read_picked_folder", files: files.map(sent) }, askServeProgram);
   if ("error" in answered) throw new Error(String(answered.error));
-  return answered.ok;
+  return { projectRoot: null, ...answered.ok };
 }
 
 /**

@@ -87,19 +87,20 @@ describe('trimToRecentSections', () => {
 
   /**
    * `readVaultDoc('CHANGELOG')` returns the bundled preview (`gateway-changelog.json`), not the full
-   * text. Bundle folds + screen folds + shown sections must equal the original's total.
+   * text. Bundle folds + screen folds + shown sections must equal the original's total, so this cuts
+   * below what the bundle holds to make both folds count.
    */
   it('folded counts of the bundle and screen cuts of the real CHANGELOG add up to the source', () => {
     const preview = readVaultDoc('CHANGELOG') ?? '';
     const bundledOmitted = readVaultDocOmittedSections('CHANGELOG');
-    const { body, omittedSections } = trimToRecentSections(preview, 12);
+    const { body, omittedSections } = trimToRecentSections(preview, 8);
     expect(omittedSections).toBeGreaterThan(0);
     expect(body.length).toBeLessThan(preview.length);
     expect(bundledOmitted).toBeGreaterThan(0);
 
     const raw = readLedgerSource('docs/CHANGELOG.md')!.content;
     const totalSections = trimToRecentSections(raw, 0).omittedSections;
-    expect(bundledOmitted + omittedSections + 12).toBe(totalSections);
+    expect(bundledOmitted + omittedSections + 8).toBe(totalSections);
   });
 });
 

@@ -30,6 +30,7 @@ import type { AnswererFocusRequest } from "./answerer-focus";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
+import { useHeldPromptGivenBack } from "./use-map-requests-given-back";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 /** The coding-agent dock's picker value for a tool. */
 const RUNTIME_VALUE_PREFIX = "runtime:";
@@ -175,10 +176,24 @@ export function useTopologyAgentOrchestration({
     openDockOn(codingAgentReady);
   }, [codingAgentReady, openDockOn]);
 
+  const tChat = useTranslations("acpChat");
+  /** The transcript shows the first-map instruction as one line in the app's language; the agent reads all of it. */
+  const firstMapShown = useCallback(
+    (prompt: string) => (isBuildFromCodePrompt(prompt) ? tChat("firstMapRequest") : undefined),
+    [tChat],
+  );
+
+  const pendingAgentChatModeRef = useRef<AgentChatIntentMode>("send");
+  const giveHeldPromptBackRef = useLatestRef(useHeldPromptGivenBack({
+    held: pendingAgentChatRuntimeId !== undefined, promptRef: pendingAgentChatPromptRef, modeRef: pendingAgentChatModeRef,
+    nameOf: (prompt) => firstMapShown(prompt) ?? prompt,
+  }));
+
   /**
    * The dock's picker: a coding agent (`runtime:<id>`) or a key or local model (`direct:<provider>`).
    * The choice is remembered on this computer and the dock swaps at once; the newly shown dock asks
-   * for consent before a direct connection sends anything.
+   * for consent before a direct connection sends anything. What waits for the coding agent is given
+   * back: behind the other dock it would be sent out of sight.
    */
   const chooseAnswerer = useCallback((value: string) => {
     const direct = directProviderOf(value);
@@ -186,10 +201,15 @@ export function useTopologyAgentOrchestration({
     if (direct === null && (runtimeId === null || !gitVaultPath)) return;
     dockAnswererPreference.write(direct ?? CODING_AGENT_ANSWERER);
     if (runtimeId !== null) chooseAcpRuntime(runtimeId);
+    else {
+      setAgentOpeningRequest(null);
+      giveHeldPromptBackRef.current(null);
+      setPendingAgentChatRuntimeId(undefined);
+    }
     const usesRuntime = direct === null;
     setAnswererFocus({ dock: usesRuntime ? "runtime" : "key", nonce: Date.now() });
     openDockOn(usesRuntime);
-  }, [chooseAcpRuntime, gitVaultPath, openDockOn]);
+  }, [chooseAcpRuntime, gitVaultPath, giveHeldPromptBackRef, openDockOn, setAgentOpeningRequest, setPendingAgentChatRuntimeId]);
 
   const directAnswerers = useMemo<DirectAnswerer[]>(
     () => (directConnections.providers ?? []).map((provider) => {
@@ -350,13 +370,6 @@ export function useTopologyAgentOrchestration({
     return buildFromCodePrompt(vaultPath && firstMapSource(vaultPath), vaultHandle?.name ?? null, vaultPath, locale);
   }, [vaultHandle, locale]);
 
-  const tChat = useTranslations("acpChat");
-  /** The transcript shows the first-map instruction as one line in the app's language; the agent reads all of it. */
-  const firstMapShown = useCallback(
-    (prompt: string) => (isBuildFromCodePrompt(prompt) ? tChat("firstMapRequest") : undefined),
-    [tChat],
-  );
-
   // One press sends: the panel holds the request through the download and connect, then sends it.
   const sendAnalyzeToAgent = useCallback(() => {
     setAgentOpeningRequest({ text: analyzePrompt, shown: firstMapShown(analyzePrompt), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
@@ -381,12 +394,12 @@ export function useTopologyAgentOrchestration({
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
   const pendingAgentChatVaultRootRef = useRef<string | null>(null);
-  const pendingAgentChatModeRef = useRef<AgentChatIntentMode>("send");
   useEffect(() => {
     const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null, mode: AgentChatIntentMode) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;
       requestedAcpRuntimeRef.current = target;
       setAcpRuntimeId(target);
+      giveHeldPromptBackRef.current(prompt);
       // Held until the dock mounts, or the panel never receives it.
       pendingAgentChatPromptRef.current = prompt;
       pendingAgentChatVaultRootRef.current = vaultRoot;
@@ -401,7 +414,7 @@ export function useTopologyAgentOrchestration({
       if(runtimeId===null&&!codingAgentReady&&vaultRoot===null)return false;
       return accept(runtimeId,prompt,vaultRoot,mode);
     });
-  }, [acpRuntime?.id, codingAgentReady, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
+  }, [acpRuntime?.id, codingAgentReady, giveHeldPromptBackRef, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
   useEffect(() => {
     if (

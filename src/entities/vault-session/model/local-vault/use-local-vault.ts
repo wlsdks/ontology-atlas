@@ -10,7 +10,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { classifyVaultAccessError } from '../vault-opening/classify-vault-access-error';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { endLastingFailure, reportLastingFailure, reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { AGENT_ACTIVITY_STALE_AFTER_MS } from '../agent-activity-status';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
@@ -370,7 +370,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     const held = windowOpenRef.current;
     // A check that fails leaves the revision as it was, which the compare below reads as unchanged.
     if (held?.handle === handle) {
-      await held.open.check(NEXT_REVISION_WAIT_MS).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+      const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
+      await held.open.check(NEXT_REVISION_WAIT_MS).then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
     }
     if (!isCurrent()) return false;
     const changed = heldIdentity()?.revision !== before?.revision;

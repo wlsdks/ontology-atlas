@@ -55,7 +55,7 @@ export function inspectTree(root, tree) {
       }
       if (tree === '.claude' && agents.includes(file)) {
         if (!field('tools')) failures.push(`${file}: missing tools allowlist`);
-        const models = LOOKUP_AGENTS.has(expectedName) ? ['sonnet', 'haiku', 'opus', 'fable'] : ['opus', 'fable'];
+        const models = LOOKUP_AGENTS.has(expectedName) ? ['sonnet', 'haiku', 'opus'] : ['opus'];
         if (!models.includes(field('model'))) failures.push(`${file}: missing or invalid model (${models.join(' or ')})`);
         if (!/^[1-9]\d*$/.test(field('maxTurns') ?? '')) failures.push(`${file}: missing or invalid maxTurns`);
       }

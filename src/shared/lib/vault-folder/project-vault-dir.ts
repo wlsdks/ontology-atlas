@@ -9,15 +9,31 @@ export function projectAroundMap(mapPath: string): string | null {
   return /^(.*[^/\\])[/\\]+(?:atlas|docs[/\\]+ontology)[/\\]*$/.exec(mapPath)?.[1] ?? null;
 }
 
+const openedProjects = new Map<string, string>();
+
+const withoutTrailingSlash = (path: string) => path.replace(/[/\\]+$/, '');
+
+/** Notes the app's answer for a map as it opens: the project around it that the person opened too, or null. */
+export function noteOpenedProject(mapPath: string, project: string | null): void {
+  const key = withoutTrailingSlash(mapPath);
+  if (project) openedProjects.set(key, project);
+  else openedProjects.delete(key);
+}
+
+/** The project a map stands in, once the app has answered that the person opened it; null until then. */
+export function openedProjectOf(mapPath: string): string | null {
+  return openedProjects.get(withoutTrailingSlash(mapPath.trim())) ?? null;
+}
+
 const codeFolders = new Set<string>();
 
 /** Notes an opened folder that Rust found to be code itself, so a repository called `atlas` is never taken for the map of the folder above it. */
 export function noteCodeFolder(path: string): void {
-  codeFolders.add(path.replace(/[/\\]+$/, ''));
+  codeFolders.add(withoutTrailingSlash(path));
 }
 
 export function isNotedCodeFolder(path: string): boolean {
-  return codeFolders.has(path.replace(/[/\\]+$/, ''));
+  return codeFolders.has(withoutTrailingSlash(path));
 }
 
 /** The folder a first map is made from: the project the map stands in, else the opened folder itself. */

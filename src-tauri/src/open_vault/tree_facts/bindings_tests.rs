@@ -5,7 +5,6 @@
 use std::path::Path;
 
 use folder_answers::listed_folder::ListedFolder;
-use folder_answers::picked_folder::PickedFolder;
 use folder_answers::project_outline::{OutlineFolder, OutlineOf, ProjectOutline};
 use folder_answers::tree_facts::{
     CapabilityFacts, ConceptHolding, ConceptIndex, DocumentsGroup, DocumentsSort, DomainFacts,
@@ -13,6 +12,9 @@ use folder_answers::tree_facts::{
     RelatedNote, RelatedNoteReason, TreeFactsQuestion, TreeFactsReply, VaultMapSummary,
 };
 use ts_rs::{Config, TS};
+
+use crate::open_vault::picked_folder::OpenedFolder;
+use crate::vault_agent_tools::code_reach::{CodeReach, ConnectedCode};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/tree-facts-protocol.ts";
 const WRITE_ENV: &str = "TREE_FACTS_WRITE_BINDINGS";
@@ -50,7 +52,9 @@ fn generated_bindings() -> String {
         declaration::<VaultMapSummary>(&config),
         declaration::<MapKindCounts>(&config),
         declaration::<ListedFolder>(&config),
-        declaration::<PickedFolder>(&config),
+        declaration::<OpenedFolder>(&config),
+        declaration::<ConnectedCode>(&config),
+        declaration::<CodeReach>(&config),
         declaration::<OutlineOf>(&config),
         declaration::<ProjectOutline>(&config),
         declaration::<OutlineFolder>(&config),

@@ -129,6 +129,62 @@ describe('a Library turn that may write, held by the app session', () => {
   });
 });
 
+describe('a turn that ends early with work still open', () => {
+  const stoppedWith = (events: Parameters<typeof workRuns.finishTurn>[1]['events']) => {
+    const id = begin();
+    workRuns.observeTurnWork(id, asking('wiki/a.md'), 5_000);
+    workRuns.stopRun(`turn:${id}`);
+    workRuns.finishTurn(id, { outcome: 'cancelled', events, vaultRoot: ROOT }, 7_000);
+    return turn(id);
+  };
+  const concept = (tool: string, rawInput: unknown) => ({ id: tool, toolKind: 'other', status: 'pending', title: `mcp__atlas-vault__${tool}`, rawInput });
+  const command = (status: string) => ({ id: 'x', toolKind: 'execute', status, title: 'npm test' });
+
+  it.each(['pending', 'in_progress', 'failed', 'cancelled'])('names a write it left %s, and keeps the card', (status) => {
+    expect(stoppedWith([write('wiki/a.md', status)])).toMatchObject({ partial: ['wiki/a.md'], card: 'open' });
+  });
+
+  it.each([
+    ['patch_concept', { slug: 'capabilities/a' }],
+    ['add_concepts', { concepts: [{ slug: 'capabilities/a' }] }],
+    ['add_relations', { relations: [{ from: 'capabilities/a', to: 'capabilities/b' }] }],
+    ['rename_concept', { oldSlug: 'capabilities/a', newSlug: 'capabilities/b', confirm: true }],
+    ['merge_concepts', { fromSlug: 'capabilities/a', intoSlug: 'capabilities/b', confirm: true }],
+  ])('names the concept of an unfinished %s', (tool, input) => {
+    expect(stoppedWith([concept(tool, input)])).toMatchObject({ partial: ['capabilities/a'], card: 'open' });
+  });
+
+  it.each(['pending', 'in_progress', 'failed', 'cancelled'])('never passes over a command left %s', (status) => {
+    expect(stoppedWith([command(status)])).toMatchObject({ beyond: true, card: 'open' });
+  });
+
+  it('never passes over an unfinished write it cannot name, or one outside the folder', () => {
+    expect(stoppedWith([concept('patch_concept', {})])).toMatchObject({ beyond: true, partial: [] });
+    expect(stoppedWith([{ ...write('wiki/a.md', 'failed'), rawInput: { file_path: '/etc/hosts' } }])).toMatchObject({ beyond: true, partial: [] });
+  });
+
+  it('names a write still in flight before one that had already failed', () => {
+    expect(stoppedWith([write('wiki/a.md', 'failed'), write('wiki/b.md', 'pending')]).partial).toEqual(['wiki/b.md', 'wiki/a.md']);
+  });
+
+  it('drops a write that a later completed call of the same name finished, and keeps one that came after it', () => {
+    const retried = concept('patch_concept', { slug: 'capabilities/a' });
+    const landed = { ...concept('add_concepts', { concepts: [{ slug: 'capabilities/b' }, { slug: 'capabilities/a' }] }), status: 'completed' };
+    expect(stoppedWith([write('wiki/a.md', 'failed'), write('wiki/a.md'), retried, landed]).partial).toEqual([]);
+    expect(stoppedWith([write('wiki/a.md'), write('wiki/a.md', 'failed')]).partial).toEqual(['wiki/a.md']);
+  });
+
+  it('does not say a completed turn wrote nothing when a command of it failed', () => {
+    const id = begin();
+    workRuns.finishTurn(id, { outcome: 'completed', events: [command('failed')], vaultRoot: ROOT }, 2_000);
+    expect(turn(id)).toMatchObject({ phase: 'answered', beyond: true });
+  });
+
+  it('closes without a card when only a read was open', () => {
+    expect(stoppedWith([{ ...write('wiki/a.md', 'pending'), toolKind: 'read' }])).toMatchObject({ partial: [], beyond: false, card: 'closed' });
+  });
+});
+
 describe('the screen a turn belongs to', () => {
   it("sends a deliverable's write and fix to Deliverables, the read to Organization, the find to Measures, and the rest to the Library", () => {
     expect(turnScreen({ door: 'write-deliverable' })).toBe('deliverables');

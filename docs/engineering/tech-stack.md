@@ -29,7 +29,7 @@ would overturn it.
 
 | Layer | Version | What would overturn "keep" |
 |---|---|---|
-| Vite and TanStack Router | Vite 8, file routes, prerendered public pages | The prerender stops covering a public page this product needs, or the route plugin stops generating a committed route tree. Next.js was replaced because a static site needed none of its server features and its build was the slowest step of every check |
+| Vite and TanStack Router | Vite 8, file routes, prerendered public pages | The prerender stops covering a public page this product needs, or the route plugin stops generating a committed route tree. |
 | React | 19.3.1 | A performance measurement on the map renderer that the React Compiler would fix; that measurement is the gate for turning it on |
 | TypeScript | `typescript` aliased to `@typescript/typescript6` 6.0.2, plus `@typescript/native` 7.1.2 | ESLint and typescript-eslint supporting the native 7.0 API directly. The pair is on purpose and the names mislead: `typescript` (6.0) is the compiler API typescript-eslint loads and is never the one that checks types, while `@typescript/native` (7.0) provides the `tsc` that `pnpm typecheck` runs over the three projects (`tsconfig.app.json`, `tsconfig.node.json`, `tsconfig.test.json`) |
 | Tailwind | 4.3.5 | Losing `@theme` token stability, which the whole design system is built on |
@@ -42,7 +42,7 @@ would overturn it.
 | Layer | Version | What would overturn "keep" |
 |---|---|---|
 | Tauri | 2.11.x | Evidence that the WebView causes the stutter. It does not: the cause was traced to React orchestration. Electron was rejected at four to six weeks of work and three times the bundle |
-| Renderer branch point | reopens Q4 2026 | The old branch point was written against Sigma and no longer applies. `ontology-map` — a custom canvas-2D engine whose Flat map the Rust `map-layout` crate lays out — is what any Tauri, Electron or PWA comparison now has to be measured against |
+| Renderer branch point | reopens Q4 2026 | `ontology-map` — a custom canvas-2D engine whose Flat map the Rust `map-layout` crate lays out — is what any Tauri, Electron or PWA comparison now has to be measured against |
 
 One desktop item is not a keep. **The low-alpha compositing bug** reproduces on the owner's
 machine and has no public report on the Wry or Tauri trackers, so the work is to isolate an `rgba`
@@ -58,7 +58,7 @@ means hidden or an opaque token, low alpha is prohibited, and unit tests enforce
 | MCP server | The Rust `mcp-server` crate (`src-tauri/crates/mcp-server`): its own stdio JSON-RPC loop over `serde_json`, no MCP SDK; `mcp/src/index.js` only starts the built program | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes; an official Rust SDK that matches the answers byte for byte would be worth comparing |
 | Vitest, Playwright | 5.1.2, 1.66.1 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
 
-**npm publish preparation was retired on 2026-07-27.** npm is not a delivery channel for this
+npm is not a delivery channel for this
 product: the source checkout and the installed macOS app carry the MCP server, and nothing else
 needs to.
 
@@ -84,25 +84,4 @@ choice is not made hastily on the day the gate opens.
 - **Astro** instead of Vite and TanStack Router — a replatform with no measured return after the move to Vite.
 - **TypeScript** for `mcp/`.
 - **Bun** instead of pnpm — roadmap unpublished.
-- **D3, Cosmograph, or G6** for the graph.
-
-That last one has since been settled by events rather than by argument. `refactor/retire-sigma-topology`
-(#344) replaced the Sigma renderer on `/topology` with the custom canvas-2D engine on 2026-07-18,
-and removing the `/docs` folder minimap on 2026-07-24 took Sigma.js and every `@sigma/*` package
-out of the codebase entirely. Rendering belongs to `ontology-map`; the Flat map's layout belongs
-to the Rust `map-layout` crate (ForceAtlas2 and separation, ported in 2026-12), and
-a small module of Atlas's own relaxes the concepts around a dragged one (graphology left in 2026-12). Any Sigma reasoning preserved above is a record of what was
-true then, not a description of the code today.
-
-## The 2026-07-17 action list, kept as history
-
-These four items are here because a decision record should show what it expected to happen next,
-not because any of them is an instruction. Two are already contradicted by the tables above.
-
-1. Move the `engines` field to `>=22` across root and MCP. **Superseded** — the contract is
-   `>=24 <25`.
-2. Write a Wry low-alpha reproduction case and report it upstream. Still open, and still the one
-   real desktop task.
-3. Draft an npm publish checklist as a GitHub Actions workflow. **Superseded** — npm publishing
-   was retired.
-4. Open a TypeScript 6.0 upgrade ticket. Done; the manifest carries the 6.0 alias today.
+- **D3, Cosmograph, G6 or Sigma** for the graph — `ontology-map` draws it and the Rust `map-layout` crate lays out the Flat map.

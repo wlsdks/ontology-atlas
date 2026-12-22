@@ -20,9 +20,10 @@ use std::path::Path;
 
 use confined_files::VaultRoot;
 use project_source::{
-    MintInput, ProjectSourceMeasurement, ProjectSourceScope, SOURCE_STATE_RELATIVE_PATH,
-    SourceFolderStanding, SourceKind, SourceProbe, declared_source, measure_project_source,
-    mint_source_receipt, propose_project_source, read_project_source, read_project_source_bindings,
+    DeclaredGraph, MintInput, ProjectSourceMeasurement, ProjectSourceScope,
+    SOURCE_STATE_RELATIVE_PATH, SourceFolderStanding, SourceKind, SourceProbe, declared_source,
+    measure_project_source, mint_source_receipt, propose_project_source, read_project_source,
+    read_project_source_bindings,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -97,7 +98,8 @@ fn check_declared(cases: &[VaultCase]) {
         for project in &case.projects {
             let declared = declared_source(&vault.root, &project.project_slug, &project.scope);
             let at = format!("{} {}", case.name, project.project_slug);
-            assert_eq!(declared.graph_hash, project.graph_hash, "{at}");
+            let hash = DeclaredGraph::Hashed(project.graph_hash.clone());
+            assert_eq!(declared.graph, hash, "{at}");
             assert_eq!(json!(declared.claims), project.claims, "{at}");
         }
     }
@@ -506,4 +508,66 @@ fn a_gone_folder_is_listed_apart_and_is_only_replaced_by_the_folder_a_press_conn
     };
     assert_eq!(reading.unread_folder, None);
     assert!(!vault.state().unwrap().contains("/work/shop"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_note_that_cannot_be_read_leaves_what_the_receipt_says_open_and_stores_none() {
+    let (states, vault, scope) = states();
+    let probe = || states.probes["same-complete"].as_ref().unwrap().probe();
+    let read = || {
+        json!(read_project_source(
+            &vault.root,
+            &states.project_slug,
+            &scope,
+            readable,
+            |_| Some(probe()),
+        ))
+    };
+    let note = vault.folder.path().join("elements/card.md");
+    std::fs::remove_file(&note).unwrap();
+    // A link to itself is there and unreadable even for root, which no permission stops.
+    std::os::unix::fs::symlink(&note, &note).unwrap();
+
+    vault.write_state(states.files["verified"].as_deref());
+    let verified = read();
+    assert_eq!(verified["view"]["currentness"], "unavailable");
+    assert_eq!(verified["view"]["status"], "verified_current");
+    assert_eq!(verified["view"]["topGap"], Value::Null);
+
+    vault.write_state(states.files["missing-path"].as_deref());
+    let missing_path = read();
+    assert_eq!(missing_path["view"]["currentness"], "unavailable");
+    assert_eq!(missing_path["repair"]["nodeSlug"], "elements/card");
+    assert_eq!(missing_path["repairUnavailable"], false);
+
+    for (file, chosen) in [
+        ("no-file", Some(Path::new("/work/shop"))),
+        ("verified", None),
+    ] {
+        let stored = states.files[file].as_deref();
+        vault.write_state(stored);
+        let measured = measure_project_source(
+            &vault.root,
+            &states.project_slug,
+            &scope,
+            chosen,
+            &states.measured_at,
+            readable,
+            |_| Some(probe()),
+        );
+        assert_eq!(
+            json!(measured),
+            json!({"kind": "failed", "failure": "measurement_failed"}),
+            "{file}"
+        );
+        assert_eq!(vault.state().as_deref(), stored, "{file}");
+    }
+    let declared = declared_source(&vault.root, &states.project_slug, &scope);
+    let proposed = propose_project_source(&declared, &states.project_slug, &probe());
+    assert_eq!(proposed, None, "how many paths it holds is not known");
+
+    std::fs::remove_file(&note).unwrap();
+    vault.write_state(states.files["verified"].as_deref());
+    assert_eq!(read()["view"]["topGap"]["id"], "ontology_changed");
 }
