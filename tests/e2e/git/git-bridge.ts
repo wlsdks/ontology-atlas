@@ -4,9 +4,9 @@ import { installDesktopRailRuntime, mountDesktopVault, type DesktopRuntimeOption
 
 /**
  * Git's own answers over the faked app runtime, for the bar's three presses and what it reads. The
- * shapes are Rust's: `src/shared/lib/git/tauri-git.ts` mirrors `git_status`, `git_fetch`, `git_pull`
- * and `git_push_only`; `git_repository_changes` and `git_changed_file_count` follow
- * `docs/specs/2026-12-22-git-one-screen-two-jobs.md`.
+ * shapes are Rust's: `git_status`, `git_incoming`, `git_repository_changes` and the count are the
+ * answers Rust recorded in `tests/fixtures/git-screen/`, with a test's own facts laid over them;
+ * `src/shared/lib/git/tauri-git.ts` mirrors `git_fetch`, `git_pull` and `git_push_only`.
  */
 export interface GitAnswers {
   /** Laid over the harness's `git_status`: `main` following `origin/main`, nothing on either side. */

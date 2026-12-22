@@ -132,6 +132,49 @@ fn status_names_a_merge_git_stopped_in_the_middle_of() {
 }
 
 #[test]
+fn status_names_every_other_act_git_stops_in() {
+    let scratch = Scratch::new("status-stopped");
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    scratch.commit("one.md", "side");
+    let mailed = scratch.git(&["format-patch", "-1", "--output-directory", ".git/mailed"]);
+    scratch.git(&["checkout", "-q", "main"]);
+    scratch.commit("one.md", "main");
+    scratch.commit("one.md", "main again");
+
+    let acts: [(&str, &[&str], &[&str]); 5] = [
+        (
+            "cherry-pick",
+            &["cherry-pick", "side"],
+            &["cherry-pick", "--abort"],
+        ),
+        (
+            "revert",
+            &["revert", "--no-edit", "HEAD~1"],
+            &["revert", "--abort"],
+        ),
+        ("rebase", &["rebase", "side"], &["rebase", "--abort"]),
+        ("patches", &["am", "-3", &mailed], &["am", "--abort"]),
+        ("bisect", &["bisect", "start"], &["bisect", "reset"]),
+    ];
+    for (name, stop, end) in acts {
+        // Every act but the bisect stops on the conflict, which Git answers with a failure.
+        std::process::Command::new("git")
+            .args(stop)
+            .current_dir(&scratch.work)
+            .output()
+            .unwrap();
+        assert_eq!(
+            git_status(scratch.vault()).unwrap().operation,
+            Some(name),
+            "git {}",
+            stop.join(" ")
+        );
+        scratch.git(end);
+        assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
+    }
+}
+
+#[test]
 fn status_names_each_commit_only_here_and_none_without_an_upstream() {
     let scratch = Scratch::new("status-range-hashes");
     let status = git_status(scratch.vault()).unwrap();

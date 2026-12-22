@@ -62,8 +62,8 @@ pub struct GitStatusResult {
     head_short_hash: Option<String>,
     /// The complete commit identity used to bind a push to the status the person saw.
     head_hash: Option<String>,
-    /// `"merge"` or `"rebase"` while git is stopped in the middle of one; the screen holds
-    /// Commit, Pull and Push until it is finished in a terminal.
+    /// The act git is stopped in the middle of (`OperationInProgress::name`); the screen holds Pull
+    /// and Push until it ends.
     pub(super) operation: Option<&'static str>,
 }
 
@@ -128,17 +128,12 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
     })
 }
 
-/// The two operations today's page words. An unfinished `git am` holds Commit and Pull as a rebase
-/// does, and always was answered as one.
+/// The act git stopped in, by the name `git_repository_changes` answers too; the bar words each.
 fn held_by(repo_root: &Path) -> Option<&'static str> {
-    match hardened_repository(repo_root)
+    hardened_repository(repo_root)
         .operation_in_progress()
-        .ok()??
-    {
-        OperationInProgress::Merge => Some("merge"),
-        OperationInProgress::Rebase | OperationInProgress::Patches => Some("rebase"),
-        _ => None,
-    }
+        .ok()?
+        .map(OperationInProgress::name)
 }
 
 /// How many commit ids `ahead_hashes` sends; the counts beside them stay exact.
