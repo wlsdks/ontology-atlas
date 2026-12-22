@@ -34,6 +34,9 @@ permission card (below).
 - `Enter` writes the file, closes the card, selects the new concept and eases
   the camera to it. `⌘/Ctrl+Enter` writes it and keeps the card open with the
   same kind and place, the name cleared. `Esc` closes it.
+- Words typed into the card stay for the app's run, per folder: closing the card,
+  another screen or another folder keeps them for its next opening, and quitting
+  asks before they go.
 - Each open group in the concept list ends in a quiet add row: a project's
   **Add a domain**, a domain's **Add a capability** and **Add an element**.
   Pressing one turns it into a name field; `Enter` creates the concept in that

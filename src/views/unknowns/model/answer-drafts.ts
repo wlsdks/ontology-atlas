@@ -19,6 +19,7 @@ export function answerDraftKey(rootPath: string | null, row: Pick<RecordedUnknow
 
 const MEMORY = 'unknowns:answer-drafts';
 const NONE: AnswerDrafts = {};
+const hasWords = (drafts: AnswerDrafts) => Object.values(drafts).some((draft) => draft.trim() !== '');
 
 /**
  * The half-written answers, kept for the app's run, so a person who leaves to read the document or to
@@ -26,7 +27,7 @@ const NONE: AnswerDrafts = {};
  * turn that ends after the screen is gone still clears the answer it wrote.
  */
 export function useAnswerDrafts(): [AnswerDrafts, (update: (drafts: AnswerDrafts) => AnswerDrafts) => void] {
-  const [drafts, remember] = useArrivalMemory<AnswerDrafts>(MEMORY, NONE);
+  const [drafts, remember] = useArrivalMemory<AnswerDrafts>(MEMORY, NONE, hasWords);
   const update = useCallback((change: (drafts: AnswerDrafts) => AnswerDrafts) => {
     remember(change(readArrivalMemory<AnswerDrafts>(MEMORY) ?? NONE));
   }, [remember]);

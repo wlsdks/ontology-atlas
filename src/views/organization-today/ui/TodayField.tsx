@@ -22,7 +22,7 @@ export function TodayField({ folder, label, what, disabled, onKeep }: {
   disabled: boolean;
   onKeep: (text: string) => Promise<boolean>;
 }) {
-  const [text, setText] = useArrivalMemory(folder && `${folder}:today-note`, '');
+  const [text, setText] = useArrivalMemory(folder && `${folder}:today-note`, '', (note) => note.trim() !== '');
   const [keeping, setKeeping] = useState(false);
   const keepOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' || isImeComposing(event) || event.shiftKey) return;

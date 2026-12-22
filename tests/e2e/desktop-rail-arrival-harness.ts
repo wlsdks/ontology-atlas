@@ -124,6 +124,9 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * keeps the walk reading until `stop_note_vault_scan`, which rejects it `note-vault-scan-stopped`.
  * `dropNoteVaultOnApp(page, vault)` reports a dropped folder holding note-vault settings.
  *
+ * Quitting: `emitNativeEvent(page, "quit-asked", null)` is Command Q while the page holds words, and
+ * `window.__quitMessages` is what the page told Rust. The app itself never ends here.
+ *
  * What it does not do: it has no Git beyond the canned `commits` and `gitDiffSummary`, so
  * `summary_freshness` answers unchecked, as a folder outside a repository does; no agent beyond
  * `runtimeResponses`; `library-work-harness.ts` is the fake for the agent protocol, the Library's
@@ -787,6 +790,10 @@ export async function installDesktopRailRuntime(
       /** Counts what the arriving screen asked the native side for, per command. */
       const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
+
+      /** What the page told Rust about quitting: whether words are held, and each answer. */
+      const quitMessages: unknown[] = [];
+      (window as unknown as { __quitMessages: unknown[] }).__quitMessages = quitMessages;
 
       const relative = (value: unknown): string =>
         String(value ?? "").replace(/^\/+/, "").replace(/\/+$/, "");
@@ -1496,6 +1503,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          case "quit_words_held":
+          case "quit_question_answered":
+            quitMessages.push(args.held ?? args.answer);
+            return slow(null);
           default:
             return null;
         }

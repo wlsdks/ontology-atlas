@@ -1,8 +1,12 @@
+import { holdWords } from '@/shared/lib/navigation/kept-words';
+
 interface ChatDraft {
   text: string;
   prefillNonce: number | null;
 }
 
+/** One place, not one per folder: another folder's draft is out of reach once its handle is gone. */
+const WORDS = 'map:chat-draft';
 const routeDrafts = new WeakMap<object, ChatDraft>();
 
 // Prototype methods keep the production minifier from lifting draft closures
@@ -25,8 +29,10 @@ class ChatDraftStore {
     this.current = { ...draft };
     if (!this.scope) return;
     // Prepared requests need their originating review and source guards.
-    if (draft.prefillNonce !== null || !draft.text) routeDrafts.delete(this.scope);
-    else routeDrafts.set(this.scope, this.current);
+    const kept = draft.prefillNonce === null && draft.text !== '';
+    if (kept) routeDrafts.set(this.scope, this.current);
+    else routeDrafts.delete(this.scope);
+    holdWords(WORDS, kept && draft.text.trim() !== '');
   }
 }
 

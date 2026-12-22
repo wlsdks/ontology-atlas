@@ -154,7 +154,7 @@ What these files are and how to write one: [README.md](README.md).
 - [One press of Escape closes one thing](reliability/one-escape-closes-one-thing.md): one shared rule in place of 35 separate listeners; eight places that closed too much are fixed (2026-12-19)
 - [Sorting and questions work the same on every computer](reliability/text-rules-and-dialogs-do-not-depend-on-the-computer.md): 75 sorts and case changes now name their language; a Delete that never asked works again (2026-12-19)
 - [A screen says there is nothing only after it looked](reliability/unread-is-never-said-to-be-nothing.md): not measured; ten screens no longer call an unread answer empty (2026-12-19)
-- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; four ways to lose typed or finished text without a word are closed (2026-12-19)
+- [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; five ways to lose typed or finished text without a word are closed (2026-12-19)
 
 ## Ways of working
 

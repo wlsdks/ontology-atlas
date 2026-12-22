@@ -1,24 +1,57 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { answerQuit, followQuitAsks, tellWordsHeld } from '@/shared/lib/desktop-shell/tauri-quit';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
-import { answerAskedClose, askedClose, dropUnsavedText, hasUnsavedText, moveDropsUnsavedText, subscribeUnsavedText, type MoveEnd } from '@/shared/lib/navigation/unsaved-text';
+import {
+  answerAskedClose,
+  askedClose,
+  askedEnding,
+  dropUnsavedText,
+  endingLosesWords,
+  endKeepingWords,
+  hasUnsavedText,
+  moveDropsUnsavedText,
+  subscribeEndingLosesWords,
+  subscribeUnsavedText,
+  type MoveEnd,
+} from '@/shared/lib/navigation/unsaved-text';
+import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { Button, Dialog } from '@/shared/ui';
 
 const TITLE_ID = 'leave-question-title';
 
 const asksAbout = ({ current, next }: { current: MoveEnd; next: MoveEnd }) => moveDropsUnsavedText(current, next);
 
+const WORDS = {
+  leave: { title: 'title', body: 'body', stay: 'keepEditing', leave: 'discardAndLeave' },
+  quit: { title: 'quitTitle', body: 'quitBody', stay: 'keepWorking', leave: 'discardAndQuit' },
+  restart: { title: 'restartTitle', body: 'restartBody', stay: 'keepWorking', leave: 'discardAndRestart' },
+} as const;
+
+/** Rust holds a quit back only while it knows words are held, and asks here before it lets them go. */
+function useQuitAsks() {
+  useEffect(() => {
+    const tell = () => void tellWordsHeld(endingLosesWords);
+    tell();
+    return subscribeEndingLosesWords(tell);
+  }, []);
+  useEffect(() => followQuitAsks(() => endKeepingWords('quit', () => answerQuit('quit'), () => answerQuit('stay'))), []);
+}
+
 /**
  * Asks before any move of the router that would drop unsaved text (a press in the app, Back, or a link
- * from outside it), and before a dialog that holds such text closes (`closeKeepingUnsavedText`). One question stands above every screen, and a second move while it is open takes the
- * first one's place. Closing the window is the browser's own warning, which a form sets itself.
+ * from outside it), before a dialog that holds such text closes (`closeKeepingUnsavedText`), and before the
+ * app quits or restarts while any typed words are held (`endKeepingWords`). One question stands above every
+ * screen, and a second one while it is open takes the first one's place.
  */
 export function LeaveQuestion() {
   const t = useTranslations('leaveQuestion');
   const unsaved = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false);
   const closing = useSyncExternalStore(subscribeUnsavedText, askedClose, () => null);
+  const ending = useSyncExternalStore(subscribeUnsavedText, askedEnding, () => null);
+  useQuitAsks();
   const move = useBlocker({
     shouldBlockFn: asksAbout,
     withResolver: true,
@@ -28,7 +61,8 @@ export function LeaveQuestion() {
   });
   const stay = () => {
     if (closing) answerAskedClose(false);
-    else move.reset?.();
+    // Staying in the app also withdraws a move that was waiting under the question about quitting.
+    if (!closing || ending) move.reset?.();
   };
   const leave = () => {
     if (closing) {
@@ -42,14 +76,21 @@ export function LeaveQuestion() {
     if ('install' in move.next.search) requestSurfacesClose();
   };
 
+  const open = closing !== null || move.status === 'blocked';
+  // Held while the dialog leaves, so its words do not change on the way out.
+  const words = WORDS[useHeldValue(open ? (ending ?? 'leave') : null) ?? 'leave'];
+  useEffect(() => {
+    if (ending === 'quit') answerQuit('shown');
+  }, [ending]);
+
   return (
-    <Dialog open={closing !== null || move.status === 'blocked'} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="sm" testId="leave-question">
-      <h2 id={TITLE_ID} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
-      <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t('body')}</p>
+    <Dialog open={open} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="sm" testId="leave-question">
+      <h2 id={TITLE_ID} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(words.title)}</h2>
+      <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t(words.body)}</p>
       {/* The answer that loses nothing stands first, so the keyboard starts on it. */}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={stay}>{t('keepEditing')}</Button>
-        <Button variant="danger" data-confirm-step onClick={leave}>{t('discardAndLeave')}</Button>
+        <Button variant="ghost" onClick={stay}>{t(words.stay)}</Button>
+        <Button variant="danger" data-confirm-step onClick={leave}>{t(words.leave)}</Button>
       </div>
     </Dialog>
   );

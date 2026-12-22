@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
-import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { endingLosesWords, hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
@@ -89,9 +89,12 @@ it('keeps a half-written answer for a person who leaves the screen and comes bac
   fireEvent.change(answerField(), { target: { value: 'Yes, as a credit note.' } });
   expect(hasUnsavedText()).toBe(false);
   cleanup();
+  expect(endingLosesWords(), 'quitting would lose it, so quitting asks').toBe(true);
   await openUnknowns('/vault/two');
   select(QUESTIONS[0].statement);
   expect(answerField()).toHaveValue('Yes, as a credit note.');
+  fireEvent.change(answerField(), { target: { value: ' ' } });
+  expect(endingLosesWords()).toBe(false);
 });
 
 const shownQuestion = () => screen.getByTestId('unknowns-detail-statement');

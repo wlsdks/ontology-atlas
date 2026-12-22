@@ -8,6 +8,7 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { useTypedWords } from "@/shared/lib/navigation/unsaved-text";
 import { fieldClass } from '@/shared/ui/control-class';
 import { Textarea } from './input';
 
@@ -49,6 +50,7 @@ export function InlineEditable({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
+  useTypedWords(editing && draft.trim() !== "" && draft !== value);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 

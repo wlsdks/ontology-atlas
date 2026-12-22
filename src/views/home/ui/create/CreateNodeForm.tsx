@@ -139,7 +139,7 @@ export function CreateNodeForm({
   // Escape, another screen and another folder all take the card away, so its words wait for its return.
   useEffect(() => {
     const typed = [title, description, secondaryName].some((text) => text.trim() !== "");
-    writeArrivalMemory<CreateNodeDraft | null>(draftKey, typed ? { title, description, secondaryName, kind, parent: chosenParent, openedOn } : null);
+    writeArrivalMemory<CreateNodeDraft | null>(draftKey, typed ? { title, description, secondaryName, kind, parent: chosenParent, openedOn } : null, typed);
   }, [draftKey, title, description, secondaryName, kind, chosenParent, openedOn]);
   // What had the keyboard before the name field took it. A menu's row is gone by then, and the map takes focus.
   const [opener] = useState(() => document.activeElement);

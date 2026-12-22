@@ -565,7 +565,9 @@ export function SavedConstellationsControl({
             label={t('nameLabel')}
             placeholder={t('namePlaceholder')}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
             onBlur={() => setNameTouched(true)}
             maxLength={120}
             autoComplete="off"
@@ -574,7 +576,9 @@ export function SavedConstellationsControl({
           <Textarea
             label={t('purposeLabel')}
             value={purpose}
-            onChange={(event) => setPurpose(event.target.value)}
+            onChange={(event) => {
+              setPurpose(event.target.value);
+            }}
             rows={2}
             maxLength={4000}
             autoGrow

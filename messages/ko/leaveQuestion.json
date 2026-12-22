@@ -2,5 +2,12 @@
   "title": "변경사항을 버릴까요?",
   "body": "저장하지 않은 변경사항이 있어요. 정말 나갈까요?",
   "keepEditing": "계속 편집",
-  "discardAndLeave": "버리고 나가기"
+  "discardAndLeave": "버리고 나가기",
+  "quitTitle": "Atlas를 종료할까요?",
+  "quitBody": "저장하거나 보내지 않은 글이 있어요. 종료하면 사라져요.",
+  "restartTitle": "Atlas를 다시 시작할까요?",
+  "restartBody": "저장하거나 보내지 않은 글이 있어요. 다시 시작하면 사라져요.",
+  "keepWorking": "계속 작업",
+  "discardAndQuit": "버리고 종료",
+  "discardAndRestart": "버리고 다시 시작"
 }

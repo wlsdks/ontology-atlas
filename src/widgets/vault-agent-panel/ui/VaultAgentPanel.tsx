@@ -106,6 +106,8 @@ export function VaultAgentPanel({
   const tKinds = useTranslations('kinds');
   const navigate = useNavigate({ from: '/$locale' });
   const [draft, setDraft] = useArrivalMemory(vaultPath && `${vaultPath}:direct-chat-draft`, '');
+  // A sentence the app seated is not the person's; what they typed ends with the app, also once this panel is left.
+  const [, setTyped] = useArrivalMemory(vaultPath && `${vaultPath}:direct-chat-typed`, false, (typed) => typed);
   const [moreOpen, setMoreOpen] = useState(false);
   // The two side branches open one at a time and collapse through `useHeldValue`.
   const [meta, setMeta] = useState<AgentMetaBranch | null>(null);
@@ -251,6 +253,7 @@ export function VaultAgentPanel({
     const text = draft.trim();
     // The bubble sits down in the frame Send was pressed; the network is not waited on.
     setDraft('');
+    setTyped(false);
     transcriptFollow.follow();
     void agent.send(text);
   }
@@ -384,7 +387,10 @@ export function VaultAgentPanel({
               inputRef={inputRef}
               mirrorRef={mirrorRef}
               draft={draft}
-              onDraftChange={setDraft}
+              onDraftChange={(text) => {
+                setDraft(text);
+                setTyped(text.trim() !== '');
+              }}
               hidesTop={composerHidesTop}
               onHidesTopChange={setComposerHidesTop}
               subject={subjectTitle}

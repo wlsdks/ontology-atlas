@@ -11,6 +11,7 @@ import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-se
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { useTypedDraft } from '@/shared/lib/navigation/unsaved-text';
 import { MOTION } from '@/shared/motion';
 import { KeptPanelSeat, useFolderBusy } from './KeptPanelSeat';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -282,6 +283,7 @@ export function AcpChatPanelBody({
     return { full: restored.text, prefillNonce: restored.prefillNonce, ...splitAppRequest(restored.text) };
   });
   const [draft, setDraft] = useState(restoredDraft.lead);
+  const markTyped = useTypedDraft(draft, restoredDraft.prefillNonce === null && restoredDraft.lead !== '');
 
   const { slashMatches, slashOpen, slashActiveIndex, slashMenuRef, setSlashDismissed, setSlashActive } =
     useSlashMenu({ draft, slashCommands });
@@ -892,6 +894,7 @@ export function AcpChatPanelBody({
           mirrorRef={mirrorRef}
           draft={draft}
           setDraft={setDraft}
+          onTyped={markTyped}
           setSeatedDetail={setSeatedDetail}
           composerFocused={composerFocused}
           setComposerFocused={setComposerFocused}
