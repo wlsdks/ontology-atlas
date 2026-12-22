@@ -8,7 +8,7 @@ import { ClockAxis, ClockGrid, RUN_TEXT_LEFT } from '../clock/ClockAxis';
 import type { RunFigure } from '../clock/run-figure';
 import { RUN_AXIS_PX } from '../clock/row-geometry';
 import { AgentDetail } from '../detail/AgentDetail';
-import type { MapOfRepository } from '../detail/FilesOnMap';
+import type { MapOfRepository } from '../../model/monitor-view';
 import { AgentRow, type RowActions } from './AgentRow';
 
 export interface ListHold {

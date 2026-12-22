@@ -34,7 +34,7 @@ export interface LoadSampleEvent {
 
 const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
 const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
-const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
+export const LOAD_PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, cpu: EMPTY_CPU_HISTORY };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
 const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
@@ -156,5 +156,5 @@ export function useWorktreeLoad(
   }, [root, enabled]);
 
   if (!enabled) return OFF;
-  return state.root === root && root !== null ? state : PENDING;
+  return state.root === root && root !== null ? state : LOAD_PENDING;
 }

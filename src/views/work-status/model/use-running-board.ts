@@ -17,6 +17,12 @@ interface BoardState {
   board: RunningBoard;
 }
 
+export interface ShownBoard {
+  board: RunningBoard;
+  /** What the reads say now, whatever the person's hand is on. */
+  fresh: RunningBoard;
+}
+
 /**
  * The board shown while the pointer or focus is in the list: every row keeps its group, place and
  * height; a row whose group and line count still hold takes its fresh words, and so does a row whose
@@ -41,9 +47,9 @@ export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoa
 /**
  * Running's board from one set of reads, with what it remembers between them (arrival order, the
  * agents that ended, and the load samples' signs in `hands`), in page memory only. `held` keeps
- * every row where it is (`heldBoardOf`).
+ * every row of `board` where it is (`heldBoardOf`); `fresh` is never held.
  */
-export function useRunningBoard(input: RunningBoardInput, hands: ReadonlyMap<number, HandSigns>, held: boolean): RunningBoard {
+export function useRunningBoard(input: RunningBoardInput, hands: ReadonlyMap<number, HandSigns>, held: boolean): ShownBoard {
   const [state, setState] = useState<BoardState | null>(null);
   const [heldAt, setHeldAt] = useState<RunningBoard | null>(null);
   let current = state;
@@ -54,5 +60,5 @@ export function useRunningBoard(input: RunningBoardInput, hands: ReadonlyMap<num
   }
   if (held && heldAt === null) setHeldAt(current.board);
   if (!held && heldAt !== null) setHeldAt(null);
-  return held && heldAt ? heldBoardOf(heldAt, current.board) : current.board;
+  return { board: held && heldAt ? heldBoardOf(heldAt, current.board) : current.board, fresh: current.board };
 }

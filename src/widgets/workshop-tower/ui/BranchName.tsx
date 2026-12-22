@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 const TAIL_CHARS = 8;
 
 /** Splits `feat/vault-switch-tile` into its kind, the cuttable middle and the tail that always shows. */
-export function branchParts(branch: string): { kind: string; middle: string; tail: string } {
+function branchParts(branch: string): { kind: string; middle: string; tail: string } {
   const slash = branch.indexOf('/');
   const kind = slash > 0 && slash < branch.length - 1 ? branch.slice(0, slash + 1) : '';
   const name = branch.slice(kind.length);

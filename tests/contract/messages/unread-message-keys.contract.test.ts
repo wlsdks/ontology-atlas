@@ -64,6 +64,12 @@ const SPECIFIED: Record<string, readonly string[]> = {
   ],
 };
 
+/**
+ * Temporary, ends with slice Z of the Monitor build (`docs/specs/2026-12-22-work-monitor.md`): its
+ * slices start and stop reading these keys in parallel, so either way passes until the last one.
+ */
+const READ_OR_NOT_WHILE_MONITOR_IS_BUILT = /^(?:workStatus\.|atlasGit\.monitorWorktrees$)/;
+
 function filesUnder(dir: string, wanted: RegExp): string[] {
   return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: 'utf8' })
     .filter((file) => wanted.test(file) && !/\.test\.tsx?$|(?:^|\/)(?:data|target)\//.test(file))
@@ -162,7 +168,8 @@ describe('a message no code asks for', () => {
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
     expect(words.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
-    expect(unreadKeys(catalog, words).sort()).toEqual(Object.values(SPECIFIED).flat().sort());
+    const settled = (keys: string[]) => keys.filter((key) => !READ_OR_NOT_WHILE_MONITOR_IS_BUILT.test(key)).sort();
+    expect(settled(unreadKeys(catalog, words))).toEqual(settled(Object.values(SPECIFIED).flat()));
     for (const spec of Object.keys(SPECIFIED)) {
       expect(readFileSync(path.join(ROOT, spec), 'utf8'), `${spec} is still to build`).toMatch(/^status: draft$/m);
     }

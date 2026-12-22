@@ -7,9 +7,9 @@ import type { RunningAgent, RunningStep, RunningSubagent } from '@/shared/lib/wo
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { BranchName } from '@/widgets/workshop-tower';
 
 import { AskBlock, type AskActions } from '../ask/AskBlock';
+import { BranchName } from '../BranchName';
 import { RowLanes } from '../clock/RowLanes';
 import type { RunFigure } from '../clock/run-figure';
 import { leadLineDropped, rowGeometryOf, waitStartOf } from '../clock/row-geometry';

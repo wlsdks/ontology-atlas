@@ -163,6 +163,8 @@ export interface RunningAgent {
   key: string;
   tool: RunningTool;
   pid: number | null;
+  /** When its program started; an Atlas conversation known only by its request, since that request. */
+  startedAtMs: number | null;
   /** The session's own name; `null` shows its branch. */
   name: string | null;
   branch: string | null;
@@ -237,6 +239,7 @@ export interface HandSigns {
 
 interface KnownAgent {
   key: string;
+  startedAtMs: number | null;
   tool: RunningTool;
   name: string | null;
   branch: string | null;
@@ -668,6 +671,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     key: candidate.key,
     tool: candidate.tool,
     pid: candidate.pid,
+    startedAtMs: candidate.startedAtMs,
     name,
     branch: home.branch,
     worktreeId: home.id,
@@ -695,7 +699,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   };
   return {
     agent,
-    known: { key: agent.key, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
+    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
     startedAtMs: candidate.startedAtMs,
   };
 }
@@ -761,6 +765,7 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     key: agent.key,
     tool: agent.tool,
     pid: null,
+    startedAtMs: agent.startedAtMs,
     name: agent.name,
     branch: agent.branch,
     worktreeId: agent.worktreeId,
