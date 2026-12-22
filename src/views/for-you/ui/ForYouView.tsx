@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -393,12 +393,13 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   }, [selectedKey]);
 
   const latest = useRef({ keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep });
-  useEffect(() => {
+  // Before paint: a key pressed as soon as a row is seen acts on that row, not on the list before it.
+  useLayoutEffect(() => {
     latest.current = { keys, selectedIndex, selectedRow, onOpen, onNotNow, onKeep };
   });
   // J/K and Up/Down move, Enter keeps a proposal or opens any other row, N sets a proposal aside. No key fires in a field, in an open
   // menu, under a dialog or while an input method is composing.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const verb = verbOf(event);
