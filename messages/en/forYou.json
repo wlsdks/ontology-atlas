@@ -72,11 +72,13 @@
     "answer": "Write the answer in Review; your agent puts it in the document and removes this question.",
     "allow": {
       "when": "Allow it",
-      "then": "{agent} does this once and goes on with its work."
+      "then": "{agent} does this once and goes on with its work.",
+      "command": "{agent} runs this command once and goes on. A command that ran cannot be undone."
     },
     "reject": {
       "when": "Deny it",
-      "then": "{agent} does not do this."
+      "then": "{agent} does not do this.",
+      "command": "{agent} does not run this command."
     },
     "workshop": "Opens Running. Answer in the terminal or app this session runs in."
   },
@@ -166,6 +168,7 @@
   "noFolder": "Open a folder to see what needs you",
   "more": "Show {count} more",
   "gone": "This was settled elsewhere, so nothing opened.",
+  "answeredThere": "Already answered in its conversation. Nothing was sent.",
   "notRead": {
     "sessions": "Claude Code sessions could not be read just now. <link>{place} shows why</link>.",
     "harness": "Harness proposals could not be read just now. <link>{place} shows why</link>.",

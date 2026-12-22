@@ -6,6 +6,9 @@ import type { ConceptLabel, KeptQuestion, RowDocument } from '@/shared/lib/vault
 /** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
 export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
 
+/** The only answers this page sends to a request: never `allow_always`, never a mode change. */
+export type RequestChoice = 'allow_once' | 'reject_once';
+
 /** An Atlas agent stopped on a permission card in a dock of this folder. */
 export interface ForYouAskRow {
   kind: 'ask';
@@ -18,6 +21,13 @@ export interface ForYouAskRow {
   /** The whole command the request would run and the folder it runs in; `null` when it runs none or names none. */
   command: string | null;
   cwd: string | null;
+  /** The whole path a read outside the folder asks for; `null` for any other ask. */
+  path: string | null;
+  /**
+   * Where it is answered: `here`, with that request's own `allow_once` or `reject_once`; `there`, in
+   * its conversation; `reading` until Rust says whether the command shows whole.
+   */
+  answer: 'reading' | 'here' | 'there';
   /** The person's request that started the turn, as they wrote it; `null` when none was kept. */
   request: string | null;
   since: number;

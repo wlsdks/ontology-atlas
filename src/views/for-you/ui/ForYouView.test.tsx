@@ -3,13 +3,14 @@ import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { chatWaits } from '@/features/agent-attention';
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { ForYouRow } from '../model/for-you-row';
+import type { ForYouAskRow, ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
 import { ForYouView } from './ForYouView';
@@ -74,7 +75,7 @@ const cacheDocument: RowDocument = {
 
 const waiting: ForYouSourceReads = {
   ...calm,
-  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
+  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
   sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
   vault: {
     status: 'ready',
@@ -87,7 +88,7 @@ function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRo
   const view = (next: ForYouSourceReads) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} harnessActions={options.harnessActions} />
       </ToastProvider>
     </IntlProvider>
   );
@@ -231,9 +232,9 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('May it run this command?');
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo/app$pnpm checks:changed');
     expect(within(stage()).getByTestId('for-you-fact-task')).toHaveTextContent('The taskTidy the docs');
-    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not do this.');
+    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not run this command.');
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.conversation);
-    // Its card answers it, so nothing here allows or rejects.
+    // Its conversation answers it, so nothing here allows or rejects.
     expect(within(stage()).getAllByRole('button')).toHaveLength(1);
     expect(within(stage()).getByTestId('for-you-stop-clock')).toHaveTextContent(/^Stopped [\d,]+ (minute|hour|day)s?$/);
 
@@ -544,5 +545,125 @@ describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => 
     fireEvent.keyDown(document.body, { key: 'Enter', isComposing: true });
     fireEvent.keyDown(document.body, { key: 'Process', code: 'Enter', keyCode: 229 });
     expect(keep).not.toHaveBeenCalled();
+  });
+});
+
+/** A request is answered by one deliberate press, and that press answers only the request it was meant for. */
+describe('Allow and Deny on a request', () => {
+  let now = NOW;
+  beforeEach(() => {
+    now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => chatWaits.reset());
+  });
+
+  const ask = (key: string, over: Partial<ForYouAskRow> = {}): ForYouAskRow => ({
+    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
+  });
+  /** Opens each request in the store the page answers through, and lists what reached its conversation. */
+  const opened = (...rows: ForYouAskRow[]) => {
+    const sent: string[] = [];
+    act(() => {
+      for (const row of rows) {
+        chatWaits.open(row.key, { agent: row.agent, folderName: null, since: row.since });
+        chatWaits.answerBy(row.key, (choice) => void sent.push(`${row.key}:${choice}`));
+      }
+    });
+    return sent;
+  };
+  const asks = (...rows: ForYouAskRow[]): ForYouSourceReads => ({ ...calm, asks: rows });
+  const allow = () => within(stage()).getByTestId('for-you-allow');
+  const deny = () => within(stage()).getByTestId('for-you-deny');
+  const enter = (target: Element = document.body, init: { repeat?: boolean } = {}) => {
+    const pressed = fireEvent.keyDown(target, { key: 'Enter', ...init });
+    // What a browser does with an Enter on a focused button that nothing prevented.
+    if (pressed && target instanceof HTMLButtonElement && target.dataset.requestAnswer) fireEvent.click(target, { detail: 0 });
+  };
+  const enterUp = () => fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Enter' });
+
+  it('focuses Deny with Enter and answers nothing, then sends the one answer and hands focus to the next row', async () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    expect(allow()).toHaveAccessibleDescription('Codex runs this command once and goes on. A command that ran cannot be undone.');
+    enter(shownRows()[0]);
+    expect(deny()).toHaveFocus();
+    // The same Enter, still held, presses nothing.
+    enter(deny(), { repeat: true });
+    expect(sent).toEqual([]);
+    enterUp();
+    enter(deny());
+    expect(sent).toEqual(['a:reject_once']);
+    expect(shownRows()).toHaveLength(1);
+    expect(shownRows()[0]).toHaveFocus();
+    expect(await screen.findByText(enMessages.acpChat.permission.answered.reject)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
+  });
+
+  it('answers no second request for a double click, or before the pause ends and Enter comes up', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    fireEvent.click(allow(), { detail: 1 });
+    fireEvent.click(allow(), { detail: 2 });
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once']);
+    now += 500;
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once', 'b:allow_once']);
+  });
+
+  it('answers nothing for a press meant for a request that was just answered elsewhere', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    const { update } = renderView(asks(...rows));
+    update(asks(rows[1]!));
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual([]);
+    now += 500;
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['b:allow_once']);
+  });
+
+  it('offers neither answer for a command Rust did not read whole, and Enter opens its conversation', () => {
+    const onOpen = vi.fn();
+    const row = ask('a', { answer: 'there' });
+    const sent = opened(row);
+    renderView(asks(row), { onOpen });
+    expect(within(stage()).queryByTestId('for-you-allow')).toBeNull();
+    expect(within(stage()).getAllByRole('button')).toEqual([within(stage()).getByTestId('for-you-action')]);
+    enter();
+    expect(onOpen).toHaveBeenCalledWith(row);
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps an Enter pressed while the command is still being read, and focuses Deny once it is', () => {
+    const row = ask('a', { answer: 'reading' });
+    const sent = opened(row);
+    const { update } = renderView(asks(row));
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual([]);
+    enter();
+    expect(deny()).not.toHaveFocus();
+    update(asks(ask('a')));
+    expect(deny()).toHaveFocus();
+    fireEvent.keyDown(deny(), { key: 'Escape' });
+    expect(shownRows()[0]).toHaveFocus();
+  });
+
+  it('leaves the row and both answers when the answer did not go, and says so', () => {
+    const row = ask('a');
+    opened(row);
+    chatWaits.answerBy('a', () => {
+      throw new Error('closed');
+    });
+    renderView(asks(row));
+    fireEvent.click(deny(), { detail: 1 });
+    expect(within(stage()).getByRole('alert')).toHaveTextContent(enMessages.acpChat.permission.answered.failed);
+    expect(allow()).toBeEnabled();
+    expect(shownRows()).toHaveLength(1);
   });
 });

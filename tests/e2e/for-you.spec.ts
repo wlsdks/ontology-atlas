@@ -369,10 +369,23 @@ async function openScene(page: Page, name: SceneName, locale: 'ko' | 'en') {
   await waitForAnimationsDone(page.locator('body'));
 }
 
+/** Rust's reading of every waiting command: shown whole, or cut. */
+async function answerCommandRead(page: Page, whole: boolean) {
+  await page.addInitScript((whole) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const inner = internals.invoke.bind(internals);
+    internals.invoke = (command, args = {}) =>
+      command === 'work_status_command_line'
+        ? Promise.resolve({ line: { words: [String(args.command)], full: whole ? String(args.command) : null, description: null, scriptLines: null, kind: 'test' }, push: null, whole })
+        : inner(command, args);
+  }, whole);
+}
+
 /** An Atlas agent stopped on a command, over the conversation that raised it. */
-async function openStoppedAgent(page: Page, locale: 'ko' | 'en') {
+async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true) {
   const harness = await installLibraryWorkHarness(page, { runtimeId: 'codex-acp', permissionCommand: 'pnpm vitest run src/views/for-you' });
   await answerVaultRows(page, { kept: [], ...asked(longQuestion(locale)) });
+  await answerCommandRead(page, whole);
   await openFolderFromFirstRun(page, 'en');
   await page.goto(`/${locale}/topology/?guides=off`);
   await page.getByTestId('topology-vault-agent-toggle').click();
@@ -385,9 +398,47 @@ async function openStoppedAgent(page: Page, locale: 'ko' | 'en') {
   await expect(page.getByTestId('acp-permission-card')).toBeVisible();
   await page.getByTestId('app-nav-rail-item-forYou').click();
   await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', 'ask');
+  await expect(page.getByTestId(whole ? 'for-you-deny' : 'for-you-action')).toBeVisible();
   await page.mouse.move(0, 0);
   await waitForAnimationsDone(page.locator('body'));
+  return harness;
 }
+
+test.describe("an Atlas agent's command answered on its card", () => {
+  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
+  const answersOf = async (harness: Awaited<ReturnType<typeof installLibraryWorkHarness>>, page: Page) =>
+    (await harness.snapshot(page)).calls
+      .filter((call) => call.method === 'response')
+      .map((call) => (call.params as { result?: { outcome?: { optionId?: string } } }).result?.outcome?.optionId);
+
+  test('Enter only focuses Deny, held or not; one press sends its one answer and focus stands on the next row', async ({ page }) => {
+    const harness = await openStoppedAgent(page, 'en');
+    await page.getByTestId('for-you-row').first().focus();
+    await page.keyboard.down('Enter');
+    // A second down without an up is what a held key sends.
+    await page.keyboard.down('Enter');
+    await expect(page.getByTestId('for-you-deny')).toBeFocused();
+    await page.keyboard.up('Enter');
+    expect(await answersOf(harness, page)).toEqual([]);
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => answersOf(harness, page)).toEqual(['reject']);
+    const next = page.locator(ROW('question'));
+    await expect(next).toBeFocused();
+    await expect(next).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator(ROW('ask'))).toHaveCount(0);
+    await expect(page.getByText('Denied. The agent does not do this.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  });
+
+  test('a command Rust cut offers no Allow, only its conversation', async ({ page }) => {
+    await openStoppedAgent(page, 'en', false);
+    await expect(page.getByTestId('for-you-allow')).toHaveCount(0);
+    await expect(page.getByTestId('for-you-detail').getByRole('button')).toHaveCount(1);
+    await page.getByTestId('for-you-action').click();
+    await expect(page).toHaveURL(/\/topology\//);
+  });
+});
 
 /** The narrowest window the app supports, then the ones the design was drawn at. */
 const WINDOWS = [{ width: 1040, height: 720 }, { width: 1440, height: 900 }, { width: 1728, height: 1084 }, { width: 2400, height: 1350 }];
@@ -532,6 +583,11 @@ test.describe('every form, captured', () => {
         await page.setViewportSize(size);
         await openStoppedAgent(page, locale);
         await page.screenshot({ path: `${SHOTS}/${locale}_stopped@${size.width}.png` });
+      });
+      test(`a cut command in ${locale} at ${size.width}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openStoppedAgent(page, locale, false);
+        await page.screenshot({ path: `${SHOTS}/${locale}_stopped-cut@${size.width}.png` });
       });
     }
     test(`a Keep's toast in ${locale} at 1440`, async ({ page }) => {

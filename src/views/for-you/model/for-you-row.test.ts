@@ -4,9 +4,10 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 
 import { CARD_READING_MAX, forYouGroups, forYouHead, forYouRowKey, opensAsSheet, sharedSince, waitAge, type ForYouAskRow, type ForYouQuestionRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
+import { withCommandReads } from './use-whole-commands';
 
 const ask = (key: string, since: number): ForYouAskRow => ({
-  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, request: null, since, door: { to: '/$locale/topology/' },
+  kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
 });
 const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => ({
   kind: 'session', worktreeId, worktree: worktreeId, branch: null, path: null, state: 'approval', firstSeenMs,
@@ -102,10 +103,22 @@ describe('For you rows', () => {
       ['elsewhere', { agent: 'Codex', folderName: 'g', since: 5, folderRoot: '/g', ask: { action: 'edit' as const, target: 'a.md' }, request: null, door }],
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
-    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, request: 'Tidy', since: 5, door }]);
+    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, answer: 'there', request: 'Tidy', since: 5, door }]);
     const command = { ...waits.get('here')!, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };
-    expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app' });
+    expect(askRowsOf(new Map([['run', command as never]]), '/f')[0]).toMatchObject({ command: 'pnpm build', cwd: '/f/app', answer: 'reading' });
+    const outside = { ...waits.get('here')!, answer: { kind: 'outsideAccess' as const, path: '/etc/hosts' } };
+    expect(askRowsOf(new Map([['read', outside as never]]), '/f')[0]).toMatchObject({ path: '/etc/hosts', answer: 'here' });
     expect(askRowsOf(waits, null)).toEqual([]);
+  });
+
+  it('answers a command here only once Rust read it whole, and never one its conversation must answer', () => {
+    const rows = [
+      { ...ask('unread', 1), command: 'a', answer: 'reading' as const },
+      { ...ask('whole', 1), command: 'b', answer: 'reading' as const },
+      { ...ask('cut', 1), command: 'c', answer: 'reading' as const },
+      ask('write', 1),
+    ];
+    expect(withCommandReads(rows, new Map([['b', true], ['c', false]])).map((row) => row.answer)).toEqual(['reading', 'here', 'there', 'there']);
   });
 
   it('keeps when a session was first seen waiting, and forgets it once it stops', () => {

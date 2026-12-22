@@ -12,6 +12,7 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
+import { useWholeCommands, withCommandReads } from './use-whole-commands';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
 import type {
   HarnessImproveDismissed,
@@ -82,6 +83,8 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
           cwd: wait.answer?.kind === 'command' ? wait.answer.cwd : null,
+          path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
+          answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,
           since: wait.since,
           door: wait.door,
@@ -253,7 +256,9 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
 export function useForYouSources(refreshKey: number = 0): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions } {
   const rootPath = useForYouRootPath();
   const { manifest } = useLocalVaultState('manifest');
-  const asks = useAskRows(rootPath);
+  const waiting = useAskRows(rootPath);
+  const whole = useWholeCommands(waiting);
+  const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
   const vault = useVaultRows(rootPath, manifest, refreshKey);
   const sessions = useSessionRows(rootPath);
   const harness = useHarnessRows(manifest);

@@ -8,7 +8,8 @@ import { cn } from '@/shared/lib/cn';
 import { Button, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
-import { conceptNameOf, opensAsSheet, type ForYouAskRow, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
+import { conceptNameOf, opensAsSheet, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
+import { AskStage, type RequestAnswers } from './AskStage';
 import { documentSays, DocumentSections } from './DocumentText';
 import { conceptLineOf, useRowTitle } from './ForYouQueue';
 import { ProposalStage, type ForYouKeepState } from './ProposalStage';
@@ -21,6 +22,7 @@ export interface StageProps {
   onNotNow?: (proposal: HarnessImproveProposal) => void;
   onKeep?: (proposal: HarnessImproveProposal) => void;
   keepState: ForYouKeepState;
+  requests: RequestAnswers;
   memoryPath: string | null;
   /** The item just left, still fading: it takes no part in reading or testing the page. */
   leaving?: boolean;
@@ -39,7 +41,7 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, memoryPath }: Omit<StageProps, 'leaving'>) {
+function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, requests, memoryPath }: Omit<StageProps, 'leaving'>) {
   switch (row.kind) {
     case 'harness':
       return <ProposalStage row={row} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} memoryPath={memoryPath} />;
@@ -48,7 +50,7 @@ function RowStage({ row, nowMs, onOpen, onNotNow, onKeep, keepState, memoryPath 
     case 'kept':
       return <KeptStage row={row} onOpen={onOpen} />;
     case 'ask':
-      return <AskStage row={row} onOpen={onOpen} />;
+      return <AskStage row={row} onOpen={onOpen} requests={requests} />;
     case 'session':
       return <SessionStage row={row} onOpen={onOpen} />;
   }
@@ -139,38 +141,6 @@ function KeptStage({ row, onOpen }: { row: ForYouKeptRow; onOpen: (row: ForYouRo
           <DocumentSections document={document} />
         </div>
       ) : null}
-    </StageCard>
-  );
-}
-
-/** An Atlas agent stopped on a permission card, which answers it: the whole command and where it runs. */
-function AskStage({ row, onOpen }: { row: ForYouAskRow; onOpen: (row: ForYouRow) => void }) {
-  const t = useTranslations('forYou');
-  const subject = row.command ?? row.target;
-  const facts: Fact[] = [
-    ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
-    { id: 'allow', label: t('consequence.allow.when'), value: t('consequence.allow.then', { agent: row.agent }) },
-    { id: 'reject', label: t('consequence.reject.when'), value: t('consequence.reject.then', { agent: row.agent }) },
-  ];
-  return (
-    <StageCard
-      head={
-        <StageHead glyph="agents" name={row.agent} detail={t('ask.where')}>
-          <StopClock since={row.since} />
-        </StageHead>
-      }
-      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.conversation')}</OpenButton>}>{t('askInCard')}</StageAct>}
-    >
-      <StageAsk>{t(`decide.${row.action}`)}</StageAsk>
-      {subject ? (
-        <StageInset className="mb-2" label={row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : undefined}>
-          <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
-            {row.action === 'execute' ? <span aria-hidden className="mr-3 flex-none text-[color:var(--color-text-quaternary)]">$</span> : null}
-            <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subject}</span>
-          </p>
-        </StageInset>
-      ) : null}
-      <FactRows facts={facts} ruled={!subject} className={subject ? undefined : 'mt-5'} />
     </StageCard>
   );
 }

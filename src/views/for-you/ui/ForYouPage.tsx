@@ -108,6 +108,7 @@ export function ForYouPage() {
       nowMs={nowMs}
       folderName={vault.handle?.name ?? null}
       onOpen={onOpen}
+      respond={chatWaits.respond}
       initialKey={initialKey}
       onSelect={onSelect}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}

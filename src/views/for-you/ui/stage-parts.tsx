@@ -148,13 +148,16 @@ export interface Fact {
   mono?: boolean;
 }
 
-/** Facts about the ask, one per row under a divider; `ruled` draws the divider above the first too. */
-export function FactRows({ facts, ruled = false, className }: { facts: readonly Fact[]; ruled?: boolean; className?: string }) {
+/**
+ * Facts about the ask, one per row under a divider; `ruled` draws the divider above the first too.
+ * `wide` sets the values on the text edge of a card's answers (`AskStage`).
+ */
+export function FactRows({ facts, ruled = false, wide = false, className }: { facts: readonly Fact[]; ruled?: boolean; wide?: boolean; className?: string }) {
   if (facts.length === 0) return null;
   return (
     <dl className={cn('text-body leading-body', ruled && 'border-t border-[color:var(--color-divider)]', className)}>
       {facts.map((fact) => (
-        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className="grid grid-cols-[6rem_minmax(0,1fr)] border-b border-[color:var(--color-divider)] py-3 last:border-b-0 last:pb-0">
+        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className={cn('grid border-b border-[color:var(--color-divider)] py-3 last:border-b-0 last:pb-0', wide ? 'grid-cols-[7rem_minmax(0,1fr)]' : 'grid-cols-[6rem_minmax(0,1fr)]')}>
           <dt className={cn('break-keep pr-3', TERTIARY)}>{fact.label}</dt>
           <dd title={fact.title} className={cn('text-pretty [overflow-wrap:anywhere]', SECONDARY, fact.mono && 'font-mono')}>
             {fact.value}
@@ -174,6 +177,10 @@ export function StageAct({ action, children, testId }: { action: ReactNode; chil
     </div>
   );
 }
+
+/** The second answer: a filled plane with no edge, so the primary button stays the only one that stands out. */
+export const QUIET_BUTTON =
+  'border-transparent bg-[color:var(--color-overlay-3)] shadow-none hover:border-transparent hover:bg-[color:var(--color-border-strong)] active:shadow-none';
 
 /** The key a button answers to, drawn on it. */
 export function KeyMark({ children }: { children: ReactNode }) {

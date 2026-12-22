@@ -72,11 +72,13 @@
     "answer": "在审阅中写下答案，智能体会把它写进文档并删除这个问题。",
     "allow": {
       "when": "允许后",
-      "then": "{agent} 会做这一次，然后继续手头的工作。"
+      "then": "{agent} 会做这一次，然后继续手头的工作。",
+      "command": "{agent} 会运行这条命令一次，然后继续手头的工作。运行过的命令无法撤销。"
     },
     "reject": {
       "when": "拒绝后",
-      "then": "{agent} 不会做这件事。"
+      "then": "{agent} 不会做这件事。",
+      "command": "{agent} 不会运行这条命令。"
     },
     "workshop": "会打开运行中页面。请在运行这个会话的终端或应用中回答。"
   },
@@ -166,6 +168,7 @@
   "noFolder": "打开一个文件夹，查看等你决定的事",
   "more": "再显示 {count} 项",
   "gone": "这件事已在别处决定，所以没有打开任何内容。",
+  "answeredThere": "已在对话中回答。没有发送任何内容。",
   "notRead": {
     "sessions": "暂时无法读取 Claude Code 会话。原因见 <link>{place}</link>。",
     "harness": "暂时无法读取 Harness 提议。原因见 <link>{place}</link>。",

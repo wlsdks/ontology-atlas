@@ -9,7 +9,8 @@ routes: [/for-you]
 # For you
 
 For you lists, in one place, what only the person can decide in the open
-folder, and opens the screen where each is decided. It decides nothing itself.
+folder. A stopped Atlas agent's command or read outside the folder, and a memory
+proposal, are answered here; every other row opens the screen where it is decided.
 The plan and its acceptance criteria live in
 [the spec](../specs/2026-12-19-for-you-tab.md); the route is decision
 `5439c250`. Its tile and page title read **Needs you** (decision `6dbe4b61`; before 2026-12-22
@@ -51,7 +52,16 @@ Needs input), and the waiting count stays on its tile.
   whole finding, up to five sessions and what the note adds to every session start.
 - A stopped Atlas agent shows the whole command and the folder it runs in, or the file it asked
   for, the task it was given and what allowing or rejecting does. Its age moves each minute, in
-  amber here and in the queue. The answer is given on the conversation's card.
+  amber here and in the queue.
+- Allow once or Deny a command, or a read outside the folder, on its card. Each button says what it
+  does, and Allow says that a command that ran cannot be undone. One press sends that request's own
+  `allow_once` or `reject_once` (`chatWaits.respond`), never `allow_always`: the row leaves, a toast
+  says what was answered with no Undo, and focus stands on the next row. Enter on the row only
+  focuses Deny, and Esc goes back to the row. For 400 ms after an answer, or after a row leaves by
+  itself, and until a held Enter comes up, no press answers. An answer that did not go keeps the row
+  and both buttons and says so.
+- A command Rust did not read whole (`readCommandLine(command).whole`), a write, or a change to
+  review has one button, Open the conversation, where its card answers it.
 - A Claude Code session shows its worktree with branch and folder, what it waits for and for how
   long ("over", since Atlas only knows when it first saw it waiting). Atlas does not read what it
   asks.
@@ -64,7 +74,8 @@ Needs input), and the waiting count stays on its tile.
   itself would show no Keep (several memory folders and none chosen, managed
   settings, or no check yet) the button is Open in Improve, as Enter is.
   Decision `e454cf78`.
-- Press Enter or the stage's first button on any other row to open where it
+- Press Enter or the stage's first button on any other row, or Open the conversation on a
+  request's card, to open where it
   is decided: the conversation on the screen that holds the card, the
   document, Review's Unverified tab, or Running. A question's second button shows its
   concept on the map. A row settled elsewhere before the press opens nothing,
@@ -92,7 +103,9 @@ Needs input), and the waiting count stays on its tile.
   it opens Today with a toast (`ForYouUnlessOrganization`), and the website
   shows the app-only page there, as at every app address.
 - Page and rows: `src/views/for-you/` (`model/for-you-row.ts` orders the
-  groups, `model/use-for-you-sources.ts` reads each source, `ui/ForYouView.tsx`
+  groups, `model/use-for-you-sources.ts` reads each source, `model/use-whole-commands.ts` asks Rust
+  which commands show whole, `model/use-press-guard.ts` holds a press off the item that replaced the
+  one it was meant for, `ui/AskStage.tsx` draws a request, `ui/ForYouView.tsx`
   holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
   `ui/ForYouStage.tsx` and `ui/ForYouCalm.tsx` draw them, and
   `ui/harness-text.ts` reads Improve's catalogue as Improve does).
@@ -136,8 +149,7 @@ Needs input), and the waiting count stays on its tile.
 - When no row's source says when it began (only documents' rows), the title
   bar gives the count alone; questions carry no age until their lines' Git
   dates are read.
-- Allow and reject are not made here: they stay on the conversation's
-  permission card. Never (stop proposing a kind) stays on Improve.
+- Never (stop proposing a kind) stays on Improve.
 - Open in Improve opens Improve on its first proposal, not on the one
   selected here: Improve takes no proposal address yet.
 - Not on the bundled example's rail, a wiki folder's rail, an organization
@@ -157,7 +169,8 @@ Needs input), and the waiting count stays on its tile.
   a failed Harness read and its recovery, the selection after a row leaves,
   what a session's age may claim, the head line over a failed read, three questions then
   forty more, the calm sentences and the ledger's
-  verdict words and sentences.
+  verdict words and sentences; Enter only focusing Deny, one answer per press, none for a held Enter,
+  a double click or a request that replaced another, no Allow for a cut command, a failed answer.
 - `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
   as Improve offers it.
 - `src-tauri/src/harness_improve/memory/tests.rs`
@@ -171,7 +184,8 @@ Needs input), and the waiting count stays on its tile.
   first, opening its conversation, gone after a reject; a proposal's stage at
   1440×900 with both answers in view; N, Undo and Improve's matching state,
   with no key in a field or mid-composition; Keep by Enter sending only the
-  kind and the locale, its toast and Undo; a refused Keep; with
+  kind and the locale, its toast and Undo; a refused Keep; a command denied on its card by the
+  keyboard, and a cut one offering no Allow; with
   `FOR_YOU_SHOTS`, captures of the four states (a proposal, a question,
   stopped agents, nothing waiting) in both languages at 1440 and 2400, and a
   Keep's toast at 1440.
