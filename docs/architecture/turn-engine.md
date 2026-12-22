@@ -85,7 +85,7 @@ names no agent program.
 **Agent programs differ in how they ask.** One names a tool-server call `mcp__server__tool`, another
 `server: tool`; one sends a field no other sends; the argument that holds a path differs; sign-in is
 repaired differently. Today 21 files of the page's conversation code name a program for these
-reasons (N30; VERIFIED, for example `tool-calls/atlas-tool-call.ts:34-36`,
+reasons (N30; VERIFIED, for example `src/shared/lib/agent-chat/atlas-tool-call.ts`,
 `permissions/permission-request.ts:63`, `trouble/auth-repair.ts:17-18`). In the engine all of it
 lives in the adapter's *requests* part: pure functions from that program's lines to the one
 `Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails

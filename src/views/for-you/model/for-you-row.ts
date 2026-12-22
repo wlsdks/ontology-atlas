@@ -6,6 +6,9 @@ import type { ConceptLabel, KeptQuestion, RowDocument } from '@/shared/lib/vault
 /** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
 export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
 
+/** The only answers this page sends to a request: never `allow_always`, never a mode change. */
+export type RequestChoice = 'allow_once' | 'reject_once';
+
 /** An Atlas agent stopped on a permission card in a dock of this folder. */
 export interface ForYouAskRow {
   kind: 'ask';
@@ -18,6 +21,13 @@ export interface ForYouAskRow {
   /** The whole command the request would run and the folder it runs in; `null` when it runs none or names none. */
   command: string | null;
   cwd: string | null;
+  /** The whole path a read outside the folder asks for; `null` for any other ask. */
+  path: string | null;
+  /**
+   * Where it is answered: `here`, with that request's own `allow_once` or `reject_once`; `there`, in
+   * its conversation; `reading` until Rust says whether the command shows whole.
+   */
+  answer: 'reading' | 'here' | 'there';
   /** The person's request that started the turn, as they wrote it; `null` when none was kept. */
   request: string | null;
   since: number;
@@ -56,6 +66,14 @@ export interface ForYouQuestionRow extends ConceptLabel {
   line: number | null;
   statement: string;
   document: RowDocument | null;
+  /** Nothing else stays open in the document's uncertainty section. */
+  lastOpen?: boolean;
+  /** The question as it stood when its answer was sent, for a row whose answer is on its way or has landed. */
+  asSent?: ForYouQuestionRow;
+  /** Its document no longer asks it: the row stays only to show what became of the answer. */
+  left?: boolean;
+  /** 2 and up for a question the document asks again in the same words. */
+  copy?: number;
 }
 
 /** A Harness › Improve proposal waiting for Keep or Not now. */
@@ -65,6 +83,13 @@ export interface ForYouHarnessRow {
 }
 
 export type ForYouRow = ForYouAskRow | ForYouSessionRow | ForYouKeptRow | ForYouQuestionRow | ForYouHarnessRow;
+
+/** Every copy of a question in one document answers to this; never its line, which an agent writing elsewhere in the document moves while the person types. */
+export const questionKey = (question: { slug: string; statement: string }): string => `question:${question.slug}:${question.statement}`;
+
+/** Whether the row of this key asks the question, whichever copy of it the row is. */
+export const asksQuestion = (rowKey: string | null, question: { slug: string; statement: string }): boolean =>
+  rowKey !== null && (rowKey === questionKey(question) || rowKey.startsWith(`${questionKey(question)}#`));
 
 /** One key per row across every source, stable while the row waits. */
 export function forYouRowKey(row: ForYouRow): string {
@@ -76,7 +101,7 @@ export function forYouRowKey(row: ForYouRow): string {
     case 'kept':
       return `kept:${row.slug}`;
     case 'question':
-      return `question:${row.slug}:${row.line ?? ''}:${row.statement}`;
+      return `${questionKey(row)}${row.copy ? `#${row.copy}` : ''}`;
     case 'harness':
       return `harness:${row.proposal.kind}`;
   }
@@ -151,7 +176,9 @@ export interface ForYouHead {
   longestMs: number | null;
 }
 
-export function forYouHead(groups: ForYouGroups, nowMs: number): ForYouHead {
+/** `isAnswered` names the questions the person has dealt with, whose rows stay and wait for nothing. */
+export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: ForYouRow) => boolean = () => false): ForYouHead {
+  const groups = { ...all, questions: all.questions.filter((row) => !isAnswered(row)) };
   const decisions = [...groups.questions, ...groups.harness];
   const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
   return {
@@ -211,7 +238,8 @@ export function conceptNameOf(row: ForYouKeptRow | ForYouQuestionRow): string {
  */
 export const CARD_READING_MAX = 1300;
 
-/** Whether a question opens as the full sheet: only a document too long for a card does. */
-export function opensAsSheet(row: ForYouQuestionRow): boolean {
-  return row.document !== null && row.document.readingChars > CARD_READING_MAX;
+/** Whether a question opens as the full sheet: only a document too long for a card does. An answer that lengthens it flips nothing. */
+export function opensAsSheet({ asSent, ...row }: ForYouQuestionRow): boolean {
+  const document = asSent ? asSent.document : row.document;
+  return document !== null && document.readingChars > CARD_READING_MAX;
 }

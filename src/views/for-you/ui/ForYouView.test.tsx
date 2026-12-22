@@ -3,16 +3,19 @@ import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { chatWaits } from '@/features/agent-attention';
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { ForYouRow } from '../model/for-you-row';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { ForYouAskRow, ForYouQuestionRow, ForYouRow } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
 import { ForYouView } from './ForYouView';
+import type { ForYouAnswers } from './question/QuestionStage';
 import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -74,7 +77,7 @@ const cacheDocument: RowDocument = {
 
 const waiting: ForYouSourceReads = {
   ...calm,
-  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
+  asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
   sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
   vault: {
     status: 'ready',
@@ -83,16 +86,22 @@ const waiting: ForYouSourceReads = {
   harness: { status: 'ready', rows: [longSession] },
 };
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions } = {}) {
-  const view = (next: ForYouSourceReads) => (
+/** No answer under way, and an agent free to write one. */
+const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
+  agent: 'Claude Code', folder: 'free', turnOf: () => null, draftOf: () => '', onDraft: vi.fn(), onSend: vi.fn(), onCancel: vi.fn(), onStop: vi.fn(),
+  onUndo: vi.fn(), onOpenDocument: vi.fn(), onOpenConversation: vi.fn(), onConnect: vi.fn(), ...next,
+});
+
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
+  const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} answers={answers} harnessActions={options.harnessActions} />
       </ToastProvider>
     </IntlProvider>
   );
   const rendered = render(view(reads));
-  return { ...rendered, update: (next: ForYouSourceReads) => rendered.rerender(view(next)) };
+  return { ...rendered, update: (next: ForYouSourceReads, answers?: ForYouAnswers) => rendered.rerender(view(next, answers)) };
 }
 
 const shownRows = () => screen.getAllByTestId('for-you-row').filter((row) => row.closest('[data-row-phase="leave"]') === null);
@@ -231,9 +240,9 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('May it run this command?');
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo/app$pnpm checks:changed');
     expect(within(stage()).getByTestId('for-you-fact-task')).toHaveTextContent('The taskTidy the docs');
-    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not do this.');
+    expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not run this command.');
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.conversation);
-    // Its card answers it, so nothing here allows or rejects.
+    // Its conversation answers it, so nothing here allows or rejects.
     expect(within(stage()).getAllByRole('button')).toHaveLength(1);
     expect(within(stage()).getByTestId('for-you-stop-clock')).toHaveTextContent(/^Stopped [\d,]+ (minute|hour|day)s?$/);
 
@@ -249,14 +258,14 @@ describe('For you', () => {
     fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
     expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent('Is the cache shared?');
     expect(within(stage()).getByTestId('for-you-line')).toHaveTextContent('Line 3');
-    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.unknowns);
-    expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent(enMessages.forYou.consequence.answer);
+    // Its document could not be read, so it is not answered here.
+    expect(within(stage()).queryByTestId('answer-field')).toBeNull();
+    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.document);
     expect(within(stage()).getByTestId('for-you-map')).toHaveAttribute('href', '/topology/?p=capabilities%2Fcache');
-    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
-    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
 
+    fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK' });
     fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'question', slug: 'capabilities/cache' }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'kept', slug: 'capabilities/billing' }));
   });
 
   it('opens a short document as a card and a long one on the whole sheet, each part once and none empty', () => {
@@ -544,5 +553,359 @@ describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => 
     fireEvent.keyDown(document.body, { key: 'Enter', isComposing: true });
     fireEvent.keyDown(document.body, { key: 'Process', code: 'Enter', keyCode: 229 });
     expect(keep).not.toHaveBeenCalled();
+  });
+});
+
+/** A request is answered by one deliberate press, and that press answers only the request it was meant for. */
+describe('Allow and Deny on a request', () => {
+  let now = NOW;
+  beforeEach(() => {
+    now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => chatWaits.reset());
+  });
+
+  const ask = (key: string, over: Partial<ForYouAskRow> = {}): ForYouAskRow => ({
+    kind: 'ask', key, agent: 'Codex', action: 'execute', target: 'pnpm test', command: `pnpm test ${key}`, cwd: '/repo', path: null, answer: 'here', request: null, since: NOW - 60_000, door: { to: '/$locale/topology/' }, ...over,
+  });
+  /** Opens each request in the store the page answers through, and lists what reached its conversation. */
+  const opened = (...rows: ForYouAskRow[]) => {
+    const sent: string[] = [];
+    act(() => {
+      for (const row of rows) {
+        chatWaits.open(row.key, { agent: row.agent, folderName: null, since: row.since });
+        chatWaits.answerBy(row.key, (choice) => void sent.push(`${row.key}:${choice}`));
+      }
+    });
+    return sent;
+  };
+  const asks = (...rows: ForYouAskRow[]): ForYouSourceReads => ({ ...calm, asks: rows });
+  const allow = () => within(stage()).getByTestId('for-you-allow');
+  const deny = () => within(stage()).getByTestId('for-you-deny');
+  const enter = (target: Element = document.body, init: { repeat?: boolean } = {}) => {
+    const pressed = fireEvent.keyDown(target, { key: 'Enter', ...init });
+    // What a browser does with an Enter on a focused button that nothing prevented.
+    if (pressed && target instanceof HTMLButtonElement && target.dataset.requestAnswer) fireEvent.click(target, { detail: 0 });
+  };
+  const enterUp = () => fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Enter' });
+
+  it('focuses Deny with Enter and answers nothing, then sends the one answer and hands focus to the next row', async () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    expect(allow()).toHaveAccessibleDescription('Codex runs this command once and goes on. A command that ran cannot be undone.');
+    enter(shownRows()[0]);
+    expect(deny()).toHaveFocus();
+    // The same Enter, still held, presses nothing.
+    enter(deny(), { repeat: true });
+    expect(sent).toEqual([]);
+    enterUp();
+    enter(deny());
+    expect(sent).toEqual(['a:reject_once']);
+    expect(shownRows()).toHaveLength(1);
+    expect(shownRows()[0]).toHaveFocus();
+    expect(await screen.findByText(enMessages.acpChat.permission.answered.reject)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
+  });
+
+  it('answers no second request for a double click, or before the pause ends and Enter comes up', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    renderView(asks(...rows));
+    fireEvent.click(allow(), { detail: 1 });
+    fireEvent.click(allow(), { detail: 2 });
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once']);
+    now += 500;
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['a:allow_once', 'b:allow_once']);
+  });
+
+  it('answers nothing for a press meant for a request that was just answered elsewhere', () => {
+    const rows = [ask('a'), ask('b')];
+    const sent = opened(...rows);
+    const { update } = renderView(asks(...rows));
+    update(asks(rows[1]!));
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual([]);
+    now += 500;
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual(['b:allow_once']);
+  });
+
+  it('offers neither answer for a command Rust did not read whole, and Enter opens its conversation', () => {
+    const onOpen = vi.fn();
+    const row = ask('a', { answer: 'there' });
+    const sent = opened(row);
+    renderView(asks(row), { onOpen });
+    expect(within(stage()).queryByTestId('for-you-allow')).toBeNull();
+    // The same card has both answers for a command read whole, so this one says why it has none.
+    expect(within(stage()).getByText(enMessages.forYou.askNotWhole)).toBeInTheDocument();
+    expect(within(stage()).getAllByRole('button')).toEqual([within(stage()).getByTestId('for-you-action')]);
+    enter();
+    expect(onOpen).toHaveBeenCalledWith(row);
+    expect(sent).toEqual([]);
+  });
+
+  it('keeps an Enter pressed while the command is still being read, and focuses Deny once it is', () => {
+    const row = ask('a', { answer: 'reading' });
+    const sent = opened(row);
+    const { update } = renderView(asks(row));
+    fireEvent.click(allow(), { detail: 1 });
+    expect(sent).toEqual([]);
+    enter();
+    expect(deny()).not.toHaveFocus();
+    update(asks(ask('a')));
+    expect(deny()).toHaveFocus();
+    fireEvent.keyDown(deny(), { key: 'Escape' });
+    expect(shownRows()[0]).toHaveFocus();
+  });
+
+  it('leaves the row and both answers when the answer did not go, and says so', () => {
+    const row = ask('a');
+    opened(row);
+    chatWaits.answerBy('a', () => {
+      throw new Error('closed');
+    });
+    renderView(asks(row));
+    fireEvent.click(deny(), { detail: 1 });
+    expect(within(stage()).getByRole('alert')).toHaveTextContent(enMessages.acpChat.permission.answered.failed);
+    expect(allow()).toBeEnabled();
+    expect(shownRows()).toHaveLength(1);
+  });
+});
+
+describe('Answering a question', () => {
+  const typed = 'Yes, one cache for all.';
+  const asked = { ...question, document: cacheDocument };
+  const other = { ...question, slug: 'capabilities/queue', statement: 'Is the queue ordered?', document: { ...cacheDocument, slug: 'capabilities/queue' } };
+  const reads = (...rows: ForYouQuestionRow[]): ForYouSourceReads => ({ ...calm, vault: { status: 'ready', rows } });
+  const turnOn = (next: Partial<AnswerTurn>): AnswerTurn => ({
+    key: 'k', rootPath: '/v', slug: asked.slug, statement: asked.statement, typed, agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: NOW - 12_000,
+    endedAt: null, waitKey: null, undoable: true, steps: [], outcome: null, passage: null, said: null, undo: 'none', ...next,
+  });
+  const withTurn = (next: Partial<AnswerTurn>, more: Partial<ForYouAnswers> = {}) => {
+    const turn = turnOn(next);
+    return answersOf({ turnOf: (row) => (row.statement === asked.statement ? turn : null), ...more });
+  };
+  const field = () => within(stage()).getByTestId<HTMLTextAreaElement>('answer-field');
+  const row = () => shownRows()[0]!;
+  const enter = (target: Element, more: KeyboardEventInit = {}) => fireEvent.keyDown(target, { key: 'Enter', code: 'Enter', ...more });
+
+  it('puts the cursor in the field with Enter, never by selecting the row, and gives it back with Esc', () => {
+    const onDraft = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, onDraft }) });
+    fireEvent.click(row());
+    expect(field()).not.toHaveFocus();
+    act(() => row().focus());
+    enter(row());
+    expect(field()).toHaveFocus();
+    expect(field().selectionStart).toBe(typed.length);
+    fireEvent.change(field(), { target: { value: `${typed} Mostly.` } });
+    expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ statement: asked.statement }), `${typed} Mostly.`);
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(row()).toHaveFocus();
+    expect(field()).toHaveValue(typed);
+  });
+
+  it('sends with Command+Enter alone: never by Enter twice, held, in the queue or while composing', () => {
+    const onSend = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, onSend }) });
+    act(() => row().focus());
+    enter(row());
+    enter(row(), { repeat: true });
+    enter(field(), { repeat: true });
+    enter(field());
+    enter(field());
+    enter(field(), { metaKey: true, isComposing: true });
+    enter(field(), { metaKey: true, repeat: true });
+    enter(row(), { metaKey: true });
+    enter(document.body, { metaKey: true });
+    fireEvent.keyDown(row(), { key: 'n', code: 'KeyN' });
+    expect(onSend).not.toHaveBeenCalled();
+    enter(field(), { metaKey: true });
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ slug: asked.slug, statement: asked.statement }));
+  });
+
+  it('types J, K and N in the field instead of moving', () => {
+    renderView(reads(asked, other), { answers: answersOf({ draftOf: () => typed }) });
+    act(() => field().focus());
+    for (const key of ['j', 'k', 'n']) fireEvent.keyDown(field(), { key, code: `Key${key.toUpperCase()}` });
+    expect(row()).toHaveAttribute('aria-current', 'true');
+    expect(field()).toHaveFocus();
+  });
+
+  it('sends nothing while an agent works or waits here, and says what to do instead', () => {
+    const onSend = vi.fn();
+    for (const [folder, says] of [['working', enMessages.forYou.blocked.working], ['stopped', enMessages.forYou.blocked.stopped]] as const) {
+      renderView(reads(asked), { answers: answersOf({ folder, draftOf: () => typed, onSend }) });
+      expect(within(stage()).getByTestId('for-you-record')).toBeDisabled();
+      expect(within(stage()).getByTestId('for-you-record')).toHaveAccessibleDescription(says);
+      expect(field()).not.toHaveAttribute('readonly');
+      enter(field(), { metaKey: true });
+      cleanup();
+    }
+    const onConnect = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ agent: null, draftOf: () => typed, onSend, onConnect }) });
+    expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
+    enter(field(), { metaKey: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.click(within(stage()).getByTestId('for-you-connect'));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the change it will ask for, with both conditions, before anything is sent', () => {
+    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed }) });
+    const planned = within(stage()).getByTestId('for-you-planned');
+    expect(planned.querySelector('ins')).toHaveTextContent(typed);
+    expect(planned.querySelector('del')).toHaveTextContent(asked.statement);
+    expect(planned).toHaveTextContent(enMessages.forYou.answer.language);
+    expect(planned).toHaveTextContent('If the answer contradicts the code');
+    expect(field()).toHaveAccessibleDescription(expect.stringContaining(typed));
+  });
+
+  it('opens the document of a question it could not read, instead of answering it', () => {
+    const onOpenDocument = vi.fn();
+    renderView(reads(question), { answers: answersOf({ onOpenDocument }) });
+    act(() => row().focus());
+    enter(row());
+    expect(onOpenDocument).toHaveBeenCalledTimes(1);
+    expect(within(stage()).queryByTestId('answer-field')).toBeNull();
+  });
+
+  it('gives the keys back to the queue when the answer goes, and counts the question no more', () => {
+    const { update } = renderView(reads(asked), { answers: answersOf({ draftOf: () => typed }) });
+    act(() => field().focus());
+    update(reads(asked), withTurn({ phase: 'connecting' }, { draftOf: () => typed }));
+    expect(row()).toHaveFocus();
+    expect(field()).toHaveAttribute('readonly');
+    expect(field()).toHaveValue(typed);
+    expect(within(row()).getByTestId('for-you-mark')).toHaveTextContent(enMessages.forYou.mark.writing);
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
+    // The row is still there, so the calm page waits.
+    expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'rows');
+    expect(within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 })).toHaveTextContent(new RegExp(`^${enMessages.forYou.groupAnswered}$`));
+    // Enter on a sent answer types nothing and opens nothing.
+    enter(row());
+    expect(row()).toHaveFocus();
+  });
+
+  it('shows the last four steps, and stops through the turn itself', () => {
+    const steps = Array.from({ length: 6 }, (_, at) => ({ id: `${at}`, label: { kind: 'kind' as const, text: 'read' }, file: `src/deep/file-${at}.ts`, at: at * 1_000, endedAt: at === 5 ? null : at * 1_000 + 2_000 }));
+    const onStop = vi.fn();
+    renderView(reads(asked), { answers: withTurn({ phase: 'writing', steps }, { onStop }) });
+    const shown = within(stage()).getAllByTestId('for-you-step');
+    expect(shown.map((step) => step.textContent)).toEqual(['Readfile-2.ts2s', 'Readfile-3.ts2s', 'Readfile-4.ts2s', 'Readfile-5.ts']);
+    expect(shown.at(-1)).toHaveAttribute('data-now', 'true');
+    fireEvent.click(within(stage()).getByTestId('for-you-stop'));
+    expect(onStop).toHaveBeenCalledWith(expect.objectContaining({ key: 'k' }));
+  });
+
+  it('selects the request the answer waits on', () => {
+    const request = { ...waiting.asks[0]!, key: 'w:1', answer: 'here' as const };
+    renderView({ ...reads(asked), asks: [request] }, { answers: withTurn({ phase: 'asking', waitKey: 'w:1' }) });
+    fireEvent.click(shownRows()[1]!);
+    expect(within(stage()).getByTestId('for-you-turn')).toHaveTextContent('Claude Code needs your permission');
+    fireEvent.click(within(stage()).getByTestId('for-you-see-request'));
+    expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
+    expect(shownRows()[0]).toHaveFocus();
+    expect(within(stage()).getByTestId('for-you-allow')).not.toHaveFocus();
+  });
+
+  it('sets the written passage beside the words as typed, marks it in the document, and goes on only when asked', () => {
+    const passage = { line: 5, text: 'One cache serves every reader.', stamp: "(a person's answer, 1970-01-31)", under: null };
+    const written = { ...asked, asSent: asked, left: true, document: { ...cacheDocument, definition: `${cacheDocument.definition} ${passage.text} ${passage.stamp}` } };
+    const onUndo = vi.fn();
+    const answers = withTurn({ outcome: 'written', passage: { ...passage, text: `${cacheDocument.definition} ${passage.text}` }, undo: 'ready' }, { onUndo });
+    renderView(reads(written, other), { answers });
+    expect(within(stage()).getByTestId('for-you-turn')).toHaveTextContent(enMessages.forYou.turn.written);
+    expect(within(stage()).getByTestId('for-you-passage')).toHaveTextContent(`${passage.text} ${passage.stamp}`);
+    expect(within(stage()).getByTestId('for-you-own')).toHaveTextContent(typed);
+    expect(within(stage()).getByTestId('for-you-added')).toHaveTextContent(new RegExp(`^${passage.text}$`));
+    expect(within(stage()).queryByTestId('answer-field')).toBeNull();
+    expect(row()).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
+    fireEvent.click(within(stage()).getByTestId('for-you-undo'));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(stage()).getByTestId('for-you-next'));
+    expect(shownRows()[1]).toHaveFocus();
+    expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(other.statement);
+  });
+
+  it('offers no next item on the last row', () => {
+    renderView(reads({ ...asked, asSent: asked, left: true }), { answers: withTurn({ outcome: 'written', undo: 'ready' }) });
+    expect(within(stage()).queryByTestId('for-you-next')).toBeNull();
+  });
+
+  it('keeps a contradicted question waiting, its answer under it and the agent quoted', () => {
+    const passage = { line: 4, text: 'One cache.', stamp: "(a person's answer, 1970-01-31)", under: asked.statement };
+    renderView(reads(asked), { answers: withTurn({ outcome: 'keptOpen', passage, said: 'The code holds two caches.', undo: 'ready' }) });
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
+    expect(within(row()).getByTestId('for-you-mark')).toHaveTextContent(enMessages.forYou.mark.keptOpen);
+    expect(within(stage()).getByTestId('for-you-said')).toHaveTextContent('“The code holds two caches.”');
+    expect(within(stage()).getByTestId('for-you-typed')).toHaveTextContent(typed);
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveAttribute('placeholder', enMessages.forYou.answer.again);
+  });
+
+  it('never says written for what the document does not hold, and gives the words back where they can go again', () => {
+    for (const [outcome, says, again] of [
+      ['notWritten', 'Your answer was not written.', true],
+      ['unchanged', 'Claude Code did not finish.', true],
+      ['lost', 'Atlas could not find your answer', false],
+      ['partly', 'The document was partly changed.', false],
+      [null, 'Atlas could not read the document', false],
+    ] as const) {
+      renderView(reads(asked), { answers: withTurn({ outcome }, { draftOf: () => (again ? typed : '') }) });
+      expect(within(stage()).getByTestId('for-you-turn')).toHaveTextContent(says);
+      expect(stage()).not.toHaveTextContent(enMessages.forYou.turn.written);
+      if (again) expect(field()).toHaveValue(typed);
+      else expect(within(stage()).getByTestId('for-you-open-document')).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('files a partly changed document by whether it still asks: waiting on one side, to check on the other', () => {
+    const heading = () => within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 });
+    const answers = withTurn({ outcome: 'partly', undo: 'ready' });
+    const { update } = renderView(reads(asked), { answers });
+    expect(heading()).toHaveTextContent(/^Questions to answer1$/);
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to answer');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
+    update(reads({ ...asked, asSent: asked, left: true }), answers);
+    expect(heading()).toHaveTextContent(/^Questions to check$/);
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Questions to check');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
+  });
+
+  it('says an answer did not go when its document could not be read, and lets it go again', () => {
+    const onSend = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, unreadOf: () => true, onSend }) });
+    const send = within(stage()).getByTestId('for-you-record');
+    expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked.unread);
+    expect(field()).toHaveValue(typed);
+    fireEvent.click(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no agent to connect while it still looks for one', () => {
+    renderView(reads(asked), { answers: answersOf({ agent: null, checking: true, draftOf: () => typed }) });
+    expect(within(stage()).queryByTestId('for-you-connect')).toBeNull();
+    expect(within(stage()).getByTestId('for-you-record')).toBeDisabled();
+  });
+
+  it('says why an undo was refused, and offers the document instead of a second Undo', () => {
+    renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo: { refused: 'edited' } }) });
+    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent('Not undone: capabilities/cache.md.');
+    expect(within(stage()).queryByTestId('for-you-undo')).toBeNull();
+    expect(within(stage()).getByTestId('for-you-open-document')).toBeInTheDocument();
+    cleanup();
+    renderView(reads(asked), { answers: withTurn({ outcome: 'written', undo: { failed: 'write-failed' } }) });
+    expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(enMessages.forYou.turn.undoFailed);
+    expect(within(stage()).getByTestId('for-you-undo')).toBeEnabled();
   });
 });

@@ -1,0 +1,81 @@
+import type { AnswerOutcome, AnswerPassage } from '@/features/question-answer';
+import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+
+/**
+ * What the question's item shows: `planned` before anything is sent; `connecting`, `writing` and
+ * `asking` while the turn runs; then what the document says became of the answer, or `unread`.
+ */
+export type AnswerStage = 'planned' | 'connecting' | 'writing' | 'asking' | AnswerOutcome | 'unread' | 'undone';
+
+export function answerStageOf(turn: AnswerTurn | null): AnswerStage {
+  if (turn === null) return 'planned';
+  if (turn.phase === 'settled') return turn.outcome ?? 'unread';
+  if (turn.phase === 'stopping' || turn.phase === 'reading') return 'writing';
+  return turn.phase;
+}
+
+/** The turn still runs: its answer cannot be edited or sent again, and its question is out of the counts. */
+export function isUnderWay(turn: AnswerTurn | null): boolean {
+  return turn !== null && turn.phase !== 'settled' && turn.phase !== 'undone';
+}
+
+/** The person's words and what the document holds stand as one pair: there is nothing to type here any more. */
+const PAIRED: ReadonlySet<AnswerStage> = new Set(['written', 'lost', 'partly', 'unread']);
+export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
+
+/** Whether the question has left its document. */
+export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
+
+/**
+ * Where a question stands by its document, not by its turn: `asked` while the document asks it, so
+ * it waits and counts; `answered` while its answer is being written or stands there; `check` when
+ * it is gone and Atlas cannot say the answer took its place.
+ */
+export type QuestionStanding = 'asked' | 'answered' | 'check';
+
+/** What a question's group and its item are called, by where it stands. */
+export const QUESTION_GROUP = { asked: 'groupQuestions', answered: 'groupAnswered', check: 'groupCheck' } as const satisfies Record<QuestionStanding, string>;
+
+export function questionStandingOf(row: { left?: boolean }, turn: AnswerTurn | null): QuestionStanding {
+  const stage = answerStageOf(turn);
+  if (isUnderWay(turn) || stage === 'written') return 'answered';
+  if (stage === 'lost') return 'check';
+  // An undone question is back in its document, whether or not the rows were read again yet.
+  if (!row.left || stage === 'undone') return 'asked';
+  return stage === 'keptOpen' ? 'answered' : 'check';
+}
+
+export type RowMark = 'draft' | 'writing' | 'asking' | 'written' | 'keptOpen';
+
+/** What the queue says of a question the person has begun to answer; `null` for one they have not. */
+export function rowMarkOf(turn: AnswerTurn | null, draft: string): RowMark | null {
+  const stage = answerStageOf(turn);
+  if (stage === 'connecting' || stage === 'writing') return 'writing';
+  if (stage === 'asking' || stage === 'written') return stage;
+  // The words stand beside what the document holds, with no field to go on writing in.
+  if (isPaired(stage)) return null;
+  if (draft.trim() !== '') return 'draft';
+  return stage === 'keptOpen' ? 'keptOpen' : null;
+}
+
+/** The heading of the document's section an answer stands under, for opening the document there; `null` in its opening. */
+export function answerSectionOf(document: RowDocument | null, passage: AnswerPassage | null): 'Includes' | 'Excludes' | 'Uncertainty' | null {
+  if (!passage) return null;
+  if (passage.under !== null) return 'Uncertainty';
+  const holds = (lines: readonly string[] = []) => lines.some((line) => line.includes(passage.text));
+  return holds(document?.includes) ? 'Includes' : holds(document?.excludes) ? 'Excludes' : null;
+}
+
+/**
+ * What the turn added, out of a passage that also holds what stood before it. The reader takes a
+ * whole paragraph as the passage, since nothing in a paragraph marks where an answer begins; the
+ * question and the document as they were before the turn do. O(length of the document's text).
+ */
+export function addedWords(passage: string, before: RowDocument | null, statement: string): string {
+  const earlier = [statement, ...(before === null ? [] : [before.definition, ...before.excludes, ...before.includes, ...before.unverified.map((line) => line.statement)])]
+    .filter((text): text is string => Boolean(text) && passage.startsWith(text!))
+    .sort((a, b) => b.length - a.length)[0];
+  const rest = earlier ? passage.slice(earlier.length).trim() : '';
+  return rest || passage;
+}

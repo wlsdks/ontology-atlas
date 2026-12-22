@@ -1,0 +1,401 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { askServeProgram, documentAnswersIn } from '../../scripts/design/look/source-text-program.mjs';
+import type { ForYouVaultRows } from '../../src/shared/lib/vault-folder/native-vault/tauri-for-you';
+import { A_SECOND_PARAGRAPH, dropQuestion, INTO_THE_COVERS_LIST, joinQuestion, UNDER_ITS_QUESTION, type AnswerTrial } from './for-you-answer-trials';
+import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
+import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
+import { openFolderFromFirstRun } from './open-folder';
+import { waitForAnimationsDone } from './settle';
+
+/**
+ * A question answered from Needs you. A stand-in agent changes the document, or does not, and
+ * always says it is done; the documents are Markdown held here and read by the app's own Rust
+ * reader, so what the page says of an answer comes from the document. The undo store is a stub that
+ * puts a turn's text back; `crates/agent-undo` proves the real one.
+ */
+class Documents {
+  readonly texts = new Map<string, string>();
+  readonly atStart: ReadonlyMap<string, string>;
+  unreadable = false;
+  private readonly groups: { id: string; turn: number; undone: boolean; undoUnfinished: boolean; files: { path: string; change: 'modified'; heldBack: null }[] }[] = [];
+  private readonly before = new Map<string, { slug: string; text: string }>();
+  private turn = 0;
+
+  constructor(trials: readonly AnswerTrial[]) {
+    for (const trial of trials) this.texts.set(trial.slug, trial.text);
+    this.atStart = new Map(this.texts);
+  }
+
+  /** The agent's write, recorded for undo as the app's store records it. */
+  write(slug: string, change: (text: string) => string): string {
+    const text = this.texts.get(slug)!;
+    const next = change(text);
+    expect(next, 'the write changed nothing').not.toBe(text);
+    const id = `group-${this.groups.length + 1}`;
+    this.before.set(id, { slug, text });
+    this.texts.set(slug, next);
+    this.groups.push({ id, turn: this.turn, undone: false, undoUnfinished: false, files: [{ path: `${slug}.md`, change: 'modified', heldBack: null }] });
+    return next;
+  }
+
+  private async rows(locale: string, answered: string[]): Promise<ForYouVaultRows> {
+    const read = await askServeProgram({ command: 'for_you_rows_in_texts', notes: [...this.texts], locale, answered });
+    if ('error' in read) throw new Error(read.error);
+    return read.ok as ForYouVaultRows;
+  }
+
+  private changes(conversationId: unknown) {
+    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null };
+  }
+
+  /** What Rust answers a command with; `undefined` leaves it to the harness. */
+  async answer(command: string, args: Record<string, unknown>): Promise<{ ok: unknown } | { error: string } | null> {
+    switch (command) {
+      case 'for_you_rows':
+        return { ok: await this.rows(String(args.locale), args.answered as string[]) };
+      case 'for_you_row_count':
+        return { ok: (await this.rows('en', [])).questions.length };
+      case 'document_answers':
+        if (this.unreadable) return { error: 'the document could not be read' };
+        return { ok: await documentAnswersIn(Object.fromEntries([...this.texts].map(([slug, text]) => [`${slug}.md`, text])), String(args.slug)) };
+      case 'agent_undo_begin_turn':
+        this.turn += 1;
+        return null;
+      case 'agent_undo_changes':
+        return { ok: this.changes(args.conversationId) };
+      case 'agent_undo_undo': {
+        const group = this.groups.find((candidate) => candidate.id === args.groupId)!;
+        const held = this.before.get(group.id)!;
+        this.texts.set(held.slug, held.text);
+        group.undone = true;
+        return { ok: { restored: [`${held.slug}.md`], refused: [], changes: this.changes(args.conversationId) } };
+      }
+      default:
+        return null;
+    }
+  }
+}
+
+const COMMANDS = ['for_you_rows', 'for_you_row_count', 'document_answers', 'agent_undo_begin_turn', 'agent_undo_changes', 'agent_undo_undo'];
+
+async function installDocuments(page: Page, documents: Documents) {
+  await page.exposeFunction('__answerDocuments', (command: string, args: Record<string, unknown>) => documents.answer(command, args));
+  await page.addInitScript((commands) => {
+    type Answer = { ok: unknown } | { error: string } | null;
+    const host = window as unknown as {
+      __answerDocuments(command: string, args: Record<string, unknown>): Promise<Answer>;
+      __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+    };
+    const inner = host.__TAURI_INTERNALS__.invoke.bind(host.__TAURI_INTERNALS__);
+    host.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
+      const answered = commands.includes(command) ? await host.__answerDocuments(command, args) : null;
+      if (answered === null) return inner(command, args);
+      if ('error' in answered) throw new Error(answered.error);
+      return answered.ok;
+    };
+  }, COMMANDS);
+}
+
+const LONG = INTO_THE_COVERS_LIST;
+const SHORT = A_SECOND_PARAGRAPH;
+
+/** Leaves for the map, and is gone from the page before anything else happens. */
+async function leave(page: Page) {
+  await page.getByTestId('app-nav-rail-item-map').or(page.getByTestId('app-nav-rail-item-topology')).first().click();
+  await expect(page.getByTestId('for-you')).toHaveCount(0);
+}
+
+const rowOf = (page: Page, asked: AnswerTrial) => page.locator('[data-testid="for-you-row"][data-row-kind="question"]').filter({ hasText: asked.question });
+const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage-phase="leave"])');
+const field = (page: Page) => stageOf(page).getByTestId('answer-field');
+const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
+const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
+const badge = (page: Page) => page.getByTestId('app-nav-rail-badge-forYou');
+
+interface Opened {
+  harness: LibraryWorkHarness;
+  documents: Documents;
+}
+
+async function openNeedsYou(page: Page, asked: readonly AnswerTrial[] = [LONG, SHORT], options: Parameters<typeof installLibraryWorkHarness>[1] = {}, locale: 'en' | 'ko' = 'en'): Promise<Opened> {
+  // The folder holds the documents from the start, so an answer changes one and adds none.
+  const files = { 'project.md': '---\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n', ...Object.fromEntries(asked.map((trial) => [`${trial.slug}.md`, trial.text])) };
+  const harness = await installLibraryWorkHarness(page, { runtimeId: 'claude-acp', files, ...options });
+  const documents = new Documents(asked);
+  await installDocuments(page, documents);
+  await openFolderFromFirstRun(page, 'en');
+  if (locale !== 'en') await page.goto(`/${locale}/topology/?guides=off`);
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await expect(rowOf(page, asked[0]!)).toBeVisible();
+  return { harness, documents };
+}
+
+const prompts = async (harness: LibraryWorkHarness, page: Page) => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+
+/** Types an answer and sends it with the key, then waits for the agent to have it. */
+async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
+  const before = await prompts(harness, page);
+  await rowOf(page, trial).click();
+  await field(page).fill(trial.typed);
+  await field(page).press('ControlOrMeta+Enter');
+  await expect.poll(() => prompts(harness, page)).toBe(before + 1);
+  await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
+}
+
+/** Claude's two events for an Atlas call as its adapter recorded them, made about one concept write. */
+const [CLAUDE_CALL, CLAUDE_CALL_DONE] = CLAUDE_HISTORY.filter((update) => update.toolCallId === 'toolu_1');
+function conceptWrite(toolCallId: string, rawInput: Record<string, unknown>) {
+  const named = { toolCallId, _meta: { claudeCode: { toolName: 'mcp__atlas-vault__patch_concept' } } };
+  const call = { ...CLAUDE_CALL, ...named, name: 'mcp__atlas-vault__patch_concept', title: 'atlas-vault: patch_concept', rawInput };
+  return [call, { ...CLAUDE_CALL_DONE, ...named }].map((update) => update as unknown as LibraryWorkToolCall);
+}
+
+/** The agent changes the document through Atlas's tool, or does not, and closes with the same words either way. */
+async function finish(page: Page, { harness, documents }: Opened, trial: AnswerTrial, change: ((text: string) => string) | null = trial.write) {
+  if (change !== null) {
+    const next = documents.write(trial.slug, change);
+    const [called, done] = conceptWrite(`write-${trial.slug}`, { slug: trial.slug, body: next });
+    await harness.tool(page, called!);
+    await harness.mutateSource(page, `${trial.slug}.md`, next);
+    await harness.tool(page, done!);
+  }
+  await harness.answer(page, trial.reply);
+}
+
+test.describe('a question answered where it is read', () => {
+  test.use({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
+
+  test('stands written beside the words as typed, out of every count, and leaves once seen', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await expect(badge(page)).toHaveText('2');
+    await send(page, opened, LONG);
+    // Out of the counts from the press, with the keys back in the queue.
+    await expect(badge(page)).toHaveText('1');
+    await expect(rowOf(page, LONG)).toBeFocused();
+    await expect(rowOf(page, LONG).getByTestId('for-you-mark')).toHaveText('Writing');
+    // A second answer can be typed meanwhile, and not sent.
+    await rowOf(page, SHORT).click();
+    await field(page).fill(SHORT.typed);
+    await expect(stageOf(page).getByTestId('for-you-record')).toBeDisabled();
+    await field(page).press('ControlOrMeta+Enter');
+    expect(await prompts(opened.harness, page)).toBe(1);
+
+    await rowOf(page, LONG).click();
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveText('Written into the document');
+    await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(LONG.written);
+    await expect(stageOf(page).getByTestId('for-you-own')).toHaveText(LONG.typed);
+    await expect(badge(page)).toHaveText('1');
+    await stageOf(page).getByTestId('for-you-next').click();
+    await expect(rowOf(page, SHORT)).toBeFocused();
+    await expect(field(page)).toHaveValue(SHORT.typed);
+
+    // Seen, then left: only the open question is there on return.
+    await leave(page);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(rowOf(page, SHORT)).toBeVisible();
+    await expect(rowOf(page, LONG)).toHaveCount(0);
+  });
+
+  test('marks an answer among what the document covers, addresses it there, and never scrolls by itself', async ({ page }) => {
+    const opened = await openNeedsYou(page, [INTO_THE_COVERS_LIST]);
+    await send(page, opened, INTO_THE_COVERS_LIST);
+    await finish(page, opened, INTO_THE_COVERS_LIST);
+    await expect(stageOf(page).getByTestId('for-you-document-includes').getByTestId('for-you-added')).toHaveText(INTO_THE_COVERS_LIST.written);
+    await expect(stageOf(page).getByTestId('for-you-added')).toHaveCount(1);
+    expect(await stageOf(page).locator('[data-pane-scroll]').evaluateAll((panes) => panes.every((pane) => pane.scrollTop === 0))).toBe(true);
+    await stageOf(page).getByTestId('for-you-open-document').click();
+    await expect(page).toHaveURL(/\/docs\/\?slug=.*organization-folder.*#includes$/);
+  });
+
+  test('lets the passage speak alone when it stands where this page shows nothing', async ({ page }) => {
+    const opened = await openNeedsYou(page, [A_SECOND_PARAGRAPH]);
+    await send(page, opened, A_SECOND_PARAGRAPH);
+    await finish(page, opened, A_SECOND_PARAGRAPH);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(stageOf(page).getByTestId('for-you-passage')).toContainText(A_SECOND_PARAGRAPH.written);
+    await expect(stageOf(page).getByTestId('for-you-definition')).toBeVisible();
+    await expect(stageOf(page).getByTestId('for-you-added')).toHaveCount(0);
+  });
+
+  test("quotes the opening of a long reply without its marks, and keeps Undo and the document in view", async ({ page }) => {
+    const opened = await openNeedsYou(page, [UNDER_ITS_QUESTION]);
+    await send(page, opened, UNDER_ITS_QUESTION);
+    await finish(page, opened, UNDER_ITS_QUESTION);
+    const said = stageOf(page).getByTestId('for-you-said');
+    await expect(said).toContainText('어긋나는 점:');
+    await expect(said).not.toContainText('**');
+    for (const id of ['for-you-undo', 'for-you-see-conversation', 'for-you-definition']) await expect(stageOf(page).getByTestId(id)).toBeInViewport();
+    await expect(rowOf(page, UNDER_ITS_QUESTION).getByTestId('for-you-mark')).toHaveText('Still open');
+  });
+
+  for (const { name, change, stage, counted } of [
+    { name: 'the agent wrote nothing', change: null, stage: 'notWritten', counted: true },
+    { name: 'the agent only removed the question', change: dropQuestion(LONG), stage: 'lost', counted: false },
+    { name: 'the agent left the question and put the answer under it', change: UNDER_ITS_QUESTION.write, stage: 'keptOpen', counted: true },
+    { name: "the agent wrote the answer on the question's own line", change: joinQuestion(LONG), stage: 'partly', counted: false },
+  ] as const) {
+    test(`never says written when ${name} and says it is done`, async ({ page }) => {
+      const opened = await openNeedsYou(page, [LONG]);
+      await send(page, opened, LONG);
+      await finish(page, opened, LONG, change);
+      await expect(turnLine(page)).toHaveAttribute('data-answer-stage', stage);
+      await expect(stageOf(page)).not.toContainText('Written into the document');
+      await expect(rowOf(page, LONG)).toBeVisible();
+      await expect(page.getByTestId('for-you-group-questions')).toContainText(counted ? 'Questions to answer' : 'Questions to check');
+      await expect(page.getByTestId('for-you-head')).toContainText(counted ? '1 question waiting' : 'Nothing');
+      if (counted) await expect(badge(page)).toHaveText('1');
+      else await expect(badge(page)).toHaveCount(0);
+      if (stage === 'notWritten') await expect(field(page)).toHaveValue(LONG.typed);
+      if (stage === 'keptOpen') await expect(field(page)).toHaveValue('');
+    });
+  }
+
+  test('an undo takes back the second answer alone, to the byte, and puts its words back in the field', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, SHORT);
+    await finish(page, opened, SHORT);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await send(page, opened, LONG);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+
+    await stageOf(page).getByTestId('for-you-undo').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'undone');
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(badge(page)).toHaveText('1');
+    expect(opened.documents.texts.get(LONG.slug)).toBe(LONG.text);
+    expect(opened.documents.texts.get(SHORT.slug)).toBe(SHORT.write(SHORT.text));
+    await rowOf(page, SHORT).click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+  });
+
+  test('cannot be sent while an agent is stopped in the map, whose request stays open', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
+    await page.goto('/en/topology/?guides=off');
+    await page.getByTestId('topology-vault-agent-toggle').click();
+    const chat = page.getByTestId('acp-chat-panel');
+    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    await chat.getByRole('textbox').fill('Run the tests.');
+    await page.getByTestId('acp-chat-send').click();
+    await opened.harness.read(page);
+    await opened.harness.wait(page);
+    await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+
+    const sent = await prompts(opened.harness, page);
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    await expect(stageOf(page).getByTestId('for-you-record')).toBeDisabled();
+    await expect(stageOf(page)).toContainText('Answer the stopped agent first.');
+    await field(page).press('ControlOrMeta+Enter');
+    expect(await prompts(opened.harness, page)).toBe(sent);
+    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveCount(1);
+  });
+
+  test('waits here for a person who left while it was being written', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await leave(page);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'writing');
+    await expect(field(page)).toHaveAttribute('readonly', '');
+    await leave(page);
+    await finish(page, opened, LONG);
+    await page.getByTestId('app-nav-rail-item-forYou').click();
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(rowOf(page, LONG).getByTestId('for-you-mark')).toHaveText('Written');
+  });
+
+  test('keeps the run card off its own item, and shows it beside any other', async ({ page }) => {
+    const opened = await openNeedsYou(page);
+    await send(page, opened, LONG);
+    await expect(runCard(page)).toHaveCount(0);
+    await rowOf(page, SHORT).click();
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'running');
+    await rowOf(page, LONG).click();
+    await expect(runCard(page)).toHaveCount(0);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(runCard(page)).toHaveCount(0);
+    // Read here, so the card has nothing left to say beside another item.
+    await rowOf(page, SHORT).click();
+    await expect(field(page)).toBeVisible();
+    await expect(runCard(page)).toHaveCount(0);
+  });
+
+  test('the card on another screen names the document Claude wrote, and opens the conversation', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    await send(page, opened, LONG);
+    await leave(page);
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'running');
+    await finish(page, opened, LONG);
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'written');
+    await expect(runCard(page).getByTestId('work-run-title')).toHaveText('1 file written');
+    await expect(runCard(page).getByTestId('work-run-detail')).toContainText('organization-folder');
+    await runCard(page).getByTestId('work-run-open-conversation').click();
+    await expect(page.getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
+  });
+
+  test('the request the answer waits on is a row here, answered on its card', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG, SHORT], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
+    await send(page, opened, LONG);
+    await opened.harness.read(page);
+    await opened.harness.wait(page);
+    await expect(turnLine(page)).toHaveText('Codex needs your permission');
+    await stageOf(page).getByTestId('for-you-see-request').click();
+    await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveAttribute('aria-current', 'true');
+    // Shown here, so no card asks it a second time; beside another item the card asks it.
+    await expect(runCard(page)).toHaveCount(0);
+    await rowOf(page, SHORT).click();
+    await expect(runCard(page)).toHaveAttribute('data-phase', 'asking');
+  });
+
+  test('sends nothing when the document cannot be read first, and keeps the words', async ({ page }) => {
+    const opened = await openNeedsYou(page, [LONG]);
+    opened.documents.unreadable = true;
+    await rowOf(page, LONG).click();
+    await field(page).fill(LONG.typed);
+    await stageOf(page).getByTestId('for-you-record').click();
+    await expect(stageOf(page)).toContainText('Atlas could not read the document, so nothing was sent.');
+    await expect(field(page)).toHaveValue(LONG.typed);
+    await expect(stageOf(page).getByTestId('for-you-record')).toBeEnabled();
+    expect(await prompts(opened.harness, page)).toBe(0);
+  });
+});
+
+/** With `FOR_YOU_SHOTS=<dir>`, the results a real agent's answers reach, at the widths the design names. */
+const SHOTS = process.env.FOR_YOU_SHOTS;
+test.describe('an answer, captured', () => {
+  test.skip(!SHOTS, 'set FOR_YOU_SHOTS to a folder to capture');
+  test.use({ colorScheme: 'dark' });
+  const CAPTURES = [
+    { name: 'written-covers', trial: INTO_THE_COVERS_LIST, change: INTO_THE_COVERS_LIST.write, stage: 'written' },
+    { name: 'written-paragraph', trial: A_SECOND_PARAGRAPH, change: A_SECOND_PARAGRAPH.write, stage: 'written' },
+    { name: 'keptOpen', trial: UNDER_ITS_QUESTION, change: UNDER_ITS_QUESTION.write, stage: 'keptOpen' },
+    { name: 'partly', trial: INTO_THE_COVERS_LIST, change: joinQuestion(INTO_THE_COVERS_LIST), stage: 'partly' },
+    { name: 'lost', trial: INTO_THE_COVERS_LIST, change: dropQuestion(INTO_THE_COVERS_LIST), stage: 'lost' },
+    { name: 'notWritten', trial: INTO_THE_COVERS_LIST, change: null, stage: 'notWritten' },
+  ] as const;
+  for (const { locale, width, height } of [
+    { locale: 'ko', width: 1040, height: 720 },
+    { locale: 'ko', width: 1440, height: 900 },
+    { locale: 'ko', width: 1728, height: 1084 },
+    { locale: 'en', width: 1440, height: 900 },
+  ] as const) {
+    for (const { name, trial, change, stage } of CAPTURES) {
+      test(`${name} in ${locale} at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        const opened = await openNeedsYou(page, [trial], {}, locale);
+        await send(page, opened, trial);
+        await finish(page, opened, trial, change);
+        await expect(turnLine(page)).toHaveAttribute('data-answer-stage', stage);
+        await page.mouse.move(0, 0);
+        await waitForAnimationsDone(page.locator('body'));
+        await page.screenshot({ path: `${SHOTS}/${locale}_turn-${name}@${width}.png` });
+      });
+    }
+  }
+});
