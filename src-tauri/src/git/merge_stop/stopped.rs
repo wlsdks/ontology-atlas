@@ -75,6 +75,12 @@ pub(super) struct Stopped {
 }
 
 impl Stopped {
+    /// What each commit that is merged holds, ours first.
+    pub(super) fn sides(&self, repo_root: &Path) -> Result<Vec<Entries>, String> {
+        let commits = std::iter::once(&self.head).chain(&self.heads);
+        commits.map(|commit| tree(repo_root, commit)).collect()
+    }
+
     /// `None` when nothing is unfinished.
     pub(super) fn read(repo_root: &Path) -> Result<Option<Self>, String> {
         let operation = hardened_repository(repo_root)

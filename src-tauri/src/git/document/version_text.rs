@@ -277,6 +277,7 @@ impl Folder {
         let search = [
             "grep",
             "--untracked",
+            "--no-color",
             "--no-recurse-submodules",
             "--files-with-matches",
             "-z",
