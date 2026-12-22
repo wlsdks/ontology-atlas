@@ -1,3 +1,5 @@
+use super::is_secret_name;
+use super::raw_diff::{Change, DiffedFile};
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
 use crate::git::passages::git_passages;
@@ -136,4 +138,55 @@ fn an_ignore_file_keeps_its_patch() {
     let answer = serde_json::to_value(answer).unwrap();
     assert!(answer["diff"].as_str().unwrap().contains("+two"));
     assert_eq!(answer["withheld"], json!([]));
+}
+
+/// Only a dotfile known by name is shown, and none in a folder that says secret.
+#[test]
+fn a_name_the_code_reader_refuses_is_withheld() {
+    for shown in [
+        "a.md",
+        "docs/.gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        ".ontology-atlasignore",
+    ] {
+        assert!(!is_secret_name(shown), "{shown}");
+    }
+    for withheld in [
+        ".env",
+        "notes.git/.env",
+        "notes.git/credentials/a.md",
+        "credentials/.gitignore",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".docker/config.json",
+        ".kube/config",
+        ".vault_pass",
+    ] {
+        assert!(is_secret_name(withheld), "{withheld}");
+    }
+}
+
+/// Past its limit Git pairs nothing and says nothing, so any new text could be the secret one.
+#[test]
+fn a_change_too_large_to_compare_withholds_every_new_text() {
+    let file = |code: &str, name: String| DiffedFile {
+        code: code.to_string(),
+        old_id: "0".to_string(),
+        new_id: "1".to_string(),
+        withheld: is_secret_name(&name),
+        names: vec![name],
+    };
+    let change = |count: usize, gone: &str| {
+        let mut files = vec![file("D", gone.to_string()), file("M", "kept.md".into())];
+        files.extend((1..count).map(|n| file("D", format!("old/{n}.md"))));
+        files.extend((0..count).map(|n| file("A", format!("new/{n}.md"))));
+        let rewritten = files.clone();
+        let mut change = Change { files };
+        change.withhold_moved(&rewritten);
+        change.files.iter().filter(|file| file.withheld).count()
+    };
+    assert_eq!(change(1_001, ".env"), 1_002);
+    assert_eq!(change(1_000, ".env"), 1);
+    assert_eq!(change(1_001, "a.md"), 0);
 }

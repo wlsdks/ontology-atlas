@@ -410,3 +410,17 @@ fn a_long_body_is_cut_and_says_so() {
         }
     );
 }
+
+/// The list of the whole folder pairs the two names; one document's own list has only the new one.
+#[test]
+fn a_renamed_documents_own_history_counts_no_rewrite() {
+    let scratch = Scratch::new("history-one-renamed");
+    scratch.commit("a.md", "one two three four five six\n");
+    scratch.git(&["mv", "a.md", "b.md"]);
+    scratch.git(&["commit", "-qm", "rename"]);
+    for path in [Some("b.md".to_string()), None] {
+        let rows = git_history(scratch.vault(), Some(1), path).unwrap();
+        let words = serde_json::to_value(&rows).unwrap()[0]["words"].clone();
+        assert_eq!(words, serde_json::json!({ "added": 0, "removed": 0 }));
+    }
+}

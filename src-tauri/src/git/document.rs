@@ -13,7 +13,7 @@ use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
-use withheld::{FileOnDisk, Withheld, is_secret_name, read_without_links, withheld_names};
+use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
 #[cfg(test)]
 mod tests;
@@ -85,24 +85,20 @@ fn text_in_folder(vault_dir: &Path, repo_root: &Path, repo_rel: &str) -> Result<
 /// What `commit` changed in one document, against its first parent.
 fn diff_at_commit(
     repo_root: &Path,
-    vault_spec: &str,
     repo_rel: String,
     commit: &str,
 ) -> Result<GitDocumentDiffResult, String> {
-    let commit = validate_restore_source(commit)?;
-    // As `git_commit_diff`: a clean merge's combined diff is empty.
-    let shown = ["show", "--format=", "--diff-merges=first-parent", &commit];
-    let names = withheld_names(repo_root, &shown, vault_spec)
-        .map_err(|_| coded("restore-source-missing", ""))?;
-    if names.contains(&repo_rel) {
+    let commit = NamedCommit::read(repo_root, &validate_restore_source(commit)?)?;
+    if GuardedChange::of_commit(repo_root, &commit)?.would_print(&repo_rel) {
         return Ok(GitDocumentDiffResult::withheld(
             repo_rel,
             false,
             Withheld::SecretName,
         ));
     }
-    let mut args = shown.to_vec();
-    args.extend([WHOLE, "--no-color", "--", &repo_rel]);
+    // As `git_commit_diff`: a clean merge's combined diff is empty.
+    let mut args = vec!["show", "--format=", "--diff-merges=first-parent"];
+    args.extend([&commit.hash, WHOLE, "--no-color", "--", &repo_rel]);
     let out = run_git(repo_root, &args)?;
     if !out.success {
         return Err(coded("restore-source-missing", ""));
@@ -143,13 +139,23 @@ pub fn git_document_diff(
         }
 
         if let Some(hash) = source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            return diff_at_commit(&repo_root, &vault_spec, repo_rel, hash);
+            return diff_at_commit(&repo_root, repo_rel, hash);
         }
 
         let rows = get_porcelain_status(&repo_root, &repo_rel)?;
         let untracked = rows
             .iter()
             .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
+        let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &vault_spec)?;
+        let is_withheld =
+            guard.would_print(&repo_rel) || previous_rel.iter().any(|name| guard.would_print(name));
+        if is_withheld {
+            return Ok(GitDocumentDiffResult::withheld(
+                repo_rel,
+                untracked,
+                Withheld::SecretName,
+            ));
+        }
         if untracked {
             let raw = match text_in_folder(&vault_dir, &repo_root, &repo_rel) {
                 Ok(raw) => raw,
@@ -167,22 +173,12 @@ pub fn git_document_diff(
             }
             return Ok(cap_document_diff(repo_rel, diff, true));
         }
-        let names = withheld_names(&repo_root, &["diff", "HEAD"], &vault_spec);
-        if names.as_ref().is_ok_and(|names| names.contains(&repo_rel)) {
-            return Ok(GitDocumentDiffResult::withheld(
-                repo_rel,
-                false,
-                Withheld::SecretName,
-            ));
-        }
         let mut args: Vec<&str> = vec!["diff", WHOLE, "--no-color", "HEAD", "--", &repo_rel];
         if let Some(previous) = previous_rel.as_deref() {
             args.push(previous);
         }
         let out = run_git(&repo_root, &args)?;
         let diff = if out.success {
-            // Without the names, nothing says this text did not come from a secret file.
-            names?;
             out.stdout
         } else {
             let mut staged: Vec<&str> = vec!["diff", WHOLE, "--no-color", "--", &repo_rel];
@@ -192,8 +188,9 @@ pub fn git_document_diff(
             run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
         };
         // A pure rename has no content lines, so the document itself is returned under a
-        // header that already says the name changed.
+        // header that already says the name changed. A clean document has nothing to show.
         if previous_rel.is_some()
+            && !rows.is_empty()
             && !diff
                 .lines()
                 .any(|line| line.starts_with('+') || line.starts_with('-'))
@@ -322,13 +319,61 @@ pub(super) fn validate_restore_source(source: &str) -> Result<String, String> {
     if trimmed == "HEAD" {
         return Ok(trimmed.into());
     }
-    let hex =
-        trimmed.len() >= 7 && trimmed.len() <= 40 && trimmed.chars().all(|c| c.is_ascii_hexdigit());
+    let hex = (7..=40).contains(&trimmed.len()) && trimmed.chars().all(|c| c.is_ascii_hexdigit());
     if hex {
         Ok(trimmed.to_ascii_lowercase())
     } else {
         Err(coded("restore-source-invalid", ""))
     }
+}
+
+/// A commit this computer holds. An id that names a file or a folder is none: `git show` prints
+/// such an object whole, whatever path it is asked for.
+#[derive(Debug, Clone)]
+pub(super) struct NamedCommit {
+    pub(super) hash: String,
+    /// `None` for a first commit, and for one whose parent a shallow clone left out.
+    pub(super) first_parent: Option<String>,
+    pub(super) is_merge: bool,
+}
+
+impl NamedCommit {
+    /// `parents` as `%P` gives them.
+    pub(super) fn new(hash: &str, parents: &str) -> Self {
+        let mut parents = parents.split_whitespace().map(str::to_string);
+        Self {
+            hash: hash.to_string(),
+            first_parent: parents.next(),
+            is_merge: parents.next().is_some(),
+        }
+    }
+
+    /// `name` is hexadecimal or `HEAD`: the caller checked it.
+    pub(super) fn read(repo_root: &Path, name: &str) -> Result<Self, String> {
+        let commit = format!("{name}^{{commit}}");
+        let args = ["log", "--no-walk", "--format=%H %P", "--end-of-options"];
+        let out = run_git(repo_root, &[&args[..], &[&commit, "--"]].concat())?;
+        match out.stdout.trim_end().split_once(' ') {
+            Some((hash, parents)) if out.success => Ok(Self::new(hash, parents)),
+            None if out.success => Ok(Self::new(out.stdout.trim_end(), "")),
+            _ => Err(coded("restore-source-missing", "")),
+        }
+    }
+}
+
+/// Whether `commit` holds a plain file at `path`, not a link, a folder or another repository;
+/// `None` when it holds nothing there.
+pub(super) fn is_file_at(
+    repo_root: &Path,
+    commit: &str,
+    path: &str,
+) -> Result<Option<bool>, String> {
+    let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
+    let listed = run_git(repo_root, &list)?;
+    if !listed.success {
+        return Err(coded("git-command-failed", listed.stderr));
+    }
+    Ok((!listed.stdout.is_empty()).then(|| listed.stdout.starts_with("100")))
 }
 
 /// What the page showed of the document when the person confirmed that its content goes: git keeps

@@ -365,3 +365,51 @@ fn a_link_is_followed_neither_at_a_commit_nor_on_disk() {
         (&Value::Null, &Value::Null)
     );
 }
+
+/// The ruling this module's comment states: only the change that moved it is guarded.
+#[test]
+fn a_moved_secret_is_an_ordinary_document_in_later_commits() {
+    let scratch = Scratch::new("version-after-rename");
+    fs::create_dir_all(scratch.work.join("credentials")).unwrap();
+    scratch.commit("credentials/a.md", "hunter2 opens the server\n");
+    scratch.git(&["mv", "credentials/a.md", "a.md"]);
+    scratch.git(&["commit", "-qm", "rename"]);
+    assert_eq!(at(&scratch, "a.md", "HEAD"), GitVersionText::SecretName);
+    scratch.commit("a.md", "it opens the server\n");
+    let edit = scratch.git(&["rev-parse", "HEAD"]);
+    let earlier = serde_json::to_value(before(&scratch, "a.md", &edit)).unwrap();
+    assert_eq!(earlier["text"], "hunter2 opens the server\n");
+}
+
+/// Its commit changed more text than one read may hold.
+#[test]
+fn a_document_in_a_huge_commit_has_its_text_before() {
+    let scratch = Scratch::new("before-huge");
+    let commit = |word: &str| {
+        let text = format!("{word} ").repeat(80_000);
+        for n in 0..45 {
+            fs::write(scratch.work.join(format!("d{n:02}.md")), &text).unwrap();
+        }
+        scratch.git(&["add", "--all"]);
+        scratch.git(&["commit", "-qm", word]);
+    };
+    commit("alpha");
+    commit("gamma");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let answer = sent(&before(&scratch, "d44.md", &head));
+    assert_eq!(answer["state"], "text");
+    assert!(answer["text"].as_str().unwrap().starts_with("alpha"));
+}
+
+/// The text shown is the one `HEAD` holds again, so nothing leaves with it.
+#[test]
+fn a_reverted_change_leaves_nothing() {
+    let scratch = Scratch::new("version-reverted");
+    scratch.commit("a.md", "one\n");
+    let one = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("a.md", "two\n");
+    scratch.git(&["revert", "--no-edit", "HEAD"]);
+    let answer = sent(&at(&scratch, "a.md", &one));
+    assert_eq!(answer["committed"]["places"], 0);
+    assert_eq!(answer["leaving"], json!({ "commits": [], "total": 0 }));
+}

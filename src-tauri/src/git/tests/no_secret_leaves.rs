@@ -1,0 +1,435 @@
+//! Every read of the Git screen, asked about each planted secret in turn: its text is in no answer.
+
+use std::fs;
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::git::commits::{git_commit_diff, git_diff, git_history};
+use crate::git::document::git_document_diff;
+use crate::git::document::version_text::{git_text_at, git_text_before};
+use crate::git::incoming::git_incoming;
+use crate::git::passages::git_passages;
+use crate::git::status::git_status;
+use crate::git::test_support::Scratch;
+
+const PLANTED: &str = "hunter2";
+const DOTENV: &str = "TOKEN=hunter2\nPORT=1\nHOST=a\n";
+/// Declares it in every field a list row reads.
+const DOCUMENT: &str =
+    "---\nkind: hunter2-kind\nslug: hunter2-slug\ntitle: hunter2-title\n---\nThe key is hunter2.\n";
+
+/// What a page can ask with: the open folder, paths and commits.
+struct Asked<'a> {
+    vault: String,
+    paths: Vec<&'a str>,
+    commits: Vec<String>,
+}
+
+type Read = fn(&Asked<'_>) -> Vec<String>;
+
+fn answered<T: Serialize>(answer: Result<T, String>) -> String {
+    answer.map_or_else(
+        |refusal| refusal,
+        |answer| serde_json::to_string(&answer).unwrap(),
+    )
+}
+
+fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> String) -> Vec<String> {
+    let mut answers = Vec::new();
+    for path in &asked.paths {
+        for commit in asked.commits.iter().map(String::as_str).chain(["HEAD"]) {
+            answers.push(read((*path).to_string(), commit.to_string()));
+        }
+    }
+    answers
+}
+
+const READS: [(&str, Read); 9] = [
+    ("git_status", |asked| {
+        vec![answered(git_status(asked.vault.clone()))]
+    }),
+    ("git_incoming", |asked| {
+        vec![answered(git_incoming(asked.vault.clone()))]
+    }),
+    ("git_diff", |asked| {
+        [None, Some(false)]
+            .map(|patch| answered(git_diff(asked.vault.clone(), patch)))
+            .to_vec()
+    }),
+    ("git_commit_diff", |asked| {
+        let of = |commit: &String| answered(git_commit_diff(asked.vault.clone(), commit.clone()));
+        asked.commits.iter().map(of).collect()
+    }),
+    ("git_history", |asked| {
+        let of = |path: Option<String>| git_history(asked.vault.clone(), Some(20), path);
+        let paths = asked.paths.iter().map(|path| Some((*path).to_string()));
+        paths.chain([None]).map(|path| answered(of(path))).collect()
+    }),
+    ("git_passages", |asked| {
+        let commits = asked.commits.iter().cloned().map(Some);
+        commits
+            .chain([None])
+            .map(|commit| answered(git_passages(asked.vault.clone(), commit)))
+            .collect()
+    }),
+    ("git_document_diff", |asked| {
+        let read = |path: &str, commit: Option<String>, previous: Option<&str>| {
+            let previous = previous.map(str::to_string);
+            answered(git_document_diff(
+                asked.vault.clone(),
+                path.to_string(),
+                commit,
+                previous,
+            ))
+        };
+        let mut answers =
+            per_path_and_commit(asked, |path, commit| read(&path, Some(commit), None));
+        for path in &asked.paths {
+            answers.push(read(path, None, None));
+            answers.extend(
+                asked
+                    .paths
+                    .iter()
+                    .map(|other| read(path, None, Some(other))),
+            );
+        }
+        answers
+    }),
+    ("git_text_at", |asked| {
+        per_path_and_commit(asked, |path, commit| {
+            answered(git_text_at(asked.vault.clone(), path, commit))
+        })
+    }),
+    ("git_text_before", |asked| {
+        per_path_and_commit(asked, |path, commit| {
+            answered(git_text_before(asked.vault.clone(), path, commit))
+        })
+    }),
+];
+
+/// Registered `git::` commands that no scenario here covers: they write, or their own tests hold
+/// what they refuse to read.
+const NOT_READ_HERE: [&str; 35] = [
+    "git_briefing_clear_saved_pulls",
+    "git_briefing_public_inventory",
+    "git_briefing_public_repositories",
+    "git_briefing_pull_descriptions",
+    "git_briefing_repositories",
+    "git_briefing_saved_pull_descriptions",
+    "git_change_briefing",
+    "git_change_briefing_patch",
+    "git_change_release_span",
+    "git_change_release_walk",
+    "git_change_releases",
+    "git_enclosing_repository",
+    "git_fetch",
+    "git_init",
+    "git_init_project",
+    "git_probe",
+    "git_pull",
+    "git_push_only",
+    "git_recheck_causes",
+    "git_recheck_commit",
+    "git_recheck_diffs",
+    "git_recheck_marks_hold",
+    "git_recheck_recover",
+    "git_recheck_state",
+    "git_recheck_undo",
+    "git_restore_file",
+    "git_set_remote",
+    "git_snapshot",
+    "git_source_briefing",
+    "git_source_briefing_patch",
+    "git_source_release_span",
+    "git_source_release_walk",
+    "git_source_releases",
+    "git_uncommitted_paths",
+    "summary_freshness",
+];
+
+fn leaking(asked: &Asked<'_>) -> Vec<&'static str> {
+    READS
+        .iter()
+        .filter(|(_, read)| read(asked).iter().any(|answer| answer.contains(PLANTED)))
+        .map(|(name, _)| *name)
+        .collect()
+}
+
+fn asked<'a>(scratch: &Scratch, paths: &[&'a str], commits: &[&str]) -> Asked<'a> {
+    Asked {
+        vault: scratch.vault(),
+        paths: paths.to_vec(),
+        commits: commits.iter().map(|commit| (*commit).to_string()).collect(),
+    }
+}
+
+#[track_caller]
+fn nothing_leaves(scratch: &Scratch, paths: &[&str], commits: &[&str]) {
+    assert_eq!(leaking(&asked(scratch, paths, commits)), [""; 0]);
+}
+
+fn write(scratch: &Scratch, path: &str, text: &str) {
+    let file = scratch.work.join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, text).unwrap();
+}
+
+fn stage_all(scratch: &Scratch) {
+    scratch.git(&["add", "-f", "--all"]);
+}
+
+fn commit_all(scratch: &Scratch, message: &str) -> String {
+    stage_all(scratch);
+    scratch.git(&["commit", "-qm", message]);
+    scratch.git(&["rev-parse", "HEAD"])
+}
+
+/// As Finder or an agent's `mv` does it: Git is not told.
+fn move_file(scratch: &Scratch, from: &str, to: &str) {
+    let to = scratch.work.join(to);
+    fs::create_dir_all(to.parent().unwrap()).unwrap();
+    fs::rename(scratch.work.join(from), to).unwrap();
+}
+
+#[test]
+fn every_git_command_the_app_registers_is_swept_or_named() {
+    let registered: Vec<&str> = include_str!("../../lib.rs")
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("git::")?.strip_suffix(','))
+        .filter_map(|command| command.rsplit("::").next())
+        .collect();
+    assert!(registered.len() > READS.len());
+    for command in &registered {
+        let is_swept = READS.iter().any(|(name, _)| name == command);
+        assert!(
+            is_swept != NOT_READ_HERE.contains(command),
+            "{command} sends the page something: add it to READS, or say in NOT_READ_HERE why not"
+        );
+    }
+    let known = READS.iter().map(|(name, _)| name).chain(&NOT_READ_HERE);
+    assert_eq!(known.count(), registered.len(), "a listed command is gone");
+}
+
+/// The sweep finds a text that is sent, so its silence elsewhere says something.
+#[test]
+fn an_ordinary_documents_text_is_found_by_the_sweep() {
+    let scratch = Scratch::new("sweep-control");
+    write(&scratch, "a.md", "---\nkind: hunter2\n---\nThe key.\n");
+    let first = commit_all(&scratch, "first");
+    write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
+    assert_eq!(
+        leaking(&asked(&scratch, &["a.md"], &[&first])),
+        [
+            "git_diff",
+            "git_commit_diff",
+            "git_history",
+            "git_passages",
+            "git_document_diff",
+            "git_text_at"
+        ]
+    );
+}
+
+#[test]
+fn a_file_named_for_a_secret() {
+    let scratch = Scratch::new("sweep-names");
+    let paths = [
+        ".env",
+        "credentials/a.md",
+        "notes.git/.env",
+        "notes.git/credentials/a.md",
+        ".mcp.json",
+        ".docker/config.json",
+        ".vault_pass",
+    ];
+    for path in paths {
+        write(&scratch, path, DOCUMENT);
+    }
+    let added = commit_all(&scratch, "added");
+    for path in paths {
+        write(&scratch, path, &DOCUMENT.replace("The key", "Our key"));
+    }
+    let changed = commit_all(&scratch, "changed");
+    for path in paths {
+        write(&scratch, path, DOCUMENT);
+    }
+    write(&scratch, "credentials/untracked.md", DOCUMENT);
+    nothing_leaves(&scratch, &paths, &[&added, &changed]);
+}
+
+/// A pathspec that names the old file matches everything in the new folder.
+#[test]
+fn a_shown_file_that_became_a_folder_holding_a_secret() {
+    let scratch = Scratch::new("sweep-folder");
+    write(&scratch, "config", "plain\n");
+    commit_all(&scratch, "first");
+    fs::remove_file(scratch.work.join("config")).unwrap();
+    write(&scratch, "config/.env", DOTENV);
+    stage_all(&scratch);
+    nothing_leaves(&scratch, &["config"], &[]);
+    let commit = commit_all(&scratch, "folder");
+    write(&scratch, "config/.env", &format!("{DOTENV}MORE=1\n"));
+    nothing_leaves(&scratch, &["config"], &[&commit]);
+}
+
+#[test]
+fn an_object_id_that_is_no_commit() {
+    let scratch = Scratch::new("sweep-ids");
+    write(&scratch, "docs/a.md", "note\n");
+    write(&scratch, ".env", DOTENV);
+    commit_all(&scratch, "first");
+    let blob = scratch.git(&["rev-parse", "HEAD:.env"]);
+    let tree = scratch.git(&["rev-parse", "HEAD^{tree}"]);
+    scratch.git(&["tag", "-a", "v1", "-m", "hunter2 in a tag's message"]);
+    let tag = scratch.git(&["rev-parse", "v1"]);
+    let mut asked = asked(
+        &scratch,
+        &["docs/a.md"],
+        &[&blob, &blob[..4], &blob[..7], &tree, &tag],
+    );
+    asked.vault = scratch.work.join("docs").to_string_lossy().into_owned();
+    assert_eq!(leaking(&asked), [""; 0]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_inside_the_folder_to_a_secret() {
+    use std::os::unix::fs::symlink;
+    let scratch = Scratch::new("sweep-links");
+    write(&scratch, "notes/a.md", "note\n");
+    write(&scratch, "credentials/a.md", DOCUMENT);
+    let first = commit_all(&scratch, "first");
+    fs::remove_dir_all(scratch.work.join("notes")).unwrap();
+    symlink("credentials", scratch.work.join("notes")).unwrap();
+    symlink("credentials/a.md", scratch.work.join("file.md")).unwrap();
+    let paths = ["notes", "notes/a.md", "file.md"];
+    nothing_leaves(&scratch, &paths, &[&first]);
+    let links = commit_all(&scratch, "links");
+    nothing_leaves(&scratch, &paths, &[&first, &links]);
+}
+
+#[test]
+fn a_merge_of_a_branch_that_renamed_a_secret() {
+    let scratch = Scratch::new("sweep-merge");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    write(&scratch, "credentials/a.md", DOCUMENT);
+    commit_all(&scratch, "secret");
+    move_file(&scratch, "credentials/a.md", "settings.md");
+    commit_all(&scratch, "rename");
+    move_file(&scratch, "settings.md", "server.md");
+    commit_all(&scratch, "rename again");
+    write(
+        &scratch,
+        "server.md",
+        "All of it is new, but for hunter2.\n",
+    );
+    commit_all(&scratch, "edit");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.commit("else.md", "else");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+    let merge = scratch.git(&["rev-parse", "HEAD"]);
+    nothing_leaves(&scratch, &["server.md"], &[&merge]);
+    let rows = git_history(scratch.vault(), Some(1), None).unwrap();
+    let row = &serde_json::to_value(rows).unwrap()[0];
+    assert_eq!(row["words"], serde_json::Value::Null, "a count of its text");
+}
+
+/// At the renaming commit alone: in a later one it is an ordinary file.
+#[test]
+fn a_secret_renamed_in_one_change() {
+    let edited = DOCUMENT.replace("hunter2-slug", "hunter2-new");
+    let around = format!(
+        "# Settings of the server\n\n{}{DOCUMENT}",
+        "More.\n\n".repeat(40)
+    );
+    for (name, text, over) in [
+        ("sweep-renamed", None, None),
+        ("sweep-edited", Some(edited.as_str()), None),
+        ("sweep-over", None, Some("An older note.\n")),
+    ] {
+        let scratch = Scratch::new(name);
+        write(&scratch, "credentials/a.md", DOCUMENT);
+        if let Some(over) = over {
+            write(&scratch, "settings.md", over);
+        }
+        commit_all(&scratch, "secret");
+        scratch.git(&["mv", "-f", "credentials/a.md", "settings.md"]);
+        if let Some(text) = text {
+            write(&scratch, "settings.md", text);
+        }
+        nothing_leaves(&scratch, &["settings.md"], &[]);
+        let commit = commit_all(&scratch, "rename");
+        nothing_leaves(&scratch, &["settings.md"], &[&commit]);
+    }
+    let scratch = Scratch::new("sweep-around");
+    write(&scratch, "credentials/a.md", DOCUMENT);
+    commit_all(&scratch, "secret");
+    scratch.git(&["mv", "credentials/a.md", "settings.md"]);
+    write(&scratch, "settings.md", &around);
+    nothing_leaves(&scratch, &["settings.md"], &[]);
+}
+
+/// Larger than Git's least size for a file it reads as rewritten.
+#[test]
+fn a_large_secret_edited_and_moved_over_a_document() {
+    let scratch = Scratch::new("sweep-over-edited");
+    let lines = |word: &str| -> String { (0..40).map(|n| format!("{word} line {n}\n")).collect() };
+    write(&scratch, ".env", &format!("{DOTENV}{}", lines("env")));
+    write(&scratch, "settings.md", &lines("old"));
+    commit_all(&scratch, "both");
+    scratch.git(&["mv", "-f", ".env", "settings.md"]);
+    write(
+        &scratch,
+        "settings.md",
+        &format!("{DOTENV}{}end\n", lines("env")),
+    );
+    nothing_leaves(&scratch, &["settings.md"], &[]);
+    let commit = commit_all(&scratch, "over");
+    nothing_leaves(&scratch, &["settings.md"], &[&commit]);
+}
+
+#[test]
+fn a_rename_the_repositorys_own_settings_would_hide() {
+    let scratch = Scratch::new("sweep-limit");
+    let lines = |word: &str| -> String { (0..12).map(|n| format!("{word} line {n}\n")).collect() };
+    write(&scratch, ".env", &format!("{DOTENV}{}", lines("env")));
+    write(&scratch, "b.md", &lines("b"));
+    commit_all(&scratch, "first");
+    scratch.git(&["config", "diff.renameLimit", "1"]);
+    scratch.git(&["config", "diff.renames", "false"]);
+    scratch.git(&["config", "status.renames", "false"]);
+    scratch.git(&["mv", ".env", "settings.md"]);
+    scratch.git(&["mv", "b.md", "c.md"]);
+    write(
+        &scratch,
+        "settings.md",
+        &format!("{DOTENV}{}end\n", lines("env")),
+    );
+    write(&scratch, "c.md", &format!("{}end\n", lines("b")));
+    nothing_leaves(&scratch, &["settings.md"], &[]);
+    let commit = commit_all(&scratch, "both renamed");
+    nothing_leaves(&scratch, &["settings.md"], &[&commit]);
+}
+
+#[test]
+fn a_secret_moved_without_git() {
+    for (name, vault, to) in [
+        ("sweep-mv", "", "settings.md"),
+        ("sweep-mv-over", "", "one.md"),
+        ("sweep-mv-in", "docs", "docs/settings.md"),
+    ] {
+        let scratch = Scratch::new(name);
+        write(&scratch, "credentials/a.md", DOCUMENT);
+        write(&scratch, "docs/plain.md", "plain\n");
+        let first = commit_all(&scratch, "secret");
+        move_file(&scratch, "credentials/a.md", to);
+        let commits: &[&str] = if vault.is_empty() { &[&first] } else { &[] };
+        let mut asked = asked(&scratch, &[to], commits);
+        asked.vault = Path::new(&asked.vault)
+            .join(vault)
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(leaking(&asked), [""; 0], "{name}");
+    }
+}

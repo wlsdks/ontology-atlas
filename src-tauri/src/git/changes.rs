@@ -1,9 +1,11 @@
 use serde::Serialize;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
+use super::document::withheld::{is_reached_without_links, is_secret_name};
 use super::runner::run_git;
 use crate::coded_error::coded;
 
@@ -96,7 +98,7 @@ pub(super) type KindSlug = (Option<String>, Option<String>);
 
 // Best-effort top-level `kind:`/`slug:` from the leading `---` block; never
 // blocks a commit.
-pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
+fn read_kind_slug(abs_path: &Path) -> KindSlug {
     use std::io::BufRead;
 
     let Ok(file) = fs::File::open(abs_path) else {
@@ -135,6 +137,20 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
     (kind, slug)
 }
 
+/// The `kind:` and `slug:` of the document at `path` as it is on disk, none when a read would show
+/// a secret-named file or follow a link.
+pub(super) fn shown_kind_slug(path: &str, abs_path: &Path, vault_dir: &Path) -> KindSlug {
+    let is_read = path.ends_with(".md")
+        && !is_secret_name(path)
+        && fs::symlink_metadata(abs_path).is_ok_and(|found| found.is_file())
+        && is_reached_without_links(vault_dir, abs_path);
+    if is_read {
+        read_kind_slug(abs_path)
+    } else {
+        (None, None)
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ChangeEntry {
@@ -158,6 +174,7 @@ pub(super) fn build_change_summary(
     rows: &[PorcelainRow],
     repo_root: &Path,
     vault_dir: &Path,
+    withheld: &BTreeSet<String>,
 ) -> Vec<ChangeEntry> {
     rows.iter()
         .map(|row| {
@@ -166,8 +183,8 @@ pub(super) fn build_change_summary(
             let status = classify_change(row);
             let mut kind = None;
             let mut slug = path_based_slug(vault_dir, &abs_path);
-            if row.path.ends_with(".md") && status != "deleted" {
-                let (k, s) = read_kind_slug(&abs_path);
+            if status != "deleted" && !withheld.contains(&row.path) {
+                let (k, s) = shown_kind_slug(&row.path, &abs_path, vault_dir);
                 if k.is_some() {
                     kind = k;
                 }

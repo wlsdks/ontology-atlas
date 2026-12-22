@@ -1,5 +1,8 @@
 //! The text of one document at a commit, or before the commit changed it, with what a restore of
 //! that text would take away.
+//!
+//! A file that a commit renamed from a secret name is withheld at that commit alone. In a later
+//! one it is an ordinary file under an ordinary name, and its text before that later one is shown.
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -15,14 +18,12 @@ use vault_document::Document;
 use super::super::changes::{file_time, get_porcelain_status};
 use super::super::commits::{LOG_WITH_FILES, log_records};
 use super::super::passages::document_change::document_change;
-use super::super::passages::versions::{Text, texts_at};
-use super::super::passages::{
-    CommitChanges, SentChange, files_of_commit, text_on_disk, withheld_uncommitted,
-};
+use super::super::passages::versions::{Text, Wanted, texts_at};
+use super::super::passages::{CommitChanges, SentChange, text_on_disk};
 use super::super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::super::runner::{run_git, validate_vault_dir};
-use super::withheld::withheld_in;
-use super::{validate_restore_source, vault_document_path};
+use super::withheld::GuardedChange;
+use super::{NamedCommit, is_file_at, validate_restore_source, vault_document_path};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -119,9 +120,7 @@ pub fn git_text_before(
         let not_changed = || coded("restore-source-missing", "");
         let changes = CommitChanges::read(&folder.repo_root, &folder.vault_spec, &commit)?;
         let version = changes
-            .versions(&folder.repo_root, &folder.vault_spec, usize::MAX)?
-            .into_iter()
-            .find(|version| version.path == path)
+            .version_of(&folder.repo_root, &path)?
             .ok_or_else(not_changed)?;
         if changes.is_parent_missing(&folder.repo_root)? {
             return Ok(GitVersionText::ParentNotFetched);
@@ -129,7 +128,7 @@ pub fn git_text_before(
         if version.new == Some(Text::SecretName) {
             return Ok(GitVersionText::SecretName);
         }
-        let (Some(old), Some(source)) = (version.old, changes.first_parent) else {
+        let (Some(old), Some(source)) = (version.old, changes.commit.first_parent) else {
             return Ok(GitVersionText::NothingBefore);
         };
         match (old, version.renamed_from) {
@@ -152,21 +151,9 @@ pub fn git_text_at(
     crate::blocking::in_place(|| {
         let folder = Folder::open(&vault_path)?;
         let path = vault_document_path(&relative_path, &folder.vault_spec)?;
-        let named = format!("{}^{{commit}}", validate_restore_source(&commit)?);
-        let verify = [
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            "--end-of-options",
-            &named,
-        ];
-        let out = run_git(&folder.repo_root, &verify)?;
-        if !out.success {
-            return Err(coded("restore-source-missing", ""));
-        }
-        let source = out.stdout.trim().to_string();
+        let source = NamedCommit::read(&folder.repo_root, &validate_restore_source(&commit)?)?;
         match folder.committed_text(&source, &path)? {
-            Some(text) => folder.answer(text, path, source),
+            Some(text) => folder.answer(text, path, source.hash),
             None => Ok(GitVersionText::NotThere),
         }
     })
@@ -192,31 +179,31 @@ impl Folder {
 
     /// The document as `commit` holds it; `None` when it does not. A name that `commit` itself gave
     /// to a secret file is unread, as in that commit's passages.
-    fn committed_text(&self, commit: &str, path: &str) -> Result<Option<Text>, String> {
-        let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
-        let listed = run_git(&self.repo_root, &list)?;
-        if !listed.success {
-            return Err(coded("git-command-failed", listed.stderr));
-        }
-        if listed.stdout.is_empty() {
+    fn committed_text(&self, commit: &NamedCommit, path: &str) -> Result<Option<Text>, String> {
+        let Some(is_file) = is_file_at(&self.repo_root, &commit.hash, path)? else {
             return Ok(None);
-        }
+        };
         // A link's text is where it leads, and a folder or another repository has none.
-        if !listed.stdout.starts_with("100") {
+        if !is_file {
             return Ok(Some(Text::NotDocument));
         }
-        let files = files_of_commit(&self.repo_root, commit)?;
-        let withheld = withheld_in(&files, &self.vault_spec);
-        let read = texts_at(&self.repo_root, &[(commit, path)], &withheld)?;
-        Ok(read.into_iter().next())
+        let guard = GuardedChange::of_commit(&self.repo_root, commit)?;
+        let wanted = Wanted {
+            commit: &commit.hash,
+            path,
+            is_withheld: guard.withheld().contains(path),
+        };
+        Ok(texts_at(&self.repo_root, &[wanted])?.into_iter().next())
     }
 
-    /// The file as it is now, unread when an uncommitted rename gave it a secret file's text.
-    fn text_now(&self, path: &str, has_head: bool) -> Result<Option<Text>, String> {
-        let rows = get_porcelain_status(&self.repo_root, path)?;
-        let withheld = withheld_uncommitted(&self.repo_root, &self.vault_spec, &rows, has_head)?;
-        if withheld.contains(path) {
-            return Ok(Some(Text::SecretName));
+    /// The file as it is now, unread when the uncommitted change gave it a secret file's text.
+    fn text_now(&self, path: &str) -> Result<Option<Text>, String> {
+        if !get_porcelain_status(&self.repo_root, path)?.is_empty() {
+            let guard =
+                GuardedChange::uncommitted(&self.repo_root, &self.vault_dir, &self.vault_spec)?;
+            if guard.withheld().contains(path) {
+                return Ok(Some(Text::SecretName));
+            }
         }
         Ok(text_on_disk(
             &self.repo_root.join(path),
@@ -244,12 +231,15 @@ impl Folder {
         let head = get_head_hash(&self.repo_root);
         let at_head = match head.as_deref() {
             Some(head) if head == source => old.clone(),
-            Some(head) => self.committed_text(head, &path)?,
+            Some(head) => {
+                let head = NamedCommit::read(&self.repo_root, head)?;
+                self.committed_text(&head, &path)?
+            }
             None => None,
         };
         // Before the text, so a restore refuses what is written after it.
         let read_at = file_time(&file);
-        let now = self.text_now(&path, head.is_some())?;
+        let now = self.text_now(&path)?;
         let leaving = match head {
             Some(head) if at_head != old => self.leaving(&source, &head, &path)?,
             _ => LeavingCommits::default(),

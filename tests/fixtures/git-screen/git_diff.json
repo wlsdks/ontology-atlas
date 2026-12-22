@@ -46,7 +46,9 @@
       ],
       "summary": "ontology snapshot: +1 concept, ~3 updated (capabilities/place-an-order, capabilities/refund-an-order, credentials/keys, +1)",
       "tooLarge": false,
-      "withheld": []
+      "withheld": [
+        "map/credentials/keys.md"
+      ]
     },
     "args": {
       "includePatch": false

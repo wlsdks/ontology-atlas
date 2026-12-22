@@ -9,13 +9,13 @@ use std::path::Path;
 use super::briefing::valid_hash;
 use super::changes::{
     ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
-    format_snapshot_summary, get_porcelain_status, path_based_slug, read_kind_slug,
+    format_snapshot_summary, get_porcelain_status, path_based_slug, shown_kind_slug,
 };
-use super::document::vault_document_path;
-use super::document::withheld::patch_without_secrets;
+use super::document::withheld::GuardedChange;
+use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
-use super::repo::{require_repo_root, vault_pathspec};
+use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git, validate_vault_dir};
 
 mod message;
@@ -50,6 +50,16 @@ pub struct GitCommitInfo {
     words: Option<WordCounts>,
 }
 
+impl GitCommitInfo {
+    fn named(&self) -> NamedCommit {
+        NamedCommit {
+            hash: self.hash.clone(),
+            first_parent: self.first_parent.clone(),
+            is_merge: self.is_merge,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitDiffResult {
@@ -62,7 +72,8 @@ pub struct GitDiffResult {
     summary: String,
     /// `files` by status, from the same entries as the list and the summary.
     counts: SnapshotCounts,
-    /// Files the patch leaves out because a name, old or new, says they hold a secret.
+    /// Files the patch leaves out because a name, old or new, says they hold a secret, or because
+    /// they hold what a missing secret file held.
     withheld: BTreeSet<String>,
 }
 
@@ -176,23 +187,55 @@ pub(super) fn read_history(
     for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
         commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
     }
-    count_words(repo_root, &mut commits);
+    let named: Vec<NamedCommit> = commits.iter().map(GitCommitInfo::named).collect();
+    let guards = GuardedChange::of_commits(repo_root, &named)?;
+    let vault_spec = vault_pathspec(repo_root, vault_dir);
+    let uncommitted = GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec)?;
+    withhold_names(repo_root, vault_dir, &mut commits, &guards, &uncommitted);
+    count_words(repo_root, &vault_spec, &mut commits, &guards);
     Ok(commits)
+}
+
+/// Takes `kind` and `slug` from the rows of a withheld file. They were read from the file as it is
+/// now, which is what the last change of it left: that change withholds them in every row.
+fn withhold_names(
+    repo_root: &Path,
+    vault_dir: &Path,
+    commits: &mut [GitCommitInfo],
+    guards: &[GuardedChange],
+    uncommitted: &GuardedChange,
+) {
+    let mut last_change: HashMap<String, bool> = HashMap::new();
+    for (commit, guard) in commits.iter_mut().zip(guards) {
+        for file in &mut commit.files {
+            let is_withheld = guard.withheld().contains(&file.path);
+            let was_last = *last_change
+                .entry(file.path.clone())
+                .or_insert_with(|| is_withheld || uncommitted.withheld().contains(&file.path));
+            if is_withheld || was_last {
+                file.kind = None;
+                file.slug = path_based_slug(vault_dir, &repo_root.join(&file.path));
+            }
+        }
+    }
 }
 
 /// The words of every listed commit, all their documents read in one batch. A read that fails
 /// leaves them uncounted and the rows whole.
-fn count_words(repo_root: &Path, commits: &mut [GitCommitInfo]) {
+fn count_words(
+    repo_root: &Path,
+    vault_spec: &str,
+    commits: &mut [GitCommitInfo],
+    guards: &[GuardedChange],
+) {
     let listed: Vec<CommitEntries<'_>> = commits
         .iter()
-        .map(|commit| CommitEntries {
+        .zip(guards)
+        .map(|(commit, guard)| CommitEntries {
             hash: &commit.hash,
             first_parent: commit.first_parent.as_deref(),
-            entries: commit
-                .files
-                .iter()
-                .map(|file| (status_letter(&file.status), file.path.as_str()))
-                .collect(),
+            entries: entries_with_old_names(&commit.files, guard, vault_spec),
+            withheld: guard.withheld(),
         })
         .collect();
     // A shallow clone's last commit names no parent, so all it holds would read as added.
@@ -200,12 +243,32 @@ fn count_words(repo_root: &Path, commits: &mut [GitCommitInfo]) {
         && hardened_repository(repo_root)
             .facts()
             .is_ok_and(|facts| facts.is_some_and(|facts| facts.shallow));
-    let Ok(versions) = commit_versions(repo_root, &listed, &BTreeSet::new()) else {
+    let Ok(versions) = commit_versions(repo_root, &listed) else {
         return;
     };
     for (commit, versions) in commits.iter_mut().zip(versions) {
         commit.words = words_of(&versions).filter(|_| !is_shallow || commit.first_parent.is_some());
     }
+}
+
+/// The files as listed, and, where one document's own history lists only the new name of a rename,
+/// the old one too: without it every word would read as added.
+fn entries_with_old_names<'a>(
+    files: &'a [ChangeEntry],
+    guard: &'a GuardedChange,
+    vault_spec: &str,
+) -> Vec<(char, &'a str)> {
+    let mut entries: Vec<(char, &str)> = files
+        .iter()
+        .map(|file| (status_letter(&file.status), file.path.as_str()))
+        .collect();
+    if let [('A', path)] = entries.as_slice()
+        && let Some(old) = guard.renamed_from(path)
+        && is_inside(old, vault_spec)
+    {
+        entries.push(('D', old));
+    }
+    entries
 }
 
 fn status_letter(status: &str) -> char {
@@ -367,10 +430,10 @@ fn history_change_entry(
     let abs_path = repo_root.join(path);
     let mut kind = None;
     let mut slug = path_based_slug(vault_dir, &abs_path);
-    if path.ends_with(".md") && status != "deleted" {
+    if status != "deleted" {
         let (k, s) = kinds
             .entry(path.to_string())
-            .or_insert_with(|| read_kind_slug(&abs_path))
+            .or_insert_with(|| shown_kind_slug(path, &abs_path, vault_dir))
             .clone();
         if k.is_some() {
             kind = k;
@@ -397,18 +460,23 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
         let rows = get_porcelain_status(&repo_root, &pathspec)?;
-        let changes = build_change_summary(&rows, &repo_root, &vault_dir);
+        let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &pathspec)?;
+        let changes = build_change_summary(&rows, &repo_root, &vault_dir, guard.withheld());
 
-        let (diff, withheld) = if include_patch == Some(false) {
-            (String::new(), BTreeSet::new())
+        let diff = if include_patch == Some(false) {
+            String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            patch_without_secrets(&repo_root, &["diff", "HEAD"], &pathspec)
-                .or_else(|_| patch_without_secrets(&repo_root, &["diff"], &pathspec))
-                .unwrap_or_default()
+            let has_head = get_head_hash(&repo_root).is_some();
+            let args: &[&str] = if has_head {
+                &["diff", "HEAD"]
+            } else {
+                &["diff"]
+            };
+            guard.patch(&repo_root, args, &pathspec)?
         };
 
-        Ok(diff_result(changes, diff, withheld))
+        Ok(diff_result(changes, diff, guard.withheld_in(&pathspec)))
     })
 }
 
@@ -427,21 +495,21 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiff
             return Err("commit hash must be hexadecimal".to_string());
         }
 
+        let commit = NamedCommit::read(&repo_root, rev)?;
+        let guard = GuardedChange::of_commit(&repo_root, &commit)?;
         // A merge's default combined diff holds only its conflict resolutions, often nothing.
         let shown = [
             "show",
             "--format=",
             "--no-color",
             "--diff-merges=first-parent",
-            rev,
+            &commit.hash,
         ];
-        let (diff, withheld) =
-            patch_without_secrets(&repo_root, &shown, &pathspec).unwrap_or_default();
-        let (diff, too_large) = capped_diff(diff);
+        let (diff, too_large) = capped_diff(guard.patch(&repo_root, &shown, &pathspec)?);
         Ok(GitCommitDiffResult {
             diff,
             too_large,
-            withheld,
+            withheld: guard.withheld_in(&pathspec),
         })
     })
 }
