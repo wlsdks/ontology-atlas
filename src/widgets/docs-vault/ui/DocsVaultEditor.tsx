@@ -33,6 +33,7 @@ import {
   type MentionRelationId,
 } from '../lib/mention-relation';
 import { Button, Chip, Dialog } from '@/shared/ui';
+import { EditorConflictBar } from './editor/EditorConflictBar';
 import { EditorPreview } from './editor/EditorPreview';
 import { EditorStatusBar } from './editor/EditorStatusBar';
 import { EditorToolbar } from './editor/EditorToolbar';
@@ -84,10 +85,12 @@ export function DocsVaultEditor({
   const [error, setError] = useState<FailureCopy | null>(null);
   // The file changed under the edit: the person picks between its new text and theirs.
   const [conflict, setConflict] = useState(false);
-  /** Their text, held while the file's new text is shown in its place. */
-  const [heldMine, setHeldMine] = useState<string | null>(null);
+  /** Texts of their own, not in the file and not on screen; the latest first. */
+  const [aside, setAside] = useState<readonly string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [discardOpen, setDiscardOpen] = useState(false);
+  /** What Discard would drop: the text on screen with the editor, or the latest one put aside. */
+  const [discardOpen, setDiscardOpen] = useState<'close' | 'aside' | null>(null);
+  const discardAsked = useHeldValue(discardOpen);
   const [savedFlash, setSavedFlash] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [legacyDraftConflict, setLegacyDraftConflict] = useState(false);
@@ -149,8 +152,8 @@ export function DocsVaultEditor({
   const dirty = content !== null && content !== savedContent;
   // Text back at what is on disk has no draft to speak of: the next edit starts one again.
   if (!dirty && draftSavedAt !== null && content !== null && savedContent !== null && loadedSlug === doc.slug) setDraftSavedAt(null);
-  // Words that are not in the file: the ones on screen, or the person's own while the file's text shows.
-  const holdsWords = dirty || heldMine !== null;
+  // Words that are not in the file: the ones on screen, or a text put aside while another shows.
+  const holdsWords = dirty || aside.length > 0;
   // In a ref so the load effect can skip a poll-driven re-fetch without listing it as a dependency
   // (which would re-fetch on every save).
   const holdsWordsRef = useRef(false);
@@ -311,10 +314,12 @@ export function DocsVaultEditor({
       const madeFrom = overwrite ? await getDocContent(doc.slug) : baseTextRef.current;
       await onSave(doc.slug, content, madeFrom);
       setConflict(false);
-      setHeldMine(null);
+      // A text put aside is in no file yet: it outlives this save, unless it is the text just saved.
+      const left = aside.filter((text) => text !== content);
+      setAside(left);
       baseTextRef.current = content;
       setSavedContent(content);
-      clearEditorDraft(vaultScope, doc.slug);
+      if (left.length === 0) clearEditorDraft(vaultScope, doc.slug);
       setDraftSavedAt(null);
       setSavedFlash(true);
       setLegacyDraftConflict(false);
@@ -337,13 +342,13 @@ export function DocsVaultEditor({
     } finally {
       setSaving(false);
     }
-  }, [content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, t, vaultScope]);
+  }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, t, vaultScope]);
 
   const showFileText = useCallback(async () => {
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
-      setHeldMine(mine);
+      if (mine !== null) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
       setContent(text);
       setSavedContent(text);
       baseTextRef.current = text;
@@ -354,16 +359,23 @@ export function DocsVaultEditor({
       setError(failureSentence(caughtError, t('loadFailed')));
     }
   }, [content, doc.slug, failureSentence, getDocContent, t]);
-  // Made from the text on screen until now, so it saves over that and nothing newer.
-  const backToMine = () => {
-    setContent(heldMine);
-    setHeldMine(null);
+  // Made from the text on screen until now, so it saves over that and nothing newer. Words typed over
+  // that text take the place of the one that comes back.
+  const showAside = () => {
+    const [back, ...rest] = aside;
+    if (back === undefined || content === null) return;
+    setContent(back);
+    setAside(dirty ? [...rest, content] : rest);
+  };
+  const discardAside = () => {
+    setAside((texts) => texts.slice(1));
+    setDiscardOpen(null);
   };
 
   const requestClose = useCallback(() => {
     if (saving) return;
     if (dirty) {
-      setDiscardOpen(true);
+      setDiscardOpen('close');
       return;
     }
     onClose();
@@ -371,11 +383,14 @@ export function DocsVaultEditor({
 
   const discardChanges = useCallback(() => {
     pendingDraftRef.current = null;
-    clearEditorDraft(vaultScope, doc.slug);
+    // Only what is on screen was asked about: a text put aside waits for the next opening.
+    if (aside.length > 0 && savedContent !== null) {
+      writeEditorDraft(vaultScope, { slug: doc.slug, content: savedContent, diskContent: savedContent, diskMtime: loadedMtimeRef.current, updatedAt: Date.now(), aside });
+    } else clearEditorDraft(vaultScope, doc.slug);
     setDraftSavedAt(null);
-    setDiscardOpen(false);
+    setDiscardOpen(null);
     onClose();
-  }, [doc.slug, onClose, vaultScope]);
+  }, [aside, doc.slug, onClose, savedContent, vaultScope]);
 
   useEffect(() => {
     // Data-loss guard: a poll gives `getDocContent` a new identity; with unsaved edits do not
@@ -388,7 +403,7 @@ export function DocsVaultEditor({
         if (cancelled || holdsWordsRef.current) return;
         const opened = resolveLoadedContent(readEditorDraft(vaultScope, doc.slug), text, doc.mtime);
         setContent(opened.content);
-        setHeldMine(opened.held);
+        setAside(opened.aside);
         setSavedContent(text);
         setLoadedSlug(doc.slug);
         loadedMtimeRef.current = opened.loadedMtime;
@@ -467,7 +482,7 @@ export function DocsVaultEditor({
         diskContent: baseTextRef.current ?? savedContent,
         diskMtime: loadedMtimeRef.current,
         updatedAt: Date.now(),
-        ...(heldMine === null ? {} : { held: heldMine }),
+        ...(aside.length > 0 ? { aside } : {}),
     };
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
@@ -476,11 +491,11 @@ export function DocsVaultEditor({
       if (dirty) setDraftSavedAt(draft.updatedAt);
     }, 250);
     return () => handle();
-  }, [content, dirty, doc.slug, heldMine, holdsWords, loadedSlug, savedContent, vaultScope]);
+  }, [aside, content, dirty, doc.slug, holdsWords, loadedSlug, savedContent, vaultScope]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (discardOpen) return;
+      if (discardOpen !== null) return;
       if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
       if (k === 's') {
@@ -501,7 +516,7 @@ export function DocsVaultEditor({
     return () => window.removeEventListener('keydown', handler);
   }, [discardOpen, doSave, insertLink, wrapSelection]);
 
-  useScreenEscape(!discardOpen, requestClose);
+  useScreenEscape(discardOpen === null, requestClose);
 
   const caretPlacedForRef = useRef<string | null>(null);
   useEffect(() => {
@@ -547,13 +562,13 @@ export function DocsVaultEditor({
   }
   return (
     <div className="flex h-full flex-col">
-      <Dialog open={discardOpen} onClose={() => setDiscardOpen(false)} labelledBy="docs-discard-title" size="sm">
+      <Dialog open={discardOpen !== null} onClose={() => setDiscardOpen(null)} labelledBy="docs-discard-title" size="sm">
         <h2 id="docs-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-          {t('discardConfirm')}
+          {t(discardAsked === 'aside' ? 'asideDiscardConfirm' : 'discardConfirm')}
         </h2>
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setDiscardOpen(false)}>{t('discardKeep')}</Button>
-          <Button variant="primary" onClick={discardChanges}>{t('discardAction')}</Button>
+          <Button variant="ghost" onClick={() => setDiscardOpen(null)}>{t('discardKeep')}</Button>
+          <Button variant="primary" onClick={discardAsked === 'aside' ? discardAside : discardChanges}>{t(discardAsked === 'aside' ? 'asideDiscard' : 'discardAction')}</Button>
         </div>
       </Dialog>
       <EditorStatusBar
@@ -576,22 +591,16 @@ export function DocsVaultEditor({
           {error.sentence}
         </div>
       ) : null}
-      {conflict || heldMine !== null ? (
-        <div
-          data-testid="editor-conflict"
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 break-keep border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-4 py-1.5 text-label leading-label text-[color:var(--color-text-secondary)]"
-        >
-          <p role="status">{t(conflict ? 'saveConflict' : 'conflictFileShown')}</p>
-          {conflict ? (
-            <>
-              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => void showFileText()}>{t('conflictTakeFile')}</Button>
-              <Button type="button" size="sm" variant="ghost" disabled={saving || !dirty} onClick={() => void doSave(true)}>{t('conflictKeepMine')}</Button>
-            </>
-          ) : (
-            <Button type="button" size="sm" variant="outline" onClick={backToMine}>{t('conflictBackToMine')}</Button>
-          )}
-        </div>
-      ) : null}
+      <EditorConflictBar
+        conflict={conflict}
+        dirty={dirty}
+        saving={saving}
+        aside={aside.length}
+        onShowFile={() => void showFileText()}
+        onSaveMine={() => void doSave(true)}
+        onShowAside={showAside}
+        onDiscardAside={() => setDiscardOpen('aside')}
+      />
       <EditorToolbar
         onWrapSelection={wrapSelection}
         onPrefixLine={prefixLine}

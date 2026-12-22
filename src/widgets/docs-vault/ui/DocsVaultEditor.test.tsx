@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
@@ -397,8 +397,62 @@ describe('DocsVaultEditor', () => {
 
     open();
     expect(await screen.findByDisplayValue('theirs, edited')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: words.conflictBackToMine }));
+    fireEvent.click(screen.getByRole('button', { name: words.asideShow }));
     expect(screen.getByDisplayValue('mine')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.asideShow }));
+    expect(screen.getByDisplayValue('theirs, edited')).toBeInTheDocument();
+  });
+
+  it('keeps a text put aside through a save and a second conflict, until it is discarded by name', async () => {
+    const words = koMessages.vaultWidgets.editor;
+    let disk = 'initial';
+    const onSave = async (_slug: string, content: string, seen: string) => {
+      if (seen !== disk) throw Object.assign(new Error('changed'), { name: 'VaultConflictError' });
+      disk = content;
+    };
+    const onClose = vi.fn();
+    const open = () => render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => disk} onSave={onSave} onClose={onClose} />);
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+    const conflictWith = async (theirs: string) => {
+      disk = theirs;
+      press('저장');
+      fireEvent.click(await screen.findByRole('button', { name: words.conflictTakeFile }));
+      await screen.findByDisplayValue(theirs);
+    };
+    const view = open();
+    await screen.findByDisplayValue('initial');
+    type('mine');
+    await conflictWith('theirs');
+    type('theirs, merged');
+    await conflictWith('theirs again');
+
+    // Both of their texts come round, whatever the file did meanwhile.
+    press(words.conflictBackToMine);
+    expect(screen.getByRole('textbox')).toHaveValue('theirs, merged');
+    press('저장');
+    await waitFor(() => expect(disk).toBe('theirs, merged'));
+    expect(screen.getByTestId('editor-conflict')).toHaveTextContent(words.conflictFileShown);
+    press(words.conflictBackToMine);
+    expect(screen.getByRole('textbox')).toHaveValue('mine');
+
+    // Closing discards what is on screen and nothing that was put aside.
+    type('mine, and more');
+    press('저장');
+    await waitFor(() => expect(disk).toBe('mine, and more'));
+    type('half a word');
+    await conflictWith('theirs, last');
+    type('typed over it');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: words.discardAction }));
+    expect(onClose).toHaveBeenCalledOnce();
+    view.unmount();
+    open();
+    await screen.findByDisplayValue('theirs, last');
+    press(words.asideDiscard);
+    expect(await screen.findByText(words.asideDiscardConfirm)).toBeVisible();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: words.asideDiscard }));
+    await waitFor(() => expect(screen.queryByTestId('editor-conflict')).toBeNull());
   });
 
   // A save blocked by the identity guard is translated like a conflict.
