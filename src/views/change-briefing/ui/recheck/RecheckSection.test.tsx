@@ -38,13 +38,14 @@ Element.prototype.scrollIntoView = intoView;
 /** The stands of the rows of these parts. */
 const standsOf = (recheck: Recheck, keys: readonly string[]) => new Set(recheck.groups.flatMap((group) => group.rows).filter((row) => keys.includes(rowKey(row))).map(rowStand));
 
-/** Every row, as though each of its changes only tidied. */
 const everyStand = (recheck: Recheck) => new Set(recheck.groups.flatMap((group) => group.rows).map(rowStand));
+
+const allTidied = (recheck: Recheck) => new Map([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: true, untidy: null }]));
 
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { onlyTidied: everyStand(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -296,13 +297,27 @@ describe('Recheck', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All 2 still true' }));
     expect(board.settle).toHaveBeenLastCalledWith(TIDY_GROUP, [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy', groupKey: TIDY_GROUP }));
     const press = { commit: 'c'.repeat(40), rows: [{ key: 'capability:schema', path: 'capabilities/schema.md' }, { key: 'capability:relations', path: 'capabilities/relations.md' }], names: ['schema', 'relations'], rewritten: ['relations'], listed: [], scope: TIDY_GROUP, place: { groupKey: TIDY_GROUP, tier: 'tidy' as const, title: 'write nested conditions as let chains', meta: 'Restructuring · Dec 14' } };
-    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { onlyTidied: everyStand(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
+    const settled = { ...board, triage: triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: allTidied(recheck), hidden: standsOf(recheck, ['capability:schema', 'capability:relations']) }), settled: 2, presses: { 'press-1': press, 'press-2': { ...press, rewritten: [], rows: press.rows.slice(0, 1) } } };
     rerender(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', settled));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('2 of 3 settled');
     expect(screen.getAllByTestId('recheck-settled').map((line) => within(line).getByRole('status').textContent)).toEqual(['Marked 2 as still true.', 'Marked 1 as still true.']);
     expect(screen.getByTestId('recheck-notice')).toHaveTextContent("Git's hook changed relations while committing");
     fireEvent.click(screen.getAllByTestId('recheck-undo')[1]);
     expect(board.undo).toHaveBeenCalledWith('press-2');
+  });
+
+  it('tells a part by the behaviour change under a later tidy-up, with the file that change touched', () => {
+    const recheck = stalePage();
+    const schema = recheck.groups[0].rows.find((row) => row.name === 'schema')!;
+    const untidy = { commit: SHA, ...FEAT, path: 'src-tauri/crates/vault-index/src/tables.rs' };
+    const triage = triageRecheck(recheck, new Map([[SHA, FEAT], [TIDY, STYLE]]), 'en', { behind: new Map([...allTidied(recheck), [rowStand(schema), { onlyTidied: false, untidy }]]) });
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage })));
+    const first = screen.getByTestId('recheck-tier-first');
+    expect(within(first).getAllByTestId('recheck-group-title').map((title) => title.textContent)).toEqual(['compute only what a save changed']);
+    fireEvent.click(within(first).getByRole('button', { name: /^schema/ }));
+    expect(within(first).getByRole('button', { name: /^schema/ })).toHaveTextContent('tables.rs');
+    expect(screen.getByTestId('recheck-pane-path')).toHaveTextContent('src-tauri/crates/vault-index/src/tables.rs');
+    expect(screen.getByTestId('recheck-pane')).toHaveTextContent(`compute only what a save changed · ${SHA.slice(0, 8)}`);
   });
 
   /** Ten changes of one concept each: seven are named, and the last three stand under Other changes. */

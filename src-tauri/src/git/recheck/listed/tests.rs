@@ -250,15 +250,17 @@ fn a_part_that_cites_other_code_than_it_did_is_not_marked() {
     assert_eq!(shop.press(PAY, &[seen]).code_moved, [PAY]);
 }
 
-/// The subjects behind the one part of `standing`, by name.
-fn subjects(standing: &Standing) -> Vec<&str> {
-    let places = standing.parts[0].changes.as_ref().unwrap();
-    let mut subjects: Vec<&str> = places
+/// The subjects behind the one part of `standing` and the file each is told by, newest first.
+fn behind(standing: &Standing) -> Vec<(&str, &str)> {
+    let changes = standing.parts[0].changes.as_ref().unwrap();
+    changes
         .iter()
-        .map(|at| standing.changes[*at].subject.as_str())
-        .collect();
-    subjects.sort_unstable();
-    subjects
+        .map(|touch| {
+            let change = &standing.changes[touch.change];
+            assert!(is_commit_name(&change.commit) && change.committed_at.contains('T'));
+            (change.subject.as_str(), touch.path.as_str())
+        })
+        .collect()
 }
 
 #[test]
@@ -281,11 +283,11 @@ fn every_change_of_every_cited_file_since_the_document_was_checked_is_named() {
     );
     let standing = shop.standing(PAY, None, "src/pay.ts", &moved);
     assert_eq!(
-        subjects(&standing),
+        behind(&standing),
         [
-            "feat: charge twice",
-            "fix: card on a side branch",
-            "refactor: pay"
+            ("refactor: pay", "src/pay.ts"),
+            ("feat: charge twice", "src/pay.ts"),
+            ("fix: card on a side branch", "src/card.ts"),
         ],
         "and {card}, dated before the document, came in after it"
     );
@@ -300,8 +302,8 @@ fn a_mark_starts_the_changes_of_its_part_again() {
     dated(&shop.scratch, 4, &["commit", "-q", "--amend", "--no-edit"]);
     let moved = shop.commit(5, "style: pay", &[("src/pay.ts", "pay(2);\npaid();\n")]);
     assert_eq!(
-        subjects(&shop.standing(PAY, None, "src/pay.ts", &moved)),
-        ["style: pay"]
+        behind(&shop.standing(PAY, None, "src/pay.ts", &moved)),
+        [("style: pay", "src/pay.ts")]
     );
 }
 
@@ -367,7 +369,7 @@ fn the_code_of_a_connected_folder_is_compared_in_its_own_repository() {
     let part = &standing.parts[0];
     assert!(part.is_listed);
     assert_eq!(part.seen.code_head, moved);
-    assert_eq!(subjects(&standing), ["fix: pay"]);
+    assert_eq!(behind(&standing), [("fix: pay", "src/pay.ts")]);
     let seen = [part.seen.clone()];
     commit_on(&code, 4, "fix: card", &[("src/card.ts", "card(2);\n")]);
     assert_eq!(shop.press(PAY, &seen).code_moved, [PAY]);

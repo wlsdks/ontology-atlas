@@ -41,14 +41,17 @@ export interface ListedPart extends SeenPart {
   /** `false` when Git already says something newer of the part than its row does. */
   isListed: boolean;
   /**
-   * Places in `changes` of the answer: every commit that touched a file the part cites since its
-   * document was last checked. Absent or null when Git could not say.
+   * Every commit that touched a file the part cites since its document was last checked, newest
+   * first: its place in `changes` of the answer and the first cited file it touched. Absent or null
+   * when Git could not say.
    */
-  changes?: number[] | null;
+  changes?: { change: number; path: string }[] | null;
 }
 
 /** What one commit says of itself; `breaking` and `reverts` are read from its whole message. */
 export interface ChangeSince {
+  commit: string;
+  committedAt: string;
   subject: string;
   breaking: boolean;
   reverts: boolean;

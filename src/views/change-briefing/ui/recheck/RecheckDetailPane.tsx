@@ -29,13 +29,14 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
   const area = board.areaOf(row);
   const scope = rowScope(row);
   const notice = board.notices[scope];
-  const change = row.commit ? board.triage.changes.get(row.commit) : undefined;
+  const told = row.behind ?? row;
+  const change = told.commit ? board.triage.changes.get(told.commit) : undefined;
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">
     {area ? <p className="text-label text-[color:var(--color-text-tertiary)]">{area}</p> : null}
     <h3 className="mt-0.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{row.name}</h3>
     {row.path ? <>
       <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
-      <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{row.path}</p>
+      <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
       <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
         {row.pathGone ? t('fileGone') : change ? <>
           {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}

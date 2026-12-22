@@ -166,7 +166,7 @@ function TriageRow({ row, line, selected, edited, board, place, onSelect }: {
       <RowButton aria-pressed={selected} hoverSurface="lift" onClick={() => onSelect(row)}
         className="grid min-h-[2.125rem] items-center gap-x-3 py-1 pl-9 text-left xl:col-span-2 xl:grid-cols-subgrid xl:py-0">
         <span className="truncate text-body text-[color:var(--color-text-primary)]" title={row.name}>{row.name}</span>
-        <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={row.path ?? line}>{line}</span>
+        <span className="line-clamp-2 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere] [word-break:keep-all] xl:line-clamp-1" title={(row.behind ?? row).path ?? line}>{line}</span>
       </RowButton>
       <span className="justify-self-end">
         {markable ? <Chip size="sm" data-testid="recheck-still-true" aria-label={t('stillTrueLabel', { concept: row.name })} disabled={board.busy.has(scope)}

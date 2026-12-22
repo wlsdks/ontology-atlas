@@ -30,10 +30,12 @@ export interface RecheckRow {
   pathGone?: boolean;
   /** The connected code folder `path` is in; `null` for the repository around the map. */
   source?: string | null;
-  /** The commit that moved `path`, the change the row is grouped under; null when Git named none. */
+  /** The commit that moved `path`; null when Git named none. The row is grouped under it, or under `behind`. */
   commit?: string | null;
   /** When `path` last changed. */
   changedAt?: string | null;
+  /** The newest change of its code that is not a tidy-up, with a file it touched, when later ones are. The row is told by it; a mark still covers the row as it was listed. */
+  behind?: { commit: string; path: string; changedAt: string };
   /** The day a person's standing review of the document was made, when it came after `path` moved or was deleted. */
   checkedOn?: string;
   /** Files its text names that are gone. */

@@ -11,7 +11,7 @@ import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { Recheck, RecheckRow } from './recheck';
-import { canMarkStillTrue, isOnlyTidied, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
+import { canMarkStillTrue, changesBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
 import { documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
 import { domainTitles } from './use-change-digest';
@@ -93,7 +93,7 @@ async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Pr
   const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
   if (!state?.standing) throw new Error('Git did not answer');
   const { parts, changes = [] } = state.standing;
-  const byDocument = new Map(parts.map((part) => [part.document, { part, onlyTidied: isOnlyTidied(part.changes?.flatMap((at) => changes[at] ?? []) ?? null) }]));
+  const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes) }]));
   return new Map(rows.flatMap((row) => {
     const standing = byDocument.get(documentPath(row.docSlug!));
     return standing ? [[rowStand(row), standing] as const] : [];
@@ -178,8 +178,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
     return counts;
   }, [presses]);
-  const onlyTidied = useMemo(() => new Set([...listedParts].flatMap(([stand, standing]) => (standing.onlyTidied ? [stand] : []))), [listedParts]);
-  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, { onlyTidied, hidden, settledIn }), [recheck, returned, causeMap, locale, onlyTidied, hidden, settledIn]);
+  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, { behind: listedParts, hidden, settledIn }), [recheck, returned, causeMap, locale, listedParts, hidden, settledIn]);
 
   const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
   const steadyNow = useLatestRef(steady);
@@ -210,7 +209,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     const missed = (found: ReadonlyMap<string, StandingRow>) => setUnanswered((before) => new Set([...before, ...asked.map(rowStand).filter((stand) => !found.has(stand))]));
     standingOf(bridge, asked).then((found) => {
       if (!live) return;
-      const shown = new Set(recheck.groups.flatMap((group) => group.rows.map(rowStand)));
+      const shown = new Set([...recheck.groups.flatMap((group) => group.rows), ...settledRowsOf(desk.read().presses)].map(rowStand));
       desk.change(({ listed }) => ({ listed: new Map([...listed, ...found].filter(([stand]) => shown.has(stand))) }));
       if (found.size < asked.length) missed(found);
       if ([...found.values()].some(({ part }) => !part.isListed)) lookAtGitAgain();

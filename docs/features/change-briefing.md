@@ -63,7 +63,8 @@ finished map check's file ([`automations.md`](automations.md)), so it makes no o
   whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
   where a whole group is settled at once, only when every commit since its document was last checked,
   on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git
-  cannot say, it stands with what to look at first.
+  cannot say, it stands with what to look at first. A part to look at first is grouped and told by the
+  newest change that did more than tidy, though tidy-ups came after it.
 - **Could not be checked**: a cited file that could not be read.
 - **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
   was deleted when Git says; three files per concept are named and the rest counted.

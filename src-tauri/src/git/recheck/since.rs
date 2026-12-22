@@ -2,7 +2,7 @@
 //! of behaviour is seen behind the tidy-up that came after it.
 
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use hardened_git::RepoPath;
@@ -19,11 +19,19 @@ const MERGE_BASE_PAGE: usize = 256;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeSince {
+    pub(super) commit: String,
+    pub(super) committed_at: String,
     pub(super) subject: String,
     /// Its message holds a `BREAKING CHANGE` note.
     pub(super) breaking: bool,
     /// Its message says it reverts a commit.
     pub(super) reverts: bool,
+}
+
+/// A commit that touched a part's code, and the first file the part cites of those it touched.
+pub(super) struct Touch {
+    pub(super) commit: String,
+    pub(super) file: String,
 }
 
 /// One part's cited files and the commit of their repository its document was last checked at.
@@ -80,14 +88,14 @@ impl Graph {
     }
 }
 
-/// For each of `parts`, the names of the commits in `head` and not in the commit it was checked at
+/// For each of `parts`, newest first, the commits in `head` and not in the commit it was checked at
 /// that touched one of its files. `None` when Git cannot say or the history is too long.
 /// O(checked commits × commits + touched files) after three runs of Git.
 pub(super) fn commits_since(
     root: &Path,
     head: &str,
     parts: &[Checked<'_>],
-) -> Option<Vec<Vec<String>>> {
+) -> Option<Vec<Vec<Touch>>> {
     let checked: Vec<&str> = {
         let mut seen = HashSet::new();
         let names = parts.iter().map(|part| part.at);
@@ -102,16 +110,20 @@ pub(super) fn commits_since(
         .collect();
     let since = |part: &Checked<'_>| {
         let known = known_at.get(part.at)?;
-        let is_new = |commit: &&String| {
-            let place = graph.place.get(commit.as_str());
-            place.is_some_and(|at| known.get(*at) == Some(&false))
-        };
-        let of_files = part
-            .files
-            .iter()
-            .filter_map(|file| touching.get(file.as_str()));
-        let commits: HashSet<&String> = of_files.flatten().filter(is_new).collect();
-        Some(commits.into_iter().cloned().collect())
+        let mut touches: BTreeMap<usize, Touch> = BTreeMap::new();
+        for file in &part.files {
+            for commit in touching.get(file.as_str()).into_iter().flatten() {
+                let place = graph.place.get(commit).copied();
+                let Some(at) = place.filter(|at| known.get(*at) == Some(&false)) else {
+                    continue;
+                };
+                touches.entry(at).or_insert_with(|| Touch {
+                    commit: commit.clone(),
+                    file: file.as_str().to_string(),
+                });
+            }
+        }
+        Some(touches.into_values().collect())
     };
     parts.iter().map(since).collect()
 }
@@ -203,7 +215,7 @@ pub(super) fn described(
         "--stdin",
         "--no-walk=unsorted",
         "-z",
-        "--format=%H%x1f%s%x1f%B",
+        "--format=%H%x1f%cI%x1f%s%x1f%B",
     ];
     let out = run_git_with_input(root, &args, input.as_bytes()).ok()?;
     if !out.success() {
@@ -211,9 +223,12 @@ pub(super) fn described(
     }
     let text = out.stdout_text();
     let records = text.split('\0').filter_map(|record| {
-        let mut fields = record.splitn(3, '\u{1f}');
-        let (commit, subject, message) = (fields.next()?, fields.next()?, fields.next()?);
+        let mut fields = record.splitn(4, '\u{1f}');
+        let (commit, committed_at) = (fields.next()?, fields.next()?);
+        let (subject, message) = (fields.next()?, fields.next()?);
         let change = ChangeSince {
+            commit: commit.to_string(),
+            committed_at: committed_at.to_string(),
             subject: subject.to_string(),
             breaking: ["BREAKING CHANGE", "BREAKING-CHANGE"]
                 .iter()

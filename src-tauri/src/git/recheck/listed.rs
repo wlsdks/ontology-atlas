@@ -62,9 +62,17 @@ pub struct ListedPart {
     pub(super) seen: SeenPart,
     /// `false` when Git already says something newer of the part than its row does.
     pub(super) is_listed: bool,
-    /// The places in `Standing::changes` of every commit that touched a file the part cites since
-    /// its document was last checked; `None` when Git could not say.
-    pub(super) changes: Option<Vec<usize>>,
+    /// Every commit that touched a file the part cites since its document was last checked, newest
+    /// first; `None` when Git could not say.
+    pub(super) changes: Option<Vec<PartChange>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PartChange {
+    /// Its place in `Standing::changes`.
+    pub(super) change: usize,
+    /// The first file the part cites of those the commit touched.
+    pub(super) path: String,
 }
 
 /// How the listed parts stand at one commit of each repository.
@@ -231,7 +239,7 @@ impl Standing {
 struct Behind {
     changes: Vec<ChangeSince>,
     /// By document; one Git could not say of is not here.
-    by_document: HashMap<String, Vec<usize>>,
+    by_document: HashMap<String, Vec<PartChange>>,
 }
 
 impl Behind {
@@ -265,7 +273,8 @@ impl Behind {
         else {
             return;
         };
-        let Some(described) = described(root, &since.iter().flatten().collect()) else {
+        let commits = since.iter().flatten().map(|touch| &touch.commit).collect();
+        let Some(described) = described(root, &commits) else {
             return;
         };
         let mut places: HashMap<&String, usize> = HashMap::new();
@@ -273,10 +282,15 @@ impl Behind {
             places.insert(commit, self.changes.len());
             self.changes.push(change.clone());
         }
-        for (document, commits) in documents.into_iter().zip(&since) {
-            let changes: Option<Vec<usize>> = commits
+        for (document, touches) in documents.into_iter().zip(&since) {
+            let changes: Option<Vec<PartChange>> = touches
                 .iter()
-                .map(|commit| places.get(commit).copied())
+                .map(|touch| {
+                    Some(PartChange {
+                        change: *places.get(&touch.commit)?,
+                        path: touch.file.clone(),
+                    })
+                })
                 .collect();
             if let Some(changes) = changes {
                 self.by_document.insert(document.clone(), changes);

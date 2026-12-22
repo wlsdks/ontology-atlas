@@ -35,7 +35,7 @@ type ListedRow = { document: string; source: string | null };
 /** Git's state, with how the rows asked about stand at `head`. */
 const stateAt = (head: string, listed?: readonly ListedRow[], subjects: readonly object[] = []) => ({
   repository: true, head, hold: null,
-  ...(listed ? { standing: { changes: subjects, parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: true, changes: subjects.map((_, at) => at) })) } } : {}),
+  ...(listed ? { standing: { changes: subjects.map((said, at) => ({ commit: String(at + 7).repeat(40), committedAt: '2026-12-10T00:00:00Z', ...said })), parts: listed.map(({ document, source }) => ({ document, source, head, codeHead: head, files: [`src/${document}`], isListed: true, changes: subjects.map((_, change) => ({ change, path: 'src/older.rs' })) })) } } : {}),
 });
 
 const ledger = { markSelfWrite: (slug: string) => void own.marked.add(slug), unmarkSelfWrite: (slug: string) => void own.marked.delete(slug) };
@@ -274,7 +274,10 @@ describe('what a mark covers', () => {
     const { result } = board(partsAt({ a: ONE }));
     await steadied(result);
     expect(result.current.triage.tidy.count).toBe(0);
-    expect(result.current.triage.first.count).toBe(1);
+    expect(result.current.triage.first.groups).toMatchObject([{ title: 'charge twice', rows: [{ commit: ONE, behind: { path: 'src/older.rs' } }] }]);
+    press(result, 'row:a', result.current.triage.first.groups[0].rows);
+    await waitFor(() => expect(git.commit).toHaveBeenCalled());
+    expect(git.commit.mock.calls[0][0].seen).toMatchObject([{ head: LISTED }]);
   });
 
   it('groups the rows once Git has said what is behind them, and calls none a tidy-up when it does not', async () => {

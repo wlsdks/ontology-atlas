@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
-import type { TierName } from './recheck-triage';
+import type { ChangesBehind, TierName } from './recheck-triage';
 import type { SettledPress } from './recheck-settle';
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
@@ -51,10 +51,8 @@ export interface DeskState {
   returned: readonly RecheckRow[];
 }
 
-export interface StandingRow {
+export interface StandingRow extends ChangesBehind {
   part: ListedPart;
-  /** Every change of its code since its document was last checked only tidied it. */
-  onlyTidied: boolean;
 }
 
 export interface RecheckDesk {

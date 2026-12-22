@@ -46,7 +46,7 @@ function readHistory(root, prefix, files) {
     const [commit, committedAt, subject, message, listed] = record.split(FIELD);
     const names = listed.split("\n");
     subjects[commit] = { subject, committedAt };
-    commits.push({ commit, names: new Set(names), change: { subject, breaking: /BREAKING[ -]CHANGE/.test(message), reverts: message.includes("This reverts commit") } });
+    commits.push({ commit, names: new Set(names), change: { commit, committedAt, subject, breaking: /BREAKING[ -]CHANGE/.test(message), reverts: message.includes("This reverts commit") } });
     for (const name of names) {
       if (!name) continue;
       const entry = exact.get(name);
@@ -63,7 +63,10 @@ function readHistory(root, prefix, files) {
   const since = Object.fromEntries(Object.entries(files).map(([relative, text]) => {
     const at = commits.findIndex(({ commit }) => commit === changes.documents[relative].lastCommit);
     const cites = citedPaths([text]);
-    return [relative, commits.slice(0, Math.max(0, at)).filter(({ names }) => cites.some((file) => names.has(file))).map(({ change }) => change)];
+    return [relative, commits.slice(0, Math.max(0, at)).flatMap(({ names, change }) => {
+      const path = cites.find((file) => names.has(file));
+      return path ? [{ change, path }] : [];
+    })];
   }));
   return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
 }
@@ -81,7 +84,7 @@ function answerFromHistory(history) {
         return (args.commits ?? []).filter((commit) => history.subjects[commit]).map((commit) => ({ commit, ...history.subjects[commit] }));
       case "git_recheck_state": {
         const changes = [];
-        const placed = (document) => (history.since[document] ?? []).map((change) => changes.push(change) - 1);
+        const placed = (document) => (history.since[document] ?? []).map(({ change, path }) => ({ change: changes.push(change) - 1, path }));
         return {
           repository: true, repoRoot: "/look", head: history.head, branch: "look", remoteDefault: "main", hold: null,
           ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: true, changes: placed(document) })) } } : {}),
