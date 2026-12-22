@@ -1,11 +1,89 @@
+import { useEffect, useState } from 'react';
+
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
+import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
 import type { StepTrailState } from './monitor-view';
 
+/** The pace at which Rust reads the session files; an ask itself reads memory only. */
+export const TRAIL_ASK_MS = 5000;
+/** Until the first answer, which waits for the session list's own first read. */
+export const FIRST_TRAIL_ASK_MS = 1000;
+/** How long a hidden page keeps the steps, as Rust keeps its own after the last ask. */
+export const HIDDEN_KEEP_MS = 10_000;
+
 const PENDING: StepTrailState = { status: 'pending', hands: new Map() };
+const OFF: StepTrailState = { ...PENDING, status: 'off' };
+const UNSUPPORTED: StepTrailState = { ...PENDING, status: 'unsupported' };
 
 /**
- * Every hand's steps of the last 15 minutes in the repository at `root`, read while the page is
- * visible and `enabled`, the steps switch, is on. A stub until the trail is read: always pending.
+ * Every hand's steps of the last 15 minutes in the repository at `root`, asked while the page is
+ * visible and `enabled`, the steps switch, is on. Each ask sends the serial held, so an answer
+ * carries only what changed. Switched off, on another repository and 10 s after the page is
+ * hidden, nothing is held here, and an answer that lands later is dropped.
  */
-export function useStepTrail(_root: string | null, _enabled: boolean): StepTrailState {
-  return PENDING;
+export function useStepTrail(root: string | null, enabled: boolean): StepTrailState {
+  const [state, setState] = useState(PENDING);
+  const available = isWorkStatusAvailable();
+
+  useEffect(() => {
+    if (!root || !enabled || !available) return;
+    let next: CancelDelay | undefined;
+    let forgetting: CancelDelay | undefined;
+    let hiddenAtMs: number | null = null;
+    let serial: number | null = null;
+    /** Rises when an answer still on its way may no longer be taken. */
+    let turn = 0;
+
+    const stopAsking = () => {
+      next?.();
+      turn += 1;
+    };
+    const forget = () => {
+      serial = null;
+      setState(PENDING);
+    };
+    const ask = async () => {
+      const asked = turn;
+      const answer = await readStepTrail(root, serial).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        return null;
+      });
+      if (asked !== turn) return;
+      if (answer) {
+        serial = answer.serial;
+        setState(held => {
+          const hands = heldAfter(held.hands, answer, Date.now());
+          return held.status === 'read' && hands === held.hands ? held : { status: 'read', hands };
+        });
+      }
+      next = pollAgain(() => void ask(), serial === null ? FIRST_TRAIL_ASK_MS : TRAIL_ASK_MS);
+    };
+    const onVisibility = () => {
+      stopAsking();
+      forgetting?.();
+      if (document.visibilityState !== 'visible') {
+        hiddenAtMs ??= Date.now();
+        forgetting = deadline(forget, HIDDEN_KEEP_MS);
+        return;
+      }
+      // A hidden page's timers may not have run.
+      if (hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS) forget();
+      hiddenAtMs = null;
+      void ask();
+    };
+
+    if (document.visibilityState === 'visible') void ask();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stopAsking();
+      forgetting?.();
+      document.removeEventListener('visibilitychange', onVisibility);
+      setState(PENDING);
+    };
+  }, [root, enabled, available]);
+
+  if (!enabled) return OFF;
+  return available ? state : UNSUPPORTED;
 }
