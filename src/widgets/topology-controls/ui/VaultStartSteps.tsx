@@ -16,7 +16,7 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Chip } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
-import { useReachedStartStep } from "../model/start-steps-memory";
+import { useReachedStartStep } from "../model/start-step-reached";
 import { MapStartStage } from "./MapStartStage";
 
 /**
@@ -28,7 +28,7 @@ export type StartStepId = "documents" | "agent" | "analyze" | "starter" | "manua
 
 export interface VaultStartStepsProps {
   /** The open folder's path, under which the step reached is kept. */
-  folderRoot: string | null;
+  folder: string | null;
   agentConnected?: boolean;
   /** Whether an in-app agent can answer is still being read; the order of the steps waits for it. */
   agentPending?: boolean;
@@ -59,7 +59,7 @@ const STEP_ORDER: readonly StartStepId[] = ["documents", "agent", "analyze", "st
 const ASIDE_CLASS = "mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-quaternary)]";
 
 export function VaultStartSteps({
-  folderRoot,
+  folder,
   agentConnected = false,
   agentPending = false,
   documentCount = 0,
@@ -80,7 +80,7 @@ export function VaultStartSteps({
   const kindLabel = useOntologyKindLabel();
   const { state: copyState, copy: copyPrompt } = useCopyFeedback();
   // Held by name: an agent found while the card is open changes the order, never the step being read.
-  const [keptStep, keepStep] = useReachedStartStep(folderRoot, STEP_ORDER);
+  const [keptStep, keepStep] = useReachedStartStep(folder, STEP_ORDER);
   const [movedTo, setMovedTo] = useState<StartStepId | null>(null);
   const stepId = movedTo ?? keptStep;
   const setStepId = (step: StartStepId) => {

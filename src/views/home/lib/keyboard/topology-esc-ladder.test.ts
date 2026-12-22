@@ -7,7 +7,6 @@ import {
 const BASE: TopologyEscLadderInput = {
   selectedRelationActive: false,
   hasSelection: false,
-  nodePopoverOpen: false,
   hasLocalGraphRoot: false,
 };
 
@@ -28,7 +27,6 @@ describe("resolveTopologyEscLadderAction", () => {
         realmActive: true,
         selectedRelationActive: true,
         hasSelection: true,
-        nodePopoverOpen: true,
       }),
     ).toBe("close-realm");
   });
@@ -45,7 +43,6 @@ describe("resolveTopologyEscLadderAction", () => {
         selectedEdgeActive: true,
         selectedRelationActive: true,
         hasSelection: true,
-        nodePopoverOpen: true,
       }),
     ).toBe("close-edge-popover");
   });
@@ -67,46 +64,20 @@ describe("resolveTopologyEscLadderAction", () => {
     ).toBe("close-relation-lens");
   });
 
-  it("M-7: closes the node popover (keeping ego focus) before deselecting when the popover is open", () => {
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        hasSelection: true,
-        nodePopoverOpen: true,
-        hasLocalGraphRoot: true,
-      }),
-    ).toBe("close-node-popover");
+  it("lets the chosen concept and its panel go together, before the local graph", () => {
+    expect(resolveTopologyEscLadderAction({ ...BASE, hasSelection: true, hasLocalGraphRoot: true })).toBe("deselect");
   });
 
-  it("M-7: Escape#1 closes the popover, Escape#2 (popover now dismissed) deselects — two rungs, not one", () => {
-    // Step 1: node clicked — popover + ego focus both up. First Escape closes
-    // only the popover.
-    const step1 = resolveTopologyEscLadderAction({
-      ...BASE,
-      hasSelection: true,
-      nodePopoverOpen: true,
+  it("closes one layer a press above the selection: conversation, area, line, relation, then the concept", () => {
+    const layers = [["workbenchOpen", "close-workbench"], ["realmActive", "close-realm"], ["selectedEdgeActive", "close-edge-popover"], ["selectedRelationActive", "close-relation-lens"], ["hasSelection", "deselect"]] as const;
+    const open: TopologyEscLadderInput = { ...BASE, workbenchOpen: true, realmActive: true, selectedEdgeActive: true, selectedRelationActive: true, hasSelection: true };
+    const presses = layers.map(([layer]) => {
+      const action = resolveTopologyEscLadderAction(open);
+      open[layer] = false;
+      return action;
     });
-    expect(step1).toBe("close-node-popover");
-
-    // Step 2: popover dismissed (nodePopoverOpen now false) but the selection
-    // (ego focus/dim) survived — the next Escape releases focus.
-    const step2 = resolveTopologyEscLadderAction({
-      ...BASE,
-      hasSelection: true,
-      nodePopoverOpen: false,
-    });
-    expect(step2).toBe("deselect");
-  });
-
-  it("M-7: a selection with no node popover (e.g. a project, or an already-dismissed popover) deselects in one press", () => {
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        hasSelection: true,
-        nodePopoverOpen: false,
-        hasLocalGraphRoot: true,
-      }),
-    ).toBe("deselect");
+    expect(presses).toEqual(layers.map(([, action]) => action));
+    expect(resolveTopologyEscLadderAction(open)).toBe("none");
   });
 
   it("pops one level of the local-graph breadcrumb when nothing else is open", () => {

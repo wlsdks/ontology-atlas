@@ -1,6 +1,6 @@
 export type MapLayoutView = "flat" | "hex" | "neural";
 
-export type MapLayoutMarkShape = "disc" | "square" | "hex";
+export type MapLayoutMarkShape = "disc" | "hex";
 
 export interface MapLayoutMark {
   id: string;

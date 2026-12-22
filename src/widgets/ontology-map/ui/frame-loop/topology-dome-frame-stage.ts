@@ -261,8 +261,10 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
               domeRuntimeRef.current = dome;
               // A reopened map stands at the turn and tilt the person left, with no entry sweep to
               // swing it there: the first frame is the stored picture.
-              const held = heldCamera.neural();
+              const left = heldCamera.left()?.dome ?? null;
+              const held = heldCamera.neural() ?? left;
               if (held !== null) {
+                dome.nudgeReturn = left?.nudgeReturn ?? null;
                 dome.yaw = dome.yawTarget = held.yaw;
                 dome.pitch = dome.pitchTarget = clampDomePitch(held.pitch);
                 dome.entryArmed = false;
@@ -306,7 +308,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
           const fit = domeFitTarget(dome.model, dome.yaw, dome.pitch, width, height, tokens);
           if (fit !== null) {
             // A reopened camera stands in for the fit, unless it would see none of the cloud.
-            let held = heldCamera.target();
+            let held = heldCamera.target() ?? heldCamera.left()?.camera ?? null;
             const cloud = domeWorldBounds(dome.model, dome.yaw, dome.pitch);
             if (held !== null && cloud !== null && !seesBounds(held, cloud, width, height)) {
               heldCamera.letGo();
@@ -318,7 +320,7 @@ export function createDomeFrameStage(sources: DomeFrameStageSources) {
             // Otherwise target ≠ value persists and the wheel anchor computes
             // against a zoom that does not exist (see the `fitScale` JSDoc).
             restDomeAtFit(dome, fit, dome.yaw, dome.pitch);
-            userDrivenCameraRef.current = false;
+            userDrivenCameraRef.current = heldCamera.left()?.userDriven ?? false;
             dampingRef.current = tokens.cameraDampingDefault;
             cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
             if (held !== null) {

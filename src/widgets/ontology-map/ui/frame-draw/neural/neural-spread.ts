@@ -57,6 +57,8 @@ export const lastLit = {
   liftedCells: 0,
   plateFacts: null as string | null,
   edges: [] as readonly { sourceId: string; targetId: string }[],
+  /** A focused domain's own lines, whose lit indexes follow the world's. */
+  partnerEdges: [] as readonly { sourceId: string; targetId: string }[],
   /** The frame's lit list: world edge index and hop, of which `litCount` are this frame's. */
   litEdge: new Int32Array(0) as Int32Array,
   litHop: new Int32Array(0) as Int32Array,
@@ -70,7 +72,8 @@ export const lastLit = {
 export function lastNeuralLit() {
   const axons: { sourceId: string; targetId: string; hop: number }[] = [];
   for (let k = 0; k < lastLit.litCount; k += 1) {
-    const edge = lastLit.edges[lastLit.litEdge[k]];
+    const at = lastLit.litEdge[k];
+    const edge = lastLit.edges[at] ?? lastLit.partnerEdges[at - lastLit.edges.length];
     if (edge) axons.push({ sourceId: edge.sourceId, targetId: edge.targetId, hop: lastLit.litHop[k] });
   }
   return {

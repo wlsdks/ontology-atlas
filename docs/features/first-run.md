@@ -150,8 +150,8 @@ for the map, one press away. Without one, a folder of notes is named first with 
 then connecting an agent comes before the analysis it would run. Creating a starter or the first
 project by hand is last, and every step before it also holds **Start by hand**, which opens the create
 card on Project and leaves the step as it was. The step reached is kept per folder on this computer, so
-another screen or a quit does not ask it again; closing the card holds for that folder until the app
-is reopened. The agent connection step opens the MCP tab of the Agents destination,
+another screen or a quit does not ask it again, and a card passed in one folder stays closed in that
+folder alone. The agent connection step opens the MCP tab of the Agents destination,
 where each agent's own connection is given, instead of maintaining a separate runtime support list.
 
 An empty Map keeps the Concepts panel out of the way until concepts exist. The

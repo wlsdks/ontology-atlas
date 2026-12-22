@@ -4,16 +4,6 @@ import { readStoredJson, writeStoredJson } from '@/shared/lib/preferences/prefer
 import { notifyPreferenceChange, subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 
 /**
- * Whether the first-steps card was dismissed in a folder, per session: "later" means not now, not
- * never. Reuses the first-run-starter card's read and write so one policy is implemented once.
- */
-const DISMISSED_KEY = 'demo:vault-start-steps-dismissed:v1';
-
-export function startStepsDismissedKey(folderRoot: string | null): string {
-  return folderRoot === null ? DISMISSED_KEY : `${DISMISSED_KEY}:${folderRoot}`;
-}
-
-/**
  * The step a person reached in each folder, on this computer, so a skipped step is not asked again
  * after another screen or a quit. One JSON object keyed by the folder's root path.
  */
@@ -25,18 +15,18 @@ function readReached(): Record<string, unknown> {
 }
 
 export function useReachedStartStep<Step extends string>(
-  folderRoot: string | null,
+  folder: string | null,
   steps: readonly Step[],
 ): [Step | null, (step: Step) => void] {
   const stored = useSyncExternalStore(
     subscribeToPreferenceChange,
-    () => (folderRoot === null ? undefined : readReached()[folderRoot]),
+    () => (folder === null ? undefined : readReached()[folder]),
     () => undefined,
   );
   const reach = useCallback((step: Step) => {
-    if (folderRoot === null) return;
-    writeStoredJson(REACHED_KEY, { ...readReached(), [folderRoot]: step });
+    if (folder === null) return;
+    writeStoredJson(REACHED_KEY, { ...readReached(), [folder]: step });
     notifyPreferenceChange();
-  }, [folderRoot]);
+  }, [folder]);
   return [steps.find((step) => step === stored) ?? null, reach];
 }

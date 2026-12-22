@@ -3,7 +3,6 @@ import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyExplorationLenses } from "../map-canvas/use-topology-exploration-lenses";
 import type { useTopologyGraphProjection } from "../map-canvas/use-topology-graph-projection";
-import type { useTopologyInspectorState } from "../inspector/use-topology-inspector-state";
 import type { useTopologyNavigationActions } from "../use-topology-navigation-actions";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
 import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
@@ -11,7 +10,6 @@ import type { useHomeWorkbenchController } from "../use-home-workbench-controlle
 import { type ProjectImpactMode } from "@/entities/project";
 import { useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
-import { useFlatMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useCallback } from "react";
@@ -35,13 +33,11 @@ interface Options {
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm">;
-  topologyInspectorState: Pick<ReturnType<typeof useTopologyInspectorState>, "nodePopoverVisible">;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
     | "fullDetailOpen"
     | "selectedRelationActive"
     | "setSelectedRelationActive"
-    | "setNodePopoverDismissed"
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
@@ -59,17 +55,15 @@ export function useTopologyKeyboard({
   setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
   localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
   topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
-  topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
+  topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
   homeWorkbenchController
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose } = topologyNavigationActions;
   const { setSelectedEdge, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
-    fullDetailOpen, selectedRelationActive, setSelectedRelationActive, setNodePopoverDismissed
+    fullDetailOpen, selectedRelationActive, setSelectedRelationActive
   } = topologyCanvasFocus;
-  const { nodePopoverVisible } = topologyInspectorState;
-  const flatMap = useFlatMapView();
   const { handleExitRealm } = topologyRouteControls;
   const { routedConstellation, setActiveConstellation } = topologyExplorationLenses;
   const { agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
@@ -94,7 +88,6 @@ export function useTopologyKeyboard({
       selectedEdgeActive: selectedEdge !== null,
       selectedRelationActive,
       hasSelection: canvasSelectedSlug != null,
-      nodePopoverOpen: !flatMap && nodePopoverVisible,
       hasLocalGraphRoot: localGraphRoot !== null,
     });
     switch (action) {
@@ -109,9 +102,6 @@ export function useTopologyKeyboard({
         break;
       case "close-relation-lens":
         setSelectedRelationActive(false);
-        break;
-      case "close-node-popover":
-        setNodePopoverDismissed(true);
         break;
       case "deselect":
         handleClose();

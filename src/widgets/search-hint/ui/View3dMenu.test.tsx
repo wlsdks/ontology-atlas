@@ -43,6 +43,11 @@ describe("View3dMenu view picker", () => {
     }
   });
 
+  it("calls the developer and general words what Settings calls them", () => {
+    mount();
+    expect(screen.getByText(ko.settingsScreen.viewModeLabel)).toBeVisible();
+  });
+
   /**
    * The picker is always rendered, so an unguarded listener would swallow Escape app-wide.
    * Both counts matter: without the propagation count, skipping `onClose` while still

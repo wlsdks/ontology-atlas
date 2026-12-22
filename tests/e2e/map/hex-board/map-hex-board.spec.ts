@@ -67,7 +67,12 @@ const count = (message: string, n: number) => message.replace("{count}", String(
 /** The legend's three counts, as the board drew them. */
 async function expectTally(page: Page, matches: number, changed: number, unchecked: number) {
   await expect(page.getByTestId("hex-board-legend-matches")).toHaveText(count(topology.hexBoard.legendMatches, matches));
-  await expect(page.getByTestId("hex-board-legend-changed")).toHaveText(count(topology.hexBoard.legendChanged, changed));
+  // The capabilities to review are a part of what the toolbar counts, and the legend says of how many.
+  const line = page.getByTestId("topology-recheck-line");
+  const total = (await line.getAttribute("data-recheck-state")) === "due" ? Number(await line.getAttribute("data-recheck-total")) : 0;
+  await expect(page.getByTestId("hex-board-legend-changed")).toHaveText(
+    total > changed ? count(topology.hexBoard.legendChangedPart.replace("{total}", String(total)), changed) : count(topology.hexBoard.legendChanged, changed),
+  );
   await expect(page.getByTestId("hex-board-legend-unchecked")).toHaveText(count(topology.hexBoard.legendUnchecked, unchecked));
 }
 

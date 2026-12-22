@@ -509,7 +509,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
-    topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
+    topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
   });
   const topologySceneControls = useTopologySceneControls({
