@@ -73,7 +73,7 @@ media the product ships
 | One-way change: a public MCP, CLI or vault contract; a route added or removed; what leaves the machine; what an agent may write or approve; first-contact positioning | `pnpm decisions:find`; the person, moment and proof in the pull request; a review by places (`/merge` §1); one decision record |
 | A page or copy that introduces Atlas (gateway, `/download`, README) | `marketer` brief, then `product-planner` and `/ui-build` |
 | Any other product behavior or copy | Build it for a named person and verify the behavior |
-| UI, interaction, topology, responsive, motion, or macOS workbench | The design trio (`/ui-build` §0-P) draws it from real data before the build and judges the result, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
+| UI, interaction, topology, responsive, motion, or macOS workbench | One led `product-designer` (`/ui-build` §0-P) draws it from real data before the build and a fresh one tries to refuse the result; `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
 | A new or changed automated gate | `/gate-probe` |
 | Waste, or a cause that came back | `/cut-waste` |
 | Initial ontology or explicit rebuild | `/ontology-bootstrap`; general code analysis alone does not request construction |

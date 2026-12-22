@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-20
-result: "both screens it approved as pictures, Running and Needs you, were refused by the owner in the app within two days"
+result: "replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app"
 ---
 
 # A designer, a planner and a content designer draw a screen before it is built
@@ -55,6 +55,14 @@ of working changed:
 - An empty half of a window is read as a missing fact.
 
 Whether these changes prevent a refusal is not measured yet.
+
+Later that day the trio was compared with one maker on eight sections of a web page, at the
+same money. Judges who did not know which was which, and who had first shown that they refuse a
+hollow copy, preferred the one maker 14 times to 8 when it was led through four more rounds, one
+message each. A list that carried every line of the drafts over did not help the trio (2 to 3).
+So the condition below was met, and one `product-designer`, led round by round, now makes the
+screen; the planner chooses the problem first when a screen is new, and the fresh designer that
+tries to refuse the result stays. App screens were not part of the comparison.
 
 ## What we compared it with
 

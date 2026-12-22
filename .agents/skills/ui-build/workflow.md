@@ -7,17 +7,18 @@ when choosing clearance, scrolling and the proof surface.
 - A **ramp** is the finite set of allowed type, radius, shadow, and motion values.
 - A **hard cut** is a surface appearing or disappearing in one frame.
 
-## 0-P. Design with the trio
+## 0-P. One maker, led one question at a time
 
-Design work is a conversation of three agents before anyone builds, not a solo
-build and not a review afterwards (owner, 2026-12-20). It applies to any change
-a person will see in a screen or a flow; code with no visible result skips it,
-and a words-only change needs only the content-designer.
+One `product-designer` makes a screen or page whole: what is true and needed on
+it, the words and the picture. The lead leads it: one question, one message, to
+the same agent, again and again. It applies to any change a person will see; code
+with no visible result skips it, and a words-only change needs only the
+`content-designer`.
 
-- **product-designer** draws: the picture, its sizes, the screen patterns.
-- **product-planner** rules: who meets the screen at which moment, the flow,
-  and what each source really holds.
-- **content-designer** names: every label, sentence and empty state, en/ko.
+Until 2026-12-22 a designer, a planner and a content-designer drew together. Over
+eight page sections at the same money, judges who did not know which was which
+preferred one led maker 14 to 8, and both app screens the three approved were
+refused in use. App screens were not part of that comparison.
 
 The base persona is every developer. A screen spends one hero, draws a
 quantity, comparison or time as a small figure rather than a sentence when
@@ -25,43 +26,38 @@ that is faster to read, and carries no more than its first five seconds need
 (`.claude/agents/product-designer.md` › Before you draw).
 Every draft and build answers `docs/design/screen-judgement.md` first.
 
-1. **Capture today with real data.** Give the trio the owner's words, a
+1. **Capture today with real data.** Give the maker the owner's words, a
    capture of the screen today with the data the person really has (the
    installed app or a vault that reproduces the state), what you intend and
    what you are unsure of. A state no fixture reproduces is named, never
    imagined.
-2. **The planner rules on data, the designer draws.** The planner says what
-   each source holds and what would need a new read or a decision; the
-   designer draws distinct directions on that data (three for a new or
-   regrouped surface, one inside a chosen shape).
-3. **Ask the persona panel, then critique against the goal.** The designer
-   runs `pnpm persona:ask` on its draft (`docs/design/persona-panel.md`) and
-   redraws before anyone critiques a draft the panel misread. Then the
-   planner and the content-designer each write a critique before reading the
-   other's, each point naming the goal it serves. Each
-   question has one owner who decides it (the planner what is true and needed,
-   the content-designer the words, the designer the picture); nobody averages.
-   The loop runs again while a critique still names a goal the picture misses; the round cap in
-   `docs/engineering/agent-team.md` › Messages holds, and the owner's words
-   decide what the trio cannot settle.
-4. **Hand off the build sheet.** The chosen mockups for every touched state
+2. **Choose the problem first** when the screen is new or regrouped, or a
+   complaint has no plain cause: lead the `product-planner` through three places
+   (`docs/engineering/agent-team.md`) and hand its last plan to the maker. A
+   revision inside a chosen shape skips this.
+3. **Draft.** The maker sketches directions that differ in structure (three for a
+   new or regrouped surface, one inside a chosen shape), says what each source
+   really holds, finishes one and tries to refuse it.
+4. **Lead the rounds**, one message each: [the four messages](guides/rounds.md).
+   A new name or nav label goes to the `content-designer`, who tests it with
+   readers. The maker runs `pnpm persona:ask` (`docs/design/persona-panel.md`)
+   before the last round.
+5. **Hand off the build sheet.** The mockups for every touched state
    at 1512, 1728 and 2400, the scale sheet, the motion per state, the copy table,
    and which parts are buildable now. The implementer builds from it without
    choosing a value.
-5. **After building**, the designer compares the captures with its mockups
-   at the same widths, runs the persona panel on them and walks the screen in the
-   app with real data at the person's window size; the planner judges it as the
-   person would. Then a fresh `product-designer` that did not draw it, given only
+6. **After building**, the maker compares the captures with its mockups
+   at the same widths and walks the screen in the
+   app with real data at the person's window size. Then a fresh
+   `product-designer` that did not draw it, given only
    the running screen, `docs/design/screen-judgement.md` and the owner's earlier
    words about this screen, tries to refuse it. Fix what they find before the owner looks.
-6. Put the agreed intent, the mockup paths (attached, never committed), what
-   each agent changed and any open disagreement in the pull request.
+7. Put the agreed intent, the mockup paths (attached, never committed) and any
+   open disagreement in the pull request.
 
-The trio talks directly (`SendMessage` on Claude); where a host has no
-message tool, each writes to the task folder and the lead relays. Where no
-agent can be started, say so in the pull request and write the intent there
-yourself. This is the owner's named exception to "never delegate to verify
-your own work" in `AGENTS.md`, for design only.
+Where no agent can be started, say so in the pull request and write the intent
+there yourself. The fresh refusal is the owner's named exception to "never
+delegate a check of your own work" in `AGENTS.md`, for design only.
 
 ## 0-Z. Search before adding a value
 

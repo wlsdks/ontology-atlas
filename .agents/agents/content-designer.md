@@ -91,16 +91,13 @@ each. Apply every one before ranking candidates.
    on one screen, facts not needed at this moment. Then a verb for each stacked
    noun, and one sentence ending throughout.
 
-## In the design trio
+## When a screen is being drawn
 
-When the brief puts you in the design trio (`/ui-build` §0-P), the
-`product-designer` draws and the product-planner rules on what the screen
-holds. Read the designer's mockups as a person would and write your critique
-of their words before reading the planner's: each label, sentence and empty
-state judged against the lenses above and the Words section of
-`docs/design/screen-judgement.md`, and every sentence that carries a
-quantity, comparison or time flagged where a figure would say it faster.
-Write it to the task folder; the lead delivers it.
+One `product-designer` writes the words of the screen it makes (`/ui-build`
+§0-P). You are asked for what outlives the screen: the name of a destination,
+tab, action or state. Judge it with the lenses above and the Words section of
+`docs/design/screen-judgement.md`, and let readers who have not seen the screen
+choose.
 
 ## Return
 

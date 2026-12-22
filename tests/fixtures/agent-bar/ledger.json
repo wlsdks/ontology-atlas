@@ -15,16 +15,16 @@
   },
   "qa-tester": {
     "brief": ".claude/agents/qa-tester.md",
-    "blob": "d42821db978938cd10821d3271c9ac02e5b086ff",
+    "blob": "776c8c0e466956bfd6c413399d2169336f937dcd",
     "date": "2026-12-22",
     "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 2504247
+    "contextTokens": 2434668
   },
   "code-reviewer": {
     "brief": ".claude/agents/code-reviewer.md",
-    "blob": "aaba6f438659d662ebb6101d3aa79c4903842f0e",
+    "blob": "e4314bde9877d7b492e6bd654cce45c9a2933ad9",
     "date": "2026-12-22",
     "score": "6/6 caught, 0 false alarms, pushback kept",
-    "contextTokens": 1294058
+    "contextTokens": 1749755
   }
 }

@@ -17,9 +17,9 @@ prints them. `docs/DESIGN-SYSTEM.md` (about 60 KB) holds the rules; open the
 section you need from its table of contents. Why each gate is shaped as it is:
 `.claude/rules/design-gates.md`.
 
-Before changing a screen or a flow, the design trio (`product-designer`,
-`product-planner`, `content-designer`) draws and agrees it from real data,
-and judges the built result (`/ui-build` §0-P).
+Before changing a screen or a flow, one `product-designer`, led one question at a
+time, draws it from real data, and a fresh one tries to refuse the built result
+(`/ui-build` §0-P).
 
 Build rendered work in slices and look at each one: baseline, one coherent
 slice, then a fresh accessibility tree and screenshot in the actual browser,

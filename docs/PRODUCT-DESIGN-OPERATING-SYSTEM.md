@@ -107,9 +107,9 @@ applies the chosen correction and reruns only the proofs it invalidates, and
 
 ## No-Human-Designer Working Mode
 
-When no human designer is present, the `product-designer` agent draws the
-screen with the planner and the content-designer before the build (`/ui-build`
-§0-P) and walks the built captures after it. The accountable builder still
+When no human designer is present, one `product-designer` agent, led one question
+at a time, draws the screen before the build (`/ui-build` §0-P) and walks the
+built captures after it. The accountable builder still
 cannot approve its own unmeasured pixels: the captures and instruments provide
 the independent facts, the owner chooses, and an `implementer` applies the
 smallest correction.

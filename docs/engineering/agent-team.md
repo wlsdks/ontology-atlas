@@ -49,6 +49,11 @@ The design and its evidence: [the one-team spec](../specs/2026-12-19-agent-one-t
    people would choose, not what it likes: on 120 public headline tests that
    wording agreed with readers 81 % of the time and its own taste 71 %. A key
    that repeats the brief's own rules measures obedience.
+9. **One question, one message.** To move a good agent off its first answer the
+   lead asks the same agent again from another place, and waits for the answer
+   before the next. The same words written into its brief did nothing
+   (0 to 18, [post](../experiments/2026-12-22-one-question-per-message.md)). Before
+   adding a rule to a brief, try it as a message; a rule nobody measured leaves.
 
 Verifiers differ by input: the code-reviewer sees the diff, the spec and the
 intent; the qa-tester sees the running build. Neither sees the implementer's
@@ -64,7 +69,7 @@ The default is one agent; at most five run at once.
 |---|---|---|
 | Any change not named below | one `implementer`, or the lead for a small one | its own checks, required CI, the owner's review; a `qa-tester` when the lead asks, or when the screen holds something a person can lose (a choice, typed text, a result, Undo): #4900 passed review and #4908 repaired both two hours later |
 | One-way change | `product-planner`, [led through three places](#lead-the-planner-through-three-places), for the plan and then the spec; then one `implementer` | the [review by places](../../.agents/skills/merge/guides/review-by-places.md) on the decision and the diff: three `code-reviewer` contexts, each in one place, then a fresh one that decides (71 of 100 known points against 46 for one, 2026-12-22); a `qa-tester` when the change has a rendered surface |
-| UI or flow; a page that introduces Atlas | the design trio (`/ui-build` §0-P), after the `marketer`'s brief for an introducing page: each drafts alone before reading the others, and each question is settled by its owner (planner: need and truth; content-designer: words; designer: picture), never averaged; then one `implementer` | the `product-designer` and `product-planner` judge the built captures; a fresh `product-designer` that did not draw it tries to refuse the running screen |
+| UI or flow; a page that introduces Atlas | one `product-designer`, led through four rounds (`/ui-build` §0-P), after the `marketer`'s brief for an introducing page and the led planner's plan for a new screen; then one `implementer` | the maker compares the built captures with its own; a fresh `product-designer` that did not draw it tries to refuse the running screen |
 | Authorized parallel work | `work-splitter`, then one `implementer` per slice, each in its own worktree | a `code-reviewer` per slice when `/merge` §1 says one is due |
 | Algorithmic, structural, dependency or type design | `principal-engineer`'s design note, then one `implementer` | the `principal-engineer` against its note; a `code-reviewer` when the algorithm or its complexity changes |
 | Root cause | `bug-fixer` | the reproduction |
@@ -102,12 +107,28 @@ to the same agent when it has answered:
    weigh all you have seen: choose the problem that matters most, or the one under
    all of them, and let the rest go." and the form of message 1 again.
 
-Measured on three requests nobody here had planned with, three runs each, by
-judges who did not know which plan was which: 18 to 0 against the brief on `main`
-that morning, 18 to 0 against the same places written into the brief, 11 to 3
-against the same number of messages that name no place. It costs about $7 where
-one answer costs $2. Asking why five times instead drew level (3 pairs to 4, 2
-equal), and a separate problem analyst lost 0 to 14.
+Then keep both the first plan and the last. The last one sees the problem more
+deeply; it does not always make the better thing. When the two would make
+different things, give each to a maker for one small working page (about $3 each),
+and let a fresh agent, as the person, use both before one is chosen. Do not choose
+by reading.
+
+What was measured, on three requests nobody here had planned with, by judges who
+did not know which plan was which
+([post](../experiments/2026-12-22-one-question-per-message.md)):
+
+- **On paper** the led plan won 18 to 0 against the brief on `main` that morning
+  and 18 to 0 against the same places written into the brief. Without any brief
+  the plan after the places won 18 to 0 against its own first plan, and 11 to 3
+  against the same number of messages that name no place.
+- **As working pages** that last plan and that first one drew level, 6 to 6: one
+  request went 4 to 0 to the last plan, one 4 to 0 to the first, one 2 to 2. A
+  deeper problem had come with a weaker mechanism. No page was built from a plan
+  made with the full brief.
+- A led plan cost $1.91 and one answer of the old brief $1.61, because the agent
+  keeps what it has read.
+- Asking why five times instead drew level (3 pairs to 4, 2 equal). A separate
+  problem analyst lost 0 to 14.
 
 ## Bars
 
