@@ -282,7 +282,7 @@ describe("ProjectDetailPage", () => {
     expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
     expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, 1 component, capability"]);
     // One tile per concept: the capability's element under it, then the domain's own element in a group with no capability.
-    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2${detail.tileNoPath}`, `CLI${detail.tileNoPath}`]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2 ${detail.tileNoPath}`, `CLI ${detail.tileNoPath}`]);
     expect(within(blocks[0]).getAllByTestId("project-detail-group").map((group) => group.getAttribute("data-cell-id"))).toEqual(["capability:mcp-server", "domain:views#loose"]);
     expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("Sync");
     expect(within(blocks[1]).getByTestId("project-detail-element-tile")).toHaveTextContent("Queue");
