@@ -122,16 +122,17 @@ fn push_destination(
     if !set_upstream || get_remote_url(repo_root, "origin").is_none() {
         return Err(coded("push-no-upstream", ""));
     }
-    // A missing tracking ref may mean the configured destination was not fetched.
-    for key in ["remote", "merge"] {
+    // Settings without a tracking ref: another destination that was not fetched is not replaced.
+    // This same one is left after its remote branch was pruned, and in a single-branch clone.
+    for (key, here) in [("remote", "origin"), ("merge", same_name.as_str())] {
         let setting = run_git(
             repo_root,
             &["config", "--get-all", &format!("branch.{branch}.{key}")],
         )?;
-        if setting.success {
+        if setting.success && setting.stdout.trim() != here {
             return Err(coded("push-existing-upstream", ""));
         }
-        if !setting.stderr.trim().is_empty() {
+        if !setting.success && !setting.stderr.trim().is_empty() {
             return Err(coded("push-state-changed", ""));
         }
     }
@@ -171,8 +172,17 @@ fn send_commit(repo_root: &Path, head: &str, remote: &str, target: &str) -> Resu
 }
 
 /// A raw object refspec cannot set tracking with `push -u`, so it is set once the send succeeded.
+/// A single-branch clone keeps no tracking ref to point at, so settings that already name the
+/// destination count as set.
 fn track_destination(repo_root: &Path, branch: &str, remote: &str, target: &str) -> bool {
-    let tracking = format!("{remote}/{}", &target["refs/heads/".len()..]);
+    let named = |key: &str, value: &str| {
+        single_git_config(repo_root, &format!("branch.{branch}.{key}"))
+            .is_ok_and(|set| set == value)
+    };
+    if named("remote", remote) && named("merge", target) {
+        return true;
+    }
+    let tracking = format!("refs/remotes/{remote}/{}", &target["refs/heads/".len()..]);
     run_git(
         repo_root,
         &["branch", "--set-upstream-to", &tracking, branch],
@@ -325,7 +335,13 @@ fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
         );
     }
     let branch = get_current_branch(repo_root).filter(|_| !detached);
-    let (Some(branch), Some(head)) = (branch, get_head_hash(repo_root)) else {
+    // The commit is the named branch's own, not HEAD's, which a switch in between would move.
+    let own = branch.as_deref().and_then(|name| {
+        let tip = format!("refs/heads/{name}^{{commit}}");
+        let out = run_git(repo_root, &["rev-parse", "--verify", "-q", &tip]).ok()?;
+        out.success.then(|| out.stdout.trim().to_string())
+    });
+    let (Some(branch), Some(head)) = (branch, own) else {
         return failed(
             coded("push-no-upstream", ""),
             Some("git push -u origin <branch>".to_string()),

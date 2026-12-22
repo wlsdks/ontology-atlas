@@ -211,6 +211,79 @@ fn commit_and_push_sends_where_it_says_whatever_the_push_settings() {
     }
 }
 
+/// The branch's settings can already name where a first send goes: its remote branch was deleted
+/// after a merge and pruned, or the clone fetches one branch and keeps no tracking ref for others.
+#[test]
+fn a_first_send_goes_where_the_branch_is_already_set_to_go() {
+    for case in ["pruned", "single-branch"] {
+        let scratch = Scratch::new(&format!("push-set-already-{case}"));
+        scratch.add_origin();
+        scratch.git(&["push", "-q", "-u", "origin", "main"]);
+        scratch.git(&["switch", "-q", "-c", "fix/x"]);
+        if case == "pruned" {
+            scratch.git(&["push", "-q", "-u", "origin", "HEAD"]);
+            scratch.git(&["push", "-q", "origin", "--delete", "fix/x"]);
+            scratch.git(&["fetch", "-q", "--prune"]);
+        } else {
+            let one = "+refs/heads/main:refs/remotes/origin/main";
+            scratch.git(&["config", "remote.origin.fetch", one]);
+            scratch.git(&["push", "-q", "-u", "origin", "HEAD"]);
+        }
+        let sent = || {
+            let listed = scratch.git(&["ls-remote", "origin", "refs/heads/fix/x"]);
+            assert_eq!(
+                listed.split_whitespace().next(),
+                Some(scratch.git(&["rev-parse", "HEAD"]).as_str()),
+                "{case}"
+            );
+        };
+
+        fs::write(scratch.work.join("one.md"), case).unwrap();
+        let push = git_snapshot(scratch.vault(), None, Some(true), Some(true))
+            .unwrap()
+            .push
+            .unwrap();
+        assert!(push.pushed, "{case}: {:?}", push.message);
+        assert_eq!(push.message, None, "{case}");
+        sent();
+
+        scratch.commit("one.md", "again");
+        let head = scratch.git(&["rev-parse", "HEAD"]);
+        let upstream = git_status(scratch.vault()).unwrap().upstream;
+        let first = upstream.is_none();
+        let done = git_push_only(scratch.vault(), "fix/x".into(), head, upstream, first).unwrap();
+        assert!(done.pushed && done.upstream_set, "{case}");
+        sent();
+    }
+}
+
+/// Git shortens `origin/fix/x` to `remotes/origin/fix/x` beside a local branch of that name.
+#[test]
+fn a_local_branch_named_like_the_upstream_does_not_stop_a_push() {
+    let scratch = Scratch::new("push-shadowed-upstream");
+    scratch.add_origin();
+    scratch.git(&["branch", "origin/main"]);
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let first = git_push_only(scratch.vault(), "main".into(), head, None, true).unwrap();
+    assert!(first.pushed && first.upstream_set);
+    assert_eq!(
+        git_status(scratch.vault()).unwrap().upstream.as_deref(),
+        Some("origin/main")
+    );
+    scratch.commit("one.md", "next");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let upstream = Some("origin/main".into());
+    let next = git_push_only(
+        scratch.vault(),
+        "main".into(),
+        head.clone(),
+        upstream,
+        false,
+    );
+    assert!(next.unwrap().pushed);
+    assert_eq!(scratch.origin_main(), Some(head));
+}
+
 #[test]
 fn push_only_does_not_replace_an_unfetched_configured_upstream() {
     let scratch = Scratch::new("push-unfetched-upstream");

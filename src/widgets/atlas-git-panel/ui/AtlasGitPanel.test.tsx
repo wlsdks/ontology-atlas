@@ -2986,6 +2986,17 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
     expect(line.textContent).toBe("2개 커밋하고 git@github.com:me/repo.git에 푸시했어요");
     sent.unmount();
 
+    // Sent, but the branch could not be set to follow it: said, not dropped.
+    tauriApiMock.invoke.mockReset();
+    installDesktopGit({
+      snapshot: { ...saved, push: { pushed: true, remoteUrl: "x", message: "push-tracking-not-set", guidance: null } },
+    });
+    const untracked = renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-push"));
+    fireEvent.click(await screen.findByTestId("atlas-git-confirm-button"));
+    expect(await screen.findByTestId("atlas-git-snapshot-result")).toHaveTextContent("커밋은 보냈지만");
+    untracked.unmount();
+
     tauriApiMock.invoke.mockReset();
     installDesktopGit({
       snapshot: {
