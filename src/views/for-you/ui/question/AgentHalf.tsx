@@ -156,14 +156,16 @@ export function AgentBody({ row, stage, turn, answer }: { row: ForYouQuestionRow
         ) : <p className={cn('break-keep text-body leading-body [overflow-wrap:anywhere]', TERTIARY)}><OwnWords typed={turn.typed} /></p>}
       </>
     ),
-    // The answer can go again from here, so what the agent will be asked stands under what it said.
+    // While the answer can go again from here, what the agent will be asked stands under what it said.
     again: (
       <>
         {stage === 'undone' ? null : <Said turn={turn} />}
-        <div className="grid gap-2">
-          <p className={cn('text-label leading-label', TERTIARY)}>{tAnswer('diffLabel')}</p>
-          <PlannedChange row={row} answer={answer} conditions={false} />
-        </div>
+        {row.gone ? null : (
+          <div className="grid gap-2">
+            <p className={cn('text-label leading-label', TERTIARY)}>{tAnswer('diffLabel')}</p>
+            <PlannedChange row={row} answer={answer} conditions={false} />
+          </div>
+        )}
       </>
     ),
     ended: (

@@ -194,8 +194,9 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
     personActs = (
       <>
         {row.gone === 'words' ? (
-          // A double click's second press must not reach the words of the item that takes this one's place.
-          <Button variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
+          // Keyed apart from Record, so a focused Record never turns into Discard under the next Enter; a double
+          // click's second press must not reach the words of the item that takes this one's place.
+          <Button key="discard" variant="outline" size="sm" className={QUIET_BUTTON} data-testid="for-you-discard" onClick={(event) => { if (event.detail <= 1) onDiscard(); }}>
             {t('answer.discard')}
           </Button>
         ) : done}
@@ -214,7 +215,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   } else {
     personActs = (
       <>
-        <Button variant="primary" size="sm" className={KEYED} data-testid="for-you-record" aria-keyshortcuts={ANSWER_SEND_KEY.aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
+        <Button key="record" variant="primary" size="sm" className={KEYED} data-testid="for-you-record" aria-keyshortcuts={ANSWER_SEND_KEY.aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
           {tAnswer('answerAction')}
           <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
         </Button>

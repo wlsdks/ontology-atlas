@@ -658,6 +658,9 @@ describe('Allow and Deny on a request', () => {
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
     update(asks(ask('a', { command: null, target: 'Run the build', cwd: null, answer: 'there' })));
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
+    // Not even where it names nothing at all.
+    update(asks(ask('a', { command: null, target: null, answer: 'there' })));
+    expect(stage()).toHaveTextContent('/repo');
     // A path is its own place.
     update(asks(ask('a', { action: 'read', command: null, cwd: null, path: '/etc/hosts' })));
     expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(/^\/etc\/hosts$/);
@@ -1156,7 +1159,29 @@ describe('Answering a question', () => {
     }
   });
 
+  it('never discards with a press meant for Record, as the question goes under it', () => {
+    let now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const onDraft = vi.fn();
+    const answers = answersOf({ draftOf: () => typed, onDraft });
+    const { update } = renderView(reads(asked), { answers });
+    const record = within(stage()).getByTestId('for-you-record');
+    act(() => record.focus());
+    update(reads({ ...asked, line: null, left: true, gone: 'words' }), answers);
+    const discard = within(stage()).getByTestId('for-you-discard');
+    expect(discard).not.toBe(record);
+    expect(discard).not.toHaveFocus();
+    fireEvent.click(discard, { detail: 1 });
+    expect(onDraft).not.toHaveBeenCalled();
+    now += 500;
+    fireEvent.click(discard, { detail: 1 });
+    expect(onDraft).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
   it('keeps words typed for a question that is gone where they were typed, to copy or discard and never to send', () => {
+    let now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const onDraft = vi.fn();
     const onSend = vi.fn();
     const answers = answersOf({ draftOf: (of) => (of.statement === asked.statement ? typed : ''), onDraft, onSend });
@@ -1176,6 +1201,7 @@ describe('Answering a question', () => {
       enter(field(), { metaKey: true });
     }
     expect(onSend).not.toHaveBeenCalled();
+    now += 500;
     act(() => shownRows()[1]!.focus());
     enter(shownRows()[1]!);
     expect(field()).toHaveFocus();
@@ -1185,6 +1211,7 @@ describe('Answering a question', () => {
     expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
     update(reads(reworded), answersOf());
     expect(shownRows()[0]).toHaveFocus();
+    vi.restoreAllMocks();
   });
 
   it('offers no send for a question gone after its answer was undone or came to nothing, and lets both go with the words', () => {
@@ -1197,6 +1224,7 @@ describe('Answering a question', () => {
       expect(field()).toHaveValue(typed);
       // What became of the answer stays beside the words.
       expect(within(stage()).getByTestId('for-you-agent')).toBeVisible();
+      expect(within(stage()).getByTestId('for-you-agent')).not.toHaveTextContent(enMessages.unknowns.diffLabel);
       fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
       expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
       expect(onDone).toHaveBeenCalledTimes(letsGo ? 1 : 0);

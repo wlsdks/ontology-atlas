@@ -441,13 +441,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   }, [selectedKey]);
 
   // An item the person did not go to is under their hand all the same: a press meant for what was there answers nothing.
-  const shownKey = useRef(selectedKey);
+  // So is one that stays and can no longer be answered: Discard now stands where Record stood.
+  const gone = selectedRow?.kind === 'question' ? selectedRow.gone : undefined;
+  const underHand = useRef({ key: selectedKey, gone });
   const wentTo = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (shownKey.current !== selectedKey && wentTo.current !== selectedKey) guard.settle();
-    shownKey.current = selectedKey;
+    const was = underHand.current;
+    if (was.key === selectedKey ? was.gone !== gone : wentTo.current !== selectedKey) guard.settle();
+    underHand.current = { key: selectedKey, gone };
     wentTo.current = null;
-  }, [guard, selectedKey]);
+  }, [guard, selectedKey, gone]);
   const select = useCallback((key: string, index: number) => {
     wentTo.current = key;
     setSelected({ key, index });
@@ -584,7 +587,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     onNext: selectedIndex < keys.length - 1 ? selectNext : null,
     onDone: finishLast,
     onDiscard: () => {
-      if (selectedRow?.kind !== 'question') return;
+      if (selectedRow?.kind !== 'question' || !guard.ready()) return;
+      guard.settle();
       const turn = answers.turnOf(selectedRow);
       const stays = turn !== null && isResultHeld(selectedRow, turn);
       answers.onDraft(selectedRow, '');
