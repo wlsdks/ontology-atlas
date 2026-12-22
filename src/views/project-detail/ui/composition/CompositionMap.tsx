@@ -121,10 +121,13 @@ export function CompositionMap({
           const capability = tile.role === "capability";
           const recent = marks.changedIds.has(tile.conceptId);
           const toReview = marks.reviewIds.has(tile.conceptId);
+          // What the tile shows comes first and in its order, so saying what is seen presses it.
+          const count = capability ? t("capabilityElementCount", { count: cell.elementCount }) : null;
           const label = [
             tile.title,
+            words?.text,
             capability ? t("cellKindCapability") : t("cellKindElement"),
-            capability ? t("capabilityElementCount", { count: cell.elementCount }) : words?.text,
+            count === words?.text ? null : count,
             recent ? t("markRecent") : null,
             toReview ? t("markStale") : null,
           ]

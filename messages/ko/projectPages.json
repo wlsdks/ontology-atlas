@@ -12,7 +12,7 @@
     "activityAgoDaysAgo": "{days}일 전",
     "cardUpdatedPrefix": "최근 갱신",
     "cardDescriptionFallback": "설명이 아직 없는 프로젝트예요.",
-    "cardDetailAriaLabel": "{name} 상세로 가기",
+    "cardDetailAriaLabel": "{name} 상세 보기",
     "footDetail": "상세 보기",
     "footTopologyView": "지도에서 보기",
     "nextSlotTitle": "프로젝트 추가",

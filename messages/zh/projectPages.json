@@ -12,7 +12,7 @@
     "activityAgoDaysAgo": "{days} 天前",
     "cardUpdatedPrefix": "最后更新",
     "cardDescriptionFallback": "此项目还没有描述。",
-    "cardDetailAriaLabel": "打开 {name} 详情",
+    "cardDetailAriaLabel": "查看详情：{name}",
     "footDetail": "查看详情",
     "footTopologyView": "在地图上查看",
     "nextSlotTitle": "添加项目",

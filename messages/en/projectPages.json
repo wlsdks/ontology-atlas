@@ -12,7 +12,7 @@
     "activityAgoDaysAgo": "{days}d ago",
     "cardUpdatedPrefix": "Last updated",
     "cardDescriptionFallback": "This project doesn't have a description yet.",
-    "cardDetailAriaLabel": "Open {name} details",
+    "cardDetailAriaLabel": "View details: {name}",
     "footDetail": "View details",
     "footTopologyView": "View on map",
     "nextSlotTitle": "Add a project",

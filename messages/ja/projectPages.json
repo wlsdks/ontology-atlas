@@ -12,7 +12,7 @@
     "activityAgoDaysAgo": "{days}日前",
     "cardUpdatedPrefix": "最終更新",
     "cardDescriptionFallback": "このプロジェクトにはまだ説明がありません。",
-    "cardDetailAriaLabel": "{name}の詳細を開く",
+    "cardDetailAriaLabel": "{name}の詳細を見る",
     "footDetail": "詳細を見る",
     "footTopologyView": "マップで見る",
     "nextSlotTitle": "プロジェクトを追加",
