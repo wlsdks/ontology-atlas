@@ -355,6 +355,26 @@ describe('what a mark covers', () => {
     expect(result.current.triage.total, 'its own branch lists it until it is read again').toBe(1);
   });
 
+  it('lets go of an undone part once it is marked again, and keeps the others the same Undo brought back', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    const { result, rerender } = board(list);
+    await steadied(result);
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(result.current.settled).toBe(2));
+    rerender({ list: partsAt({}) });
+    git.undo.mockResolvedValue({ outcome: 'undone', commit: LATER, undone: ['capabilities/a.md', 'capabilities/b.md'], skipped: [], detail: null });
+    act(() => result.current.undo(Object.keys(result.current.presses)[0]));
+    await waitFor(() => expect(result.current.triage.total).toBe(2));
+    await steadied(result);
+    press(result, 'row:a', staleRows(list).slice(0, 1));
+    await waitFor(() => expect(git.commit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.busy.size).toBe(0));
+    rerender({ list: partsAt({ b: ONE }) });
+    rerender({ list: partsAt({}) });
+    expect(result.current.triage.first.groups.concat(result.current.triage.tidy.groups).flatMap((group) => group.rows.map((row) => row.name))).toEqual(['b']);
+    expect(result.current.settled).toBe(1);
+  });
+
   it('keeps a press, its Undo and its place in the queue when the folder is opened again', async () => {
     const list = partsAt({ a: ONE, b: ONE });
     const [a, b] = staleRows(list);

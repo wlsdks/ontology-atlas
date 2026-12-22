@@ -288,6 +288,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
           hidden: new Set([...now.hidden, ...listed.map(rowStand)]),
+          returned: now.returned.filter((row) => !answered.has(rowScope(row))),
           notices: Object.fromEntries(Object.entries(now.notices).filter(([of]) => !answered.has(of))),
         }));
       }
