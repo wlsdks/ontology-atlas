@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::acp::registry::registry_agent;
+
 /// Only CLIs meeting all four conditions of `.claude/rules/surfaces.md`
 /// ("Installing an agent tool for the user"): version pinned and installed under the
 /// app's own prefix, never global npm or the system PATH.
@@ -21,13 +23,227 @@ pub(crate) fn installable_package(runtime_id: &str) -> Option<&'static str> {
         .map(|(_, pkg)| *pkg)
 }
 
+/// `engines.node` of each pinned package a Claude chat runs on, as its published manifest states
+/// it. A pinned version's manifest never changes, so only a bump changes a row; a test holds the
+/// rows to the pins.
+pub(crate) const NODE_ENGINES: &[(&str, &str)] = &[
+    ("@anthropic-ai/claude-code@2.1.237", ">=22.0.0"),
+    ("@agentclientprotocol/claude-agent-acp@0.119.2", ">=22"),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct NodeVersion {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl NodeVersion {
+    /// The first version in `text`, a missing part read as 0: `v22.4.1`, `>=22`.
+    pub(crate) fn find(text: &str) -> Option<Self> {
+        let start = text.find(|c: char| c.is_ascii_digit())?;
+        let version = text.get(start..)?;
+        let end = version
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(version.len());
+        let mut parts = version.get(..end)?.split('.').map(str::parse::<u32>);
+        let major = parts.next()?.ok()?;
+        let mut rest = || parts.next().and_then(Result::ok).unwrap_or(0);
+        Some(Self {
+            major,
+            minor: rest(),
+            patch: rest(),
+        })
+    }
+
+    /// The lowest one every pinned package runs on.
+    pub(crate) fn lowest_needed() -> Option<Self> {
+        NODE_ENGINES
+            .iter()
+            .filter_map(|(_, engines)| Self::find(engines))
+            .max()
+    }
+}
+
+/// The two layouts npm and Node.js use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum System {
+    Unix,
+    Windows,
+}
+
+impl System {
+    pub(crate) const HERE: Self = if cfg!(windows) {
+        Self::Windows
+    } else {
+        Self::Unix
+    };
+
+    /// Where npm puts the programs of a global package: on Windows the prefix itself.
+    pub(crate) fn bin_dir(self, prefix: &Path) -> PathBuf {
+        match self {
+            Self::Unix => prefix.join("bin"),
+            Self::Windows => prefix.to_path_buf(),
+        }
+    }
+
+    fn modules_dir(self, prefix: &Path) -> PathBuf {
+        match self {
+            Self::Unix => prefix.join("lib").join("node_modules"),
+            Self::Windows => prefix.join("node_modules"),
+        }
+    }
+
+    /// The files npm writes for one program; the first is the one that starts it.
+    fn shims(self, program: &str) -> Vec<String> {
+        match self {
+            Self::Unix => vec![program.to_string()],
+            Self::Windows => [".cmd", ".ps1", ""]
+                .map(|ending| format!("{program}{ending}"))
+                .to_vec(),
+        }
+    }
+
+    /// Whether this system can start a file of this name. npm writes a shell script beside each
+    /// `.cmd`, and Windows cannot start the script.
+    pub(crate) fn starts(self, path: &Path) -> bool {
+        self == Self::Unix
+            || path.extension().is_some_and(|ending| {
+                ["exe", "cmd", "bat", "com"]
+                    .iter()
+                    .any(|known| ending.eq_ignore_ascii_case(known))
+            })
+    }
+}
+
 /// Nothing is written outside it.
 pub(crate) fn managed_cli_prefix(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("managed-node")
 }
 
 pub(crate) fn managed_cli_bin_dir(app_data_dir: &Path) -> PathBuf {
-    managed_cli_prefix(app_data_dir).join("bin")
+    System::HERE.bin_dir(&managed_cli_prefix(app_data_dir))
+}
+
+/// The note beside a program while its install runs. One left by a run that never ended says the
+/// files beside it are unfinished, so the program does not count as installed.
+fn unfinished_note(program: &Path) -> Option<PathBuf> {
+    let name = program.file_stem()?.to_str()?;
+    Some(program.with_file_name(format!(".{name}.installing")))
+}
+
+pub(crate) fn is_unfinished(program: &Path) -> bool {
+    unfinished_note(program).is_some_and(|note| note.exists())
+}
+
+/// One agent's package in the npm folder the installed agents share. Everything it names is its
+/// own: another agent's package or program beside it is never listed.
+pub(crate) struct AgentPackage {
+    system: System,
+    prefix: PathBuf,
+    name: &'static str,
+    program: &'static str,
+}
+
+impl AgentPackage {
+    pub(crate) fn of(runtime_id: &str, app_data_dir: &Path) -> Option<Self> {
+        let package = installable_package(runtime_id)?;
+        Some(Self {
+            system: System::HERE,
+            prefix: managed_cli_prefix(app_data_dir),
+            name: package.rsplit_once('@').map_or(package, |(name, _)| name),
+            program: registry_agent(runtime_id)?.cli.as_deref()?,
+        })
+    }
+
+    /// The file that starts the installed program.
+    pub(crate) fn program_path(&self) -> PathBuf {
+        let bin = self.system.bin_dir(&self.prefix);
+        self.system
+            .shims(self.program)
+            .first()
+            .map_or_else(|| bin.join(self.program), |shim| bin.join(shim))
+    }
+
+    /// Makes room for npm: what an unfinished run left would read to npm as already installed.
+    pub(crate) fn begin(self) -> std::io::Result<UnfinishedPackage> {
+        self.remove();
+        let bin = self.system.bin_dir(&self.prefix);
+        std::fs::create_dir_all(&bin)?;
+        let unfinished = UnfinishedPackage {
+            package: self,
+            keep: false,
+        };
+        if let Some(note) = unfinished_note(&unfinished.package.program_path()) {
+            std::fs::write(note, b"")?;
+        }
+        Ok(unfinished)
+    }
+
+    /// Removes this package, its programs, and each shared folder that is empty without them.
+    fn remove(&self) {
+        let modules = self.system.modules_dir(&self.prefix);
+        let folder = modules.join(self.name);
+        let _ = std::fs::remove_dir_all(&folder);
+        if let (Some(holder), Some(name)) = (folder.parent(), folder.file_name()) {
+            // npm keeps the old copy of a package it replaces as `.<name>-<random>`.
+            let retired = format!(".{}-", name.to_string_lossy());
+            for entry in std::fs::read_dir(holder).into_iter().flatten().flatten() {
+                if entry.file_name().to_string_lossy().starts_with(&retired) {
+                    let _ = std::fs::remove_dir_all(entry.path());
+                }
+            }
+        }
+        let bin = self.system.bin_dir(&self.prefix);
+        for shim in self.system.shims(self.program) {
+            let _ = std::fs::remove_file(bin.join(shim));
+        }
+        if let Some(note) = unfinished_note(&self.program_path()) {
+            let _ = std::fs::remove_file(note);
+        }
+        let inside = |dir: &Path| dir.starts_with(&self.prefix);
+        for emptied in [folder.parent(), Some(bin.as_path())].into_iter().flatten() {
+            // `remove_dir` refuses a folder that holds anything.
+            for dir in emptied.ancestors().take_while(|dir| inside(dir)) {
+                if std::fs::remove_dir(dir).is_err() && dir.exists() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// A package npm is writing. Dropped before [`Self::keep`], it takes away what the run added.
+pub(crate) struct UnfinishedPackage {
+    package: AgentPackage,
+    keep: bool,
+}
+
+impl UnfinishedPackage {
+    pub(crate) fn program_path(&self) -> PathBuf {
+        self.package.program_path()
+    }
+
+    /// npm finished and the program starts: from here it counts as installed, also if Atlas ends
+    /// before the rest of the run does.
+    pub(crate) fn finished(&self) -> std::io::Result<()> {
+        match unfinished_note(&self.program_path()) {
+            Some(note) => std::fs::remove_file(note),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn keep(mut self) {
+        self.keep = true;
+    }
+}
+
+impl Drop for UnfinishedPackage {
+    fn drop(&mut self) {
+        if !self.keep {
+            self.package.remove();
+        }
+    }
 }
 
 /// npm's arguments for a pinned install under the app's prefix; the setup plan and the

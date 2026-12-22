@@ -184,3 +184,48 @@ fn a_program_in_a_projects_packages_is_never_found() {
     assert_eq!(dirs.first(), Some(&own_bin));
     assert_eq!(resolve_command("claude", &dirs, &probe), None);
 }
+
+/// npx runs the first `node` it finds. One that does not count gives its place to the first that
+/// does; with a usable one in front, the person's order stays as it is.
+#[cfg(not(windows))]
+#[test]
+fn a_node_that_does_not_count_gives_its_place_to_one_that_does() {
+    let own = Path::new("/app/node/bin");
+    let path = std::env::join_paths(["/mine/tools", "/mine/node", "/mine/later"]).unwrap();
+    let first = |usable: &[&str]| {
+        let files: HashSet<PathBuf> = usable
+            .iter()
+            .map(|dir| Path::new(dir).join("node"))
+            .collect();
+        let mut dirs = empty_dirs();
+        for dir in ["/mine/node", "/mine/later"] {
+            dirs.insert(PathBuf::from(dir), vec!["node".into()]);
+        }
+        let (is_exec, list, read) = probe_with(&files, &dirs);
+        let probe = FsProbe {
+            is_executable: &is_exec,
+            list_dir: &list,
+            read_text: &read,
+            login_ok: &|_, _, _, _| None,
+        };
+        let found = candidate_bin_dirs(None, Some(&path), &probe, None, Some(own));
+        found.into_iter().take(3).collect::<Vec<_>>()
+    };
+    let paths = |dirs: [&str; 3]| dirs.map(PathBuf::from).to_vec();
+    assert_eq!(
+        first(&["/mine/node", "/app/node/bin"]),
+        paths(["/mine/tools", "/mine/node", "/mine/later"])
+    );
+    assert_eq!(
+        first(&["/app/node/bin"]),
+        paths(["/mine/tools", "/app/node/bin", "/mine/node"])
+    );
+    assert_eq!(
+        first(&["/mine/later", "/app/node/bin"]),
+        paths(["/mine/tools", "/mine/later", "/mine/node"])
+    );
+    assert_eq!(
+        first(&[]),
+        paths(["/mine/tools", "/mine/node", "/mine/later"])
+    );
+}

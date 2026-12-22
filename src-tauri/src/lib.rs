@@ -274,7 +274,7 @@ pub fn run() {
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
-        .manage(acp::install::setup::commands::SetupJobs::default())
+        .manage(acp::install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
@@ -731,8 +731,7 @@ pub fn run() {
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }
-            if let Some(setups) = app_handle.try_state::<acp::install::setup::commands::SetupJobs>()
-            {
+            if let Some(setups) = app_handle.try_state::<acp::install::setup::jobs::SetupJobs>() {
                 setups.stop_all();
             }
             // After the agents, so the last scan sees what they left.

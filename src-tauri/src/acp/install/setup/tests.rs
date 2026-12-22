@@ -1,6 +1,9 @@
 use super::run::{Effects, Progress, run_plan};
 use super::*;
 use crate::acp::install::adapter::{FetchPlan, fetch_command};
+use crate::acp::install::child_run::ChildFailure;
+use crate::acp::install::disk::Volume;
+use crate::acp::install::failure::{Disk, InstallError, Program, Reason, Server};
 use std::cell::RefCell;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -71,7 +74,7 @@ impl Computer {
         runtime_id: &str,
         artifact: Option<node::ManagedNodeArtifact>,
         signed_in: bool,
-    ) -> Result<Plan, String> {
+    ) -> Result<Plan, InstallError> {
         let answer = move |_: &Path, _: &str| {
             if signed_in {
                 CurrentLogin::Terminal
@@ -102,6 +105,19 @@ impl Computer {
                 probe,
             )
         })
+    }
+
+    /// A computer with a Node.js of the person's own, so only npm's steps are left.
+    fn with_node() -> Self {
+        let computer = Self::new();
+        for name in ["node", "npm", "npx"] {
+            computer.put_program(&computer.system_bin, name);
+        }
+        computer
+    }
+
+    fn claude_plan(&self) -> Plan {
+        self.plan("claude-acp", node::MANAGED_NODE, false).unwrap()
     }
 
     fn atlas_installed(&self) -> bool {
@@ -153,10 +169,15 @@ fn artifact_for(sha256: &str) -> node::ManagedNodeArtifact {
 /// What a real Install would do to the folders, with every command and download recorded.
 struct Recorder {
     archive: RefCell<Vec<u8>>,
-    online: bool,
+    /// Room on the disk of the app's folder, and on another disk that holds npm's cache.
     free: Option<u64>,
+    cache_disk_free: Option<u64>,
     /// Fails the npm step with this line, as npm prints it.
     npm_fails: Option<&'static str>,
+    /// Another agent, installed from its own row while npm runs.
+    neighbour: bool,
+    /// What npm wrote does not start.
+    does_not_start: bool,
     /// The download stops after a few bytes, as a dropped connection does.
     drops: bool,
     ran: RefCell<Vec<String>>,
@@ -166,9 +187,11 @@ impl Recorder {
     fn new(archive: Vec<u8>) -> Self {
         Self {
             archive: RefCell::new(archive),
-            online: true,
             free: None,
+            cache_disk_free: None,
             npm_fails: None,
+            neighbour: false,
+            does_not_start: false,
             drops: false,
             ran: RefCell::new(Vec::new()),
         }
@@ -176,12 +199,21 @@ impl Recorder {
 }
 
 impl Effects for Recorder {
-    fn online(&self, _: &[&str]) -> bool {
-        self.online
+    fn volume(&self, at: &Path) -> Option<Volume> {
+        let of = |id: &str, free| Volume {
+            id: id.into(),
+            free,
+        };
+        if at.components().any(|part| part.as_os_str() == "_npx")
+            && let Some(free) = self.cache_disk_free
+        {
+            return Some(of("cache", free));
+        }
+        self.free.map(|free| of("app", free))
     }
 
-    fn free_space(&self, _: &Path) -> Option<u64> {
-        self.free
+    fn starts(&self, _: &Path) -> bool {
+        !self.does_not_start
     }
 
     fn download(
@@ -190,8 +222,8 @@ impl Effects for Recorder {
         to: &Path,
         _: u64,
         _: &AtomicBool,
-        _: &dyn Fn(u64),
-    ) -> Result<(), String> {
+        received: &dyn Fn(u64),
+    ) -> Result<(), InstallError> {
         self.ran.borrow_mut().push(shown_line(&Action::Download {
             url: url.to_string(),
             to: to.to_path_buf(),
@@ -199,13 +231,22 @@ impl Effects for Recorder {
         let bytes = self.archive.borrow();
         if self.drops {
             std::fs::write(to, &bytes[..bytes.len() / 2]).unwrap();
-            return Err("node-download-failed".to_string());
+            return Err(Reason::Dropped {
+                server: Server::Nodejs,
+            }
+            .into());
         }
         std::fs::write(to, &*bytes).unwrap();
+        received(bytes.len() as u64);
         Ok(())
     }
 
-    fn run(&self, mut command: Command, _: &AtomicBool, _: &dyn Fn(&str)) -> Result<(), String> {
+    fn run(
+        &self,
+        mut command: Command,
+        _: &AtomicBool,
+        line: &dyn Fn(&str),
+    ) -> Result<(), ChildFailure> {
         let named: Vec<&str> = Vec::new();
         self.ran
             .borrow_mut()
@@ -218,13 +259,18 @@ impl Effects for Recorder {
                 .map(|arg| arg.to_string_lossy().into_owned())
                 .collect();
             let prefix = PathBuf::from(&args[2]);
+            let bin = cli::System::HERE.bin_dir(&prefix);
+            line("npm notice");
             std::fs::create_dir_all(prefix.join("lib/node_modules/@anthropic-ai/claude-code"))
                 .unwrap();
-            if let Some(line) = self.npm_fails {
-                return Err(format!("install-failed:{line}"));
+            if self.neighbour {
+                std::fs::create_dir_all(prefix.join("lib/node_modules/@openai/codex")).unwrap();
+                std::fs::write(bin.join(exe_name("codex")), b"").unwrap();
             }
-            std::fs::create_dir_all(prefix.join("bin")).unwrap();
-            std::fs::write(prefix.join("bin").join(exe_name("claude")), b"").unwrap();
+            if let Some(line) = self.npm_fails {
+                return Err(ChildFailure::Exited(vec![line.to_string()]));
+            }
+            std::fs::write(bin.join(exe_name("claude")), b"").unwrap();
             return Ok(());
         }
         // The extract is real: the test archive is a real tarball.
@@ -232,20 +278,27 @@ impl Effects for Recorder {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
-            .map_err(|err| err.to_string())?;
+            .map_err(|err| ChildFailure::NotStarted(err.to_string()))?;
         status
             .success()
             .then_some(())
-            .ok_or_else(|| "node-extract-failed".to_string())
+            .ok_or_else(|| ChildFailure::Exited(Vec::new()))
     }
 
-    fn fetch_connector(&self, plan: FetchPlan, _: &AtomicBool) -> Result<(), String> {
+    fn fetch_connector(&self, plan: FetchPlan, _: &AtomicBool) -> Result<(), InstallError> {
         let command = fetch_command(&plan)?;
         self.ran.borrow_mut().push(rendered_command(&command, &[]));
-        std::fs::create_dir_all(&plan.entry).unwrap();
-        std::fs::write(plan.entry.join("package.json"), b"{}").unwrap();
+        fill_entry(&plan.entry);
         Ok(())
     }
+}
+
+/// npx's cache entry as a finished fetch leaves it.
+fn fill_entry(entry: &Path) {
+    let bin = entry.join("node_modules/.bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("claude-agent-acp"), b"").unwrap();
+    std::fs::write(entry.join("package.json"), b"{}").unwrap();
 }
 
 /// A real `.tar.gz` holding `node-<pinned>-test-platform/bin/{node,npm,npx}`, and its sha256.
@@ -340,7 +393,7 @@ fn a_command_that_differs_from_its_line_is_refused() {
     command.arg("--ignore-scripts=false");
     assert_eq!(
         matches_shown(&command, &action),
-        Err("plan-mismatch".to_string())
+        Err(InstallError::failed("plan-mismatch"))
     );
 }
 
@@ -363,10 +416,7 @@ fn a_line_quotes_only_what_a_shell_would_split() {
 
 #[test]
 fn node_already_here_leaves_the_program_its_connector_and_the_sign_in() {
-    let computer = Computer::new();
-    for name in ["node", "npm", "npx"] {
-        computer.put_program(&computer.system_bin, name);
-    }
+    let computer = Computer::with_node();
     let plan = computer
         .plan("claude-acp", node::MANAGED_NODE, false)
         .unwrap();
@@ -375,7 +425,9 @@ fn node_already_here_leaves_the_program_its_connector_and_the_sign_in() {
         vec![StepKind::Cli, StepKind::Connector, StepKind::SignIn]
     );
     assert!(
-        !plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::SignedOut
+        !plan.facts.program
+            && plan.facts.runtime == RuntimeFact::Found
+            && plan.facts.sign_in == CurrentLogin::SignedOut
     );
 }
 
@@ -390,14 +442,15 @@ fn everything_here_and_signed_in_plans_nothing_to_install() {
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
     let (_, entry) = plan.connector.expect("an npx launch");
-    std::fs::create_dir_all(&entry).unwrap();
-    std::fs::write(entry.join("package.json"), b"{}").unwrap();
+    fill_entry(&entry);
     let plan = computer
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
     assert!(plan.steps.is_empty(), "{:?}", kinds(&plan));
     assert!(
-        plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::Terminal
+        plan.facts.program
+            && plan.facts.runtime == RuntimeFact::Found
+            && plan.facts.sign_in == CurrentLogin::Terminal
     );
 }
 
@@ -408,12 +461,12 @@ fn an_agent_whose_sign_in_stays_in_the_terminal_gets_no_setup() {
         computer
             .plan("codex-acp", node::MANAGED_NODE, false)
             .unwrap_err(),
-        "unsupported"
+        Reason::Unsupported.into()
     );
     // A computer with no pinned Node cannot be given one.
     assert_eq!(
         computer.plan("claude-acp", None, false).unwrap_err(),
-        "unsupported"
+        Reason::Unsupported.into()
     );
 }
 
@@ -432,7 +485,10 @@ fn a_tampered_node_archive_leaves_nothing_and_try_again_succeeds() {
     let recorder = Recorder::new(tampered);
     assert_eq!(
         run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("hash-mismatch".to_string())
+        Err(Reason::HashMismatch {
+            server: Server::Nodejs
+        }
+        .into())
     );
     assert!(nothing_installed(&computer));
 
@@ -462,7 +518,10 @@ fn a_dropped_connection_leaves_nothing() {
     recorder.drops = true;
     assert_eq!(
         run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("network".to_string())
+        Err(Reason::Dropped {
+            server: Server::Nodejs
+        }
+        .into())
     );
     assert!(nothing_installed(&computer));
 
@@ -470,38 +529,209 @@ fn a_dropped_connection_leaves_nothing() {
     recorder.npm_fails = Some("npm error code ECONNRESET");
     assert_eq!(
         run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("network".to_string())
+        Err(InstallError::new(
+            Reason::Dropped {
+                server: Server::Npm
+            },
+            "npm error code ECONNRESET"
+        ))
     );
     assert!(nothing_installed(&computer));
 
     recorder.npm_fails = Some("npm error code EACCES");
     assert_eq!(
         run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("install-failed:npm error code EACCES".to_string())
+        Err(InstallError::new(
+            Reason::NoPermission,
+            "npm error code EACCES"
+        ))
     );
     assert!(nothing_installed(&computer));
 }
 
 #[test]
-fn offline_or_a_full_disk_is_said_before_the_first_byte() {
+fn a_disk_too_small_is_said_before_the_first_byte() {
     let computer = Computer::new();
-    let plan = computer
-        .plan("claude-acp", node::MANAGED_NODE, false)
-        .unwrap();
+    let plan = computer.claude_plan();
     let mut recorder = Recorder::new(Vec::new());
-    recorder.online = false;
-    let offline = run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap_err();
-    assert!(offline.starts_with("offline:"), "{offline}");
-
-    recorder.online = true;
     recorder.free = Some(1_000);
-    let disk = run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap_err();
-    assert!(
-        disk.starts_with("disk:") && disk.ends_with(":1000"),
-        "{disk}"
+    assert_eq!(
+        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
+        Err(Reason::NoRoom {
+            need: plan.disk_bytes().unwrap(),
+            free: 1_000,
+            disk: Disk::App
+        }
+        .into())
     );
     assert!(recorder.ran.borrow().is_empty());
     assert!(nothing_installed(&computer));
+}
+
+/// npm's cache may be on another disk: each disk is asked for what lands on it, and one disk that
+/// holds both is asked for the sum.
+#[test]
+fn each_disk_is_asked_for_what_lands_on_it() {
+    let computer = Computer::with_node();
+    let plan = computer.claude_plan();
+    let connector = plan
+        .disk_bytes_of(|kind| kind == StepKind::Connector)
+        .unwrap();
+    let rest = plan.disk_bytes().unwrap() - connector;
+    let run = |free, cache_disk_free| {
+        let mut recorder = Recorder::new(Vec::new());
+        recorder.free = Some(free);
+        recorder.cache_disk_free = cache_disk_free;
+        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).map_err(|error| error.reason)
+    };
+    assert_eq!(
+        run(rest, Some(connector - 1)),
+        Err(Reason::NoRoom {
+            need: connector,
+            free: connector - 1,
+            disk: Disk::NpmCache
+        })
+    );
+    assert_eq!(
+        run(rest - 1, Some(connector)),
+        Err(Reason::NoRoom {
+            need: rest,
+            free: rest - 1,
+            disk: Disk::App
+        })
+    );
+    assert_eq!(
+        run(rest, None),
+        Err(Reason::NoRoom {
+            need: rest + connector,
+            free: rest,
+            disk: Disk::App
+        })
+    );
+    assert_eq!(run(rest, Some(connector)), Ok(()));
+}
+
+/// Installs share one npm folder. Another agent that arrived in it while this run went on stays,
+/// whether this run fails or is stopped.
+#[test]
+fn a_failed_run_leaves_another_agent_s_files() {
+    let computer = Computer::with_node();
+    let prefix = cli::managed_cli_prefix(&computer.app_data);
+    let plan = computer.claude_plan();
+    let mut recorder = Recorder::new(Vec::new());
+    recorder.neighbour = true;
+    for (fails, stopped) in [(Some("npm error code ECONNRESET"), false), (None, true)] {
+        recorder.npm_fails = fails;
+        run_plan(&plan, &recorder, &AtomicBool::new(stopped), &quiet).unwrap_err();
+        assert!(prefix.join("lib/node_modules/@openai/codex").exists());
+        assert!(
+            cli::managed_cli_bin_dir(&computer.app_data)
+                .join(exe_name("codex"))
+                .exists()
+        );
+        assert!(!prefix.join("lib/node_modules/@anthropic-ai").exists());
+        assert!(
+            !cli::managed_cli_bin_dir(&computer.app_data)
+                .join(exe_name("claude"))
+                .exists()
+        );
+    }
+}
+
+/// Claude Code's step and the connector's measure no bytes, so they send none and the card draws
+/// its moving bar instead of a number that stands still.
+#[test]
+fn only_a_step_that_counts_its_bytes_sends_them() {
+    let computer = Computer::with_node();
+    let seen = RefCell::new(Vec::new());
+    run_plan(
+        &computer.claude_plan(),
+        &Recorder::new(Vec::new()),
+        &AtomicBool::new(false),
+        &|progress| seen.borrow_mut().push((progress.kind, progress.done)),
+    )
+    .unwrap();
+    for kind in [StepKind::Cli, StepKind::Connector] {
+        assert!(seen.borrow().iter().any(|(step, _)| *step == kind));
+    }
+    assert!(
+        seen.borrow().iter().all(|(_, done)| done.is_none()),
+        "{:?}",
+        seen.borrow()
+    );
+}
+
+/// npm ended well and the program still does not start, as when npm is set to skip the package's
+/// own install script: the run says so, and leaves nothing that would be missing on the next look.
+#[test]
+fn a_program_that_does_not_start_is_a_failed_install() {
+    let computer = Computer::with_node();
+    let mut recorder = Recorder::new(Vec::new());
+    recorder.does_not_start = true;
+    let failed = run_plan(
+        &computer.claude_plan(),
+        &recorder,
+        &AtomicBool::new(false),
+        &quiet,
+    )
+    .unwrap_err();
+    assert_eq!(
+        failed.reason,
+        Reason::DoesNotStart {
+            program: Program::Cli
+        }
+    );
+    assert!(nothing_installed(&computer));
+}
+
+/// The connector's entry holds npx's manifest and nothing else when a fetch ended early.
+#[test]
+fn a_connector_whose_fetch_ended_early_is_still_to_install() {
+    let computer = Computer::with_node();
+    computer.put_program(&computer.system_bin, "claude");
+    let plan = |computer: &Computer| {
+        computer
+            .plan("claude-acp", node::MANAGED_NODE, true)
+            .unwrap()
+    };
+    let (_, entry) = plan(&computer).connector.unwrap();
+    std::fs::create_dir_all(&entry).unwrap();
+    std::fs::write(entry.join("package.json"), b"{}").unwrap();
+    assert_eq!(kinds(&plan(&computer)), vec![StepKind::Connector]);
+    fill_entry(&entry);
+    assert!(plan(&computer).steps.is_empty());
+}
+
+/// The Node.js pin moved: Atlas's older copy does not count, and the plan says it is an update.
+/// The new copy is what every later step starts with.
+#[test]
+fn an_older_node_of_atlas_s_own_is_an_update_and_never_counts() {
+    let computer = Computer::new();
+    let artifact = node::MANAGED_NODE.unwrap();
+    assert_eq!(computer.claude_plan().facts.runtime, RuntimeFact::Missing);
+    let new_bin = node::managed_node_bin_dir_for(&computer.app_data, &artifact);
+    let relative = new_bin
+        .strip_prefix(node::managed_node_root(&computer.app_data))
+        .unwrap();
+    let old_bin = node::managed_node_root(&computer.app_data)
+        .join("v24.1.0")
+        .join(relative.iter().skip(1).collect::<PathBuf>());
+    for name in ["node", "npm"] {
+        computer.put_program(&old_bin, name);
+    }
+    assert_eq!(
+        computer.claude_plan().facts.runtime,
+        RuntimeFact::Missing,
+        "a half copy is no older version"
+    );
+    computer.put_program(&old_bin, "npx");
+    let plan = computer.claude_plan();
+    assert_eq!(plan.facts.runtime, RuntimeFact::Update);
+    assert_eq!(plan.steps[0].kind, StepKind::Node);
+    let Action::Run { program, .. } = &plan.steps[1].actions[0] else {
+        panic!("npm is a command");
+    };
+    assert!(program.starts_with(&new_bin), "{}", program.display());
 }
 
 /// Acceptance 5: Remove deletes the app's folders and its sign-in, and leaves the terminal's

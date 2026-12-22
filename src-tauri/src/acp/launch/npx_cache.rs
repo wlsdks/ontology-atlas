@@ -47,7 +47,7 @@ pub(crate) fn npx_cache_entry_dir(npx_cache_root: &Path, package: &str) -> PathB
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum NpxEntryHealth {
-    /// npx downloads it on first run.
+    /// npx downloads it on first run: no entry, or one that ended before it held a package.
     Missing,
     /// npx can reuse or recover it; leave it alone.
     Usable,
@@ -86,7 +86,7 @@ pub(crate) fn npx_entry_health(entry: &Path, package: &str) -> NpxEntryHealth {
     }
     let node_modules = entry.join("node_modules");
     if !node_modules.exists() {
-        return NpxEntryHealth::Usable;
+        return NpxEntryHealth::Missing;
     }
     let has_bin = std::fs::read_dir(node_modules.join(".bin"))
         .is_ok_and(|mut entries| entries.next().is_some());

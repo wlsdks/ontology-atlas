@@ -95,8 +95,9 @@ pub(crate) fn acp_start(
         };
         let _start = sessions.begin_start(&runtime_id, root.clone());
 
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let programs = acp::install::answers::AgentPrograms::here();
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
             list_dir: &list_dir,

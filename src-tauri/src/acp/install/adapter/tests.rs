@@ -1,6 +1,9 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::time::Instant;
+
+use crate::acp::install::failure::npm_text;
 
 fn npx_launch(args: &[&str]) -> AcpLaunch {
     AcpLaunch {
@@ -22,7 +25,7 @@ fn held_fetch(
     let run = move || {
         runs.fetch_add(1, Ordering::SeqCst);
         held.recv()
-            .unwrap_or_else(|_| Err("released-without-outcome".to_string()))
+            .unwrap_or_else(|_| Err(InstallError::failed("released without an outcome")))
     };
     (run, release)
 }
@@ -174,11 +177,9 @@ fn a_failed_fetch_reaches_every_waiter_and_the_next_request_tries_again() {
     };
     wait_until(|| waiters(&fetches, "claude-acp") == 2);
     release
-        .send(Err(
-            "adapter-fetch-failed:npm error code ENOTFOUND".to_string()
-        ))
+        .send(Err(InstallError::failed("npm error code ENOTFOUND")))
         .unwrap();
-    let failure = Err("adapter-fetch-failed:npm error code ENOTFOUND".to_string());
+    let failure = Err(InstallError::failed("npm error code ENOTFOUND"));
     assert_eq!(first.join().unwrap(), failure);
     assert_eq!(second.join().unwrap(), failure);
 
@@ -194,7 +195,7 @@ fn a_failed_fetch_reaches_every_waiter_and_the_next_request_tries_again() {
 fn a_panicking_fetch_still_wakes_its_waiters() {
     let fetches = AdapterFetches::default();
     let answer = fetches.ensure("claude-acp", || CacheCheck::Fetch, || panic!("boom"));
-    assert_eq!(answer, Err("adapter-fetch-failed:panicked".to_string()));
+    assert_eq!(answer, Err(InstallError::failed("the download panicked")));
     assert!(!fetches.is_fetching("claude-acp"));
 }
 
@@ -292,11 +293,11 @@ fn a_failure_names_npm_s_error_not_its_log_path() {
     .map(String::from)
     .to_vec();
     assert_eq!(
-        failure_line(&lines),
+        npm_text(&lines),
         "npm error code ENOTFOUND · npm error network request to https://registry.npmjs.org/x failed"
     );
-    assert_eq!(failure_line(&["  killed  ".to_string()]), "killed");
-    assert_eq!(failure_line(&[]), "exit-without-output");
+    assert_eq!(npm_text(&["  killed  ".to_string()]), "killed");
+    assert_eq!(npm_text(&[]), "exit-without-output");
 }
 
 #[test]
@@ -354,7 +355,12 @@ fn the_runner_passes_the_fetch_arguments_and_reports_npm_s_failure() {
     let outcome = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {});
     assert_eq!(
         outcome,
-        Err("adapter-fetch-failed:npm error code E404 · npm error A complete log".to_string())
+        Err(InstallError::new(
+            Reason::NotFound {
+                server: crate::acp::install::failure::Server::Npm
+            },
+            "npm error code E404 · npm error A complete log"
+        ))
     );
     assert_eq!(
         std::fs::read_to_string(&seen).unwrap(),
@@ -398,7 +404,7 @@ fn a_closing_app_starts_no_new_fetch() {
             || CacheCheck::Fetch,
             || panic!("must not fetch")
         ),
-        Err(APP_CLOSING.to_string())
+        Err(Reason::Stopped.into())
     );
     assert_eq!(
         fetches.ensure(
@@ -540,4 +546,45 @@ fn a_fetch_spawned_after_the_exit_collected_its_pids_is_still_ended() {
         child.wait().unwrap().code().is_none(),
         "the late fetch kept running"
     );
+}
+
+/// A person who joined a chat's download can stop waiting; the chat's download goes on.
+#[test]
+fn stop_leaves_a_joined_fetch_to_whoever_started_it() {
+    let fetches = AdapterFetches::default();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (run, release) = held_fetch(&runs);
+    let chat = {
+        let fetches = fetches.clone();
+        std::thread::spawn(move || fetches.ensure("claude-acp", || CacheCheck::Fetch, run))
+    };
+    wait_until(|| fetches.is_fetching("claude-acp"));
+    let joined = fetches.ensure_until(
+        Some(&AtomicBool::new(true)),
+        "claude-acp",
+        || CacheCheck::Fetch,
+        || panic!("must join"),
+    );
+    assert_eq!(joined, Err(Reason::Stopped.into()));
+    assert!(fetches.is_fetching("claude-acp"));
+    release.send(Ok(())).unwrap();
+    assert_eq!(chat.join().unwrap(), Ok(AdapterReadiness::Fetched));
+}
+
+/// npx cannot go on with half an entry, so a fetch that failed leaves none it made.
+#[cfg(unix)]
+#[test]
+fn a_failed_fetch_leaves_no_entry_it_made() {
+    let dir = crate::acp::test_support::scratch("adapter-fetch-undo");
+    let program = fake_npx(
+        &dir,
+        &format!(
+            "mkdir -p '{}/node_modules'\necho 'npm error code ENOSPC' >&2\nexit 1",
+            dir.join("entry").display()
+        ),
+    );
+    let failed = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {}).unwrap_err();
+    assert_eq!(failed.reason, Reason::DiskFull);
+    assert!(!dir.join("entry").exists());
+    let _ = std::fs::remove_dir_all(&dir);
 }

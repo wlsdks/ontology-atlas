@@ -1,15 +1,19 @@
 //! Install: the plan's steps in order, each command held to the line the sheet showed. A failed or
-//! stopped run removes everything it added, so it never leaves half an install behind, and the
-//! codes it returns are the screen's (`agentSetup.error.*`), never sentences.
+//! stopped run takes away what it added and nothing else, so it never leaves half an install
+//! behind, and the page words the reason it returns (`agentSetup.error.*`).
 
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::cell::Cell;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{Action, Plan, Step, StepKind, matches_shown};
 use crate::acp::install::adapter::{FetchPlan, fetch_command};
-use crate::acp::install::{cli, node};
+use crate::acp::install::child_run::ChildFailure;
+use crate::acp::install::cli::{AgentPackage, UnfinishedPackage};
+use crate::acp::install::disk::Volume;
+use crate::acp::install::failure::{Disk, InstallError, Program, Reason};
+use crate::acp::install::node::{self, NodeInstall};
 
 /// One progress report: the step, its place in the run, and the bytes of the whole run so far.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,17 +22,15 @@ pub(crate) struct Progress {
     pub steps: usize,
     pub kind: StepKind,
     pub stage: &'static str,
-    /// Download bytes of the run done so far and in all; `None` where a step's size is unknown.
+    /// Download bytes of the run done so far; `None` while a step runs whose bytes nobody counts.
     pub done: Option<u64>,
     pub total: Option<u64>,
     pub note: Option<String>,
 }
 
-/// What the run does to the world. The app's own version is in `commands.rs`; tests record.
+/// What the run does to the world. The app's own version is in `effects.rs`; tests record.
 pub(crate) trait Effects {
-    /// Whether any of these hosts resolves; none resolving means this computer is offline.
-    fn online(&self, hosts: &[&str]) -> bool;
-    fn free_space(&self, at: &Path) -> Option<u64>;
+    fn volume(&self, at: &Path) -> Option<Volume>;
     fn download(
         &self,
         url: &str,
@@ -36,51 +38,38 @@ pub(crate) trait Effects {
         total: u64,
         stop: &AtomicBool,
         received: &dyn Fn(u64),
-    ) -> Result<(), String>;
+    ) -> Result<(), InstallError>;
     /// Runs a command to its end, passing each line it writes to `line`.
-    fn run(&self, command: Command, stop: &AtomicBool, line: &dyn Fn(&str)) -> Result<(), String>;
+    fn run(
+        &self,
+        command: Command,
+        stop: &AtomicBool,
+        line: &dyn Fn(&str),
+    ) -> Result<(), ChildFailure>;
     /// Fills the adapter's npx cache entry; the fetch builds its command with `fetch_command`.
-    fn fetch_connector(&self, plan: FetchPlan, stop: &AtomicBool) -> Result<(), String>;
+    fn fetch_connector(&self, plan: FetchPlan, stop: &AtomicBool) -> Result<(), InstallError>;
+    /// Whether a program a step just installed answers when it is started.
+    fn starts(&self, program: &Path) -> bool;
 }
 
-const NODE_HOST: &str = "nodejs.org";
-const NPM_HOST: &str = "registry.npmjs.org";
+type Tell<'a> = &'a dyn Fn(&'static str, Option<u64>, Option<String>);
 
-/// Runs every install step of `plan`. `Err` is a screen code: `offline:<bytes>`,
-/// `disk:<need>:<free>`, `hash-mismatch`, `network`, `stopped`, `unsupported`, or
-/// `install-failed:<reason>`.
+/// Runs every install step of `plan`.
 pub(crate) fn run_plan(
     plan: &Plan,
     effects: &dyn Effects,
     stop: &AtomicBool,
     report: &dyn Fn(Progress),
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let steps: Vec<&Step> = plan.install_steps().collect();
     if steps.is_empty() {
         return Ok(());
     }
-    let mut hosts = Vec::new();
-    if steps.iter().any(|step| step.kind == StepKind::Node) {
-        hosts.push(NODE_HOST);
-    }
-    if steps.iter().any(|step| step.kind != StepKind::Node) {
-        hosts.push(NPM_HOST);
-    }
-    // A registry mirror in `.npmrc` still resolves while the default host does not, so only
-    // every host failing reads as offline.
-    if !effects.online(&hosts) {
-        return Err(format!("offline:{}", plan.download_bytes().unwrap_or(0)));
-    }
-    if let Some(need) = plan.disk_bytes()
-        && let Some(free) = effects.free_space(&existing_ancestor(&plan.app_data))
-        && free < need
-    {
-        return Err(format!("disk:{need}:{free}"));
-    }
+    enough_room(plan, effects)?;
 
-    let before = Before::take(plan);
+    let mut added = Added::nothing(plan);
     let total = plan.download_bytes();
-    let done_before = std::cell::Cell::new(Some(0u64));
+    let done_before = Cell::new(0u64);
     for (index, step) in steps.iter().enumerate() {
         let tell = |stage: &'static str, received: Option<u64>, note: Option<String>| {
             report(Progress {
@@ -88,38 +77,78 @@ pub(crate) fn run_plan(
                 steps: steps.len(),
                 kind: step.kind,
                 stage,
-                done: done_before.get().map(|done| done + received.unwrap_or(0)),
+                done: received.map(|received| done_before.get() + received),
                 total,
                 note,
             });
         };
-        tell("started", None, None);
-        let outcome = match step.kind {
-            StepKind::Node => run_node(plan, step, effects, stop, &tell),
-            StepKind::Cli => run_command(plan, step, effects, stop, &tell),
-            StepKind::Connector => run_connector(plan, step, effects, stop),
-            StepKind::SignIn => Ok(()),
-        };
-        let outcome = outcome.and_then(|()| {
-            if stop.load(Ordering::SeqCst) {
-                Err("stopped".to_string())
-            } else {
-                Ok(())
+        match step.kind {
+            StepKind::Node => {
+                tell("started", Some(0), None);
+                run_node(plan, step, effects, stop, &tell, &mut added)?;
             }
-        });
-        if let Err(raw) = outcome {
-            before.restore(plan);
-            return Err(screen_reason(&raw));
+            StepKind::Cli => {
+                tell("started", None, None);
+                run_cli(plan, step, effects, stop, &tell, &mut added)?;
+            }
+            StepKind::Connector => {
+                tell("started", None, None);
+                run_connector(plan, step, effects, stop)?;
+            }
+            StepKind::SignIn => {}
         }
-        done_before.set(
-            done_before
-                .get()
-                .zip(step.size)
-                .map(|(done, size)| done + size.download),
+        if stop.load(Ordering::SeqCst) {
+            return Err(Reason::Stopped.into());
+        }
+        let size = step.size.map_or(0, |size| size.download);
+        tell(
+            "finished",
+            (step.kind == StepKind::Node).then_some(size),
+            None,
         );
-        tell("finished", None, None);
+        done_before.set(done_before.get() + size);
     }
+    added.keep();
     Ok(())
+}
+
+/// The connector lands in npm's cache, everything else in the app's folder, and the two may be on
+/// different disks.
+fn enough_room(plan: &Plan, effects: &dyn Effects) -> Result<(), InstallError> {
+    let room = |need: Option<u64>, volume: Option<&Volume>, disk: Disk| match (need, volume) {
+        (Some(need), Some(volume)) if volume.free < need => {
+            Err(InstallError::from(Reason::NoRoom {
+                need,
+                free: volume.free,
+                disk,
+            }))
+        }
+        _ => Ok(()),
+    };
+    let app = effects.volume(&plan.app_data);
+    let cache = plan
+        .connector
+        .as_ref()
+        .and_then(|(_, entry)| effects.volume(entry));
+    match (&app, &cache) {
+        (Some(app), Some(cache)) if app.id != cache.id => {
+            room(
+                plan.disk_bytes_of(|kind| kind != StepKind::Connector),
+                Some(app),
+                Disk::App,
+            )?;
+            room(
+                plan.disk_bytes_of(|kind| kind == StepKind::Connector),
+                Some(cache),
+                Disk::NpmCache,
+            )
+        }
+        _ => room(plan.disk_bytes(), app.as_ref(), Disk::App),
+    }
+}
+
+fn plan_mismatch() -> InstallError {
+    InstallError::failed("plan-mismatch")
 }
 
 fn run_node(
@@ -127,16 +156,17 @@ fn run_node(
     step: &Step,
     effects: &dyn Effects,
     stop_pressed: &AtomicBool,
-    tell: &dyn Fn(&'static str, Option<u64>, Option<String>),
-) -> Result<(), String> {
-    let artifact = plan.node_artifact.ok_or("unsupported")?;
+    tell: Tell<'_>,
+    added: &mut Added<'_>,
+) -> Result<(), InstallError> {
+    let artifact = plan.node_artifact.ok_or(Reason::Unsupported)?;
     let [download, check, extract] = step.actions.as_slice() else {
-        return Err("plan-mismatch".to_string());
+        return Err(plan_mismatch());
     };
     // The hash compared is the one the sheet showed.
     match check {
         Action::CheckSha256 { sha256, .. } if sha256 == artifact.sha256 => {}
-        _ => return Err("plan-mismatch".to_string()),
+        _ => return Err(plan_mismatch()),
     }
     let fetch = |url: &str, to: &Path, stop_pressed: &AtomicBool| {
         match download {
@@ -144,52 +174,79 @@ fn run_node(
                 url: shown,
                 to: shown_to,
             } if shown == url && shown_to == to => {}
-            _ => return Err("plan-mismatch".to_string()),
+            _ => return Err(plan_mismatch()),
         }
         effects.download(url, to, artifact.bytes, stop_pressed, &|received| {
             tell("downloading", Some(received), None);
         })
     };
     let run = |command: Command| {
-        matches_shown(&command, extract)?;
+        matches_shown(&command, extract)
+            .map_err(|mismatch| ChildFailure::NotStarted(mismatch.to_string()))?;
         effects.run(command, stop_pressed, &|_| {})
     };
     let report = |stage: &'static str, _: Option<u64>, _: Option<u64>| {
         if stage != "downloading" {
-            tell(stage, None, None);
+            tell(stage, Some(artifact.bytes), None);
         }
     };
-    node::install_node(
+    let installed = node::install_node(
         &plan.app_data,
         &artifact,
         &fetch,
         &run,
         stop_pressed,
         &report,
+    )?;
+    added.node = installed == NodeInstall::Added;
+    starts(
+        effects,
+        &node::managed_node_program(&plan.app_data, &artifact),
+        Program::Node,
     )
-    .map(|_| ())
 }
 
-/// A step that is one command: built from its action, checked against its line, then run.
-fn run_command(
+/// A program that was installed and does not start would be missing again on the next look.
+fn starts(effects: &dyn Effects, path: &Path, program: Program) -> Result<(), InstallError> {
+    if effects.starts(path) {
+        Ok(())
+    } else {
+        Err(InstallError::new(
+            Reason::DoesNotStart { program },
+            format!("{} --version did not answer", path.display()),
+        ))
+    }
+}
+
+/// npm's install: built from its action, checked against its line, then run.
+fn run_cli(
     plan: &Plan,
     step: &Step,
     effects: &dyn Effects,
     stop_pressed: &AtomicBool,
-    tell: &dyn Fn(&'static str, Option<u64>, Option<String>),
-) -> Result<(), String> {
+    tell: Tell<'_>,
+    added: &mut Added<'_>,
+) -> Result<(), InstallError> {
     let [action] = step.actions.as_slice() else {
-        return Err("plan-mismatch".to_string());
+        return Err(plan_mismatch());
     };
     let command = command_of(action, &plan.path_env)?;
     matches_shown(&command, action)?;
-    if step.kind == StepKind::Cli {
-        std::fs::create_dir_all(cli::managed_cli_prefix(&plan.app_data))
-            .map_err(|err| format!("install-failed:{err}"))?;
-    }
-    effects.run(command, stop_pressed, &|line| {
-        tell("installing", None, Some(line.to_string()));
-    })
+    let package = AgentPackage::of(&plan.runtime_id, &plan.app_data).ok_or(Reason::Unsupported)?;
+    let package = added.package.insert(begin(package)?);
+    effects
+        .run(command, stop_pressed, &|line| {
+            tell("installing", None, Some(line.to_string()));
+        })
+        .map_err(InstallError::npm)?;
+    starts(effects, &package.program_path(), Program::Cli)?;
+    package
+        .finished()
+        .map_err(|err| InstallError::writing(&err))
+}
+
+pub(super) fn begin(package: AgentPackage) -> Result<UnfinishedPackage, InstallError> {
+    package.begin().map_err(|err| InstallError::writing(&err))
 }
 
 fn run_connector(
@@ -197,11 +254,11 @@ fn run_connector(
     step: &Step,
     effects: &dyn Effects,
     stop_pressed: &AtomicBool,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let [action] = step.actions.as_slice() else {
-        return Err("plan-mismatch".to_string());
+        return Err(plan_mismatch());
     };
-    let (launch, entry) = plan.connector.clone().ok_or("plan-mismatch")?;
+    let (launch, entry) = plan.connector.clone().ok_or_else(plan_mismatch)?;
     let fetch = FetchPlan {
         runtime_id: plan.runtime_id.clone(),
         launch,
@@ -214,9 +271,9 @@ fn run_connector(
 
 /// The command for a `Run` action: its program, arguments and named variables, plus the PATH
 /// the plan resolved them in, run from a temporary folder with no input.
-pub(crate) fn command_of(action: &Action, path_env: &str) -> Result<Command, String> {
+pub(crate) fn command_of(action: &Action, path_env: &str) -> Result<Command, InstallError> {
     let Action::Run { program, args, env } = action else {
-        return Err("plan-mismatch".to_string());
+        return Err(plan_mismatch());
     };
     let mut command = Command::new(program);
     crate::child_process::no_console::hide_console(&mut command);
@@ -225,137 +282,43 @@ pub(crate) fn command_of(action: &Action, path_env: &str) -> Result<Command, Str
         .args(args)
         .envs(env.iter().map(|(name, value)| (name, value)))
         .env("PATH", path_env)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
+        .stdin(Stdio::null());
     Ok(command)
 }
 
-/// The screen's code for a raw failure. A dropped connection reads as `network`, whether Atlas's
-/// own download or npm's saw it.
-pub(crate) fn screen_reason(raw: &str) -> String {
-    const NETWORK: &[&str] = &[
-        "ENOTFOUND",
-        "ECONNRESET",
-        "ETIMEDOUT",
-        "EAI_AGAIN",
-        "ECONNREFUSED",
-        "network",
-    ];
-    if raw == "stopped" || raw == "unsupported" {
-        return raw.to_string();
-    }
-    if raw == "node-hash-mismatch" {
-        return "hash-mismatch".to_string();
-    }
-    if raw.starts_with("node-download-failed") || NETWORK.iter().any(|marker| raw.contains(marker))
-    {
-        return "network".to_string();
-    }
-    let reason = raw
-        .strip_prefix("install-failed:")
-        .or_else(|| raw.strip_prefix("adapter-fetch-failed:"))
-        .unwrap_or(raw);
-    format!("install-failed:{reason}")
+/// What this run put in the app's folders. Dropped before [`Self::keep`], by a failure, a Stop or a
+/// panic, it takes that away again. The connector is not here: its own fetch leaves npm's cache
+/// whole or as it was.
+struct Added<'a> {
+    plan: &'a Plan,
+    node: bool,
+    package: Option<UnfinishedPackage>,
 }
 
-/// The free-space question needs a folder that exists; the app's folder may not yet.
-fn existing_ancestor(path: &Path) -> PathBuf {
-    path.ancestors()
-        .find(|dir| dir.exists())
-        .unwrap_or(path)
-        .to_path_buf()
-}
-
-/// What the app's install folders held before the run, so a failure removes only what it added.
-struct Before {
-    node_root_existed: bool,
-    node_present: bool,
-    prefix: PathBuf,
-    prefix_existed: bool,
-    /// Each folder npm may add to, with the names it held.
-    listed: Vec<(PathBuf, Vec<OsString>)>,
-    /// The connector's cache entry, if this run fills one, and whether it was there.
-    entry: Option<(PathBuf, bool)>,
-}
-
-impl Before {
-    fn take(plan: &Plan) -> Self {
-        let prefix = cli::managed_cli_prefix(&plan.app_data);
-        let scope = cli::installable_package(&plan.runtime_id)
-            .and_then(|package| package.strip_prefix('@'))
-            .and_then(|rest| rest.split_once('/'))
-            .map(|(scope, _)| format!("@{scope}"));
-        let mut folders = vec![
-            prefix.clone(),
-            prefix.join("bin"),
-            prefix.join("lib"),
-            prefix.join("lib").join("node_modules"),
-            prefix.join("node_modules"),
-        ];
-        if let Some(scope) = scope {
-            folders.push(prefix.join("lib").join("node_modules").join(&scope));
-            folders.push(prefix.join("node_modules").join(&scope));
-        }
-        let listed = folders
-            .into_iter()
-            .map(|dir| {
-                let names = std::fs::read_dir(&dir).map_or_default(|entries| {
-                    entries.flatten().map(|entry| entry.file_name()).collect()
-                });
-                (dir, names)
-            })
-            .collect();
-        let fills_entry = plan
-            .steps
-            .iter()
-            .any(|step| step.kind == StepKind::Connector);
+impl<'a> Added<'a> {
+    fn nothing(plan: &'a Plan) -> Self {
         Self {
-            node_root_existed: node::managed_node_root(&plan.app_data).exists(),
-            node_present: plan
-                .node_artifact
-                .is_some_and(|artifact| node::managed_node_present_for(&plan.app_data, &artifact)),
-            prefix_existed: prefix.exists(),
-            prefix,
-            listed,
-            entry: plan
-                .connector
-                .as_ref()
-                .filter(|_| fills_entry)
-                .map(|(_, entry)| (entry.clone(), entry.exists())),
+            plan,
+            node: false,
+            package: None,
         }
     }
 
-    fn restore(&self, plan: &Plan) {
-        if !self.node_present
-            && let Some(artifact) = plan.node_artifact
+    fn keep(mut self) {
+        self.node = false;
+        if let Some(package) = self.package.take() {
+            package.keep();
+        }
+    }
+}
+
+impl Drop for Added<'_> {
+    fn drop(&mut self) {
+        drop(self.package.take());
+        if self.node
+            && let Some(artifact) = self.plan.node_artifact
         {
-            node::remove_node_install(&plan.app_data, &artifact, self.node_root_existed);
-        }
-        if self.prefix_existed {
-            // Deepest first, so a scope folder this run made is emptied before its parent is read.
-            for (dir, names) in self.listed.iter().rev() {
-                let Ok(entries) = std::fs::read_dir(dir) else {
-                    continue;
-                };
-                for entry in entries.flatten() {
-                    if names.contains(&entry.file_name()) {
-                        continue;
-                    }
-                    let path = entry.path();
-                    let removed = if path.is_dir() && !path.is_symlink() {
-                        std::fs::remove_dir_all(&path)
-                    } else {
-                        std::fs::remove_file(&path)
-                    };
-                    let _ = removed;
-                }
-            }
-        } else {
-            let _ = std::fs::remove_dir_all(&self.prefix);
-        }
-        if let Some((entry, false)) = &self.entry {
-            let _ = std::fs::remove_dir_all(entry);
+            node::undo_node_install(&self.plan.app_data, &artifact);
         }
     }
 }

@@ -2,7 +2,17 @@
 //! list checked before use, and writes only under the app's runtimes/node folder.
 //! Never `curl | bash`: an unverified remote script could run anything.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::Duration;
+
+use super::child_run::ChildFailure;
+use super::cli::System;
+use super::disk;
+use super::failure::{InstallError, Reason, Server};
 
 /// Change the hash and file names with the version; contract tests catch a mismatch.
 pub(crate) const MANAGED_NODE_VERSION: &str = "v24.22.1";
@@ -76,23 +86,29 @@ pub(crate) fn managed_node_bin_dir_for(
     app_data_dir: &Path,
     artifact: &ManagedNodeArtifact,
 ) -> PathBuf {
-    let root = managed_node_install_dir(app_data_dir, artifact);
-    // Windows archives put `node.exe` and `npm.cmd` at the root, with no `bin/`.
-    if cfg!(windows) {
-        root
-    } else {
-        root.join("bin")
-    }
+    bin_dir_of(&managed_node_install_dir(app_data_dir, artifact))
 }
+
+/// Node.js archives have npm's own layout: programs in `bin/`, and on Windows at the root.
+fn bin_dir_of(install_dir: &Path) -> PathBuf {
+    System::HERE.bin_dir(install_dir)
+}
+
+/// The file that starts Atlas's own Node.js.
+pub(crate) fn managed_node_program(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> PathBuf {
+    managed_node_bin_dir_for(app_data_dir, artifact).join(NODE_FILE)
+}
+
+pub(crate) const NODE_FILE: &str = if cfg!(windows) { "node.exe" } else { "node" };
 
 /// Every program a run needs: `node`, and the `npm` and `npx` the installs and the agents start.
 /// On Unix the two are links into `lib/node_modules/npm`, so a folder whose unpack stopped
 /// part-way has them dangling, and `exists` answers no.
 fn node_present_at(bin: &Path) -> bool {
     let programs: [&str; 3] = if cfg!(windows) {
-        ["node.exe", "npm.cmd", "npx.cmd"]
+        [NODE_FILE, "npm.cmd", "npx.cmd"]
     } else {
-        ["node", "npm", "npx"]
+        [NODE_FILE, "npm", "npx"]
     };
     programs.iter().all(|program| bin.join(program).exists())
 }
@@ -102,6 +118,17 @@ pub(crate) fn managed_node_present_for(
     artifact: &ManagedNodeArtifact,
 ) -> bool {
     node_present_at(&managed_node_bin_dir_for(app_data_dir, artifact))
+}
+
+/// A complete Node.js of Atlas's own from before the pin moved. It never counts as installed: the
+/// pin moves for security releases.
+pub(crate) fn older_copy_present(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> bool {
+    std::fs::read_dir(managed_node_root(app_data_dir)).is_ok_and(|versions| {
+        versions
+            .flatten()
+            .filter(|version| version.file_name() != MANAGED_NODE_VERSION)
+            .any(|version| node_present_at(&bin_dir_of(&version.path().join(artifact.platform))))
+    })
 }
 
 pub(crate) fn managed_node_plan() -> Option<String> {
@@ -129,31 +156,96 @@ pub(crate) fn file_sha256_matches(path: &Path, expected: &str) -> Result<bool, S
 /// screen draws no fake percentage.
 pub(crate) type NodeProgress<'a> = &'a dyn Fn(&'static str, Option<u64>, Option<u64>);
 
+/// How an install of Node.js ended well.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NodeInstall {
+    /// This run put it here, and may take it away again.
+    Added,
+    /// It was here, or another run finished it while this one waited.
+    Found,
+}
+
+/// One Node.js folder of Atlas's own, shared by every install that needs it.
+#[derive(Default)]
+struct Shared {
+    busy: bool,
+    /// Something besides the run that added it uses it, so that run may not take it away.
+    relied_on: bool,
+}
+
+static SHARED: Mutex<Option<HashMap<PathBuf, Shared>>> = Mutex::new(None);
+static TURN_ENDED: Condvar = Condvar::new();
+/// How often a run that waits for its turn looks at Stop.
+const TURN_POLL: Duration = Duration::from_millis(100);
+
+/// The one run that may write a Node.js folder. Ends when dropped, a panic included.
+struct Turn(PathBuf);
+
+impl Turn {
+    fn take(root: PathBuf, stop: &AtomicBool) -> Result<Self, InstallError> {
+        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if stop.load(Ordering::SeqCst) {
+                return Err(Reason::Stopped.into());
+            }
+            let folder = shared
+                .get_or_insert_default()
+                .entry(root.clone())
+                .or_default();
+            if !folder.busy {
+                folder.busy = true;
+                return Ok(Self(root));
+            }
+            shared = TURN_ENDED
+                .wait_timeout(shared, TURN_POLL)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+
+    fn with_folder<T>(&self, act: impl FnOnce(&mut Shared) -> T) -> T {
+        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        act(shared
+            .get_or_insert_default()
+            .entry(self.0.clone())
+            .or_default())
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.with_folder(|folder| folder.busy = false);
+        TURN_ENDED.notify_all();
+    }
+}
+
+/// Another agent's install or chat starts `program`. When that is Atlas's own Node.js, an install
+/// that added it and then fails leaves it here.
+pub(crate) fn rely_on(app_data_dir: &Path, program: &Path) {
+    let root = managed_node_root(app_data_dir);
+    if program.starts_with(&root) {
+        SHARED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_default()
+            .entry(root)
+            .or_default()
+            .relied_on = true;
+    }
+}
+
 /// Fails closed: a hash mismatch deletes the download, or the next run would use it.
 pub(crate) fn ensure_managed_node(
     app_data_dir: &Path,
+    run: NodeRun<'_>,
+    stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<PathBuf, String> {
-    let artifact = MANAGED_NODE.ok_or_else(|| "unsupported-platform".to_string())?;
-    let fetch = |url: &str, dest: &Path, stop: &std::sync::atomic::AtomicBool| {
-        download_with_progress(
-            url,
-            dest,
-            artifact.bytes,
-            std::time::Duration::from_mins(11),
-            stop,
-            report,
-        )
+) -> Result<NodeInstall, InstallError> {
+    let artifact = MANAGED_NODE.ok_or(Reason::Unsupported)?;
+    let fetch = |url: &str, dest: &Path, stop: &AtomicBool| {
+        download_with_progress(url, dest, artifact.bytes, DOWNLOAD_LIMIT, stop, report)
     };
-    let run = |command: std::process::Command| run_extract(command);
-    install_node(
-        app_data_dir,
-        &artifact,
-        &fetch,
-        &run,
-        &std::sync::atomic::AtomicBool::new(false),
-        report,
-    )
+    install_node(app_data_dir, &artifact, &fetch, run, stop, report)
 }
 
 /// Downloads the archive into this path, under the app's Node root.
@@ -162,10 +254,10 @@ pub(crate) fn archive_path(app_data_dir: &Path, artifact: &ManagedNodeArtifact) 
 }
 
 /// The one extract command: the setup sheet shows it and `install_node` runs it.
-pub(crate) fn extract_command(archive: &Path, into: &Path) -> std::process::Command {
+pub(crate) fn extract_command(archive: &Path, into: &Path) -> Command {
     #[cfg(windows)]
     {
-        let mut c = std::process::Command::new("powershell");
+        let mut c = Command::new("powershell");
         crate::child_process::no_console::hide_console(&mut c);
         c.args(["-NoProfile", "-Command", "Expand-Archive", "-LiteralPath"])
             .arg(archive)
@@ -176,39 +268,55 @@ pub(crate) fn extract_command(archive: &Path, into: &Path) -> std::process::Comm
     }
     #[cfg(not(windows))]
     {
-        let mut c = std::process::Command::new("/usr/bin/tar");
+        let mut c = Command::new("/usr/bin/tar");
         c.arg("-xzf").arg(archive).arg("-C").arg(into);
         c
     }
 }
 
-/// Downloads into the archive path; `Err` carries the reason code.
-pub(crate) type NodeFetch<'a> =
-    &'a dyn Fn(&str, &Path, &std::sync::atomic::AtomicBool) -> Result<(), String>;
-/// Runs one command to its end; `Err` carries the reason code.
-pub(crate) type NodeRun<'a> = &'a dyn Fn(std::process::Command) -> Result<(), String>;
+/// Downloads into the archive path.
+pub(crate) type NodeFetch<'a> = &'a dyn Fn(&str, &Path, &AtomicBool) -> Result<(), InstallError>;
+/// Runs one command to its end.
+pub(crate) type NodeRun<'a> = &'a dyn Fn(Command) -> Result<(), ChildFailure>;
 
 /// Download, hash check, extract, place. Any failure removes what this call wrote, so a hash
-/// mismatch or a dropped connection leaves the Node root as it found it.
+/// mismatch or a dropped connection leaves the Node root as it found it. Two calls for one folder
+/// take turns, and the second finds what the first installed.
 pub(crate) fn install_node(
     app_data_dir: &Path,
     artifact: &ManagedNodeArtifact,
     fetch: NodeFetch<'_>,
     run: NodeRun<'_>,
-    stop: &std::sync::atomic::AtomicBool,
+    stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<PathBuf, String> {
-    let bin = managed_node_bin_dir_for(app_data_dir, artifact);
-    if node_present_at(&bin) {
-        return Ok(bin);
+) -> Result<NodeInstall, InstallError> {
+    let turn = Turn::take(managed_node_root(app_data_dir), stop)?;
+    if managed_node_present_for(app_data_dir, artifact) {
+        turn.with_folder(|folder| folder.relied_on = true);
+        return Ok(NodeInstall::Found);
     }
-    let root = managed_node_root(app_data_dir);
-    let root_existed = root.exists();
-    let outcome = install_node_steps(app_data_dir, artifact, fetch, run, stop, report);
-    if outcome.is_err() {
-        remove_node_install(app_data_dir, artifact, root_existed);
+    let mut undo = Undo {
+        armed: true,
+        act: || remove_node_files(app_data_dir, artifact),
+    };
+    install_node_steps(app_data_dir, artifact, fetch, run, stop, report)?;
+    undo.armed = false;
+    turn.with_folder(|folder| folder.relied_on = false);
+    Ok(NodeInstall::Added)
+}
+
+/// Runs its closure when a run ends early, a panic included.
+struct Undo<F: Fn()> {
+    armed: bool,
+    act: F,
+}
+
+impl<F: Fn()> Drop for Undo<F> {
+    fn drop(&mut self) {
+        if self.armed {
+            (self.act)();
+        }
     }
-    outcome.map(|()| bin)
 }
 
 fn install_node_steps(
@@ -216,43 +324,72 @@ fn install_node_steps(
     artifact: &ManagedNodeArtifact,
     fetch: NodeFetch<'_>,
     run: NodeRun<'_>,
-    stop: &std::sync::atomic::AtomicBool,
+    stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let root = managed_node_root(app_data_dir);
-    std::fs::create_dir_all(&root).map_err(|err| format!("node-dir-failed:{err}"))?;
+    // What a run that never ended left half-made.
+    remove_node_files(app_data_dir, artifact);
+    std::fs::create_dir_all(&root).map_err(|err| InstallError::writing(&err))?;
     let archive = archive_path(app_data_dir, artifact);
-    let _ = std::fs::remove_file(&archive);
 
     fetch(&download_url(artifact), &archive, stop)?;
-    if stop.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("stopped".to_string());
-    }
+    let go_on = || {
+        if stop.load(Ordering::SeqCst) {
+            Err(InstallError::from(Reason::Stopped))
+        } else {
+            Ok(())
+        }
+    };
+    go_on()?;
 
     report("verifying", None, None);
-    let verified = file_sha256_matches(&archive, artifact.sha256)
-        .map_err(|err| format!("node-read-failed:{err}"))?;
-    if !verified {
-        return Err("node-hash-mismatch".to_string());
+    if !file_sha256_matches(&archive, artifact.sha256).map_err(InstallError::failed)? {
+        return Err(Reason::HashMismatch {
+            server: Server::Nodejs,
+        }
+        .into());
     }
 
     report("extracting", None, None);
-    run(extract_command(&archive, &root))?;
+    run(extract_command(&archive, &root))
+        .map_err(|failure| unpack_error(failure, disk::volume(&root).map(|volume| volume.free)))?;
     let _ = std::fs::remove_file(&archive);
+    go_on()?;
 
     let unpacked = unpacked_dir(app_data_dir, artifact);
     let target = managed_node_install_dir(app_data_dir, artifact);
     if unpacked.exists() {
-        let _ = std::fs::remove_dir_all(&target);
         std::fs::create_dir_all(target.parent().unwrap_or(&root))
-            .map_err(|err| format!("node-dir-failed:{err}"))?;
-        std::fs::rename(&unpacked, &target).map_err(|err| format!("node-move-failed:{err}"))?;
+            .map_err(|err| InstallError::writing(&err))?;
+        std::fs::rename(&unpacked, &target).map_err(|err| InstallError::writing(&err))?;
     }
 
-    if !node_present_at(&managed_node_bin_dir_for(app_data_dir, artifact)) {
-        return Err("node-missing-after-install".to_string());
+    if !managed_node_present_for(app_data_dir, artifact) {
+        return Err(InstallError::failed(
+            "the archive holds no node, npm and npx",
+        ));
     }
     Ok(())
+}
+
+/// The unpacked Node folder, measured 2026-12-20 for v24.22.1 on darwin-arm64 (`du -sk`); the
+/// other platforms' archives are within a few MB of it.
+pub(crate) const NODE_UNPACKED_BYTES: u64 = 209_072_128;
+
+/// `tar` has no code for a full disk, so the room left says it: it stopped with less than the
+/// unpacked files need still free.
+fn unpack_error(failure: ChildFailure, free: Option<u64>) -> InstallError {
+    let full = matches!(failure, ChildFailure::Exited(_))
+        && free.is_some_and(|free| free < NODE_UNPACKED_BYTES / 10);
+    let error = match failure {
+        ChildFailure::TimedOut => InstallError::failed("unpacking did not end in time"),
+        other => InstallError::child(other, Server::Nodejs),
+    };
+    InstallError {
+        reason: if full { Reason::DiskFull } else { error.reason },
+        ..error
+    }
 }
 
 fn unpacked_dir(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> PathBuf {
@@ -260,49 +397,36 @@ fn unpacked_dir(app_data_dir: &Path, artifact: &ManagedNodeArtifact) -> PathBuf 
         .join(format!("node-{MANAGED_NODE_VERSION}-{}", artifact.platform))
 }
 
-/// Everything one install may have written: the archive, the unpacked folder, the versioned
-/// folder, and the root itself when that install created it.
-pub(crate) fn remove_node_install(
-    app_data_dir: &Path,
-    artifact: &ManagedNodeArtifact,
-    root_existed: bool,
-) {
+/// Everything one install of `artifact` may have written, and each folder that is empty without it.
+fn remove_node_files(app_data_dir: &Path, artifact: &ManagedNodeArtifact) {
     let root = managed_node_root(app_data_dir);
-    if !root_existed {
-        let _ = std::fs::remove_dir_all(&root);
-        return;
-    }
     let _ = std::fs::remove_file(archive_path(app_data_dir, artifact));
     let _ = std::fs::remove_dir_all(unpacked_dir(app_data_dir, artifact));
     let _ = std::fs::remove_dir_all(managed_node_install_dir(app_data_dir, artifact));
-    let version_dir = root.join(MANAGED_NODE_VERSION);
-    if std::fs::read_dir(&version_dir).is_ok_and(|mut entries| entries.next().is_none()) {
-        let _ = std::fs::remove_dir(&version_dir);
+    // `remove_dir` refuses a folder that holds anything, an older version included.
+    let _ = std::fs::remove_dir(root.join(MANAGED_NODE_VERSION));
+    let _ = std::fs::remove_dir(&root);
+}
+
+/// Takes away the Node.js a run added, once that run has failed, unless something else has come
+/// to use it since.
+pub(crate) fn undo_node_install(app_data_dir: &Path, artifact: &ManagedNodeArtifact) {
+    let Ok(turn) = Turn::take(managed_node_root(app_data_dir), &AtomicBool::new(false)) else {
+        return;
+    };
+    if !turn.with_folder(|folder| folder.relied_on) {
+        remove_node_files(app_data_dir, artifact);
     }
 }
 
-/// Only the exit status proves the unpack: `tar` stopped by a full disk prints its reason to the
-/// error stream and leaves a partial folder.
-fn run_extract(command: std::process::Command) -> Result<(), String> {
-    match crate::child_process::command_output::run(
-        command,
-        std::time::Duration::from_secs(300),
-        EXTRACT_OUTPUT_BYTES,
-    ) {
-        Ok((true, _)) => Ok(()),
-        _ => Err("node-extract-failed".to_string()),
-    }
-}
-
-/// What the unpack may print before it is cut off; `tar -x` prints nothing on success.
-const EXTRACT_OUTPUT_BYTES: u64 = 1024 * 1024;
-
+/// The whole step's limit.
+pub(crate) const DOWNLOAD_LIMIT: Duration = Duration::from_mins(11);
 /// The archive's own limit; `limit` is the whole step's.
-const NODE_DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+const NODE_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 /// Redirect hops to follow, each to https; the archive's hash is checked after.
 const NODE_DOWNLOAD_REDIRECTS: usize = 10;
 /// How often progress reaches the screen.
-const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_millis(250);
+const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 
 /// Writes each piece of the archive to `dest` as it arrives and reports its size so far.
 struct ArchiveWriter<'r> {
@@ -311,7 +435,7 @@ struct ArchiveWriter<'r> {
     total: u64,
     reported: std::time::Instant,
     report: NodeProgress<'r>,
-    failure: Option<String>,
+    failure: Option<InstallError>,
 }
 
 impl crate::llm::http::Receive for ArchiveWriter<'_> {
@@ -320,7 +444,10 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
         if (200..300).contains(&status) {
             crate::llm::http::Flow::More
         } else {
-            self.failure = Some("node-download-failed".to_string());
+            self.failure = Some(InstallError::new(
+                Reason::of_status(Server::Nodejs, status),
+                format!("HTTP {status}"),
+            ));
             crate::llm::http::Flow::Done
         }
     }
@@ -328,7 +455,7 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
     fn chunk(&mut self, bytes: &[u8]) -> crate::llm::http::Flow {
         use std::io::Write;
         if let Err(err) = self.file.write_all(bytes) {
-            self.failure = Some(format!("node-download-failed:{err}"));
+            self.failure = Some(InstallError::writing(&err));
             return crate::llm::http::Flow::Done;
         }
         self.written += bytes.len() as u64;
@@ -343,6 +470,24 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
         }
         crate::llm::http::Flow::More
     }
+}
+
+fn download_error(failure: crate::llm::http::Failure) -> InstallError {
+    use crate::llm::http::Failure;
+    let server = Server::Nodejs;
+    let detail = failure.coded();
+    let reason = match failure {
+        Failure::Cancelled => return Reason::Stopped.into(),
+        Failure::Deadline | Failure::TimedOut => Reason::TimedOut { server },
+        Failure::HostNotFound | Failure::ConnectionRefused => Reason::Offline { server },
+        Failure::Tls => Reason::Certificate { server },
+        // More bytes than the published file has.
+        Failure::TooLarge => Reason::HashMismatch { server },
+        Failure::Broken(step) if step == "proxy-tunnel" => Reason::Proxy { server },
+        Failure::Broken(_) => Reason::Dropped { server },
+        Failure::Invalid(_) => Reason::Failed,
+    };
+    InstallError::new(reason, detail)
 }
 
 /// The archive's pinned size bounds the body: a longer one is not the pinned archive.
@@ -360,12 +505,12 @@ pub(crate) fn download_with_progress(
     url: &str,
     dest: &Path,
     total: u64,
-    limit: std::time::Duration,
-    stop: &std::sync::atomic::AtomicBool,
+    limit: Duration,
+    stop: &AtomicBool,
     report: NodeProgress<'_>,
-) -> Result<(), String> {
-    use crate::llm::http::{self, Failure, Stop};
-    let file = std::fs::File::create(dest).map_err(|err| format!("node-download-failed:{err}"))?;
+) -> Result<(), InstallError> {
+    use crate::llm::http::{self, Stop};
+    let file = std::fs::File::create(dest).map_err(|err| InstallError::writing(&err))?;
     report("downloading", Some(0), Some(total));
     let mut writer = ArchiveWriter {
         file,
@@ -385,192 +530,14 @@ pub(crate) fn download_with_progress(
     if let Some(failure) = writer.failure {
         return Err(failure);
     }
-    match streamed {
-        Ok(_) => {
-            writer
-                .file
-                .sync_all()
-                .map_err(|err| format!("node-download-failed:{err}"))?;
-            report("downloading", Some(total), Some(total));
-            Ok(())
-        }
-        Err(Failure::Deadline) => Err("node-download-failed:timeout".to_string()),
-        Err(Failure::Cancelled) => Err("stopped".to_string()),
-        Err(Failure::HostNotFound | Failure::ConnectionRefused) => {
-            Err("node-download-failed:offline".to_string())
-        }
-        Err(_) => Err("node-download-failed".to_string()),
-    }
+    streamed.map_err(download_error)?;
+    writer
+        .file
+        .sync_all()
+        .map_err(|err| InstallError::writing(&err))?;
+    report("downloading", Some(total), Some(total));
+    Ok(())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn managed_node_present(app_data_dir: &Path) -> bool {
-        MANAGED_NODE.is_some_and(|artifact| managed_node_present_for(app_data_dir, &artifact))
-    }
-
-    #[test]
-    fn hash_check_accepts_the_real_thing_and_refuses_anything_else() {
-        let dir_temp = tempfile::tempdir().expect("a temporary folder");
-        let dir = dir_temp.path().join("atlas-node-hash");
-        std::fs::create_dir_all(&dir).unwrap();
-        let empty_file = dir.join("empty");
-        let x_file = dir.join("x");
-        std::fs::write(&empty_file, b"").unwrap();
-        std::fs::write(&x_file, b"x").unwrap();
-        // sha256 of empty input.
-        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-        assert_eq!(file_sha256_matches(&empty_file, empty), Ok(true));
-        assert_eq!(
-            file_sha256_matches(&empty_file, &empty.to_uppercase()),
-            Ok(true)
-        );
-        assert_eq!(file_sha256_matches(&x_file, empty), Ok(false));
-        let mut tampered = empty.to_string();
-        tampered.replace_range(0..1, "f");
-        assert_eq!(file_sha256_matches(&empty_file, &tampered), Ok(false));
-        assert!(file_sha256_matches(&dir.join("missing"), empty).is_err());
-    }
-
-    #[test]
-    fn artifact_filename_matches_the_pinned_version() {
-        let Some(artifact) = MANAGED_NODE else {
-            return;
-        };
-        assert!(
-            artifact.filename.contains(MANAGED_NODE_VERSION),
-            "file name differs from the pinned version: {} vs {MANAGED_NODE_VERSION}",
-            artifact.filename
-        );
-        assert!(artifact.filename.contains(artifact.platform));
-        assert_eq!(artifact.sha256.len(), 64, "sha256 is not 64 characters");
-        assert!(artifact.sha256.chars().all(|c| c.is_ascii_hexdigit()));
-    }
-
-    /// CI cannot reach the network, so this checks the size is usable as progress;
-    /// a wrong value fails the hash first.
-    #[test]
-    fn artifact_bytes_can_serve_as_a_denominator() {
-        let Some(artifact) = MANAGED_NODE else { return };
-        assert!(artifact.bytes > 0, "size must be non-zero");
-        assert!(
-            (10_000_000..200_000_000).contains(&artifact.bytes),
-            "size magnitude is implausible: {}",
-            artifact.bytes
-        );
-    }
-
-    #[test]
-    fn the_archive_download_is_bounded_by_its_pinned_size() {
-        let call = archive_call("https://nodejs.org/dist/node.tar.gz", 41_000_000);
-        assert_eq!(call.max_body, 41_000_000);
-        assert!(call.https_only);
-        assert!(call.headers.is_empty() && call.body.is_none());
-    }
-
-    #[test]
-    fn download_url_is_the_official_https_dist() {
-        let Some(artifact) = MANAGED_NODE else { return };
-        let url = download_url(&artifact);
-        assert!(url.starts_with("https://nodejs.org/dist/"), "{url}");
-        assert!(url.ends_with(artifact.filename), "{url}");
-    }
-
-    #[test]
-    fn everything_lives_under_the_app_private_root() {
-        let app_data = Path::new("/tmp/atlas-app-data");
-        let root = managed_node_root(app_data);
-        assert!(root.starts_with(app_data), "outside app data: {root:?}");
-        if let Some(bin) = managed_node_bin_dir(app_data) {
-            assert!(bin.starts_with(app_data), "outside app data: {bin:?}");
-        }
-    }
-
-    #[test]
-    fn only_the_pinned_version_counts_as_installed() {
-        let Some(artifact) = MANAGED_NODE else { return };
-        let app_data_temp = tempfile::tempdir().expect("a temporary folder");
-        let app_data = app_data_temp.path().join("atlas-node-pinned");
-        let programs: [&str; 3] = if cfg!(windows) {
-            ["node.exe", "npm.cmd", "npx.cmd"]
-        } else {
-            ["node", "npm", "npx"]
-        };
-        let place = |dir: PathBuf| {
-            let bin = if cfg!(windows) { dir } else { dir.join("bin") };
-            std::fs::create_dir_all(&bin).unwrap();
-            for program in programs {
-                std::fs::write(bin.join(program), b"").unwrap();
-            }
-        };
-        let root = managed_node_root(&app_data);
-        place(root.join(artifact.platform));
-        place(root.join("v0.0.0").join(artifact.platform));
-        assert!(
-            !managed_node_present(&app_data),
-            "an unpinned install was used"
-        );
-        place(root.join(MANAGED_NODE_VERSION).join(artifact.platform));
-        assert!(managed_node_present(&app_data));
-    }
-
-    /// An unpack that exits non-zero, a full disk part-way say, is a failed install.
-    #[cfg(unix)]
-    #[test]
-    fn an_unpack_that_fails_fails_the_install() {
-        assert_eq!(
-            run_extract(std::process::Command::new("/usr/bin/false")),
-            Err("node-extract-failed".to_string())
-        );
-        assert_eq!(
-            run_extract(std::process::Command::new("/usr/bin/true")),
-            Ok(())
-        );
-    }
-
-    /// A Node folder holding `node` without npm or npx is not installed: Install runs again and
-    /// repairs it instead of answering "installed" from `node` alone.
-    #[test]
-    fn node_without_npm_or_npx_is_not_installed_and_install_runs_again() {
-        let artifact = ManagedNodeArtifact {
-            platform: "test-platform",
-            filename: "node-test.tar.gz",
-            sha256: "0000000000000000000000000000000000000000000000000000000000000000",
-            bytes: 1_000,
-        };
-        let app_data_temp = tempfile::tempdir().expect("a temporary folder");
-        let app_data = app_data_temp.path();
-        let bin = managed_node_bin_dir_for(app_data, &artifact);
-        std::fs::create_dir_all(&bin).unwrap();
-        let node = if cfg!(windows) { "node.exe" } else { "node" };
-        std::fs::write(bin.join(node), b"").unwrap();
-        assert!(!managed_node_present_for(app_data, &artifact));
-
-        let fetched = std::cell::Cell::new(false);
-        let fetch = |_: &str, _: &Path, _: &std::sync::atomic::AtomicBool| {
-            fetched.set(true);
-            Err("node-download-failed".to_string())
-        };
-        let run = |_: std::process::Command| Ok(());
-        let outcome = install_node(
-            app_data,
-            &artifact,
-            &fetch,
-            &run,
-            &std::sync::atomic::AtomicBool::new(false),
-            &|_, _, _| {},
-        );
-        assert_eq!(outcome, Err("node-download-failed".to_string()));
-        assert!(fetched.get(), "a half Node folder was taken as installed");
-    }
-
-    #[test]
-    fn plan_shows_where_it_comes_from_before_anyone_presses() {
-        let Some(_) = MANAGED_NODE else { return };
-        let plan = managed_node_plan().unwrap();
-        assert!(plan.contains("https://nodejs.org/dist/"), "{plan}");
-        assert!(plan.contains('('), "{plan}");
-    }
-}
+mod tests;
