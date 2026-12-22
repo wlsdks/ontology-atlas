@@ -85,13 +85,13 @@ test("each answer is said in its own words, and none seen, an ended session or a
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAgents(page, recorded("working"));
   await openGit(page);
-  await expect(line(page)).toHaveText("Claude Code is working in this folder");
+  await expect(line(page)).toHaveText("Claude Code is working here");
   const said: [string, string][] = [
-    ["waiting", "Claude Code is waiting for you in this folder"],
-    ["waiting for an answer", "Claude Code is waiting for you in this folder"],
-    ["replied", "Claude Code is open in this folder"],
-    ["failed", "Claude Code is open in this folder"],
-    ["several", "3 agent sessions in this folder"],
+    ["waiting", "Claude Code is waiting for you"],
+    ["waiting for an answer", "Claude Code is waiting for you"],
+    ["replied", "Claude Code is open here"],
+    ["failed", "Claude Code is open here"],
+    ["several", "3 agent sessions, 1 waiting for you"],
   ];
   const top = (await line(page).boundingBox())!.y;
   for (const [name, words] of said) {
@@ -101,11 +101,15 @@ test("each answer is said in its own words, and none seen, an ended session or a
     // With a dot or without one, the words stay on the branch's line.
     expect((await line(page).boundingBox())!.y, name).toBeCloseTo(top, 1);
   }
+  const several = recorded("several")!;
+  await answerWith(page, { ...several, sessions: several.sessions!.filter((session) => session.state !== "waiting") });
+  await page.clock.runFor(2_500);
+  await expect(line(page)).toHaveText("2 agent sessions here");
   // An answer that nothing changed, or none because a read runs, leaves the words standing.
   for (const name of ["unchanged", "switched off, or another read runs"]) {
     await answerWith(page, recorded(name));
     await page.clock.runFor(2_500);
-    await expect(line(page), name).toHaveText("3 agent sessions in this folder");
+    await expect(line(page), name).toHaveText("2 agent sessions here");
   }
   for (const gone of [recorded("ended"), "refused"] as const) {
     await answerWith(page, recorded("working"));
@@ -163,6 +167,37 @@ test("with the read switched off nothing is asked, and no switch but its own is 
   await expect(line(page)).toHaveCount(0);
   expect(await switches(page)).toEqual([{ command: "work_status_set_agent_sessions_read", on: false }]);
 });
+
+test("the dot stands at the middle of the words' capitals", async ({ page }) => {
+  await installAgents(page, recorded("working"));
+  await openGit(page);
+  const off = await line(page).evaluate((link) => {
+    const dot = link.querySelector("span")!.getBoundingClientRect();
+    // A box with nothing in it stands on the words' baseline.
+    const foot = document.createElement("span");
+    foot.style.cssText = "display:inline-block;width:0;height:0";
+    link.append(foot);
+    const baseline = foot.getBoundingClientRect().bottom;
+    foot.remove();
+    const pen = document.createElement("canvas").getContext("2d")!;
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(link);
+    pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    return (dot.top + dot.bottom) / 2 - (baseline - pen.measureText("C").actualBoundingBoxAscent / 2);
+  });
+  expect(Math.abs(off)).toBeLessThan(0.5);
+});
+
+for (const state of ["waiting", "several"]) {
+  for (const locale of FIT_LOCALES) {
+    test(`a short branch and the line stay on the bar at 1040 (${locale}, ${state})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1040, height: 720 });
+      await installAgents(page, recorded(state), { prePushHook: true });
+      await openGit(page, locale);
+      await expect(line(page)).toBeVisible();
+      await expect(page.locator("[data-page-header-meta]")).toHaveAttribute("data-page-header-meta-place", "row");
+    });
+  }
+}
 
 for (const width of [1040, 1100, 1440, 2400]) {
   for (const locale of FIT_LOCALES) {
@@ -224,7 +259,7 @@ test("a session that comes and goes moves nothing but the end of the branch name
   expect(await tabs()).toEqual(before[2]);
   expect((await places())[0]).toEqual(before[0]);
   const branch = page.getByTestId("git-branch");
-  expect((await branch.boundingBox())!.width, "the name is cut").toBeLessThan(200);
+  expect(await branch.evaluate((name) => [...name.querySelectorAll(".truncate")].some((part) => part.scrollWidth > part.clientWidth)), "the name is cut").toBe(true);
   await expect(branch).toHaveAttribute("title", new RegExp(`^${LONG_BRANCH}`));
   // Spoken as one name: the two drawn pieces alone would put a space inside it.
   expect(await page.locator("[data-page-header-meta]").ariaSnapshot()).toContain(`text: ${LONG_BRANCH}\n`);

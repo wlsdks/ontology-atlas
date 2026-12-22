@@ -528,7 +528,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `tabs.repository`, `tabs.ontology`, `tabs.documents` | tabs | Repository · Ontology · Documents |
 | `files.tickAll`, `files.showLeftOut`, `files.showAll` | over the list | Select all · Show {count} {file/files} not included · Show all |
 | `files.showLines`, `files.showFirst`; `files.capped` | a folded file; after the press, when it holds more | Show {count} changed lines · Show the first {shown} of {total} changed lines · Only the first {shown} of {total} changed lines are shown. |
-| `agent.working`, `agent.waiting`, `agent.open`, `agent.several` | beside the branch | {agent} is working in this folder · {agent} is waiting for you in this folder · {agent} is open in this folder · {count} agent sessions in this folder |
+| `agent.working`, `agent.waiting`, `agent.open`, `agent.several`, `agent.severalWaiting` | beside the branch | {agent} is working here · {agent} is waiting for you · {agent} is open here · {count} agent sessions here · {count} agent sessions, {waiting} waiting for you |
 | `agent.hint` | its hint | Atlas sees Claude Code sessions started in this folder. Others may be working here too. |
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Monitor, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
@@ -762,3 +762,4 @@ None.
   while building: a new file with a secret name goes to the Trash like any new one, since it is moved and not copied, and losing the only copy of an `.env`
   is the worse harm; *a secret name never goes there* speaks of a changed text Atlas would copy. Slice 5.
 - 2026-12-23, ruled by the lead: a press on the agent line opens Monitor itself, not one session there, since only a session's state and worktree reach Git.
+  Its words are shorter, so the branch name keeps more of its own, and with several sessions they say how many wait.

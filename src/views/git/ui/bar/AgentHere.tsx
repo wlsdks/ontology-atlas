@@ -11,6 +11,9 @@ import { Link } from "@/shared/ui/routing/link";
 /** What the person has to know first, first. */
 const PRESSING: readonly Session["state"][] = ["waiting", "working", "open"];
 
+/** Stands on the words' baseline, raised so that its middle is the middle of their capitals (0.72 em tall). */
+const DOT_PLACE = "relative bottom-[calc(0.36em-3px)] size-1.5 shrink-0 rounded-full";
+
 const DOT: Readonly<Record<Session["state"], string | null>> = {
   waiting: "bg-[color:var(--color-status-warning)]",
   working: "bg-[color:var(--color-status-success)]",
@@ -27,6 +30,10 @@ export function AgentHere({ sessions }: { sessions: readonly Session[] }) {
   const state = PRESSING.find((each) => sessions.some((session) => session.state === each));
   if (!state) return null;
   const dot = DOT[state];
+  const count = sessions.length;
+  const waiting = sessions.filter((session) => session.state === "waiting").length;
+  // The colour of the dot is never the only thing that says one of several waits.
+  const several = waiting > 0 ? t("severalWaiting", { count, waiting }) : t("several", { count });
   return (
     <Tooltip side="bottom" content={t("hint")}>
       <Link
@@ -35,8 +42,8 @@ export function AgentHere({ sessions }: { sessions: readonly Session[] }) {
         data-agent-here={state}
         className={controlClass({ shape: "link", size: "lg", tone: "secondary", hoverInk: "strong", className: "git-fade-in ml-4 shrink-0 items-baseline gap-2 whitespace-nowrap leading-body" })}
       >
-        {dot ? <span aria-hidden className={cn("size-1.5 shrink-0 self-center rounded-full", dot)} /> : null}
-        {sessions.length > 1 ? t("several", { count: sessions.length }) : t(state, { agent: agentDisplayName("claude-code") ?? "" })}
+        {dot ? <span aria-hidden className={cn(DOT_PLACE, dot)} /> : null}
+        {count > 1 ? several : t(state, { agent: agentDisplayName("claude-code") ?? "" })}
       </Link>
     </Tooltip>
   );
