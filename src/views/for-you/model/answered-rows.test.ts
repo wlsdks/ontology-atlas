@@ -5,14 +5,35 @@ import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-f
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
-import { withAnsweredRows } from './answered-rows';
-import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouQuestionRow } from './for-you-row';
+import { withAnsweredRows, withDraftedRows } from './answered-rows';
+import { forYouGroups, forYouHead, forYouRowKey, opensAsSheet, type ForYouKeptRow, type ForYouQuestionRow } from './for-you-row';
 
 const document = (definition: string, readingChars = 20): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null, readingChars });
 const question = (statement: string, line = 4): ForYouQuestionRow => ({ kind: 'question', slug: 'q', line, statement, name: 'Cache', domain: null, document: document('What it is.') });
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
+});
+
+describe('questions with words typed for them', () => {
+  const drafted = [{ slug: 'q', statement: 'Shared?' }];
+
+  it('keeps a reworded question under its old words, beside the new one, and no question that still stands', () => {
+    const reworded = question('Is it shared?');
+    const rows = withDraftedRows([reworded], drafted, new Map([['q', document('Now.')]]));
+    expect(rows).toEqual([reworded, { ...question('Shared?'), line: null, document: document('Now.'), left: true }]);
+    const asked = [question('Shared?', 9)];
+    expect(withDraftedRows(asked, drafted, new Map())).toBe(asked);
+    // One only Unverified answers holds its words there.
+    expect(withDraftedRows([], drafted, new Map([['q', { ...document(''), unverified: [{ line: 3, statement: 'Shared?' }] }]]))).toEqual([]);
+  });
+
+  it('keeps it when its document is gone, or was set aside for a decision', () => {
+    expect(withDraftedRows([], drafted, new Map())).toMatchObject([{ slug: 'q', statement: 'Shared?', name: null, document: null, left: true }]);
+    const kept: ForYouKeptRow = { kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: [{ line: 4, statement: 'Shared?' }], document: null };
+    const [, held] = withDraftedRows([kept], drafted, new Map());
+    expect(forYouGroups({ asks: [], sessions: [], kept: [kept], questions: [held as ForYouQuestionRow], proposals: [] }).questions).toEqual([kept, held]);
+  });
 });
 
 describe('answered questions', () => {

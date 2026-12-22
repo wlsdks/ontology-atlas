@@ -2,13 +2,17 @@ import { act, renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 import { questionKey } from './for-you-row';
 import { useAnswers } from './use-answers';
+import { useVaultRows } from './use-for-you-sources';
 
+const folder = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readForYouRows: folder.read }));
 const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/acp-chat-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
@@ -42,6 +46,30 @@ function answers(turn?: AnswerTurn) {
   });
   return { ...hook, onGone, open };
 }
+
+it('a question reworded under a half-written answer keeps its row until the words are discarded', async () => {
+  const asks = (statement: string) => ({ kept: [], documents: [], questions: [{ slug: 'q', line: 4, statement, name: 'Cache', domain: null }] });
+  const none = { turns: new Map(), sent: new Map(), answered: [], stamp: '' };
+  folder.read.mockResolvedValue(asks('Shared?'));
+  const hook = renderHook(({ stamp }) => ({ rows: useVaultRows('/v', stamp, 0, none), change: useAnswerDrafts()[1] }), {
+    initialProps: { stamp: 1 },
+    wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider>,
+  });
+  const statements = () => {
+    const { rows } = hook.result.current;
+    return rows.status === 'ready' ? rows.rows.map((row) => ('statement' in row ? row.statement : '')) : null;
+  };
+  await vi.waitFor(() => expect(statements()).toEqual(['Shared?']));
+  const type = (text: string) => act(() => hook.result.current.change((drafts) => ({ ...drafts, [answerDraftKey('/v', { slug: 'q', statement: 'Shared?' })]: text })));
+  type('Yes, one for');
+  folder.read.mockResolvedValue(asks('Is it shared?'));
+  hook.rerender({ stamp: 2 });
+  await vi.waitFor(() => expect(statements()).toEqual(['Is it shared?', 'Shared?']));
+  // Its document is read for it, though no question of its own may be left there.
+  expect(folder.read).toHaveBeenLastCalledWith('/v', 'en', ['q']);
+  type('');
+  expect(statements()).toEqual(['Is it shared?']);
+});
 
 describe('sending from Needs you', () => {
   it.each(['unread', 'working', 'stopped', 'noAgent'] as const)('keeps the reason when the answer did not go: %s', async (result) => {

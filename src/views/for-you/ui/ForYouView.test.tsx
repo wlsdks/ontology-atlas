@@ -1151,6 +1151,33 @@ describe('Answering a question', () => {
     }
   });
 
+  it('keeps words typed for a question that is gone where they were typed, to copy or discard and never to send', () => {
+    const onDraft = vi.fn();
+    const onSend = vi.fn();
+    const answers = answersOf({ draftOf: (of) => (of.statement === asked.statement ? typed : ''), onDraft, onSend });
+    const { update } = renderView(reads(asked), { answers });
+    act(() => field().focus());
+    const reworded = { ...asked, statement: 'Is one cache shared by all?' };
+    for (const document of [cacheDocument, null]) {
+      update(reads(reworded, { ...asked, line: null, document, left: true }), answers);
+      expect(within(stage()).getByTestId('for-you-quote')).toHaveTextContent(asked.statement);
+      expect(field()).toHaveValue(typed);
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveAccessibleDescription(enMessages.forYou.answer.questionGone);
+      expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
+      expect(within(stage()).queryByTestId('for-you-planned')).toBeNull();
+      enter(field(), { metaKey: true });
+    }
+    expect(onSend).not.toHaveBeenCalled();
+    act(() => shownRows()[1]!.focus());
+    enter(shownRows()[1]!);
+    expect(field()).toHaveFocus();
+    fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 2 });
+    expect(onDraft).not.toHaveBeenCalled();
+    fireEvent.click(within(stage()).getByTestId('for-you-discard'), { detail: 1 });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }), '');
+  });
+
   it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {
     const onUndo = vi.fn();
     const undoOf = () => within(stage()).getByTestId('for-you-undo');

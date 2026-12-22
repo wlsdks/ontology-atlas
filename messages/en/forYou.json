@@ -59,7 +59,9 @@
     "language": "It is written in the document's language.",
     "body": "Body",
     "yours": "Your answer",
-    "again": "Write here to answer again"
+    "again": "Write here to answer again",
+    "discard": "Discard answer",
+    "questionGone": "This question is no longer open here, so your answer cannot be sent. It stays until you discard it."
   },
   "turn": {
     "connecting": "Connecting to {agent}",

@@ -71,7 +71,7 @@ export interface ForYouQuestionRow extends ConceptLabel {
   lastOpen?: boolean;
   /** The question as it stood when its answer was sent, for a row whose answer is on its way or has landed. */
   asSent?: ForYouQuestionRow;
-  /** Its document no longer asks it: the row stays only to show what became of the answer. */
+  /** Its document no longer asks it: the row stays to show what became of the answer or, with no `asSent`, to hold the words typed for it. */
   left?: boolean;
   /** 2 and up for a question the document asks again in the same words. */
   copy?: number;
@@ -158,7 +158,7 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
   const keptSlugs = new Set(sources.kept.map((row) => row.slug));
   const kept = [...sources.kept].sort((a, b) => compareText(a.slug, b.slug));
   const questions = sources.questions
-    .filter((row) => !keptSlugs.has(row.slug))
+    .filter((row) => !keptSlugs.has(row.slug) || (row.left && !row.asSent))
     .map((row, order) => ({ row, order }))
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);

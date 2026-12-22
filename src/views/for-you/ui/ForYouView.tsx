@@ -528,7 +528,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
         else if (row.kind === 'ask' && row.answer === 'reading') enterWaits.current = forYouRowKey(row);
         // An answered question holds nothing to type in or open: its item already shows what became of it.
         else if (row.kind === 'question') {
-          if (row.document !== null || row.asSent) focusAnswer();
+          if (row.document !== null || row.asSent || row.left) focusAnswer();
           else openDocument(row);
         }
         else if (row.kind === 'harness' && keep) {

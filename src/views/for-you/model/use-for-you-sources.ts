@@ -5,7 +5,7 @@ import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { chatWaits, type ChatWait } from '@/features/agent-attention';
 import { useHarnessRepository } from '@/features/harness-report';
-import { statementKey } from '@/features/question-answer';
+import { statementKey, useDraftedQuestions } from '@/features/question-answer';
 import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/preferences/work-status-preferences';
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -13,7 +13,7 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
-import { withAnsweredRows } from './answered-rows';
+import { withAnsweredRows, withDraftedRows } from './answered-rows';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useWholeCommands, withCommandReads } from './use-whole-commands';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -137,14 +137,16 @@ export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuest
 /**
  * The documents' rows, read from Rust after the first paint and again whenever the folder's
  * fingerprint or `refreshKey` changes, or an answer settled or was undone; the last rows stay on
- * screen while a new read is out. An answered question stays among them until its result is let go.
+ * screen while a new read is out. An answered question stays among them until its result is let go,
+ * and one the person has words typed for until those words are sent or discarded.
  */
 export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { sent, answered, stamp }: FolderAnswers): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
   const locale = useLocale();
   const [read, setRead] = useState<{ rootPath: string; rows: ForYouVaultRows | null; failed: boolean } | null>(null);
+  const drafted = useDraftedQuestions(rootPath);
   const documents = useRef(answered);
   useEffect(() => {
-    documents.current = answered;
+    documents.current = [...new Set([...answered, ...drafted.map(({ slug }) => slug)])];
   });
   useEffect(() => {
     if (!rootPath) return undefined;
@@ -165,9 +167,10 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     if (!read || read.rootPath !== rootPath) return { status: 'pending' };
     if (read.failed) return { status: 'failed' };
     const now = read.rows;
-    const rows = now ? withAnsweredRows(vaultRowsOf(now), sent, new Map(now.documents.map((document) => [document.slug, document]))) : [];
-    return { status: 'ready', rows };
-  }, [read, rootPath, sent]);
+    if (!now) return { status: 'ready', rows: [] };
+    const said = new Map(now.documents.map((document) => [document.slug, document]));
+    return { status: 'ready', rows: withDraftedRows(withAnsweredRows(vaultRowsOf(now), sent, said), drafted, said) };
+  }, [read, rootPath, sent, drafted]);
 }
 
 /** The list said it could not be read; `off`, `unsupported` and `noSession` are no failure. */
