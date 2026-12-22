@@ -547,7 +547,8 @@ export function OrganizationMapPage() {
           )}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center">
+        // The add form stands where the stage's words do, so the stage steps back while it is open.
+        <div className={`flex flex-1 items-center justify-center transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none ${adding ? 'opacity-0' : ''}`} data-stepped-back={adding ? true : undefined}>
           <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
@@ -561,6 +562,7 @@ export function OrganizationMapPage() {
       {adding ? (
         <AddNodePopover
           at={adding.at}
+          folder={rootPath}
           defaultType={adding.kind ?? typeToMake()}
           onSubmit={submitNode}
           onClose={closeAdd}

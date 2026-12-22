@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Button, controlClass, Surface } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -16,13 +17,16 @@ import { HandRefusalText } from './HandRefusalText';
 /** The gap between the pressed place and the form, and between the form and the map's edges. */
 const GAP_PX = 12;
 
+const holdsWords = (title: string) => title.trim() !== '';
+
 /**
  * The compact form a new node is made in, at the pressed place (or the middle of the map): the
  * seven types as tiles, a name, Enter. Nothing is written until Enter or Add; Escape and a press
- * outside close it, and the focus goes back where it was.
+ * outside close it, the focus goes back where it was, and a name typed so far stands when it opens again.
  */
 export function AddNodePopover({
   at,
+  folder,
   defaultType,
   onSubmit,
   onClose,
@@ -31,6 +35,8 @@ export function AddNodePopover({
 }: {
   /** Pixels from the map's top left; `null` centres the form on the map. */
   at: { x: number; y: number } | null;
+  /** The folder whose half-typed name is kept. */
+  folder: string | null;
   defaultType: OrganizationMapDocumentType;
   /** Writes the node; a refusal keeps the form open with what was typed. */
   onSubmit: (type: OrganizationMapDocumentType, title: string) => Promise<HandRefusal | null>;
@@ -40,7 +46,7 @@ export function AddNodePopover({
 }) {
   const t = useTranslations('organization');
   const [type, setType] = useState(defaultType);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useArrivalMemory<string>(folder === null ? null : `${folder}:organization-add-node`, '', holdsWords);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<HandRefusal | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -95,6 +101,7 @@ export function AddNodePopover({
     try {
       const refused = await onSubmit(type, title.trim());
       if (refused) setRefusal(refused);
+      else setTitle('');
     } finally {
       setSaving(false);
     }

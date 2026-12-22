@@ -743,7 +743,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   </div>
                 )}
                 note={rootPath ? (
-                  <div className="flex w-full min-w-0 flex-col items-center gap-3">
+                  <div className={cn('flex w-full min-w-0 flex-col items-center gap-3', waiting.length > 0 && 'pt-4')}>
                     {waiting.length > 0 ? <WaitingSourceRows sources={waiting} label={t('start.waitingList')} onOpen={openSource} className="w-80 max-w-full" /> : null}
                     {openSourcesFolder ? (
                       <button
