@@ -28,11 +28,11 @@ in-page filtering.
 - The lede says what choosing does: with several projects that picking one shows its domains, with one that the folder has one project and opening it shows its domains
 - A folder with no project is a stage centred on the window's body (`PAGE_STAGE_FILL`). One project or more is a list that starts under the bar, two cards to a row from `md` (2026-12-14: a single card centred about 300px down the page). While a folder opens, a centred wait names it (2026-12-12: one card at the left edge left most of a wide window empty)
 
-#### Rows (one `<article>` per project, sorted by `updatedAt` desc, the selected project first)
+#### Rows (one `<article>` per project, in the order of the folder's files, the selected project first)
 - The selected project's card carries a "Selected" tag beside its name and the strong border at rest, and its name link is `aria-current`. With one project that project is the selected one; with several, a card is marked only after its page was opened in this session
 - Project name linked to its detail page. The name is the locale's `display_<locale>` when the document carries one, the canonical `title`/`name` otherwise (`projectDisplayName`, 2026-09-19, decision "A project is drawn by its locale display name on every screen"): the map, the INDEX and the Library already drew the project by that word, and the list and the page said the canonical title beside them
 - One-line explicitly authored frontmatter description, with neutral fallback when missing
-- Relative last-updated time
+- When the project's document last changed, counted in days: its last commit, or its file when it changed since or Git cannot say, as Documents and the project page date it. Nothing stands there while Git is asked
 - Clearly labelled "View details" and "View on map" actions, both secondary: the page has at most one indigo action, "New project", and only while no project exists (2026-10-15 — N cards gave N indigo chips beside the tile's own). "View on map" opens the project's own node (`?p=project:<slug>`), whose datasheet carries the code evidence and the control that connects the code folder (2026-09-25 — it sent the bare slug, which opens the project drawer, where neither exists)
 
 - Adding a project: one line under the grid, separated by a hairline and not drawn as a card, named "Add a project" for assistive technology: the outline "New project" action, which opens the form, then the quiet "Copy the request for your agent" text button. No heading and no explaining sentence: the owner found two half-width columns of prose odd for one action (2026-12-08). It wraps to a second line only when the column is too narrow. The grid holds project cards only; an odd last card leaves its partner cell empty
