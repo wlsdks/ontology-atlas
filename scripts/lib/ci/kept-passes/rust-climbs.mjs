@@ -37,7 +37,7 @@ function statementAt(text, at) {
  * `files` and `folders` the resolved climbs of one source reach, and the statements of the `open`
  * ones, sorted. `roots` names the functions of the crate that give the repository's root.
  */
-export function climbsOf(source, { crate, snapshot, roots = [] }) {
+function climbsOf(source, { crate, snapshot, roots = [] }) {
   const text = source.replace(COMMENT, '');
   const found = { files: new Set(), folders: new Set(), open: [] };
   const settled = [...text.matchAll(CREATED_PARENT)].map((match) => [match.index, match.index + match[0].length]);
