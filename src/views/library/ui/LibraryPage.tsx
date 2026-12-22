@@ -48,7 +48,6 @@ import { AnswerRevisionComparison } from "./questions/AnswerRevisionComparison";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { WikiReaderTopRow } from "./wiki/WikiReaderTopRow";
-import type { ReaderLanding } from "../model/reader/reader-landing";
 import { useLibrarySources } from "../model/sources/use-library-sources";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
@@ -72,6 +71,7 @@ import { AfterFirstFrame } from "./library-page/AfterFirstFrame";
 import { overviewNextBatch } from "../model/sources/overview-next-batch";
 import { useLibraryToastOffsets } from "../model/home/library-toast-offsets";
 import { useReaderTrail } from "../model/reader/reader-trail";
+import { useReaderLanding } from "../model/reader/reading-place";
 import { useLibraryImportFlow } from "../model/sources/use-library-import-flow";
 import { useCompileSender } from "../model/sources/use-compile-sender";
 import type { LibrarySelection } from "../model/library-selection";
@@ -187,8 +187,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const reader = useLibraryReader({
     reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
   });
-  // Where the next page body lands once painted: a desk row's claim, or the scroll a Back returns to.
-  const landingRef = useRef<ReaderLanding | null>(null);
+  // Where the next page body lands once painted: a desk row's claim, or the place a return goes back to.
+  const landingRef = useReaderLanding(nativeVaultRootPath, selected);
   const { activeTrail, openLinkedPage, backAlongTrail } = useReaderTrail({
     selected, openPage: reader.selectedWikiDoc, articleScrollRef: reader.articleScrollRef, landingRef, choose,
   });

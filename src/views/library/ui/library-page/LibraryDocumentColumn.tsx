@@ -23,6 +23,7 @@ import { useSteadyFix } from "../wiki/use-steady-fix";
 import { WikiCitationPopover, type WikiCitationPopoverHandle, type ReaderCitation } from "../wiki/WikiCitationPopover";
 import { WikiPageFoot, createPaintedBody } from "../wiki/WikiPageFoot";
 import { landAtLine, type ReaderLanding } from "../../model/reader/reader-landing";
+import { useKeptReadingPlace } from "../../model/reader/reading-place";
 import { RetainedAnswerContext, RetainedAnswerFooter } from "../questions/RetainedAnswerContext";
 import type { LibrarySelection, LibraryHomeSurface } from "../../model/library-selection";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
@@ -85,6 +86,7 @@ export function LibraryDocumentColumn({
   const { indexSegment, indexFolded } = indexColumn;
   const { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix } = templateProblems;
   const pageSlug = selectedWikiDoc?.slug ?? null;
+  useKeptReadingPlace(nativeVaultRootPath, pageSlug, articleScrollRef);
   /* One object per title lookup, so the memoised problem list is not drawn again on a scroll. */
   const problemContext = useMemo(() => ({ pageTitle: wikiPageTitle }), [wikiPageTitle]);
   const steadyFix = useSteadyFix(wikiProblemFix);

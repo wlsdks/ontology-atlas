@@ -333,7 +333,7 @@ file's sha256 differs from the one the page recorded, and who wrote it when; the
 the Wiki home and in Check results, one Close away. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
-at, a page's link to itself is plain text, and a link to nothing keeps its written path in
+at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
 that name. A citation is a quiet chip after its sentence; pressing it reads that one file
 exactly as opening the source would and opens a popover beside the chip (above it when there
