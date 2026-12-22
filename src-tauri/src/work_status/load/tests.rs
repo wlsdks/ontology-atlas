@@ -618,6 +618,21 @@ fn another_repository_and_a_forgotten_sampler_drop_the_offers_and_give_no_number
     assert!(first < second && second < third);
 }
 
+/// The page says "on" each time it is shown; a question it drew before stays good.
+#[test]
+fn only_switching_off_drops_the_offers() {
+    let mut mac = FakeMac::with_cpu();
+    dev_server(&mut mac);
+    let mut sampler = Sampler::default();
+    let now = Instant::now();
+    let asked = Asked::new(&[], &[20]);
+    let id = offer_in(sampler.answer(&mut mac, &worktrees(), asked, now, EPOCH_SECONDS));
+    sampler.switch(true);
+    assert!(sampler.offers.find(asked.root, id, now).is_some());
+    sampler.switch(false);
+    assert!(sampler.offers.find(asked.root, id, now).is_none());
+}
+
 /// The real kernel reads on this Mac.
 #[cfg(target_os = "macos")]
 mod on_this_mac {
@@ -625,11 +640,15 @@ mod on_this_mac {
     use std::process::{Child, Command, Stdio};
 
     use crate::child_process::process_key::ProcessKey;
+    use crate::work_status::lease::Lease;
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
     use super::super::offers::Offers;
     use super::super::source::MacSource;
-    use super::super::{Asked, forget, holds_a_sample, load_read, sample, set_reading};
+    use super::super::{
+        Asked, forget, holds_a_sample, leased_read, load_read, sample, set_reading,
+    };
     use super::{MIB, PLANTED};
 
     /// Children to kill with their trees, and the group of a shell that left a detached sleeper.
@@ -799,14 +818,13 @@ mod on_this_mac {
         assert!(!sent.contains(&*base.to_string_lossy()));
     }
 
-    /// The one test on the sampler the commands share.
+    /// Held by each test on the sampler the commands share.
+    static SHARED_SAMPLER: Mutex<()> = Mutex::new(());
+
     #[test]
-    fn load_switched_off_or_quiet_holds_no_sample_and_off_answers_nothing() {
+    fn switched_off_load_holds_no_sample_and_answers_nothing() {
+        let _alone = SHARED_SAMPLER.lock().expect("no test failed holding it");
         set_reading(true);
-        assert!(load_read(&[], Asked::new(&[], &[])).is_some());
-        assert!(holds_a_sample());
-        forget();
-        assert!(!holds_a_sample());
         assert!(load_read(&[], Asked::new(&[], &[])).is_some());
         assert!(holds_a_sample());
         set_reading(false);
@@ -814,6 +832,20 @@ mod on_this_mac {
         assert!(load_read(&[], Asked::new(&[], &[])).is_none());
         assert!(!holds_a_sample());
         set_reading(true);
+    }
+
+    /// The lease `load_read` passes, with a shorter quiet time: no ask follows the one here.
+    #[test]
+    fn the_lease_drops_the_sample_when_no_ask_follows() {
+        static SHORT: Lease = Lease::new(Duration::from_millis(1), forget);
+        let _alone = SHARED_SAMPLER.lock().expect("no test failed holding it");
+        set_reading(true);
+        assert!(leased_read(&SHORT, &[], Asked::new(&[], &[])).is_some());
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while holds_a_sample() {
+            assert!(Instant::now() < deadline, "the sample stayed");
+            std::thread::yield_now();
+        }
     }
 }
 

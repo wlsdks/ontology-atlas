@@ -535,6 +535,13 @@ impl Sampler {
         self.asked_for = Some(asked_for);
     }
 
+    fn switch(&mut self, on: bool) {
+        self.off = !on;
+        if self.off {
+            self.forget();
+        }
+    }
+
     fn forget(&mut self) {
         self.asked_for = None;
         self.previous = None;
@@ -564,12 +571,24 @@ fn forget() {
 /// `Sampler::answer` on this Mac; `None` also while another sample runs.
 #[cfg(target_os = "macos")]
 pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Option<LoadAnswer> {
-    LEASE.renew();
-    let mut guard = SAMPLER.try_lock().ok()?;
+    leased_read(&LEASE, worktrees, asked)
+}
+
+/// Renews `lease` before the sample, so it does not end during one, and after it, so what the sample
+/// left counts its whole time.
+#[cfg(target_os = "macos")]
+fn leased_read(
+    lease: &'static Lease,
+    worktrees: &[(PathBuf, String)],
+    asked: Asked<'_>,
+) -> Option<LoadAnswer> {
+    lease.renew();
     let epoch_seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs() as i64);
-    guard
+    let read = SAMPLER
+        .try_lock()
+        .ok()?
         .get_or_insert_with(Sampler::default)
         .answer(
             &mut source::MacSource,
@@ -577,8 +596,9 @@ pub(crate) fn load_read(worktrees: &[(PathBuf, String)], asked: Asked<'_>) -> Op
             asked,
             Instant::now(),
             epoch_seconds,
-        )
-        .map(|read| LoadAnswer::Read(Box::new(read)))
+        );
+    lease.renew();
+    read.map(|read| LoadAnswer::Read(Box::new(read)))
 }
 
 /// Load is read on macOS alone.
@@ -591,15 +611,13 @@ pub(crate) fn load_read(_worktrees: &[(PathBuf, String)], _asked: Asked<'_>) -> 
     Some(LoadAnswer::NoSource)
 }
 
-/// Whether the person leaves load on. Off waits out a sample in flight and drops every sample and
-/// offer held.
+/// Load is read now or not; "on" again changes nothing. Off waits out a sample in flight and drops
+/// every sample and offer held.
 pub(crate) fn set_reading(on: bool) {
     let Ok(mut guard) = SAMPLER.lock() else {
         return;
     };
-    let sampler = guard.get_or_insert_with(Sampler::default);
-    sampler.off = !on;
-    sampler.forget();
+    guard.get_or_insert_with(Sampler::default).switch(on);
 }
 
 #[cfg(test)]
