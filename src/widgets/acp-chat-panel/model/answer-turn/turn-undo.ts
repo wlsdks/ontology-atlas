@@ -5,6 +5,7 @@ import {
   readUndoChanges,
   subscribeToUndoChanges,
   undoAgentChanges,
+  type UndoChangedGroup,
   type UndoConversationChanges,
   type UndoHeldBack,
 } from '@/shared/lib/agent-undo';
@@ -53,16 +54,17 @@ export function groupsOfTurn(
   before: UndoConversationChanges | null,
   after: UndoConversationChanges | null,
   wroteByTools: boolean,
-): readonly string[] | null {
+): readonly UndoChangedGroup[] | null {
   if (!before || !after) return null;
   if (before.unrecorded && !wroteByTools) return [];
   const known = new Set(before.groups.map((group) => group.id));
   const added = after.groups.filter((group) => !known.has(group.id));
   const newest = Math.max(...added.map((group) => group.turn));
-  return added.filter((group) => group.turn === newest).map((group) => group.id);
+  return added.filter((group) => group.turn === newest);
 }
 
-export type TurnUndoResult = { undone: true } | { refused: UndoHeldBack } | { failed: string };
+/** Why an undo stopped short; `some`: earlier groups of the turn were already put back. */
+export type TurnUndoStop = { refused: UndoHeldBack; file: string | null; some: boolean } | { failed: string; some: boolean };
 
 /** Whether every one of these groups is already back. */
 export function allUndone(changes: UndoConversationChanges | null, groups: readonly string[]): boolean {
@@ -73,21 +75,24 @@ export function allUndone(changes: UndoConversationChanges | null, groups: reado
 
 /**
  * Puts back the turn's own groups, newest first, each by its id: undoing with no id would take
- * back every turn of the conversation. It stops at the first group held back.
+ * back every turn of the conversation. It stops at the first group held back, and passes over the
+ * groups an earlier press put back. Null once all of them are back.
  */
-export async function undoTurnGroups(rootPath: string, conversationId: string, groups: readonly string[]): Promise<TurnUndoResult> {
+export async function undoTurnGroups(rootPath: string, conversationId: string, groups: readonly string[], someBefore: boolean): Promise<TurnUndoStop | null> {
+  let changes: UndoConversationChanges | null = null;
+  const some = () => (changes === null ? someBefore : groups.some((id) => allUndone(changes, [id])));
   try {
-    let changes = await readUndoChanges(rootPath, conversationId);
+    changes = await readUndoChanges(rootPath, conversationId);
     for (const id of groups.toReversed()) {
       if (allUndone(changes, [id])) continue;
       const outcome = await undoAgentChanges(rootPath, conversationId, id);
       changes = outcome.changes;
       const held = outcome.refused[0];
-      if (held) return { refused: held.files[0]?.reason ?? 'edited' };
+      if (held) return { refused: held.files[0]?.reason ?? 'edited', file: held.files[0]?.path ?? null, some: some() };
     }
-    return { undone: true };
+    return null;
   } catch (error) {
-    return { failed: failureCodeOf(error) ?? 'store-unavailable' };
+    return { failed: failureCodeOf(error) ?? 'store-unavailable', some: some() };
   } finally {
     // The conversation's own list of changes reads again, whichever screen pressed.
     announceUndoChanges(conversationId);
