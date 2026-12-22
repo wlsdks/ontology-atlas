@@ -23,11 +23,23 @@ export const SILENT: Speech = { said: new Map(), loadFailed: false, now: null };
 
 const requestOf = ({ key, name, agent }: MonitorSession): SpokenRequest => ({ key, name, about: askedAbout(agent.ask) });
 
-const isSame = (a: SpokenRequest, b: SpokenRequest) => a.key === b.key && a.name === b.name && a.about === b.about;
+/** `held` as it stands now, with words read since it was said; `null` once it is over, renamed or no longer read. */
+function standing(held: SpokenRequest, waits: readonly MonitorSession[]): SpokenRequest | null {
+  const session = waits.find(({ key }) => key === held.key);
+  const now = session && requestOf(session);
+  if (!now || now.name !== held.name) return null;
+  if (now.about === held.about) return held;
+  return held.about === null ? now : null;
+}
 
-/** Whether what the region holds is still so; words of a request that is over, or no longer read, leave it. */
-const stillSo = (now: Speech['now'], waits: readonly MonitorSession[], loadFailed: boolean) =>
-  now?.kind === 'waits' ? now.requests.every(held => waits.some(session => isSame(requestOf(session), held))) : now?.kind !== 'loadFailed' || loadFailed;
+/** What the region goes on holding: itself while nothing about it changed. */
+function stillSaid(now: Speech['now'], waits: readonly MonitorSession[], loadFailed: boolean): Speech['now'] {
+  if (now?.kind === 'loadFailed') return loadFailed ? now : null;
+  if (now?.kind !== 'waits') return now;
+  const requests = now.requests.flatMap(held => standing(held, waits) ?? []);
+  if (requests.length < now.requests.length) return null;
+  return requests.every((request, at) => request === now.requests[at]) ? now : { kind: 'waits', requests };
+}
 
 /** What to say after one more read: each request once, also when a hidden page forgot since when it stands, a load read that fails once until it is read again, and then that it is. */
 export function nextSpeech(speech: Speech, waits: readonly MonitorSession[], load: Monitor['load']['status']): Speech {
@@ -37,7 +49,7 @@ export function nextSpeech(speech: Speech, waits: readonly MonitorSession[], loa
   const loadFailed = load === 'failed' || (load === 'pending' && speech.loadFailed);
   const failedNow = loadFailed && !speech.loadFailed;
   const back = load === 'read' && speech.loadFailed;
-  const still = stillSo(speech.now, waits, loadFailed) ? speech.now : null;
+  const still = stillSaid(speech.now, waits, loadFailed);
   const learnt = waits.some(session => sinceOf(session) !== saidSince(session));
   if (fresh.length === 0 && !learnt && still === speech.now && loadFailed === speech.loadFailed && waits.length === speech.said.size) return speech;
   return {

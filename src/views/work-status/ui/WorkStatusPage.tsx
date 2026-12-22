@@ -152,8 +152,8 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
   const { address: { tab }, sessions, switches, load: { namesGone } } = monitor;
   useEffect(() => {
-    if (namesGone) forgetPorts();
-  }, [namesGone]);
+    if (namesGone || !switches.list || !switches.names || !switches.steps) forgetPorts();
+  }, [namesGone, switches.list, switches.names, switches.steps]);
   useEffect(() => forgetPorts, []);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);

@@ -35,6 +35,16 @@ describe('nextSpeech', () => {
     expect(nextSpeech(shown, [asks('Another', 200)], 'read').now).toMatchObject({ requests: [{ key: 'k1', about: 'Another' }] });
   });
 
+  it('says what a request asks about once that is read, if it came later than the request', () => {
+    const asks = (question: string | null) => sessionOf(1, { group: 'needsYou', ask: outside(100, question) });
+    const early = nextSpeech(SILENT, [asks(null)], 'read');
+    expect(early.now).toMatchObject({ requests: [{ key: 'k1', about: null }] });
+    const read = nextSpeech(early, [asks('git push')], 'read');
+    expect(read.now).toMatchObject({ requests: [{ key: 'k1', about: 'git push' }] });
+    expect(nextSpeech(read, [asks('git push')], 'read')).toBe(read);
+    expect(nextSpeech(read, [], 'read').now).toBeNull();
+  });
+
   it('says a failed load read once, and once that it is read again', () => {
     const failed = nextSpeech(SILENT, [], 'failed');
     expect(failed.now).toEqual({ kind: 'loadFailed' });
