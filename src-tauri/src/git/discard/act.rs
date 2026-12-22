@@ -7,7 +7,9 @@ use super::last_commit::{clear, index_lock, left, unstage, write};
 use super::{GitDiscardAnswer, note_trashed};
 use crate::app_shell::trash::Trash;
 use crate::coded_error::coded;
-use crate::git::held_text::{Act, Aside, Standing, Taking, is_free, move_exclusively};
+use crate::git::held_text::{
+    Act, Aside, Standing, Taking, is_free, move_exclusively, on_another_disk,
+};
 use crate::git::repository_files::{Staged, look_at};
 
 pub(super) fn discard(
@@ -170,5 +172,5 @@ fn last_commit_over_trashed(
 }
 
 fn not_done(error: std::io::Error) -> String {
-    coded("git-discard-failed", error)
+    on_another_disk(&error).unwrap_or_else(|| coded("git-discard-failed", error))
 }

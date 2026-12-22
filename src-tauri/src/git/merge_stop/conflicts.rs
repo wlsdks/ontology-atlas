@@ -9,7 +9,7 @@ use hardened_git::{CommitId, OperationInProgress};
 use serde::Serialize;
 
 use super::entries::{Entry, Sides};
-use super::marks::Marks;
+use super::marks::{Lengths, Marks};
 use super::other_side::applied_commit;
 use super::stopped::{Conflict, InIndex, Stopped};
 use crate::coded_error::coded;
@@ -81,20 +81,25 @@ pub(super) fn conflicts(repo_root: &Path, stopped: &Stopped) -> Result<Vec<GitCo
         return Ok(Vec::new());
     }
     let names: Vec<&str> = stopped.conflicts.keys().map(String::as_str).collect();
-    let (guard, applied, listing, marks, blobs) = std::thread::scope(|scope| {
+    let (guard, applied, listing, lengths, blobs) = std::thread::scope(|scope| {
         let guard = scope.spawn(|| GuardedChange::uncommitted(repo_root, repo_root, "."));
         let applied = scope.spawn(|| Applied::read(repo_root, stopped));
         let listing = scope.spawn(|| Listing::read(repo_root));
-        let marks = scope.spawn(|| Marks::of_files(repo_root, &names));
+        let lengths = scope.spawn(|| Lengths::read(repo_root, &stopped.sides(repo_root)?, &names));
         let blobs = Blobs::read(repo_root, stopped.conflicts.values());
         (
             joined(guard),
             joined(applied),
             joined(listing),
-            joined(marks),
+            joined(lengths),
             blobs,
         )
     });
+    let lengths = lengths??;
+    let mut blobs = blobs?;
+    if lengths.are_many() {
+        blobs.read_sides(repo_root, stopped.conflicts.values())?;
+    }
     let look = Look {
         repo_root,
         stopped,
@@ -102,8 +107,8 @@ pub(super) fn conflicts(repo_root: &Path, stopped: &Stopped) -> Result<Vec<GitCo
         guard: guard??,
         applied: applied??,
         listing: listing??,
-        marks: marks??,
-        blobs: blobs?,
+        lengths,
+        blobs,
     };
     let each = stopped.conflicts.iter();
     Ok(each.map(|(path, it)| look.at(path, it)).collect())
@@ -164,20 +169,21 @@ struct Look<'a> {
     guard: GuardedChange,
     applied: Applied,
     listing: Listing,
-    marks: HashMap<String, Marks>,
+    lengths: Lengths,
     blobs: Blobs,
 }
 
 impl Look<'_> {
     fn at(&self, path: &str, conflict: &Conflict) -> GitConflict {
-        let marks = self.marks.get(path).copied().unwrap_or_default();
         let on_disk =
             read_without_links(self.repo_root, &self.repo_root.join(path), LARGEST_PICTURE);
         let text = match &on_disk {
             FileOnDisk::Read(text) => Some(text.as_slice()),
             _ => None,
         };
-        let shape = self.shape(conflict, marks);
+        let candidates = self.lengths.of(path);
+        let marks = self.marks(conflict, &candidates, text.unwrap_or_default());
+        let shape = self.shape(conflict, &candidates);
         let is_withheld = is_withheld(&self.guard, path) || self.applied.withholds(path);
         let sizes = if is_withheld {
             Sizes::default()
@@ -206,7 +212,31 @@ impl Look<'_> {
         }
     }
 
-    fn shape(&self, conflict: &Conflict, marks: Marks) -> Shape {
+    /// Which of `candidates` are the marks of the file: those that `text`, what is on disk, has in a
+    /// line of its own. Where it has none left, those Git writes now.
+    fn marks(&self, conflict: &Conflict, candidates: &[Marks], text: &[u8]) -> Marks {
+        if let [marks] = candidates {
+            return *marks;
+        }
+        let Conflict { sides, left, .. } = conflict;
+        let of = |entry: &Option<Entry>| {
+            let text = entry.as_ref().and_then(|entry| self.blobs.text(&entry.id));
+            text.unwrap_or_default()
+        };
+        let sides = [of(&sides.ours), of(&sides.theirs)];
+        let is_own = |marks: &&Marks| {
+            let known: BTreeSet<&[u8]> =
+                sides.iter().flat_map(|side| marks.ends_in(side)).collect();
+            !marks.ends_in(text).is_subset(&known)
+        };
+        let is_written = |marks: &&Marks| marks.are_in(of(left));
+        let mut each = candidates.iter();
+        let own = each.clone().find(is_own);
+        let own = own.or_else(|| each.clone().find(is_written));
+        own.or_else(|| each.next()).copied().unwrap_or_default()
+    }
+
+    fn shape(&self, conflict: &Conflict, candidates: &[Marks]) -> Shape {
         let Sides { ours, theirs, .. } = &conflict.sides;
         let (Some(ours), Some(theirs)) = (ours, theirs) else {
             return if ours.is_some() {
@@ -225,7 +255,7 @@ impl Look<'_> {
             Some(left) => self
                 .blobs
                 .text(&left.id)
-                .is_some_and(|text| marks.are_in(text)),
+                .is_some_and(|text| candidates.iter().any(|marks| marks.are_in(text))),
             // Git writes marks into a text.
             None => [ours, theirs].iter().all(|side| {
                 let text = self.blobs.text(&side.id);
@@ -328,6 +358,23 @@ impl Blobs {
                 LONGEST_POINTER
             }
         })
+    }
+
+    /// Reads the text of both sides of each conflict too.
+    fn read_sides<'a>(
+        &mut self,
+        repo_root: &Path,
+        conflicts: impl Iterator<Item = &'a Conflict>,
+    ) -> Result<(), String> {
+        let sides = conflicts.flat_map(|it| [&it.sides.ours, &it.sides.theirs]);
+        let ids = sides.flatten().filter(|side| !side.is_repository());
+        let missing = ids.filter(|side| self.text(&side.id).is_none());
+        let asked: BTreeSet<String> = missing.map(|side| format!("{}\n", side.id)).collect();
+        if !asked.is_empty() {
+            let read = Self::of(repo_root, asked.into_iter().collect(), |_| LARGEST_PICTURE)?;
+            self.texts.extend(read.texts);
+        }
+        Ok(())
     }
 
     /// The blobs `asked` for, one id in a line, each with its text where that has no more bytes than

@@ -3,6 +3,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
+use super::conflicts::{Blobs, LARGEST_PICTURE};
+use super::entries::Entries;
 use crate::coded_error::coded;
 use crate::git::held_files::readable;
 use crate::git::repository_files::printed;
@@ -11,7 +13,7 @@ use crate::git::repository_files::printed;
 const USUAL: usize = 7;
 
 /// The marks of one file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Marks {
     size: usize,
 }
@@ -44,36 +46,6 @@ impl Default for Marks {
 }
 
 impl Marks {
-    /// By name, the marks of those of `names` whose attributes give them a length of their own.
-    pub(super) fn of_files(
-        repo_root: &Path,
-        names: &[&str],
-    ) -> Result<HashMap<String, Self>, String> {
-        if names.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let ask = ["check-attr", "-z", "--stdin", "conflict-marker-size"];
-        let stdin: Vec<u8> = names
-            .iter()
-            .flat_map(|name| [name.as_bytes(), b"\0"].concat())
-            .collect();
-        let answer = printed(repo_root, &ask, &stdin)?;
-        let mut fields = answer.split(|byte| *byte == 0).map(readable);
-        let mut found = HashMap::new();
-        while let Some(name) = fields.next().filter(|name| !name.is_empty()) {
-            let size = fields.nth(1);
-            let size = size.ok_or_else(|| coded("git-command-failed", "check-attr"))?;
-            let size = size.parse().ok().filter(|size| *size > 0);
-            found.insert(
-                name,
-                Self {
-                    size: size.unwrap_or(USUAL),
-                },
-            );
-        }
-        Ok(found)
-    }
-
     /// Whether `line` is a mark of `sign`: that many of them, alone or before a name.
     fn is(self, line: &[u8], sign: u8) -> bool {
         line.iter().take_while(|byte| **byte == sign).count() == self.size
@@ -92,12 +64,6 @@ impl Marks {
         text.split(|byte| *byte == b'\n')
             .filter(|line| self.is(line, b'<') || self.is(line, b'>'))
             .collect()
-    }
-
-    /// What a search for such lines looks for, as `grep -E` spells it.
-    pub(super) fn searched(self) -> String {
-        let size = self.size;
-        format!("^(<{{{size}}}|>{{{size}}})([[:space:]]|$)")
     }
 
     /// How many conflicts start in `text`.
@@ -208,6 +174,111 @@ impl Marks {
     }
 }
 
+/// The longest run that a search counts; `grep -E` knows no count above 255.
+const LONGEST_COUNTED: usize = 200;
+
+/// How long the marks of a file may be. Git writes them as the attributes say when the merge begins,
+/// and the merge or a person may change those before it is over.
+pub(super) struct Lengths {
+    /// What no attribute gives, and what those of the merged commits give any file.
+    of_sides: BTreeSet<usize>,
+    /// What the attributes give a file now.
+    now: HashMap<String, usize>,
+}
+
+impl Lengths {
+    /// Of the files `names`, in a merge of what `sides` hold.
+    pub(super) fn read(
+        repo_root: &Path,
+        sides: &[Entries],
+        names: &[&str],
+    ) -> Result<Self, String> {
+        let mut of_sides = given_in(repo_root, sides)?;
+        of_sides.insert(USUAL);
+        let now = given_now(repo_root, names)?;
+        Ok(Self { of_sides, now })
+    }
+
+    /// The marks that `path` may have, those of now first.
+    pub(super) fn of(&self, path: &str) -> Vec<Marks> {
+        let now = self.now.get(path).copied().unwrap_or(USUAL);
+        let others = self.of_sides.iter().copied().filter(|size| *size != now);
+        let sizes = std::iter::once(now).chain(others);
+        sizes.map(|size| Marks { size }).collect()
+    }
+
+    /// Whether the marks of any file can have more than one length.
+    pub(super) fn are_many(&self) -> bool {
+        let mut now = self.now.values();
+        self.of_sides.len() > 1 || now.any(|size| *size != USUAL)
+    }
+
+    /// What a search for a line that starts or ends a conflict looks for, as `grep -E` spells it.
+    pub(super) fn searched(&self) -> String {
+        let sizes: BTreeSet<usize> = self
+            .of_sides
+            .iter()
+            .chain(self.now.values())
+            .copied()
+            .collect();
+        let each = sizes.into_iter().map(|size| {
+            if size > LONGEST_COUNTED {
+                format!("<{{{LONGEST_COUNTED}}}|>{{{LONGEST_COUNTED}}}")
+            } else {
+                format!("(<{{{size}}}|>{{{size}}})([[:space:]]|$)")
+            }
+        });
+        format!("^({})", each.collect::<Vec<_>>().join("|"))
+    }
+}
+
+const ATTRIBUTE: &str = "conflict-marker-size";
+
+/// The length that `value` gives, where it is one.
+fn length(value: &str) -> Option<usize> {
+    value.parse().ok().filter(|size| *size > 0)
+}
+
+/// Every length that an attributes file of `sides` names, for whatever file: an older Git tells
+/// nobody what the attributes of a commit give one.
+fn given_in(repo_root: &Path, sides: &[Entries]) -> Result<BTreeSet<usize>, String> {
+    let is_one = |path: &str| path.rsplit('/').next() == Some(".gitattributes");
+    let entries = sides.iter().flatten();
+    let entries = entries.filter(|(path, entry)| is_one(path) && entry.is_file());
+    let ids: BTreeSet<&str> = entries.map(|(_, entry)| entry.id.as_str()).collect();
+    if ids.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let asked = ids.iter().map(|id| format!("{id}\n")).collect();
+    let files = Blobs::of(repo_root, asked, |_| LARGEST_PICTURE)?;
+    let texts = ids.iter().filter_map(|id| files.text(id));
+    let given = texts.flat_map(|text| {
+        let words = text.split(u8::is_ascii_whitespace).map(readable);
+        words.filter_map(|word| length(word.strip_prefix(ATTRIBUTE)?.strip_prefix('=')?))
+    });
+    Ok(given.collect())
+}
+
+fn given_now(repo_root: &Path, names: &[&str]) -> Result<HashMap<String, usize>, String> {
+    if names.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let ask = ["check-attr", "-z", "--stdin", ATTRIBUTE];
+    let stdin: Vec<u8> = names
+        .iter()
+        .flat_map(|name| [name.as_bytes(), b"\0"].concat())
+        .collect();
+    let answer = printed(repo_root, &ask, &stdin)?;
+    let mut fields = answer.split(|byte| *byte == 0).map(readable);
+    let mut found = HashMap::new();
+    while let Some(name) = fields.next().filter(|name| !name.is_empty()) {
+        let size = fields.nth(1);
+        let size = size.ok_or_else(|| coded("git-command-failed", "check-attr"))?;
+        found.insert(name, length(&size).unwrap_or(USUAL));
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,6 +292,26 @@ mod tests {
         assert!(MARKS.are_in(b"text\n>>>>>>> side\n"));
         assert!(MARKS.are_in(b"<<<<<<< HEAD\r\ntext\r\n"));
         assert!(!Marks { size: 20 }.are_in(b"<<<<<<< HEAD\n"));
+    }
+
+    /// `grep -E` refuses a larger count, and with it the whole search.
+    #[test]
+    fn no_length_asks_a_search_for_a_count_it_refuses() {
+        let lengths = Lengths {
+            of_sides: [USUAL, 1000].into(),
+            now: HashMap::from([("a.txt".to_string(), 20)]),
+        };
+        let expected = "^((<{7}|>{7})([[:space:]]|$)|(<{20}|>{20})([[:space:]]|$)|<{200}|>{200})";
+        assert_eq!(lengths.searched(), expected);
+        let sizes = |path| {
+            lengths
+                .of(path)
+                .iter()
+                .map(|it| it.size)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(sizes("a.txt"), [20, 7, 1000]);
+        assert_eq!(sizes("b.txt"), [7, 1000]);
     }
 
     #[test]

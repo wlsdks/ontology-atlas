@@ -125,6 +125,88 @@ fn what_does_not_come_back_is_named() {
     assert_eq!(kept.unwrap().as_deref(), Some(BY_HAND));
 }
 
+/// A file that the person had taken away, in conflict and brought by the merge.
+#[test]
+fn a_file_that_was_gone_is_gone_again_or_named() {
+    let planted = settled_by_hand("abort-half-gone");
+    planted.remove("a.txt");
+    planted.remove("brought.txt");
+    let question = asked(&planted);
+    let before = Whole::of(&planted);
+    let answer = {
+        let _half = with_git(&planted, "2.54.0", &half(&planted, ""));
+        aborted(&planted, &question)
+    };
+    assert_eq!(
+        answer,
+        json!({"state": "refused", "reason": "error: no room"})
+    );
+    assert_eq!(Whole::of(&planted).texts(), before.texts());
+    assert_eq!(asked(&planted), question);
+
+    // Another program writes one of them in the same moment, and that text is no abort's.
+    let answer = {
+        let writes = half(&planted, "echo agent > brought.txt;");
+        let _half = with_git(&planted, "2.54.0", &writes);
+        aborted(&planted, &question)
+    };
+    assert_eq!(
+        answer,
+        json!({"state": "notBack", "paths": ["brought.txt"], "reason": "error: no room"})
+    );
+    let mut expected = before.texts();
+    expected.insert("brought.txt", b"agent\n");
+    assert_eq!(Whole::of(&planted).texts(), expected);
+}
+
+/// Not even a file that the merge has nothing to do with goes unsaid.
+#[test]
+fn a_file_of_the_persons_own_that_is_not_back_is_named() {
+    let planted = settled_by_hand("abort-half-own");
+    planted.write("mine.txt", "mine\n");
+    planted.git(&["add", "mine.txt"]);
+    let question = asked(&planted);
+    let answer = {
+        let writes = half(&planted, "echo agent > mine.txt;");
+        let _half = with_git(&planted, "2.54.0", &writes);
+        aborted(&planted, &question)
+    };
+    assert_eq!(
+        answer,
+        json!({"state": "notBack", "paths": ["mine.txt"], "reason": "error: no room"})
+    );
+}
+
+/// No question about what the abort left is answered, so nothing of the merge comes back alone.
+#[test]
+fn only_what_is_not_back_is_named_where_git_answers_nothing() {
+    let planted = settled_by_hand("abort-half-silent");
+    let question = asked(&planted);
+    let before = Whole::of(&planted);
+    let is_over = planted.work.join(".git/is-over");
+    let silent = format!(
+        "{}\n case \" $* \" in *' --name-only '*) \
+         test -e '{}' && {{ echo 'error: no process' >&2; exit 128; }};; esac",
+        half(&planted, &format!("touch '{}';", is_over.display())),
+        is_over.display()
+    );
+    let answer = {
+        let _silent = with_git(&planted, "2.54.0", &silent);
+        aborted(&planted, &question)
+    };
+    planted.remove(".git/is-over");
+    assert_eq!(answer["state"], "notBack", "{answer}");
+    let after = Whole::of(&planted);
+    let (after, before) = (after.texts(), before.texts());
+    let names: BTreeSet<&str> = before.keys().chain(after.keys()).copied().collect();
+    let differ = names
+        .iter()
+        .filter(|name| before.get(*name) != after.get(*name));
+    let differ: Vec<&str> = differ.copied().collect();
+    assert_eq!(differ, ["added/one.txt", "brought.txt"]);
+    assert_eq!(answer["paths"], json!(differ));
+}
+
 /// Another Git takes the index's lock once the press has changed it, and keeps it.
 fn pressed_while_locked(planted: &Planted, press: impl Fn() -> Value) -> Value {
     let answer = {

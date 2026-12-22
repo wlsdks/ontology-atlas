@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::aside::{Aside, Ready, is_free};
+use super::aside::{Aside, Ready, is_free, on_another_disk};
 use super::{Act, GitPutBackAnswer, HeldFile, Left, OnlyAct, Standing, store};
 use crate::coded_error::coded;
 
@@ -98,7 +98,8 @@ fn write(repo_root: &Path, file: &Wanted) -> Result<bool, String> {
         return Ok(false);
     }
     let ready = Ready::beside(&place, &file.was).map_err(failed)?;
-    let replaced = Aside::take(repo_root, &file.path, Act::Discard).map_err(failed)?;
+    let replaced = Aside::take(repo_root, &file.path, Act::Discard)
+        .map_err(|error| on_another_disk(&error).unwrap_or_else(|| failed(error)))?;
     if !file.left.is_still(&replaced.standing()) {
         replaced.give_back()?;
         return Ok(false);

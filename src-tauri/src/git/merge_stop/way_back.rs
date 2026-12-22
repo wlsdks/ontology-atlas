@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use super::entries::{Entry, Index, put, put_as_in, when_free};
 use crate::coded_error::coded;
 use crate::git::discard::clear;
-use crate::git::held_text::{Act, Aside, Left, is_free};
+use crate::git::held_text::{Act, Aside, Left, is_free, on_another_disk};
 
 /// The index file before the press, so that a press Git refuses leaves every entry and every mark on
 /// it as they were. Atlas writes it back as Git writes one: under Git's own lock, whole.
@@ -206,8 +206,10 @@ impl SetAside {
         as_seen: &Left,
     ) -> Result<bool, String> {
         let aside = Aside::take(repo_root, path, self.act);
-        let aside =
-            aside.map_err(|error| coded("git-command-failed", format!("{path}: {error}")))?;
+        let aside = aside.map_err(|error| {
+            let other = || coded("git-command-failed", format!("{path}: {error}"));
+            on_another_disk(&error).unwrap_or_else(other)
+        })?;
         let is_as_seen = as_seen.is_still(&aside.standing());
         self.files.push(OneAside {
             path: path.to_string(),

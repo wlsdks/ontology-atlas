@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use source_scan::{FolderPlacementError, place_folder};
 
+use super::briefing::valid_hash;
+use super::classify::first_nonempty_line;
 use super::runner::run_git;
 use crate::coded_error::coded;
 
@@ -100,17 +102,34 @@ pub(super) fn divergence_counts(repo_root: &Path) -> (Option<usize>, Option<usiz
     (ahead, behind)
 }
 
+/// The commit `HEAD` names, `None` before the first one. Git ends alike when it only failed, and what
+/// no commit holds is read with other rules, so that is an error here.
+pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
+    let named = run_git(repo_root, &["rev-parse", "HEAD"])?;
+    let hash = named.stdout.trim();
+    if named.success && valid_hash(hash) {
+        return Ok(Some(hash.to_string()));
+    }
+    // Before its first commit a branch is checked out that no list of branches holds.
+    let branch = run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?;
+    let branch = Some(branch.stdout.trim()).filter(|name| branch.success && !name.is_empty());
+    if let Some(branch) = branch {
+        let same = ["for-each-ref", "--format=%(refname)", branch];
+        let same = run_git(repo_root, &same)?;
+        if same.success && !same.stdout.lines().any(|name| name == branch) {
+            return Ok(None);
+        }
+    }
+    let said = first_nonempty_line(&named.stderr);
+    Err(coded(
+        "git-command-failed",
+        said.unwrap_or_else(|| "HEAD".into()),
+    ))
+}
+
+/// The same for whoever does nothing else when there is no commit than when nobody can say.
 pub(super) fn get_head_hash(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+    read_head(repo_root).ok().flatten()
 }
 
 pub(super) fn get_remote_url(repo_root: &Path, remote_name: &str) -> Option<String> {

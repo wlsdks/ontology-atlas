@@ -16,7 +16,7 @@ use super::changes::{PORCELAIN_STATUS, parse_porcelain};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
 use super::document::withheld::{GuardedChange, SecretLines};
-use super::repo::{find_repo_root, get_head_hash, vault_pathspec};
+use super::repo::{find_repo_root, get_head_hash, read_head, vault_pathspec};
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
     run_git_with_deadline, validate_vault_dir,
@@ -114,13 +114,17 @@ struct CommitPlace {
 
 /// Read again right before every commit and undo, not only before the turn.
 fn commit_place(repo_root: &Path) -> CommitPlace {
-    let head = get_head_hash(repo_root);
+    let (head, unread) = match read_head(repo_root) {
+        Ok(head) => (head, None),
+        Err(error) => (None, Some(short_detail(&error))),
+    };
     let branch = hardened_repository(repo_root)
         .checked_out_branch()
         .ok()
         .flatten();
     let remote_default = remote_default_branch(repo_root);
-    let hold = git_hold(repo_root, head.is_some(), branch.is_none())
+    let hold = unread
+        .or_else(|| git_hold(repo_root, head.is_some(), branch.is_none()))
         .map(|detail| RecheckHold {
             reason: "git",
             detail,

@@ -103,6 +103,16 @@ impl ChangedFile {
         self.old_path.as_deref().unwrap_or(&self.path)
     }
 
+    /// Its text in the commit `head`, as Git is asked to compare with it. Where a merge took a file
+    /// along to its new name, no commit has our side under that name.
+    pub(in super::super) fn committed_text(&self, head: &str) -> String {
+        if self.how == How::Conflict {
+            self.old_id.clone()
+        } else {
+            format!("{head}:{}", self.committed_path())
+        }
+    }
+
     /// Whether it holds an edit Git was told not to look at.
     pub(in super::super) fn is_unseen(&self) -> bool {
         self.known == Known::Unseen

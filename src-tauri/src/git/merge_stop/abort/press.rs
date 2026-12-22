@@ -2,20 +2,23 @@
 //! back as they were.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
+use std::time::SystemTime;
 
 use hardened_git::OperationInProgress;
 
 use super::{Kept, Plan, undo::take_back};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
+use crate::git::discard::clear;
 use crate::git::document::withheld::GuardedChange;
 use crate::git::held_text::{Act, Left, Standing, Taking};
 use crate::git::merge_stop::conflicts::is_withheld;
 use crate::git::merge_stop::entries::{Entries, Index, tree};
 use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
-use crate::git::merge_stop::way_back::{IndexBefore, SetAside};
+use crate::git::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
 use crate::git::merge_stop::words;
 use crate::git::runner::{git_command, hardened_repository, run_git};
 
@@ -47,6 +50,7 @@ pub(in super::super) fn abort(
     // Refuses a repository with a filter that Atlas does not start, before anything changes.
     git_command(repo_root, &ABORT)?;
     let withheld = withheld(repo_root, &plan.kept)?;
+    let committed = tree(repo_root, &stopped.head)?;
     let known = &stopped.index;
     let Some(index) = IndexBefore::read(repo_root, &stopped.git_dir, known)? else {
         return Ok(Aborted::Changed);
@@ -57,10 +61,12 @@ pub(in super::super) fn abort(
         merged,
         plan,
         question,
+        committed: &committed,
         index,
         aside: SetAside::of(Act::Abort),
         seen: BTreeMap::new(),
-        has_git_run: false,
+        in_place: BTreeSet::new(),
+        brought: None,
     };
     let mut taking = Taking::begin(Act::Abort, repo_root);
     let ended = press.run(&mut taking, &withheld);
@@ -102,11 +108,15 @@ struct Press<'a> {
     merged: &'a Merged,
     plan: &'a Plan,
     question: &'a str,
+    committed: &'a Entries,
     index: IndexBefore<'a>,
     aside: SetAside,
-    /// What stands at each named place until Git takes it.
+    /// What stood at the place of each planned file before the press.
     seen: BTreeMap<&'a str, Left>,
-    has_git_run: bool,
+    /// The named ones that are not aside.
+    in_place: BTreeSet<&'a str>,
+    /// The other files of the merge, once Git has run.
+    brought: Option<Brought>,
 }
 
 impl Press<'_> {
@@ -124,7 +134,7 @@ impl Press<'_> {
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
         }
-        self.has_git_run = true;
+        self.brought = Some(Brought::look(self));
         let run = run_git(self.repo_root, &ABORT)?;
         let operation = hardened_repository(self.repo_root)
             .operation_in_progress()
@@ -138,7 +148,9 @@ impl Press<'_> {
     }
 
     fn hold(&mut self, taking: &mut Taking, withheld: &BTreeSet<String>) -> bool {
-        for path in self.plan.named() {
+        self.in_place = self.plan.named().collect();
+        let unstaged = self.plan.unstaged.iter().map(|(path, _)| path.as_str());
+        for path in self.plan.named().chain(unstaged) {
             self.seen.insert(path, Left::read(self.repo_root, path));
         }
         for Kept { path, .. } in &self.plan.kept {
@@ -162,25 +174,42 @@ impl Press<'_> {
             repo_root,
             stopped,
             plan,
+            committed,
             index,
             aside,
-            has_git_run,
+            seen,
+            brought,
             ..
         } = self;
         let mut paths: BTreeSet<String> = index.give_back(&stopped.index).into_iter().collect();
         let own: BTreeSet<String> = plan.named().map(str::to_string).collect();
         let own: BTreeSet<String> = own.into_iter().filter(|path| aside.has(path)).collect();
-        paths.extend(aside.give_back(repo_root));
-        if has_git_run {
-            let taken_back = take_back(repo_root, stopped, plan, |path| own.contains(path));
-            match taken_back {
-                Ok(others) => paths.extend(others),
-                Err(error) => {
-                    log::warn!("git: nobody can say what an abort left: {error}");
-                    paths.extend(plan.named().map(str::to_string));
-                }
+        let mut others: BTreeSet<String> = aside.give_back(repo_root).into_iter().collect();
+        let Some(brought) = brought else {
+            paths.extend(others);
+            return paths.into_iter().collect();
+        };
+        let is_own = |path: &str| own.contains(path);
+        match take_back(repo_root, stopped, plan, committed, is_own) {
+            Ok(found) => others.extend(found),
+            Err(error) => {
+                log::warn!("git: nobody can say what an abort left: {error}");
+                others.extend(brought.touched(repo_root));
             }
         }
+        for (path, before) in &seen {
+            let mut now = Left::read(repo_root, path);
+            // The person had taken it away, and Git wrote the last commit's there.
+            if *before == Left::Nothing && now != Left::Nothing {
+                clear(repo_root, "HEAD", path);
+                clear_folders(repo_root, path);
+                now = Left::read(repo_root, path);
+            }
+            if now != *before {
+                others.insert((*path).to_string());
+            }
+        }
+        paths.extend(others);
         paths.into_iter().collect()
     }
 
@@ -204,7 +233,7 @@ impl Press<'_> {
             if !self.aside.take(self.repo_root, path, seen)? {
                 return Ok(false);
             }
-            self.seen.remove(path.as_str());
+            self.in_place.remove(path.as_str());
             if self.stopped.index.entries.contains_key(path) {
                 taken.push(path.as_str());
             }
@@ -237,10 +266,38 @@ impl Press<'_> {
             && named.all(|path| self.plan.named().any(|planned| planned == path))
             && self.plan.named().all(is_staged_as_before)
             && self
-                .seen
+                .in_place
                 .iter()
-                .all(|(path, seen)| *seen == Left::read(self.repo_root, path)))
+                .all(|path| self.seen.get(path) == Some(&Left::read(self.repo_root, path))))
     }
+}
+
+/// The files Git takes back that the person never touched, by what tells that one was written.
+struct Brought(BTreeMap<String, Option<(u64, SystemTime)>>);
+
+impl Brought {
+    fn look(press: &Press<'_>) -> Self {
+        let entries = &press.stopped.index.entries;
+        let names = press.committed.keys().chain(entries.keys());
+        let names = names.filter(|path| {
+            entries.get(*path) != press.committed.get(*path)
+                && !press.seen.contains_key(path.as_str())
+        });
+        let stamps = names.map(|path| (path.clone(), stamp(press.repo_root, path)));
+        Self(stamps.collect())
+    }
+
+    fn touched(self, repo_root: &Path) -> impl Iterator<Item = String> {
+        let files = self.0.into_iter();
+        files
+            .filter(|(path, before)| stamp(repo_root, path) != *before)
+            .map(|(path, _)| path)
+    }
+}
+
+fn stamp(repo_root: &Path, path: &str) -> Option<(u64, SystemTime)> {
+    let found = fs::symlink_metadata(repo_root.join(path)).ok()?;
+    Some((found.len(), found.modified().ok()?))
 }
 
 /// The kept files whose text nobody is shown.

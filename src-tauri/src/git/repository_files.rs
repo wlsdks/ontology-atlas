@@ -31,6 +31,11 @@ const LONGEST_COMMAND_LINE: usize = 16 * 1024;
 /// Threads that read files or wait for a Git at one time.
 const AT_ONE_TIME: usize = 8;
 
+/// Before a command that names a file. With the setting on, Git on a Mac composes the letters of its
+/// arguments, and then finds no name that a commit or the index has with its letters apart. It
+/// leaves the names on its input alone.
+pub(super) const AS_SPELLED: [&str; 2] = ["-c", "core.precomposeUnicode=false"];
+
 /// What Git printed for a local read; a run that failed is an error, never an empty answer.
 pub(super) fn printed(repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
     let output = run_git_with_input(repo_root, args, stdin)?;

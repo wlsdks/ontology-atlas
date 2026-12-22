@@ -14,7 +14,7 @@ use super::{
     Commit, Ended, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
     stopped, while_locked,
 };
-use crate::git::repo::get_head_hash;
+use crate::git::repo::read_head;
 use crate::git::runner::{GitRun, run_git, run_git_with_input};
 
 /// Finishes the merge that stopped in the repository at `repo_root`: everything staged there, and
@@ -60,7 +60,7 @@ impl Press<'_> {
                 return Ok(GitCommitAnswer::Operation { operation });
             }
         }
-        let head = get_head_hash(repo_root);
+        let head = read_head(repo_root)?;
         let merged = run_git(repo_root, &["rev-parse", "--verify", "-q", "MERGE_HEAD"])?;
         let index = entries::index(repo_root)?;
         let expected = Expected::of_the_index(repo_root, files)?;

@@ -67,14 +67,18 @@ fn a_text_is_ready_without_an_end_mark_whatever_heading_it_has() {
 }
 
 #[test]
-fn marks_of_another_length_are_looked_for_where_the_attributes_say_so() {
+fn marks_are_looked_for_in_the_length_the_attributes_give_and_in_the_usual_one() {
+    // Longer than what is read of any side.
+    let rest = "a line of the text\n".repeat(100);
+    let [before, ours, theirs] = ["two", "ours", "theirs"]
+        .map(|line| format!("<<<<<<< a quotation\none\n{line}\nthree\n{rest}"));
     let sides = Sides {
         before: &[
             (".gitattributes", "*.md conflict-marker-size=20\n"),
-            ("a.md", COMMON),
+            ("a.md", &before),
         ],
-        ours: &[Write("a.md", OURS)],
-        theirs: &[Write("a.md", THEIRS)],
+        ours: &[Write("a.md", ours.as_bytes())],
+        theirs: &[Write("a.md", theirs.as_bytes())],
     };
     let planted = sides.stop("merge-marker-size");
     assert!(text(&planted, "a.md").unwrap().contains(&"<".repeat(20)));
@@ -84,6 +88,8 @@ fn marks_of_another_length_are_looked_for_where_the_attributes_say_so() {
     assert_eq!(open["settled"], Value::Null);
     planted.write("a.md", "<<<<<<< a quotation\none\n");
     assert_eq!(settled(&planted, "a.md"), "edited");
+    planted.write("a.md", "<<<<<<< of no side\none\n");
+    assert_eq!(file(&planted, "a.md")["settled"], Value::Null);
 }
 
 #[test]

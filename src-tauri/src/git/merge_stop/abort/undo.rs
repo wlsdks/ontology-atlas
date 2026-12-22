@@ -9,7 +9,7 @@ use super::Plan;
 use crate::git::discard::clear;
 use crate::git::held_files::HeldFiles;
 use crate::git::held_text::{Act, Left};
-use crate::git::merge_stop::entries::tree;
+use crate::git::merge_stop::entries::Entries;
 use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Stopped, edited, unlike_the_last_commit};
 use crate::git::merge_stop::way_back::{SetAside, clear_folders};
@@ -21,9 +21,9 @@ pub(super) fn take_back(
     repo_root: &Path,
     stopped: &Stopped,
     plan: &Plan,
+    committed: &Entries,
     is_own: impl Fn(&str) -> bool,
 ) -> Result<BTreeSet<String>, String> {
-    let committed = tree(repo_root, &stopped.head)?;
     let Stopped { index, .. } = stopped;
     let is_unstaged = |path: &str| plan.unstaged.iter().any(|(own, _)| own == path);
     // Git writes no other: these are what the index has otherwise than the last commit.

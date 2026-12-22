@@ -219,6 +219,62 @@ fn a_file_that_holds_its_marks_is_finished_by_no_press() {
     assert_as_committed(&planted);
 }
 
+/// Colors would be part of a name that Git prints.
+#[test]
+fn a_config_that_asks_for_colors_hides_no_mark() {
+    let planted = usual("finish-colors");
+    with_a_name(&planted);
+    planted.git(&["config", "color.ui", "always"]);
+    planted.write(".git/MERGE_MSG", "Merge branch 'side'\n");
+    planted.git(&["add", "--all"]);
+    assert_eq!(listed(&planted), ["a.txt"]);
+    let not_ready = json!({"state": "notReady", "paths": ["a.txt"]});
+    assert_eq!(finish(&planted), not_ready);
+}
+
+/// Git wrote the marks as the attributes were, and the merge brings others.
+#[test]
+fn marks_are_found_in_the_length_of_before_the_merge_too() {
+    const LONG: &str = "*.txt conflict-marker-size=20\n";
+    let brings = [("a.txt", COMMON)];
+    let removes = [("a.txt", COMMON), (".gitattributes", LONG)];
+    let long = [
+        Write("a.txt", THEIRS),
+        Write(".gitattributes", LONG.as_bytes()),
+    ];
+    let usual = [Write("a.txt", THEIRS), Remove(".gitattributes")];
+    for (label, before, theirs, length) in [
+        ("finish-brings-length", &brings[..], &long, 7),
+        ("finish-removes-length", &removes[..], &usual, 20),
+    ] {
+        let sides = Sides {
+            before,
+            ours: &[Write("a.txt", OURS)],
+            theirs,
+        };
+        let planted = sides.stop(label);
+        with_a_name(&planted);
+        let mark = format!("{} HEAD", "<".repeat(length));
+        assert!(text(&planted, "a.txt").unwrap().contains(&mark), "{label}");
+        let not_ready = json!({"state": "notReady", "paths": ["a.txt"]});
+        for acts in ["open", "staged", "staged without a list"] {
+            if acts != "open" {
+                planted.git(&["add", "--all"]);
+            }
+            if acts == "staged without a list" {
+                planted.write(".git/MERGE_MSG", "Merge branch 'side'\n");
+            }
+            let shown = stopped(&planted);
+            let open = &shown["files"][0];
+            let seen = [&open["shape"], &open["places"], &open["settled"]];
+            assert_eq!(json!(seen), json!(["marks", 1, null]), "{label} {acts}");
+            assert_eq!(finish(&planted), not_ready, "{label} {acts}");
+        }
+        planted.write("a.txt", "settled\n");
+        assert_eq!(finish(&planted)["state"], "committed", "{label}");
+    }
+}
+
 /// Nothing makes the merge again there, and Atlas had not seen the conflict before it was staged.
 #[cfg(unix)]
 #[test]

@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::super::briefing::valid_hash;
 use super::super::changes::{PorcelainRow, get_porcelain_status};
-use super::super::repo::get_head_hash;
+use super::super::repo::read_head;
 use super::super::repository_files::joined;
 use super::super::runner::{hardened_repository, run_git};
 use super::{NamedCommit, is_inside};
@@ -229,7 +229,7 @@ impl GuardedChange {
         vault_dir: &Path,
         vault_spec: &str,
     ) -> Result<Self, String> {
-        let Some(head) = get_head_hash(repo_root) else {
+        let Some(head) = read_head(repo_root)? else {
             return Self::read(repo_root, &["diff"], &[]);
         };
         let (change, brought_in) = std::thread::scope(|scope| {

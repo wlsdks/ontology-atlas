@@ -14,7 +14,7 @@ use crate::coded_error::coded;
 use crate::git::briefing::valid_hash;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::repo::get_head_hash;
+use crate::git::repo::read_head;
 use crate::git::repository_files::{joined, printed};
 use crate::git::runner::{git_version_command, hardened_repository, run_git_with_input};
 use crate::git::unseen_edits::unseen_edits;
@@ -75,6 +75,12 @@ pub(super) struct Stopped {
 }
 
 impl Stopped {
+    /// What each commit that is merged holds, ours first.
+    pub(super) fn sides(&self, repo_root: &Path) -> Result<Vec<Entries>, String> {
+        let commits = std::iter::once(&self.head).chain(&self.heads);
+        commits.map(|commit| tree(repo_root, commit)).collect()
+    }
+
     /// `None` when nothing is unfinished.
     pub(super) fn read(repo_root: &Path) -> Result<Option<Self>, String> {
         let operation = hardened_repository(repo_root)
@@ -85,8 +91,7 @@ impl Stopped {
         };
         let git_dir = printed(repo_root, &["rev-parse", "--absolute-git-dir"], b"")?;
         let git_dir = PathBuf::from(readable(&git_dir).trim_end_matches(['\r', '\n']));
-        let head =
-            get_head_hash(repo_root).ok_or_else(|| coded("git-command-failed", "no HEAD"))?;
+        let head = read_head(repo_root)?.ok_or_else(|| coded("git-command-failed", "no HEAD"))?;
         let is_merge = operation == OperationInProgress::Merge;
         let heads = if is_merge {
             being_merged(&git_dir)?
