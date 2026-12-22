@@ -45,7 +45,7 @@ export function folderAnswersOf(all: ReadonlyMap<string, AnswerTurn>, rootPath: 
   };
 }
 
-/** The answers sent in this folder, from this page or from Unverified, as they stand now. */
+/** The answers sent in this folder, as they stand now. */
 export function useFolderAnswers(rootPath: string | null): FolderAnswers {
   const all = useSyncExternalStore(answerTurns.subscribe, answerTurns.read, answerTurns.read);
   return useMemo(() => folderAnswersOf(all, rootPath), [all, rootPath]);

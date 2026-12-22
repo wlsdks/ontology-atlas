@@ -16,8 +16,8 @@ import { forYouRowAddress } from './for-you-row-address';
 import { forgetAnswer, keepSentRow } from './sent-answers';
 
 /**
- * What the page answers questions with: the folder's Unverified conversation, the drafts both
- * screens share, and the turns the page draws. `onGone` runs when a question left its document
+ * What the page answers questions with: the folder's Unverified conversation, the half-written
+ * answers, and the turns the page draws. `onGone` runs when a question left its document
  * before its answer went; `selected` answers which row the person has open.
  */
 export function useAnswers({ rootPath, turns, selected, open, onGone }: {

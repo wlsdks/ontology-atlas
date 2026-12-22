@@ -53,13 +53,14 @@ Needs input), and the waiting count stays on its tile.
   field breaks the line, Esc goes back to the row, and only Command+Enter or Record the answer sends.
   Before that the item shows the change the agent will be asked to make: the words, the dated mark,
   the line that goes, that the answer is written in the document's language, and that the agent keeps
-  the line when the answer contradicts the code. The half-written answer is the one Review ›
-  Unverified holds, and its row says Draft. A question whose document could not be read has no
+  the line when the answer contradicts the code. A half-written answer stays while the app
+  runs, and its row says Draft. A question whose document could not be read has no
   field, only Open the document.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
-- A sent answer runs in Review › Unverified's own conversation, with no chat on this page. The item
+- A sent answer runs in the conversation Review › Unverified docks, with no chat on this page; See the
+  conversation opens it there. The item
   shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
   the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
 - What became of the answer is read from the document, never from what the agent says: written, with
@@ -139,7 +140,7 @@ Needs input), and the waiting count stays on its tile.
   published by each dock's conversation panel; only waits of the open folder
   are listed.
 - The answer: `answerTurns` and `useUnverifiedConversation` (`src/widgets/acp-chat-panel/`) hold the
-  one conversation and turn both screens share; `src/features/question-answer/` holds the request, the
+  conversation and the turn; `src/features/question-answer/` holds the request, the
   draft, the planned change and the reading of the result.
 - Documents' rows: `for_you_rows` and the counts-only `for_you_row_count`
   (`src-tauri/crates/vault-document/src/for_you.rs`), read again when the
