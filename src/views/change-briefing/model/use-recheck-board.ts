@@ -45,10 +45,11 @@ export interface ScopedPress extends SettledPress {
 
 /** What the last press or Undo from a row or group could not do. */
 export type BoardNotice =
-  | { kind: 'edited'; keys: string[] }
+  | { kind: 'edited'; keys: string[]; unread: string[] }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
+  | { kind: 'failed'; detail: string }
   | { kind: 'undo-refused'; detail: string };
 
 export interface RecheckBoard {
@@ -216,9 +217,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         const press = { ...outcome.press, names: listed.map((row) => row.name), listed, place };
         setPresses({ ...pressesRef.current, [scope]: press });
       }
-      const edited = outcome.kind === 'settled' || outcome.kind === 'edited' ? outcome.edited : [];
-      if (outcome.kind === 'settled' || outcome.kind === 'edited') notice(scope, edited.length > 0 ? { kind: 'edited', keys: edited } : null);
-      else notice(scope, outcome);
+      if (outcome.kind === 'settled' || outcome.kind === 'edited') {
+        const unread = outcome.unread.flatMap((key) => byKey.get(key)?.name ?? []);
+        notice(scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
+      } else notice(scope, outcome);
     });
   }, [bridge, notice, run, setPresses, steadyNow]);
 

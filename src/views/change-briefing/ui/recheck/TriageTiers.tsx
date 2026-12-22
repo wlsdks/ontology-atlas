@@ -174,6 +174,6 @@ function DoneLine({ scope, press, board, title, meta }: { scope: string; press: 
 }
 
 function NoticeFor({ notice }: { notice: BoardNotice | undefined }) {
-  if (!notice || notice.kind === 'edited') return null;
+  if (!notice) return null;
   return <NoticeLine notice={notice} className="px-3 pb-2 pl-9" />;
 }

@@ -68,6 +68,8 @@
     "heldGit": "Not marked. {reason}",
     "headMoved": "Not marked: the repository moved to another commit meanwhile. Press again.",
     "refused": "Not marked: Git refused the commit ({detail}).",
+    "unread": "Not marked: {names} could not be read.",
+    "failed": "Not marked ({detail}).",
     "undoRefused": "Not undone ({detail}). Open Git to restore the document from its history.",
     "ledeGone": "{count, plural, one {# concept points to a file that is not there} other {# concepts point to files that are not there}}",
     "lookedIn": "Atlas looked in {folder}, the Git repository that holds this map.",

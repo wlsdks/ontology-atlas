@@ -1,4 +1,5 @@
 import { parseNativeError } from '../desktop-shell/native-error';
+import { hostPlatform } from '../desktop-shell/shared-keyring';
 
 /**
  * A failure reaches a person as a code, never as the developer's English: a thrown string cannot be
@@ -36,12 +37,14 @@ export const PERMISSION_DENIED_SIGNATURES = [
 ] as const;
 
 /** The browser's `NotFoundError` and Rust's `os error 2` word the same fact differently. */
-export const MISSING_TARGET_SIGNATURES = [
+export const MISSING_TARGET_SIGNATURES: readonly string[] = [
   'notfounderror',
   'no such file or directory',
   'os error 2)',
   'could not be found',
-] as const;
+  // A missing folder on the way, which Windows words in its own language. Elsewhere 3 is "no such process".
+  ...(/^win/i.test(hostPlatform()) ? ['os error 3)'] : []),
+];
 
 const ALREADY_EXISTS_SIGNATURES = [
   'already exists',

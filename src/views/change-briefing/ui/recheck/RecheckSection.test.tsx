@@ -321,11 +321,28 @@ describe('Recheck', () => {
 
   it('names a document left as it was because it changed after the list was read', () => {
     const recheck = stalePage();
-    const board = boardFor(recheck, { notices: { [TIDY]: { kind: 'edited', keys: ['capability:schema'] } } }, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    const board = boardFor(recheck, { notices: { [TIDY]: { kind: 'edited', keys: ['capability:schema'], unread: [] } } }, new Map([[SHA, FEAT], [TIDY, STYLE]]));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
     fireEvent.click(within(screen.getByTestId('recheck-tier-tidy')).getAllByRole('button', { expanded: false })[0]);
     const schema = screen.getAllByTestId('recheck-row').find((row) => row.textContent?.startsWith('schema'))!;
     expect(schema).toHaveTextContent('This document changed after the list was read, so it was left as it is.');
+  });
+
+  it('names a document it could not read, on a closed group and without blaming Git', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, { notices: { [TIDY]: { kind: 'edited', keys: [], unread: ['schema'] } } }, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    const tidy = screen.getByTestId('recheck-tier-tidy');
+    expect(within(tidy).queryAllByTestId('recheck-row')).toHaveLength(0);
+    expect(within(tidy).getByTestId('recheck-notice')).toHaveTextContent('Not marked: schema could not be read.');
+  });
+
+  it('does not say Git refused a commit when the press stopped before one', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, { notices: { [TIDY]: { kind: 'failed', detail: 'no Git repository' } } }, new Map([[SHA, FEAT], [TIDY, STYLE]]));
+    render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
+    expect(screen.getByTestId('recheck-notice')).toHaveTextContent('Not marked (no Git repository).');
+    expect(screen.getByTestId('recheck-notice')).not.toHaveTextContent('refused');
   });
 
   const paneName = () => within(screen.getByTestId('recheck-pane')).getByRole('heading').textContent;

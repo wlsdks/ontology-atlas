@@ -1,3 +1,4 @@
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import {
   readTauriLibraryCollections,
   writeTauriLibraryCollections,
@@ -29,8 +30,7 @@ const queues = new WeakMap<FileSystemDirectoryHandle, Promise<void>>();
 
 /** A not-found read means nothing saved yet; the app rejects with a string, not an `Error`. */
 export function isMissingLibraryCollectionsError(error: unknown): boolean {
-  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : null;
-  return message !== null && /not found|no such file|os error 2\b|ENOENT/i.test(message);
+  return failureCodeOf(error) === 'target-missing';
 }
 
 /** Every folder the app opens has a root path; a handle without one has nothing saved. */

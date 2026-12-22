@@ -68,6 +68,8 @@
     "heldGit": "未标记。{reason}",
     "headMoved": "未标记：这期间仓库移到了另一个提交。请再按一次。",
     "refused": "未标记：Git 拒绝了提交（{detail}）。",
+    "unread": "未标记：无法读取 {names} 的文档。",
+    "failed": "未标记（{detail}）。",
     "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。",
     "ledeGone": "有 {count, number} 个概念指向的代码文件找不到",
     "lookedIn": "Atlas 在这张地图所在的 Git 仓库 {folder} 中查找过。",
