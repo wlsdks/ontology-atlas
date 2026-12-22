@@ -4,7 +4,7 @@ import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 
-import { FILE_GAP, fileHeight } from "../../lib/pane-height";
+import { FILE_GAP, fileHeight, showsLines } from "../../lib/pane-height";
 import { isFolded, isStale } from "../../model/file-lines";
 import type { PaneFile } from "../../model/pane-file";
 import type { FileLines } from "../../model/use-file-lines";
@@ -52,12 +52,14 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
   const listRef = useRef<HTMLDivElement | null>(null);
   const [above, setAbove] = useState(0);
   const [columns, setColumns] = useState(80);
+  const [paneHeight, setPaneHeight] = useState(0);
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const list = listRef.current;
     if (!pane || !list) return undefined;
     const observer = new ResizeObserver(() => {
       setAbove(list.offsetTop);
+      setPaneHeight(pane.clientHeight);
       setColumns(Math.max(20, Math.floor((pane.clientWidth - BESIDE_TEXT) / LETTER_WIDTH)));
     });
     observer.observe(pane);
@@ -106,6 +108,10 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
     brought.current = null;
   };
 
+  // Room for the last file to stand at the top too, or the heading there would be another file's than the one pressed.
+  const lastHeight = virtual.measurementsCache.at(-1)?.size ?? 0;
+  const under = Math.max(0, paneHeight - lastHeight);
+
   const hasFiles = files.length > 0;
   const begin = useEffectEvent(() => {
     if (startAt !== null && startAt !== files[0]?.path) jump(startAt);
@@ -152,10 +158,10 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
         if (event.key === "Escape") onEscape();
         else readsOn();
       }}
-      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] pb-[40vh] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
       {top ? <div>{top}</div> : null}
-      <div ref={listRef} className="relative transition-none" style={{ height: virtual.getTotalSize() }}>
+      <div ref={listRef} className="relative transition-none" style={{ height: virtual.getTotalSize() + under }}>
         {drawn.map((item) => {
           const file = files[item.index]!;
           const stale = isStale(file, state);
@@ -171,7 +177,7 @@ export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, word
               className={cn("absolute inset-x-0 transition-none", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
               // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
               // Until its lines land a file keeps the room it was given, so those below it stay put.
-              style={{ top: item.start - above, paddingBottom: FILE_GAP, minHeight: isWaiting ? item.size : undefined }}
+              style={{ top: item.start - above, paddingBottom: showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
             >
               <FileHeading file={file} words={wordsOf(file)} tick={tick} onRenew={stale ? lines.renew : null} />
               <FileBody

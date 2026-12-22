@@ -59,7 +59,7 @@ export const FileRow = memo(function FileRow({
         <span aria-hidden className="flex w-10 shrink-0 pl-3 @max-[1036px]/git:w-9.5">
           {row.change === "conflict" ? (
             <span className="flex w-4 justify-center text-[color:var(--color-status-warning)]">
-              <TriangleAlert size={ICON_SIZE.sm} />
+              <TriangleAlert size={ICON_SIZE.md} />
             </span>
           ) : null}
         </span>

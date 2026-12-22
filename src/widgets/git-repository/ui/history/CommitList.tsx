@@ -15,12 +15,13 @@ import { CommitRow } from "./CommitRow";
 const ROWS_AHEAD = 40;
 
 /** The commits that are read, a heading for each day; a search's answer says the date on each row. */
-export function CommitList({ ref, past, ownName, opened, scrollRef, onOpen, onNearEnd, onEscape }: {
+export function CommitList({ ref, past, ownName, opened, room, scrollRef, onOpen, onNearEnd, onEscape }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   past: PastCommits;
   /** The name this repository commits with: on two hundred rows it says nothing. */
   ownName: string | null;
   opened: string | null;
+  room: number;
   scrollRef: RefObject<HTMLElement | null>;
   onOpen: (hash: string) => void;
   onNearEnd: () => void;
@@ -103,6 +104,7 @@ export function CommitList({ ref, past, ownName, opened, scrollRef, onOpen, onNe
             when={whenOf(commit.isoTime)}
             author={commit.author === ownName ? null : commit.author}
             found={query}
+            room={room}
             isOpen={commit.hash === opened}
             tabIndex={tabIndexOf(item.index)}
             onOpen={onOpen}

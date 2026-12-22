@@ -271,7 +271,7 @@
     "ownRepositoryBody": "This is a repository of its own. Open that folder to commit in it.",
     "unreadable": "Could not read this file's lines",
     "onlyRenamed": "Only the name changed. It was {path}.",
-    "secret": "May hold secrets, so Atlas does not read it",
+    "secret": "May hold secrets, so Atlas does not read it.",
     "noLines": "No lines to show for this file"
   },
   "history": {

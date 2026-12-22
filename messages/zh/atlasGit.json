@@ -271,7 +271,7 @@
     "ownRepositoryBody": "这是独立的仓库，无法在此提交。请打开该文件夹后提交。",
     "unreadable": "无法读取此文件的行",
     "onlyRenamed": "仅更改了名称。原名：{path}",
-    "secret": "可能包含机密值，因此 Atlas 不读取",
+    "secret": "可能包含机密值，因此 Atlas 不读取。",
     "noLines": "此文件没有可显示的行"
   },
   "history": {

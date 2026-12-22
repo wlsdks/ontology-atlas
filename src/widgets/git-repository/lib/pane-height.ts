@@ -3,20 +3,28 @@ import { LINE_HEIGHT, linesHeight } from "@/shared/ui/changed-lines/lines-height
 import { isFolded, type LinesState } from "../model/file-lines";
 import type { PaneFile } from "../model/pane-file";
 
-/** A file's heading, and the ground between two files. */
 export const FILE_HEADING_HEIGHT = 56;
+/** The ground under a file's lines. A file with none stands close to the next: its heading has its own room. */
 export const FILE_GAP = 28;
 const SENTENCE_HEIGHT = 36;
 /** Unchanged lines Git shows around one change. */
 const AROUND_A_CHANGE = 6;
 
+/** It shows its lines, or will once they are read. */
+export function showsLines(file: PaneFile, state: LinesState): boolean {
+  if (!file.hasLines || isFolded(file, state)) return false;
+  const content = state.held.get(file.path)?.answer.content;
+  return content === undefined || (content.form === "lines" && content.lines.length > 0);
+}
+
 /** How high a file will stand in the pane, before it is laid out there. */
 export function fileHeight(file: PaneFile, state: LinesState, columns: number): number {
+  if (!showsLines(file, state)) {
+    const saysWhy = file.hasLines || file.isSecret || Boolean(file.row?.noTick) || Boolean(file.row?.submodule?.changedInside);
+    return FILE_HEADING_HEIGHT + (saysWhy ? SENTENCE_HEIGHT : 0);
+  }
   const frame = FILE_HEADING_HEIGHT + FILE_GAP;
-  if (!file.hasLines) return frame + (file.isSecret || file.row?.noTick ? SENTENCE_HEIGHT : 0);
-  if (isFolded(file, state)) return frame + SENTENCE_HEIGHT;
   const content = state.held.get(file.path)?.answer.content;
-  if (content?.form === "lines" && content.lines.length > 0) return frame + linesHeight(content.lines, columns);
-  if (content) return frame + SENTENCE_HEIGHT;
+  if (content?.form === "lines") return frame + linesHeight(content.lines, columns);
   return frame + ((file.added ?? 0) + (file.removed ?? 0) + AROUND_A_CHANGE) * LINE_HEIGHT;
 }

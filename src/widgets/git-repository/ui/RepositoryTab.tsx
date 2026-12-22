@@ -254,6 +254,7 @@ export function RepositoryTab({ vaultPath }: { vaultPath: string }) {
                 past={past.shown}
                 ownName={ownName}
                 opened={commitShown}
+                room={room}
                 scrollRef={scrollRef}
                 onOpen={setOpened}
                 onNearEnd={past.readMore}

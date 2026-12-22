@@ -216,6 +216,40 @@ test("a file with a secret name is never asked for, and says why there is no tex
   expect((await askedFor(page)).flat()).not.toContain(".env");
 });
 
+test("a file pressed near the end comes to the top, and the wheel alone gives the mark to no other", async ({ page }) => {
+  const rows = manyRows(12);
+  await openRepository(page, { changes: [changesWith(rows)] });
+  const headingAtTop = () =>
+    page.evaluate(() => {
+      const pane = document.querySelector('[data-testid="git-lines"]')!.getBoundingClientRect();
+      return document.elementFromPoint(pane.left + 80, pane.top + 28)?.closest<HTMLElement>("[data-pane-file]")?.dataset.paneFile;
+    });
+  for (const row of [rows.at(-1)!, rows.at(-2)!]) {
+    await fileRow(page, row.path).getByRole("button").click();
+    await expect(paneFile(page, row.path).locator("[data-line]").first()).toBeVisible();
+    await expect.poll(headingAtTop).toBe(row.path);
+    await page.getByTestId("git-lines").hover();
+    await page.mouse.wheel(0, 100);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await headingAtTop()).toBe(row.path);
+    await expect(rowInView(page)).toHaveAccessibleName(new RegExp(row.path.split("/").at(-1)!));
+  }
+});
+
+test("a found word stays in sight where the subject is too long for its row", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const long = { ...commits(1)[0]!, subject: "fix(shop): keep every ordinary order whole while the last items are counted by the warehouse" };
+  await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [long, ...commits(3)] });
+  await page.getByTestId("git-commit-search").fill("warehouse");
+  const row = page.getByTestId("git-commit-row").filter({ hasText: "warehouse" });
+  const mark = row.locator("mark");
+  await expect(mark).toHaveText("warehouse");
+  const [word, box] = [(await mark.boundingBox())!, (await row.locator("[title]").first().boundingBox())!];
+  expect(word.x + word.width).toBeLessThanOrEqual(box.x + box.width);
+  // A reader still hears the whole subject.
+  await expect(row.getByRole("button")).toHaveAccessibleName(/keep every ordinary order whole .* by the warehouse/);
+});
+
 test("a long file waits folded, and says how much is not shown once it is opened", async ({ page }) => {
   const long = rowLike("src/long.ts", "src/long.ts", { added: 12_480, removed: 9_311 });
   const cut = linesLike("src/cut.txt", "src/long.ts", { changed: 21_791, shown: 3_000 });

@@ -21,10 +21,10 @@ it("guesses a file's height from its counts until its lines are here, then goes 
   expect(fileHeight(file(), state({ form: "lines", lines: [line, line] }), 80)).toBe(FRAME + 4 * 22);
 });
 
-it("gives a folded file, a refused one and one with nothing to show room for one sentence at most", () => {
+it("gives a file without lines its heading, and one sentence where it says why, with no ground under it", () => {
   const sentence = fileHeight(file({ folded: true, added: 12_480 }), state(), 80);
-  expect(sentence).toBeLessThan(FRAME + 3 * 22);
+  expect(sentence).toBe(92);
   expect(fileHeight(file({ hasLines: false, isSecret: true }), state(), 80)).toBe(sentence);
   expect(fileHeight(file(), state({ form: "none", why: "unreadable" }), 80)).toBe(sentence);
-  expect(fileHeight(file({ hasLines: false }), state(), 80)).toBe(FRAME);
+  expect(fileHeight(file({ hasLines: false }), state(), 80)).toBe(56);
 });

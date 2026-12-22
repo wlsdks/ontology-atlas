@@ -17,12 +17,16 @@ const PART = 30;
 /** How far outside the window a part is drawn: a fling's worth, so nobody meets the empty box. */
 const NEAR = 1200;
 
-const BAND: Record<ChangedLine["kind"], string> = {
+const INK: Record<ChangedLine["kind"], string> = {
   same: "text-[color:var(--color-text-tertiary)]",
   gap: "",
-  added: "bg-[color:var(--color-success-a12)] text-[color:var(--color-text-primary)]",
-  removed: "bg-[color:var(--color-danger-a12)] text-[color:var(--color-text-tertiary)]",
+  added: "text-[color:var(--color-text-primary)]",
+  removed: "text-[color:var(--color-text-tertiary)]",
 };
+const BAND = {
+  added: "bg-[color:var(--color-success-a12)]",
+  removed: "bg-[color:var(--color-danger-a12)]",
+} as const;
 const MARK = {
   added: "rounded-micro bg-[color:var(--color-success-a35)] text-inherit",
   removed: "rounded-micro bg-[color:var(--color-danger-a50)] text-[color:var(--color-text-primary)]",
@@ -34,8 +38,10 @@ const SIGN = {
 
 /**
  * Changed code as Git has it: the old line, the new line, the unchanged ones around them, each with its
- * number and sign. Bands and signs tell lines apart, marks tell words apart. Numbers, signs and the words
- * only a screen reader hears are left out of a copy.
+ * number and sign. Bands and signs tell lines apart, marks tell words apart. A removed line has no number,
+ * so the numbers beside the code only run upward. A file that is all new or all gone has nothing to tell its
+ * lines apart from: signs alone, and the numbers it had. Numbers, signs and the words only a screen reader
+ * hears are left out of a copy.
  */
 export const ChangedLines = memo(function ChangedLines({ lines, labels, columns, measured = false }: {
   lines: readonly ChangedLine[];
@@ -51,10 +57,11 @@ export const ChangedLines = memo(function ChangedLines({ lines, labels, columns,
     for (let start = 0; start < lines.length; start += PART) cut.push(lines.slice(start, start + PART));
     return cut;
   }, [lines]);
+  const isOneKind = lines.every((line) => line.kind === "added") || lines.every((line) => line.kind === "removed");
   return (
     <div data-testid="changed-lines" className="font-mono text-body leading-[var(--git-code-line-h)] [font-variant-ligatures:none] [tab-size:2]">
       {parts.map((part, index) => {
-        const rows = () => part.map((line, at) => <Line key={at} line={line} labels={labels} measured={measured} />);
+        const rows = () => part.map((line, at) => <Line key={at} line={line} labels={labels} measured={measured} isOneKind={isOneKind} />);
         return parts.length === 1 ? rows() : (
           <Part key={index} height={linesHeight(part, columns)}>
             {rows}
@@ -100,7 +107,7 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
-const Line = memo(function Line({ line, labels, measured }: { line: ChangedLine; labels: { added: string; removed: string }; measured: boolean }) {
+const Line = memo(function Line({ line, labels, measured, isOneKind }: { line: ChangedLine; labels: { added: string; removed: string }; measured: boolean; isOneKind: boolean }) {
   if (line.kind === "gap") {
     return (
       <div aria-hidden className="flex h-(--git-code-line-h) items-center pl-(--git-code-gutter)">
@@ -110,10 +117,10 @@ const Line = memo(function Line({ line, labels, measured }: { line: ChangedLine;
   }
   const kind = line.kind === "same" ? null : line.kind;
   return (
-    <div data-line={line.kind} className={cn("flex pr-4", BAND[line.kind])}>
+    <div data-line={line.kind} className={cn("flex pr-4", INK[line.kind], kind && !isOneKind && BAND[kind])}>
       <span aria-hidden className="flex w-(--git-code-gutter) shrink-0 select-none">
         <span className={cn("min-w-0 flex-1 text-right text-label leading-[inherit]", kind ? "text-[color:var(--color-text-tertiary)]" : "text-[color:var(--color-text-quaternary)]")}>
-          {line.new ?? line.old}
+          {line.new ?? (isOneKind ? line.old : null)}
         </span>
         <span className={cn("w-1/3 text-center", kind && SIGN[kind].ink)}>{kind && SIGN[kind].text}</span>
       </span>
