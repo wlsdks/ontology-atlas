@@ -15,7 +15,8 @@ interface ManualWriteRequest {
   slug: string;
   /** A write that answers `false` changed nothing: no Undo is kept and no toast shows. */
   write: () => Promise<unknown>;
-  message: string;
+  /** What the toast says; a function is read once the write is done. */
+  message: string | (() => string);
   /** What the write left, when the caller knows it; a function is read once the write is done. */
   written?: string | null | (() => string | null);
   /** Another file the same write changes after `slug`; one Undo puts both back. */
@@ -93,12 +94,14 @@ export function useManualWriteUndo({
           if (step.action === "delete") await writer.deleteDoc(slug, { expectedText: step.written });
           else if (step.action === "create") await writer.createDoc(slug, step.content);
           else await writer.saveDoc(slug, step.content, { expectedText: step.written });
+          write.files = write.files.filter((file) => file.slug !== slug);
         }
         lastWriteRef.current = null;
         withdrawUndoToast();
         toast.show(t("manualWrite.undone"), "info");
       } catch {
-        toast.show(t("manualWrite.undoFailed"), "error");
+        // A file already put back is out of `write`, so another Undo tries only what is left.
+        toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
       }
     },
     [readText, t, toast, withdrawUndoToast],
@@ -116,9 +119,12 @@ export function useManualWriteUndo({
       writeCountRef.current += 1;
       const id = writeCountRef.current;
       const files: ManualFileWrite[] = [{ slug, before, after }];
-      if (alsoSlug !== undefined) files.push({ slug: alsoSlug, before: alsoBefore, after: await readText(alsoSlug) });
+      if (alsoSlug !== undefined) {
+        const alsoAfter = await readText(alsoSlug);
+        if (alsoAfter !== alsoBefore) files.push({ slug: alsoSlug, before: alsoBefore, after: alsoAfter });
+      }
       lastWriteRef.current = { id, folder: folderRef.current, files };
-      undoToastIdRef.current = toast.show(message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
+      undoToastIdRef.current = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
       return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],

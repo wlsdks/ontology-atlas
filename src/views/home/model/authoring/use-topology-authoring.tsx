@@ -339,27 +339,27 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       }
       try {
         let written: string | null = null;
+        let linked = true;
         await runManualWrite({
           slug: built.slug,
           write: async () => {
             const made = await vault.createNodeDoc(node);
             written = made.text;
             if (!container) return;
-            // Only the container's own list says it holds the new concept, so one that will not take
-            // the line leaves no concept behind either.
+            // Only the container's own list says it holds the new concept. A container that refuses the
+            // line (no `uid:` yet, or changed since it was read) keeps the concept, and the notice says so.
             try {
               await vault.updateFrontmatter(container.vaultSlug, {}, {
                 expectedMtime: container.mtime,
                 relation: { to: { relation: "contains", target: made.slug, targetKind: input.kind } },
               });
-            } catch (error) {
-              await vault.deleteDoc(made.slug, { expectedText: made.text });
-              throw error;
+            } catch {
+              linked = false;
             }
           },
           written: () => written,
           alsoSlug: container?.vaultSlug,
-          message: t("createNode.toastCreated", { name: input.title.trim() }),
+          message: () => t(linked ? "createNode.toastCreated" : "createNode.toastUnlinked", { name: input.title.trim() }),
         });
       } catch (caughtError) {
         const exists = caughtError instanceof Error && caughtError.message.includes("already exists");
@@ -378,6 +378,12 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       return true;
     },
     [runManualWrite, setRouteState, t, toast, vault],
+  );
+  // A domain made in the form beside a selected project goes into it, as one from the project's own row does.
+  const createNodeFromForm = useCallback(
+    (input: CreateNodeInput, options?: { keepOpen?: boolean }) =>
+      createNode(input, { ...options, container: input.kind === "domain" && selectedOntologyNode?.kind === "project" ? nodeEditTarget : null }),
+    [createNode, nodeEditTarget, selectedOntologyNode],
   );
   const addConceptInGroup = useCallback<IndexAddConcept>(
     (group, kind, title) =>
@@ -562,7 +568,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
-    createNode, createNodeDomainOptions, createSelection,
+    createNode: createNodeFromForm, createNodeDomainOptions, createSelection,
     runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, deleteReferrers, deleteConcept,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,

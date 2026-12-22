@@ -166,7 +166,8 @@
     "openSimilar": "열어 보기",
     "createAnyway": "그래도 만들기",
     "keysHint": "Enter로 만들어요. ⌘/Ctrl+Enter는 만들고 다음 개념을 위해 이 카드를 열어 둬요.",
-    "toastCreated": "“{name}” 만들었어요"
+    "toastCreated": "“{name}” 만들었어요",
+    "toastUnlinked": "“{name}” 도메인을 만들었지만 프로젝트에 잇지 못했어요. 프로젝트 문서의 domains에 직접 적어 주세요."
   },
   "explanationEdit": {
     "saved": "설명 저장됨",
@@ -429,7 +430,8 @@
       "title": "이 폴더에 문서 {count}개가 있어요",
       "body": "지금 바로 읽을 수 있어요. 지도에는 프로젝트나 기능처럼 종류가 적힌 문서만 나와서 아직 비어 있어요.",
       "cta": "문서 열기"
-    }
+    },
+    "checking": "이 컴퓨터에 어떤 에이전트가 있는지 확인하고 있어요…"
   },
   "manualWrite": {
     "undo": "되돌리기",
@@ -437,7 +439,8 @@
     "undoChanged": "되돌리지 않았어요. 그 뒤에 디스크에서 파일이 바뀌었어요.",
     "undoNotLatest": "가장 최근 변경만 되돌릴 수 있어요.",
     "undoOtherFolder": "되돌리지 않았어요. 다른 폴더에서 한 변경이에요.",
-    "undoFailed": "되돌리지 못했어요. 파일은 그대로예요."
+    "undoFailed": "되돌리지 못했어요. 파일은 그대로예요.",
+    "undoPartly": "일부만 되돌렸어요. 파일을 확인한 뒤 다시 되돌려 보세요."
   },
   "conceptEdit": {
     "renamed": "이름을 바꿨어요: “{from}” → “{to}”",

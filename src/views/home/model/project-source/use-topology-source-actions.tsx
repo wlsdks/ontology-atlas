@@ -3,6 +3,7 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologySourceReadiness } from "./use-topology-source-readiness";
 
 import { copyText } from "@/shared/lib/clipboard/copy-text";
+import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useMemo } from "react";
 import { copyHandoffWithFeedback } from "../../lib/project-source/copy-handoff-with-feedback";
@@ -47,9 +48,12 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
       return;
     }
     if (action === "repair_source_path") {
-      if (projectSource.repairTarget) {
-        selectNode(projectSource.repairTarget.nodeId);
-        setFullDetailSlug(projectSource.repairTarget.nodeId);
+      const target = projectSource.repairTarget;
+      if (target) {
+        closeKeepingUnsavedText(() => {
+          selectNode(target.nodeId);
+          setFullDetailSlug(target.nodeId);
+        });
       }
       return;
     }
@@ -57,8 +61,10 @@ export function useTopologySourceActions({ toast, datasheetModel, topologyPrefer
       // Finding the file that carries each concept is reading code, so the step is a request an agent can run.
       const request = t("nodeDatasheet.sourceRoleRequest");
       if (askAgent) {
-        setFullDetailSlug(null);
-        askAgent(request);
+        closeKeepingUnsavedText(() => {
+          setFullDetailSlug(null);
+          askAgent(request);
+        });
         return;
       }
       await copyHandoffWithFeedback({

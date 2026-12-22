@@ -166,7 +166,8 @@
     "openSimilar": "打开它",
     "createAnyway": "仍然创建",
     "keysHint": "按 Enter 创建。⌘/Ctrl+Enter 创建后保持此卡片打开，方便继续添加。",
-    "toastCreated": "已创建“{name}”"
+    "toastCreated": "已创建“{name}”",
+    "toastUnlinked": "已创建“{name}”，但未能连接到项目。请把它写进项目文档的 domains。"
   },
   "explanationEdit": {
     "saved": "说明已保存",
@@ -429,7 +430,8 @@
       "title": "此文件夹中有 {count} 篇文档",
       "body": "现在就可以阅读。地图只显示写有类型（如项目、功能）的文档，所以还是空的。",
       "cta": "打开文档"
-    }
+    },
+    "checking": "正在检查这台电脑上有哪些代理…"
   },
   "manualWrite": {
     "undo": "撤销",
@@ -437,7 +439,8 @@
     "undoChanged": "未撤销：那次更改之后，磁盘上的文件已被修改。",
     "undoNotLatest": "只能撤销最近的一次更改。",
     "undoOtherFolder": "未撤销：该更改是在另一个文件夹中做的。",
-    "undoFailed": "无法撤销，文件没有变化。"
+    "undoFailed": "无法撤销，文件没有变化。",
+    "undoPartly": "只撤销了一部分。请先检查文件，然后再次撤销。"
   },
   "conceptEdit": {
     "renamed": "已重命名：“{from}” → “{to}”",
