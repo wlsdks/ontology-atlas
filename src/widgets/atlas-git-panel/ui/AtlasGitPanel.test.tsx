@@ -1686,6 +1686,11 @@ describe("AtlasGitPanel single-document revert", () => {
     const step = await screen.findByTestId("atlas-git-restore-step");
     expect(step).toHaveTextContent("docs/capabilities/foo.md");
     expect(step).toHaveTextContent("커밋하지 않은 변경으로 남아요");
+    // The document is uncommitted and the diff carries no lines for it, as past the diff ceiling:
+    // the loss is still said, and Discard cannot bring it back.
+    expect(step).toHaveTextContent("커밋하지 않은 변경이 있는데, 그것도 같이 사라져요");
+    expect(step).toHaveTextContent("버리기를 눌러도 돌아오지 않아요");
+    expect(step).not.toHaveTextContent("마음이 바뀌면 버리기로");
     expect(restoreCalls()).toHaveLength(0);
 
     fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
@@ -1824,6 +1829,8 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(await screen.findByTestId("atlas-git-restore-step")).toHaveTextContent(
       "docs/capabilities/orders.md",
     );
+    // Nothing uncommitted here goes with it, so Discard does undo the restore.
+    expect(screen.getByTestId("atlas-git-restore-step")).toHaveTextContent("마음이 바뀌면 버리기로");
     fireEvent.click(screen.getByTestId("atlas-git-restore-confirm"));
     await waitFor(() => expect(restoreCalls()).toHaveLength(1));
     expect(restoreCalls()[0][1]).toMatchObject({

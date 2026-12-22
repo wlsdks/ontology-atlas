@@ -8,6 +8,7 @@ use vault_document::Document;
 
 use super::changes::{classify_change, file_time, get_porcelain_status};
 use super::classify::first_nonempty_line;
+use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
 use super::runner::{run_git, validate_vault_dir};
 use crate::coded_error::coded;
@@ -269,8 +270,9 @@ pub enum RestoreOver {
 
 /// Restores one document to `source`, uncommitted. Refuses an untracked path
 /// (restoring would delete it), a missing source, a changed `uid`/`slug`/`merged_uids`,
-/// an unreadable file, since `git restore` is identity-blind, and a file that is no longer
-/// what `over` says. Confirm-button only.
+/// an unreadable file, since `git restore` is identity-blind, a file that is no longer
+/// what `over` says, and any document while Git is stopped in a merge, rebase, cherry-pick or
+/// revert, whose incoming side a restore would drop. Confirm-button only.
 #[tauri::command(async)]
 pub fn git_restore_file(
     vault_path: String,
@@ -284,6 +286,12 @@ pub fn git_restore_file(
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
+        // A bisect holds no side to lose: it only checks out commits.
+        if let Some(operation) = operation_in_progress(&repo_root)
+            && operation != "bisect"
+        {
+            return Err(coded("restore-during-operation", operation));
+        }
         let file = repo_root.join(&repo_rel);
         let read_at = file_time(&file);
 

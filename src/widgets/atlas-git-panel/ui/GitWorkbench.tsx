@@ -23,6 +23,7 @@ import { buildTrackModel, type StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import { CommitComposer, SnapshotOutcome } from "./commit-confirm";
+import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { CommitDetail } from "./CommitDetail";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
 import { DetailSection } from "./commit-detail/DetailSection";
@@ -253,6 +254,17 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   const deltaByPath = useMemo(
     () => new Map(diffFiles.map((file) => [file.path, { added: file.added, removed: file.removed }])),
     [diffFiles],
+  );
+  // Read from the changed documents, not the diff: a diff past its ceiling carries no file at all.
+  const uncommitted = useMemo(
+    () =>
+      new Map<string, UncommittedLines>(
+        allDocuments.map(({ entry: { path } }) => {
+          const delta = deltaByPath.get(path);
+          return [path, delta && delta.added + delta.removed > 0 ? delta : "uncounted"];
+        }),
+      ),
+    [allDocuments, deltaByPath],
   );
   const isStale = useCallback((document: ChangedDocument) => Boolean(document.id && staleIds.has(document.id)), [staleIds]);
   const pendingRows = useMemo<PendingRow[]>(
@@ -553,7 +565,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   headline={humanizeStepSubject(t, picked.subject)}
                   concepts={concepts.get(picked.hash) ?? []}
                   files={picked.files ?? []}
-                  pendingDelta={deltaByPath}
+                  uncommitted={uncommitted}
                   onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others, shownState(path))}
                   restoreBusy={writeBusy}
                   onJumpToCommit={props.onJumpToCommit}

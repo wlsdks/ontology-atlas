@@ -3,7 +3,8 @@ import { DocumentConfirmStep } from "./DocumentConfirmStep";
 
 /**
  * Discard one document's uncommitted changes. Worded apart from restore: git holds no copy, so
- * nothing brings them back. The count comes from the parsed diff on screen.
+ * nothing brings them back. The count comes from the parsed diff on screen; without one the
+ * confirm gives no number.
  */
 export function DiscardDock({
   t,
@@ -37,7 +38,9 @@ export function DiscardDock({
         <p className="text-label leading-prose text-[color:var(--color-text-secondary)]">
           {status === "deleted"
             ? t("discardConfirmDeleted")
-            : t("discardConfirmBody", { added: delta?.added ?? 0, removed: delta?.removed ?? 0 })}
+            : delta && delta.added + delta.removed > 0
+              ? t("discardConfirmBody", { added: delta.added, removed: delta.removed })
+              : t("discardConfirmUncounted")}
         </p>
         <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
           {t("discardConfirmOthers", { count: others })}
