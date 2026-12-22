@@ -50,6 +50,7 @@ impl Whole {
     }
 
     /// The texts alone, by name.
+    #[cfg(unix)]
     fn texts(&self) -> BTreeMap<&str, &[u8]> {
         let texts = self.files.iter();
         texts
