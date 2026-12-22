@@ -4,31 +4,41 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use super::drawing::{Drawing, drawn};
 use super::lights::{Lit, lit_files};
 use super::plan::Plan;
 use super::{FieldLightsRead, FieldRead, FieldStatus};
-use crate::work_status::activity::uncommitted::{self, Uncommitted, UncommittedLists};
+use crate::work_status::activity::uncommitted::{self, Change, Uncommitted, UncommittedLists};
 use crate::work_status::lease::Lease;
 use crate::work_status::step_trail::{OpenedFile, opened_files};
 use crate::work_status::tracked_files::{self, Lists, TrackedFiles};
 
 const HELD_AFTER_LAST_ASK: Duration = Duration::from_secs(10);
 
-/// One ask at a time brings the names up to date. Lock order: `ASKING`, then `FIELD`; `forget`
-/// takes `FIELD` alone, so it never waits for Git.
-static ASKING: Mutex<()> = Mutex::new(());
+/// One ask at a time brings the names up to date. Lock order: `ASKING`, then `FIELD`.
+pub(super) static ASKING: Mutex<()> = Mutex::new(());
 static FIELD: Mutex<Option<Field>> = Mutex::new(None);
-static LEASE: Lease = Lease::new(HELD_AFTER_LAST_ASK, forget);
+static LEASE: Lease = Lease::new(HELD_AFTER_LAST_ASK, forget_unless_asked);
 /// Never used twice in an app run, so a page's old generation cannot name a newer field's dot.
 static LAST_GENERATION: AtomicU64 = AtomicU64::new(0);
 
-pub(super) fn forget() {
-    tracked_files::forget();
-    *held_field() = None;
+/// An ask under way keeps the names, however long Git runs, and renews the lease as it ends.
+pub(super) fn forget_unless_asked() {
+    if let Some(_free) = asking_unless_busy() {
+        tracked_files::forget();
+        *held_field() = None;
+    }
+}
+
+fn asking_unless_busy() -> Option<MutexGuard<'static, ()>> {
+    match ASKING.try_lock() {
+        Ok(asking) => Some(asking),
+        Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
 }
 
 fn held_field() -> MutexGuard<'static, Option<Field>> {
@@ -36,13 +46,16 @@ fn held_field() -> MutexGuard<'static, Option<Field>> {
 }
 
 /// The field of the listed worktrees among `worktree_ids` and the main checkout, laid out in
-/// `width` by `height` px.
+/// `width` by `height` px. `None` on Windows, which reads no names.
 pub(in crate::work_status) fn read(
     root: &Path,
     worktree_ids: &[String],
     width: u32,
     height: u32,
 ) -> Option<FieldRead> {
+    if cfg!(windows) {
+        return None;
+    }
     let _asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
     brought_up_to_date(
         root,
@@ -64,13 +77,17 @@ pub(in crate::work_status) fn names(root: &Path, generation: u64, dot: u32) -> O
 }
 
 /// The lit files that changed since the answer of serial `since`. Brings the field up to date
-/// first, so a commit or a new file shows here as a newer generation.
+/// first, so a commit or a new file shows here as a newer generation. `None` on Windows, and while
+/// another ask runs, whose Git reads may take seconds.
 pub(in crate::work_status) fn lights(
     root: &Path,
     generation: u64,
     since: Option<u64>,
 ) -> Option<FieldLightsRead> {
-    let _asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
+    if cfg!(windows) {
+        return None;
+    }
+    let _asking = asking_unless_busy()?;
     LEASE.renew();
     let shape = held_field()
         .as_ref()
@@ -172,7 +189,8 @@ impl Field {
         self
     }
 
-    /// Every tracked file of the asked worktrees, and every uncommitted one Git does not track.
+    /// Every tracked file of the asked worktrees, and every untracked one. An added file is tracked
+    /// too, but the activity read may name it before the next list does.
     fn files(&self) -> Vec<Arc<str>> {
         let tracked: &TrackedFiles = self.lists.files();
         let new: HashSet<&str> = self
@@ -184,8 +202,9 @@ impl Field {
                 Uncommitted::TooMany => None,
             })
             .flatten()
+            .filter(|file| matches!(file.change, Change::Untracked | Change::Added))
             .map(|file| file.path.as_str())
-            .filter(|path| !tracked.is_tracked(path))
+            .filter(|path| tracked.worktrees_tracking(path) == 0)
             .collect();
         tracked
             .names()

@@ -12,6 +12,9 @@ use super::FolderKind;
 const DEEPEST_FOLDER: usize = 4;
 /// A repository with fewer files has room to draw every folder.
 const FEW_FILES: usize = 1200;
+/// How far past a limit a folder or the repository must go before it is drawn the other way, so
+/// one that hovers at a limit does not lay the field out again and again.
+const LIMIT_SLACK: f64 = 0.1;
 /// The share of all files under which a root folder joins Other, and one inside joins the loose
 /// files beside it.
 const ROOT_FOLDER_SHARE: f64 = 0.011;
@@ -109,10 +112,19 @@ struct Limits {
     grid: f64,
 }
 
+/// Whether `files` stay under `limit`, `was_under` in the plan before; `None` without one.
+fn is_under(files: usize, limit: f64, was_under: Option<bool>) -> bool {
+    let slack = match was_under {
+        Some(true) => 1.0 + LIMIT_SLACK,
+        Some(false) => 1.0 - LIMIT_SLACK,
+        None => 1.0,
+    };
+    (files as f64) < limit * slack
+}
+
 impl Limits {
-    fn of(files: usize) -> Self {
+    fn of(files: usize, few: bool) -> Self {
         let all = files as f64;
-        let few = files < FEW_FILES;
         Self {
             root_folder: all * ROOT_FOLDER_SHARE,
             inner_folder: if few { 0.0 } else { all * INNER_FOLDER_SHARE },
@@ -126,27 +138,34 @@ impl Limits {
 }
 
 impl Plan {
-    /// O(files log files).
-    pub(super) fn of(files: &[Arc<str>]) -> Self {
+    /// The plan of `files` that follows `planned`, unless that held nothing. O(files log files).
+    pub(super) fn of(files: &[Arc<str>], planned: &Self) -> Self {
+        let planned = (!planned.cells.is_empty()).then_some(planned);
+        let of_few_files = is_under(
+            files.len(),
+            FEW_FILES as f64,
+            planned.map(|plan| plan.of_few_files),
+        );
         let mut grids = Vec::new();
         let cells = cells_of(
             Folder::of(files),
             "",
             0,
-            &Limits::of(files.len()),
+            planned.map(|plan| plan.cells.as_slice()),
+            &Limits::of(files.len(), of_few_files),
             &mut grids,
         );
         Self {
             cells,
             grids,
-            of_few_files: files.len() < FEW_FILES,
+            of_few_files,
         }
     }
 
     /// Holds exactly `files` from now on, each file it held already in its slot unless the plates
     /// had to change. Whether any slot means another file than before. O(files log files).
     pub(super) fn follow(&mut self, files: &[Arc<str>]) -> bool {
-        let fresh = Self::of(files);
+        let fresh = Self::of(files, self);
         if !same_plates(&self.cells, &fresh.cells, 1) {
             *self = fresh;
             return true;
@@ -180,11 +199,13 @@ impl Plan {
 }
 
 /// The parts of a folder `depth` folders from the top, largest first: each folder large enough,
-/// then one pool of the files directly in it and in its small folders.
+/// then one pool of the files directly in it and in its small folders. `planned` are its parts in
+/// the plan before.
 fn cells_of(
     folder: Folder<'_>,
     path: &str,
     depth: usize,
+    planned: Option<&[Cell]>,
     limits: &Limits,
     grids: &mut Vec<Grid>,
 ) -> Vec<Cell> {
@@ -196,10 +217,16 @@ fn cells_of(
     let mut pool = folder.files;
     let mut parts = Vec::new();
     for (name, inner) in folder.folders {
-        if (inner.count as f64) < pooled_under {
+        let inner_path = if path.is_empty() {
+            name.to_string()
+        } else {
+            format!("{path}/{name}")
+        };
+        let before = planned.map(|cells| cells.iter().find(|cell| cell.path == inner_path));
+        if is_under(inner.count, pooled_under, before.map(|cell| cell.is_none())) {
             pool.extend(inner.all_files());
         } else {
-            parts.push((Some(name), inner));
+            parts.push((Some((inner_path, before.flatten())), inner));
         }
     }
     if !pool.is_empty() {
@@ -215,23 +242,28 @@ fn cells_of(
     parts.sort_by_key(|(_, part)| std::cmp::Reverse(part.count));
     parts
         .into_iter()
-        .map(|(name, part)| {
-            let (kind, path) = match name {
-                Some(name) if path.is_empty() => (FolderKind::Folder, name.to_string()),
-                Some(name) => (FolderKind::Folder, format!("{path}/{name}")),
-                None if depth == 0 => (FolderKind::Other, String::new()),
-                None => (FolderKind::Loose, String::new()),
+        .map(|(own, part)| {
+            let (kind, path, before) = match own {
+                Some((path, before)) => (FolderKind::Folder, path, before),
+                None if depth == 0 => (FolderKind::Other, String::new(), None),
+                None => (FolderKind::Loose, String::new(), None),
             };
+            let before = before.map(|cell| &cell.inside);
+            let was_grid = before.map(|inside| matches!(inside, Inside::Grid));
             let weight = part.count;
             let first = grids.len();
             let is_grid = depth + 1 >= DEEPEST_FOLDER
                 || part.folders.is_empty()
-                || (weight as f64) < limits.grid;
+                || is_under(weight, limits.grid, was_grid);
             let inside = if is_grid {
                 grids.push(Grid::of(part.all_files().into_iter().cloned().collect()));
                 Inside::Grid
             } else {
-                Inside::Cells(cells_of(part, &path, depth + 1, limits, grids))
+                let planned = match before {
+                    Some(Inside::Cells(cells)) => Some(cells.as_slice()),
+                    _ => None,
+                };
+                Inside::Cells(cells_of(part, &path, depth + 1, planned, limits, grids))
             };
             Cell {
                 kind,

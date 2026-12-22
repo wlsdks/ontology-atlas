@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+#[cfg(test)]
+pub(super) use lists::Unlisted;
 #[cfg_attr(
     not(test),
     expect(unused_imports, reason = "no step's path is resolved yet")
@@ -141,8 +143,8 @@ impl TrackedFiles {
         self.names.keys()
     }
 
-    pub(super) fn is_tracked(&self, name: &str) -> bool {
-        self.names.contains_key(name)
+    pub(super) fn worktrees_tracking(&self, name: &str) -> u32 {
+        self.names.get(name).map_or(0, |bits| bits.count_ones())
     }
 
     /// The tracked file `absolute` names in the deepest listed worktree, never one of a worktree
