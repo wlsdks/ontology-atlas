@@ -88,7 +88,7 @@ pub(crate) struct FieldRead {
     pub(crate) leaves: Vec<FieldLeaf>,
     /// Base64 of little-endian u16 pairs x, y in 1/16 px, by dot. 65535, 65535: a hole.
     pub(crate) positions: String,
-    /// Worktrees whose names could not be read or passed 100,000.
+    /// Worktrees whose names could not be read, passed a limit, or came past the 64 listed.
     pub(crate) left_out: Vec<String>,
 }
 

@@ -13,10 +13,11 @@ use serde::{Deserialize, Serialize};
 use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
 use super::Reading;
-use super::records::read_record;
-use super::steps::{ToolUseStep, ToolUseSteps};
-use super::tail::{Appended, Cursor, read_small, read_within};
-use super::trail::{AgentSteps, Trail};
+use super::file_read::{FileRead, first_time};
+use super::records::Record;
+use super::steps::ToolUseStep;
+use super::tail::read_small;
+use super::trail::AgentSteps;
 use super::worktree_of;
 
 const META_MAX_BYTES: u64 = 64 * 1024;
@@ -106,14 +107,11 @@ pub(crate) struct Subagent {
     finished: bool,
     /// When the meta file was made: the subagent's start when its first records went unread.
     created_ms: Option<i64>,
-    transcript: Cursor,
+    pub(crate) file: FileRead,
     first_record_ms: Option<i64>,
     last_record_ms: Option<i64>,
     /// `newest_sign_ms` as of the last read.
     last_seen_ms: Option<i64>,
-    tool_uses: ToolUseSteps,
-    /// With steps: its last steps.
-    trail: Trail,
     /// The first read that found it no longer among those followed.
     pub(crate) left_at_ms: Option<i64>,
 }
@@ -220,10 +218,15 @@ impl Subagent {
         if says != MetaSays::Running {
             return says;
         }
-        if let Some(appended) =
-            read_within(&transcript_path(folder, id), &mut self.transcript, budget)
+        if let Some(records) = self
+            .file
+            .onward(&transcript_path(folder, id), budget, reading)
         {
-            self.take(&appended, reading);
+            for record in &records {
+                self.file.take(record, reading.now_ms);
+            }
+            self.file.settle(reading.now_ms);
+            self.take_times(&records);
         }
         self.last_seen_ms = self.newest_sign_ms(folder, id);
         MetaSays::Running
@@ -269,24 +272,13 @@ impl Subagent {
         MetaSays::Running
     }
 
-    fn take(&mut self, appended: &Appended, reading: &Reading) {
-        let now_ms = reading.now_ms;
-        for line in appended.lines.split(|byte| *byte == b'\n') {
-            let Some(record) = read_record(line, reading.steps) else {
-                continue;
-            };
-            self.trail.take(&record);
-            let Some(at_ms) = record.at_ms else {
-                continue;
-            };
-            if appended.from_start && self.first_record_ms.is_none() {
-                self.first_record_ms = Some(at_ms);
-            }
-            self.last_record_ms = Some(self.last_record_ms.map_or(at_ms, |last| last.max(at_ms)));
-            for _ in 0..record.tool_uses {
-                self.tool_uses.add(at_ms, now_ms);
-            }
+    /// Its first record, once its file is read from the start, and its last.
+    pub(crate) fn take_times(&mut self, records: &[Record]) {
+        if self.file.known_from_ms().is_none() && self.first_record_ms.is_none() {
+            self.first_record_ms = first_time(records);
         }
+        let last = records.iter().filter_map(|record| record.at_ms).max();
+        self.last_record_ms = self.last_record_ms.max(last);
     }
 
     /// What the page shows of a known subagent.
@@ -296,13 +288,13 @@ impl Subagent {
         Some(SubagentRun {
             number,
             task: reading.steps.then(|| known.task.clone()),
-            steps: reading.steps.then(|| self.trail.steps(false)),
+            steps: reading.steps.then(|| self.file.trail.steps(false)),
             kind: known.kind.clone(),
             model: known.model.clone(),
             worktree_id: known.worktree_id.clone(),
             started_at_ms: self.first_record_ms.or(self.created_ms),
             last_record_at_ms: self.last_seen_ms,
-            tool_uses: self.tool_uses.read(now_ms),
+            tool_uses: self.file.tool_uses.read(now_ms),
         })
     }
 }

@@ -23,7 +23,7 @@ use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{base_reference, git_read, read_admin_file};
 use super::worktrees::{is_plain_ref_name, points_back};
-use uncommitted::{Uncommitted, UncommittedFile};
+use uncommitted::{Change, Uncommitted, UncommittedFile};
 
 /// A commit subject is text anyone with push access wrote; the page shows at most this much of it.
 pub(crate) const SUBJECT_MAX_CHARS: usize = 200;
@@ -161,6 +161,7 @@ pub(super) fn read_activity(
     id: &str,
     base_branch: Option<&str>,
 ) -> Option<WorktreeActivity> {
+    uncommitted::keep();
     exclusively(|| read_worktree(root, id, base_branch))?
 }
 
@@ -171,7 +172,7 @@ fn exclusively<T>(read: impl FnOnce() -> T) -> Option<T> {
 }
 
 /// The one place for a read; dropping it, on a panic too, frees the place. It stays on the thread
-/// that took it.
+/// that took it. While it is taken the uncommitted lists stay, however long Git runs.
 struct Reading(std::marker::PhantomData<*const ()>);
 
 impl Reading {
@@ -183,6 +184,7 @@ impl Reading {
 impl Drop for Reading {
     fn drop(&mut self) {
         READING.store(false, Ordering::Release);
+        uncommitted::keep();
     }
 }
 
@@ -543,8 +545,9 @@ fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
     }
 }
 
-/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked.
-pub(crate) fn parse_status(text: &str) -> Vec<String> {
+/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, and how each
+/// changed. `git rm --cached` of a kept file gives its path twice: removed, then untracked.
+pub(crate) fn parse_status(text: &str) -> Vec<(Change, String)> {
     let mut paths = Vec::new();
     let mut fields = text.split('\0');
     while let Some(field) = fields.next() {
@@ -561,7 +564,7 @@ pub(crate) fn parse_status(text: &str) -> Vec<String> {
             .nth(before)
             .filter(|path| !path.is_empty())
         {
-            paths.push(path.to_string());
+            paths.push((change_of(field), path.to_string()));
         }
         if field.starts_with('2') {
             fields.next();
@@ -570,23 +573,40 @@ pub(crate) fn parse_status(text: &str) -> Vec<String> {
     paths
 }
 
-/// The first `UNCOMMITTED_HELD` paths, last changed first. One that no longer stats (a deletion)
-/// has no time and comes last. One stat per path, then a sort.
-fn last_changed_first(folder: &Path, paths: &[String]) -> Vec<UncommittedFile> {
+/// By the entry's two letters, the index's and the worktree's.
+fn change_of(entry: &str) -> Change {
+    let letters = entry.split(' ').nth(1).unwrap_or_default();
+    match entry.as_bytes().first() {
+        Some(b'?') => Change::Untracked,
+        Some(b'u') if letters != "DD" => Change::Edited,
+        _ if letters.contains('D') => Change::Removed,
+        _ if letters.contains(['A', 'R', 'C']) => Change::Added,
+        _ => Change::Edited,
+    }
+}
+
+/// The first `UNCOMMITTED_HELD` paths, last changed first; those without a time, such as a removed
+/// file, last. One stat per path, then a sort.
+fn last_changed_first(folder: &Path, paths: &[(Change, String)]) -> Vec<UncommittedFile> {
     let mut timed: Vec<_> = paths
         .iter()
         .take(UNCOMMITTED_HELD)
-        .map(|path| UncommittedFile {
+        .map(|(change, path)| UncommittedFile {
             path: path.clone(),
-            changed_at_ms: std::fs::symlink_metadata(join_git_path(folder, path))
-                .and_then(|meta| meta.modified())
-                .ok()
-                .and_then(|modified| modified.duration_since(SystemTime::UNIX_EPOCH).ok())
-                .and_then(|since| i64::try_from(since.as_millis()).ok()),
+            change: *change,
+            changed_at_ms: (*change != Change::Removed)
+                .then(|| modified_ms(&join_git_path(folder, path)))
+                .flatten(),
         })
         .collect();
     timed.sort_by_key(|file| std::cmp::Reverse(file.changed_at_ms));
     timed
+}
+
+fn modified_ms(path: &Path) -> Option<i64> {
+    let modified = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
+    let since = modified.duration_since(SystemTime::UNIX_EPOCH).ok()?;
+    i64::try_from(since.as_millis()).ok()
 }
 
 /// Joins Git's `/`-separated relative path one component at a time, so it reads the same on

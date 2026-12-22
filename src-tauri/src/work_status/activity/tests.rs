@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    COMMIT_READS, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject, exclusively,
-    join_git_path, last_changed_first, parse_log, parse_status, read_activity,
+    COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject,
+    exclusively, join_git_path, last_changed_first, parse_log, parse_status, read_activity,
+    uncommitted,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
@@ -53,6 +54,7 @@ fn a_subject_keeps_at_most_two_hundred_characters_and_no_control_character() {
 
 #[test]
 fn status_lists_changed_untracked_and_unmerged_paths_with_spaces_and_unicode() {
+    use Change::{Added, Edited, Removed, Untracked};
     let text = "1 .M N... 100644 100644 100644 abc abc src/a file.ts\0\
                 2 R. N... 100644 100644 100644 abc abc R100 new name.ts\0old name.ts\0\
                 u UU N... 100644 100644 100644 100644 a b c 충돌.md\0\
@@ -61,9 +63,28 @@ fn status_lists_changed_untracked_and_unmerged_paths_with_spaces_and_unicode() {
                 # branch.oid abc\0";
     assert_eq!(
         parse_status(text),
-        vec!["src/a file.ts", "new name.ts", "충돌.md", "새 폴더/"]
+        [
+            (Edited, "src/a file.ts".into()),
+            (Change::Added, "new name.ts".into()),
+            (Edited, "충돌.md".into()),
+            (Untracked, "새 폴더/".into())
+        ]
     );
     assert!(parse_status("").is_empty());
+    for (letters, change) in [
+        ("A.", Added),
+        ("AM", Added),
+        (".A", Added),
+        ("AD", Removed),
+        ("D.", Removed),
+        (".D", Removed),
+        ("MD", Removed),
+        (".T", Edited),
+        ("M.", Edited),
+    ] {
+        let entry = format!("1 {letters} N... 100644 100644 100644 abc abc a.ts\0");
+        assert_eq!(parse_status(&entry), [(change, "a.ts".into())], "{letters}");
+    }
 }
 
 #[test]
@@ -84,7 +105,7 @@ fn a_worktree_with_more_than_five_thousand_uncommitted_files_holds_none_of_them(
     fs::write(folder.path().join("file-3.ts"), "x").unwrap();
     for (counted, is_held) in [(5000, true), (5001, false)] {
         let paths: Vec<_> = (0..counted)
-            .map(|index| format!("file-{index}.ts"))
+            .map(|index| (Change::Edited, format!("file-{index}.ts")))
             .collect();
         let files = last_changed_first(folder.path(), &paths);
         assert_eq!(files[0].path, "file-3.ts", "a deleted file comes last");
@@ -289,6 +310,23 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
     for key in ["behind", "unpushed", "committedFiles", "committedCount"] {
         assert!(sent.get(key).is_some(), "{key}");
     }
+}
+
+/// Git may run longer than the lists stay after the last ask.
+#[test]
+fn uncommitted_lists_outlast_a_read_under_way_and_leave_after_it() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = Path::new("/repo");
+    uncommitted::hold(root, "main", Some(Uncommitted::Files(vec![])));
+    let is_held = || uncommitted::current(root).by_worktree.contains_key("main");
+    let reading = Reading::take().expect("no other read runs");
+    uncommitted::forget_unless_reading();
+    assert!(is_held(), "the read under way is an ask");
+    drop(reading);
+    uncommitted::forget_unless_reading();
+    assert!(!is_held());
 }
 
 /// A read that stopped on a panic leaves nothing behind that turns the next read away.
