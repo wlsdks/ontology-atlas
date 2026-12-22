@@ -446,6 +446,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       >
         <div ref={timelineRef} className="flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)]">
           <StepListScroller
+            scrollKey={vaultPath && `${vaultPath}:git:steps`}
             hasMore={historyHasMore}
             busy={props.historyMoreBusy}
             onMore={props.onMoreHistory}

@@ -48,7 +48,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const current = useScreenSearch(search, agentsSearch);
-  const landing = useAgentsLanding();
+  const { landing, remember } = useAgentsLanding();
   const tab = agentsTabOf(current, landing);
   const replaceSearch = useReplaceSearch<AgentsSearch>();
   /* Panels differ in height; swapping them in one frame would drop the scroll position. */
@@ -64,7 +64,9 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 
   const selectTab = (next: string) => {
     const nextTab = AGENTS_VIEW_TABS.find((candidate) => candidate === next);
-    if (nextTab) replaceSearch((previous) => withAgentsTab(previous, nextTab, landing));
+    if (!nextTab) return;
+    remember(nextTab);
+    replaceSearch((previous) => withAgentsTab(previous, nextTab, landing));
   };
   const openMcp = (client: AgentClientId | null) => {
     setMcpClient(client);

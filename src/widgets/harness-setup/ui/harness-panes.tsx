@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 
 /**
  * A Harness tab's body: a list pane and an inspector docked to the right edge, both the full height
@@ -56,9 +57,11 @@ export function HarnessPanes({
   );
 }
 
-export function HarnessListPane({ className, children, ...rest }: ComponentPropsWithRef<'div'>) {
+/** `scrollKey` names the list and its repository, so a person who leaves Harness finds it where they left it. */
+export function HarnessListPane({ className, children, scrollKey = null, ref, ...rest }: ComponentPropsWithRef<'div'> & { scrollKey?: string | null }) {
+  const scroll = useKeptScroll(scrollKey, ref);
   return (
-    <div data-harness-pane="list" className={cn(LIST_PANE, className)} {...rest}>
+    <div ref={scroll} data-harness-pane="list" className={cn(LIST_PANE, className)} {...rest}>
       {children}
     </div>
   );

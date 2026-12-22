@@ -50,7 +50,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 
 /** Where a plain `/agents/` lands: the hook reads the open folder's config files, which this page test has none of. */
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
-vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => landing.tab }));
+vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
 
 const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']> }));
 vi.mock('../model/use-folder-mcp', () => ({

@@ -130,6 +130,7 @@ export function HarnessSectionView({
   showVendorMarks = true,
   initialItem = null,
   experiments = null,
+  scrollScope = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -153,6 +154,8 @@ export function HarnessSectionView({
   initialItem?: string | null;
   /** Context's links from a file to the experiment records that tested it; null draws none. */
   experiments?: ExperimentLinks | null;
+  /** The repository whose lists keep their place while the person is on another screen; `null` keeps none. */
+  scrollScope?: string | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -301,7 +304,7 @@ export function HarnessSectionView({
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
         <HarnessPanes>
-          <HarnessListPane ref={listPane}>
+          <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
             {prelude}
             {header}
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
@@ -595,7 +598,7 @@ export function HarnessSectionView({
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
       <HarnessPanes>
-        <HarnessListPane ref={listPane}>
+        <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
           {prelude}
           {header}
           {skipBlock ? (

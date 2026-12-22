@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type 
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
-import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
@@ -102,6 +102,8 @@ function ShellColumn({ children }: { children: ReactNode }) {
     (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
     [openNewFolder],
   );
+  const folderScope = useVaultSessionIdentityScope();
+  const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
   // The commit that drops `busy` has lifted `inert` off the page: the canvas can take focus now.
@@ -123,6 +125,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       rail={<AppNavRailSlot />}
       overlay={<MapNavigationOverlay />}
       busy={busy}
+      placeKey={`${folderScope}:pane:${pathname}:${shownSlug ?? ''}`}
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
