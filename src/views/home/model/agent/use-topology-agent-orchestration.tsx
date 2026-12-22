@@ -217,6 +217,7 @@ export function useTopologyAgentOrchestration({
       codeGone: (title, path) => tAgent("firstWords.codeGone", { title, path }),
       mapReview: tAgent("firstWords.mapReview"),
       documentsOnly: (count) => tAgent("firstWords.documentsOnly", { count }),
+      codeOnly: tAgent("firstWords.codeOnly"),
       emptyVault: tAgent("firstWords.emptyVault"),
     }),
     [tAgent],

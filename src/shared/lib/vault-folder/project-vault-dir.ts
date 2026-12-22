@@ -24,3 +24,8 @@ export function isNotedCodeFolder(path: string): boolean {
 export function firstMapSource(mapPath: string): string {
   return (isNotedCodeFolder(mapPath) ? null : projectAroundMap(mapPath)) ?? mapPath;
 }
+
+/** Whether a first map is made from code; its README and other notes are then never what is offered to read. */
+export function mapsCode(mapPath: string): boolean {
+  return isNotedCodeFolder(mapPath) || projectAroundMap(mapPath) !== null;
+}

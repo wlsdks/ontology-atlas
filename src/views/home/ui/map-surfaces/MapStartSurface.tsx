@@ -12,7 +12,7 @@ import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
-import { firstMapSource, isNotedCodeFolder } from "@/shared/lib/vault-folder/project-vault-dir";
+import { firstMapSource, mapsCode } from "@/shared/lib/vault-folder/project-vault-dir";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
 const NO_FOLDERS: readonly OutlineFolder[] = [];
@@ -52,7 +52,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const navigate = useNavigate({ from: "/$locale" });
   const contents = vault.manifest ? contentsOfFolder(vault.manifest) : null;
   const source = placeRoot === null ? null : firstMapSource(placeRoot);
-  const isCode = placeRoot !== null && (source !== placeRoot || isNotedCodeFolder(placeRoot));
+  const isCode = placeRoot !== null && mapsCode(placeRoot);
   // Atlas's own README is no document of the person's.
   const documents = isCode ? 0 : plainDocumentCount(vault.manifest) - (vault.manifest?.docs.filter((doc) => doc.frontmatter?.kind === "vault-readme").length ?? 0);
   const holds: MapStartHolds = isCode ? { kind: "code" } : documents > 0 ? { kind: "notes", count: documents } : { kind: "nothing" };
