@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::*;
-use crate::git::repository_files::planted::Planted;
+use crate::git::repository_files::test_support::Planted;
 
 fn planted(label: &str) -> Planted {
     Planted::new(label, &[("a.txt", "one\n"), ("notes/b.txt", "one\n")])

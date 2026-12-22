@@ -84,6 +84,7 @@
   "restore-path-invalid": "该路径不在文件夹内，所以没有动任何内容。",
   "restore-source-invalid": "提交引用无效，所以没有恢复任何内容。",
   "git-restore-failed": "无法恢复文档，它没有被改动。",
+  "git-no-picture": "现在无法显示这张图片。请重新读取更改。",
   "git-command-failed": "该 git 命令执行失败。",
   "git-repository-filter": "没有执行这一步，文档保持原样。此仓库自己的 Git 设置会让这些文档经过一个程序（例如用于加密），而 Atlas 不会启动仓库指定的程序。请在自己的终端中用 Git 执行这一步。",
   "git-conditional-settings": "没有执行这一步。此仓库自己的 Git 设置中有一些只在特定位置生效，因此 Atlas 无法确认它们会在另一个工作文件夹中启动哪些程序。如果您了解这些设置，请在自己的终端中用 Git 执行这一步。",

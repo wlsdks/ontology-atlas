@@ -1,0 +1,296 @@
+//! What the screen is told of a stopped merge.
+
+use super::*;
+
+#[test]
+fn nothing_unfinished_is_nothing_and_so_is_a_folder_with_no_repository() {
+    let planted = Planted::new("merge-none", &[("a.txt", "one\n")]);
+    assert_eq!(stopped(&planted), Value::Null);
+    assert_eq!(asked(&planted), json!({"state": "none"}));
+    let bare = crate::test_folder::TestFolder::plain("merge-no-repository");
+    let vault = bare.to_string_lossy().into_owned();
+    assert_eq!(git_stopped(vault.clone()), Ok(None));
+    assert_eq!(git_merge_abort_ask(vault), Ok(None));
+}
+
+#[test]
+fn a_merge_names_its_branch_its_conflicts_and_how_many_files_came_with_it() {
+    let planted = usual("merge-read");
+    let answer = stopped(&planted);
+    assert_eq!(answer["operation"], "merge");
+    assert_eq!(answer["from"], "side");
+    assert_eq!(answer["clean"], 2);
+    assert_eq!(answer["ready"], false);
+    assert_eq!(answer["commands"], json!([]));
+    assert_eq!(answer["abort"], "offered");
+    assert_eq!(answer["heads"], 1);
+    assert_eq!(answer["sides"], Value::Null);
+    let file = &answer["files"][0];
+    assert_eq!(answer["files"].as_array().unwrap().len(), 1);
+    assert_eq!(file["path"], "a.txt");
+    assert_eq!(file["shape"], "marks");
+    assert_eq!(file["places"], 1);
+    assert_eq!(file["settled"], Value::Null);
+    assert_eq!(file["sides"], json!({"ours": 15, "theirs": 17}));
+    assert_eq!(file["image"], false);
+}
+
+/// The stamp a row of the list has is the one the conflict has, so either press finds the file.
+#[test]
+fn a_conflict_has_the_stamp_of_its_row() {
+    let planted = usual("merge-stamp");
+    let rows = crate::git::repository_changes::git_repository_changes(planted.vault());
+    let rows = json!(rows.unwrap());
+    let mut rows = rows["rows"].as_array().unwrap().iter();
+    let row = rows.find(|row| row["path"] == "a.txt").unwrap();
+    assert_eq!(row["stamp"], file(&planted, "a.txt")["stamp"]);
+}
+
+#[test]
+fn a_text_is_ready_without_an_end_mark_whatever_heading_it_has() {
+    let planted = usual("merge-marks");
+    for (text, is_ready) in [
+        ("Heading\n=======\n\nours and theirs\n", true),
+        ("one\nboth\n>>>>>>> side\n", false),
+        ("<<<<<<< HEAD\none\n", false),
+        ("", true),
+    ] {
+        planted.write("a.txt", text);
+        let answer = stopped(&planted);
+        assert_eq!(answer["ready"], is_ready, "{text}");
+        let settled = is_ready.then_some("edited");
+        assert_eq!(answer["files"][0]["settled"], json!(settled), "{text}");
+    }
+    planted.remove("a.txt");
+    assert_eq!(stopped(&planted)["ready"], false);
+}
+
+#[test]
+fn marks_of_another_length_are_looked_for_where_the_attributes_say_so() {
+    let sides = Sides {
+        before: &[
+            (".gitattributes", "*.md conflict-marker-size=20\n"),
+            ("a.md", COMMON),
+        ],
+        ours: &[Write("a.md", OURS)],
+        theirs: &[Write("a.md", THEIRS)],
+    };
+    let planted = sides.stop("merge-marker-size");
+    assert!(text(&planted, "a.md").unwrap().contains(&"<".repeat(20)));
+    let open = file(&planted, "a.md");
+    assert_eq!(open["shape"], "marks");
+    assert_eq!(open["places"], 1);
+    assert_eq!(open["settled"], Value::Null);
+    planted.write("a.md", "<<<<<<< a quotation\none\n");
+    assert_eq!(settled(&planted, "a.md"), "edited");
+}
+
+#[test]
+fn a_file_without_marks_waits_for_a_choice_and_a_terminal_can_make_it() {
+    let sides = Sides {
+        before: &[
+            ("a.png", "\0one"),
+            ("gone.txt", COMMON),
+            ("lost.txt", COMMON),
+        ],
+        ours: &[
+            Write("a.png", b"\0two!"),
+            Write("gone.txt", OURS),
+            Remove("lost.txt"),
+        ],
+        theirs: &[
+            Write("a.png", b"\0three!"),
+            Remove("gone.txt"),
+            Write("lost.txt", THEIRS),
+        ],
+    };
+    let planted = sides.stop("merge-shapes");
+    let shapes =
+        ["a.png", "gone.txt", "lost.txt"].map(|path| file(&planted, path)["shape"].clone());
+    assert_eq!(shapes, ["pickSide", "deletedThere", "deletedHere"]);
+    let image = file(&planted, "a.png");
+    assert_eq!(image["image"], true);
+    assert_eq!(image["sides"], json!({"ours": 5, "theirs": 7}));
+    assert_eq!(
+        file(&planted, "lost.txt")["sides"],
+        json!({"ours": null, "theirs": 17})
+    );
+    // Edited, but nobody has said which file goes in.
+    planted.write("a.png", b"\0drawn by hand");
+    assert_eq!(settled(&planted, "a.png"), Value::Null);
+    planted.git(&["add", "a.png"]);
+    planted.git(&["rm", "-q", "gone.txt"]);
+    planted.git(&["add", "lost.txt"]);
+    let settled = ["a.png", "gone.txt", "lost.txt"].map(|path| settled(&planted, path));
+    assert_eq!(settled, ["edited", "deleted", "kept"]);
+    assert_eq!(stopped(&planted)["ready"], true);
+    // Written again since: what is staged is no longer what stands there.
+    planted.write("a.png", b"\0drawn once more");
+    assert_eq!(super::settled(&planted, "a.png"), Value::Null);
+}
+
+#[test]
+fn a_picture_gives_the_bytes_of_either_side_and_nothing_else_has_one() {
+    let sides = Sides {
+        before: &[("a.png", "\0one"), ("a.txt", COMMON)],
+        ours: &[Write("a.png", b"\0ours"), Write("a.txt", OURS)],
+        theirs: &[Write("a.png", b"\0\xff\xfe theirs"), Write("a.txt", THEIRS)],
+    };
+    let planted = sides.stop("merge-picture");
+    let of = |path: &str, side| picture(&planted.vault(), path, side);
+    assert_eq!(of("a.png", ConflictSide::Ours), Ok(b"\0ours".to_vec()));
+    assert_eq!(
+        of("a.png", ConflictSide::Theirs),
+        Ok(b"\0\xff\xfe theirs".to_vec())
+    );
+    for path in ["a.txt", "readme.txt", "../a.png", "missing.png"] {
+        assert_eq!(
+            of(path, ConflictSide::Ours),
+            Err("git-no-picture".to_string())
+        );
+    }
+}
+
+#[test]
+fn a_picture_of_nine_megabytes_or_of_a_secret_name_is_not_shown() {
+    let large = vec![0; 9 * 1024 * 1024];
+    let sides = Sides {
+        before: &[
+            ("large.png", "\0one"),
+            (".env", "\0one"),
+            ("id_rsa.png", "\0one"),
+        ],
+        ours: &[
+            Write("large.png", b"\0ours"),
+            Write(".env", b"\0ours"),
+            Write("id_rsa.png", b"\0ours"),
+        ],
+        theirs: &[
+            Write("large.png", &large),
+            Write(".env", b"\0theirs"),
+            Write("id_rsa.png", b"\0theirs"),
+        ],
+    };
+    let planted = sides.stop("merge-large-picture");
+    let shown = file(&planted, "large.png");
+    assert_eq!(shown["image"], false);
+    assert_eq!(
+        shown["sides"],
+        json!({"ours": 5, "theirs": 9 * 1024 * 1024})
+    );
+    let secret = file(&planted, ".env");
+    assert_eq!(secret["image"], false);
+    assert_eq!(secret["sides"], json!({"ours": null, "theirs": null}));
+    let vault = planted.vault();
+    for path in ["large.png", ".env"] {
+        assert!(picture(&vault, path, ConflictSide::Theirs).is_err());
+    }
+}
+
+/// A side that stands in Git as a pointer has the size of the file it points at, and Git cannot put
+/// the two together.
+#[test]
+fn a_pointer_of_git_lfs_gives_the_size_of_its_file_and_no_picture() {
+    let pointer = |size: usize| {
+        format!(
+            "version https://git-lfs.example.invalid/spec/v1\noid sha256:4d7a{size}\nsize {size}\n"
+        )
+    };
+    let (before, ours, theirs) = (pointer(1), pointer(2_000), pointer(3_000));
+    let sides = Sides {
+        before: &[("a.png", &before)],
+        ours: &[Write("a.png", ours.as_bytes())],
+        theirs: &[Write("a.png", theirs.as_bytes())],
+    };
+    let planted = sides.stop("merge-lfs");
+    let shown = file(&planted, "a.png");
+    assert_eq!(shown["shape"], "pickSide");
+    assert_eq!(shown["sides"], json!({"ours": 2_000, "theirs": 3_000}));
+    assert_eq!(shown["image"], false);
+}
+
+/// Both sides gave the file another name: Git lists three names for one file.
+#[test]
+fn a_name_that_both_sides_left_is_settled_once_nothing_stands_there() {
+    let sides = Sides {
+        before: &[("a.txt", COMMON)],
+        ours: &[Move("a.txt", "ours.txt")],
+        theirs: &[Move("a.txt", "theirs.txt")],
+    };
+    let planted = sides.stop("merge-both-renamed");
+    assert_eq!(listed(&planted), ["a.txt", "ours.txt", "theirs.txt"]);
+    assert_eq!(settled(&planted, "a.txt"), "deleted");
+    assert_eq!(file(&planted, "ours.txt")["shape"], "deletedThere");
+    assert_eq!(file(&planted, "theirs.txt")["shape"], "deletedHere");
+}
+
+/// Git tells it was made again by the name the prepared message gives the file.
+#[test]
+fn a_file_that_a_folder_displaced_is_listed_under_one_name_open_and_settled() {
+    let sides = Sides {
+        before: &[("readme.md", "x\n")],
+        ours: &[Write("p/inside.txt", b"ours\n")],
+        theirs: &[Write("p", b"theirs\n")],
+    };
+    let planted = sides.stop("merge-displaced");
+    assert_eq!(listed(&planted), ["p~side"]);
+    assert_eq!(choose(&planted, "p~side", Choice::Keep)["state"], "settled");
+    assert_eq!(listed(&planted), ["p~side"]);
+    assert_eq!(settled(&planted, "p~side"), "kept");
+}
+
+/// A merge driver, or an option of the person's own merge, settles what a merge made again does not.
+#[test]
+fn a_file_the_merge_itself_settled_is_no_conflict() {
+    let sides = Sides {
+        before: &[("a.txt", COMMON), ("both.log", "x\n")],
+        ours: &[Write("a.txt", OURS), Write("both.log", b"x\nours\n")],
+        theirs: &[Write("a.txt", THEIRS), Write("both.log", b"x\ntheirs\n")],
+    };
+    let planted = sides.commit("merge-own-driver");
+    planted.write(".git/info/attributes", "*.log merge=union\n");
+    planted.tries(&["merge", "side"]);
+    assert_eq!(listed(&planted), ["a.txt"]);
+    // Without the attribute the second merge stops at the log too.
+    planted.remove(".git/info/attributes");
+    planted.git(&["checkout", "--ours", "a.txt"]);
+    planted.git(&["add", "a.txt"]);
+    assert_eq!(listed(&planted), ["a.txt"]);
+    let planted = sides.commit("merge-own-option");
+    planted.git(&["merge", "-X", "ours", "--no-commit", "side"]);
+    assert_eq!(listed(&planted), Vec::<String>::new());
+    assert_eq!(stopped(&planted)["ready"], true);
+}
+
+#[cfg(unix)]
+#[test]
+fn before_git_2_38_a_settled_file_stays_listed_until_atlas_closes() {
+    let planted = usual("merge-old-git");
+    let _old = with_git(&planted, "2.37.7", ":");
+    let answer = stopped(&planted);
+    assert_eq!(answer["abort"], "gitTooOld");
+    assert_eq!(answer["files"][0]["shape"], "marks");
+    assert_eq!(answer["clean"], 2);
+    assert_eq!(
+        choose(&planted, "a.txt", Choice::Theirs)["state"],
+        "settled"
+    );
+    assert_eq!(settled(&planted, "a.txt"), "theirs");
+    assert_eq!(choose(&planted, "a.txt", Choice::Ours)["state"], "settled");
+    assert_eq!(settled(&planted, "a.txt"), "ours");
+    assert_eq!(text(&planted, "a.txt").unwrap().as_bytes(), OURS);
+    let command = "git merge --abort";
+    assert_eq!(
+        asked(&planted),
+        json!({"state": "gitTooOld", "command": command})
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn git_2_38_offers_the_abort() {
+    let planted = usual("merge-first-git");
+    let _first = with_git(&planted, "2.38.0", ":");
+    assert_eq!(stopped(&planted)["abort"], "offered");
+    assert_eq!(asked(&planted)["state"], "asks");
+}

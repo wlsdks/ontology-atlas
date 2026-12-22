@@ -84,6 +84,7 @@
   "restore-path-invalid": "This path does not point inside the folder, so nothing was touched.",
   "restore-source-invalid": "The commit reference is not valid, so nothing was restored.",
   "git-restore-failed": "Could not restore the document. It was not changed.",
+  "git-no-picture": "This picture cannot be shown any more. Read the changes again.",
   "git-command-failed": "That git command failed.",
   "git-repository-filter": "Atlas did not do this step, and your documents are as they were. This repository's own Git settings pass these documents through a program, to encrypt them for example, and Atlas starts no program a repository names. Do this step with Git in your own terminal.",
   "git-conditional-settings": "Atlas did not do this step. Some of this repository's own Git settings apply only in certain places, so Atlas could not check which programs they would start in another working folder. If you know these settings, do this step with Git in your own terminal.",

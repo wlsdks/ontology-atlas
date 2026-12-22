@@ -29,10 +29,12 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
+pub(super) use drawn::{Piece, whole, words_apart};
 use hooks::Hooks;
 use lines::GitFileLines;
 use lock::{Lock, quietly};
 use rows::GitChangedRow;
+pub(super) use rows::{Kind, binary_kind};
 
 /// Rows sent at most, in the order they are drawn; `total` still counts every one.
 const MAX_ROWS: usize = 5_000;

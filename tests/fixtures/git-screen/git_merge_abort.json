@@ -1,0 +1,34 @@
+[
+  {
+    "answer": {
+      "kept": [
+        "src/clean.ts"
+      ],
+      "putBack": 1,
+      "state": "aborted"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "an edit on top of the merge"
+  },
+  {
+    "answer": {
+      "state": "changed"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "a file changed since"
+  },
+  {
+    "answer": {
+      "reason": "error: could not do it",
+      "state": "refused"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "Git refuses"
+  }
+]

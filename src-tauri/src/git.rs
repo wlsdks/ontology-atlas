@@ -15,6 +15,7 @@ pub(crate) mod held_text;
 pub(crate) mod history;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
+pub(crate) mod merge_stop;
 pub(crate) mod passages;
 pub(crate) mod recheck;
 pub(crate) mod releases;

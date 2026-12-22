@@ -1,0 +1,72 @@
+[
+  {
+    "answer": {
+      "putBack": null,
+      "state": "settled"
+    },
+    "args": {
+      "choice": "theirs",
+      "path": "cover.png",
+      "stamp": "stamp of cover.png"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "settled"
+    },
+    "args": {
+      "choice": "ours",
+      "path": ".env",
+      "stamp": "stamp of .env"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "putBack": 1,
+      "state": "settled"
+    },
+    "args": {
+      "choice": "delete",
+      "path": "src/theirs-gone.ts",
+      "stamp": "stamp of src/theirs-gone.ts"
+    },
+    "state": "an edited file"
+  },
+  {
+    "answer": {
+      "putBack": null,
+      "state": "settled"
+    },
+    "args": {
+      "choice": "keep",
+      "path": "src/ours-gone.ts",
+      "stamp": "stamp of src/ours-gone.ts"
+    },
+    "state": "every shape"
+  },
+  {
+    "answer": {
+      "state": "changed"
+    },
+    "args": {
+      "choice": "ours",
+      "path": "a.txt",
+      "stamp": "stamp of a.txt"
+    },
+    "state": "a file changed since"
+  },
+  {
+    "answer": {
+      "state": "asks"
+    },
+    "args": {
+      "choice": "ours",
+      "path": "a.txt",
+      "stamp": "stamp of a.txt"
+    },
+    "state": "no room to hold it"
+  }
+]
