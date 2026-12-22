@@ -13,6 +13,9 @@ export const FIRST_TRAIL_ASK_MS = 1000;
 /** How long a hidden page keeps the steps, as Rust keeps its own after the last ask. */
 export const HIDDEN_KEEP_MS = 10_000;
 
+/** What the page holds: one repository's steps, so another's are never drawn, not even once. */
+type HeldTrail = { root: string } & StepTrailState;
+
 const PENDING: StepTrailState = { status: 'pending', hands: new Map() };
 const OFF: StepTrailState = { ...PENDING, status: 'off' };
 const UNSUPPORTED: StepTrailState = { ...PENDING, status: 'unsupported' };
@@ -20,11 +23,11 @@ const UNSUPPORTED: StepTrailState = { ...PENDING, status: 'unsupported' };
 /**
  * Every hand's steps of the last 15 minutes in the repository at `root`, asked while the page is
  * visible and `enabled`, the steps switch, is on. Each ask sends the serial held, so an answer
- * carries only what changed. Switched off, on another repository and 10 s after the page is
- * hidden, nothing is held here, and an answer that lands later is dropped.
+ * carries only what changed. Switched off here or in Rust, on another repository and 10 s after the
+ * page is hidden, nothing is held here, and an answer that lands later is dropped.
  */
 export function useStepTrail(root: string | null, enabled: boolean): StepTrailState {
-  const [state, setState] = useState(PENDING);
+  const [trail, setTrail] = useState<HeldTrail | null>(null);
   const available = isWorkStatusAvailable();
 
   useEffect(() => {
@@ -42,7 +45,7 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     };
     const forget = () => {
       serial = null;
-      setState(PENDING);
+      setTrail(null);
     };
     const ask = async () => {
       const asked = turn;
@@ -53,10 +56,13 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
       if (asked !== turn) return;
       if (answer) {
         serial = answer.serial;
-        setState(held => {
-          const hands = heldAfter(held.hands, answer, Date.now());
-          return held.status === 'read' && hands === held.hands ? held : { status: 'read', hands };
+        setTrail(held => {
+          const hands = heldAfter(held?.hands ?? PENDING.hands, answer, Date.now());
+          return hands === held?.hands ? held : { root, status: 'read', hands };
         });
+      } else {
+        // Rust holds no steps now: a switch went off there, or its last read is long over.
+        forget();
       }
       next = pollAgain(() => void ask(), serial === null ? FIRST_TRAIL_ASK_MS : TRAIL_ASK_MS);
     };
@@ -80,10 +86,11 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
       stopAsking();
       forgetting?.();
       document.removeEventListener('visibilitychange', onVisibility);
-      setState(PENDING);
+      setTrail(null);
     };
   }, [root, enabled, available]);
 
   if (!enabled) return OFF;
-  return available ? state : UNSUPPORTED;
+  if (!available) return UNSUPPORTED;
+  return trail?.root === root ? trail : PENDING;
 }

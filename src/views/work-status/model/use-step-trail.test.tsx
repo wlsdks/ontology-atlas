@@ -67,14 +67,32 @@ describe('useStepTrail', () => {
     expect(native.readStepTrail.mock.lastCall).toEqual(['/repo', null]);
   });
 
-  it('holds nothing of the repository before', async () => {
-    const { result, rerender } = open();
+  it('draws nothing of the repository before, not even once', async () => {
+    const drawn: string[] = [];
+    const { result, rerender } = renderHook(({ root }) => {
+      const read = useStepTrail(root, true);
+      drawn.push(`${root} ${read.hands.size}`);
+      return read;
+    }, { initialProps: { root: '/repo' } });
     await settle(0);
+    expect(drawn).toContain('/repo 1');
     native.readStepTrail.mockResolvedValue(null);
-    rerender({ root: '/other', on: true });
+    rerender({ root: '/other' });
     expect(result.current.hands.size).toBe(0);
+    expect(drawn).not.toContain('/other 1');
     await settle(0);
     expect(native.readStepTrail.mock.lastCall).toEqual(['/other', null]);
+  });
+
+  it('holds nothing once Rust answers that it holds none, and then asks for the whole again', async () => {
+    const { result } = open();
+    await settle(0);
+    expect(result.current.hands.size).toBe(1);
+    native.readStepTrail.mockResolvedValue(null);
+    await settle(TRAIL_ASK_MS);
+    expect(result.current).toEqual({ status: 'pending', hands: new Map() });
+    await settle(FIRST_TRAIL_ASK_MS);
+    expect(native.readStepTrail.mock.lastCall).toEqual(['/repo', null]);
   });
 
   it('asks nothing while hidden, keeps the steps for ten seconds and then holds none', async () => {
