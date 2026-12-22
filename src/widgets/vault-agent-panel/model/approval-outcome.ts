@@ -18,6 +18,7 @@ import { failureCopy, type FailureLookup } from '@/shared/lib/failures/failure-c
  */
 export const NOT_WRITTEN_CODES: ReadonlySet<string> = new Set([
   'held-write-unknown',
+  'source-root-not-granted',
   'tool-not-allowed',
   'tool-arguments-invalid',
   'tools-unavailable',
@@ -58,23 +59,25 @@ function messageOf(failureText: string): string {
  */
 export function approvalOutcome(
   failures: AgentToolApproval['failures'],
-  sentences: { lookup: FailureLookup; callFailed: string },
+  sentences: { lookup: FailureLookup; callFailed: string; sourceAccessRequired: string },
 ): ApprovalOutcome {
+  // Asked again the write is refused again, so the card's own sentence would be false.
+  const lookup: FailureLookup = (code) => (code === 'source-root-not-granted' ? sentences.sourceAccessRequired : sentences.lookup(code));
   const failed = (failures ?? []).map((failure) => {
     // The server's own error reply: its writes apply all or nothing, so a refused call wrote none.
     if (failure.from === 'tool') return { id: failure.id, code: null, unconfirmed: false, sentence: messageOf(failure.text), shareable: false };
     const raw = parseNativeError(failure.text).code;
     const unconfirmed = raw === null || !NOT_WRITTEN_CODES.has(raw);
     // An unconfirmed write never borrows a sentence that says nothing was written.
-    const known = raw !== null && sentences.lookup(raw) !== undefined;
+    const known = raw !== null && lookup(raw) !== undefined;
     return {
       id: failure.id,
       code: raw,
       unconfirmed,
       sentence:
         unconfirmed && !known
-          ? (sentences.lookup(UNCONFIRMED_SENTENCE) ?? sentences.callFailed)
-          : failureCopy(failure.text, sentences.callFailed, sentences.lookup).sentence,
+          ? (lookup(UNCONFIRMED_SENTENCE) ?? sentences.callFailed)
+          : failureCopy(failure.text, sentences.callFailed, lookup).sentence,
       shareable: true,
     };
   });

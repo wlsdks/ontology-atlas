@@ -4,6 +4,7 @@ import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 import type { OpenVaultIdentity } from './open-vault-protocol';
 import type {
+  CodeReach,
   ConceptIndex,
   FolderOrder,
   ListedFolder,
@@ -89,6 +90,16 @@ export function readListedFolder(rootPath: string): Promise<ListedFolder> {
 export function readPickedFolder(rootPath: string): Promise<OpenedFolder> {
   if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
   return invoke('read_picked_folder', { rootPath });
+}
+
+/**
+ * Whether the API-key agent's server can read the code of the map at `rootPath`, and the project
+ * the map stands in when the person opened that too. Rejects with `vault-root-not-granted` or
+ * `vault-path-unresolvable`.
+ */
+export function readCodeReach(rootPath: string): Promise<CodeReach> {
+  if (!isTauri()) return Promise.reject(codedFailure('no-runtime'));
+  return invoke('read_code_reach', { rootPath });
 }
 
 /**

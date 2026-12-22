@@ -157,8 +157,6 @@ export interface AgentTurn {
   status: AgentTurnStatus;
   /** Build from code: the runner allows it `CONSTRUCTION_ROUND_CAP` requests. */
   construction?: true;
-  /** The finalize this build left on the card was applied. */
-  finalizeApplied?: true;
 }
 
 /** Requests a Build from code turn may send, the closing one included; the runner's `CONSTRUCTION_ROUND_CAP` in `rounds.rs`. */

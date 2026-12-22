@@ -14,9 +14,14 @@ const UNTRUSTED_OPEN: &str = "<untrusted_vault_content>\n";
 const UNTRUSTED_CLOSE: &str = "\n</untrusted_vault_content>";
 const HELD_MESSAGE: &str = "Nothing was written yet. The person sees this change on a card when your turn ends and decides. Do not send it again.";
 
+const OUTSIDE_OPENED_FOLDERS: &str = "path_outside_opened_folders";
+/// Beside that code when the call named no path: the map did, so the model has nothing to correct.
+const UNOPENED_SOURCE_MESSAGE: &str = "This map is connected to a code folder the person has not opened. Do not call this again yet. Tell the person that they have to choose that folder in the app first.";
+const ROOT_PATH_REQUIRED_MESSAGE: &str = "Nothing was connected. Call connect_project_source again with rootPath, the absolute folder that holds this project's code.";
+
 const CONNECT_TOOL: &str = "connect_project_source";
 
-/// A binding that leaves its folder to the server, which may infer any folder above the vault.
+/// A binding that leaves its folder to the server, which may keep one or infer any above the vault.
 fn binds_unnamed_folder(name: &str, args: &Json) -> bool {
     name == CONNECT_TOOL
         && match args.get("rootPath") {
@@ -26,19 +31,23 @@ fn binds_unnamed_folder(name: &str, args: &Json) -> bool {
         }
 }
 
-/// The call as it is judged, shown and sent: a binding that names no folder names the project the
-/// person opened, when there is one.
+/// The call as it is judged, shown and sent: a binding that names no folder names the one it means,
+/// when that is certain.
 pub(crate) fn naming_its_folder(
     call: &NormalizedToolCall,
-    opened_project: impl FnOnce() -> Option<String>,
+    folder_to_connect: impl FnOnce(Option<&str>) -> Option<String>,
 ) -> Cow<'_, NormalizedToolCall> {
     if call.args_invalid || !call.args.is_object() || !binds_unnamed_folder(&call.name, &call.args)
     {
         return Cow::Borrowed(call);
     }
-    match opened_project() {
-        Some(project) => Cow::Owned(NormalizedToolCall {
-            args: call.args.with_key("rootPath", Json::String(project)),
+    let project = match call.args.get("projectSlug") {
+        Some(Json::String(project)) => Some(project.as_str()),
+        _ => None,
+    };
+    match folder_to_connect(project) {
+        Some(folder) => Cow::Owned(NormalizedToolCall {
+            args: call.args.with_key("rootPath", Json::String(folder)),
             ..call.clone()
         }),
         None => Cow::Borrowed(call),
@@ -230,11 +239,23 @@ fn error_json(code: &str) -> String {
     ordered_json::to_text(&Json::object(vec![("error", Json::str(code))]))
 }
 
+fn error_with_message(code: &str, message: &str) -> String {
+    ordered_json::to_text(&Json::object(vec![
+        ("error", Json::str(code)),
+        ("message", Json::str(message)),
+    ]))
+}
+
 /// A thrown call goes back to the model as its code alone: the thrown text may hold what a
 /// server answered, which no audit line names.
 pub(crate) fn failed_execution(name: &str, code: &str) -> ToolExecution {
+    let content = if code == OUTSIDE_OPENED_FOLDERS {
+        error_with_message(code, UNOPENED_SOURCE_MESSAGE)
+    } else {
+        error_json(code)
+    };
     ToolExecution {
-        content: error_json(code),
+        content,
         is_error: true,
         outcome: ToolOutcome::Error,
         target: String::new(),
@@ -306,6 +327,17 @@ impl<'a> ToolBranches<'a> {
             ));
         }
         let args = &call.args;
+        // Which folder the call means is not certain, so neither the gate nor a card can judge it.
+        if binds_unnamed_folder(&call.name, args) {
+            return CallEnd::Done(execution(
+                &call.name,
+                args,
+                error_with_message("root_path_required", ROOT_PATH_REQUIRED_MESSAGE),
+                ToolOutcome::ArgsInvalid,
+                true,
+                Vec::new(),
+            ));
+        }
         let question = GateQuestion {
             call_id: &call.id,
             name: &call.name,
@@ -323,10 +355,6 @@ impl<'a> ToolBranches<'a> {
         // An answer of the other kind fails closed: nothing is read, previewed or applied.
         let (send, apply, may_preview) = match answer {
             GateAnswer::Read { send } if tool.read_only => (send, false, false),
-            // Nobody can judge a folder the call does not name, so the person's card does.
-            GateAnswer::Write { .. } if binds_unnamed_folder(&call.name, args) => {
-                (false, false, false)
-            }
             GateAnswer::Write { apply, may_preview } if !tool.read_only => {
                 (false, apply, may_preview)
             }
@@ -337,7 +365,7 @@ impl<'a> ToolBranches<'a> {
                 return CallEnd::Done(execution(
                     &call.name,
                     args,
-                    error_json("path_outside_opened_folders"),
+                    error_json(OUTSIDE_OPENED_FOLDERS),
                     ToolOutcome::Error,
                     true,
                     Vec::new(),

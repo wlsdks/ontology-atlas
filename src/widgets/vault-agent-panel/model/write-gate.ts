@@ -10,8 +10,8 @@ import { writeTouchedPaths } from './write-touched-paths';
  * policy. A read goes when its paths stay in the opened folders. A write applies at once only when
  * Ask before every write is off, the turn's undo snapshot was taken, the policy passes it and the
  * undo store copies every file it touches; any other write waits on the card. A preview, which
- * writes nothing, may run before the card only when it names an opened folder. A binding that names
- * none waits: the runner has already named the opened project where there is one.
+ * writes nothing, may run before the card only when it names an opened folder. The runner settles
+ * which folder a binding means before it asks, so one that names none passes nothing here.
  */
 
 export type GatedToolCall = Extract<AgentTurnEvent, { kind: 'toolCall' }>;

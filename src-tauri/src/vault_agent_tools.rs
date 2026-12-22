@@ -32,8 +32,13 @@ use crate::coded_error::coded;
 use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
 
+mod bound_folders;
+pub(crate) mod code_reach;
+mod connected_folder;
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub(crate) use connected_folder::folder_to_connect;
 
 const REGISTRY_JSON: &str = include_str!("../crates/mcp-server/surface/registry.json");
 const TOOLS_JSON: &str = include_str!("../crates/mcp-server/surface/tools.json");
@@ -134,6 +139,9 @@ pub(crate) struct Program {
     pub client: String,
 }
 
+/// What the model is told of a path no opened folder holds; the read gate's refusal says the same.
+const OUTSIDE_OPENED_FOLDERS: &str = "path_outside_opened_folders";
+
 const DEFAULT_CLIENT: &str = "atlas-vault-agent";
 
 /// The provider the WebView names, kept to a short lowercase word so it cannot pass anything else.
@@ -168,9 +176,10 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 }
 
 /// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
-/// source and not a position the picker refuses (home, a system folder). `read_picked_folder`
-/// tells the page the same answer, which its permission rules go by. Without it the server finds
-/// the repository by itself, which for `<project>/atlas` may be the vault alone.
+/// source and not a position the picker refuses (home, a system folder), nor the container the app
+/// grants to itself. `read_picked_folder` and `read_code_reach` tell the page the same answer, which
+/// its permission rules go by. Without it the server finds the repository by itself, which for
+/// `<project>/atlas` may be the vault alone.
 pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {
         return None;
@@ -179,16 +188,46 @@ pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     // A vault at a filesystem root has no project above it.
     parent.parent()?;
     (crate::vault::grants::is_source_granted(parent)
+        && !is_the_apps_container(parent)
         && crate::vault_root_rejection(parent).is_none()
         && !crate::harness_source::bound_inside_a_hidden_folder(parent)
         && !is_code_itself(vault))
     .then(|| parent.to_path_buf())
 }
 
-/// `project_root` of a vault by the path the page holds, as a call names a folder.
+fn is_the_apps_container(folder: &Path) -> bool {
+    use crate::vault::grants::comparable;
+    crate::vault::location::just_start_container()
+        .is_some_and(|container| comparable(&container) == comparable(folder))
+}
+
+/// `project_root` of a vault by the path the page holds, spelled as the page would: it and the
+/// agents compare paths as text. The page's own parent folder counts only when it leads to that
+/// project, since a vault reached by a link has another one.
 pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
-    let root = project_root(&vault_root(vault_path).ok()?)?;
-    Some(root.to_string_lossy().into_owned())
+    let project = project_root(&vault_root(vault_path).ok()?)?;
+    let spelled = Path::new(vault_path)
+        .parent()
+        .filter(|parent| is_same_folder(parent, &project))
+        .map_or_else(|| plainly_spelled(project), Path::to_path_buf);
+    Some(spelled.to_string_lossy().into_owned())
+}
+
+/// Whether two paths, however they are spelled, lead to one folder.
+fn is_same_folder(one: &Path, other: &Path) -> bool {
+    real_folder(one).is_some_and(|folder| real_folder(other) == Some(folder))
+}
+
+/// Where a path leads; `None` when nothing is there, or the disk may not be asked about it.
+fn real_folder(path: &Path) -> Option<PathBuf> {
+    crate::vault::scope::may_look_at(path)
+        .then(|| confined_files::real_path(path).ok())
+        .flatten()
+}
+
+/// A folder as another program and the page take it: without the `\\?\` Windows may put before it.
+fn plainly_spelled(folder: PathBuf) -> PathBuf {
+    confined_files::real_path(&folder).unwrap_or(folder)
 }
 
 /// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
@@ -221,7 +260,10 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     if let Some(root) = project_root(vault)
         .or_else(|| stands_in_refused_repository(vault).then(|| vault.to_path_buf()))
     {
-        kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
+        kept.push((
+            "OATLAS_REPO_ROOT".into(),
+            plainly_spelled(root).into_os_string(),
+        ));
     }
     kept
 }
@@ -588,6 +630,9 @@ impl Conversations {
             return Err(coded("tool-arguments-invalid", name));
         }
         let vault = vault_root(vault_path)?;
+        if bound_folders::reads_unopened_folder(&vault, name, arguments) {
+            return Err(OUTSIDE_OPENED_FOLDERS.to_string());
+        }
         let key = conversation_key(window, conversation);
         let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
         let mut held = lock(&slot.held);
@@ -721,6 +766,10 @@ impl Conversations {
         };
         let arguments: Value = serde_json::from_str(&write.arguments)
             .map_err(|_| coded("tool-arguments-invalid", &write.name))?;
+        // The card reads this code; `call` answers the model with its own.
+        if bound_folders::reads_unopened_folder(&vault, &write.name, &arguments) {
+            return Err(coded("source-root-not-granted", &write.name));
+        }
         let reply = self.call(
             program,
             window,

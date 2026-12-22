@@ -93,8 +93,9 @@ pub(crate) trait Server {
     fn tools(&self) -> Vec<AgentTool>;
     /// `Err` carries the failure text; only its leading code reaches the model.
     fn call(&mut self, name: &str, args: &Json) -> Result<ServerReply, String>;
-    /// The project the vault stands in, when the person opened that too.
-    fn opened_project(&self) -> Option<String>;
+    /// The code folder a connection of `project` means when it names none; `None` when no folder
+    /// is certain.
+    fn folder_to_connect(&self, project: Option<&str>) -> Option<String>;
 }
 
 /// The panel's answer to each gated call. `None` means the turn was cancelled while it waited;
@@ -448,7 +449,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             if stop.is_requested() {
                 break;
             }
-            let call = naming_its_folder(call, || server.opened_project());
+            let call = naming_its_folder(call, |project| server.folder_to_connect(project));
             let execution: ToolExecution = if index >= AGENT_TOOL_CALLS_PER_ROUND {
                 failed_execution(&call.name, "too_many_tool_calls_this_round")
             } else {

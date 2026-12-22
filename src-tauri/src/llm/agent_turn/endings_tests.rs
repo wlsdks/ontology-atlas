@@ -78,7 +78,7 @@ impl Server for Folder {
         })
     }
 
-    fn opened_project(&self) -> Option<String> {
+    fn folder_to_connect(&self, _project: Option<&str>) -> Option<String> {
         None
     }
 }

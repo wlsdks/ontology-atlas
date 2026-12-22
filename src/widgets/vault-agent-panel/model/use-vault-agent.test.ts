@@ -57,7 +57,7 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
  * ready until it ends. `ready: false` makes the snapshot refuse; `begin` may be held.
  */
 const undo = vi.hoisted(() => ({
-  ready: false, tracked: true, open: new Set<string>(), calls: [] as string[], begin: null as Promise<void> | null,
+  ready: false, tracked: true, open: new Map<string, string>(), taken: 0, calls: [] as string[], begin: null as Promise<void> | null,
 }));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
@@ -66,10 +66,14 @@ vi.mock('@/shared/lib/agent-undo', () => ({
     undo.calls.push('begin');
     await undo.begin;
     if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
-    undo.open.add(conversationId);
-    return { ready: true, turnId: '1' };
+    undo.taken += 1;
+    undo.open.set(conversationId, `${undo.taken}`);
+    return { ready: true, turnId: `${undo.taken}` };
   },
-  endUndoTurn: async (conversationId: string) => { undo.calls.push('end'); undo.open.delete(conversationId); },
+  endUndoTurn: async (conversationId: string, turnId: string) => {
+    undo.calls.push('end');
+    if (undo.open.get(conversationId) === turnId) undo.open.delete(conversationId);
+  },
   isUndoReady: (conversationId: string) => undo.open.has(conversationId),
   noteUndoToolStarted: () => { undo.calls.push('note'); },
   closeUndoGroup: () => { undo.calls.push('close'); },
@@ -77,6 +81,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
 
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { approvalOutcome } from './approval-outcome';
+import { useBuildUnfinished } from './build-unfinished';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -209,6 +214,26 @@ describe('useVaultAgent: a turn that ends badly still ends', () => {
 });
 
 describe('useVaultAgent: Stop', () => {
+  it('keeps the next turn\'s undo when the stopped one ends while the next is writing', async () => {
+    undo.ready = true;
+    let endStopped!: () => void;
+    runner.play = () => new Promise((resolve) => { endStopped = () => resolve('ended'); });
+    const { result } = renderHook(() => useVaultAgent(args()));
+    let stopped!: Promise<void>;
+    await act(async () => { stopped = result.current.send('Fill in payment'); });
+    act(() => { result.current.stop(); });
+
+    runner.play = async (played) => {
+      endStopped();
+      await stopped;
+      const answer = await played.onEvent({ seq: 1, kind: 'toolCall', callId: 'toolu_0', name: 'patch_concept', args: PATCH_ARGS, gate: 'write', previews: false });
+      if (answer) runner.answers.push(answer);
+      return 'ended';
+    };
+    await act(async () => { await result.current.send('And refunds'); });
+    expect(runner.answers).toEqual([{ kind: 'write', apply: true, mayPreview: expect.any(Boolean) as boolean }]);
+  });
+
   it('ends a turn stopped before its first send as stopped, with its notice, and never starts it', async () => {
     let letGo!: () => void;
     undo.begin = new Promise<void>((resolve) => { letGo = resolve; });
@@ -425,13 +450,48 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     });
   });
 
-  it('knows a build was finished once its held finalize is applied, and not before', async () => {
-    runner.streams.push(writeTurn('finalize_project_meaning', { projectSlug: 'projects/p' }, 'held'));
-    const { result } = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await result.current.buildFromCode('Build the map'); });
-    expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
-    await act(async () => { await result.current.apply(); });
-    expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  describe('a build is unfinished until something finalizes the map in that folder', () => {
+    const FINALIZE = ['finalize_project_meaning', { projectSlug: 'projects/p' }] as const;
+    const refused = writeTurn(...FINALIZE, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, outcome: 'error' as const, applied: false } : event));
+    const hook = (over: Partial<UseVaultAgentArgs> = {}) => renderHook(() => ({
+      agent: useVaultAgent({ ...args(), ...over }), here: useBuildUnfinished('/vault'), elsewhere: useBuildUnfinished('/other'),
+    }));
+
+    it.each<[string, AgentTurnEvent[], boolean]>([
+      ['finalized', writeTurn(...FINALIZE, 'applied'), false],
+      ['stopped by itself', writeTurn('patch_concept', PATCH_ARGS, 'applied'), true],
+      ['refused at the end', refused, true],
+      ['its provider failed', [{ seq: 1, kind: 'error', code: 'failed', detail: null }], true],
+    ])('%s', async (_ending, stream, unfinished) => {
+      runner.streams.push(stream);
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      expect([result.current.here, result.current.elsewhere]).toEqual([unfinished, false]);
+    });
+
+    it.each<[string, string | null, boolean]>([
+      ['written', null, false],
+      ['already as the server would write it', 'tools-wrote-nothing: finalize_project_meaning', false],
+      ['refused', 'source-root-not-granted: finalize_project_meaning', true],
+    ])('its finalize applied from the card: %s', async (_what, rejection, unfinished) => {
+      bridge.rejection = rejection;
+      runner.streams.push(writeTurn(...FINALIZE, 'held'));
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      expect(result.current.here).toBe(true);
+      await act(async () => { await result.current.agent.apply(); });
+      expect(result.current.here).toBe(unfinished);
+    });
+
+    it('a later ordinary turn finishes it, and Clear does not', async () => {
+      runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn(...FINALIZE, 'applied'));
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      act(() => { result.current.agent.reset(); });
+      expect(result.current.here).toBe(true);
+      await act(async () => { await result.current.agent.send('Finish it'); });
+      expect(result.current.here).toBe(false);
+    });
   });
 
   it('has the connected code read again after a write, applied at once or from the card', async () => {
@@ -460,7 +520,7 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     await act(async () => { await result.current.send('Fix it'); });
     await act(async () => { await result.current.apply(); });
     expect(result.current.approval?.status).toBe('failed');
-    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
+    expect(approvalOutcome(result.current.approval?.failures, { lookup: () => undefined, callFailed: 'failed', sourceAccessRequired: 'choose it' })).toMatchObject({ notWritten: 1, unconfirmed: 0 });
     expect(result.current.sessionSummary).toEqual({ concepts: 0, relations: 0 });
   });
 

@@ -146,10 +146,13 @@ export function closeUndoGroup(conversationId: string): void {
   turn.queue = turn.queue.then(() => scanGroup(conversationId, turn));
 }
 
-/** Ends the open turn: its last group closes and the list of changes moves. */
-export async function endUndoTurn(conversationId: string): Promise<void> {
+/**
+ * Ends the turn `beginUndoTurn` named: its last group closes and the list of changes moves. A turn
+ * stopped mid-write ends late, when the conversation's next one may be open; that one stays.
+ */
+export async function endUndoTurn(conversationId: string, turnId: string): Promise<void> {
   const turn = openTurns.get(conversationId);
-  if (!turn) return;
+  if (turn?.turnId !== turnId) return;
   openTurns.delete(conversationId);
   await turn.queue;
   try {

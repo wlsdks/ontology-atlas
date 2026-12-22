@@ -113,13 +113,16 @@ const tool = (id: string, path: string): Extract<AcpEvent, { kind: 'tool' }> => 
   kind: 'tool', id, title: `Edit ${path}`, toolKind: 'edit', status: 'completed', rawInput: { file_path: `${ROOT}/${path}` },
 });
 
+/** Ends the turn the store last opened for the conversation. */
+const endOpenTurn = (id: string) => endUndoTurn(id, String(native.store.turn.get(id)));
+
 /** The conversation's panel starts the held request, as `sendTurn` does: told first, then snapshot. */
 async function agentStarts(text = heldText()) {
   const start = { runtimeId: 'claude', sessionId: SESSION, vaultRoot: ROOT, userEventId: 'u', text, startedAt: '' };
   const observer = turns.reportsOf(KEEP).onTurnStarted(start);
   await beginUndoTurn(ROOT, SESSION);
   return async (events: AcpEvent[] = [], ended: AcpTurnCompletion['outcome'] = 'completed') => {
-    void endUndoTurn(SESSION);
+    void endOpenTurn(SESSION);
     await observer?.({ ...start, endedAt: '', outcome: ended, stopReason: null, events });
   };
 }
@@ -144,7 +147,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   // A case that failed midway must not leave its undo turn open for the next.
-  for (const id of [SESSION, 'api-key-chat']) await endUndoTurn(id);
+  for (const id of [SESSION, 'api-key-chat']) await endOpenTurn(id);
   turns.reset();
   conversationRequests.reset();
   chatWaits.reset();
@@ -433,7 +436,7 @@ describe('undo', () => {
   it("shows a turn undone from the conversation's own list", async () => {
     await written('Who approves?', 'one');
     native.store.groups.set(SESSION, native.store.groups.get(SESSION)!.map((group) => ({ ...group, undone: true })));
-    await endUndoTurn(SESSION);
+    await endOpenTurn(SESSION);
     const { announceUndoChanges } = await import('@/shared/lib/agent-undo');
     announceUndoChanges(SESSION);
     await vi.waitFor(() => expect(turnNow()!.phase).toBe('undone'));

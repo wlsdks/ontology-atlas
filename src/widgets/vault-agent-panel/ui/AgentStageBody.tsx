@@ -10,13 +10,13 @@ import { Button } from '@/shared/ui';
 import { approvalOutcome } from '../model/approval-outcome';
 import type { ConceptName } from '../model/concept-names';
 import type { AgentPanelStage } from '../model/panel-stage';
-import type { ConnectedCode } from '../model/use-connected-code';
 import type { useVaultAgent } from '../model/use-vault-agent';
 import { AgentChooseConnection } from './AgentChooseConnection';
 import { AgentEmptyStage } from './AgentEmptyStage';
 import { AgentScopeSheet } from './AgentScopeSheet';
 import { AgentToolApprovalCard } from './AgentToolApprovalCard';
 import { AgentTranscript, type TurnDestination } from './AgentTranscript';
+import { BuildFromCode, type BuildOffer } from './BuildFromCode';
 
 /**
  * What fills the dock under the identity block in each stage: no folder, nothing connected, the
@@ -48,13 +48,7 @@ export function AgentStageBody({
   names: ReadonlyMap<string, ConceptName>;
   headerSubject: string | null;
   firstWordsChips: readonly FirstWordsChip[];
-  build: {
-    code: ConnectedCode;
-    destination: string;
-    busy: boolean;
-    onBuild: () => void;
-    onConnectSource?: () => void;
-  } | null;
+  build: BuildOffer | null;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
@@ -68,6 +62,7 @@ export function AgentStageBody({
   onClose: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
+  const tGrayArea = useTranslations('grayArea');
   const failureLookup = useFailureLookup();
   switch (stage.kind) {
     case 'no-folder':
@@ -106,28 +101,34 @@ export function AgentStageBody({
           />
         </>
       );
-    case 'chat':
+    case 'chat': {
+      const writesWait = agent.approval?.status === 'pending' || agent.approval?.status === 'applying';
+      const buildAgain = build?.unfinished && build.code === 'connected' && !agent.running && !writesWait ? build : null;
       return (
         <>
           {agent.turns.length === 0 ? (
             <AgentEmptyStage chips={firstWordsChips} build={build} onPrefill={onPrefill} />
           ) : (
+            <>
             <AgentTranscript
               turns={agent.turns}
               names={names}
               headerSubject={headerSubject}
               destination={destination}
-              writesWaiting={agent.approval?.status === 'pending' || agent.approval?.status === 'applying'}
               onFocusNode={onFocusNode}
               onHoverSlug={onHoverSlug}
               onPrefill={onPrefill}
               onOpenModels={onOpenModels}
             />
+            {buildAgain ? <BuildFromCode build={buildAgain} /> : null}
+            </>
           )}
           {agent.approval ? (
             <AgentToolApprovalCard
               approval={agent.approval}
-              outcome={approvalOutcome(agent.approval.failures, { lookup: failureLookup, callFailed: t('approval.callFailed') })}
+              outcome={approvalOutcome(agent.approval.failures, {
+                lookup: failureLookup, callFailed: t('approval.callFailed'), sourceAccessRequired: tGrayArea('sourceAccessRequired'),
+              })}
               onApply={() => {
                 onDecide();
                 void agent.apply();
@@ -169,5 +170,6 @@ export function AgentStageBody({
           />
         </>
       );
+    }
   }
 }
