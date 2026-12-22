@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+
+import type { RunningAgent } from './running-board';
+import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, registerSessions, type SessionRegistry } from './session-registry';
+
+const AT = 1_766_400_000_000;
+/** One session's program by its pid, started `pid` seconds into the day. */
+const agent = (pid: number, over: Partial<RunningAgent> = {}) =>
+  ({ key: `agent:${pid}`, pid, startedAtMs: AT + pid * 1000, name: `Sample ${pid}`, line: { kind: 'noStep', sinceMs: null }, ...over }) as RunningAgent;
+const marks = (registry: SessionRegistry) => registry.sessions.map(({ agent: { pid }, key, number, hue }) => ({ pid, key, number, hue }));
+
+describe('registerSessions', () => {
+  it('numbers the sessions found together by when they started', () => {
+    const registry = registerSessions(EMPTY_SESSION_REGISTRY, [agent(30), agent(10), agent(20)], AT);
+    expect(marks(registry)).toEqual([
+      { pid: 10, key: 'k1', number: 1, hue: 1 },
+      { pid: 20, key: 'k2', number: 2, hue: 2 },
+      { pid: 30, key: 'k3', number: 3, hue: 3 },
+    ]);
+  });
+
+  it('recolours and renumbers nobody while seven sessions come and go', () => {
+    const seen = new Map<number | null, string>();
+    let registry = EMPTY_SESSION_REGISTRY;
+    const rounds = [[1], [1, 2, 3], [1, 2, 3, 4, 5, 6, 7], [2, 4, 6, 7], [4, 6, 7], [7], [1, 7]];
+    rounds.forEach((pids, minute) => {
+      registry = registerSessions(registry, pids.map(pid => agent(pid)), AT + minute * 60_000);
+      for (const { pid, key, number, hue } of marks(registry)) {
+        const mark = `${key} ${number} ${hue}`;
+        expect(seen.get(pid) ?? mark).toBe(mark);
+        seen.set(pid, mark);
+      }
+    });
+    expect(marks(registry).map(({ hue }) => hue)).toEqual([1, 2, 3, 4, 5, null, null]);
+  });
+
+  it('frees a number 15 minutes after its session ended, never its key', () => {
+    let registry = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1), agent(2)], AT);
+    registry = registerSessions(registry, [agent(2)], AT);
+    registry = registerSessions(registry, [agent(2), agent(3)], AT + NUMBER_KEPT_MS - 1);
+    expect(marks(registry).map(({ pid, number }) => [pid, number])).toEqual([[1, 1], [2, 2], [3, 3]]);
+    registry = registerSessions(registry, [agent(2), agent(3), agent(4)], AT + NUMBER_KEPT_MS);
+    expect(marks(registry).map(({ pid, number, key }) => [pid, number, key])).toEqual([[4, 1, 'k4'], [2, 2, 'k2'], [3, 3, 'k3']]);
+  });
+
+  it('keeps the number of an ended session the list still draws', () => {
+    const ended = agent(1, { line: { kind: 'ended', endedAtMs: AT, files: null, sinceMs: null } });
+    const registry = registerSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT), [ended], AT + 3 * NUMBER_KEPT_MS);
+    expect(registry.sessions).toMatchObject([{ key: 'k1', number: 1, endedAtMs: AT }]);
+  });
+
+  it('takes a program that reuses a pid as another session', () => {
+    const first = registerSessions(EMPTY_SESSION_REGISTRY, [agent(1)], AT);
+    const second = registerSessions(first, [agent(1, { startedAtMs: AT + 900_000 })], AT + 900_001);
+    expect(second.sessions.map(({ key, number, endedAtMs }) => [key, number, endedAtMs])).toEqual([['k1', 1, AT + 900_001], ['k2', 2, null]]);
+  });
+
+  it('answers itself when a read says nothing new', () => {
+    const agents = [agent(1), agent(2)];
+    const registry = registerSessions(EMPTY_SESSION_REGISTRY, agents, AT);
+    expect(registerSessions(registry, agents, AT + 5000)).toBe(registry);
+  });
+
+  it('gives no key twice after the sessions of another repository', () => {
+    const registry = forgetSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1), agent(2)], AT));
+    expect(marks(registerSessions(registry, [agent(3)], AT))).toEqual([{ pid: 3, key: 'k3', number: 1, hue: 1 }]);
+  });
+});

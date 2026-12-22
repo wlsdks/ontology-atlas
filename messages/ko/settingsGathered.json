@@ -16,10 +16,10 @@
     "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
   },
   "workshop": {
-    "openLabel": "실행 중 화면 열기",
+    "openLabel": "작업 현황 화면 열기",
     "openCaption": "여기서 열거나 g w로 열어요.",
     "openKeywords": "에이전트 열기 워크트리 세션 방 단축키 workshop g w",
-    "readsGroup": "실행 중 화면이 읽는 것",
+    "readsGroup": "작업 현황 화면이 읽는 것",
     "readsCaption": "모두 이 컴퓨터 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
     "sessions": {
       "label": "세션 상태",
@@ -37,14 +37,14 @@
       "keywords": "파일 변경 활동 불빛 에이전트 읽기"
     },
     "load": {
-      "label": "메모리·CPU·GPU",
-      "caption": "에이전트별 사용량과 이 컴퓨터 전체 사용량을 보여 줘요.",
+      "label": "메모리·CPU·GPU·포트",
+      "caption": "에이전트별 사용량과 이 컴퓨터의 다른 프로그램 사용량을 보여 줘요.",
       "keywords": "메모리 CPU GPU 부하 사용량 에이전트 읽기"
     },
     "steps": {
       "label": "에이전트가 하는 일",
       "caption": "에이전트와 서브에이전트가 지금 하는 단계와 걸린 시간을 보여 줘요.",
-      "keywords": "단계 서브에이전트 명령 도구 시간 실행 중 읽기"
+      "keywords": "단계 서브에이전트 명령 파일 도구 시간 작업 현황 읽기"
     }
   },
   "library": {

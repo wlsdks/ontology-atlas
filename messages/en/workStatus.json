@@ -1,5 +1,5 @@
 {
-  "title": "Running",
+  "title": "Monitor",
   "tool": {
     "acp": "Claude Agent in Atlas",
     "claudeCode": "Claude Code",
@@ -12,7 +12,7 @@
     "ended": "Session ended",
     "started": "started {time}",
     "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
-    "waiting": "{count, plural, one {# needs input} other {# need input}}",
+    "waiting": "{count, plural, one {# needs you} other {# need you}}",
     "cleanup": "{count} to clean up",
     "onStage": "{count} on stage",
     "below": "{count} below"
@@ -26,7 +26,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Running is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Monitor is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends, with no network access. Atlas writes nothing.",
     "off": "Atlas does not run {tool}, so no room can say whether its session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "fallback": "Until it can, no room can say whether its session waits for you. Atlas tries again within 10 seconds.",
@@ -55,8 +55,8 @@
       "caption": "Shows when files last changed in each worktree."
     },
     "load": {
-      "label": "Memory, CPU, GPU",
-      "caption": "Shows use per agent and for this whole computer."
+      "label": "Memory, CPU, GPU, ports",
+      "caption": "Shows use per agent and for every other program on this computer."
     },
     "live": {
       "label": "What each agent is doing",
@@ -84,12 +84,12 @@
     "label": "Worktrees at work"
   },
   "pulse": {
-    "status": "While Running is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
+    "status": "While Monitor is open, macOS tells Atlas each time a file changes in one of this repository's worktrees, and Atlas counts the changes. It does not open the files and keeps no file name. Changes inside .git and to files Git ignores are not counted. Counts stay in memory for an hour.",
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Running is open, Atlas reads how much memory and CPU each agent and the commands it started are using, the memory and CPU of a Java program outside them, such as a Gradle daemon, and how busy this Mac's memory, CPU and GPU are. It reads each program's name, never its command line. Nothing is written and nothing leaves this Mac.",
-    "off": "Atlas does not read memory, CPU or GPU use, so This computer shows none.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. It reads a program's name, never its command line or its files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
       "node": "Node.js",
@@ -187,7 +187,7 @@
       "gpu": "GPU above 90% for 30 seconds"
     },
     "queue": "Queue ×{times}",
-    "gap": "While Running was closed",
+    "gap": "Not recorded while this screen was closed",
     "title": "This computer",
     "cores": "<figure>{used}</figure> / {total} cores",
     "memory": "<figure>{used}</figure> / {total} GB",
@@ -255,7 +255,7 @@
     "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}",
     "none": {
       "title": "No agent is running",
-      "body": "Start an agent in one of these worktrees from your terminal, and its work runs along that line."
+      "body": "Start Claude Code or Codex in one of these worktrees from your terminal, and it shows here."
     }
   },
   "foot": {
@@ -295,7 +295,7 @@
     "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
   },
   "live": {
-    "status": "Every 5 seconds while Running is open, Atlas reads from {tool}'s own session files on this computer each agent's and subagent's steps: the command or tool and what it works on, when each started and ended, whether it failed, the last 8 steps, the question it asks, a subagent's task, a script's description and the context size. It keeps them in memory only, never writes them down or sends them, and drops them when you switch this off.",
+    "status": "Every 5 seconds while Monitor is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on and which of this repository's files it opened or changed, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {

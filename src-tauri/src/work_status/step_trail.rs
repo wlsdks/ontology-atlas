@@ -1,13 +1,27 @@
 //! The last 15 minutes of steps of every session and subagent, answered as what changed since the
-//! page's last ask.
+//! page's last ask. Each steps ask publishes what the session files said so far, so an answer
+//! waits on no read and opens no file.
+
+#[cfg(target_os = "macos")]
+mod held;
 
 use std::path::Path;
+#[cfg(target_os = "macos")]
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 
 use super::agent_sessions::plain_text::PlainText;
 use super::command_line::StepKind;
 use super::tracked_files::Act;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use held::Held;
+#[cfg(target_os = "macos")]
+pub(crate) use held::{KnownHand, KnownStep};
+
+/// How far back steps are kept; a session's last eight and any still running stay past it.
+#[cfg(target_os = "macos")]
+pub(crate) const WINDOW_MS: i64 = 15 * 60 * 1000;
 
 /// One hand: a session's lead (`subagent: None`) or a subagent by its number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -100,7 +114,6 @@ pub(crate) struct StepTrailRead {
 }
 
 /// A tracked file one hand opened, for the field's lights.
-#[expect(dead_code, reason = "the field's lights are still a stub")]
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct OpenedFile {
     pub(super) worktree_id: String,
@@ -122,14 +135,52 @@ impl std::fmt::Debug for OpenedFile {
     }
 }
 
-/// Newest first, the last 15 minutes; empty while steps are off. Reads memory only.
-#[expect(dead_code, reason = "the field's lights are still a stub")]
-pub(super) fn opened_files(_root: &Path) -> Vec<OpenedFile> {
-    vec![]
+#[cfg(target_os = "macos")]
+static HELD: Mutex<held::Held> = Mutex::new(held::Held::new());
+
+#[cfg(target_os = "macos")]
+fn held() -> MutexGuard<'static, held::Held> {
+    HELD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What changed since the answer of serial `since`; `None` while steps are off or not asked for.
-/// Reads memory only.
-pub(super) fn read(_root: &Path, _since: Option<u64>) -> Option<StepTrailRead> {
-    None
+/// Newest first, the last 15 minutes, of hands that left too; empty while steps are off. Reads
+/// memory only.
+pub(super) fn opened_files(root: &Path) -> Vec<OpenedFile> {
+    #[cfg(target_os = "macos")]
+    {
+        let tracked = super::tracked_files::current(root);
+        held().opened(root, &tracked, super::agent_sessions::now_ms())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = root;
+        vec![]
+    }
+}
+
+/// What changed since the answer of serial `since`; `None` while steps are off or not asked for,
+/// before their first read, and on every system but macOS. Reads memory only.
+pub(super) fn read(root: &Path, since: Option<u64>) -> Option<StepTrailRead> {
+    #[cfg(target_os = "macos")]
+    {
+        let tracked = super::tracked_files::current(root);
+        held().read(root, &tracked, since)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (root, since);
+        None
+    }
+}
+
+/// Holds what a read of the session files at `root` knows of every hand it lists.
+#[cfg(target_os = "macos")]
+pub(super) fn publish(root: &Path, hands: Vec<KnownHand>, now_ms: i64) {
+    held().publish(root, hands, now_ms);
+}
+
+/// Lets go of every step.
+#[cfg(target_os = "macos")]
+pub(super) fn clear() {
+    held().clear();
 }

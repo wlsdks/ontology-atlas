@@ -1,5 +1,5 @@
 import type { LoadRead } from '../tauri-work-status';
-import { RUN_CLOCK_SPAN_S } from './clock-lanes';
+import { RUN_CLOCK_SPAN_S } from './step-age';
 
 /**
  * This computer's CPU over Running's clock, in page memory only: gone on reload, and starting where

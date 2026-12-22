@@ -1,7 +1,7 @@
 {
   "ariaLabel": "주요 이동",
   "organization": "조직",
-  "forYou": "입력 필요",
+  "forYou": "내 차례",
   "map": "지도",
   "architecture": "하네스",
   "docs": "온톨로지",
@@ -12,9 +12,9 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "리뷰",
-  "workStatus": "실행 중",
+  "workStatus": "작업 현황",
   "hints": {
-    "forYou": "에이전트가 혼자 정하지 않고 남긴 것",
+    "forYou": "내가 허락하거나 답하거나 정해야 하는 일",
     "map": "코드가 하는 일을 이어진 개념으로 그린 지도",
     "changes": "에이전트 작업 뒤에 볼 곳: 리뷰할 것, 미검증 줄, 머지된 변경",
     "projects": "프로젝트를 도메인별로 나눠 각 도메인의 개념을 보여 줘요",
@@ -22,7 +22,7 @@
     "agents": "이 폴더를 읽고 쓰는 코딩 에이전트",
     "architecture": "에이전트가 읽는 것, 막는 것, 검사하는 것",
     "git": "아직 커밋하지 않은 파일과 보내기",
-    "workStatus": "지금 일하는 에이전트와 각자 하는 일, 내 워크트리, 이 컴퓨터의 부하"
+    "workStatus": "에이전트마다 지금 하는 일과 이 컴퓨터 전체의 CPU·메모리·포트"
   },
   "usage": {
     "agentFallback": "에이전트",
@@ -48,5 +48,5 @@
   "measures": "지표",
   "flow": "흐름",
   "today": "오늘",
-  "needsInputBadge": "입력 필요 {count}개"
+  "needsInputBadge": "내 차례 {count}개"
 }

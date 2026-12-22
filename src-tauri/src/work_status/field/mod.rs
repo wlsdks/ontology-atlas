@@ -1,20 +1,23 @@
 //! The field of files: one dot per tracked file, grouped by folder, and which dots are lit. The
 //! page gets the names of folders, of lit files and of the one dot it asks about, never the list.
 
-use std::path::Path;
+mod drawing;
+mod held;
+mod lights;
+mod plan;
+#[cfg(test)]
+mod tests;
 
 use serde::Serialize;
 
 use super::step_trail::HandKey;
 
+pub(super) use held::{lights, names, read};
+
 /// The px a field's side is laid out in; a side outside is clamped.
 pub(super) const MIN_SIDE_PX: u32 = 64;
 pub(super) const MAX_SIDE_PX: u32 = 4095;
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the field's read is still a stub")
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum FieldStatus {
@@ -23,11 +26,7 @@ pub(crate) enum FieldStatus {
     Failed,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the field's read is still a stub")
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum FolderKind {
     Folder,
@@ -89,7 +88,7 @@ pub(crate) struct FieldRead {
     pub(crate) leaves: Vec<FieldLeaf>,
     /// Base64 of little-endian u16 pairs x, y in 1/16 px, by dot. 65535, 65535: a hole.
     pub(crate) positions: String,
-    /// Worktrees whose names could not be read or passed 100,000.
+    /// Worktrees whose names could not be read, passed a limit, or came past the 64 listed.
     pub(crate) left_out: Vec<String>,
 }
 
@@ -185,28 +184,4 @@ impl std::fmt::Debug for FieldLightsRead {
             .field("lights", &self.lights)
             .finish_non_exhaustive()
     }
-}
-
-/// The field of the listed worktrees among `worktree_ids`, laid out in `width` by `height` px.
-pub(super) fn read(
-    _root: &Path,
-    _worktree_ids: &[String],
-    _width: u32,
-    _height: u32,
-) -> Option<FieldRead> {
-    None
-}
-
-/// The files of one dot, 8 at most; `None` when `generation` is not the field's.
-pub(super) fn names(_root: &Path, _generation: u64, _dot: u32) -> Option<Vec<String>> {
-    None
-}
-
-/// The lit files that changed since the answer of serial `since`.
-pub(super) fn lights(
-    _root: &Path,
-    _generation: u64,
-    _since: Option<u64>,
-) -> Option<FieldLightsRead> {
-    None
 }

@@ -8,12 +8,11 @@ import { StateDot } from '@/shared/ui/measure';
 
 import type { ForYouLedger } from '../model/use-for-you-sources';
 import { changeLineOf, kindTitle, WATCH_SESSIONS } from './harness-text';
+import { MONO, PaneScroll, PRIMARY, SECONDARY, STAGE_CENTRE, TERTIARY } from './stage-parts';
 
 /** Decisions the ledger lists, the newest first. */
 const LEDGER_SHOWN = 5;
 
-const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
-const SECONDARY = 'text-[color:var(--color-text-secondary)]';
 /** A figure inside a calm sentence: the sentence's size, the figure's weight and ink. */
 const FIGURE = (chunks: ReactNode) => <b className="font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{chunks}</b>;
 
@@ -26,6 +25,8 @@ export interface CalmProps {
   ledger: ForYouLedger | null;
   /** The lines naming sources that could not be read, drawn instead of the calm sentence. */
   notRead: ReactNode;
+  /** The line saying the page sends nothing, at the sheet's foot. */
+  privacy: ReactNode;
 }
 
 type LedgerEntry =
@@ -34,65 +35,90 @@ type LedgerEntry =
   | { kind: 'never'; key: string; atMs: number; proposal: HarnessImproveKind };
 
 /** Nothing waits: what is still running, what was read, and what was decided before, each in a sentence. */
-export function ForYouCalm({ nowMs, working, documents, ledger, notRead }: CalmProps) {
+export function ForYouCalm({ nowMs, working, documents, ledger, notRead, privacy }: CalmProps) {
   const t = useTranslations('forYou');
   const format = useFormatter();
   const checked = ledger?.checkedAtMs ?? null;
   const facts = [
-    working !== null ? (
-      <div key="working" data-testid="for-you-calm-working">
-        <Sentence>{t.rich('calmFacts.working', { running: working.length, b: FIGURE })}</Sentence>
-        {working.length ? (
-          <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-            {working.map((name) => (
-              <li key={name}>
-                <StateDot tone="live" className={cn('font-mono text-label leading-label', SECONDARY)}>
-                  {name}
-                </StateDot>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    ) : null,
-    documents !== null ? (
-      <Sentence key="questions" testId="for-you-calm-questions">
-        {t.rich('calmFacts.questions', { read: documents, open: 0, b: FIGURE })}
-      </Sentence>
-    ) : null,
-    checked !== null ? (
-      <Sentence key="checked" testId="for-you-calm-checked">
-        {t.rich('calmFacts.checked', { when: checkedText(checked, nowMs, format, t), b: FIGURE })}
-      </Sentence>
-    ) : null,
-  ].filter(Boolean);
+    working !== null
+      ? {
+          key: 'working',
+          said: (
+            <>
+              <Sentence>{t.rich('calmFacts.working', { running: working.length, b: FIGURE })}</Sentence>
+              {working.length ? (
+                <ul className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+                  {working.map((name) => (
+                    <li key={name}>
+                      <StateDot tone="live" className={cn(MONO, TERTIARY)}>
+                        {name}
+                      </StateDot>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          ),
+        }
+      : null,
+    documents !== null ? { key: 'questions', said: <Sentence>{t.rich('calmFacts.questions', { read: documents, open: 0, b: FIGURE })}</Sentence> } : null,
+    checked !== null ? { key: 'checked', said: <Sentence>{t.rich('calmFacts.checked', { when: checkedText(checked, nowMs, format, t), b: FIGURE })}</Sentence> } : null,
+  ].filter((fact) => fact !== null);
   const entries = ledgerEntries(ledger);
   return (
-    <div data-testid="for-you-calm-page" className="mx-auto w-full max-w-[70rem] pt-[9vh]">
-      {notRead ?? (
-        <>
-          <h2 data-testid="for-you-calm" className="text-hero-lg leading-hero-lg font-[var(--font-weight-emphasis)] tracking-[var(--tracking-display)] break-keep text-[color:var(--color-text-primary)]">
-            {t('calm')}
-          </h2>
-          <p className={cn('mt-2 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t('calmBody')}</p>
-        </>
-      )}
-      {facts.length || entries.length ? (
-        <div className="mt-14 grid gap-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-          <div className="flex flex-col gap-5">{facts}</div>
-          {entries.length ? <Ledger entries={entries} /> : null}
+    <div className="flex h-full min-h-0 flex-col">
+      <PaneScroll focusable className="flex-1 px-[var(--for-you-gutter)]">
+        <div className={cn(STAGE_CENTRE, 'min-h-full py-6')}>
+          <div data-testid="for-you-calm-page" className="w-full max-w-[70rem]">
+            {notRead ?? (
+              <>
+                <h2 data-testid="for-you-calm" className={cn('break-keep text-hero leading-hero-lg font-[var(--font-weight-signature)]', PRIMARY)}>
+                  {t('calm')}
+                </h2>
+                <p className={cn('mt-1.5 break-keep text-body-lg leading-body-lg', TERTIARY)}>{t('calmBody')}</p>
+              </>
+            )}
+            {facts.length || entries.length ? (
+              <div className="mt-10 grid gap-10 @min-[1101px]/for-you:grid-cols-2 @min-[1421px]/for-you:gap-14">
+                {facts.length ? (
+                  <section>
+                    <CalmHeading>{t('calmFacts.title')}</CalmHeading>
+                    <ul>
+                      {facts.map((fact) => (
+                        <li key={fact.key} data-testid={`for-you-calm-${fact.key}`} className={CALM_ROW}>
+                          {fact.said}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                {entries.length ? <Ledger entries={entries} /> : null}
+              </div>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      </PaneScroll>
+      <div className="flex-none border-t border-[color:var(--color-divider)] px-[var(--for-you-gutter)] pt-4 pb-4.5">
+        <div className="mx-auto w-full max-w-[70rem]">{privacy}</div>
+      </div>
     </div>
   );
 }
 
-function Sentence({ testId, children }: { testId?: string; children: ReactNode }) {
+/** A row under its divider, on either side of the calm page. */
+const CALM_ROW = 'border-b border-[color:var(--color-divider)] py-3';
+
+function CalmHeading({ id, count, children }: { id?: string; count?: number; children: ReactNode }) {
   return (
-    <p data-testid={testId} className={cn('break-keep text-body-lg leading-body-lg', SECONDARY)}>
+    <h3 id={id} className={cn('mb-2 text-label leading-label font-[var(--font-weight-emphasis)]', SECONDARY)}>
       {children}
-    </p>
+      {count === undefined ? null : <span className={cn('ml-2 font-normal tabular-nums', TERTIARY)}>{count}</span>}
+    </h3>
   );
+}
+
+function Sentence({ children }: { children: ReactNode }) {
+  return <p className={cn('break-keep text-body-lg leading-body-lg', SECONDARY)}>{children}</p>;
 }
 
 function checkedText(atMs: number, nowMs: number, format: ReturnType<typeof useFormatter>, t: ReturnType<typeof useTranslations<'forYou'>>): string {
@@ -130,14 +156,11 @@ function Ledger({ entries }: { entries: readonly LedgerEntry[] }) {
       ? t('recentKept', { date: date(entry.atMs), sessions: entry.sessions ?? 0 })
       : t(entry.kind === 'notNow' ? 'recentNotNow' : 'recentNever', { date: date(entry.atMs) });
   return (
-    <section aria-labelledby="for-you-recent" data-testid="for-you-recent" className="flex min-w-0 flex-col">
-      <h3 id="for-you-recent" className={cn('flex items-baseline gap-2 pb-1.5 text-label leading-label font-[var(--font-weight-signature)]', TERTIARY)}>
-        {t('recent')}
-        <span className="font-normal tabular-nums">{entries.length}</span>
-      </h3>
-      <ul className="flex flex-col">
+    <section aria-labelledby="for-you-recent" data-testid="for-you-recent" className="min-w-0">
+      <CalmHeading id="for-you-recent" count={entries.length}>{t('recent')}</CalmHeading>
+      <ul>
         {entries.map((entry) => (
-          <li key={entry.key} data-testid="for-you-recent-row" data-entry={entry.kind} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 py-2">
+          <li key={entry.key} data-testid="for-you-recent-row" data-entry={entry.kind} className={cn(CALM_ROW, 'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3')}>
             <AtlasIcon name="harness" className={cn('mt-px size-5', TERTIARY)} />
             <span className="flex min-w-0 flex-col">
               <span className={cn('break-keep text-body-lg leading-body-lg font-[var(--font-weight-signature)]', SECONDARY)}>{kindTitle(tImprove, entry.proposal)}</span>

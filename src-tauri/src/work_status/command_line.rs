@@ -1,11 +1,14 @@
 //! One rule for a command an agent runs, whether it was read from a session file or from an Atlas
 //! conversation's request, so masking and cutting are the same everywhere: secret-named values
-//! become `••••` before anything else looks at the text; the lead-in (`cd … &&`, settings,
+//! become `••••` and the home folder `~` before anything else looks at the text; the lead-in (`cd … &&`, settings,
 //! `timeout` and the like) is dropped; the first command left is shown as whole arguments; a file
 //! written from a heredoc shows its program and the file's name; an inline script, loop or block
 //! shows its program and the agent's description, else its line count. Pure: nothing is run,
 //! opened or kept.
 
+#[cfg(any(target_os = "macos", test))]
+mod opened_files;
+mod secrets;
 #[cfg(test)]
 mod tests;
 
@@ -13,6 +16,11 @@ use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::agent_sessions::plain_text::{PlainText, is_line_break, is_removed};
+#[cfg(any(target_os = "macos", test))]
+pub(crate) use opened_files::{NamedFile, files_opened};
+#[cfg(test)]
+use secrets::{MASK, is_secret_name};
+use secrets::{byte_at, is_name_byte, mask_secrets};
 
 /// The shown words, joined by spaces, hold at most this many characters.
 pub(crate) const WORDS_MAX_CHARS: usize = 160;
@@ -20,8 +28,6 @@ pub(crate) const WORDS_MAX_CHARS: usize = 160;
 pub(crate) const FULL_MAX_CHARS: usize = 4096;
 /// A Bash or Task `description`.
 pub(crate) const DESCRIPTION_MAX_CHARS: usize = 80;
-/// What a secret-named value is shown as.
-pub(crate) const MASK: &str = "••••";
 /// A command longer than this is reduced from its first part only; `full` never shows more.
 const INPUT_MAX_BYTES: usize = 256 * 1024;
 const ELLIPSIS: char = '…';
@@ -86,7 +92,7 @@ pub(crate) struct CommandLineRead {
 /// O(length of the command).
 pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandLineRead {
     let command = cut_bytes(command, INPUT_MAX_BYTES);
-    let masked = mask_secrets(command);
+    let masked = shown_text(command);
     let description = description.and_then(|text| masked_line(text, DESCRIPTION_MAX_CHARS));
     let tokens = tokenize(&masked);
     let commands = split_commands(&tokens);
@@ -98,7 +104,7 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
         && !masked.trim().contains('\n')
         && !tokens
             .iter()
-            .any(|token| matches!(token, Token::Operator | Token::Newline))
+            .any(|token| matches!(token, Token::Operator(_) | Token::Newline))
         && !words.is_empty()
         && single_spaced(&words.join(" ")) == single_spaced(&masked);
     CommandLineRead {
@@ -121,7 +127,7 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
 /// Prose an agent wrote (a description, a question, a task) as one masked line of at most
 /// `max_chars`: a secret it quotes is masked as in a command, before it is cleaned and cut.
 pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {
-    PlainText::line(&mask_secrets(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
+    PlainText::line(&shown_text(cut_bytes(text, INPUT_MAX_BYTES)), max_chars)
 }
 
 /// `text` with each run of white space one space: how the shown words are held against what was
@@ -134,8 +140,7 @@ fn single_spaced(text: &str) -> String {
 /// masked and cleaned, as one word. Only the session files read it, and they run on macOS alone.
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn target_line(target: &str, description: Option<&str>) -> StepLine {
-    let masked = mask_secrets(cut_bytes(target, INPUT_MAX_BYTES));
-    let word = clean_word(&masked);
+    let word = clean_word(&shown_text(cut_bytes(target, INPUT_MAX_BYTES)));
     StepLine {
         words: cut_words(
             &[word]
@@ -162,6 +167,41 @@ pub(crate) fn empty_line() -> StepLine {
     }
 }
 
+/// Any text an agent wrote, as a line may show it: secrets masked, the home folder as `~`.
+fn shown_text(text: &str) -> String {
+    let masked = mask_secrets(text);
+    match crate::home::home_folder() {
+        Some(home) => home_as_tilde(&masked, &home.to_string_lossy()),
+        None => masked,
+    }
+}
+
+/// `text` with the folder `home` written `~`, never a longer name that begins with it. O(length).
+fn home_as_tilde(text: &str, home: &str) -> String {
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.is_empty() {
+        return text.to_string();
+    }
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (at, _) in text.match_indices(home) {
+        let end = at + home.len();
+        let next = byte_at(bytes, end);
+        let goes_on = is_name_byte(next)
+            || !next.is_ascii()
+            || (next == b'.' && is_name_byte(byte_at(bytes, end + 1)));
+        if goes_on || (at > 0 && is_name_byte(byte_at(bytes, at - 1))) {
+            continue;
+        }
+        out.push_str(&text[copied..at]);
+        out.push('~');
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
 fn cut_bytes(text: &str, max: usize) -> &str {
     if text.len() <= max {
         return text;
@@ -171,222 +211,6 @@ fn cut_bytes(text: &str, max: usize) -> &str {
         end -= 1;
     }
     &text[..end]
-}
-
-// ---------------------------------------------------------------------------------------------
-// Secrets
-// ---------------------------------------------------------------------------------------------
-
-/// Whether a variable, flag, header or key of this name holds a secret: `*_TOKEN`, `*_KEY`,
-/// `*SECRET*`, `*PASSWORD*`, `Authorization`, a cookie and the like. Case and `-`/`_` do not
-/// matter. Masking a value that was no secret costs a word; missing one would show it.
-pub(crate) fn is_secret_name(name: &str) -> bool {
-    let name: String = name
-        .chars()
-        .map(|c| {
-            if c == '-' {
-                '_'
-            } else {
-                c.to_ascii_uppercase()
-            }
-        })
-        .collect();
-    let name = name.trim_matches('_');
-    ["SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY"]
-        .iter()
-        .any(|part| name.contains(part))
-        || ["TOKEN", "_KEY", "APIKEY", "_PAT", "_AUTH"]
-            .iter()
-            .any(|end| name.ends_with(end))
-        || matches!(
-            name,
-            "AUTHORIZATION" | "PROXY_AUTHORIZATION" | "COOKIE" | "SET_COOKIE" | "AUTH" | "PASS"
-        )
-}
-
-/// Names whose value runs to the end of its quote or line, spaces included (`Bearer x`).
-fn is_header_name(name: &str) -> bool {
-    let upper = name.to_ascii_uppercase().replace('-', "_");
-    matches!(
-        upper.as_str(),
-        "AUTHORIZATION" | "PROXY_AUTHORIZATION" | "COOKIE" | "SET_COOKIE"
-    )
-}
-
-/// Prefixes of tokens that are secrets by their shape alone, whatever names them.
-const TOKEN_PREFIXES: &[&str] = &[
-    "github_pat_",
-    "ghp_",
-    "gho_",
-    "ghu_",
-    "ghs_",
-    "ghr_",
-    "glpat-",
-    "xoxb-",
-    "xoxp-",
-    "xoxa-",
-    "sk_live_",
-    "sk_test_",
-    "sk-",
-    "npm_",
-    "AKIA",
-    "AIza",
-];
-/// A token shape needs at least this many characters after its prefix.
-const TOKEN_MIN_TAIL: usize = 16;
-
-/// The byte at `index`, or NUL past the end: no rule here matches NUL.
-fn byte_at(bytes: &[u8], index: usize) -> u8 {
-    bytes.get(index).copied().unwrap_or(0)
-}
-
-fn is_name_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
-}
-
-/// Characters that end an unquoted value.
-fn ends_value(byte: u8) -> bool {
-    byte.is_ascii_whitespace()
-        || matches!(
-            byte,
-            b'"' | b'\'' | b';' | b'&' | b'|' | b')' | b'(' | b',' | b'}' | b']' | b'<' | b'>'
-        )
-}
-
-/// The text with every secret-named value, URL password and token-shaped word replaced by
-/// `MASK`: `NAME=value`, `NAME: value`, `"name": "value"`, `--name value`, `--name=value`,
-/// `Authorization: Bearer …` to its quote or line end, `scheme://user:password@`. O(length).
-pub(crate) fn mask_secrets(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut copied = 0;
-    let mut index = 0;
-    while index < bytes.len() {
-        // `scheme://user:password@host`
-        if bytes.get(index..).unwrap_or_default().starts_with(b"://")
-            && let Some((colon, at)) = url_password(bytes, index + 3)
-        {
-            out.push_str(&text[copied..=colon]);
-            out.push_str(MASK);
-            copied = at;
-            index = at;
-            continue;
-        }
-        let starts_name = is_name_byte(byte_at(bytes, index))
-            && (index == 0 || !is_name_byte(byte_at(bytes, index - 1)));
-        if !starts_name {
-            index += 1;
-            continue;
-        }
-        let mut end = index;
-        while end < bytes.len() && is_name_byte(byte_at(bytes, end)) {
-            end += 1;
-        }
-        let name = &text[index..end];
-        if let Some(tail) = TOKEN_PREFIXES
-            .iter()
-            .find(|prefix| name.starts_with(**prefix))
-            .map(|prefix| name.len() - prefix.len())
-            && tail >= TOKEN_MIN_TAIL
-        {
-            out.push_str(&text[copied..index]);
-            out.push_str(MASK);
-            copied = end;
-            index = end;
-            continue;
-        }
-        if !is_secret_name(name) {
-            index = end;
-            continue;
-        }
-        let flag = name.starts_with('-');
-        if let Some((value_start, value_end)) = secret_value(bytes, end, flag, name) {
-            out.push_str(&text[copied..value_start]);
-            out.push_str(MASK);
-            copied = value_end;
-            index = value_end;
-        } else {
-            index = end;
-        }
-    }
-    out.push_str(&text[copied..]);
-    out
-}
-
-/// After `://`: the span of a password in `user:password@`, as (the colon, the `@`).
-fn url_password(bytes: &[u8], from: usize) -> Option<(usize, usize)> {
-    let mut colon = None;
-    for (offset, byte) in bytes.get(from..).unwrap_or_default().iter().enumerate() {
-        let at = from + offset;
-        match byte {
-            b'@' => return colon.map(|colon| (colon, at)),
-            b':' if colon.is_none() => colon = Some(at),
-            b'/' | b'?' | b'#' => return None,
-            byte if ends_value(*byte) => return None,
-            _ => {}
-        }
-    }
-    None
-}
-
-/// The span of the value a secret name at `name_end` holds, or `None` when nothing follows it.
-fn secret_value(bytes: &[u8], name_end: usize, flag: bool, name: &str) -> Option<(usize, usize)> {
-    let mut at = name_end;
-    // `"api_key": "x"`: a quote closing the name.
-    if at < bytes.len() && matches!(byte_at(bytes, at), b'"' | b'\'') {
-        at += 1;
-    }
-    let separator = bytes.get(at).copied();
-    match separator {
-        Some(b'=' | b':') => {
-            at += 1;
-            while at < bytes.len() && (byte_at(bytes, at) == b' ' || byte_at(bytes, at) == b'\t') {
-                at += 1;
-            }
-        }
-        // `--token value`
-        Some(b' ' | b'\t') if flag => {
-            while at < bytes.len() && (byte_at(bytes, at) == b' ' || byte_at(bytes, at) == b'\t') {
-                at += 1;
-            }
-            if at >= bytes.len()
-                || byte_at(bytes, at) == b'-'
-                || ends_value(byte_at(bytes, at)) && !is_quote(byte_at(bytes, at))
-            {
-                return None;
-            }
-        }
-        _ => return None,
-    }
-    if at >= bytes.len() {
-        return None;
-    }
-    if is_quote(byte_at(bytes, at)) {
-        let quote = byte_at(bytes, at);
-        let start = at + 1;
-        let mut end = start;
-        while end < bytes.len() && byte_at(bytes, end) != quote && byte_at(bytes, end) != b'\n' {
-            end += if byte_at(bytes, end) == b'\\' { 2 } else { 1 };
-        }
-        let end = end.min(bytes.len());
-        return (end > start).then_some((start, end));
-    }
-    let start = at;
-    let mut end = start;
-    if is_header_name(name) {
-        while end < bytes.len() && !matches!(byte_at(bytes, end), b'"' | b'\'' | b'\n' | b'\r') {
-            end += 1;
-        }
-    } else {
-        while end < bytes.len() && !ends_value(byte_at(bytes, end)) {
-            end += 1;
-        }
-    }
-    (end > start).then_some((start, end))
-}
-
-fn is_quote(byte: u8) -> bool {
-    byte == b'"' || byte == b'\''
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -401,9 +225,24 @@ enum Token {
         value: String,
     },
     Redirect(Redirect),
-    /// `&&`, `||`, `;`, `;;`, `|`, `|&`, `&`, `(`, `)`.
-    Operator,
+    Operator(Operator),
     Newline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Operator {
+    /// `&&`.
+    And,
+    /// `||`.
+    Or,
+    /// `|`, `|&`.
+    Pipe,
+    /// `;`, `;;`.
+    Next,
+    /// `&`.
+    Background,
+    /// `(`, `)`.
+    Paren,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -470,7 +309,14 @@ fn tokenize(text: &str) -> Vec<Token> {
                 let doubled = bytes.get(at + 1) == Some(&byte) && byte != b'(' && byte != b')';
                 let piped_error = byte == b'|' && bytes.get(at + 1) == Some(&b'&');
                 at += if doubled || piped_error { 2 } else { 1 };
-                tokens.push(Token::Operator);
+                tokens.push(Token::Operator(match (byte, doubled) {
+                    (b'&', true) => Operator::And,
+                    (b'&', false) => Operator::Background,
+                    (b'|', true) => Operator::Or,
+                    (b'|', false) => Operator::Pipe,
+                    (b';', _) => Operator::Next,
+                    _ => Operator::Paren,
+                }));
             }
             b'<' | b'>' => {
                 let (redirect, next) = read_redirect(text, at);
@@ -720,7 +566,7 @@ fn split_commands(tokens: &[Token]) -> Vec<Command> {
     let mut current = vec![];
     for token in tokens {
         match token {
-            Token::Operator | Token::Newline => {
+            Token::Operator(_) | Token::Newline => {
                 if !current.is_empty() {
                     commands.push(std::mem::take(&mut current));
                 }
@@ -1014,7 +860,7 @@ fn shown_command(runs: &[Token]) -> Shown {
                     words.push(clean_word(file_name(raw)));
                 }
             }
-            Token::Operator | Token::Newline => {}
+            Token::Operator(_) | Token::Newline => {}
         }
     }
     words.retain(|word| !word.is_empty());

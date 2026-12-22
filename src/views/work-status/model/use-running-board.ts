@@ -24,9 +24,8 @@ export interface ShownBoard {
 }
 
 /**
- * The board shown while the pointer or focus is in the list: every row keeps its group, place and
- * height; a row whose group and line count still hold takes its fresh words, and so does a row whose
- * fold the person just opened or closed, since that change is their own act. Rows that arrive wait
+ * The board shown while the pointer or focus is in the list: every row keeps its group and place,
+ * and takes its fresh words while its state, and so its form, still holds. Rows that arrive wait
  * until the person leaves. O(agents).
  */
 export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoard {
@@ -37,8 +36,7 @@ export function heldBoardOf(held: RunningBoard, fresh: RunningBoard): RunningBoa
       key: group.key,
       agents: group.agents.map(agent => {
         const now = freshByKey.get(agent.key);
-        if (!now || now.group !== agent.group) return agent;
-        return now.lines === agent.lines || now.fold?.open !== agent.fold?.open ? now : agent;
+        return now?.state === agent.state ? now : agent;
       }),
     })),
   };
