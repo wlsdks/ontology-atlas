@@ -280,6 +280,8 @@
       "what": "{agent}の開発サーバー",
       "ask": ":{port}のサーバーを止めますか？",
       "result": "ポート{port}が止まりました · {memory}が戻りました",
+      "stopped": "ポート{port}が止まりました",
+      "notStopped": "ポート{port}のサーバーを止められませんでした。もう一度お試しください。",
       "stillRunning": "ポート{port}はまだ動いています。セッション{number}のターミナルで止めてください。",
       "memory": "約{memory}が戻ります。",
       "step": "セッション{number}がいま実行中：{command}",
@@ -500,8 +502,7 @@
   "resources": {
     "cpu": "CPU {total}コア",
     "memory": "メモリ{total} GB",
-    "freeCores": "{value}コア空き",
-    "freeMemory": "{value} GB空き",
+    "free": "空き",
     "ports": "ポート",
     "programs": "プログラム",
     "cores": "コア",

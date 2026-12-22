@@ -38,7 +38,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.timeline.range', 'workStatus.timeline.unitCores', 'workStatus.timeline.unitMemory', 'workStatus.timeline.tools',
     'workStatus.timeline.failed', 'workStatus.timeline.commit', 'workStatus.timeline.wait', 'workStatus.timeline.recordedFrom',
     'workStatus.timeline.first', 'workStatus.timeline.running', 'workStatus.resources.cpu', 'workStatus.resources.memory',
-    'workStatus.resources.freeCores', 'workStatus.resources.freeMemory', 'workStatus.resources.ports', 'workStatus.resources.programs',
+    'workStatus.resources.ports', 'workStatus.resources.programs',
     'workStatus.resources.cores', 'workStatus.resources.gb', 'workStatus.resources.outside', 'workStatus.resources.count',
     'workStatus.resources.system', 'workStatus.resources.noPorts', 'workStatus.trees.unfinished', 'workStatus.trees.unchanged',
     'workStatus.trees.merged', 'workStatus.trees.uncommitted', 'workStatus.trees.ahead', 'workStatus.trees.behind', 'workStatus.trees.lastCommit',

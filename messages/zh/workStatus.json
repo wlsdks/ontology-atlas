@@ -280,6 +280,8 @@
       "what": "{agent} 的开发服务器",
       "ask": "要停止 :{port} 上的服务器吗？",
       "result": ":{port} 已停止 · 收回 {memory}",
+      "stopped": ":{port} 已停止",
+      "notStopped": "没能停止 :{port} 上的服务器。请再试一次。",
       "stillRunning": ":{port} 仍在运行。请在会话 {number} 的终端里停止它。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
@@ -500,8 +502,7 @@
   "resources": {
     "cpu": "CPU {total} 核",
     "memory": "内存 {total} GB",
-    "freeCores": "剩余 {value} 核",
-    "freeMemory": "剩余 {value} GB",
+    "free": "剩余",
     "ports": "端口",
     "programs": "程序",
     "cores": "核",

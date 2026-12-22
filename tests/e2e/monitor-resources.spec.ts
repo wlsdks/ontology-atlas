@@ -1,0 +1,173 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
+
+import { CALM, LOADED, openResources, outsidePort, sessionPort, TWELVE_LOADED, withLoad } from "./monitor-resources-fixture";
+import { TWELVE } from "./monitor-sessions-fixture";
+import { bridgeCalls, failOnConsoleNoise, setHidden, setLoad, setStop } from "./work-status-bridge";
+
+/**
+ * Monitor's Resources tab with the bridge stubbed: the two bars, the ports and the programs, and the
+ * one act of the page that ends something. Its rules are unit tests beside the code; here they meet
+ * the real page, its five-second samples and a browser's own focus.
+ */
+
+failOnConsoleNoise();
+
+const tab = (page: Page) => page.getByTestId("monitor-resources");
+const port = (page: Page, number: number) => page.locator(`[data-testid="monitor-port"][data-port="${number}"]`);
+const stopButton = (row: Locator) => row.getByTestId("monitor-stop-server");
+const question = (page: Page) => page.getByTestId("monitor-stop-question");
+const outcome = (row: Locator) => row.getByTestId("monitor-stop-outcome");
+/** Past the half second in which a press answers nothing. */
+const GUARD_MS = 600;
+/** A sample every five seconds, and a slow machine. */
+const NEXT_SAMPLE = { timeout: 15_000 };
+
+const stops = async (page: Page) => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_stop_server").map(({ args }) => (JSON.parse(args) as { offerId: number }).offerId);
+
+/** Every port row's place, by port. */
+const places = (page: Page) =>
+  page.getByTestId("monitor-port").evaluateAll((rows) => rows.map((row) => {
+    const { y, height } = row.getBoundingClientRect();
+    return [(row as HTMLElement).dataset.port, Math.round(y), Math.round(height)];
+  }));
+
+async function sayYes(page: Page, number: number, answer: ServerStop | null) {
+  await setStop(page, answer);
+  await stopButton(port(page, number)).click();
+  await page.waitForTimeout(GUARD_MS);
+  await page.getByTestId("monitor-stop-confirm").click();
+}
+
+test("the question names its port, focuses Cancel, moves no row and sends one stop", async ({ page }) => {
+  await openResources(page, CALM);
+  const before = await places(page);
+  await stopButton(port(page, 3000)).click();
+  await expect(question(page)).toContainText("Stop the server on :3000?");
+  await expect(question(page)).toContainText("About 0.4 GB");
+  await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
+  expect(await places(page)).toEqual(before);
+
+  // The second click of a double click lands where the first did.
+  await page.getByTestId("monitor-stop-confirm").click();
+  await expect(question(page)).toBeVisible();
+  expect(await stops(page)).toEqual([]);
+
+  await page.keyboard.press("Escape");
+  await expect(question(page)).toHaveCount(0);
+  await expect(stopButton(port(page, 3000))).toBeFocused();
+
+  await sayYes(page, 3000, { status: "stopped", memoryBytes: 0.4 * 1024 ** 3 });
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
+  await expect(outcome(port(page, 3000))).toContainText("0.4 GB");
+  await expect(port(page, 5173)).toBeFocused();
+  expect(await stops(page)).toEqual([11]);
+  expect(await places(page)).toEqual(before);
+});
+
+for (const answer of [{ status: "stopped", memoryBytes: null }, { status: "stillRunning" }, { status: "again" }, { status: "changed" }] satisfies ServerStop[]) {
+  test(`a stop answered "${answer.status}" says so in its row`, async ({ page }) => {
+    await openResources(page, CALM);
+    const before = await places(page);
+    await sayYes(page, 3000, answer);
+    await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", answer.status);
+    await expect(outcome(port(page, 3000))).not.toContainText("GB");
+    await expect(stopButton(port(page, 3000))).toHaveCount(answer.status === "stopped" ? 0 : 1);
+    await expect(stopButton(port(page, 5173))).toBeEnabled();
+    expect(await places(page)).toEqual(before);
+  });
+}
+
+test("a stop that was not taken up asks again, and a second yes is a new decision", async ({ page }) => {
+  await openResources(page, CALM);
+  await sayYes(page, 3000, null);
+  await expect(question(page)).toContainText("Nothing was stopped on :3000.");
+  await expect(page.getByTestId("monitor-stop-cancel")).toBeFocused();
+  expect(await stops(page)).toEqual([11]);
+  await setStop(page, { status: "stopped", memoryBytes: null });
+  await page.waitForTimeout(GUARD_MS);
+  await page.getByTestId("monitor-stop-confirm").click();
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "stopped");
+  expect(await stops(page)).toEqual([11, 11]);
+});
+
+test("a question keeps the offer it was drawn from while the list changes under it", async ({ page }) => {
+  await openResources(page, CALM);
+  await stopButton(port(page, 3000)).click();
+  const before = await places(page);
+  const { loadSamples } = await bridgeCalls(page);
+  await setLoad(page, withLoad(CALM, { ports: [sessionPort(1420, 502, 20), sessionPort(3000, 502, 21), sessionPort(5173, 504, 12)] }));
+  await expect.poll(async () => (await bridgeCalls(page)).loadSamples, NEXT_SAMPLE).toBeGreaterThan(loadSamples);
+  await page.waitForTimeout(300);
+  expect(await places(page)).toEqual(before);
+  await setStop(page, { status: "changed" });
+  await page.getByTestId("monitor-stop-confirm").click();
+  await expect(outcome(port(page, 3000))).toHaveAttribute("data-status", "changed");
+  expect(await stops(page)).toEqual([11]);
+  await expect(port(page, 1420)).toBeVisible();
+});
+
+test("hiding the page closes the question without a word, and its button waits for the next sample", async ({ page }) => {
+  await openResources(page, CALM);
+  await stopButton(port(page, 3000)).click();
+  await setHidden(page, true);
+  await expect(question(page)).toHaveCount(0);
+  await setHidden(page, false);
+  await expect(stopButton(port(page, 3000))).toBeEnabled(NEXT_SAMPLE);
+  await expect(stopButton(port(page, 3000))).toBeFocused();
+  await expect(page.getByTestId("monitor-stop-outcome")).toHaveCount(0);
+  expect(await stops(page)).toEqual([]);
+});
+
+test("a program outside sessions has no Stop, and two programs on one port have a row each", async ({ page }) => {
+  await openResources(page, withLoad(CALM, { ports: [sessionPort(3000, 502, 11), sessionPort(5173, 504, null), outsidePort(5000, "ControlCenter"), outsidePort(5000, "Sample Relay")] }));
+  await expect(port(page, 5000)).toHaveCount(2);
+  await expect(port(page, 5000).filter({ hasText: "Sample Relay" })).toHaveCount(1);
+  await expect(page.getByTestId("monitor-stop-server")).toHaveCount(1);
+});
+
+test("the bars hold every session's part and end at the figure of this computer", async ({ page }) => {
+  await openResources(page, LOADED);
+  for (const [id, share] of [["cpu", 14.4 / 18], ["memory", 34 / 64]] as const) {
+    const bar = (await page.getByTestId(`monitor-bar-${id}`).boundingBox())!;
+    const free = (await page.getByTestId(`monitor-free-${id}`).boundingBox())!;
+    expect((free.x - bar.x) / bar.width).toBeCloseTo(share, 2);
+  }
+  await expect(page.getByTestId("monitor-free-cpu")).toHaveText(/Free\s*3\.6 cores/);
+  await expect(page.getByTestId("monitor-free-memory")).toHaveText(/Free\s*30 GB/);
+});
+
+test("a pressed program row marks its session's port", async ({ page }) => {
+  await openResources(page, CALM);
+  await page.getByTestId("monitor-programs-row").nth(1).click();
+  await expect(port(page, 3000)).toHaveAttribute("data-marked", "true");
+  await expect(port(page, 5173)).not.toHaveAttribute("data-marked", "true");
+});
+
+test("with the read off there is one sentence and the switch, and no figure", async ({ page }) => {
+  await openResources(page, CALM);
+  await page.getByTestId("work-status-reads-open").click();
+  await page.getByTestId("work-status-read-load").getByRole("radio").nth(1).click();
+  await page.keyboard.press("Escape");
+  await expect(tab(page)).not.toContainText(/\d/);
+  await page.getByTestId("monitor-load-turn-on").click();
+  await expect(port(page, 3000)).toBeVisible(NEXT_SAMPLE);
+});
+
+test("with no session the computer's own programs and ports stand alone", async ({ page }) => {
+  await openResources(page, withLoad(CALM, { sessions: {}, ports: [outsidePort(5000, "ControlCenter")] }), { samples: [] });
+  await expect(page.getByTestId("monitor-port")).toHaveCount(1);
+  await expect(page.getByTestId("monitor-programs-row")).toHaveCount(0);
+  await expect(page.getByTestId("monitor-programs")).toContainText("Sample Models");
+});
+
+for (const width of [1040, 1440]) {
+  test(`twelve sessions at ${width} fold the small ones and pass no edge`, async ({ page }) => {
+    await openResources(page, TWELVE_LOADED, { samples: TWELVE, width, height: width === 1040 ? 720 : 900 });
+    await expect(page.getByTestId("monitor-programs-row")).toHaveCount(10);
+    await expect(page.getByTestId("monitor-programs-small")).toContainText("10");
+    await expect(page.getByTestId("monitor-programs-small")).toContainText("12");
+    expect(await tab(page).evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  });
+}

@@ -280,6 +280,8 @@
       "what": "{agent}'s dev server",
       "ask": "Stop the server on :{port}?",
       "result": ":{port} stopped · {memory} came back",
+      "stopped": ":{port} stopped",
+      "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": ":{port} is still running. Stop it in the terminal of session {number}.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
@@ -500,8 +502,7 @@
   "resources": {
     "cpu": "CPU {total} cores",
     "memory": "Memory {total} GB",
-    "freeCores": "{value} cores free",
-    "freeMemory": "{value} GB free",
+    "free": "Free",
     "ports": "Ports",
     "programs": "Programs",
     "cores": "Cores",
