@@ -229,8 +229,8 @@ same rule. The one check is `src-tauri/crates/hardened-git/src/replaced_filters.
 
 Opening the page only reads. Everything that changes a file, a commit, a setting
 or the remote is one press by the person. The one exception is a Discard or Put
-back that was cut off, by a crash for example: the file it had set aside is put
-back or listed at the next visit.
+back that was cut off, by a crash for example: at the next visit the file is back
+or in the list of files that can be put back.
 
 ## The map's comparison with committed history
 
