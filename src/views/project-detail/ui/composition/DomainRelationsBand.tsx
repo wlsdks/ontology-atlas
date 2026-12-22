@@ -2,19 +2,6 @@ import type { CSSProperties } from "react";
 import { useTranslations } from "use-intl";
 import type { DomainRelations } from "../../model/domain-relations";
 
-/** Pairs the band lists at most; the header counts the rest. */
-export const RELATION_PAIRS_MAX = 3;
-
-/**
- * The band's height in px for `rows` pairs, from the rem sizes it is drawn with: 12px pads and a
- * 1px border round a 20px header, 10px down to the rows, each 40px tall and 6px apart (one 20px
- * line when no pair exists). The map gives this height up to it.
- */
-export function relationsBandHeight(rows: number, remScale: number): number {
-  const body = rows === 0 ? 20 : rows * 40 + (rows - 1) * 6;
-  return Math.ceil((24 + 20 + 10 + body) * remScale) + 2;
-}
-
 /**
  * How the project's domains lean on each other: one row per domain pair, the two domains, a wire
  * as thick as the pair's share of the relations with the count on it, then the concept pairs named.

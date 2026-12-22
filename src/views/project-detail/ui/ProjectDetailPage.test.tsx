@@ -337,7 +337,7 @@ describe("ProjectDetailPage", () => {
     expect(cell).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("folds the concepts a domain has no room for into one +N whose list leads to each capability", async () => {
+  it("folds the concepts a domain has no room for into one chip that says how many, whose list leads to each capability", async () => {
     const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
     const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));
     mocks.insightNodes = [
@@ -354,6 +354,7 @@ describe("ProjectDetailPage", () => {
     renderPage();
 
     const fold = screen.getByTestId("project-detail-fold-cell");
+    expect(fold, "words, never a bare number").toHaveTextContent(/^\d+ more concepts\d+ more/);
     const drawn = screen.getAllByTestId("project-detail-capability-cell").length + screen.getAllByTestId("project-detail-element-tile").length;
     const hidden = Number(fold.getAttribute("aria-label")!.match(/\d+/)![0]);
     expect(drawn + hidden, "every concept is drawn or folded").toBe(241);
@@ -366,6 +367,40 @@ describe("ProjectDetailPage", () => {
     expect(await screen.findByTestId("project-detail-inspector")).toHaveTextContent(last.textContent!.replace(/\d+$/, ""));
     // The fold stands for the capability it holds while that one is shown.
     expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("marks and counts to review every kind of concept, and says the folder's whole beside this project's part", () => {
+    const [part] = BASE_NODES.filter((node) => node.kind === "element");
+    const elsewhere = ontologyNode("capability:elsewhere", "capability", ["other"], "Elsewhere");
+    mocks.insightNodes = [...BASE_NODES, elsewhere];
+    mocks.insightEdges = BASE_EDGES;
+    const gone = (path: string) => ({ path, gone: true, changedAt: null, documentChangedAt: null });
+    mocks.evidence = {
+      availability: "measured",
+      states: new Map([[part.id, "stale"], [elsewhere.id, "stale"]]),
+      movedPaths: new Map(),
+      stalePaths: new Map([[part.id, gone("src/part.ts")], [elsewhere.id, gone("src/elsewhere.ts")]]),
+    };
+    renderPage();
+
+    expect(screen.getByTestId("project-detail-to-check-link")).toHaveTextContent("1 to review of 2 in this folder");
+    expect(screen.getByTestId("project-detail-domain-to-review")).toHaveTextContent("1 concept to review");
+    expect(screen.getByTestId("project-detail-review-legend")).toHaveTextContent(/^To review$/);
+    const marked = mapButtons().filter((button) => button.dataset.toReview === "true");
+    expect(marked.map((button) => button.dataset.cellId)).toEqual([part.id]);
+    expect(marked[0]).toHaveAccessibleName(/To review/);
+  });
+
+  it("writes a day once in the changed list, on its first row, and names it on every row for a reader", () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    const [first, second, third] = BASE_NODES;
+    const days = [[first, 0], [second, 0], [third, 2]] as const;
+    mocks.recent = { reading: false, windowDays: 7, rows: days.map(([node, agoDays]) => ({ id: node.id, agoDays })), recentNodeIds: new Set() };
+    renderPage();
+
+    expect(screen.getAllByTestId("project-detail-changed-age").map((age) => age.textContent)).toEqual(["today", "2d ago"]);
+    expect(screen.getAllByTestId("project-detail-changed-row").map((row) => row.getAttribute("aria-label")!.split(", ").at(-1))).toEqual(["today", "today", "2d ago"]);
   });
 
   it("clears a selection whose capability left the vault, and keeps one tab stop", async () => {

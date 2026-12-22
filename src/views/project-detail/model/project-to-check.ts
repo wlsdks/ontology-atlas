@@ -5,6 +5,8 @@ import { nameOrder } from "@/shared/lib/locale-text/text-order";
 /** Rank order: a person's open decision first, then drift a person confirmed, then code drift, then gaps. */
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
 export type ToCheckReason = (typeof TO_CHECK_REASONS)[number];
+/** What Review lists; a missing definition is a gap in the document, not a recheck. */
+const REVIEW_REASONS: ReadonlySet<ToCheckReason> = new Set(["raised", "changed-since-review", "stale", "unverifiable"]);
 
 export interface ToCheckRow {
   reason: ToCheckReason;
@@ -47,6 +49,10 @@ export interface ProjectToCheck {
   conceptCount: number;
   /** One row per concept, under its highest-ranked reason, in `rows` order. */
   conceptRows: ToCheckRow[];
+  /** The project's concepts Review lists, of every kind: the marks, the legend and the count read this one set. */
+  reviewIds: ReadonlySet<string>;
+  /** How many concepts Review lists in the whole folder, this project's among them. */
+  folderReviewCount: number;
 }
 
 export function isProjectConcept(node: Pick<KnowledgeGraphNode, "id" | "projectIds">, projectSlug: string): boolean {
@@ -61,6 +67,12 @@ function byStaleUrgency(a: ToCheckRow, b: ToCheckRow): number {
   const at = a.pathChangedAt ? Date.parse(a.pathChangedAt) : Number.NEGATIVE_INFINITY;
   const bt = b.pathChangedAt ? Date.parse(b.pathChangedAt) : Number.NEGATIVE_INFINITY;
   return at === bt ? 0 : bt - at;
+}
+
+/** The concepts of `nodes` Review lists. O(nodes + rows). */
+function countToReview(nodes: readonly KnowledgeGraphNode[], reviewRows: readonly ReviewQueueRow[], stalePaths: ReadonlyMap<string, unknown>): number {
+  const raised = new Set(reviewRows.filter((row) => REVIEW_REASONS.has(row.reason)).map((row) => row.slug));
+  return nodes.filter((node) => stalePaths.has(node.id) || (node.hasOwnDocument !== false && raised.has(node.evidenceIds[0]))).length;
 }
 
 /** O(n) over the project's concepts plus a sort per reason. */
@@ -91,7 +103,7 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
     });
   }
   for (const node of concepts) {
-    const stale = node.kind === "capability" ? input.stalePaths.get(node.id) : undefined;
+    const stale = input.stalePaths.get(node.id);
     if (stale) {
       groups.get("stale")!.push({
         ...rowFor(node, "stale"),
@@ -113,5 +125,11 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
   const firstRowPerConcept = new Map<string, ToCheckRow>();
   for (const row of rows) if (!firstRowPerConcept.has(row.nodeId)) firstRowPerConcept.set(row.nodeId, row);
   const conceptRows = [...firstRowPerConcept.values()];
-  return { rows, conceptCount: conceptRows.length, conceptRows };
+  return {
+    rows,
+    conceptCount: conceptRows.length,
+    conceptRows,
+    reviewIds: new Set(rows.filter((row) => REVIEW_REASONS.has(row.reason)).map((row) => row.nodeId)),
+    folderReviewCount: countToReview(input.nodes, input.reviewRows, input.stalePaths),
+  };
 }

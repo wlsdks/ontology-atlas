@@ -78,7 +78,6 @@ import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 const NO_DOMAINS: readonly DomainCompositionRow[] = [];
-const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 /** Connected projects the menu names; the map holds the rest. */
 const CONNECTED_IN_MENU = 3;
@@ -326,15 +325,10 @@ export function ProjectDetailPage({
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
     // Sources and wiki pages are the folder's; nothing ties a file to one project.
     const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
-    const projectCapabilities = insightNodes.filter((node) => node.kind === "capability" && isProjectConcept(node, project.slug));
-    // Only capabilities the walk could compare count; when none of this project's can be, it has no paths.
-    const comparedCapabilities = projectCapabilities.filter((node) => evidence.states.has(node.id)).length;
-    const evidenceAvailability =
-      evidence.availability === "measured" && comparedCapabilities === 0 ? "no-paths" : evidence.availability;
+    // When the walk could compare none of this project's concepts, the project has no paths.
+    const compared = insightNodes.some((node) => evidence.states.has(node.id) && isProjectConcept(node, project.slug));
+    const evidenceAvailability = evidence.availability === "measured" && !compared ? "no-paths" : evidence.availability;
     const evidenceMeasured = evidenceAvailability === "measured";
-    const staleIds = evidenceMeasured
-      ? new Set(projectCapabilities.filter((node) => evidence.states.get(node.id) === "stale").map((node) => node.id))
-      : NO_IDS;
     const domainNameById = new Map<string, string>();
     for (const domain of composition) {
       domainNameById.set(domain.id, domain.title);
@@ -471,7 +465,7 @@ export function ProjectDetailPage({
         <CompositionLegend
           counts={holdings}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-          stale={evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           showMarks={!noDomains}
         />
 
@@ -507,7 +501,7 @@ export function ProjectDetailPage({
           <ProjectOverviewBody
             domains={composition}
             relations={buildDomainRelations(insightNodes, insightEdges, composition)}
-            marks={{ staleIds, changedIds: changed.changedIds }}
+            marks={{ reviewIds: toCheck.reviewIds, changedIds: changed.changedIds }}
             toCheck={toCheck}
             availability={evidenceAvailability}
             toCheckBusy={review.reading || evidenceAvailability === "reading"}

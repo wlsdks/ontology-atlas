@@ -6,14 +6,15 @@ import type { CompositionLayout, DomainLayout, GroupLayout } from "../../model/c
 import type { TileFact } from "../../model/tile-facts";
 import { ConceptTile } from "./ConceptTile";
 import { FoldedSlot } from "./FoldedSlot";
+import { ReviewFold } from "./ReviewFold";
 import { useTileFactWords } from "./use-tile-fact-words";
 
 /** Read by `pnpm ui:audit`: groups differ in height on purpose. */
 export const UNEQUAL_BY_DESIGN = "a group's height is its element count";
 
 export interface CompositionMarks {
-  /** Empty unless the walk was measured, so unknown never draws as stale. */
-  staleIds: ReadonlySet<string>;
+  /** The concepts Review lists; a walk that measured nothing adds none, so unknown is never marked. */
+  reviewIds: ReadonlySet<string>;
   changedIds: ReadonlySet<string>;
 }
 
@@ -31,7 +32,7 @@ function slotIdsOf(block: CompositionLayout["blocks"][number]): string[] {
 
 /**
  * The project's map: each domain a column of concept tiles, a capability's tile across its group
- * with its elements under it, and what has no room folded into one "+N". A roving tab stop walks
+ * with its elements under it, and what has no room folded into one chip. A roving tab stop walks
  * every tile in reading order; Enter selects, Escape clears.
  */
 export function CompositionMap({
@@ -101,17 +102,14 @@ export function CompositionMap({
 
   const group = (block: DomainLayout, slot: GroupLayout) => {
     const { cell } = slot;
-    const capabilityId = cell.capabilityId;
-    const stale = capabilityId !== null && marks.staleIds.has(capabilityId);
     const selected = selectedSlotId === cell.id;
     return (
       <div
         key={cell.id}
         data-testid="project-detail-group"
         data-cell-id={cell.id}
-        data-stale={stale ? "true" : undefined}
         className={cn(
-          // Space alone groups a capability with its elements; its drift shows on the capability's own tile.
+          // Space alone groups a capability with its elements; each tile wears its own mark.
           "absolute transition-opacity duration-[var(--motion-base)]",
           selectedSlotId !== null && !selected && "opacity-[.42]",
         )}
@@ -122,13 +120,13 @@ export function CompositionMap({
           const words = fact ? wordsOf(fact) : null;
           const capability = tile.role === "capability";
           const recent = marks.changedIds.has(tile.conceptId);
-          const tileStale = capability && stale;
+          const toReview = marks.reviewIds.has(tile.conceptId);
           const label = [
             tile.title,
             capability ? t("cellKindCapability") : t("cellKindElement"),
             capability ? t("capabilityElementCount", { count: cell.elementCount }) : words?.text,
             recent ? t("markRecent") : null,
-            tileStale ? t("markStale") : null,
+            toReview ? t("markStale") : null,
           ]
             .filter(Boolean)
             .join(", ");
@@ -144,7 +142,7 @@ export function CompositionMap({
               label={label}
               state={{
                 recent,
-                stale: tileStale,
+                toReview,
                 pressed: selected && (capability ? highlightedElementId === null : highlightedElementId === tile.conceptId),
                 linked: linkedId === tile.conceptId,
               }}
@@ -188,14 +186,17 @@ export function CompositionMap({
             />
           );
         }
-        const staleCount = block.domain.capabilities.filter((capability) => marks.staleIds.has(capability.id)).length;
+        const { domain } = block;
+        const held = new Set([...domain.looseElements, ...domain.capabilities.flatMap((capability) => [capability, ...capability.elements])].map((concept) => concept.id));
+        const toReviewCount = [...held].filter((id) => marks.reviewIds.has(id)).length;
+        const domainToReview = marks.reviewIds.has(domain.id);
         return (
           <section
             key={block.domain.id}
             data-testid="project-detail-domain-block"
             data-domain-id={block.domain.id}
             data-ui-audit-unequal={UNEQUAL_BY_DESIGN}
-            aria-label={t("domainBlockLabel", { name: block.domain.title, count: block.value })}
+            aria-label={[t("domainBlockLabel", { name: domain.title, count: block.value }), domainToReview ? t("markStale") : null].filter(Boolean).join(", ")}
             className={cn(
               "motion-stagger-in absolute rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] [--overlay-enter-translate:--spacing(1)] [animation-timing-function:var(--motion-ease-place)]",
               // Backwards only: a filled end state would hold opacity at 1 over the stepped-back dim.
@@ -203,7 +204,7 @@ export function CompositionMap({
             )}
             style={{ left: block.box.x, top: block.box.y, width: block.box.width, height: block.box.height, ...arrival }}
           >
-            <header className="absolute inset-x-2.5 top-2.5 flex h-6 min-w-0 items-center gap-2 text-body leading-body">
+            <header className="absolute inset-x-2.5 top-2.5 flex h-6 min-w-0 items-center gap-1.5 text-body leading-body">
               <OntologyMapKindGlyph kind="domain" size={14} />
               <h3 title={block.domain.definition ?? block.domain.title} className="min-w-0 truncate font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
                 {block.domain.title}
@@ -211,18 +212,20 @@ export function CompositionMap({
               <span data-testid="project-detail-domain-total" className="shrink-0 font-mono text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
                 {block.value}
               </span>
-              <span className="flex-1" />
-              {/* Its drifted capabilities in words, the one count the legend keys; what changed is the side list's. */}
-              {staleCount > 0 ? (
+              {/* The legend keys the fold, so the count of what it holds to review needs no words here. */}
+              {toReviewCount > 0 ? (
                 <span
-                  data-testid="project-detail-domain-stale"
-                  className="motion-stagger-fade shrink-0 text-label leading-label tabular-nums text-[color:var(--color-amber-source-text-a95)]"
+                  data-testid="project-detail-domain-to-review"
+                  title={t("domainStaleWords", { count: toReviewCount })}
+                  className="motion-stagger-fade inline-flex shrink-0 items-center gap-1 font-mono text-label leading-label tabular-nums text-[color:var(--color-amber-source-text-a95)]"
                 >
-                  <span className="sr-only">{t("domainStaleWords", { count: staleCount })}</span>
-                  <span aria-hidden>{t("domainStaleCount", { count: staleCount })}</span>
+                  <ReviewFold />
+                  <span className="sr-only">{t("domainStaleWords", { count: toReviewCount })}</span>
+                  <span aria-hidden>{toReviewCount}</span>
                 </span>
               ) : null}
             </header>
+            {domainToReview ? <ReviewFold testId="project-detail-domain-fold" className="motion-stagger-fade absolute top-0 right-0" /> : null}
             {block.slots.length === 0 ? (
               <p className="absolute inset-x-2.5 top-10 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{t("noCapability")}</p>
             ) : null}
