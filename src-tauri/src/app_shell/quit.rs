@@ -108,7 +108,8 @@ impl QuitQuestion {
     }
 }
 
-/// Quits, or raises the question first.
+/// Quits, or raises the question first: the menu and the menu bar, which only macOS has.
+#[cfg(target_os = "macos")]
 pub(crate) fn ask_to_quit(app: &AppHandle) {
     if may_end_now(app) {
         app.exit(0);
