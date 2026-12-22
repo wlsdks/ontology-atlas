@@ -26,7 +26,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
-import { FINALIZE_TOOL } from './transcript-view';
+import { FINALIZE_TOOL, noteBuildUnfinished } from './build-unfinished';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -73,6 +73,11 @@ let approvalSequence = 0;
 /** A write the runner held, as the card shows it; Apply names it by the id the app holds it under. */
 function waitingCall(event: Extract<AgentTurnEvent, { kind: 'writeHeld' }>): WaitingToolCall {
   return { id: event.heldId, name: event.name, args: event.args as Record<string, unknown>, shown: event.shown, shownKind: event.shownKind };
+}
+
+/** Whether an applied finalize left the map finished: written now, or already as the server would write it. */
+function isFinished(reply: { isError: boolean } | { rejected: string }): boolean {
+  return 'rejected' in reply ? parseNativeError(reply.rejected).code === 'tools-wrote-nothing' : !reply.isError;
 }
 
 export function useVaultAgent(args: UseVaultAgentArgs) {
@@ -145,6 +150,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       if (!provider || !vaultPath || abortRef.current || applyLockRef.current) return;
       const capturedResource = resourceKey;
       const generation = generationRef.current;
+      if (construction) noteBuildUnfinished(vaultPath, true);
 
       // A card from the last turn that was never answered is answered now: nothing.
       setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));
@@ -210,6 +216,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
               closeUndoGroup(conversationId);
               if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
+            if (event.kind === 'toolResult' && event.name === FINALIZE_TOOL && event.outcome === 'ok') noteBuildUnfinished(vaultPath, false);
             if (event.kind === 'writeHeld') held.push(waitingCall(event));
             // A turn's words and totals are drawn with the tool row that follows them, as they always were.
             if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
@@ -265,12 +272,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
   const buildFromCode = useCallback((request: string) => sendTurn(request, { construction: true }), [sendTurn]);
 
-  /** The card belongs to the last turn: a new one answers it first. */
-  const markFinalizeApplied = useCallback(() => {
-    setTurns((current) => current.map((turn, index) =>
-      index === current.length - 1 && turn.construction ? { ...turn, finalizeApplied: true } : turn));
-  }, []);
-
   /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */
   const apply = useCallback(async () => {
     const vaultPath = args.vaultPath;
@@ -301,8 +302,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         else if (reply.isError) failures.push({ id: call.id, text: reply.text, from: 'tool' });
         else {
           addToSummary(countWrite(call.name, call.args));
-          if (call.name === FINALIZE_TOOL) markFinalizeApplied();
         }
+        if (call.name === FINALIZE_TOOL && reply && isFinished(reply)) noteBuildUnfinished(vaultPath, false);
       }
     } finally {
       if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
@@ -312,7 +313,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         : latest);
       readWrittenFolder();
     }
-  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, markFinalizeApplied, readWrittenFolder]);
+  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, readWrittenFolder]);
 
   const cancelApproval = useCallback(() => {
     setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));

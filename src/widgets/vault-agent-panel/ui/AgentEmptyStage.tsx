@@ -1,12 +1,12 @@
 import { useId } from 'react';
-import { FolderGit2, Map as MapGlyph, MessageSquareText } from 'lucide-react';
+import { FolderGit2, MessageSquareText } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { CONSTRUCTION_ROUND_CAP, type FirstWordsChip } from '@/features/vault-agent';
-import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { FirstWordsChip } from '@/features/vault-agent';
 import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { BuildFromCode, type BuildOffer } from './BuildFromCode';
 
 /**
  * An accepted, empty conversation: what the agent answers from, the starting sentences (a press
@@ -20,13 +20,7 @@ export function AgentEmptyStage({
 }: {
   chips: readonly FirstWordsChip[];
   /** Absent where Build from code cannot run (a browser, no folder). */
-  build: {
-    code: ConnectedCode;
-    destination: string;
-    busy: boolean;
-    onBuild: () => void;
-    onConnectSource?: () => void;
-  } | null;
+  build: BuildOffer | null;
   onPrefill: (text: string) => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
@@ -60,21 +54,7 @@ export function AgentEmptyStage({
         </section>
       ) : null}
       {build && build.code === 'connected' ? (
-        <button
-          type="button"
-          data-testid="construction-action"
-          disabled={build.busy}
-          onPointerMove={followChoicePointer}
-          onClick={build.onBuild}
-          className={CHAT_CHOICE_CLASS}
-        >
-          <ChatChoiceFace
-            glyph={<MapGlyph size={ICON_SIZE.md} aria-hidden />}
-            label={t('construction.action')}
-            detail={t('construction.boundary', { destination: build.destination, cap: CONSTRUCTION_ROUND_CAP })}
-            wraps
-          />
-        </button>
+        <BuildFromCode build={build} />
       ) : connectSource ? (
         <button
           type="button"

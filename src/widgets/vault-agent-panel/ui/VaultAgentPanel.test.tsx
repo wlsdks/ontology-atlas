@@ -130,6 +130,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
   tauriVaultFileExists: async () => logFile.exists,
 }));
 
+import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
@@ -264,6 +265,69 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(screen.getByTestId('agent-scope-accept'));
     fireEvent.click(await screen.findByTestId('construction-action'));
     await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
+  describe('a build that ended before the map was finished', () => {
+    /** Each turn's last call, in order: a finalize that went through, one left on a card, or none. */
+    async function playing(...endings: ('finalized' | 'finalize held' | 'nothing')[]) {
+      native.on = true;
+      codeReach.connected.set('/project/atlas', '/project');
+      const call = { name: 'finalize_project_meaning', args: { projectSlug: 'projects/p' } };
+      vi.mocked(runAgentTurn).mockReset().mockImplementation(async (args) => {
+        const ending = endings.shift();
+        if (ending === 'finalized') {
+          await args.onEvent({ seq: 1, kind: 'toolResult', callId: 'c1', ...call, target: 'projects/p', sentChars: 10, outcome: 'ok', summary: call.name, applied: true });
+        }
+        if (ending === 'finalize held') await args.onEvent({ seq: 1, kind: 'writeHeld', heldId: 'h1', callId: 'c1', ...call, shown: '{}', shownKind: 'arguments' });
+        await args.onEvent({ seq: 2, kind: 'done' });
+        return 'ended';
+      });
+      const view = renderPanel({ vaultPath: '/project/atlas' });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      fireEvent.click(await screen.findByTestId('construction-action'));
+      await waitFor(() => expect(screen.getByTestId('agent-turn')).toHaveAttribute('data-turn-status', 'done'));
+      return view;
+    }
+    const ask = (text: string) => {
+      const input = screen.getByTestId('vault-agent-input');
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    };
+    const unfinished = () => screen.queryByTestId('agent-build-unfinished');
+
+    it('offers the build again under the last turn, with what a press sends, and once more on return', async () => {
+      const view = await playing('nothing', 'finalized');
+      expect(await screen.findByTestId('agent-build-unfinished')).toHaveTextContent(messages.vaultAgentPanel.construction.unfinished);
+      expect(screen.getByTestId('construction-action')).toHaveTextContent('24');
+
+      view.unmount();
+      renderPanel({ vaultPath: '/project/atlas' });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(await screen.findByTestId('agent-empty-stage')).toBeInTheDocument();
+      expect(unfinished()).toBeInTheDocument();
+
+      fireEvent.click(await screen.findByTestId('construction-action'));
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(runAgentTurn).mock.calls[1]![0].turn).toMatchObject({ construction: true });
+      await waitFor(() => expect(unfinished()).toBeNull());
+      expect(screen.queryByTestId('construction-action')).toBeNull();
+    });
+
+    it('says nothing more once any later turn finished the map', async () => {
+      await playing('nothing', 'finalized');
+      ask('Finish it');
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(unfinished()).toBeNull());
+    });
+
+    it('waits while its writes are on a card, and is over once the finalize there was applied', async () => {
+      vi.mocked(applyHeldWrite).mockResolvedValueOnce({ isError: false, text: '{}' } as never);
+      await playing('finalize held');
+      expect(unfinished()).toBeNull();
+      fireEvent.click(await screen.findByTestId('agent-tool-approval-apply'));
+      await waitFor(() => expect(screen.getByTestId('agent-tool-approval')).toHaveAttribute('data-approval-status', 'applied'));
+      expect(unfinished()).toBeNull();
+    });
   });
 
   it.each([

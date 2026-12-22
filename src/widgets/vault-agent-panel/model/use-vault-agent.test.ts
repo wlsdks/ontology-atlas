@@ -81,6 +81,7 @@ vi.mock('@/shared/lib/agent-undo', () => ({
 
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { approvalOutcome } from './approval-outcome';
+import { useBuildUnfinished } from './build-unfinished';
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -449,13 +450,48 @@ describe('useVaultAgent: a write applies at once only when the policy and undo a
     });
   });
 
-  it('knows a build was finished once its held finalize is applied, and not before', async () => {
-    runner.streams.push(writeTurn('finalize_project_meaning', { projectSlug: 'projects/p' }, 'held'));
-    const { result } = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await result.current.buildFromCode('Build the map'); });
-    expect(result.current.turns[0]?.finalizeApplied).toBeUndefined();
-    await act(async () => { await result.current.apply(); });
-    expect(result.current.turns[0]?.finalizeApplied).toBe(true);
+  describe('a build is unfinished until something finalizes the map in that folder', () => {
+    const FINALIZE = ['finalize_project_meaning', { projectSlug: 'projects/p' }] as const;
+    const refused = writeTurn(...FINALIZE, 'applied').map((event) => (event.kind === 'toolResult' ? { ...event, outcome: 'error' as const, applied: false } : event));
+    const hook = (over: Partial<UseVaultAgentArgs> = {}) => renderHook(() => ({
+      agent: useVaultAgent({ ...args(), ...over }), here: useBuildUnfinished('/vault'), elsewhere: useBuildUnfinished('/other'),
+    }));
+
+    it.each<[string, AgentTurnEvent[], boolean]>([
+      ['finalized', writeTurn(...FINALIZE, 'applied'), false],
+      ['stopped by itself', writeTurn('patch_concept', PATCH_ARGS, 'applied'), true],
+      ['refused at the end', refused, true],
+      ['its provider failed', [{ seq: 1, kind: 'error', code: 'failed', detail: null }], true],
+    ])('%s', async (_ending, stream, unfinished) => {
+      runner.streams.push(stream);
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      expect([result.current.here, result.current.elsewhere]).toEqual([unfinished, false]);
+    });
+
+    it.each<[string, string | null, boolean]>([
+      ['written', null, false],
+      ['already as the server would write it', 'tools-wrote-nothing: finalize_project_meaning', false],
+      ['refused', 'source-root-not-granted: finalize_project_meaning', true],
+    ])('its finalize applied from the card: %s', async (_what, rejection, unfinished) => {
+      bridge.rejection = rejection;
+      runner.streams.push(writeTurn(...FINALIZE, 'held'));
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      expect(result.current.here).toBe(true);
+      await act(async () => { await result.current.agent.apply(); });
+      expect(result.current.here).toBe(unfinished);
+    });
+
+    it('a later ordinary turn finishes it, and Clear does not', async () => {
+      runner.streams.push(writeTurn('patch_concept', PATCH_ARGS, 'applied'), writeTurn(...FINALIZE, 'applied'));
+      const { result } = hook();
+      await act(async () => { await result.current.agent.buildFromCode('Build the map'); });
+      act(() => { result.current.agent.reset(); });
+      expect(result.current.here).toBe(true);
+      await act(async () => { await result.current.agent.send('Finish it'); });
+      expect(result.current.here).toBe(false);
+    });
   });
 
   it('has the connected code read again after a write, applied at once or from the card', async () => {

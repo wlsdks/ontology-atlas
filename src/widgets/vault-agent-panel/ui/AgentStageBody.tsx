@@ -5,7 +5,6 @@ import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
-import type { ConnectedCode } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { Button } from '@/shared/ui';
 
 import { approvalOutcome } from '../model/approval-outcome';
@@ -17,6 +16,7 @@ import { AgentEmptyStage } from './AgentEmptyStage';
 import { AgentScopeSheet } from './AgentScopeSheet';
 import { AgentToolApprovalCard } from './AgentToolApprovalCard';
 import { AgentTranscript, type TurnDestination } from './AgentTranscript';
+import { BuildFromCode, type BuildOffer } from './BuildFromCode';
 
 /**
  * What fills the dock under the identity block in each stage: no folder, nothing connected, the
@@ -48,13 +48,7 @@ export function AgentStageBody({
   names: ReadonlyMap<string, ConceptName>;
   headerSubject: string | null;
   firstWordsChips: readonly FirstWordsChip[];
-  build: {
-    code: ConnectedCode;
-    destination: string;
-    busy: boolean;
-    onBuild: () => void;
-    onConnectSource?: () => void;
-  } | null;
+  build: BuildOffer | null;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
@@ -106,23 +100,27 @@ export function AgentStageBody({
           />
         </>
       );
-    case 'chat':
+    case 'chat': {
+      const writesWait = agent.approval?.status === 'pending' || agent.approval?.status === 'applying';
+      const buildAgain = build?.unfinished && build.code === 'connected' && !agent.running && !writesWait ? build : null;
       return (
         <>
           {agent.turns.length === 0 ? (
             <AgentEmptyStage chips={firstWordsChips} build={build} onPrefill={onPrefill} />
           ) : (
+            <>
             <AgentTranscript
               turns={agent.turns}
               names={names}
               headerSubject={headerSubject}
               destination={destination}
-              writesWaiting={agent.approval?.status === 'pending' || agent.approval?.status === 'applying'}
               onFocusNode={onFocusNode}
               onHoverSlug={onHoverSlug}
               onPrefill={onPrefill}
               onOpenModels={onOpenModels}
             />
+            {buildAgain ? <BuildFromCode build={buildAgain} /> : null}
+            </>
           )}
           {agent.approval ? (
             <AgentToolApprovalCard
@@ -169,5 +167,6 @@ export function AgentStageBody({
           />
         </>
       );
+    }
   }
 }

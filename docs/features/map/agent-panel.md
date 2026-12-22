@@ -62,15 +62,29 @@ characters, SHA-256; never the text). A browser has no transport for this
 conversation, so the web build keeps its locked state.
 **Build from code** is a row of the empty conversation in the installed app,
 offered only after the consent sheet is accepted: one press
-sends a fixed request to map the connected code (the project the vault sits in
-as `atlas/`, or a bound code folder) with these tools, ending in
+sends a fixed request to map the connected code (the project the person opened
+around the map, or the bound repository the map stands in) with these tools,
+reading the map first and ending in
 `validate_vault`, `connect_project_source` and `finalize_project_meaning`. The
-turn runs like any other, under the same write rule and undo, with 24 rounds
-instead of 6; a local model on this turn is not held to the read-only audit's
-forced reads. With no connected code the row reads **Connect the code folder
-first** and opens the project's data sheet, as on the coding-agent dock.
+turn runs like any other, under the same write rule and undo, with up to 24
+requests instead of 7; a local model on this turn is not held to the read-only
+audit's forced reads. The app answers whether that code is within reach
+(`read_code_reach`), each time code is connected or the window returns. With no
+connected code the row reads **Connect the code folder first** and opens the
+project's data sheet, as on the coding-agent dock; for code kept where the
+server does not look, a line says so and there is no row. A build that ended
+before its map was finalized offers the row again, with a line saying so, under
+the last turn or on the empty conversation, until any turn or Apply in that
+folder finalizes the map. The app remembers this until it quits.
 A call naming a folder outside the opened ones waits on the card with its
-arguments and is never previewed; such a read is not sent. The MCP server does not enforce the old in-app rule against
+arguments and is never previewed; such a read is not sent. A
+`connect_project_source` that names no folder is given one before it is judged:
+the project's own binding, else, in a map that binds nothing, the opened
+project, else the folder the server would infer; when none is certain the model
+is told to name one. The binding file may come from anywhere, so the calls that
+read a bound folder without naming it (`agent_brief`, `health`,
+`workspace_brief`, `finalize_project_meaning`) are refused while it names a
+folder the person never opened. The MCP server does not enforce the old in-app rule against
 editing `## Competency answers`; the system prompt still asks the model not to.
 
 #### The app runs the API-key agent's turn (2026-12-15, desktop app only)

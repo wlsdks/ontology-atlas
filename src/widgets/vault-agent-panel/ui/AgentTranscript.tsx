@@ -25,7 +25,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { answerMarkdown, CITATION_HREF_PREFIX, citedSlugOf, citedSlugsOf } from '../model/citation-markdown';
 import { conceptTitle, type ConceptName } from '../model/concept-names';
 import { ERROR_COPY_KEY, errorRepair, isTurnErrorCode, knownTurnFailure, providerDetailOf } from '../model/turn-error';
-import { endedUnfinished, piecesOf, readCharsOf, subjectEchoes } from '../model/transcript-view';
+import { piecesOf, readCharsOf, subjectEchoes } from '../model/transcript-view';
 import { AgentToolRows } from './AgentToolRows';
 
 /** Where a failed turn was going, for the error card's sentences. */
@@ -45,7 +45,6 @@ export function AgentTranscript({
   names,
   headerSubject,
   destination,
-  writesWaiting = false,
   onFocusNode,
   onHoverSlug,
   onPrefill,
@@ -57,8 +56,6 @@ export function AgentTranscript({
   /** The concept the header names; a question about it needs no subject line. */
   headerSubject: string | null;
   destination: TurnDestination;
-  /** The last turn's writes are on a card that is not answered yet. */
-  writesWaiting?: boolean;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   /** Seats words in the box and focuses it; never sends. */
@@ -99,7 +96,8 @@ export function AgentTranscript({
       {turns.map((turn, turnIndex) => {
         const lastAssistant = turn.events.reduce((found, event, index) => (event.kind === 'assistant' ? index : found), -1);
         const askedEvent = turn.events.find((event) => event.kind === 'user');
-        const asked = askedEvent?.kind === 'user' ? askedEvent.text : null;
+        // Asked again as a message, a build would run as an ordinary turn; its own button starts one.
+        const asked = askedEvent?.kind === 'user' && !turn.construction ? askedEvent.text : null;
         const conclusion = lastAssistant >= 0 ? turn.events[lastAssistant] : null;
         const unread = conclusion?.kind === 'assistant' && conclusion.grounding === 'unread';
         // An answer that read nothing offers to ask again in the next-step slot; its notice folds into that title.
@@ -155,12 +153,6 @@ export function AgentTranscript({
                 </p>
                 <PrefillCard testId="agent-retry-chip" text={asked} onPrefill={onPrefill} />
               </div>
-            ) : null}
-
-            {endedUnfinished(turn) && !(writesWaiting && turnIndex === turns.length - 1) ? (
-              <p data-testid="agent-build-unfinished" className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-                {t('construction.unfinished')}
-              </p>
             ) : null}
 
             {ended && turn.auditCount > 0 ? (

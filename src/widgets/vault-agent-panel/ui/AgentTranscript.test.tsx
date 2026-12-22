@@ -44,7 +44,7 @@ function withEvents(...events: AgentEvent[]): AgentTurn {
   return turn({ events: [...turn().events, ...events] });
 }
 
-function renderTranscript(turns: AgentTurn[], { locale = 'ko', headerSubject = 'capabilities/payment', writesWaiting = false }: { locale?: Locale; headerSubject?: string | null; writesWaiting?: boolean } = {}) {
+function renderTranscript(turns: AgentTurn[], { locale = 'ko', headerSubject = 'capabilities/payment' }: { locale?: Locale; headerSubject?: string | null } = {}) {
   const onFocusNode = vi.fn();
   const onPrefill = vi.fn();
   const onOpenModels = vi.fn();
@@ -54,7 +54,6 @@ function renderTranscript(turns: AgentTurn[], { locale = 'ko', headerSubject = '
         turns={turns}
         names={NAMES}
         headerSubject={headerSubject}
-        writesWaiting={writesWaiting}
         destination={{ name: 'Anthropic', host: 'api.anthropic.com' }}
         onFocusNode={onFocusNode}
         onPrefill={onPrefill}
@@ -120,32 +119,14 @@ describe('AgentTranscript', () => {
     expect(screen.getByTestId('agent-error-details').closest('details')).toHaveTextContent(refusal);
   });
 
-  describe('a Build from code that ended', () => {
-    const finalize = (outcome: 'ok' | 'error' | 'blocked-write'): AgentEvent => ({
-      kind: 'toolLine',
-      call: { id: 'f', name: 'finalize_project_meaning', args: {}, target: '', sentChars: 0, outcome, summary: '' },
-    });
-    const build = (overrides: Partial<AgentTurn>, ...events: AgentEvent[]) =>
-      turn({ construction: true, ...overrides, events: [...turn().events, readCall(100), ...events] });
-    const line = () => screen.queryByTestId('agent-build-unfinished');
-
-    it.each<[string, AgentTurn]>([
-      ['the model stopped by itself', build({ status: 'done' })],
-      ['it reached its last round', build({ status: 'done' }, { kind: 'notice', code: 'round-cap', text: 'cap' })],
-      ['the person stopped it', build({ status: 'aborted' }, { kind: 'notice', code: 'aborted', text: 'stopped' })],
-      ['the provider failed', build({ status: 'failed' }, { kind: 'notice', code: 'network-failed', text: 'failed' })],
-      ['the map was refused at the end', build({ status: 'done' }, finalize('error'))],
-      ['the finalize was left on its card', build({ status: 'done' }, finalize('blocked-write'))],
-    ])('says the map is not finished when %s', (_why, ended) => {
-      renderTranscript([ended], { locale: 'en' });
-      expect(line()).toHaveTextContent(panel('en')('construction.unfinished'));
-    });
-
-    it('says nothing of it when the map was finished, while its writes wait, while it runs, or for a question', () => {
-      renderTranscript([build({ status: 'done' }, finalize('ok')), build({ status: 'done', finalizeApplied: true }, finalize('blocked-write'))]);
-      renderTranscript([build({ status: 'running' }), turn()]);
-      renderTranscript([build({ status: 'done' }, finalize('blocked-write'))], { writesWaiting: true });
-      expect(line()).toBeNull();
-    });
+  it.each<[string, AgentEvent]>([
+    ['stopped', { kind: 'notice', code: 'aborted', text: 'stopped' }],
+    ['failed', { kind: 'notice', code: 'network-failed', text: 'failed' }],
+  ])('never offers a %s build again as a message, which would run as an ordinary turn', (_how, notice) => {
+    const events = [...turn().events, notice];
+    renderTranscript([turn({ construction: true, status: 'failed', events })]);
+    expect(screen.queryByTestId(/agent-(error-)?ask-again/)).toBeNull();
+    renderTranscript([turn({ status: 'failed', events })]);
+    expect(screen.getByTestId(/agent-(error-)?ask-again/)).toBeInTheDocument();
   });
 });
