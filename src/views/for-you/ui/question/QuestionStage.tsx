@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import type { AnswerSendResult, AnswerTurn, FolderAgents } from '@/widgets/acp-chat-panel';
 
-import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionGone, isResultHeld, isUnderWay, questionStandingOf } from '../../model/answer-turn';
+import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay, questionStandingOf } from '../../model/answer-turn';
 import { conceptNameOf, opensAsSheet, type ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
 import { conceptLineOf } from '../ForYouQueue';
@@ -113,8 +113,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const paired = turn !== null && isPaired(stage);
   const bodyKey = stage === 'asking' ? 'writing' : stage;
   const swap = useSwapped(bodyKey);
-  /** Its question is gone with no answer on its way or in its place: nothing can be sent from here. */
-  const gone = row.gone !== undefined && !underWay && !paired;
+  const gone = isQuestionClosed(row, turn);
 
   // A sent answer leaves the field to the turn: the keys go back to the queue, and the steps come into view.
   useEffect(() => {

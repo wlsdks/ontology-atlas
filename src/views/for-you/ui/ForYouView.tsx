@@ -17,7 +17,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
-import { canLetGo, isResultHeld, questionStandingOf, rowMarkOf } from '../model/answer-turn';
+import { canLetGo, isQuestionClosed, isResultHeld, questionStandingOf, rowMarkOf } from '../model/answer-turn';
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouRow, type RequestChoice } from '../model/for-you-row';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { usePressGuard, type PressGuard } from '../model/use-press-guard';
@@ -441,16 +441,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   }, [selectedKey]);
 
   // An item the person did not go to is under their hand all the same: a press meant for what was there answers nothing.
-  // So is one that stays and can no longer be answered: Discard now stands where Record stood.
-  const gone = selectedRow?.kind === 'question' ? selectedRow.gone : undefined;
-  const underHand = useRef({ key: selectedKey, gone });
+  // So is one where Discard has come to stand in Record's place.
+  const discards = selectedRow?.kind === 'question' && selectedRow.gone === 'words' && isQuestionClosed(selectedRow, answers.turnOf(selectedRow));
+  const underHand = useRef({ key: selectedKey, discards });
   const wentTo = useRef<string | null>(null);
   useLayoutEffect(() => {
     const was = underHand.current;
-    if (was.key === selectedKey ? was.gone !== gone : wentTo.current !== selectedKey) guard.settle();
-    underHand.current = { key: selectedKey, gone };
+    if (was.key === selectedKey ? discards && !was.discards : wentTo.current !== selectedKey) guard.settle();
+    underHand.current = { key: selectedKey, discards };
     wentTo.current = null;
-  }, [guard, selectedKey, gone]);
+  }, [guard, selectedKey, discards]);
   const select = useCallback((key: string, index: number) => {
     wentTo.current = key;
     setSelected({ key, index });

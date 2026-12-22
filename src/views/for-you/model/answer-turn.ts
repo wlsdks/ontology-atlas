@@ -42,6 +42,10 @@ export const isPaired = (stage: AnswerStage): boolean => PAIRED.has(stage);
 /** Whether the question has left its document. */
 export const isQuestionGone = (stage: AnswerStage): boolean => stage === 'written' || stage === 'lost';
 
+/** Whether nothing can be sent for the question any more: it is gone, with no answer on its way or in its place. */
+export const isQuestionClosed = (row: Partial<Pick<ForYouQuestionRow, 'gone'>>, turn: AnswerTurn | null): boolean =>
+  row.gone !== undefined && !isUnderWay(turn) && !isPaired(answerStageOf(turn));
+
 /** Whether the item holds a result only the person can clear: the pair, or a question its document no longer asks. */
 export function isResultHeld(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone'>>, turn: AnswerTurn | null): boolean {
   const stage = answerStageOf(turn);

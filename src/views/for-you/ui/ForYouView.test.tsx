@@ -1014,6 +1014,19 @@ describe('Answering a question', () => {
     }
   });
 
+  it('ends a written result at once, though the page has only now read that its question is gone', () => {
+    const onDone = vi.fn();
+    const answers = withTurn({ outcome: 'written' }, { onDone });
+    const written: ForYouQuestionRow = { ...asked, asSent: asked, left: true };
+    for (const gone of ['empty', 'words'] as const) {
+      const { update } = renderView(reads(written), { answers });
+      update(reads({ ...written, gone }), answers);
+      fireEvent.click(within(stage()).getByTestId('for-you-done'));
+      cleanup();
+    }
+    expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
   it('ends the last row with Done or J, and opens the row above it', () => {
     const last = { ...asked, asSent: asked, left: true };
     // The queue stands in the documents' order.
