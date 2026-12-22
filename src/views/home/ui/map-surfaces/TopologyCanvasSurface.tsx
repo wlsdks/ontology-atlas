@@ -66,6 +66,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
+    | "vaultIdentity"
   >;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimesPending">;
   topologyAuthoring: Pick<
@@ -120,7 +121,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
   const { acpRuntimesPending } = acpRuntimeController;
   const {
-    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
+    vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot, vaultIdentity
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
   const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
@@ -187,6 +188,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
             {startStepsVisible ? (
               <SilentSuspense>
                 <VaultStartSteps
+                  // A folder opened next starts at its own first step.
+                  key={vaultIdentity}
                   agentConnected={agentConnect.status.kind === "connected"}
                   agentPending={acpRuntimesPending}
                   documentCount={plainDocumentCount(vault.manifest)}

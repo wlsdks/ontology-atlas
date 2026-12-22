@@ -185,6 +185,7 @@ const domUnitFiles = [
   'src/widgets/project-drawer/lib/drawer-interaction.test.ts',
   'src/widgets/vault-agent-panel/model/panel-dismissal.test.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.test.ts',
+  'src/widgets/topology-controls/model/start-steps-dismiss.test.ts',
 ];
 /*
  * `unit-node` runs its files in one module graph per worker thread, so a module, a global, the
