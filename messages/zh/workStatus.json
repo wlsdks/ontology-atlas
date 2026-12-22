@@ -278,13 +278,13 @@
       "button": "停止服务器",
       "what": "{agent} 的开发服务器",
       "ask": "要停止 :{port} 上的服务器吗？",
-      "result": "已停止 · 收回 {memory}",
-      "stillRunning": "仍在运行。请在会话 {number} 的终端里停止它。",
+      "result": ":{port} 已停止 · 收回 {memory}",
+      "stillRunning": ":{port} 仍在运行。请在会话 {number} 的终端里停止它。",
       "memory": "约可收回 {memory}。",
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",
-      "again": "会话 {number} 又启动了它。",
-      "body": "localhost:{port} 会关闭。会话 {number} 继续工作。"
+      "again": ":{port} 会话 {number} 又启动了它。",
+      "body": "localhost:{port} 会关闭。会话 {number} 继续工作，也可能重新启动它。"
     },
     "expected": "预计 −{memory}",
     "returned": "已收回 −{memory}",
@@ -439,7 +439,7 @@
     "worktrees": "工作树"
   },
   "bar": {
-    "cpu": "CPU <figure>{used}</figure> / {total} <unit>核</unit>",
+    "cpu": "CPU <figure>{used}</figure> / {total}<unit> 核 </unit>",
     "memory": "内存 <figure>{used}</figure> / {total} GB",
     "ports": "端口",
     "portCount": "端口 {count}",
@@ -472,7 +472,8 @@
     "twice": "两个工作树都有改动",
     "seeTwice": "查看 {count} 个文件",
     "stepsOff": "仅显示未提交文件。Atlas 不读取智能体在做什么。",
-    "twiceShort": "两个工作树的文件 {count} 个"
+    "twiceShort": "两个工作树的文件 {count} 个",
+    "headingOne": "会话 {number} 正在处理的文件"
   },
   "timeline": {
     "cpu": "CPU",
@@ -480,7 +481,7 @@
     "range": "{minutes} 分钟",
     "unitCores": "使用中的核 / {total}",
     "unitMemory": "使用中的内存 / {total} GB",
-    "tools": "工具使用 <unit>每 20 秒</unit>",
+    "tools": "工具使用 <unit> 每 20 秒</unit>",
     "failed": "失败",
     "commit": "提交",
     "wait": "等你决定",
@@ -522,7 +523,7 @@
     "behind": "落后 {base} {count} 个提交",
     "lastCommit": "最近提交 {age}",
     "subagent": "{session}，子智能体",
-    "read": "{age}读取",
+    "read": "{age} 读取",
     "onlyMain": "目前只有主检出"
   },
   "platform": {

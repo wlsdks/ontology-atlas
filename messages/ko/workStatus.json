@@ -278,13 +278,13 @@
       "button": "서버 끄기",
       "what": "{agent}의 개발 서버",
       "ask": ":{port} 서버를 끌까요?",
-      "result": "꺼졌어요 · {memory} 돌아옴",
-      "stillRunning": "아직 켜져 있어요. 세션 {number}번의 터미널에서 꺼 주세요.",
+      "result": ":{port} 꺼졌어요 · {memory} 돌아옴",
+      "stillRunning": ":{port} 아직 켜져 있어요. 세션 {number}번의 터미널에서 꺼 주세요.",
       "memory": "약 {memory} 돌려받아요.",
       "step": "세션 {number}번이 지금 실행 중인 것: {command}",
       "stopping": "끄는 중…",
-      "again": "세션 {number}번이 다시 켰어요.",
-      "body": "localhost:{port} 주소가 닫혀요. 세션 {number}번은 계속 일해요."
+      "again": ":{port} 세션 {number}번이 다시 켰어요.",
+      "body": "localhost:{port} 주소가 닫혀요. 세션 {number}번은 계속 일하고, 다시 켤 수도 있어요."
     },
     "expected": "−{memory} 예상",
     "returned": "−{memory} 돌려받음",
@@ -472,7 +472,8 @@
     "twice": "두 워크트리에서 바뀜",
     "seeTwice": "파일 {count}개 보기",
     "stepsOff": "커밋 안 한 파일만 보여요. 에이전트가 하는 일은 읽지 않아요.",
-    "twiceShort": "두 워크트리 파일 {count}개"
+    "twiceShort": "두 워크트리 파일 {count}개",
+    "headingOne": "세션 {number}번이 일하는 파일"
   },
   "timeline": {
     "cpu": "CPU",

@@ -240,9 +240,9 @@
     "seen": "確認済み",
     "sub": "サブ{number}",
     "notCommitted": "未コミット{count}",
-    "running": "実行 {age}",
+    "running": "実行{age}",
     "justStarted": "開始直後",
-    "uncommitted": "未コミットのファイル {count}",
+    "uncommitted": "未コミットのファイル{count}",
     "seeCommits": "コミット{count}件を見る",
     "noFiles": "この時間のステップで、このリポジトリのファイルを開いたものはありません。",
     "finished": "{age}前に終了",
@@ -278,13 +278,13 @@
       "button": "サーバーを止める",
       "what": "{agent}の開発サーバー",
       "ask": ":{port}のサーバーを止めますか？",
-      "result": "止まりました · {memory}が戻りました",
-      "stillRunning": "まだ動いています。セッション{number}のターミナルで止めてください。",
+      "result": "ポート{port}が止まりました · {memory}が戻りました",
+      "stillRunning": "ポート{port}はまだ動いています。セッション{number}のターミナルで止めてください。",
       "memory": "約{memory}が戻ります。",
-      "step": "セッション{number}がいま実行中: {command}",
+      "step": "セッション{number}がいま実行中：{command}",
       "stopping": "止めています…",
-      "again": "セッション{number}が再び起動しました。",
-      "body": "localhost:{port}は閉じます。セッション{number}は作業を続けます。"
+      "again": "セッション{number}がポート{port}を再び起動しました。",
+      "body": "localhost:{port}は閉じます。セッション{number}は作業を続け、再び起動することもあります。"
     },
     "expected": "−{memory}見込み",
     "returned": "−{memory}回収済み",
@@ -440,14 +440,14 @@
   },
   "bar": {
     "cpu": "CPU <figure>{used}</figure> / {total}<unit>コア</unit>",
-    "memory": "メモリ <figure>{used}</figure> / {total} GB",
+    "memory": "メモリ<figure>{used}</figure> / {total} GB",
     "ports": "ポート",
-    "portCount": "ポート {count}",
+    "portCount": "ポート{count}",
     "more": "+{count}",
     "open": "リソースを開く",
     "wait": "{session} · 確認待ち · {age}",
-    "off": "{what} オフ",
-    "unread": "{what} 未取得"
+    "off": "{what}オフ",
+    "unread": "{what}未取得"
   },
   "list": {
     "calm": "確認待ちのセッションはありません",
@@ -472,7 +472,8 @@
     "twice": "2つのワークツリーで変更",
     "seeTwice": "ファイル{count}件を見る",
     "stepsOff": "未コミットのファイルだけです。エージェントの作業は読み取りません。",
-    "twiceShort": "2つのワークツリーのファイル{count}件"
+    "twiceShort": "2つのワークツリーのファイル{count}件",
+    "headingOne": "セッション{number}が作業しているファイル"
   },
   "timeline": {
     "cpu": "CPU",
@@ -480,15 +481,15 @@
     "range": "{minutes}分",
     "unitCores": "使用中のコア / {total}",
     "unitMemory": "使用中のメモリ / {total} GB",
-    "tools": "ツール使用 <unit>20秒ごと</unit>",
+    "tools": "ツール使用<unit>20秒ごと</unit>",
     "failed": "失敗",
     "commit": "コミット",
     "wait": "確認待ち",
     "recordedFrom": "{time}から記録",
     "first": "約5秒後に最初の数値が出ます。",
     "running": "実行中",
-    "peak": "最高 {value}",
-    "summary": "現在 {now} · 最高 {high} · {time}",
+    "peak": "最高{value}",
+    "summary": "現在{now} · 最高{high} · {time}",
     "asTable": "表で見る",
     "asChart": "チャートで見る",
     "time": "時刻",
@@ -497,7 +498,7 @@
   },
   "resources": {
     "cpu": "CPU {total}コア",
-    "memory": "メモリ {total} GB",
+    "memory": "メモリ{total} GB",
     "freeCores": "{value}コア空き",
     "freeMemory": "{value} GB空き",
     "ports": "ポート",
@@ -517,10 +518,10 @@
     "unfinished": "未完了",
     "unchanged": "変更なし",
     "merged": "マージ済み",
-    "uncommitted": "<figure>{count}</figure> 未コミットのファイル",
+    "uncommitted": "<figure>{count}</figure>未コミットのファイル",
     "ahead": "コミット{count}件、未マージ",
     "behind": "{base}より{count}件遅れ",
-    "lastCommit": "最後のコミット {age}",
+    "lastCommit": "最後のコミット{age}",
     "subagent": "{session}、サブエージェント",
     "read": "{age}に読み取り",
     "onlyMain": "いまはメインのチェックアウトだけです"
@@ -530,6 +531,6 @@
     "linux": "Linuxでは、どのワークツリーでエージェントが動いているかだけを読み取り、ステップ、CPU、メモリ、ポートは読み取りません。"
   },
   "say": {
-    "waits": "{session}、確認待ち: {question}"
+    "waits": "{session}、確認待ち：{question}"
   }
 }

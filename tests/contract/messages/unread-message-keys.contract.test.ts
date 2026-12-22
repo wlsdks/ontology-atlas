@@ -44,7 +44,7 @@ const SPECIFIED: Record<string, readonly string[]> = {
     'workStatus.trees.merged', 'workStatus.trees.uncommitted', 'workStatus.trees.ahead', 'workStatus.trees.behind', 'workStatus.trees.lastCommit',
     'workStatus.trees.subagent', 'workStatus.trees.read', 'workStatus.trees.onlyMain', 'workStatus.platform.windows', 'workStatus.platform.linux',
     'atlasGit.monitorWorktrees', 'workStatus.bar.off', 'workStatus.bar.unread', 'workStatus.list.newSteps',
-    'workStatus.say.waits', 'workStatus.field.heading', 'workStatus.field.number', 'workStatus.field.twice',
+    'workStatus.say.waits', 'workStatus.field.heading', 'workStatus.field.headingOne', 'workStatus.field.number', 'workStatus.field.twice',
     'workStatus.field.seeTwice', 'workStatus.field.twiceShort', 'workStatus.field.stepsOff', 'workStatus.reads.files.label', 'workStatus.reads.files.caption',
     'workStatus.reads.files.status', 'workStatus.timeline.peak', 'workStatus.timeline.summary', 'workStatus.timeline.asTable',
     'workStatus.timeline.asChart', 'workStatus.timeline.time', 'workStatus.timeline.toolsColumn', 'workStatus.timeline.command',

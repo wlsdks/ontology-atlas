@@ -278,13 +278,13 @@
       "button": "Stop server",
       "what": "{agent}'s dev server",
       "ask": "Stop the server on :{port}?",
-      "result": "Stopped · {memory} came back",
-      "stillRunning": "Still running. Stop it in the terminal of session {number}.",
+      "result": ":{port} stopped · {memory} came back",
+      "stillRunning": ":{port} is still running. Stop it in the terminal of session {number}.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",
-      "again": "Session {number} started it again.",
-      "body": "localhost:{port} closes. Session {number} keeps working."
+      "again": "Session {number} started :{port} again.",
+      "body": "localhost:{port} closes. Session {number} keeps working and may start it again."
     },
     "expected": "−{memory} expected",
     "returned": "−{memory} returned",
@@ -472,7 +472,8 @@
     "twice": "Changed in two worktrees",
     "seeTwice": "{count, plural, one {See # file} other {See # files}}",
     "stepsOff": "Only files not committed: Atlas does not read what each agent is doing.",
-    "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}"
+    "twiceShort": "{count, plural, one {# file in two worktrees} other {# files in two worktrees}}",
+    "headingOne": "Files session {number} works in"
   },
   "timeline": {
     "cpu": "CPU",
