@@ -66,7 +66,7 @@ Needs input), and the waiting count stays on its tile.
   Decision `e454cf78`.
 - Press Enter or the stage's first button on any other row to open where it
   is decided: the conversation on the screen that holds the card, the
-  document, Review's Unverified tab, or Running. A question's second button shows its
+  document, Review's Unverified tab, or Monitor. A question's second button shows its
   concept on the map. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
@@ -123,12 +123,12 @@ Needs input), and the waiting count stays on its tile.
 - A question is not answered here yet: the button opens Review, where the answer is written and
   the agent puts it in the document.
 - A Claude Code row has only the age since this page first saw it waiting,
-  and that clock is For you's own: Running's wait clock
+  and that clock is For you's own: Monitor's wait clock
   does not continue across the two pages. Atlas never reads what the session
   asks.
 - The rail's count leaves Claude Code sessions out, since their list is read
-  only while For you or Running is visible; the page's head counts them.
-- Sessions open Running without pointing at the row: Running takes no
+  only while For you or Monitor is visible; the page's head counts them.
+- Sessions open Monitor without pointing at the row: Monitor takes no
   address for one yet. A question opens Review's Unverified tab at its line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)).
 - An agent card in the Agents page's API-key panel publishes no wait, so it
