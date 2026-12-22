@@ -4,11 +4,10 @@ import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
 export const LOAD_SAMPLE_MS = 5000;
-/** How long a hidden page keeps ports and the names of programs outside sessions, as Rust keeps its own. */
-export const HIDDEN_KEEP_MS = 10_000;
 
 /**
  * `failed`: the last sample failed, so no number stands and the header warns of nothing.

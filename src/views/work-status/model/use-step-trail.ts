@@ -5,13 +5,12 @@ import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/d
 import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
 import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
 import type { StepTrailState } from './monitor-view';
+import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** The pace at which Rust reads the session files; an ask itself reads memory only. */
 export const TRAIL_ASK_MS = 5000;
 /** Until the first answer, which waits for the session list's own first read. */
 export const FIRST_TRAIL_ASK_MS = 1000;
-/** How long a hidden page keeps the steps, as Rust keeps its own after the last ask. */
-export const HIDDEN_KEEP_MS = 10_000;
 
 /** What the page holds: one repository's steps, so another's are never drawn, not even once. */
 type HeldTrail = { root: string } & StepTrailState;

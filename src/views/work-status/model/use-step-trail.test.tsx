@@ -2,7 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StepTrailRead } from '@/shared/lib/work-status/tauri-work-status';
-import { FIRST_TRAIL_ASK_MS, HIDDEN_KEEP_MS, TRAIL_ASK_MS, useStepTrail } from './use-step-trail';
+import { FIRST_TRAIL_ASK_MS, TRAIL_ASK_MS, useStepTrail } from './use-step-trail';
+import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readStepTrail: vi.fn(), isWorkStatusAvailable: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);

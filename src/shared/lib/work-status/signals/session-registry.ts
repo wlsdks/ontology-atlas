@@ -15,7 +15,7 @@ export interface RegisteredSession {
   key: string;
   number: number;
   hue: 1 | 2 | 3 | 4 | 5 | null;
-  /** As last read; for a session that left, what it last said. */
+  /** As last read; of a session that left, with no step, question or task. */
   agent: RunningAgent;
   name: string;
   endedAtMs: number | null;
@@ -32,6 +32,37 @@ export const EMPTY_SESSION_REGISTRY: SessionRegistry = { next: 1, sessions: [] }
 
 /** The same counter with nobody in it, for another repository. */
 export const forgetSessions = (registry: SessionRegistry): SessionRegistry => ({ next: registry.next, sessions: [] });
+
+/** What is kept of an agent no longer read: which one it was, and no step, question or task of it. */
+const withoutWords = (agent: RunningAgent, line: RunningAgent['line']): RunningAgent => ({
+  ...agent,
+  line,
+  ask: null,
+  liftedBy: null,
+  allSubagents: [],
+  background: [],
+  recent: [],
+});
+
+const NO_STEP: RunningAgent['line'] = { kind: 'noStep', sinceMs: null };
+
+const withoutName = (session: RegisteredSession): RegisteredSession => {
+  if (session.agent.name === null) return session;
+  const agent = { ...session.agent, name: null };
+  return { ...session, agent, name: nameOf(agent) };
+};
+
+/** The registry with no session's name in it; itself when it holds none. */
+export function withoutSessionNames(registry: SessionRegistry): SessionRegistry {
+  const sessions = registry.sessions.map(withoutName);
+  return sessions.every((session, at) => session === registry.sessions[at]) ? registry : { ...registry, sessions };
+}
+
+/** What outlives the page: each session's number, colour, key and times. */
+export const numbersOnly = (registry: SessionRegistry): SessionRegistry => ({
+  next: registry.next,
+  sessions: registry.sessions.map(session => withoutName({ ...session, agent: withoutWords(session.agent, NO_STEP) })),
+});
 
 const nameOf = (agent: RunningAgent): string => agent.name ?? agent.branch ?? agent.folder ?? agent.key;
 
@@ -70,7 +101,7 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     }
     const endedAtMs = held.endedAtMs ?? nowMs;
     if (nowMs - endedAtMs >= NUMBER_KEPT_MS) continue;
-    kept.push(endedAtMs === held.endedAtMs ? held : { ...held, endedAtMs });
+    kept.push(endedAtMs === held.endedAtMs ? held : { ...held, agent: withoutWords(held.agent, { kind: 'ended', endedAtMs, files: null, sinceMs: null }), endedAtMs });
   }
   if (waiting.size === 0 && kept.length === registry.sessions.length && kept.every((session, at) => session === registry.sessions[at])) return registry;
 

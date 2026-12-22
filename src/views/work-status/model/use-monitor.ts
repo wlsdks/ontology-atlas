@@ -18,7 +18,7 @@ import {
   type RunningChoice,
   type RunningWait,
 } from '@/shared/lib/work-status/signals/running-board';
-import { EMPTY_SESSION_REGISTRY, forgetSessions, registerSessions, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
+import { EMPTY_SESSION_REGISTRY, forgetSessions, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
@@ -82,12 +82,13 @@ const focusIsFree = () => {
 let keptSessions: { root: string | null; registry: SessionRegistry } = { root: null, registry: EMPTY_SESSION_REGISTRY };
 
 /** Every session of the repository at `root` with the number and colour it keeps; nothing is numbered before a read. */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], read: boolean, nowMs: number): readonly MonitorSession[] {
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], read: boolean, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
-  const current = read ? registerSessions(registry, agents, nowMs) : registry;
+  const held = namesOn ? registry : withoutSessionNames(registry);
+  const current = read ? registerSessions(held, agents, nowMs) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
-    keptSessions = { root, registry: current };
+    keptSessions = { root, registry: numbersOnly(current) };
   }, [root, current]);
   return current.sessions;
 }
@@ -184,9 +185,9 @@ export function useMonitor({ root, snapshot, vaultRoot, search }: MonitorRead): 
   const [held, setHeld] = useState(false);
   // The list is what a hand holds: on another tab nothing is held, however the person left it.
   if (held && address.tab !== 'sessions') setHeld(false);
-  const { board, fresh } = useRunningBoard(input, loadMemory.hands, held);
+  const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
-  const sessions = useSessionRegistry(root, agents, snapshot !== null, nowMs);
+  const sessions = useSessionRegistry(root, agents, snapshot !== null, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.

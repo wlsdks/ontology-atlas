@@ -214,30 +214,35 @@ test.describe("Monitor's sessions", () => {
     await expect(opened.locator('[data-file="src/kept.ts"]')).toBeVisible();
   });
 
-  test("reads nothing and changes nothing while hidden for 60 s, and carries on when shown", async ({ page }) => {
+  test("reads nothing while hidden, drops every command after 10 s and then stands still, and carries on when shown", async ({ page }) => {
     await page.clock.install();
     await openSessions(page, FIVE);
     await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThanOrEqual(2);
+    const command = "git push -u origin";
+    await expect(list(page)).toContainText(command);
     await setHidden(page, true);
     // What the page sends on hiding, its switches, goes in the first second.
     await page.clock.runFor(1_000);
     const before = await bridgeCalls(page);
+    for (let second = 1; second < 11; second += 1) await page.clock.runFor(1_000);
+    await expect(list(page)).not.toContainText(command);
     await list(page).evaluate((element) => {
       const target = window as unknown as { __listChanges: number };
       target.__listChanges = 0;
       new MutationObserver((records) => { target.__listChanges += records.length; }).observe(element, { subtree: true, childList: true, attributes: true, characterData: true });
     });
-    for (let second = 0; second < 59; second += 1) await page.clock.runFor(1_000);
+    for (let second = 11; second < 60; second += 1) await page.clock.runFor(1_000);
     const after = await bridgeCalls(page);
     const reads = after.invoked.slice(before.invoked.length).map((each) => each.command).filter((command) => !/^work_status_(set_|pause_)/.test(command));
     expect(reads, "reads while hidden").toEqual([]);
     expect(after.hiddenFrames - before.hiddenFrames, "frames asked for while hidden").toBe(0);
-    expect(await page.evaluate(() => (window as unknown as { __listChanges: number }).__listChanges), "changes to the list while hidden").toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __listChanges: number }).__listChanges), "changes to the list once the commands are gone").toBe(0);
 
     await setHidden(page, false);
     await page.clock.runFor(6_000);
     await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThan(after.loadSamples);
     await expect(rows(page)).toHaveCount(FIVE.length);
+    await expect(list(page)).toContainText(command);
   });
 });
 

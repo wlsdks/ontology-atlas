@@ -16,6 +16,7 @@ import {
   type RunningBoardInput,
   type RunningMemory,
   type RunningWait,
+  withoutNames,
 } from './running-board';
 
 const NOW = 1_795_300_000_000;
@@ -234,6 +235,18 @@ describe('groups', () => {
     expect(ended.board.counts.agents).toBe(0);
     const seen = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, seen: new Set([agent.seenKey!]) }), ended.memory);
     expect(boardAgents(seen.board)).toEqual([]);
+  });
+
+  it('remembers no name of a session that ended once names go off', () => {
+    const tree = [worktree('a', { agentProcesses: [claude(1)] })];
+    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null }] })]]);
+    const named = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [], { name: 'NAMED' })] });
+    const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files }), named.memory);
+    expect(boardAgents(ended.board)[0].name).toBe('NAMED');
+    for (const { memory } of [named, ended]) {
+      const after = runningBoardOf(input({ worktrees: [worktree('a')], activity: files }), withoutNames(memory));
+      expect(boardAgents(after.board)).toMatchObject([{ name: null, state: 'endedWithWork' }]);
+    }
   });
 });
 

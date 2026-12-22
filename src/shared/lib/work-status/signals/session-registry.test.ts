@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RunningAgent } from './running-board';
-import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, registerSessions, type SessionRegistry } from './session-registry';
+import { EMPTY_SESSION_REGISTRY, forgetSessions, NUMBER_KEPT_MS, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from './session-registry';
 
 const AT = 1_766_400_000_000;
 /** One session's program by its pid, started `pid` seconds into the day. */
@@ -64,5 +64,29 @@ describe('registerSessions', () => {
   it('gives no key twice after the sessions of another repository', () => {
     const registry = forgetSessions(registerSessions(EMPTY_SESSION_REGISTRY, [agent(1), agent(2)], AT));
     expect(marks(registerSessions(registry, [agent(3)], AT))).toEqual([{ pid: 3, key: 'k3', number: 1, hue: 1 }]);
+  });
+
+  it('keeps no command, question or task of a session that left, and its name only while names are on', () => {
+    const step = { step: { tool: 'Bash', line: { words: ['PLANTED'] } }, programs: [], running: true };
+    const busy = agent(1, {
+      name: 'NAMED',
+      branch: 'feat/a',
+      line: { kind: 'step', step, sinceMs: AT, tookMs: null, noCpuSinceMs: null },
+      ask: { kind: 'outside', question: 'PLANTED' },
+      allSubagents: [{ number: 1, task: 'PLANTED', step }],
+      background: [step],
+      recent: [step.step],
+    } as unknown as Partial<RunningAgent>);
+    const working = registerSessions(EMPTY_SESSION_REGISTRY, [busy], AT);
+    const left = registerSessions(working, [], AT + 1000);
+    expect(JSON.stringify(left)).not.toContain('PLANTED');
+    expect(left.sessions).toMatchObject([{ key: 'k1', number: 1, name: 'NAMED', endedAtMs: AT + 1000 }]);
+
+    expect(withoutSessionNames(left).sessions).toMatchObject([{ key: 'k1', name: 'feat/a', agent: { name: null } }]);
+    expect(withoutSessionNames(withoutSessionNames(left))).toEqual(withoutSessionNames(left));
+
+    const kept = numbersOnly(working);
+    expect(JSON.stringify(kept)).not.toMatch(/PLANTED|NAMED/);
+    expect(marks(registerSessions(kept, [busy], AT + 2000))).toEqual(marks(working));
   });
 });

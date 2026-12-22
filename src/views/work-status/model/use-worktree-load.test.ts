@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_SAMPLES } from '@/shared/lib/work-status/signals/load';
-import { HIDDEN_KEEP_MS, LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
+import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
+import { LOAD_SAMPLE_MS, useWorktreeLoad } from './use-worktree-load';
 
 const native = vi.hoisted(() => ({ readLoad: vi.fn(), setLoadRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);

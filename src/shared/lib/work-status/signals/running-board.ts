@@ -249,6 +249,15 @@ export interface RunningMemory {
 
 export const EMPTY_RUNNING_MEMORY: RunningMemory = { hands: new Map(), arrival: new Map(), nextArrival: 0, known: new Map(), departed: new Map() };
 
+/** The memory with no session's name in it, for a switch of names or of the session list gone off. */
+export function withoutNames(memory: RunningMemory): RunningMemory {
+  return {
+    ...memory,
+    known: new Map([...memory.known].map(([key, agent]) => [key, { ...agent, name: null }])),
+    departed: new Map([...memory.departed].map(([key, entry]) => [key, { ...entry, agent: { ...entry.agent, name: null } }])),
+  };
+}
+
 export interface RunningLoadSample {
   read: LoadRead | null;
   /** The session pids the page asked for. */
