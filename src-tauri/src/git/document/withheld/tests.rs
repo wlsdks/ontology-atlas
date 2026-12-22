@@ -1,5 +1,6 @@
 use crate::git::commits::{git_commit_diff, git_diff};
 use crate::git::document::git_document_diff;
+use crate::git::passages::git_passages;
 use crate::git::test_support::Scratch;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -83,16 +84,24 @@ fn a_secret_file_moved_in_from_outside_the_folder_is_withheld() {
     let document = |source: Option<String>| {
         sent(git_document_diff(vault.clone(), path.into(), source, None).unwrap())
     };
+    let passages = |commit: Option<String>| {
+        let answer = sent(git_passages(vault.clone(), commit).unwrap());
+        assert_eq!(answer["documents"][0]["path"], path);
+        assert_eq!(answer["documents"][0]["content"], "secretName");
+        assert!(!answer.to_string().contains(".env"), "{answer}");
+    };
     scratch.git(&["mv", ".env", path]);
     let tree = sent(git_diff(vault.clone(), None).unwrap());
     assert_eq!(tree["withheld"], json!([path]));
     assert_eq!(document(None)["withheld"], "secretName");
+    passages(None);
 
     scratch.git(&["commit", "-qm", "move"]);
     let hash = scratch.git(&["rev-parse", "HEAD"]);
     let commit = sent(git_commit_diff(vault.clone(), hash.clone()).unwrap());
     assert_eq!(commit["withheld"], json!([path]));
-    assert_eq!(document(Some(hash))["withheld"], "secretName");
+    assert_eq!(document(Some(hash.clone()))["withheld"], "secretName");
+    passages(Some(hash));
 }
 
 #[cfg(unix)]

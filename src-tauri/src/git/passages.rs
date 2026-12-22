@@ -198,17 +198,13 @@ impl CommitChanges {
             .take(limit)
             .map(|(status, path)| (*status, path.as_str()))
             .collect();
-        let withheld = if entries.iter().any(|(_, path)| is_secret_name(path)) {
-            let shown = [
-                "show",
-                "--format=",
-                "--diff-merges=first-parent",
-                &self.hash,
-            ];
-            withheld_names(repo_root, &shown, vault_spec)?
-        } else {
-            BTreeSet::new()
-        };
+        let shown = [
+            "show",
+            "--format=",
+            "--diff-merges=first-parent",
+            &self.hash,
+        ];
+        let withheld = withheld_names(repo_root, &shown, vault_spec)?;
         let commit = CommitEntries {
             hash: &self.hash,
             first_parent: self.first_parent.as_deref(),
@@ -491,12 +487,7 @@ fn uncommitted_versions(
         .iter()
         .filter_map(|file| Some((head.as_deref()?, file.committed_as?)))
         .collect();
-    let withheld: BTreeSet<String> = rows
-        .iter()
-        .filter_map(|row| Some((row.renamed_from.as_ref()?, &row.path)))
-        .filter(|(from, to)| is_secret_name(from) || is_secret_name(to))
-        .flat_map(|(from, to)| [from.clone(), to.clone()])
-        .collect();
+    let withheld = withheld_uncommitted(repo_root, vault_spec, &rows, head.is_some())?;
     let mut committed = texts_at(repo_root, &wanted, &withheld)?.into_iter();
     let versions = files
         .into_iter()
@@ -527,6 +518,25 @@ fn uncommitted_versions(
     let versions = joined_renames(versions);
     let count = versions.len() + past_the_limit;
     Ok((versions, count))
+}
+
+/// The names of the uncommitted folder that a secret file was renamed from or to. Git reads a rename
+/// only where a new name is staged, so without one there is nothing to ask.
+fn withheld_uncommitted(
+    repo_root: &Path,
+    vault_spec: &str,
+    rows: &[PorcelainRow],
+    has_head: bool,
+) -> Result<BTreeSet<String>, String> {
+    let is_new = |state: char| matches!(state, 'A' | 'R' | 'C');
+    if !has_head
+        || !rows
+            .iter()
+            .any(|row| is_new(row.index) || is_new(row.worktree))
+    {
+        return Ok(BTreeSet::new());
+    }
+    withheld_names(repo_root, &["diff", "HEAD"], vault_spec)
 }
 
 struct UncommittedFile<'a> {
