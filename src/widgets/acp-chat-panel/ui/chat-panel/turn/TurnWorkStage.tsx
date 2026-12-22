@@ -126,7 +126,11 @@ export function TurnWorkStage({ t, work, folder }: { t: ChatT; work: TurnWork | 
     >
       <div ref={contentRef} className="ai-row-disclosure-body">
         <div className="grid w-full justify-items-center gap-1 pt-3 text-center">
-          <MoruFloor key={shown.turnId} scene={scene} memoryRef={stageMemory} onFinishStart={finishStarted} />
+          {/* In a window short for its text size (720px at the larger ones) the transcript and the composer
+              keep the room: Moru folds away whole, and still runs, for its finish ends the stage. */}
+          <div className="max-h-[clamp(0px,calc((100dvh-44rem)*999),8rem)] w-full overflow-hidden">
+            <MoruFloor key={shown.turnId} scene={scene} memoryRef={stageMemory} onFinishStart={finishStarted} />
+          </div>
           <div className="grid w-full max-w-[18rem] justify-items-center gap-1">
             <span
               data-testid="acp-turn-work-now"

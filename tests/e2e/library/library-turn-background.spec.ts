@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
 import {
   answers,
@@ -214,4 +215,50 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
 
 async function harnessAnswer(page: Page, text: string) {
   await page.evaluate((answer) => (window as unknown as { __atlasLibraryWorkHarness?: { answer(text: string): void } }).__atlasLibraryWorkHarness?.answer(answer), text);
+}
+
+/** The width of the search field's own text box, which only the browser's inner tree holds, and its placeholder's. */
+async function placeholderFit(page: Page): Promise<{ room: number; text: number }> {
+  const field = page.getByTestId("library-search");
+  const text = await field.evaluate((input: HTMLInputElement) => {
+    const { fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(input);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    pen.letterSpacing = letterSpacing === "normal" ? "0px" : letterSpacing;
+    return pen.measureText(input.placeholder).width;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+  type Node = typeof root;
+  const find = (node: Node, match: (node: Node) => boolean): Node | null => {
+    if (match(node)) return node;
+    for (const child of [...(node.shadowRoots ?? []), ...(node.children ?? [])]) {
+      const found = find(child, match);
+      if (found) return found;
+    }
+    return null;
+  };
+  const input = find(root, (node) => node.attributes?.includes("library-search") ?? false)!;
+  const placeholder = find(input, (node) => node.attributes?.includes("placeholder") === true && node !== input)!;
+  const { model } = await cdp.send("DOM.getBoxModel", { nodeId: placeholder.nodeId });
+  return { room: model.width, text: Math.floor(text) };
+}
+
+for (const locale of ["en", "ko"]) {
+  for (const size of TEXT_SIZES) {
+    test(`the running conversation keeps its composer and its text in the smallest window, ${locale} at ${size} text`, async ({ page }) => {
+      await page.setViewportSize(SMALLEST_WINDOW);
+      await setTextSize(page, size);
+      await startWritingTurn(page, { locale });
+      await expect(page.getByTestId("acp-turn-work")).toBeVisible();
+      await waitForAnimationsDone(page.getByTestId("library-agent-dock"));
+      const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+      const [dock, transcript, composer] = [await box("library-agent-dock"), await box("acp-chat-transcript"), await box("acp-chat-composer")];
+      expect(composer.y + composer.height, "the composer runs past the dock").toBeLessThanOrEqual(dock.y + dock.height);
+      expect(transcript.height, "the transcript has no room for two lines").toBeGreaterThanOrEqual(50);
+      const { room, text } = await placeholderFit(page);
+      expect(room, "the search field cuts its placeholder").toBeGreaterThanOrEqual(text);
+      expect((await clippedText(page)).filter((line) => /library-(find|import)-open/.test(line)), "index entries cut").toEqual([]);
+    });
+  }
 }
