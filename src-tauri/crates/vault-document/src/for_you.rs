@@ -16,8 +16,9 @@
 //! file the walk leaves out (a hidden or skipped folder, `wiki/`).
 //!
 //! Beside the rows, once for each document that has one, stands what that document says
-//! (`row_document`), from the same second read: the person answers with it in view. The count does
-//! none of this.
+//! (`row_document`), from the same second read: the person answers with it in view. A document whose
+//! last question was just answered has no row and stands there too when the caller names it, so the
+//! screen shows what the answer made of it. The count does none of this.
 
 use std::collections::HashMap;
 
@@ -25,13 +26,16 @@ use answer_format::whitespace::trim;
 use confined_files::{ConfinedPath, VaultRoot, utf16_order};
 use serde::Serialize;
 
-use crate::document::Document;
+use crate::document::{Document, RawShape};
 use crate::frontmatter::Frontmatter;
 use crate::recorded_unknowns::{
     UnknownRow, concept_files, recorded_unknowns, recorded_unknowns_in, recorded_unknowns_listed,
 };
 use crate::row_document::{RowDocument, UnverifiedLine};
 use crate::uncertainty_items::UnknownState;
+
+/// How many answered documents one read describes beyond those with a row; the rest are left out.
+pub const ANSWERED_DOCUMENTS_MAX: usize = 64;
 
 /// A concept document a person reserved for their decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -76,7 +80,7 @@ pub struct QuestionRow {
 }
 
 /// The vault's rows for For you: reserved documents by slug, then questions by slug and line; and
-/// what each document with a row says, once, by slug.
+/// what each document with a row, or named as answered, says, once, by slug.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct ForYouRows {
     pub kept: Vec<KeptRow>,
@@ -93,14 +97,18 @@ impl ForYouRows {
 
 /// The For you rows of every concept document of the vault at `root`, each concept named in
 /// `locale` (`en`, `ko`, ...). A file that cannot be read adds nothing and never fails the call.
-pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
+///
+/// `answered` names documents to describe whether or not they still have a row, at most
+/// `ANSWERED_DOCUMENTS_MAX`. A name is only looked up among the files the walk listed, never made
+/// into a path, and one that is no listed concept adds nothing; no row and no count depends on it.
+pub fn for_you_rows(root: &VaultRoot, locale: &str, answered: &[String]) -> ForYouRows {
     let listing = root.markdown_listing();
     let listed: HashMap<String, &ConfinedPath> = concept_files(root, &listing)
         .into_iter()
         .map(|(file, slug)| (slug, file))
         .collect();
     let rows = recorded_unknowns_listed(root, &listing).rows;
-    described(rows, locale, |slug| {
+    described(rows, locale, answered, |slug| {
         let snapshot = listed.get(slug)?.read_snapshot().ok()??;
         Some(Document::from_bytes(snapshot.bytes))
     })
@@ -108,9 +116,13 @@ pub fn for_you_rows(root: &VaultRoot, locale: &str) -> ForYouRows {
 
 /// `for_you_rows` of notes a caller holds as text, each beside its slug: the faked app of the
 /// browser specs and `pnpm ui:look`, which have no folder to walk.
-pub fn for_you_rows_in(notes: Vec<(String, String)>, locale: &str) -> ForYouRows {
+pub fn for_you_rows_in(
+    notes: Vec<(String, String)>,
+    locale: &str,
+    answered: &[String],
+) -> ForYouRows {
     let texts: HashMap<String, String> = notes.iter().cloned().collect();
-    described(recorded_unknowns_in(notes).rows, locale, |slug| {
+    described(recorded_unknowns_in(notes).rows, locale, answered, |slug| {
         texts.get(slug).map(|text| Document::from_text(text))
     })
 }
@@ -162,10 +174,11 @@ impl<Read: Fn(&str) -> Option<Document>> HeldDocuments<Read> {
 }
 
 /// `rows`, in the reader's order, folded for a person, with each concept's label and what each
-/// document with a row says.
+/// document with a row or named in `answered` says.
 fn described(
     rows: Vec<UnknownRow>,
     locale: &str,
+    answered: &[String],
     read: impl Fn(&str) -> Option<Document>,
 ) -> ForYouRows {
     let mut documents = HeldDocuments {
@@ -204,6 +217,13 @@ fn described(
                 .map(|question| question.slug.as_str()),
         )
         .collect();
+    slugs.extend(
+        answered
+            .iter()
+            .take(ANSWERED_DOCUMENTS_MAX)
+            .map(String::as_str)
+            .filter(|slug| documents.get(slug).is_some_and(is_concept)),
+    );
     slugs.sort_by(|left, right| utf16_order(left, right));
     slugs.dedup();
     answer.documents = slugs
@@ -214,6 +234,15 @@ fn described(
         })
         .collect();
     answer
+}
+
+/// Whether the walk's reader takes `document` as a concept, as every row's document is.
+fn is_concept(document: &Document) -> bool {
+    document.shape() != RawShape::Unclosed
+        && document
+            .frontmatter()
+            .text("kind")
+            .is_some_and(|kind| !kind.is_empty())
 }
 
 /// The trimmed text under `key`, when it holds some.
@@ -335,7 +364,7 @@ mod tests {
         let before = every_file(vault);
 
         let root = VaultRoot::open(vault).expect("vault");
-        let rows = for_you_rows(&root, "en");
+        let rows = for_you_rows(&root, "en", &[]);
 
         assert_eq!(
             rows,
@@ -398,7 +427,7 @@ mod tests {
                 ],
             }
         );
-        let in_korean = for_you_rows(&root, "ko");
+        let in_korean = for_you_rows(&root, "ko", &[]);
         assert_eq!(in_korean.kept[0].concept.name.as_deref(), Some("결제"));
         assert_eq!(
             in_korean.questions[0].concept.domain.as_deref(),
@@ -439,7 +468,7 @@ mod tests {
         );
 
         let root = VaultRoot::open(vault).expect("vault");
-        let domains: Vec<(String, Option<String>)> = for_you_rows(&root, "en")
+        let domains: Vec<(String, Option<String>)> = for_you_rows(&root, "en", &[])
             .questions
             .into_iter()
             .map(|row| (row.slug, row.concept.domain))
@@ -460,6 +489,81 @@ mod tests {
     }
 
     #[test]
+    fn an_answered_document_comes_back_with_its_new_text_and_adds_no_row() {
+        let folder = tempfile::tempdir().expect("folder");
+        let vault = folder.path().join("vault");
+        let concept = |lead: &str, open: &str| {
+            format!("---\nkind: domain\n---\n{lead}\n\n## Uncertainty\n{open}\n")
+        };
+        write(
+            &vault,
+            "domains/shop.md",
+            &concept("Sells.", "- Who approves?"),
+        );
+        write(&vault, "domains/bank.md", &concept("Pays.", "- Who pays?"));
+        write(&vault, "README.md", "# Readme\n");
+        for left_out in [".hidden.md", "wiki/page.md", "../outside.md"] {
+            write(&vault, left_out, &concept("Secret.", "- Not read."));
+        }
+        let root = VaultRoot::open(&vault).expect("vault");
+        let named = |slugs: &[&str]| {
+            slugs
+                .iter()
+                .map(|slug| (*slug).to_string())
+                .collect::<Vec<_>>()
+        };
+        let slugs = |rows: &ForYouRows| -> Vec<String> {
+            rows.documents
+                .iter()
+                .map(|document| document.slug.clone())
+                .collect()
+        };
+        assert_eq!(for_you_row_count(&root), 2);
+
+        write(
+            &vault,
+            "domains/shop.md",
+            &concept("Sells. The owner approves.", "- [ ] Run it."),
+        );
+        let without = for_you_rows(&root, "en", &[]);
+        assert_eq!(slugs(&without), vec!["domains/bank"]);
+        let asked = named(&[
+            "domains/shop",
+            "domains/shop",
+            "domains/bank",
+            "domains/gone",
+            "domains/../domains/shop",
+            "../outside",
+            ".hidden",
+            "wiki/page",
+            "README",
+        ]);
+        let with = for_you_rows(&root, "en", &asked);
+        assert_eq!(
+            (&with.kept, &with.questions),
+            (&without.kept, &without.questions)
+        );
+        assert_eq!(for_you_row_count(&root), 1);
+        assert_eq!(slugs(&with), vec!["domains/bank", "domains/shop"]);
+        let shop = with.documents.last().expect("the answered document");
+        assert_eq!(
+            shop.definition.as_deref(),
+            Some("Sells. The owner approves.")
+        );
+        assert_eq!(
+            shop.unverified,
+            vec![UnverifiedLine {
+                line: 7,
+                statement: "Run it.".to_string(),
+            }]
+        );
+
+        let mut past_the_limit = vec!["domains/gone".to_string(); ANSWERED_DOCUMENTS_MAX];
+        past_the_limit.push("domains/shop".to_string());
+        assert_eq!(for_you_rows(&root, "en", &past_the_limit), without);
+    }
+
+    #[test]
     fn held_texts_name_their_concepts_as_a_folder_does() {
         let notes = vec![
             (
@@ -471,7 +575,7 @@ mod tests {
                 "---\nkind: domain\ntitle: Billing (payments)\n---\n".to_string(),
             ),
         ];
-        let rows = for_you_rows_in(notes, "ja");
+        let rows = for_you_rows_in(notes, "ja", &[]);
         assert_eq!(
             rows.questions[0].concept,
             ConceptLabel {
@@ -493,7 +597,7 @@ mod tests {
             note("elements/queue", "- Keep it?\n- Not read.\n- Rename it?\n"),
             note("elements/quiet", "- Not read either.\n"),
         ];
-        let rows = for_you_rows_in(notes, "en");
+        let rows = for_you_rows_in(notes, "en", &[]);
         assert_eq!(rows.questions.len(), 2);
         assert_eq!(
             rows.documents,
@@ -513,7 +617,9 @@ mod tests {
     fn a_document_gone_before_the_second_read_keeps_its_row_and_adds_no_entry() {
         let text = "---\nkind: element\n---\n## Uncertainty\n- Keep it?\n";
         let recorded = recorded_unknowns_in(vec![("elements/queue".to_string(), text.to_string())]);
-        let rows = described(recorded.rows, "en", |_| None);
+        let rows = described(recorded.rows, "en", &["elements/queue".to_string()], |_| {
+            None
+        });
         assert_eq!(rows.count(), 1);
         assert!(rows.documents.is_empty());
     }

@@ -7,16 +7,22 @@ use super::scope::canonical_root;
 
 /// The reserved documents and open questions of the granted folder at `root_path`, each concept
 /// named in `locale`. A document that cannot be read adds no row; only a folder that is not granted
-/// or cannot be opened fails the call.
+/// or cannot be opened fails the call. The documents named in `answered` are described though they
+/// have no row any more; a name that is no listed concept is left out.
 #[tauri::command]
 pub(crate) async fn for_you_rows(
     root_path: String,
     locale: String,
+    answered: Option<Vec<String>>,
 ) -> Result<vault_document::ForYouRows, String> {
     let root = canonical_root(&root_path)?;
     let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
-        Ok(vault_document::for_you_rows(&vault, &locale))
+        Ok(vault_document::for_you_rows(
+            &vault,
+            &locale,
+            &answered.unwrap_or_default(),
+        ))
     })
     .await?)
 }
@@ -56,20 +62,41 @@ mod tests {
         let vault = vault.to_string_lossy().to_string();
 
         let refused =
-            tauri::async_runtime::block_on(for_you_rows(elsewhere.clone(), "en".to_string()))
+            tauri::async_runtime::block_on(for_you_rows(elsewhere.clone(), "en".to_string(), None))
                 .unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
         let refused = tauri::async_runtime::block_on(for_you_row_count(elsewhere)).unwrap_err();
         assert!(refused.contains("not-granted"), "{refused}");
 
         let rows =
-            tauri::async_runtime::block_on(for_you_rows(vault.clone(), "en".to_string())).unwrap();
+            tauri::async_runtime::block_on(for_you_rows(vault.clone(), "en".to_string(), None))
+                .unwrap();
         let json = serde_json::to_value(&rows).unwrap();
         assert_eq!(json["questions"][0]["slug"], "domains/shop");
         assert_eq!(json["kept"], serde_json::json!([]));
+
+        std::fs::write(
+            std::path::Path::new(&vault).join("domains/shop.md"),
+            "---\nkind: domain\n---\nReturns close the order.\n",
+        )
+        .unwrap();
+        let answered = vec!["domains/shop".to_string(), "../elsewhere/x".to_string()];
+        let rows = tauri::async_runtime::block_on(for_you_rows(
+            vault.clone(),
+            "en".to_string(),
+            Some(answered),
+        ))
+        .unwrap();
+        let json = serde_json::to_value(&rows).unwrap();
+        assert_eq!(json["questions"], serde_json::json!([]));
+        assert_eq!(
+            json["documents"][0]["definition"],
+            "Returns close the order."
+        );
+        assert_eq!(json["documents"][1], serde_json::Value::Null);
         assert_eq!(
             tauri::async_runtime::block_on(for_you_row_count(vault)).unwrap(),
-            1
+            0
         );
 
         drop(scope);
