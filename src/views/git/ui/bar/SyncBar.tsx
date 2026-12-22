@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import type { GitOperation } from "@/shared/lib/git/tauri-git";
 import { Button } from "@/shared/ui";
 import { ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
+import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
 
@@ -38,6 +39,7 @@ export function SyncBar({
   wordsFor,
   onPress,
   connecting,
+  connectRef,
   onConnect,
 }: {
   reading: Reading;
@@ -51,6 +53,8 @@ export function SyncBar({
   onPress: (kind: RemoteAction, waits: WaitReason | null) => void;
   /** The form that takes a remote's address is open. */
   connecting: boolean;
+  /** The press that opens the form, which takes the focus back when it closes. */
+  connectRef: Ref<HTMLButtonElement>;
   onConnect: () => void;
 }) {
   const t = useTranslations("atlasGit");
@@ -76,6 +80,9 @@ export function SyncBar({
     );
   };
   const firstSend = reading.facts.find((fact) => fact.kind === "never-sent");
+  // A fact takes no focus, so the press it concerns says it to the keyboard too.
+  const pushHint =
+    [firstSend && t("sendBranchHint", { branch: firstSend.branch }), skipsHook && t("bar.pushSkipsHook")].filter(Boolean).join(" ") || undefined;
   return (
     <div data-testid="git-bar" className="flex min-w-0 items-center gap-4 text-[color:var(--color-text-secondary)]">
       <p role="status" data-testid="git-bar-told" data-gives-way="" title={told ?? undefined} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-primary)]", !told && "sr-only")}>
@@ -98,8 +105,10 @@ export function SyncBar({
           <li data-fact="never-fetched" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
         ) : null}
         {skipsHook ? (
-          <li data-fact="skips-hook" title={t("bar.pushSkipsHook")} className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>
-            {t("bar.pushSkipsHookShort")}
+          <li data-fact="skips-hook" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>
+            <Tooltip side="bottom" content={t("bar.pushSkipsHook")}>
+              <span>{t("bar.pushSkipsHookShort")}</span>
+            </Tooltip>
           </li>
         ) : null}
       </ul>
@@ -107,10 +116,10 @@ export function SyncBar({
         <ChromeGroup aria-label={t("track.remoteBare")} data-testid="git-sync" className="bg-[color:var(--color-overlay-1)] shadow-none">
           {press("fetch", t("remoteFetch"))}
           {press("pull", t("track.pullLabel"))}
-          {press("push", t("remotePush"), firstSend ? t("sendBranchHint", { branch: firstSend.branch }) : undefined)}
+          {press("push", t("remotePush"), pushHint)}
         </ChromeGroup>
       ) : (
-        <Button variant="outline" size="sm" data-testid="git-connect" aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect}>
+        <Button ref={connectRef} variant="outline" size="sm" data-testid="git-connect" aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect}>
           {t("remoteToggle")}
         </Button>
       )}

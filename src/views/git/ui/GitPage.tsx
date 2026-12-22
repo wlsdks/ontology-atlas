@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
@@ -61,11 +61,12 @@ export function GitPage({ search }: { search: GitSearch }) {
   });
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
+  const connectPress = useRef<HTMLButtonElement>(null);
   const remote = useConnectRemote({
     vaultPath,
     refresh: refreshAll,
     failureLookup,
-    onConnected: (text) => tell({ tone: "said", place: "line", text }),
+    onConnected: (text, now) => tell({ tone: "said", place: "line", text }, now),
   });
   const init = useGitInit({ vaultPath, refresh: refreshAll, failureLookup });
   useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || remote.running || init.initRunning });
@@ -98,6 +99,8 @@ export function GitPage({ search }: { search: GitSearch }) {
     switch (waits) {
       case "running":
         return t("track.busyWait");
+      case "merging":
+        return t("bar.wait.merging");
       case "stopped":
         return t("stopped.body");
       case "detached":
@@ -147,6 +150,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               wordsFor={wordsFor}
               onPress={press}
               connecting={remote.open}
+              connectRef={connectPress}
               onConnect={() => {
                 setPressed(true);
                 remote.setOpen(!remote.open);
@@ -186,7 +190,10 @@ export function GitPage({ search }: { search: GitSearch }) {
           running={remote.running}
           error={remote.error}
           onSubmit={() => void remote.submit()}
-          onClose={() => remote.setOpen(false)}
+          onClose={() => {
+            remote.setOpen(false);
+            connectPress.current?.focus({ preventScroll: true });
+          }}
         />
       ) : null}
       {stage === "ready" && vaultPath ? (

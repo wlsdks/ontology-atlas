@@ -60,7 +60,11 @@ export function useSyncActs({
   const [told, setTold] = useArrivalMemory<{ message: SyncMessage; standing: string } | null>(vaultPath && `${vaultPath}:git-told`, null);
   const standing = standingOf(state);
   const message = told?.standing === standing ? told.message : null;
-  const tell = useCallback((next: SyncMessage) => setTold({ message: next, standing }), [setTold, standing]);
+  /** `now` is the state read after the act this tells of; without it the words belong to what is on show. */
+  const tell = useCallback(
+    (next: SyncMessage, now: RepositoryState | null = null) => setTold({ message: next, standing: now ? standingOf(now) : standing }),
+    [setTold, standing],
+  );
 
   const act = useCallback(
     async (kind: RemoteAction): Promise<SyncMessage | null> => {

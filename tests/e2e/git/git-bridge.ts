@@ -76,12 +76,24 @@ export async function installGitBridge(page: Page, git: GitAnswers = {}, options
   }, git);
 }
 
-/** Opens the folder and then Git from the rail, as a person does. */
-export async function openGit(page: Page): Promise<void> {
-  await mountDesktopVault(page);
+/** Goes to Git from the rail of an open folder, and past the route's crossfade, whose snapshot takes no press. */
+async function arriveAtGit(page: Page): Promise<void> {
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
   await page.waitForFunction(() => !document.documentElement.classList.contains("route-crossfade"));
+}
+
+/** Opens the folder and then Git from the rail, as a person does. */
+export async function openGit(page: Page): Promise<void> {
+  await mountDesktopVault(page);
+  await arriveAtGit(page);
+}
+
+/** Git's documents tab, reached from the rail of the folder that is open. */
+export async function openOntologyTab(page: Page): Promise<void> {
+  await arriveAtGit(page);
+  await page.getByTestId("git-tab-ontology").click();
+  await page.getByTestId("atlas-git-workbench").waitFor({ timeout: 60_000 });
 }
 
 /** Every Fetch, Pull, Push and remote address the page asked Git for, oldest first. */

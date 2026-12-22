@@ -7,7 +7,7 @@ import type { GitRemoteState, RemoteAction } from "@/widgets/atlas-git-panel";
  */
 
 /** Why a press waits; the bar says it when the press is tried. */
-export type WaitReason = "running" | "stopped" | "detached" | "never-sent" | "no-upstream" | "nothing-to-pull" | "nothing-to-push" | "pull-first";
+export type WaitReason = "running" | "merging" | "stopped" | "detached" | "never-sent" | "no-upstream" | "nothing-to-pull" | "nothing-to-push" | "pull-first";
 
 export interface Press {
   waits: WaitReason | null;
@@ -67,7 +67,7 @@ export function readSyncBar(input: SyncBarInput): SyncBar {
   }
   const fetch = tracking && input.lastFetchMs === null ? CALLS : ACTS;
   const held: WaitReason | null = operation
-    ? "stopped"
+    ? operation === "merge" ? "merging" : "stopped"
     : remoteState === "detached"
       ? "detached"
       : remoteState === "unknown"

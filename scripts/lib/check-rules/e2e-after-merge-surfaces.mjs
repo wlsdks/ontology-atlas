@@ -36,13 +36,12 @@ export const rules = [
   },
   {
     order: 5212,
-    command: 'pnpm exec playwright test tests/e2e/git/git-track-geometry.spec.ts',
-    reason: 'the Git workbench at the window floor or its sync track changed',
+    command: 'pnpm exec playwright test tests/e2e/git',
+    reason: 'the Git screen, its bar or the reader of a commit changed',
     matches: [
-      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|remote-controls|setup-panels)\.tsx$/,
-      /^src\/widgets\/atlas-git-panel\/ui\/sync-track\/[^/]+\.tsx$/,
-      /^src\/widgets\/atlas-git-panel\/model\/track-model\.ts$/,
-      /^src\/widgets\/atlas-git-panel\/ui\/CommitDetail\.tsx$/,
+      /^src\/views\/git\/(?:ui|model)\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w-]+\.tsx?$/,
+      /^src\/widgets\/git-repository\/ui\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w-]+\.tsx$/,
+      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|RestoreResultLine|CommitDetail)\.tsx$/,
       /^src\/widgets\/atlas-git-panel\/ui\/commit-detail\/[^/]+\.tsx$/,
     ],
   },

@@ -497,8 +497,6 @@
    * 1920 the timeline, a reader and the context column (400 + 620 + 500) fill its 1520px.
    */
   --git-timeline-w: clamp(330px, 24vw, 400px);
-  /* The track's lane: a 32px action; its caption hangs into the gap under the lane. */
-  --git-lane-h: 56px;
   /*
    * The third column, built only where it fits in the page box beside the timeline and a 540px
    * reader (`GitWorkbench`): the concept's neighbours and the document's commits.
