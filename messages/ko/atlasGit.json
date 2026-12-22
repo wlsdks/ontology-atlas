@@ -223,5 +223,13 @@
       "patches": "패치 적용"
     }
   },
-  "remoteFetch": "페치"
+  "remoteFetch": "페치",
+  "agent": {
+    "working": "{agent} 세션이 작업 중",
+    "waiting": "{agent} 세션이 내 답을 기다림",
+    "open": "{agent} 세션이 열려 있음",
+    "several": "에이전트 세션 {count, number}개",
+    "severalWaiting": "에이전트 세션 {count, number}개, {waiting, number}개가 내 답을 기다림",
+    "hint": "이 폴더에서 시작한 Claude Code 세션만 보여요. 다른 에이전트도 여기서 작업 중일 수 있어요."
+  }
 }

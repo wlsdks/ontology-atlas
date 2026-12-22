@@ -17,6 +17,7 @@
 
 #[cfg(target_os = "macos")]
 mod call;
+mod for_git;
 mod pace;
 mod parse;
 pub(crate) mod plain_text;
@@ -42,7 +43,8 @@ use super::lease::Lease;
 #[cfg(target_os = "macos")]
 use super::step_trail;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
-use pace::{Pace, RecordsPace, SeenSession};
+pub(super) use for_git::{AgentsHere, agents_here};
+use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 #[cfg(target_os = "macos")]
@@ -129,6 +131,8 @@ struct Reader {
     off: bool,
     /// The person switched session names off: the list is read without them.
     names_off: bool,
+    /// When a screen that shows names last asked or said they are on.
+    names_asked: Option<Instant>,
     pace: Pace,
     /// The session files' own pace, kept for steps asks.
     records_pace: RecordsPace,
@@ -176,7 +180,14 @@ pub(super) fn sessions_read(
     if steps_ask {
         STEPS.renew();
     }
-    let read = read_held(root, processes, working_folder, held_serial, steps_ask);
+    let read = read_held(
+        root,
+        processes,
+        working_folder,
+        held_serial,
+        steps_ask,
+        true,
+    );
     // Counts from the end of a read that took longer than the lease.
     #[cfg(target_os = "macos")]
     if steps_ask {
@@ -185,34 +196,28 @@ pub(super) fn sessions_read(
     read
 }
 
-/// `sessions_read` with the reader held.
+/// `sessions_read` with the reader held. `shows_names` says that the screen asking shows them.
 fn read_held(
     root: &Path,
     processes: &[AgentProcess],
     working_folder: &Path,
     held_serial: Option<u64>,
     steps_ask: bool,
+    shows_names: bool,
 ) -> Option<SessionsRead> {
     let mut guard = READER.try_lock().ok()?;
     let reader = guard.get_or_insert_with(Reader::default);
-    if reader.off {
-        return None;
-    }
     let sessions = claude_sessions(processes);
+    let list_read = reader.list_for_ask(Instant::now(), &sessions, shows_names, |keep_names| {
+        read_list(working_folder, keep_names)
+    })?;
     let worktrees = worktree_folders(root);
-    let list_read = reader.pace.take_turn(Instant::now(), &sessions);
-    if list_read {
-        let (status, listed) = read_list(working_folder, !reader.names_off);
-        // A long read counts from its end, so the next one never follows it at once.
-        reader.pace.read_ended(Instant::now());
-        reader.take(status, listed);
-    }
     // The files follow the last list's sessions with each list read and, for a steps ask, on
     // their own pace. Rows some home gave are followed even when another home's call failed.
     #[cfg(target_os = "macos")]
     let (with_steps, steps_changed) = reader.steps_for_ask(steps_ask.then_some(root));
     #[cfg(not(target_os = "macos"))]
-    let _ = steps_ask;
+    let _ = (steps_ask, list_read);
     #[cfg(target_os = "macos")]
     if !sessions.is_empty()
         && !reader.reads_steps_elsewhere(root)
@@ -283,6 +288,36 @@ fn files_due(list_read: bool, steps_changed: bool, with_steps: bool, records_due
 }
 
 impl Reader {
+    /// Reads the list through `read`, told whether names are kept, when the pace all screens share
+    /// allows it; whether it did. `None`, with nothing read, while the person has the read off.
+    /// Names are kept while a screen that shows them asked within one steady gap, so an ask from
+    /// one that shows none neither reads them alone nor takes them from the others.
+    fn list_for_ask(
+        &mut self,
+        now: Instant,
+        sessions: &[SeenSession],
+        shows_names: bool,
+        read: impl FnOnce(bool) -> (ReadStatus, Vec<ListedSession>),
+    ) -> Option<bool> {
+        if self.off {
+            return None;
+        }
+        if shows_names {
+            self.names_asked = Some(now);
+        }
+        let is_due = self.pace.take_turn(now, sessions);
+        if is_due {
+            let names_wanted = self
+                .names_asked
+                .is_some_and(|asked| now.saturating_duration_since(asked) < STEADY_GAP);
+            let (status, listed) = read(names_wanted && !self.names_off);
+            // A long read counts from its end, so the next one never follows it at once.
+            self.pace.read_ended(Instant::now());
+            self.take(status, listed);
+        }
+        Some(is_due)
+    }
+
     /// Whether the files are read with steps at this ask: a steps ask, which names its repository,
     /// starts it while the switch is on, and any ask keeps it until `end_steps`. Whether they are
     /// read with steps, and whether the files must be read again at once, because that changed or
@@ -457,6 +492,8 @@ pub(super) fn set_names(on: bool) {
     let reader = guard.get_or_insert_with(Reader::default);
     reader.names_off = !on;
     if on {
+        // Said as the screen opens, before its first ask, which another screen's may overtake.
+        reader.names_asked = Some(Instant::now());
         reader.pace.expect_change();
     } else {
         forget_names(&mut reader.listed);

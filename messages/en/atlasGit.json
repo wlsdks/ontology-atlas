@@ -223,5 +223,13 @@
       "patches": "Applying patches"
     }
   },
-  "remoteFetch": "Fetch"
+  "remoteFetch": "Fetch",
+  "agent": {
+    "working": "{agent} is working here",
+    "waiting": "{agent} is waiting for you",
+    "open": "{agent} is open here",
+    "several": "{count, plural, one {# agent session} other {# agent sessions}} here",
+    "severalWaiting": "{count, number} agent sessions, {waiting, number} waiting for you",
+    "hint": "Atlas sees Claude Code sessions started in this folder. Others may be working here too."
+  }
 }

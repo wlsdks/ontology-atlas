@@ -19,7 +19,7 @@ import { useGitTab, type GitTab } from "../model/use-git-tab";
 import { useOpenFolder } from "../model/use-open-folder";
 import { usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
-import { BranchName } from "./bar/BranchName";
+import { BranchLine } from "./bar/BranchLine";
 import { ConnectRemote } from "./bar/ConnectRemote";
 import { SyncAnswer } from "./bar/SyncAnswer";
 import { SyncBar } from "./bar/SyncBar";
@@ -138,7 +138,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         frame="page"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
-        meta={stage === "ready" && status ? <BranchName status={status} /> : null}
+        meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} vaultPath={vaultPath} /> : null}
         actions={
           bar ? (
             <SyncBar

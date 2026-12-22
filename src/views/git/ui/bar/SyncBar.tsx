@@ -16,6 +16,8 @@ import type { SyncMessage } from "../../model/use-sync-acts";
 const FACT = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-body leading-body";
 /** What gives way first when the window is narrower than 1100: the page beside the rail is then under 1036. */
 const ROOMY = "hidden @min-[1036px]/git:inline-flex";
+/** What gives way next, there and only while a line on an agent stands beside the branch. */
+const BESIDE_AN_AGENT = "@max-[1036px]/git:[main:has([data-agent-here])_&]:hidden";
 
 /** Each act Git can stop in the middle of, as the messages name it. */
 const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
@@ -105,7 +107,7 @@ export function SyncBar({
           <li data-fact="never-fetched" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
         ) : null}
         {skipsHook ? (
-          <li data-fact="skips-hook" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>
+          <li data-fact="skips-hook" className={cn(FACT, BESIDE_AN_AGENT, "text-[color:var(--color-text-tertiary)]")}>
             <Tooltip side="bottom" content={t("bar.pushSkipsHook")}>
               <span>{t("bar.pushSkipsHookShort")}</span>
             </Tooltip>

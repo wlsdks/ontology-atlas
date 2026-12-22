@@ -109,6 +109,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/repository_changes.rs', fn: 'git_repository_changes', because: 'runs git and reads every changed file' },
   { file: 'git/repository_changes.rs', fn: 'git_file_lines', because: 'runs git status and a git diff for each file' },
   { file: 'git/repository_changes.rs', fn: 'git_changed_file_count', because: 'runs git status' },
+  { file: 'work_status/mod.rs', fn: 'git_agents_here', because: 'may run claude agents, bounded at 10s' },
   { file: 'app_shell/open_in_editor.rs', fn: 'git_open_in_editor', because: 'runs git status and waits on open' },
   { file: 'git/incoming.rs', fn: 'git_incoming', because: 'runs git log and git diff' },
   { file: 'git/identity.rs', fn: 'git_identity', because: 'runs git config and git log' },

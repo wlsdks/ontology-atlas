@@ -1538,6 +1538,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          // No Claude Code session is seen: Git's bar then says nothing about an agent.
+          case "git_agents_here":
+          case "work_status_set_agent_sessions_read":
+            return slow(null);
           case "quit_words_held":
           case "quit_question_answered":
             quitMessages.push(args.held ?? args.answer);

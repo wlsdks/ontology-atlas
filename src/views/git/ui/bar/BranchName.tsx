@@ -10,17 +10,28 @@ const NAME_END = 14;
 const TITLE_GAP_PX = 12;
 /** Under this many characters a cut name says nothing: the bar then gives it a line of its own. */
 const LEAST_SHOWN_PX = 160;
+/** Beside an agent line it goes down to its kept end: a line that comes and goes by itself should not move the page. */
+const LEAST_BESIDE_AN_AGENT_PX = 112;
 
 /** The end of a name that a cut in its middle keeps; a short name is one piece. */
 function piecesOf(name: string): [string, string] {
   return name.length > NAME_END * 2 ? [name.slice(0, -NAME_END), name.slice(-NAME_END)] : [name, ""];
 }
 
+/** The width of what stands after the name, the space before each part with it. */
+function widthBeside(name: HTMLElement): number {
+  let width = 0;
+  for (let part = name.nextElementSibling; part; part = part.nextElementSibling) {
+    width += part.getBoundingClientRect().width + (Number.parseFloat(getComputedStyle(part).marginLeft) || 0);
+  }
+  return width;
+}
+
 /**
- * How wide the name may be so that the bar's facts and presses keep their natural widths beside it.
- * `null` before the row is laid out.
+ * How wide the name may be so that the agent line, the bar's facts and its presses keep their natural
+ * widths beside it. `null` before the row is laid out.
  */
-function roomIn(row: HTMLElement): number | null {
+function roomIn(row: HTMLElement, name: HTMLElement): number | null {
   const actions = row.lastElementChild;
   const title = row.querySelector("[data-page-title]");
   if (row.clientWidth === 0 || !title || !actions || actions.contains(title)) return null;
@@ -32,13 +43,22 @@ function roomIn(row: HTMLElement): number | null {
   const from = title.getBoundingClientRect().right - row.getBoundingClientRect().left + TITLE_GAP_PX;
   const gap = Number.parseFloat(style.columnGap) || 0;
   const edge = Number.parseFloat(style.paddingRight) || 0;
-  return row.clientWidth - from - gap - actions.scrollWidth - cut - edge;
+  return row.clientWidth - from - widthBeside(name) - gap - actions.scrollWidth - cut - edge;
+}
+
+/** Cuts the name to its room, or leaves it whole for the bar to give it a line of its own. */
+function fit(name: HTMLElement | null) {
+  const row = name?.closest<HTMLElement>("[data-page-header-row]");
+  if (!name || !row) return;
+  const room = roomIn(row, name);
+  const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;
+  name.style.maxWidth = room === null || room < least ? "" : `${Math.floor(room)}px`;
 }
 
 /**
  * The branch in the title bar; its remote branch is its hint. When the bar is short the middle of the
- * name gives way, measured before paint, so no number in the bar ever does. On no branch it says the
- * commit instead.
+ * name gives way, measured before paint, so no number in the bar ever does; the hint and what is
+ * spoken keep it whole. On no branch it says the commit instead.
  */
 export function BranchName({ status }: { status: GitStatusResult }) {
   const t = useTranslations("atlasGit");
@@ -46,16 +66,13 @@ export function BranchName({ status }: { status: GitStatusResult }) {
   const detached = status.detached === true;
   const name = detached ? (status.headShortHash ?? "") : (status.branch ?? "");
 
+  // After every render: the agent line beside it comes, goes and changes its words in the same one.
+  useLayoutEffect(() => fit(ref.current));
   useLayoutEffect(() => {
     const node = ref.current;
     const row = node?.closest<HTMLElement>("[data-page-header-row]");
     if (!node || !row || typeof ResizeObserver === "undefined") return undefined;
-    const fit = () => {
-      const room = roomIn(row);
-      node.style.maxWidth = room === null || room < LEAST_SHOWN_PX ? "" : `${Math.floor(room)}px`;
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => fit(node));
     observer.observe(row);
     if (row.lastElementChild) observer.observe(row.lastElementChild);
     return () => observer.disconnect();
@@ -70,7 +87,8 @@ export function BranchName({ status }: { status: GitStatusResult }) {
       title={status.upstream && !detached ? `${name} → ${status.upstream}` : name}
       className="inline-flex min-w-0 items-baseline gap-2 text-[color:var(--color-text-tertiary)]"
     >
-      <span className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
+      {end ? <span className="sr-only">{name}</span> : null}
+      <span aria-hidden={end ? true : undefined} className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
         <span className="min-w-0 truncate">{start}</span>
         {end ? <span className="flex-none whitespace-pre">{end}</span> : null}
       </span>
