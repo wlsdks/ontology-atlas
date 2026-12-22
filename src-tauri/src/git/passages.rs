@@ -427,10 +427,10 @@ fn changed_document(
     }
 }
 
-type DeclaredNames = (Option<String>, Option<String>, Option<String>);
+pub(super) type DeclaredNames = (Option<String>, Option<String>, Option<String>);
 
 /// `kind`, `slug` and title as `text` gives them.
-fn declared_names(text: &str) -> DeclaredNames {
+pub(super) fn declared_names(text: &str) -> DeclaredNames {
     let document = Document::from_text(text);
     let declared = |key: &str| {
         document

@@ -14,9 +14,12 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use hardened_git::{
-    BlobAt, ChangeKind, CommitId, GitReadError, GitRunError, HeadState, RepoPath, Repository,
+    BlobAt, ChangeKind, CommitId, GitReadError, GitRunError, HeadState, OperationInProgress,
+    RepoPath, Repository,
 };
-use support::{TempDir, commit_note, isolated_environment, new_repository, plain_git};
+use support::{
+    TempDir, commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient,
+};
 
 fn repository(path: &Path) -> Repository {
     Repository::at(path).with_environment(isolated_environment())
@@ -607,4 +610,145 @@ fn a_commit_holds_a_file_until_it_is_deleted_even_when_its_text_is_not_here() {
     assert_eq!(reader.blobs(&asked).expect("blobs"), [None, None]);
     assert!(reader.holds(&at(first)).expect("read"));
     assert!(!reader.holds(&at(head_of(&repo))).expect("read"));
+}
+
+fn commit(repo: &Path, name: &str, text: &str, subject: &str) {
+    std::fs::write(repo.join(name), text).expect("write a file");
+    plain_git(repo, &["add", "--", name]);
+    plain_git(repo, &["commit", "-qm", subject]);
+}
+
+/// `main` and `side` each changed `note.md`; `side` then added two files, a commit each.
+fn two_sides(base: &TempDir, name: &str) -> std::path::PathBuf {
+    let repo = new_repository(base, name);
+    plain_git(&repo, &["checkout", "-q", "-b", "main"]);
+    commit_note(&repo);
+    plain_git(&repo, &["checkout", "-q", "-b", "side"]);
+    commit(&repo, "note.md", "# side\n", "side");
+    commit(&repo, "second.md", "second\n", "second");
+    commit(&repo, "third.md", "third\n", "third");
+    plain_git(&repo, &["checkout", "-q", "main"]);
+    commit(&repo, "note.md", "# main\n", "main");
+    repo
+}
+
+fn under_way(repo: &Path) -> Option<OperationInProgress> {
+    repository(repo).operation_in_progress().expect("operation")
+}
+
+fn leaves(repo: &Path, name: &str) -> bool {
+    let place = plain_git(repo, &["rev-parse", "--git-path", name]);
+    repo.join(place.trim()).exists()
+}
+
+#[test]
+fn a_stopped_act_of_git_is_read_by_its_name() {
+    use OperationInProgress::{Bisect, CherryPick, Merge, Patches, Revert};
+    let base = TempDir::new("under-way");
+    let repo = two_sides(&base, "repo");
+    assert_eq!(under_way(&repo), None);
+
+    plain_git_lenient(&repo, &["merge", "side"]);
+    assert_eq!(under_way(&repo), Some(Merge));
+    plain_git(&repo, &["merge", "--abort"]);
+
+    plain_git_lenient(&repo, &["cherry-pick", "side~2"]);
+    assert_eq!(under_way(&repo), Some(CherryPick));
+    plain_git(&repo, &["cherry-pick", "--abort"]);
+
+    plain_git_lenient(&repo, &["revert", "--no-edit", "main~1"]);
+    assert_eq!(under_way(&repo), Some(Revert));
+    plain_git(&repo, &["revert", "--abort"]);
+
+    let mail = plain_git(&repo, &["format-patch", "-1", "--stdout", "side~2"]);
+    std::fs::write(base.join("side.patch"), mail).expect("a patch");
+    plain_git_lenient(&repo, &["am", "../side.patch"]);
+    assert_eq!(under_way(&repo), Some(Patches));
+    plain_git(&repo, &["am", "--abort"]);
+
+    plain_git(&repo, &["bisect", "start", "side", "side~3"]);
+    assert_eq!(under_way(&repo), Some(Bisect));
+    plain_git(&repo, &["bisect", "reset"]);
+    assert_eq!(under_way(&repo), None);
+}
+
+/// Git leaves the files of the pick or the merge it stopped in beside those of the rebase.
+#[test]
+fn a_pick_or_a_merge_inside_a_rebase_is_the_rebase() {
+    let base = TempDir::new("inside-a-rebase");
+    let picked = two_sides(&base, "picked");
+    plain_git(&picked, &["checkout", "-q", "side"]);
+    plain_git_lenient(&picked, &["rebase", "main"]);
+    std::fs::write(picked.join("note.md"), "# settled\n").expect("settle");
+    plain_git(&picked, &["commit", "-qam", "settled"]);
+    assert!(leaves(&picked, "rebase-merge"));
+    plain_git_lenient(&picked, &["cherry-pick", "main"]);
+    assert!(leaves(&picked, "CHERRY_PICK_HEAD"), "a pick stands inside");
+    assert_eq!(under_way(&picked), Some(OperationInProgress::Rebase));
+
+    let merged = two_sides(&base, "merged");
+    plain_git(&merged, &["checkout", "-q", "-b", "joined", "main~1"]);
+    commit(&merged, "note.md", "# joined\n", "joined");
+    plain_git_lenient(&merged, &["merge", "side"]);
+    std::fs::write(merged.join("note.md"), "# both\n").expect("settle");
+    plain_git(&merged, &["commit", "-qam", "merge"]);
+    plain_git_lenient(
+        &merged,
+        &["rebase", "--rebase-merges", "--force-rebase", "main"],
+    );
+    for stop in 0..6 {
+        if leaves(&merged, "MERGE_HEAD") || !leaves(&merged, "rebase-merge") {
+            break;
+        }
+        std::fs::write(merged.join("note.md"), format!("# stop {stop}\n")).expect("settle");
+        plain_git(&merged, &["add", "note.md"]);
+        plain_git_lenient(&merged, &["-c", "core.editor=true", "rebase", "--continue"]);
+    }
+    assert!(leaves(&merged, "MERGE_HEAD"), "a merge stands inside");
+    assert_eq!(under_way(&merged), Some(OperationInProgress::Rebase));
+}
+
+/// Settled with a plain `git commit`, the stopped pick or revert leaves only its list.
+#[test]
+fn a_range_settled_by_a_plain_commit_is_still_under_way() {
+    let base = TempDir::new("only-the-list");
+    let repo = two_sides(&base, "repo");
+    let settle = |act: OperationInProgress, file: &str| {
+        assert_eq!(under_way(&repo), Some(act));
+        std::fs::write(repo.join("note.md"), format!("# settled {file}\n")).expect("settle");
+        plain_git(&repo, &["commit", "-qam", "settled"]);
+        assert!(!leaves(&repo, file) && leaves(&repo, "sequencer/todo"));
+        assert_eq!(under_way(&repo), Some(act));
+    };
+    plain_git_lenient(&repo, &["cherry-pick", "main..side"]);
+    settle(OperationInProgress::CherryPick, "CHERRY_PICK_HEAD");
+    plain_git(&repo, &["cherry-pick", "--quit"]);
+    assert_eq!(under_way(&repo), None);
+
+    plain_git_lenient(&repo, &["revert", "--no-edit", "HEAD~1", "HEAD~2"]);
+    settle(OperationInProgress::Revert, "REVERT_HEAD");
+}
+
+#[test]
+fn a_squash_in_conflict_is_no_act_and_a_merge_of_two_branches_is_one() {
+    let base = TempDir::new("squash-and-two");
+    let repo = two_sides(&base, "repo");
+    plain_git_lenient(&repo, &["merge", "--squash", "side"]);
+    assert!(leaves(&repo, "SQUASH_MSG"));
+    assert_eq!(under_way(&repo), None);
+    plain_git(&repo, &["checkout", "-qf", "main"]);
+
+    for (branch, file) in [("one", "one.md"), ("two", "two.md")] {
+        plain_git(&repo, &["checkout", "-q", "-b", branch, "main"]);
+        commit(&repo, file, "text\n", branch);
+    }
+    plain_git(&repo, &["checkout", "-q", "main"]);
+    plain_git(
+        &repo,
+        &["merge", "-q", "--no-ff", "--no-commit", "one", "two"],
+    );
+    let heads = plain_git(&repo, &["rev-parse", "--git-path", "MERGE_HEAD"]);
+    let heads = std::fs::read_to_string(repo.join(heads.trim())).expect("MERGE_HEAD");
+    assert_eq!(heads.lines().count(), 2);
+    assert_eq!(under_way(&repo), Some(OperationInProgress::Merge));
 }

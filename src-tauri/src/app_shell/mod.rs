@@ -6,6 +6,7 @@ pub(crate) mod app_log;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
+pub(crate) mod open_in_editor;
 pub(crate) mod own_pages;
 pub(crate) mod quit;
 pub(crate) mod save_text_file;

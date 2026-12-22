@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -9,9 +10,10 @@ use vault_document::Document;
 
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
-use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{filtered_files, refuse_filtered, run_git, validate_vault_dir};
+use super::runner::{
+    filtered_files, hardened_repository, refuse_filtered, run_git, validate_vault_dir,
+};
 use crate::coded_error::coded;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
@@ -446,10 +448,10 @@ pub fn git_restore_file(
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
         // A bisect holds no side to lose: it only checks out commits.
-        if let Some(operation) = operation_in_progress(&repo_root)
-            && operation != "bisect"
+        if let Ok(Some(operation)) = hardened_repository(&repo_root).operation_in_progress()
+            && operation != OperationInProgress::Bisect
         {
-            return Err(coded("restore-during-operation", operation));
+            return Err(coded("restore-during-operation", operation.name()));
         }
         // First, because the checks below would read the stored form as another document.
         let name = std::slice::from_ref(&repo_rel);
