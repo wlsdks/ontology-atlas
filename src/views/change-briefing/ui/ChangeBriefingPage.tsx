@@ -136,7 +136,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
   const reviews = useReviewMark();
   const recheck = useRecheck(runner, reviews.marks);
-  const board = useRecheckBoard(recheck.recheck, reviews);
+  const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread);
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.

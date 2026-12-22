@@ -4,6 +4,7 @@
  */
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { bridge, emit, permissionRequest, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -141,6 +142,7 @@ const openDoor = () => act(async () => {
   const [entry] = [...workRuns.read().runs.values()].filter((run) => run.kind === 'turn');
   workRuns.openTurnDoor({ turnId: entry!.run.id } as Parameters<typeof workRuns.openTurnDoor>[0]);
 });
+const toasts = () => [...document.querySelectorAll('[data-sonner-toast] [data-content]')].map((toast) => toast.textContent);
 const dockedPanel = () => screen.getByTestId('unknowns-agent-dock').querySelector('[data-testid="acp-chat-panel"]');
 
 beforeEach(() => {
@@ -152,6 +154,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  toast.dismiss();
   answerTurns.reset();
   conversationRequests.reset();
   keptPanels.reset();
@@ -239,12 +242,42 @@ it('sends nothing on return for a request Review was left with before the agent 
   await show({ shown: 'elsewhere' });
   await waitFor(() => expect(bridge.stopped).toHaveLength(1));
   expect(conversationRequests.read(ROOT)).toBeNull();
+  expect(toasts()).toEqual(['connectStopped.bodysettle']);
   await show({ shown: 'review' });
   expect(await screen.findByTestId('unknowns-settle')).toBeEnabled();
   await answerOnReview('Pat, since May');
   await agentConnects('s-2');
   await waitFor(() => expect(prompts()).toHaveLength(1));
   expect(prompts()[0]).toContain('Pat, since May');
+});
+
+it('gives back what was typed in its conversation when Review goes before the agent is ready', async () => {
+  await open('review');
+  await settle();
+  await waitFor(() => expect(calls('initialize')).toHaveLength(1));
+  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await screen.findByTestId('acp-starting-held');
+  await show({ shown: 'elsewhere' });
+  await waitFor(() => expect(bridge.stopped).toHaveLength(1));
+  expect(toasts()).toEqual(['connectStopped.bodyTidy the notes', 'connectStopped.bodysettle']);
+  expect(prompts()).toHaveLength(0);
+});
+
+it('does not deny an answer that goes on when it gives back what was typed beside it', async () => {
+  await open('needsYou');
+  await sendFromNeedsYou();
+  await show({ shown: 'review' });
+  await openDoor();
+  await waitFor(() => expect(dockedPanel()).not.toBeNull());
+  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: 'Tidy the notes' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await screen.findByTestId('acp-starting-held');
+  await show({ shown: 'elsewhere' });
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.besideTidy the notes']));
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  expect(prompts()[0]).toContain('The finance lead.');
 });
 
 it('gives the settle back when its dock is closed before the agent is ready', async () => {

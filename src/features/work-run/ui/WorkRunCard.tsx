@@ -661,7 +661,7 @@ function TurnLayer({ run, motion, others, onOpenList }: LayerProps & { run: Turn
             </p>
           </div>
         ) : (
-          <p data-testid={testId('work-run-detail')} className="line-clamp-2 text-label leading-label text-[color:var(--color-text-secondary)]">
+          <p data-testid={testId('work-run-detail')} className="line-clamp-4 text-label leading-label text-[color:var(--color-text-secondary)]">
             {copy.detail}
           </p>
         )}

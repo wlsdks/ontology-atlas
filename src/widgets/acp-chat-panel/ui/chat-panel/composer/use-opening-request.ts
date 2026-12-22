@@ -25,6 +25,7 @@ interface OpeningRequestOptions {
   onOpeningRequestSent?: (nonce: number) => void;
   onOpeningRequestRejected?: (nonce: number) => void;
   onOpeningRequestUnsent?: (nonce: number) => void;
+  onOpeningRequestStuck?: (nonce: number | null) => void;
   heldRequest: HeldRequest | null;
   sendHeldRequest: (held: HeldRequest) => void;
   onOpeningTakesTurn: () => void;
@@ -51,6 +52,7 @@ export function useOpeningRequest({
   onOpeningRequestSent,
   onOpeningRequestRejected,
   onOpeningRequestUnsent,
+  onOpeningRequestStuck,
   heldRequest,
   sendHeldRequest,
   onOpeningTakesTurn,
@@ -94,6 +96,8 @@ export function useOpeningRequest({
       void switchSession(null);
       return;
     }
+    const stuck = status === 'error' || status === 'exited' || connectStoppedRef.current;
+    onOpeningRequestStuck?.(stuck ? openingNonce : null);
     if (status !== 'ready') return;
     sentOpeningNonceRef.current = openingNonce;
     if (heldRequest) onOpeningTakesTurn();
@@ -115,7 +119,7 @@ export function useOpeningRequest({
       setSentOpeningNonce(openingNonce);
       if (!sent) onOpeningRequestUnsent?.(openingNonce);
     });
-  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce

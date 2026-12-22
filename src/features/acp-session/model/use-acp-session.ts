@@ -273,7 +273,7 @@ export function useAcpSession({
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
-    finishTurnUndo(active.start.sessionId, keepDiagnostic);
+    finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
     // A card of the turn that just ended must not stay answerable: its write would be allowed after the turn is over.
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
     setActiveTurnReadOnly(false);

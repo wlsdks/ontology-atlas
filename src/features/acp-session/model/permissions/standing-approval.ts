@@ -1,8 +1,8 @@
 import { HIDDEN_OR_CONTROL_CHARACTER, isPlainVaultMarkdown } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { atlasToolMode } from './atlas-tool-policy';
-import { projectRootForVault } from '../runtime-wiring/vault-mcp-server';
 import { ORGANIZATION_FOLDER } from './organization-write-judge';
 import { foldedSegment, PATH_SEPARATOR, segmentsBelow, trimRoot } from './path-below';
 
@@ -85,13 +85,13 @@ function bareAtlasToolName(request: AcpPermissionRequest, context: StandingAppro
 }
 
 /**
- * The folders a person opened: the vault, and the project it sits in when Atlas made it
- * (`<project>/atlas`); the project is inferred from the folder name alone.
+ * The folders a person opened: the vault, and the project it sits in once the app has answered
+ * that the person opened that too.
  */
 function openedFolderRoots(vaultRoot: string | null): string[] {
   const vault = vaultRoot ? trimRoot(vaultRoot) : '';
   if (!vault) return [];
-  const project = projectRootForVault(vault);
+  const project = openedProjectOf(vault);
   return project ? [vault, project] : [vault];
 }
 

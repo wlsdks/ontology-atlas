@@ -246,19 +246,23 @@ pub(crate) async fn write_vault_text_file_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        crate::agent_undo::person_write(&root_path, &relative_path, || {
-            let noted = std::cell::Cell::new(None);
-            let done = write_noting_conflict(
-                &root_path.clone(),
-                &relative_path.clone(),
-                content.as_bytes(),
-                None,
-                over.as_over(),
-                || {},
-                &noted,
-            );
-            Ok(checked(&noted, done))
-        })
+        Ok(crate::agent_undo::person_write(
+            &root_path,
+            &relative_path,
+            || {
+                let noted = std::cell::Cell::new(None);
+                let done = write_noting_conflict(
+                    &root_path.clone(),
+                    &relative_path.clone(),
+                    content.as_bytes(),
+                    None,
+                    over.as_over(),
+                    || {},
+                    &noted,
+                );
+                checked(&noted, done)
+            },
+        ))
     })
     .await
     .map_err(CheckedWriteError::Other)?
@@ -505,17 +509,21 @@ pub(crate) async fn remove_vault_entry_checked(
     over: SaveOver,
 ) -> Result<(), CheckedWriteError> {
     run_blocking(move || {
-        crate::agent_undo::person_write(&root_path, &relative_path, || {
-            let noted = std::cell::Cell::new(None);
-            let done = remove_noting_conflict(
-                &root_path.clone(),
-                &relative_path.clone(),
-                over.as_over(),
-                || {},
-                &noted,
-            );
-            Ok(checked(&noted, done))
-        })
+        Ok(crate::agent_undo::person_write(
+            &root_path,
+            &relative_path,
+            || {
+                let noted = std::cell::Cell::new(None);
+                let done = remove_noting_conflict(
+                    &root_path.clone(),
+                    &relative_path.clone(),
+                    over.as_over(),
+                    || {},
+                    &noted,
+                );
+                checked(&noted, done)
+            },
+        ))
     })
     .await
     .map_err(CheckedWriteError::Other)?

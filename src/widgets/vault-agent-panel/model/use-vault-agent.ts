@@ -17,6 +17,7 @@ import {
   isAgentUndoAvailable,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
@@ -25,6 +26,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
+import { FINALIZE_TOOL, noteBuildStarted, noteFinalized } from './build-unfinished';
 import { decideGate } from './write-gate';
 import { conversationResourceKey } from './conversation-resource';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -71,6 +73,11 @@ let approvalSequence = 0;
 /** A write the runner held, as the card shows it; Apply names it by the id the app holds it under. */
 function waitingCall(event: Extract<AgentTurnEvent, { kind: 'writeHeld' }>): WaitingToolCall {
   return { id: event.heldId, name: event.name, args: event.args as Record<string, unknown>, shown: event.shown, shownKind: event.shownKind };
+}
+
+/** Whether an applied finalize left the map finished: written now, or already as the server would write it. */
+function isFinished(reply: { isError: boolean } | { rejected: string }): boolean {
+  return 'rejected' in reply ? parseNativeError(reply.rejected).code === 'tools-wrote-nothing' : !reply.isError;
 }
 
 export function useVaultAgent(args: UseVaultAgentArgs) {
@@ -128,6 +135,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     void closeVaultAgentTools(conversationId);
   }, [stop, resourceKey, conversationId]);
 
+  /** Connecting code changes no note, so the folder's refresh alone would not show it. */
+  const readWrittenFolder = useCallback(() => {
+    void vault.refresh();
+    lookAtGitAgain();
+  }, [vault]);
+
   const sendTurn = useCallback(
     async (text: string, { construction = false }: { construction?: boolean } = {}) => {
       const provider = args.provider;
@@ -137,6 +150,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       if (!provider || !vaultPath || abortRef.current || applyLockRef.current) return;
       const capturedResource = resourceKey;
       const generation = generationRef.current;
+      if (construction) noteBuildStarted(vaultPath);
 
       // A card from the last turn that was never answered is answered now: nothing.
       setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));
@@ -158,9 +172,11 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const publish = (next: AgentTurn) => {
         setTurns((current) => current.map((existing) => (existing.id === next.id ? next : existing)));
       };
-      const undoTaken = { value: false };
+      let undoTurnId: string | null = null;
       const held: WaitingToolCall[] = [];
       let writesSent = 0;
+      /** A write let through the gate whose result has not landed. */
+      let writeOut = false;
       let reason: AgentToolApproval['reason'] = 'policy';
 
       // Everything below runs in try/finally: the turn reaches the app's bridge, which can reject,
@@ -171,7 +187,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         // the turn stays the person's (`writesThroughApp` off, as for a coding agent).
         if (isAgentUndoAvailable()) {
           const begun = await beginUndoTurn(vaultPath, conversationId);
-          undoTaken.value = begun.ready;
+          undoTurnId = begun.ready ? begun.turnId : null;
           setUndoUnavailable(begun.ready ? null : begun.reason);
         }
         if (!active()) throw new DOMException('The turn was stopped.', 'AbortError');
@@ -195,10 +211,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           },
           async onEvent(event) {
             folded = foldTurnEvent(folded, event, args.notices);
-            if (event.kind === 'toolResult' && event.applied) {
+            if (event.kind === 'toolResult' && writeOut) {
+              writeOut = false;
               closeUndoGroup(conversationId);
-              if (event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
+              if (event.applied && event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
             }
+            if (event.kind === 'toolResult' && event.name === FINALIZE_TOOL && event.outcome === 'ok') noteFinalized(vaultPath);
             if (event.kind === 'writeHeld') held.push(waitingCall(event));
             // A turn's words and totals are drawn with the tool row that follows them, as they always were.
             if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
@@ -210,6 +228,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             if (decision.answer.kind === 'write' && decision.answer.apply) {
               noteUndoToolStarted(conversationId);
               writesSent += 1;
+              writeOut = true;
             }
             return decision.answer;
           },
@@ -236,7 +255,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           ],
         });
       } finally {
-        if (undoTaken.value) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+        if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
         if (abortRef.current === controller) {
           setRunning(false);
           setElapsedSeconds(null);
@@ -245,9 +264,9 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         }
       }
       // The folder watch follows too; this makes the map current before the next question.
-      if (writesSent > 0) void vault.refresh();
+      if (writesSent > 0) readWrittenFolder();
     },
-    [args, systemPrompt, resourceKey, conversationId, addToSummary, vault],
+    [args, systemPrompt, resourceKey, conversationId, addToSummary, readWrittenFolder],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
   /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
@@ -261,13 +280,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     applyLockRef.current = true;
     const current = approval;
     setApproval({ ...current, status: 'applying' });
-    let undoTaken = false;
+    let undoTurnId: string | null = null;
     const failures: NonNullable<AgentToolApproval['failures']> = [];
     try {
       if (isAgentUndoAvailable()) {
         // The person chose to apply, so a snapshot that cannot be taken still applies and says why.
         const begun = await beginUndoTurn(vaultPath, conversationId);
-        undoTaken = begun.ready;
+        undoTurnId = begun.ready ? begun.turnId : null;
         setUndoUnavailable(begun.ready ? null : begun.reason);
       }
       for (const call of current.calls) {
@@ -281,17 +300,20 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         if (!reply) failures.push({ id: call.id, text: 'desktop_bridge_unavailable', from: 'app' });
         else if ('rejected' in reply) failures.push({ id: call.id, text: reply.rejected, from: 'app' });
         else if (reply.isError) failures.push({ id: call.id, text: reply.text, from: 'tool' });
-        else addToSummary(countWrite(call.name, call.args));
+        else {
+          addToSummary(countWrite(call.name, call.args));
+        }
+        if (call.name === FINALIZE_TOOL && reply && isFinished(reply)) noteFinalized(vaultPath);
       }
     } finally {
-      if (undoTaken) await endUndoTurn(conversationId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+      if (undoTurnId !== null) await endUndoTurn(conversationId, undoTurnId).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
       applyLockRef.current = false;
       setApproval((latest) => latest?.id === current.id
         ? { ...latest, status: failures.length > 0 ? 'failed' : 'applied', ...(failures.length > 0 ? { failures } : {}) }
         : latest);
-      void vault.refresh();
+      readWrittenFolder();
     }
-  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, vault]);
+  }, [approval, args.vaultPath, args.provider, conversationId, addToSummary, readWrittenFolder]);
 
   const cancelApproval = useCallback(() => {
     setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));

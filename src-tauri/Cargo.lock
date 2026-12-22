@@ -4111,6 +4111,7 @@ dependencies = [
  "ontology-graph",
  "open-folder",
  "organization-documents",
+ "project-meaning",
  "project-source",
  "raw-source-text",
  "rayon",

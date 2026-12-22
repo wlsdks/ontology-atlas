@@ -34,6 +34,8 @@ export interface ActiveTurn {
   removalsAllowed: boolean;
   /** The line saying undo is not ready, and so every write asks, is shown once per turn. */
   undoNoticeShown: boolean;
+  /** The snapshot this turn took, which its end closes; null without one. */
+  undoTurnId: string | null;
 }
 
 /**

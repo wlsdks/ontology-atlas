@@ -1,4 +1,5 @@
-//! The text that replaces the source once its rules are nodes. It destroys nothing: every section
+//! The text that replaces the source once its rules are nodes. It destroys nothing: the source's
+//! frontmatter stays at the top byte for byte, since tools read a rule's scope there, every section
 //! not absorbed is repeated verbatim below the notice, byte for byte from its heading line to its
 //! last line holding more than white space, one blank line apart, and the original is kept in a
 //! backup. The lines Atlas writes around them use the source's line break.
@@ -88,12 +89,15 @@ pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
     if !kept.is_empty() {
         lines.push("---".to_string());
     }
-    let line_break = if kept.iter().any(|section| section.raw.contains("\r\n")) {
+    let mut copied =
+        std::iter::once(&plan.frontmatter).chain(kept.iter().map(|section| &section.raw));
+    let line_break = if copied.any(|text| text.contains("\r\n")) {
         "\r\n"
     } else {
         "\n"
     };
-    let mut pointer = trim(&collapse_blank_runs(&lines.join("\n"))).replace('\n', line_break);
+    let mut pointer = opening(&plan.frontmatter, line_break);
+    pointer.push_str(&trim(&collapse_blank_runs(&lines.join("\n"))).replace('\n', line_break));
     for section in &kept {
         pointer.push_str(line_break);
         pointer.push_str(line_break);
@@ -101,6 +105,18 @@ pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
     }
     pointer.push_str(line_break);
     pointer
+}
+
+/// The source's frontmatter and one blank line under it, or nothing.
+fn opening(frontmatter: &str, line_break: &str) -> String {
+    let mut opening = frontmatter.to_string();
+    if !opening.is_empty() {
+        if !opening.ends_with('\n') {
+            opening.push_str(line_break);
+        }
+        opening.push_str(line_break);
+    }
+    opening
 }
 
 /// Three or more line breaks in a row become two, in the lines Atlas writes; a kept section is
@@ -164,5 +180,44 @@ mod tests {
             "every line ends as the source's do: {pointer:?}"
         );
         assert!(!pointer.contains("Be kind."));
+    }
+
+    #[test]
+    fn the_sources_frontmatter_stays_at_the_top_byte_for_byte() {
+        for line_break in ["\n", "\r\n"] {
+            let frontmatter =
+                "\u{feff}---\n# Where it applies\npaths:\n  - \"src/**\"\n\n## not a section\n---  \n"
+                    .replace('\n', line_break);
+            let source = format!("{frontmatter}\n# Real title\n\n## Git rules\nBe kind.\n")
+                .replace("\r\n", "\n")
+                .replace('\n', line_break);
+            let plan = plan_absorption(&source, "t", &|_| false);
+            assert_eq!(plan.title.as_deref(), Some("Real title"));
+            assert_eq!(plan.intro, "");
+            let headings: Vec<&str> = plan.sections.iter().map(|s| s.heading.as_str()).collect();
+            assert_eq!(headings, ["Git rules"]);
+            let pointer = slim_pointer(&plan);
+            let below = pointer.strip_prefix(&frontmatter);
+            assert!(
+                below.is_some_and(|below| {
+                    below.starts_with(&format!("{line_break}# Real title{line_break}"))
+                }),
+                "{pointer:?}"
+            );
+            assert_eq!(
+                pointer.matches('\n').count(),
+                pointer.matches(line_break).count(),
+                "{pointer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_frontmatter_that_ends_the_file_is_still_closed_by_its_own_line() {
+        let pointer = slim_pointer(&plan_absorption("---\npaths: x\n---", "t", &|_| false));
+        assert!(
+            pointer.starts_with("---\npaths: x\n---\n\n# t\n"),
+            "{pointer:?}"
+        );
     }
 }

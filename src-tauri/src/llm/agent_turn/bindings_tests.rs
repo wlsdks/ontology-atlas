@@ -50,7 +50,7 @@ fn generated_bindings() -> String {
         declaration::<AgentTurnEventBody>(&config),
         declaration::<AgentTurnEvent>(&config),
         format!(
-            "/** Rounds an ordinary turn may take. */\nexport const AGENT_ROUND_CAP = {AGENT_ROUND_CAP};\n"
+            "/** Requests an ordinary turn may send, the closing one included. */\nexport const AGENT_ROUND_CAP = {AGENT_ROUND_CAP};\n"
         ),
         format!(
             "/** How much of a next step fits on one chip, in UTF-16 code units. */\nexport const NEXT_STEP_MAX_CHARS = {NEXT_STEP_MAX_CHARS};\n"

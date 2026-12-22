@@ -83,10 +83,11 @@ export function useRowLine(areaOf: (row: RecheckRow) => string | null): (row: Re
       default: {
         if (!row.path) return '';
         const area = areaOf(row);
-        const file = fileName(row.path);
+        const { path, changedAt } = row.behind ?? row;
+        const file = fileName(path ?? row.path);
         if (row.checkedOn !== undefined) return [t('checkedOn', { date: checkedDay(locale, row.checkedOn) }), area, file].filter(Boolean).join(' · ');
         if (row.pathGone) return [area, file, t('fileGone')].filter(Boolean).join(' · ');
-        return area ? t('rowLine', { area, when: when(row.changedAt), file }) : t('rowLinePlain', { when: when(row.changedAt), file });
+        return area ? t('rowLine', { area, when: when(changedAt), file }) : t('rowLinePlain', { when: when(changedAt), file });
       }
     }
   };

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PickedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
+import type { OpenedFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
 
 /**
  * The **wiring** behind "picking a project opens the map inside it".
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   /** What the native picker hands back — the folder the person actually chose. */
   pickedPath: '/Users/dana/my-product' as string | null,
   /** What Rust finds in the picked folder. */
-  found: { map: null, isCode: false, atlasTaken: false } as PickedFolder,
+  found: { projectRoot: null, map: null, isCode: false, atlasTaken: false } as OpenedFolder,
   /** Resolves the picker when called; null while the picker is still up. */
   releasePicker: null as (() => void) | null,
   holdPicker: false,
@@ -74,7 +74,7 @@ vi.mock('@/entities/local-fs-handle', async () => {
 
 import { useLocalVaultInternal } from './use-local-vault';
 
-const PLAIN: PickedFolder = { map: null, isCode: false, atlasTaken: false };
+const PLAIN: OpenedFolder = { projectRoot: null, map: null, isCode: false, atlasTaken: false };
 
 beforeEach(() => {
   mocks.pickedPath = '/Users/dana/my-product';

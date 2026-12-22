@@ -8,6 +8,7 @@ mod door_scan;
 mod failures;
 pub(super) mod fake_provider;
 mod harness;
+mod source_connection;
 
 use serde_json::{Value, json};
 
