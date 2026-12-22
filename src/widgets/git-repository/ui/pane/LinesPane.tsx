@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+
+import { cn } from "@/shared/lib/cn";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+
+import { FILE_GAP, fileHeight, showsLines } from "../../lib/pane-height";
+import { isFolded, isStale } from "../../model/file-lines";
+import type { PaneFile } from "../../model/pane-file";
+import type { FileLines } from "../../model/use-file-lines";
+import type { RowWords } from "../files/use-row-words";
+import { FileBody } from "./FileBody";
+import { FileHeading } from "./FileHeading";
+
+/** Files laid out above and below those on the screen, whose lines are asked for ahead of the reading. */
+const FILES_AHEAD = 3;
+/**
+ * Whether a file's new height moves the scroll, so the lines being read stay under the eye: when it lies
+ * above them, and when the reading goes up into it, for it then grows over the lines already read.
+ */
+const holdsReading: Virtualizer<HTMLDivElement, Element>["shouldAdjustScrollPositionOnItemSizeChange"] = (file, _, pane) => {
+  const at = pane.scrollOffset ?? 0;
+  return file.end <= at || (file.start < at && pane.scrollDirection === "backward");
+};
+/** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
+const LETTER_WIDTH = 7.8;
+const BESIDE_TEXT = 76;
+
+export interface PaneHandle {
+  /** Brings the file to the pane's top, at once: a roll through thousands of lines explains nothing. */
+  jump: (path: string) => void;
+  focusHeading: (path: string) => void;
+}
+
+/** One continuous read of `files` in the list's order, each under a heading that stays while it is read. */
+export function LinesPane({ ref, label, files, lines, top, startAt, tickOf, wordsOf, onInView, onEditor, onEscape }: {
+  ref?: Ref<PaneHandle>;
+  label: string;
+  files: readonly PaneFile[];
+  lines: FileLines;
+  /** What stands over the first file: the commit these files belong to. */
+  top?: ReactNode;
+  /** The file at the pane's top when it is first drawn. */
+  startAt: string | null;
+  tickOf: (file: PaneFile) => { ticked: boolean; onTick: (path: string, on: boolean) => void } | null;
+  wordsOf: (file: PaneFile) => RowWords;
+  onInView: (path: string) => void;
+  onEditor: (path: string) => void;
+  onEscape: () => void;
+}) {
+  const paneRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [above, setAbove] = useState(0);
+  const [columns, setColumns] = useState(80);
+  const [paneHeight, setPaneHeight] = useState(0);
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    const list = listRef.current;
+    if (!pane || !list) return undefined;
+    const observer = new ResizeObserver(() => {
+      setAbove(list.offsetTop);
+      setPaneHeight(pane.clientHeight);
+      setColumns(Math.max(20, Math.floor((pane.clientWidth - BESIDE_TEXT) / LETTER_WIDTH)));
+    });
+    observer.observe(pane);
+    for (const child of pane.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+
+  const { state } = lines;
+  const places = useMemo(() => new Map(files.map((file, index) => [file.path, index])), [files]);
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual owns its measurements; no memoized child receives the virtualizer.
+  const virtual = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => paneRef.current,
+    estimateSize: (index) => fileHeight(files[index]!, state, columns),
+    getItemKey: useCallback((index: number) => files[index]!.path, [files]),
+    overscan: FILES_AHEAD,
+    scrollMargin: above,
+  });
+  useLayoutEffect(() => {
+    virtual.shouldAdjustScrollPositionOnItemSizeChange = holdsReading;
+  }, [virtual]);
+  const drawn = virtual.getVirtualItems();
+  const { range, scrollToIndex } = virtual;
+
+  /** The file a press brought up. It counts as the one in view until the person reads on by themselves. */
+  const brought = useRef<string | null>(startAt);
+  const jump = useCallback(
+    (path: string) => {
+      const index = places.get(path);
+      if (index === undefined) return;
+      brought.current = path;
+      scrollToIndex(index, { align: "start" });
+      onInView(path);
+    },
+    [places, scrollToIndex, onInView],
+  );
+  const intent = useFocusIntent();
+  useImperativeHandle(ref, () => ({
+    jump,
+    focusHeading: (path) => {
+      jump(path);
+      intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`), { preventScroll: true });
+    },
+  }), [jump, intent]);
+  const readsOn = () => {
+    brought.current = null;
+  };
+
+  // Room for the last file to stand at the top too, or the heading there would be another file's than the one pressed.
+  const lastHeight = virtual.measurementsCache.at(-1)?.size ?? 0;
+  const under = Math.max(0, paneHeight - lastHeight);
+
+  const hasFiles = files.length > 0;
+  const begin = useEffectEvent(() => {
+    if (startAt !== null && startAt !== files[0]?.path) jump(startAt);
+  });
+  useLayoutEffect(() => {
+    if (hasFiles) begin();
+  }, [hasFiles]);
+
+  // The file whose lines cross the pane's top; a commit's own words are above every file.
+  const atTop = range ? virtual.getVirtualItemForOffset((virtual.scrollOffset ?? 0) + 1) : undefined;
+  const topPath = atTop ? (files[atTop.index]?.path ?? null) : null;
+  const say = useEffectEvent((path: string) => {
+    if (brought.current === null || !places.has(brought.current)) onInView(path);
+  });
+  useEffect(() => {
+    if (topPath !== null) say(topPath);
+  }, [topPath]);
+
+  const from = drawn[0]?.index ?? 0;
+  const to = drawn.at(-1)?.index ?? -1;
+  const { askNear, markSeen } = lines;
+  useEffect(() => {
+    // The nearest first: from the screen's first file down, then those above it.
+    const first = range?.startIndex ?? from;
+    askNear([...files.slice(first, to + 1), ...files.slice(from, first)]);
+  }, [files, from, to, range?.startIndex, askNear]);
+  useEffect(() => {
+    if (!range) return;
+    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => state.held.get(file.path)?.answer.content.form === "lines");
+    if (read.length > 0) markSeen(read.map((file) => file.path));
+  }, [files, range, state.held, markSeen]);
+
+  return (
+    <div
+      ref={paneRef}
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      data-testid="git-lines"
+      onWheel={readsOn}
+      onTouchMove={readsOn}
+      onPointerDown={readsOn}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onEscape();
+        else readsOn();
+      }}
+      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+    >
+      {top ? <div>{top}</div> : null}
+      <div ref={listRef} className="relative transition-none" style={{ height: virtual.getTotalSize() + under }}>
+        {drawn.map((item) => {
+          const file = files[item.index]!;
+          const stale = isStale(file, state);
+          const isWaiting = file.hasLines && !state.held.has(file.path) && !isFolded(file, state);
+          const tick = tickOf(file);
+          return (
+            <section
+              key={item.key}
+              ref={virtual.measureElement}
+              data-index={item.index}
+              data-pane-file={file.path}
+              aria-label={file.path}
+              className={cn("absolute inset-x-0 transition-none", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
+              // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
+              // Until its lines land a file keeps the room it was given, so those below it stay put.
+              style={{ top: item.start - above, paddingBottom: showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
+            >
+              <FileHeading file={file} words={wordsOf(file)} tick={tick} onRenew={stale ? lines.renew : null} />
+              <FileBody
+                file={file}
+                state={state}
+                stale={stale}
+                ticked={tick?.ticked ?? false}
+                columns={columns}
+                onOpen={lines.open}
+                onRenew={lines.renew}
+                onEditor={onEditor}
+              />
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

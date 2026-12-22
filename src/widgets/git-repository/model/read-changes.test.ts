@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+
+import recorded from "../../../../tests/fixtures/git-screen/git_repository_changes.json";
+import type { GitRepositoryChanges } from "@/shared/lib/git/repository/changes";
+import { landFailure, landRead, movesRows, NOTHING_READ } from "./read-changes";
+
+const answer = (state: string) =>
+  recorded.find((each) => each.state === state)!.answer as unknown as GitRepositoryChanges;
+const quiet = answer("every kind");
+const locked = (forSeconds: number, tookMs = 80): GitRepositoryChanges => ({
+  ...answer("another Git holds the lock"),
+  lock: { file: "/work/shop/.git/index.lock", forSeconds },
+  tookMs,
+});
+const NOW = 1_000_000;
+
+describe("landRead", () => {
+  it("shows a quiet answer and asks again in ten seconds", () => {
+    expect(landRead(NOTHING_READ, quiet, NOW)).toEqual({ shown: quiet, shownAtMs: NOW, notice: null, isSlow: false, nextInMs: 10_000 });
+  });
+
+  it("waits ten times a slow read, and ten seconds again after a quick one", () => {
+    const slow = landRead(NOTHING_READ, { ...quiet, tookMs: 1_500 }, NOW);
+    expect(slow).toMatchObject({ isSlow: true, nextInMs: 15_000 });
+    expect(landRead(slow, quiet, NOW).nextInMs).toBe(10_000);
+  });
+
+  it("keeps the rows that stand while another Git writes, and asks again after a second", () => {
+    const stood = landRead(NOTHING_READ, quiet, NOW);
+    expect(landRead(stood, locked(3), NOW + 1)).toEqual({ ...stood, nextInMs: 1_000 });
+  });
+
+  it("shows the rows with a line on arrival, and once the lock is ten seconds old", () => {
+    const onArrival = landRead(NOTHING_READ, locked(0), NOW);
+    expect(onArrival.shown?.rows).toHaveLength(1);
+    expect(onArrival.notice).toEqual({ kind: "gitBusy" });
+    expect(landRead(onArrival, locked(1), NOW).notice).toEqual({ kind: "gitBusy" });
+    const stood = landRead(NOTHING_READ, quiet, NOW);
+    expect(landRead(stood, locked(9), NOW).shown).toBe(quiet);
+    expect(landRead(stood, locked(10), NOW).notice).toEqual({ kind: "gitBusy" });
+  });
+
+  it("names the lock's file and the time it dates from after ten minutes, and stops hurrying", () => {
+    const left = landRead(NOTHING_READ, locked(600), NOW);
+    expect(left.notice).toEqual({ kind: "lockLeft", sinceMs: NOW - 600_000, file: "/work/shop/.git/index.lock" });
+    expect(left.nextInMs).toBe(10_000);
+  });
+
+  it("does not ask every second for a read that takes longer than that", () => {
+    expect(landRead(NOTHING_READ, locked(0, 2_000), NOW).nextInMs).toBe(20_000);
+  });
+
+  it("drops the line with the first quiet answer", () => {
+    expect(landRead(landRead(NOTHING_READ, locked(60), NOW), quiet, NOW).notice).toBeNull();
+    expect(landRead(landFailure(NOTHING_READ), quiet, NOW).notice).toBeNull();
+  });
+});
+
+describe("landFailure", () => {
+  it("keeps the last rows and their time, or has none", () => {
+    const stood = landRead(NOTHING_READ, quiet, NOW);
+    expect(landFailure(stood)).toMatchObject({ shown: quiet, shownAtMs: NOW, notice: { kind: "readFailed" } });
+    expect(landFailure(NOTHING_READ)).toMatchObject({ shown: null, notice: { kind: "readFailed" } });
+  });
+});
+
+describe("movesRows", () => {
+  it("is true for another file, and not for another content of the same files", () => {
+    const renewed = { ...quiet, rows: quiet.rows.map((row) => ({ ...row, stamp: "other" })) };
+    expect(movesRows(quiet, renewed)).toBe(false);
+    expect(movesRows(quiet, { ...quiet, rows: quiet.rows.slice(1) })).toBe(true);
+    expect(movesRows(null, quiet)).toBe(false);
+  });
+});

@@ -95,10 +95,13 @@ function FieldShell({
 
 export type InputProps = FieldCommonProps &
   FieldNameProps &
-  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "aria-label">;
+  Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "aria-label"> & {
+    /** The one field a page cannot go on without, such as a commit's subject: its edge stands out. */
+    leads?: boolean;
+  };
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, labelledBy, size, frame, hint, error, className, id: idProp, ...rest },
+  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, ...rest },
   ref,
 ) {
   const { id, hintId, errorId, describedBy } = useFieldWiring(idProp, hint, error);
@@ -110,7 +113,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         aria-labelledby={labelledBy}
         aria-invalid={error != null ? true : undefined}
         aria-describedby={describedBy}
-        className={fieldClass({ size, frame })}
+        className={fieldClass({ size, frame, leads })}
         {...rest}
       />
     </FieldShell>
