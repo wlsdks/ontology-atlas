@@ -3,26 +3,18 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 
 import { checkCommitMessage, formatRejection } from '../../.githooks/commit-msg-language.mjs';
-import { spawnWithInput } from '../lib/spawn-with-input.mjs';
+import { runWithInput, spawnWithInput } from '../lib/spawn-with-input.mjs';
 
 /** Hook processes running at once: a hook is a chain of short programs, and a table of spellings is long. */
 const AT_ONCE = 4;
 
-/** Runs a hook file as its host does, one JSON payload on its input, without holding up the others. */
-function runHook(hook, payload, { env = {}, cwd = process.cwd() } = {}) {
-  return new Promise((done, fail) => {
-    const child = spawn('bash', [hook], { cwd, env: { ...process.env, ...env } });
-    const result = { stdout: '', stderr: '' };
-    for (const name of ['stdout', 'stderr']) child[name].setEncoding('utf8').on('data', (text) => { result[name] += text; });
-    child.on('error', fail).on('close', (status) => done({ ...result, status }));
-    child.stdin.on('error', () => {}); // A hook may answer before it has read everything.
-    child.stdin.end(typeof payload === 'string' ? payload : JSON.stringify(payload));
-  });
-}
+/** Runs a hook file as its host does, one JSON payload on its input. */
+const runHook = (hook, payload, { env = {} } = {}) =>
+  runWithInput('bash', [hook], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), env: { ...process.env, ...env } });
 
 /** `check` over every item, `AT_ONCE` at a time; the first failure is thrown. */
 async function eachOf(items, check) {
