@@ -84,6 +84,10 @@ also held other files. *Wrong if* people commit from Ontology and never take the
 1b nor 1c, so it is built beside them and lands as soon as it is ready: a commit under the wrong name is hard to take back once pushed, and the owner needs it
 now.
 
+**Between 1a and 1b** the second tab keeps today's reading of the documents, today's Discard and today's Restore, each with today's sentence. The sync track,
+today's commit form and the command behind it (`git_snapshot`) go with 1a: that command would commit the whole folder without the new checks. Documents are
+committed in Repository, where they stand first. The suggested subject for a commit of documents is missing until 1b; the lead accepts that.
+
 **What moves landing 4 up.** *Amend*: **Mac**, 5 amends beside 351 commits, so it waits. It moves into landing 2 when the owner's own reflog passes 1 amend in
 20 commits, or one of criterion 7's people leaves Atlas to amend. *Parts of a file*: it moves up when a partly staged file appears in 2 of those people's
 repositories, or anyone splits a file elsewhere to commit it. *Running `pre-push` hooks* is there too, with its own decision.
@@ -124,6 +128,9 @@ the files near what is on screen. Each file's heading carries the same tick as i
 starts folded, with its count, and a press shows 3,000 at most, then *Open the file in your editor*. Folded, it is still ticked and committed. *Wrong if* someone
 commits a folded file they did not mean to.
 
+**"Your editor" is the system's text editor** (`open -t` on macOS; elsewhere the press shows the file in its folder). Never a plain open, which could run a
+script. Rust refuses a link, and any path Git does not list as changed or in conflict.
+
 **What starts ticked.** If anything is staged, exactly the wholly staged files. Otherwise every file except those the table starts unticked. Ticks stay in
 page memory, and **a file the person unticked stays unticked after their commit**: the next press would else take what they had just left out. Once the person
 touches a tick or the message, **a file that appears later arrives unticked** and says so, and the button's count never rises by itself. *Select all* ticks
@@ -133,7 +140,7 @@ heading's tick selects all, or clears when nothing more would be selected.
 
 | Kind of file | Starts | What the row says and does |
 |---|---|---|
-| Secret-named (`path_refusal`, either name) | unticked | its name and that it may hold secrets; no text and **no line counts**, which would make "not read" look false. Ticked, it says who could read it after a push |
+| Withheld, as *What is withheld* says | unticked | its name and that it may hold secrets; no text and **no line counts**, which would make "not read" look false. Ticked, it says who could read it after a push |
 | Partly staged | unticked | ticked, the whole file goes in and the staged part is not kept apart |
 | Staged, while others are not | ticked | one left unticked stays staged as it was |
 | Over 50 MB | unticked | its size |
@@ -147,6 +154,12 @@ heading's tick selects all, or clears when nothing more would be selected.
 | Its filter was replaced by Atlas (separate fix) | **no tick, no Discard** | why, and to use a terminal |
 | A name changed only in letter case; a new file outside a sparse checkout; only line ends changed | **no tick** | Git refuses these by file; why, and to use a terminal |
 
+**What is withheld.** A file's text is withheld when its present name, or the name it had before this same change, is secret (`path_refusal`). *This same
+change* is what is being shown: the uncommitted work, one commit, or a branch as one change. It covers a staged rename, a move over another file, a merge that
+brings the rename, and an uncommitted plain move with unchanged bytes. Such a row starts unticked, like any secret one. **Atlas promises no more than that**:
+a file moved and edited before Git was told of it is not recognised, and in later commits the file is an ordinary one under an ordinary name, so both are
+shown.
+
 **Fresh.** Read on arrival, on focus, after each act, and every 10 s while the window is in front (**Mac** 68 ms, **bench** 61 ms at 5,000 files). A read over
 1 s stops the timer; *Read again* stands instead. No new file watch.
 
@@ -158,6 +171,9 @@ One component for both tabs: subject, *Add description*, the count, *Commit*, *a
   message kept and ticks as *What starts ticked* says, so a secret, partly staged or very large file is never ticked by that press.
 - **What was shown, before Git starts.** Rust receives each path with what its row was drawn from: size, time in nanoseconds, change time, inode, mode, and
   for a submodule its commit. If one differs, nothing is committed and the files are named.
+- **The branch that was shown.** The press also carries the branch the page showed. When `HEAD` stands on another by then, moved by a terminal or an agent,
+  Rust commits nothing and says so (`commit.branchMoved`); message and ticks stay, the list and the bar are read again, and the next press goes to the branch
+  now shown. When `HEAD` is on no branch by then, nothing is committed either, and the detached state stands instead.
 - **A file whose shown lines are out of date** is marked on its row and heading as soon as a read finds it, and its old lines stay until the person presses *Read
   again*. While one is ticked, Commit waits and names it; *Read again* or unticking it frees the press. Atlas never renews lines somebody has read: the next press
   would then commit text they had not. A file whose lines were not shown yet has nothing old on screen, so its row renews itself. The check in Rust stands
@@ -173,6 +189,8 @@ One component for both tabs: subject, *Add description*, the count, *Commit*, *a
   `post-commit` exists: the sentence says which it was. On Windows a job ends without `TERM`: a lock left there is named, never deleted. A refusal shows the
   last 12 lines of output under the button; message and ticks stay. Skipping hooks stays in the terminal.
 - **While Git is stopped** in a rebase, cherry-pick or revert, Rust refuses the commit, which Git would take; the page's waiting button is not the guard.
+- **The result** stands under the button until the next act. With nothing left uncommitted the form is gone, and the result stands above the past commits. *View
+  commit* opens it in the pane.
 
 ### The name on the next commit
 
@@ -195,6 +213,10 @@ It asks first (`019004eb`). *Changed* means the last commit has the file; *new* 
 - **A changed file** goes back to the last commit. Its text can be put back until Atlas closes: Rust holds 8 MB in memory and drops nothing held for a new
   one; the question says when a text does not fit and cannot be recovered. This is U's "Part 6, discard", moved here because lost work is the best-evidenced
   harm (P 1).
+- **What can be put back stays reachable for as long as Atlas holds it.** The result with its *Put back* stands until the next act; from then on one line
+  above the past commits says how many files can be put back, and a press lists them, each with *Put back*. No line when nothing is held. Put back writes only
+  while the file is as the act left it; if it changed since, nothing is written, and *Copy the kept text* gives the held text, but not of a withheld file:
+  there the person moves the newer file away and puts back. The same holds for what an aborted merge keeps.
 - **A new file** goes to the system's Trash, never deleted. If the Trash refuses, the file stays and the row says so. macOS first; elsewhere *Show in folder*.
 - **A rename** is both: the old name comes back, the new file goes to the Trash.
 - **A file whose staged text differs from the one on disk** is refused, whatever it is, as U refuses it for documents: one of the two texts would go.
@@ -211,9 +233,17 @@ editor**, not that no mark is found:
 | Binary, image, or any conflict Git wrote no marks for | *Use this branch's file* or *Use the other side's file* was pressed. Our side stands on disk already, and would win unseen |
 | Deleted on one side | *Keep the file* or *Delete the file* was pressed |
 
+**Choosing a side, *Keep* or *Delete* stages that file** at once (`git add`, `git rm`), so the choice survives a restart. It is the one thing Atlas stages
+outside a commit. The index then no longer says that the file was in conflict, so Rust takes the conflicted files and both their sides from the merge itself
+(`git merge-tree`), not from the index: a settled file stays listed as settled, and its choice can be changed. Before Git 2.38 it leaves the list after a
+restart, and a terminal changes the choice.
+
+**An image in conflict shows both sides**, side by side with each size, 8 MB a side at most, since choosing unseen is a guess. A larger one, another binary, or
+a file with a secret name shows its name and, unless secret, its size.
+
 **Finish merge** waits until all are ready, says it commits every staged change, and cannot choose files: Git refuses that. **Abort merge** asks and names
 every file whose edits go. `git merge --abort` alone drops whatever was staged during the stop, by the person or an agent, so Rust first compares each staged
-path, conflicted ones left out, with what the merge itself made (`git merge-tree --write-tree HEAD MERGE_HEAD`):
+path, the files the merge left in conflict aside, with what the merge itself made (`git merge-tree --write-tree HEAD MERGE_HEAD`):
 
 | The staged path | Then |
 |---|---|
@@ -221,17 +251,33 @@ path, conflicted ones left out, with what the merge itself made (`git merge-tree
 | differs, and the merge left that path as `HEAD` has it | the person's: unstaged first, so its text stays |
 | differs, and the merge changed that path | the person's edit on top: named in the question, its text kept as Discard keeps one |
 | the same, edited but not staged | Git refuses to abort over it. Rust holds the text on disk, puts the file back to its staged text, then aborts; named and kept as above. If Git still refuses, the text is written back at once |
-| any of these, when the store has no room, or the staged text is neither the merge's nor the one on disk | Abort waits and names it: copy the edit elsewhere and undo it in an editor |
+| a file that was in conflict, staged and then edited again | Git refuses to abort over it too. Its edits are already named as going; Rust puts the file back to its staged text first, and writes the text back if Git still refuses |
+| any but the file in conflict, when the store has no room, or the staged text is neither the merge's nor the one on disk | Abort waits and names it: copy the edit elsewhere and undo it in an editor |
 
 **Put back** after an abort returns each file as it stood, the merge's lines in it included, and says so. Before Git 2.38 there is no such comparison, so
 Abort is not offered: the reason, what the terminal's own abort would drop, and the command to copy stand there. The sentence names 2.38, so Rust's check uses
 that number. A rebase, cherry-pick, revert or bisect is named, with its files and its two commands to copy.
 
+**The two sides of a conflict.** The lines Git wrote as marks are not drawn, and each side stands under its own heading, with the words only it has marked.
+This is how it is drawn: the file on disk keeps its marks, and *Open the file in your editor* shows them. A part both sides started from
+(`merge.conflictStyle` `diff3` or `zdiff3`) belongs to neither and is left out. When the marks do not pair up, half edited or one conflict inside another, the
+file is drawn as it stands, marks included: a guess would put one side's words under the other's name.
+
+| Stopped | *Already here* | *Being applied* |
+|---|---|---|
+| Rebase | the branch it goes onto, **and how many of the person's own commits are already on it**: from the second stop on, this side can be their own work | the branch being moved, the commit |
+| Cherry-pick | the current branch | the commit |
+| Revert | the current branch | the commit, said as being undone: this side is the text from before it |
+
+Git keeps the moved branch's name but only the commit it goes onto. That commit is named by a branch whose tip it is, the followed branch first; when no
+branch ends there any more, by its short hash and subject. The bar keeps the moved branch's name through a rebase.
+
 ### All commits
 
-The current branch's history, newest first, 200 at a time: subject, author, time, number of files. No line totals: **Mac**, 2.4 s for 200 merges against 37 ms
-for names. A commit opens to its message and its files, read as above against its first parent. Search answers from the whole history over subject, body,
-author and hash (**Mac** 0.25 s of 19,353 commits), and says that it does not search file names, which took 5.7 s.
+The current branch's history, newest first, 200 at a time: subject and time, and the author when the name is not the one this repository commits with. No
+number of files, which the opened commit lists, and no line totals: **Mac**, 2.4 s for 200 merges against 37 ms for names. A commit opens to its message, its
+author with the email, and its files, read as above against its first parent. Search answers from the whole history over subject, body, author and hash
+(**Mac** 0.25 s of 19,353 commits), and says that it does not search file names, which took 5.7 s.
 
 ## Branches: create, switch, stash (landing 2)
 
@@ -319,6 +365,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | Nothing changed | Out of scope — as above | `calm.clean`, commits directly under it · sync, read commits |
 | 1 to 5,000 changed files; more | Out of scope — as above | all rows, drawn as they scroll; past 5,000 the first 5,000, the true total, and `files.tooMany` · Commit takes the ticked; Select all leaves out those that start unticked |
 | Changed since shown | Out of scope — as above | `files.changedSince` on the row and the file's heading, the lines read stay, and Commit waits while it is ticked (`commit.waitsStale`) · Read again; untick |
+| Branch moved since shown | Out of scope — as above | `commit.branchMoved`; nothing committed, message and ticks kept · Commit again, to the branch now shown |
 | New since the person started | Out of scope — as above | `files.newSince`, unticked · tick |
 | Partly staged; staged unticked | Out of scope — as above | `files.partlyStaged`; `files.staged` · tick for the whole file, or commit the part in a terminal |
 | Cannot be ticked: removed from Git but on disk, a repository of its own, a replaced filter, a name Git refuses | Out of scope — as above | the *Changed files* table · commit it in a terminal |
@@ -340,6 +387,7 @@ Website, every row: `Out of scope — the website opens no folder; it shows toda
 | One worktree of several | Out of scope — as above | the bar names folder and branch; only this folder's changes · the others stand in U Part 3's list |
 | No remote; never pushed; offline; both sides ahead | Out of scope — as above | U Part 1 · as there |
 | Discarded; too large to hold; moved to Trash; Trash refused | Out of scope — as above | the result; the question says it cannot be recovered; the result; the reason · Put back; Cancel; Show in Trash; nothing changed |
+| Something held, after the next act; the file changed since | Out of scope — as above | `held.count` above the past commits; `held.changedSince` · Put back, one by one; Copy the kept text |
 | Switch asks; refused; an ignored file in the way; agent at work | Out of scope — as above | the question; the files; the file; the agent's name · as chosen; Open that folder |
 | Stash returned; without what was staged; clashed | Out of scope — as above | what returned; `stash.keptStaged`; the files, stash kept · Delete the stash |
 | Opened for Git at the door (1c); hooks not yet run here | Out of scope — as above | `door.openedForGit`, once; `commit.willRunHooks` · Make a map; Commit |
@@ -360,6 +408,7 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `workStatus.sessions.status` | Settings, corrected; its first and last sentences stay | While Running, Needs you or Git is open it runs {command} every 10 seconds, … |
 | `files.commit`, `files.newSince` | button; row | Commit {count} {file/files} · New while you were choosing |
 | `files.changedSince`, `files.changedSinceBody` | row; the file's heading | Read again first · This file changed after it was shown. Read it again to commit. |
+| `commit.branchMoved` | after a refusal, under the button | Not committed. This folder switched from {shown} to {branch}. Press again to commit to {branch}. |
 | `commit.waitsStale`, `commit.changedSince` | under the waiting button; after a refusal | Changed after it was shown: {name} · Not committed. Changed after it was shown: {name} |
 | `files.partlyStaged`, `files.staged`, `files.partlyStagedTicked` | row while unticked, both; once ticked | Left out · partly staged · Left out · staged · Commits the whole file |
 | `files.secretLeftOut`, `files.secretTicked` | secret name, unticked; ticked | Left out · may hold secrets · Once pushed, everyone who can read this repository can read it. |
@@ -377,7 +426,9 @@ code: `secret`, `commitRefused.*`, `confirmButton`, `pushOptIn`, `track.*`, `bar
 | `merge.pickSide`, `merge.keepOurs`, `merge.takeTheirs` | conflict without marks | Choose a side · Use this branch's file · Use the other side's file |
 | `merge.ready`, `merge.usesOurs`, `merge.usesTheirs`, `merge.fileKept`, `merge.fileDeleted` | a settled file | Resolved · This branch's file · Other side's file · File kept · File deleted |
 | `stopped.body`, `stopped.bodyConflicts`, `stopped.sideHere`, `stopped.sideApplied` | rebase, cherry-pick, revert, bisect stopped | Finish it or abort it in a terminal. · Fix the conflicts and run git add in a terminal, then continue. Or abort. · Already here · Being applied |
+| `stopped.sideHereMore`, `stopped.undoing` | beside the two sides | {name} and {count} {commit/commits} already rebased · The text before {commit} |
 | `discard.toTrash` | after a new file's Discard | Moved {name} to the Trash. |
+| `held.count`, `held.changedSince`, `held.copyText` | above the past commits; after a refused Put back | {count} {file/files} you can put back · Not put back. {name} has newer changes. · Copy the kept text |
 | `discard.body`, `discard.bodyNotHeld`, `discard.bodyUncounted`, `discard.bodyNotHeldUncounted` | question: held; no room; a binary, both | {count} uncommitted {change goes/changes go}. You can put it back until you close Atlas. · … and cannot be recovered: Atlas has no room to keep the text. |
 | `restoreConfirmPendingHeld`, `restoreUndo`, `restoreUndone`; `restoreConfirmPending` | Restore from 1b; when there is no room | {count} uncommitted {change goes/changes go} too. You can put {it/them} back until you close Atlas. · Undo restore · Your uncommitted changes are back. · …, and cannot be recovered. |
 | `history.title`, `history.search` | over the past commits | Commit history · Find by message, author or hash |
@@ -417,6 +468,7 @@ Paths are under `src-tauri/src/git/`.
    | edits, a new file, a rename with an edit, a Hangul name, a name `-rf`, one staged and one partly staged file; also with no commits yet, and with 5,000 files | a commit of three chosen paths holds those and no other; a staged entry left out is byte-identical in the index |
    | `git rm --cached .env`, new text on disk | one row, no tick; the command refuses the path; `HEAD` and the index are unchanged |
    | a file written after it was shown: other size; same size with the old time put back; only its mode; a submodule on another commit | no new commit; the file is named |
+   | the branch switched in a terminal after the page was drawn; `HEAD` detached likewise | no new commit; message and ticks stay; the sentence names the branch now here and the next press commits there; detached, Commit waits |
    | two files unticked by hand, the rest committed | the two are still unticked |
    | a ticked file changed after its lines were shown; after only its row was | Commit waits and names it, and the old lines stay until *Read again*; the row renews itself, and Commit does not wait |
    | a `pre-commit` that edits and stages the ticked file; one that adds a file and updates another; a write during a sleeping hook | the commit exists; the result names exactly those files; the next status shows no file of the commit as staged, and a plain commit of one other file changes only that one; the same when the ticked file was staged before |
@@ -431,13 +483,17 @@ Paths are under `src-tauri/src/git/`.
    | a rebase, cherry-pick or revert in progress | the command refuses |
    | Discard of a new file, staged and unstaged; of a rename with an edit; with a Trash that fails | same bytes in the Trash, the old name back; on failure the file in place |
    | Discard of two texts that do not both fit in 8 MB | the second question says it cannot be recovered; the first can still be put back |
+   | Discard, then a commit of other files; the same, with the discarded file edited meanwhile | Put back is still offered and returns the same bytes; nothing is written over the edit, and the held text can be copied |
    | Discard of a file, code too, whose staged text differs from the disk | refused; both texts stand |
 3. **A merge loses nothing it did not name (1a).** Checked: `merge_stop/tests.rs`, `merge.spec.ts`.
 
    | Given | Then |
    |---|---|
    | a conflicting image, untouched | not ready; the command refuses Finish; *Use the other side's file* leaves their bytes in the commit |
+   | a side chosen, a file kept, a file deleted; then Atlas starts again | each is staged and still listed as settled; the other side can still be chosen; Finish holds the last choice |
+   | a conflict settled and staged, then edited again; then Abort | the question names it; Abort succeeds and the file equals `HEAD` |
    | during the stop a new file is staged, an untouched file is edited and staged, another edited only; then Abort | all three texts stand on disk; only the files the question named changed |
+   | a rebase stopped at its first commit, and at its second; its target branch moved on since; a revert; marks in `diff3` style; one mark deleted by hand | the sides name the target; then the target and one commit; then a hash and subject; the undone commit; no common text under a side; the file as it stands |
    | our side renamed a file theirs edited; then Abort | the folder equals `HEAD`: none of their text is left |
    | a file the merge brought cleanly is edited: staged; not staged | named; Abort succeeds; Put back returns the bytes it had |
    | the same with the store full; with one text staged and another on disk; with Git older than 2.38 | nothing changes; the file is named; for Git 2.37 the sentence with the command, for 2.38 the button |
@@ -447,9 +503,12 @@ Paths are under `src-tauri/src/git/`.
 
    | Given | Then |
    |---|---|
-   | a token in a committed, uncommitted or renamed `.env`, and behind a link | in no payload; the row shows no counts and starts unticked |
+   | a token in a committed or uncommitted `.env`, and behind a link; in one renamed to `settings.txt`: staged, moved over a tracked file, brought by a merge, or moved uncommitted with the same bytes; each also discarded and changed again | in no payload, *Copy the kept text* included; the row shows no counts and starts unticked |
+   | the same `settings.txt`, edited in a later commit | shown, with counts, and starts ticked |
    | the press from Ontology that offers the other files, with `.env`, a partly staged and a 60 MB file among them | those three stay unticked |
    | `.git/config` a link to `~/.gitconfig`; a `.git` file naming another repository | setting a name writes nothing anywhere and names the file |
+   | *Open the file in your editor* for an executable script, a link, a path through a linked folder, a file Git does not list | the script opens as text and does not run; the others are refused |
+   | a conflicting image of 9 MB; one with a secret name | no picture in the payload; for the second no size either |
    | a file whose filter Atlas replaced | refused by commit, Discard, Stash and Switch |
    | a Claude Code session working, waiting, replied, ended; one with a name and steps; the switch off; Git hidden; Git, Running and Needs you all asking | the matching word, then none; the payload holds a state and a folder only; no program is started when off or hidden; one read in 10 s for all three |
    | a `pre-push` hook that writes a marker; none | the line stands before the press, and no marker appears; no line |
@@ -514,3 +573,8 @@ None.
   Code sessions are in the folder: a slice of 1a. A second reading corrected Abort, the index after a commit, Pull and which repositories the door takes; a
   third, that widening a grant goes through the system's window. After the designer's panels, Commit waits while a ticked file's shown lines are out of date.
 - 2026-12-22: Abort holds an unstaged edit itself instead of sending the person away, after the content-designer showed that the way out did not work.
+- 2026-12-22, after the build sheet: a commit's row lost its number of files, and its author when it is the person; the result has a place when the form is
+  gone; what can be put back no longer leaves with the next act; the sides of a stopped rebase name the person's own commits already applied. With the split
+  into slices: a commit carries the branch shown; what "your editor" is; a chosen side is staged; both sides of an image are drawn; what stands between 1a and
+  1b. After a review of the built reads, *What is withheld* says what a renamed secret file is and where that ends. **The 1a part is frozen here**: a change
+  goes to the lead first, with its reason and the slices it touches.

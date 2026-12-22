@@ -104,10 +104,10 @@ the same confirm, which shows the text that returns and every change that leaves
 first door. Discard keeps its question, unfolded. **Discard and Restore refuse a document whose staged text differs from its file**, and say so: one of the two
 texts would go unseen.
 
-*For every payload of this screen, old commands included*: a secret name, old or new (`path_refusal`), is named and its text never read; an untracked file is
-read without following a link. *Last check* counts a `FETCH_HEAD`, of any worktree, only when it names the branch the bar speaks about: `git fetch origin other`
-also renews the file. No such record reads "not checked yet". Until D1's section stands, an incoming commit that touches nothing in the folder is counted, not
-named.
+*For every payload of this screen, old commands included*: a file withheld under the governing spec's *What is withheld* is named and its text never shown; an
+untracked file is read without following a link. *Last check* counts a `FETCH_HEAD`, of any worktree, only when it names the branch the bar speaks about: `git
+fetch origin other` also renews the file. No such record reads "not checked yet". Until D1's section stands, an incoming commit that touches nothing in the
+folder is counted, not named.
 
 **Part 2.** Where first-parent commits of the base lie between two rows, or after the newest one, and changed nothing in the folder, one row counts them and
 opens the base's own line. A base commit that did change the folder is never counted there: it is a row, or an incoming commit. An entry shows subject, body and
@@ -155,7 +155,7 @@ unfolds. Commits are the second tab.
 
 *What may be read.* Before any read in a worktree, the main checkout included, `git rev-parse --show-toplevel` run there must answer the listed folder;
 `core.worktree` can point Git elsewhere even when both records agree. Else the row is named and never read; so is a worktree that does not point back. A file's
-lines are the two **blobs** of the listing, renames found, never a path: a path that became a folder would print what is in it. Either name secret: no lines.
+lines are the two **blobs** of the listing, renames found, never a path: a path that became a folder would print what is in it. A withheld file has no lines.
 Uncommitted text is `HEAD`'s blob against the file, opened without following a link.
 
 Next step, by state:
@@ -305,14 +305,15 @@ Rust tests run on planted repositories and prove what Git did; e2e specs in `tes
    in the base's line. The mark stays on a refresh, a 5 s visit, **a map move after it was set**, 9 folders and a restart; it moves after 10 s and leaving.
    Checked: `src-tauri/src/git/landed/tests.rs`, `src-tauri/src/vault/last_place/tests.rs`, `landed.spec.ts`.
 4. **Which first (Parts 3, 5; a).** Rust orders one planted row per reason as the table says. A squashed branch reads 8 alone, 6 with a busy session, never 8
-   with an uncommitted file; one unpushed for 3 weeks reads 7 and "only on this computer". A fact not read never shows as none; rows drawn plus "N more" equal the work found.
-   With Git answering 2.35 the list stands and says what it lacks. Checked: `src-tauri/src/git/work/tests.rs`; no row moves under the pointer,
+   with an uncommitted file; one unpushed for 3 weeks reads 7 and "only on this computer". A fact not read never shows as none; rows drawn plus "N more" equal
+   the work found. With Git answering 2.35 the list stands and says what it lacks. Checked: `src-tauri/src/git/work/tests.rs`; no row moves under the pointer,
    `work-list.spec.ts`.
 5. **A branch can be judged, and leaks nothing (Part 4; b).** Totals equal `git diff --numstat <merge base> <tip>`; `b`, begun on unfinished `a` and rebased
-   onto `main` after `main` moved, lists its 1 file, not 4. No payload of any Git command holds the planted token from: `.env` committed, uncommitted, inside a
-   folder that was the file `config`, renamed to `settings.txt`; an untracked link; a linked worktree and a main checkout whose `core.worktree` is elsewhere.
-   The copied command for a branch named `x;touch${IFS}f;#` run by a shell makes no file. Checked: `src-tauri/src/git/branch_change/tests.rs`, a unit test of
-   the command; and three developers who say after two minutes what one real branch does, against its author's answer written before.
+   onto `main` after `main` moved, lists its 1 file, not 4. No payload of any Git command holds the planted token from: `.env` committed, uncommitted, inside
+   a folder that was the file `config`, renamed to `settings.txt` within the change shown (the governing spec's *What is withheld*); an untracked link; a
+   linked worktree and a main checkout whose `core.worktree` is elsewhere. The copied command for a branch named `x;touch${IFS}f;#` run by a shell makes no
+   file. Checked: `src-tauri/src/git/branch_change/tests.rs`, a unit test of the command; and three developers who say after two minutes what one real branch
+   does, against its author's answer written before.
 6. **Removed, and back (Part 6; e, f).** "Nothing to add": squashed, undone on `main`; not: unmerged, a real change under `merge=ours` or a driver that takes
    the other side. Delete is not offered for a file added then removed on the branch; for text parked inside a kept file it is offered with the count of commits
    only here, and Put back returns it. A branch in a rebase, in a bisect, or symbolic is refused and every ref stands. After Delete, a killed app, `git reflog
@@ -353,10 +354,14 @@ None.
 - 2026-12-22: revised after an independent review (15 faults). Discard keeps its question; deleted branches come back for 30 days from one ref each; reason 8
   and 7 are decided before 3 and 5; the base needs a shared unfinished commit; reads check the folder, both names and links; counting no longer needs a newer
   Git; criteria carry the planted cases; seven claims about today corrected.
-- 2026-12-22: round 5 of the drawing: a refused commit's state, the put-back date, the words of `copy.md` sections 15 and 16; the list's heading carries no count. The lead settled the state words: *needs my answer*, *needs my approval*, *idle*. A branch on a remote and here says no place: a place stands only where work could be lost or is missing here.
+- 2026-12-22: round 5 of the drawing: a refused commit's state, the put-back date, the words of `copy.md` sections 15 and 16; the list's heading carries no
+  count. The lead settled the state words: *needs my answer*, *needs my approval*, *idle*. A branch on a remote and here says no place: a place stands only
+  where work could be lost or is missing here.
 - 2026-12-22: split into slices. A concept's facts and neighbours leave the screen, and Rust answers a version's whole text, what a Restore takes away with its
   commits, and the files a commit changed outside the folder, so the page takes no patch apart.
-- 2026-12-22: the branch page is drawn. Its one button answers the first that holds: a session is there (*Show in Monitor*), commits only on this computer (copy the push
-  command: a clash can wait, the only copy cannot), a clash with another branch, a page on GitHub. A pushed branch says so on its row, as of the last check.
+- 2026-12-22: the branch page is drawn. Its one button answers the first that holds: a session is there (*Show in Monitor*), commits only on this computer
+  (copy the push command: a clash can wait, the only copy cannot), a clash with another branch, a page on GitHub. A pushed branch says so on its row, as of
+  the last check.
 - 2026-12-22: narrowed. The owner divided Git into the ontology's own and plain source control, and wants people to be able to use Atlas for Git alone. The
   governing spec takes the frame, the order, creating, switching, stashing and the graph; Discard's put back comes forward to the first landing.
+- 2026-12-22: what is withheld of a renamed secret file is said once, in the governing spec; Part 4 and criterion 5 refer to it.
