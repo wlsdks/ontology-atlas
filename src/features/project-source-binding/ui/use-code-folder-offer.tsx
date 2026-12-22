@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FolderCode, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -9,7 +9,8 @@ import { Button, PREVIEW_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
-import { useProjectSourceModel, type ProjectSourceRuntime } from '../model/use-project-source-model';
+import { askedProjectSource } from '../lib/project-source-scope';
+import { defaultRuntime, useProjectSourceModel, type ProjectSourceRuntime } from '../model/use-project-source-model';
 
 /** What a stage draws to connect the project's code folder: the folder found, its press and the way to another. */
 export interface CodeFolderOffer {
@@ -29,10 +30,50 @@ export function CodeFolderNote() {
 }
 
 /**
+ * The way out beside a retry or a grant, for a stage whose connected folder cannot be read: the
+ * folder at `rootPath`, or the one then picked, becomes the project's connection for every screen.
+ */
+export function ConnectAnotherFolder({ vaultHandle, projectSlug, docs, nodes, rootPath, onConnected, runtime = defaultRuntime, className, children }: {
+  vaultHandle: FileSystemDirectoryHandle;
+  projectSlug: string;
+  docs: readonly VaultDoc[];
+  nodes: readonly KnowledgeGraphNode[];
+  rootPath?: string;
+  onConnected: () => void;
+  runtime?: ProjectSourceRuntime;
+  className: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('codeFolder');
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  async function connect() {
+    const vaultPath = runtime.rootPathOf(vaultHandle);
+    if (!vaultPath) return;
+    setState('busy');
+    try {
+      const chosen = rootPath ?? await runtime.pickRoot(t('pickerTitle'));
+      if (chosen === null) return setState('idle');
+      const { scope } = askedProjectSource(projectSlug, nodes, docs);
+      const result = await runtime.measure({ vaultPath, projectSlug, scope, rootPath: chosen });
+      if (result?.kind !== 'measured') return setState('failed');
+      setState('idle');
+      onConnected();
+    } catch {
+      setState('failed');
+    }
+  }
+  return <>
+    <button type="button" className={className} disabled={state === 'busy'} data-testid="code-folder-another" onClick={() => void connect()}>{children}</button>
+    {state === 'failed' ? <span role="alert" data-testid="code-folder-error" className="text-body text-[color:var(--color-danger-text)]">{t('failed')}</span> : null}
+  </>;
+}
+
+/**
  * The one way a screen without code connects the code folder: it writes the project's own
  * connection, the one the map, Harness, Review and Running read, so no screen keeps its own answer.
  * `null` while the project has nothing to connect here (no folder or project open, a folder already
- * connected, or a record that cannot be read), and the screen draws its own way in.
+ * connected, or a record that cannot be read), and the screen draws its own way in. A recorded folder
+ * that is gone is no connection: the offer stands, and its note names the folder.
  */
 export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onConnected, runtime }: {
   vaultHandle: FileSystemDirectoryHandle | null;
@@ -45,7 +86,7 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
   const t = useTranslations('codeFolder');
   const source = useProjectSourceModel({ projectSlug, vaultHandle, nodes, docs, pickerTitle: t('pickerTitle'), runtime });
   const connections = source.view?.bindingCardinality ?? 0;
-  const connected = connections > 0;
+  const connected = connections > 0 && !source.unreadFolder;
   // Told only of a connection made while the stage stood: one already there on arrival did not end
   // the stage, and telling again would read the same answer in a loop.
   const stoodEmpty = useRef(false);
@@ -84,7 +125,11 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
         : undefined,
       note: source.error
         ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>
-        : <CodeFolderNote />,
+        : source.unreadFolder
+          ? <span role="status" data-testid="code-folder-unread" className="min-w-0 [overflow-wrap:anywhere]">
+              {t(source.view.topGap?.id === 'source_gone' ? 'gone' : 'unreadable', { path: source.unreadFolder })}
+            </span>
+          : <CodeFolderNote />,
     },
   };
 }

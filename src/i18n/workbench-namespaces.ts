@@ -50,6 +50,7 @@ const MAP_NAMESPACES = [
   'agentSetup',
   'analysisWorkbench',
   'atlasGit',
+  'codeFolder',
   'codeReader',
   'conceptIndex',
   'conceptPanel',

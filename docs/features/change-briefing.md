@@ -45,7 +45,8 @@ words and one action. With a recorded repository the stage names it and its
 action chooses that folder, whose picker grants the read and reads again at
 once; "Choose another folder" sits beside it. Without a record the action is the shared **Connect code
 folder** offer (`useCodeFolderOffer`): the open folder's own repository first, then another folder;
-either is recorded for every screen. The plate contains no
+either is recorded for every screen. A record whose folder is not on the disk any more is no record
+here: the same offer names the old path, and its press replaces it. The plate contains no
 repository results. Cancelling the picker restores focus to the action.
 
 ## To review

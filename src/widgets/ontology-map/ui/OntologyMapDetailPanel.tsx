@@ -428,7 +428,7 @@ export function OntologyMapDetailPanel({
                           data-state={showSourceGap ? "open" : "closed"}
                         >
                           <div ref={gapContentRef} className="ai-row-disclosure-body pb-2">
-                            <p data-testid="map-project-source-gap" className="text-[color:var(--map-panel-text-secondary)]">
+                            <p data-testid="map-project-source-gap" className="[overflow-wrap:anywhere] text-[color:var(--map-panel-text-secondary)]">
                               {labels.sourceGapLabel ? (
                                 <span className="sr-only">{labels.sourceGapLabel}: </span>
                               ) : null}

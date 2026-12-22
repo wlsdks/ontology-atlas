@@ -17,6 +17,7 @@ import {
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { askedProjectSource } from "../lib/project-source-scope";
 
 export type ProjectSourceModelError = ProjectSourceFailure | "picker_failed";
@@ -30,7 +31,7 @@ export interface ProjectSourceRuntime {
   measure: typeof measureTauriProjectSource;
 }
 
-const defaultRuntime: ProjectSourceRuntime = {
+export const defaultRuntime: ProjectSourceRuntime = {
   pickRoot: async (title) => {
     const handle = await pickTauriVaultDirectory(title);
     if (!handle) return null;
@@ -133,6 +134,18 @@ export function useProjectSourceModel(input: {
     return () => { if (isCurrent()) generation.current += 1; };
   }, [question, runtime]);
 
+  const look = useGitLook();
+  // A drive plugged in again, or a folder put back, is found on return to the window: its record was
+  // never touched. Not while a press runs, whose own answer is newer.
+  useEffect(() => {
+    if (!question || !reading?.unreadFolder || busy) return;
+    void runtime.read(question).then((next) => {
+      if (next) setHeld((shown) => (shown === reading ? next : shown));
+    });
+    // The return asks, never the answer it brings.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [look]);
+
   /**
    * Rust walks the repository around the vault for a proposal, so it is asked only while one is
    * drawn (`.claude/rules/architecture.md`); nothing is written.
@@ -182,8 +195,9 @@ export function useProjectSourceModel(input: {
       const result = await runtime.measure({ ...question, rootPath }).then((answer) => answer, () => "refused" as const);
       if (generation.current !== actionGeneration) return;
       if (result === "refused" || result === null) setError("measurement_failed");
-      else if (result.kind === "measured") setHeld(result.reading);
-      else setError(result.failure);
+      else if (result.kind === "failed" && !result.reading) setError(result.failure);
+      // A recorded folder that could not be measured comes back as what is wrong with it.
+      else if (result.reading) setHeld(result.reading);
     } finally {
       setBusy(false);
       // The trigger is disabled while busy; focus returns once the commit enables it again.
@@ -208,6 +222,8 @@ export function useProjectSourceModel(input: {
     error: reading ? error : null,
     canRunSourceAction,
     runNextAction,
+    /** The recorded folder, while it is gone or cannot be read; the view's gap says which. */
+    unreadFolder: reading?.unreadFolder ?? null,
     /** Kept with the project it answers, so another project's proposal never draws for a frame. */
     proposedRoot: settled && canRunSourceAction ? proposal.value : null,
     /**

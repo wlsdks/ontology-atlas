@@ -74,7 +74,8 @@ const vaultHandle = { name: "music" } as FileSystemDirectoryHandle;
 /** The app's commands over the documents above, answered by the Rust the app runs. */
 function setup(overrides: Partial<ProjectSourceRuntime> = {}, inspect = vi.fn(async (): Promise<ProjectSourceInspection | null> => inspection)) {
   const files = new Map(docs.map((doc) => [doc.path, noteText(doc.frontmatter)]));
-  const program = projectSourceProgram({ files, inspect });
+  const gone: string[] = [];
+  const program = projectSourceProgram({ files, inspect, gone });
   const runtime: ProjectSourceRuntime = {
     pickRoot: async () => inspection.rootPath,
     rootPathOf: () => VAULT_PATH,
@@ -83,7 +84,7 @@ function setup(overrides: Partial<ProjectSourceRuntime> = {}, inspect = vi.fn(as
     measure: vi.fn(program.measure),
     ...overrides,
   };
-  return { files, inspect, program, runtime };
+  return { files, gone, inspect, program, runtime };
 }
 
 function renderModel(runtime: ProjectSourceRuntime, initial: { projectSlug?: string | null; handle?: FileSystemDirectoryHandle | null; docs?: VaultDoc[] } = {}) {
@@ -297,5 +298,24 @@ describe("project source model", () => {
     await waitFor(() => expect(result.current.canRunSourceAction && result.current.proposalSettled).toBe(true));
     expect(runtime.propose).toHaveBeenCalledTimes(1);
     expect(result.current.proposedRoot).toBeNull();
+  });
+
+  it("turns a check of a folder that has gone into the offer to connect one, not a failure to press again", async () => {
+    const { runtime, files, gone } = setup();
+    const { result } = renderModel(runtime);
+    await waitFor(() => expect(result.current.view?.status).toBe("not_measured"));
+    await act(async () => { await result.current.runNextAction(); });
+    const record = files.get(".ontology-atlas/project-sources.json");
+
+    files.set("music.md", noteText({ kind: "project", title: "Music, renamed", capabilities: ["capabilities/play"] }));
+    const later = renderModel(runtime);
+    await waitFor(() => expect(later.result.current.view?.nextAction.id).toBe("remeasure_source"));
+    gone.push(inspection.rootPath);
+    await act(async () => { await later.result.current.runNextAction(); });
+
+    expect(later.result.current.view).toMatchObject({ topGap: { id: "source_gone" }, nextAction: { id: "connect_source" }, bindingCardinality: 0 });
+    expect(later.result.current.unreadFolder).toBe(inspection.rootPath);
+    expect(later.result.current.error).toBeNull();
+    expect(files.get(".ontology-atlas/project-sources.json")).toBe(record);
   });
 });
