@@ -4,9 +4,9 @@
   "keepEditing": "Keep editing",
   "discardAndLeave": "Discard and leave",
   "quitTitle": "Quit Atlas?",
-  "quitBody": "Something you typed is not saved or sent. It is gone once Atlas quits.",
+  "quitBody": "Text you typed is not saved or sent. Quitting loses it.",
   "restartTitle": "Restart Atlas?",
-  "restartBody": "Something you typed is not saved or sent. It is gone once Atlas restarts.",
+  "restartBody": "Text you typed is not saved or sent. Restarting loses it.",
   "keepWorking": "Keep working",
   "discardAndQuit": "Discard and quit",
   "discardAndRestart": "Discard and restart"
