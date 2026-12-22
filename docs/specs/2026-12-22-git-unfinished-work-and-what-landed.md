@@ -230,7 +230,7 @@ Website: every cell is `Out of scope — the website opens no folder; it shows t
 | No remote | Out of scope — as above | "Commits stay on this computer" once in the bar · Connect a remote; no Fetch or Pull |
 | Remote never checked, or offline | Out of scope — as above | "not checked yet" or the last time, "could not reach the remote" · Fetch again; nothing else waits |
 | Detached commit | Out of scope — as above | "On commit abc1234, no branch" · read and Restore; Commit and Push wait: commits here belong to no branch |
-| Merge or rebase stopped on a conflict | Out of scope — as above | documents in conflict, both texts · Commit, Pull, Push, Restore, Discard wait; finish or abort in a terminal or ask an agent |
+| Merge or rebase stopped on a conflict | Out of scope — as above | documents in conflict, by name (both texts later) · Commit, Pull, Push, Restore, Discard wait; finish or abort in a terminal or ask an agent |
 | One branch, no worktree | Out of scope — as above | no list; the folder's commits take the width |
 | 60 branches; 200 worktrees | Out of scope — as above | five rows and "Show all branches · 55 more", then all with a search over names; "changes not read yet" until each folder is |
 | Reading; base not found | Out of scope — as above | frame at once, quiet rows; "Compared with nothing: no main branch found" · commits still open |
@@ -260,7 +260,7 @@ the content-designer.
 | `git.needs`, `work.readsElsewhere` | list; row | Finding what is already in {base} needs Git 2.38 or newer. · Git reads another folder here, so Atlas does not open it. |
 | `branch.checksElsewhere` | beside the link | Atlas does not read check results. See them on GitHub. |
 | `state.idle`, `list.changesUnread`, `list.notCompared` | row; branch | Idle, the word Monitor uses (such a session may never have been asked anything) · Changes not read yet · Not compared with other branches |
-| `next.copyPush`, `strip.scale` | branch; strip | Copy the push command · Tallest bar: {count} words |
+| `next.copyPush`, `strip.scale` | branch; strip | Copy the push command · {count} words, on a line at 100 words: the bars are compressed, so the tallest alone would misstate the rest |
 
 ## Edge cases
 
