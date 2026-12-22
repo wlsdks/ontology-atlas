@@ -564,6 +564,14 @@ fn a_secret_written_as_a_program_or_a_nested_string_writes_it_is_masked() {
             r#"curl -d "{\"api_key\": \"••••\", \"n\": 1}""#,
         ),
         (
+            r#"curl -d "{\"password\":\"mar\\\"ker\",\"n\":1}""#,
+            r#"curl -d "{\"password\":\"••••\",\"n\":1}""#,
+        ),
+        (
+            r#"sh -c "PASSWORD=\"mar\"ker run""#,
+            r#"sh -c "PASSWORD=\"••••\" run""#,
+        ),
+        (
             r#"python3 -c 'password = "marker"; run(1)'"#,
             r#"python3 -c 'password = "••••"; run(1)'"#,
         ),
