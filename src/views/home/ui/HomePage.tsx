@@ -314,7 +314,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologyCanvasFocus = useTopologyCanvasFocus({ topologyVaultReadModel });
   const topologyCreateIntent = useTopologyCreateIntent({
-    createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
+    placeRoot: topologyVaultReadModel.placeRoot, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
     setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
   });
   const { createNodePending } = topologyCreateIntent;

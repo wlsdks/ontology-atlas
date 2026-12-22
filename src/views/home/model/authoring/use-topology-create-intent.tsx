@@ -3,10 +3,12 @@ import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 
 import { useCallback, useEffect, useState } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { type CreateNodeKind } from "../../ui/create/CreateNodeForm";
 import { createDefaultsFromSelection } from "./create-defaults";
 
 interface Options {
+  placeRoot: string | null;
   createNodeIntent: boolean;
   ontologySearchOpen: boolean;
   shortcutsOpen: boolean;
@@ -25,7 +27,7 @@ export interface CreateNodeDefaults {
 }
 
 export function useTopologyCreateIntent({
-  createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
+  placeRoot, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
   setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
 }: Options) {
   const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection, firstKindToMake } = topologyAuthoring;
@@ -42,11 +44,14 @@ export function useTopologyCreateIntent({
           ? "shortcuts"
           : "none";
   const topologyBlockingOverlayActive = topologyBlockingOverlayState !== "none";
-  const [createNodeDefaults, setCreateNodeDefaults] = useState<CreateNodeDefaults>({
-    kind: "capability",
-    parent: "",
-    opening: 0,
-  });
+  // A card left open stands again when the map is returned to, so what it opened with is kept beside that.
+  const openedWithMemory = placeRoot && `${placeRoot}:create-card-opened-with`;
+  const [createNodeDefaults, setCreateNodeDefaults] = useState<CreateNodeDefaults>(
+    () => (openedWithMemory ? readArrivalMemory<CreateNodeDefaults>(openedWithMemory) : undefined) ?? { kind: "capability", parent: "", opening: 0 },
+  );
+  useEffect(() => {
+    if (openedWithMemory) writeArrivalMemory(openedWithMemory, createNodeDefaults);
+  }, [createNodeDefaults, openedWithMemory]);
   /* Opens the form: this page's own state, so the address's ask can open it while rendering. */
   const openCreateForm = (overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
     const defaults = { ...createDefaultsFromSelection(createSelection, firstKindToMake), ...overrides };
