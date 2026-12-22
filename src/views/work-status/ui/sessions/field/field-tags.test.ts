@@ -1,21 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MonitorSession, StepTrailState } from '../../../model/monitor-view';
-import { sessionOf } from '../../../model/monitor-fixture';
+import type { MonitorSession } from '../../../model/monitor-view';
+import { sessionOf } from '../../../model/monitor.fixture';
 import { homeOf, pointOf, type Box } from './field-geometry';
-import { dotAt, lightOf, openedBy, twoFolders } from './field-fixture';
+import { dotAt, lightOf, openedBy, twoFolders } from './field.fixture';
 import { marksOf } from './field-marks';
 import { cutName, lightsUnder, placeTags, shortName, tagTargets, type PlaceInput } from './field-tags';
 
 const NOW_MS = 1_000_000;
-const NO_STEPS: StepTrailState = { status: 'read', hands: new Map() };
 const session = (number: number, patch: Partial<MonitorSession> = {}): MonitorSession => ({ ...sessionOf(number, { pid: 100 + number, worktreeId: `w${number}`, ask: null }), ...patch });
 const opened = (number: number, dot: number, agoMs = 5_000, path?: string) => lightOf(dot, { hands: [openedBy(100 + number, NOW_MS - agoMs)], ...(path ? { path } : {}) });
 const field = twoFolders();
 
 function placed(lights: ReturnType<typeof lightOf>[], sessions: MonitorSession[], patch: Partial<PlaceInput> = {}) {
   const lit = marksOf(lights, sessions, true);
-  return placeTags({ field, targets: tagTargets(lit, sessions, NO_STEPS, NOW_MS), twice: lit.filter(mark => mark.twice), names: [], lit, advance: { body: 8, label: 7 }, ...patch });
+  return placeTags({ field, targets: tagTargets(lit, sessions, NOW_MS), twice: lit.filter(mark => mark.twice), names: [], lit, advance: { body: 8, label: 7 }, ...patch });
 }
 const isInside = (home: Box, box: Box) => box.x >= home.x && box.y >= home.y && box.x + box.w <= home.x + home.w && box.y + box.h <= home.y + home.h;
 
@@ -30,16 +29,15 @@ describe('lightsUnder', () => {
 });
 
 describe('tagTargets', () => {
-  it('takes the file a step still has open before a newer one, and names no file older than a minute', () => {
-    const steps: StepTrailState = { status: 'read', hands: new Map([['101:0', { pid: 101, subagent: null, knownSinceMs: 0, steps: [{ startedAtMs: 0, endedAtMs: null, files: [{ path: 'folder-0/long.ts' }] }] }]]) } as unknown as StepTrailState;
-    const lit = marksOf([opened(1, 3, 90_000, 'folder-0/long.ts'), opened(1, 4, 1_000)], [session(1)], true);
-    expect(tagTargets(lit, [session(1)], steps, NOW_MS)).toMatchObject([{ dot: 3, isCurrent: true }]);
-    expect(tagTargets(marksOf([opened(1, 3, 90_000)], [session(1)], true), [session(1)], NO_STEPS, NOW_MS)).toMatchObject([{ isCurrent: false }]);
+  it('takes the newest file a session opened, and names none older than a minute', () => {
+    const lit = marksOf([opened(1, 3, 90_000), opened(1, 4, 1_000)], [session(1)], true);
+    expect(tagTargets(lit, [session(1)], NOW_MS)).toMatchObject([{ dot: 4, isCurrent: true }]);
+    expect(tagTargets(marksOf([opened(1, 3, 90_000)], [session(1)], true), [session(1)], NOW_MS)).toMatchObject([{ isCurrent: false }]);
   });
 
   it('gives a session that ended its lights and no tag', () => {
     const ended = session(1, { endedAtMs: NOW_MS });
-    expect(tagTargets(marksOf([opened(1, 3)], [ended], true), [ended], NO_STEPS, NOW_MS)).toEqual([]);
+    expect(tagTargets(marksOf([opened(1, 3)], [ended], true), [ended], NOW_MS)).toEqual([]);
   });
 });
 

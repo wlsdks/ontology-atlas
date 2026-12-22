@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_LOAD_HISTORY, withLoadSample } from '@/shared/lib/work-status/signals/load-history';
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor-fixture';
+import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor.fixture';
 import type { HeldHand, MonitorSession } from '../../model/monitor-view';
 import { minutesOf } from './timeline-minutes';
-import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsKnownFromMs, stepsOf, usesAt, usesOf } from './timeline-work';
+import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 
 const S = 1000;
 const MIN = 60 * S;
@@ -59,12 +59,6 @@ describe('commands', () => {
     const steps = stepsOf([one], handsOf([one, [step('pnpm vitest', 40, 30, { failed: true }), step('ls', 20, 19)]]));
     expect(failuresOf(steps, window)).toEqual([NOW - 30 * S]);
   });
-
-  it('are known from the latest hand that is not read back to the start, and a new session has none missing', () => {
-    expect(stepsKnownFromMs([one, two], handsOf([one, []], [two, [], 300]), window)).toBe(NOW - 300 * S);
-    const fresh = sessionOf(2, { startedAtMs: NOW - 300 * S });
-    expect(stepsKnownFromMs([one, fresh], handsOf([one, []], [fresh, [], 300]), window)).toBeNull();
-  });
 });
 
 describe('commits', () => {
@@ -103,7 +97,7 @@ describe('the table', () => {
     const GB = 1024 ** 3;
     let history = EMPTY_LOAD_HISTORY;
     for (const [agoS, cores, gb] of [[50, 3, 31], [30, 16.2, 34.4], [0, 14.4, 33]] as const) {
-      history = withLoadSample(history, { status: 'read', worktrees: {}, outside: [], sessions: { 301: { cpuCores: cores / 2, memoryBytes: gb * GB / 4, groups: [] } }, mac: { cpuCores: cores, coreCount: 18, memoryUsedBytes: gb * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null } }, NOW - agoS * S);
+      history = withLoadSample(history, { status: 'read', sessions: { 301: { cpuCores: cores / 2, memoryBytes: gb * GB / 4, groups: [] } }, mac: { cpuCores: cores, coreCount: 18, memoryUsedBytes: gb * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null } }, NOW - agoS * S);
     }
     const five = { fromMs: NOW - 5 * MIN, toMs: NOW };
     const steps = stepsOf([session], handsOf([session, [step('pnpm vitest', 30, 10)]]));

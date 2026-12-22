@@ -132,12 +132,3 @@ export const totalOf = (counts: readonly number[]): number => counts.reduce((sum
 
 /** The tool uses of the 20 s that hold `atMs`. */
 export const usesAt = (bins: readonly UseBin[], atMs: number): number => totalOf(bins.find(bin => atMs >= bin.atMs && atMs < bin.atMs + USE_STEP_MS)?.counts ?? []);
-
-/** From when every session's steps are known, when that is after both the window's start and the session's own. */
-export function stepsKnownFromMs(sessions: readonly MonitorSession[], hands: ReadonlyMap<string, HeldHand>, { fromMs }: TimeWindow): number | null {
-  const late = sessions.flatMap(session => {
-    const lead = handsOf(session, hands).find(hand => hand.subagent === null);
-    return lead && lead.knownSinceMs > Math.max(fromMs, session.agent.startedAtMs ?? 0) + USE_STEP_MS ? [lead.knownSinceMs] : [];
-  });
-  return late.length === 0 ? null : Math.max(...late);
-}

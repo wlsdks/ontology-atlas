@@ -265,9 +265,7 @@ mod on_this_mac {
     use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
     use crate::work_status::agent_processes::{Listing, self_and_ancestors};
     use crate::work_status::load::offers::Offers;
-    use crate::work_status::load::source::{
-        CpuTicks, LoadAverages, LoadSource, MacMemory, MacSource, Usage,
-    };
+    use crate::work_status::load::source::{CpuTicks, LoadSource, MacMemory, MacSource, Usage};
     use crate::work_status::load::{Asked, sample};
     use crate::work_status::process_signal::KernelSignals;
 
@@ -323,7 +321,7 @@ mod on_this_mac {
         fn gpu_percent(&mut self) -> Option<u8> {
             None
         }
-        fn load_averages(&mut self) -> Option<LoadAverages> {
+        fn load_average(&mut self) -> Option<f64> {
             None
         }
     }

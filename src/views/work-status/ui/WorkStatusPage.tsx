@@ -30,6 +30,7 @@ import { Vitals } from './bar/Vitals';
 import { WaitingPill } from './bar/WaitingPill';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { ResourcesTab } from './resources/ResourcesTab';
+import { forgetPorts } from './resources/stop-run';
 import { SessionsTab } from './sessions/SessionsTab';
 import { TimelineTab } from './timeline/TimelineTab';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
@@ -149,7 +150,10 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
-  const { address: { tab }, sessions, switches } = monitor;
+  const { address: { tab }, sessions, switches, load: { namesGone } } = monitor;
+  useEffect(() => {
+    if (namesGone) forgetPorts();
+  }, [namesGone]);
   const running = sessions.filter(session => session.endedAtMs === null).length;
   const unread = unreadHere(monitor);
   return (

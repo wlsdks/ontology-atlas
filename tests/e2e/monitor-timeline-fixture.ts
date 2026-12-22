@@ -51,14 +51,15 @@ export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): 
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
   return {
     status: "read",
-    worktrees: {},
-    outside: [],
     sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: [] }])),
     mac: { cpuCores: sum(cores) + at(OUTSIDE, agoS), coreCount: 18, memoryUsedBytes: (sum(memory) + at(OUTSIDE_MEMORY, agoS)) * GB, memoryTotalBytes: 64 * GB, pressure: "normal", gpuPercent: 12 },
     ports: [],
   };
 }
-export const failedLoad: LoadRead = { status: "failed", worktrees: {}, outside: [], sessions: {}, mac: null };
+export const failedLoad: LoadRead = { status: "failed", sessions: {}, mac: null };
+
+/** Real time the page may take to open: the clock runs on until it is paused, and is never turned back. */
+const OPENS_WITHIN_MS = 30_000;
 
 const usesOf = (index: number, endMs: number): ToolUseStep[] =>
   Array.from({ length: 45 }, (_, bin) => ({ atMs: Math.floor(endMs / 20_000) * 20_000 - (44 - bin) * 20_000, count: index > 3 ? 0 : Math.round(uneven(bin * 3 + index * 11) * (bin === 15 ? [2, 34, 22, 3][index]! : bin < 10 ? 11 : 6)) })).filter(({ count }) => count > 0);
@@ -108,7 +109,7 @@ export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | 
 /** Opens Monitor on Timeline and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
 export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900, loadOf = (agoS) => loadAt(agoS, samples), hidden, ...options }: TimelineOptions = {}) {
   const startMs = END_MS - (recordedS + SAMPLE_S) * 1000;
-  await page.clock.install({ time: startMs });
+  await page.clock.install({ time: startMs - OPENS_WITHIN_MS });
   const world = monitorWorld(END_MS, samples);
   const [first, second] = samples;
   for (const [sample, agosS] of [[first, [272, 266]], [second, [92]]] as const) {
@@ -116,7 +117,7 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
     if (activity) activity.commits = agosS.map((agoS, index) => ({ hash: `${sample.pid}c${index}`, subject: "fix(walk): keep the first step in view", at: Math.floor(END_MS / 1000) - agoS }));
   }
   const sessions = world.sessions.map((session, index) => ({ ...(session as object), toolUses: usesOf(index, END_MS) }));
-  await openWorkStatus(page, world.rows, world.activity, { sessions, load: loadOf(recordedS), width: 1440, height: 900, ...options });
+  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
   await page.getByTestId("monitor-tab-timeline").click();
   await expect(page.getByTestId("timeline-chart")).toBeVisible();

@@ -7,15 +7,7 @@
     "unknown": "代理"
   },
   "session": {
-    "name": "{tool} {number}",
-    "none": "没有会话",
-    "ended": "会话已结束",
-    "started": "{time} 开始",
-    "worktrees": "{count} 个工作树",
-    "waiting": "{count} 项等你决定",
-    "cleanup": "{count} 个待清理",
-    "onStage": "台上 {count}",
-    "below": "下方 {count}"
+    "name": "{tool} {number}"
   },
   "sessions": {
     "chip": {
@@ -74,15 +66,6 @@
     "off": "Atlas 不读取会话名称。房间用工具和编号来称呼会话，例如 {example}。",
     "needsList": "会话名称来自会话列表，而会话列表已关闭。"
   },
-  "bySession": {
-    "none": {
-      "title": "{repo} 中没有正在工作的代理会话",
-      "body": "Claude Code、Codex 或 Atlas 中的 Claude Agent 在这个仓库的文件夹中工作时，会显示在这里。按文件夹排列时会显示所有工作树。"
-    }
-  },
-  "stage": {
-    "label": "工作中的工作树"
-  },
   "pulse": {
     "status": "工作状态页面打开期间，每当这个仓库的工作树中有文件改动，macOS 都会通知 Atlas，Atlas 会统计改动次数。它不打开文件，也不保留文件名。.git 内的改动和 Git 忽略的文件的改动不计入。统计结果只在内存中保留一小时。",
     "off": "Atlas 不监视文件改动。工作树的改动会在 Atlas 下次读取 Git 时显示。"
@@ -95,7 +78,6 @@
       "node": "Node.js",
       "rust": "Rust 构建",
       "java": "Java 程序",
-      "gradleDaemon": "Gradle 守护进程",
       "xcode": "Xcode 构建",
       "python": "Python 程序",
       "git": "Git",
@@ -109,12 +91,7 @@
     "action": "选择仓库文件夹"
   },
   "empty": {
-    "title": "现在只有 <code>{branch}</code>",
     "body": "在 {repo} 的某个文件夹中启动 Claude Code 或 Codex，它正在做的事会显示在这里。"
-  },
-  "quiet": {
-    "title": "{repo} 中没有正在工作的地方",
-    "body": "已合并或长期未动的工作树放在下方的架子上。"
   },
   "notRepository": "文件夹 {folder} 不是 Git 仓库",
   "notRepositoryBody": "请选择包含项目 .git 的文件夹。",
@@ -127,55 +104,20 @@
   "panel": {
     "commitsTitle": "提交"
   },
-  "about": {
-    "body": "一个房间就是一个工作树。工作树是这个仓库里用来处理一个分支的独立文件夹。房间的屏幕上显示分支、最近的提交，以及已修改但尚未提交的文件。有代理会话正在工作的房间会亮灯。按下房间可以查看其余内容。"
-  },
   "tower": {
-    "pressure": {
-      "normal": "正常",
-      "warning": "偏高",
-      "critical": "危急"
-    },
-    "other": "其他程序",
-    "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。",
-    "noLoadSource": "Atlas 只在 macOS 上读取这台电脑的负载，因此在这里不做判断。工作树和会话仍会显示。",
-    "subagents": {
-      "title": "{count} 个子代理正在运行",
-      "row": "{type} · {model} · {where}",
-      "quiet": "已安静 {minutes} 分钟",
-      "unknown": "子代理情况未知"
-    }
-  },
-  "waits": {
-    "none": "没有等你回复的代理。"
+    "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。"
   },
   "age": {
     "minutes": "{minutes} 分钟",
-    "underMinute": "不到 1 分钟",
     "hours": "{minutes, plural, =0 {{hours} 小时} other {{hours} 小时 {minutes} 分钟}}",
-    "about": "约 {age}",
     "ago": "{age} 前",
     "for": "{age}",
     "seconds": "{seconds} 秒"
-  },
-  "path": {
-    "computer": "这台电脑",
-    "worktrees": "工作树",
-    "back": "控制塔"
-  },
-  "keys": {
-    "back": "返回控制塔"
-  },
-  "axis": {
-    "agents": "代理 {running} / {limit}",
-    "now": "现在"
   },
   "computer": {
     "name": "这台电脑",
     "verdict": {
       "first": "读取中",
-      "calm": "尚有余量",
-      "busy": "繁忙",
       "over": "过载",
       "unread": "未读取"
     },
@@ -186,30 +128,12 @@
       "pressureCritical": "内存压力处于危急级别",
       "gpu": "GPU 已连续 30 秒超过 90%"
     },
-    "queue": "排队 ×{times}",
     "gap": "此页面关闭期间没有记录",
-    "title": "这台电脑",
-    "cores": "<figure>{used}</figure> / {total} 核",
-    "memory": "<figure>{used}</figure> / {total} GB",
     "rowCores": "<value>{cores}</value><unit> 核 </unit>",
-    "recorded": "已记录 {age}",
-    "holder": {
-      "none": "没有智能体",
-      "unknown": "不知道是谁启动的"
-    },
-    "keep": {
-      "inUse": "智能体正在用",
-      "agent": "智能体本身",
-      "notAgents": "非智能体启动"
-    },
-    "worktrees": "工作树 {count}",
-    "worktreesSummary": "没有智能体 {free}，已合并 {merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
-    "recording": "从现在开始记录"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "工作中",
-    "resting": "空闲",
     "needsYou": "等你决定",
     "trouble": "失败或停滞",
     "finished": "已完成，未查看",
@@ -217,56 +141,28 @@
   },
   "row": {
     "commits": "{count} 个提交",
-    "live": {
-      "ask": "要运行吗？{command}"
-    },
     "subagent": {
       "quiet": "已安静 {age}",
       "ended": "{age} 前结束"
     },
-    "noStep": "{age} 没有正在运行的步骤",
     "noCpu": "{age} 未使用 CPU",
-    "still": "没有动静，未使用 CPU",
-    "endedWithWork": "{age} 前结束，{files} 个文件未提交",
-    "moreFiles": "+{count}",
     "script": "脚本，{count} 行",
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
-    "subagents": "运行最久的",
-    "foldClose": "收起 {count} 个子智能体",
     "waitsForSubagents": "正在等待 {count} 个子代理",
-    "subagentWaits": "子智能体在等待：{name}",
     "shares": "与 {who} 共用文件夹",
-    "seen": "已查看",
-    "sub": "子 {number}",
-    "notCommitted": "未提交 {count}",
     "running": "已运行 {age}",
     "justStarted": "刚开始",
     "uncommitted": "未提交文件 {count}",
     "seeCommits": "查看 {count} 个提交",
-    "noFiles": "这段时间的步骤没有打开这个仓库的文件。",
     "finished": "{age} 前结束",
-    "ran": "{age} 前运行"
+    "ran": "{age} 前运行",
+    "failed": "{age} 前失败"
   },
-  "noProcessSource": "在 Windows 上，Atlas 不读取正在运行的程序。",
   "start": {
-    "line": "可开始的位置 {count}",
-    "all": "全部显示",
-    "ahead": "领先 {count} 个提交",
     "none": {
-      "title": "没有正在运行的代理",
-      "body": "在终端里于其中一个工作树启动 Claude Code 或 Codex，它就会显示在这里。"
+      "title": "没有正在运行的代理"
     }
-  },
-  "foot": {
-    "cadence": "每 5 秒读取",
-    "ago": "{seconds} 秒前",
-    "failed": "读取失败",
-    "worktrees": "工作树 {count}",
-    "merged": "已合并 {count}"
-  },
-  "roster": {
-    "title": "代理"
   },
   "act": {
     "leftover": {
@@ -277,7 +173,6 @@
     },
     "devServer": {
       "button": "停止服务器",
-      "what": "{agent} 的开发服务器",
       "ask": "要停止 :{port} 上的服务器吗？",
       "result": ":{port} 已停止 · 收回 {memory}",
       "stopped": ":{port} 已停止",
@@ -287,13 +182,9 @@
       "step": "会话 {number} 正在运行：{command}",
       "stopping": "正在停止…",
       "again": ":{port} 会话 {number} 又启动了它。",
-      "body": "localhost:{port} 会关闭。会话 {number} 继续工作，也可能重新启动它。"
+      "body": "会话 {number} 在 localhost:{port} 启动的服务器会停止。会话继续工作，也可能重新启动它。"
     },
-    "expected": "预计 −{memory}",
-    "returned": "已收回 −{memory}",
-    "confirm": "停止",
     "cancel": "取消",
-    "stopping": "正在停止…",
     "changed": "没有停止任何服务器。服务器可能已经变化，请查看列表后重试。"
   },
   "live": {
@@ -308,7 +199,7 @@
     "chooseOther": "选择其他仓库"
   },
   "cleanup": {
-    "button": "清理已合并",
+    "button": "{count, plural, =0 {清理已合并的} other {清理 # 个已合并}}",
     "buttonHint": "先获取 origin,再删除工作已在 {base} 中的工作树和分支",
     "first": {
       "title": "删除已在 {base} 中的内容？",
@@ -347,7 +238,7 @@
       "inOther": "已进入 {branch},但该分支尚未进入 {base}",
       "uncommitted": "有未提交的更改",
       "agent": "有代理正在其中工作",
-      "terminal": "此文件夹中打开着终端。关闭后再按一次「清理已合并」。",
+      "terminal": "此文件夹中打开着终端。关闭后再清理一次。",
       "program": "此文件夹中有程序在运行",
       "liveLock": "运行中的会话锁定了它",
       "files": "有主检出中没有的已忽略文件：{paths}",
@@ -368,21 +259,10 @@
       "running": "正在清理 · {done} / {total}"
     },
     "cancel": "取消",
-    "failed": "Atlas 无法读取此仓库的工作树。请再按一次「清理已合并」。"
+    "failed": "Atlas 无法读取此仓库的工作树。请再清理一次。"
   },
   "head": {
-    "agents": "智能体 {count}",
-    "subagents": "子智能体 {count}",
-    "worktrees": "工作树 {count}"
-  },
-  "clock": {
-    "start": "15 分钟前",
-    "mark": "{minutes} 分钟",
-    "now": "现在",
-    "keyLabel": "时钟显示的内容",
-    "keyHands": "同时工作的数量",
-    "keyNow": "正在做的事",
-    "keyDone": "已完成的步骤"
+    "subagents": "子智能体 {count}"
   },
   "ask": {
     "push": "要把 {count} 个提交推送到 {remote} 吗？",
@@ -404,34 +284,16 @@
     "kitty": "kitty",
     "alacritty": "Alacritty"
   },
-  "kind": {
-    "test": "测试",
-    "build": "构建",
-    "compiling": "编译",
-    "typecheck": "类型检查",
-    "lint": "代码检查",
-    "install": "安装"
-  },
   "side": {
     "steps": "最近的步骤",
     "files": "文件",
     "jobs": "后台",
     "context": "上下文 {tokens, number} 个令牌"
   },
-  "onMap": {
-    "none": "打开的地图中没有引用这些文件的概念。",
-    "noMap": "没有打开地图，所以只显示文件。",
-    "otherRepository": "打开的地图属于另一个仓库，所以只显示文件。"
-  },
   "worktree": {
-    "ahead": "领先 {count} 个提交",
-    "merged": "已合并",
-    "missing": "文件夹不存在",
-    "noCommits": "没有提交"
+    "missing": "文件夹不存在"
   },
   "state": {
-    "waitingApproval": "等待批准",
-    "waitingAnswer": "等待回答",
     "failed": "失败了"
   },
   "tab": {
@@ -469,14 +331,16 @@
     "moreFiles": "另有 {count} 个",
     "newFile": "新文件，尚未加入 Git",
     "reading": "正在列出文件名",
-    "failed": "无法从 Git 列出文件名。文件变化时 Atlas 会再试。",
+    "failed": "无法从 Git 列出文件名。文件变化时或一分钟后，Atlas 会再试。",
     "heading": "会话正在处理的文件",
     "number": "会话编号",
     "twice": "两个工作树都有改动",
     "seeTwice": "查看 {count} 个文件",
     "stepsOff": "仅显示未提交文件。Atlas 不读取智能体在做什么。",
     "twiceShort": "两个工作树的文件 {count} 个",
-    "headingOne": "会话 {number} 正在处理的文件"
+    "headingOne": "会话 {number} 正在处理的文件",
+    "leftOut": "有 {count} 个工作树未能完整显示：文件名或未提交的文件太多。",
+    "changedAgo": "{age} 前改动"
   },
   "timeline": {
     "cpu": "CPU",
@@ -534,6 +398,7 @@
     "linux": "在 Linux 上，Atlas 只读取哪个智能体在哪个工作树中，不读取步骤、CPU、内存和端口。"
   },
   "say": {
-    "waits": "{session}，等你决定：{question}"
+    "waits": "{session}，等你决定：{question}",
+    "loadBack": "Atlas 又能读取这台电脑的负载了。"
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import type { StepTrailState } from '../../model/monitor-view';
 import { firstFiles, heldInPlace, openedFiles, openedSteps } from './opened-facts';
 
@@ -26,18 +26,25 @@ describe('openedSteps', () => {
     expect(openedSteps(agent, trail).map(each => each.key)).toEqual(['0:1', '1:0', '0:0']);
   });
 
+  it('keeps the steps and the read files of a session whose program ended', () => {
+    const ended = { ...agent, pid: null };
+    const trail = trailOf({ pid, subagent: null, steps: [step(0, 10, ['a.ts'])] });
+    expect(openedSteps(ended, trail)).toHaveLength(1);
+    expect(openedFiles(ended, null, trail).read.map(file => file.path)).toEqual(['a.ts']);
+  });
+
   it('falls back to the steps the list carries while no trail is read', () => {
     const recent = [{ ...step(0, 10), line: { ...step(0, 10).line, full: 'cat' } }];
-    expect(openedSteps({ pid, recent }, { status: 'pending', hands: new Map() })).toHaveLength(1);
+    expect(openedSteps({ key: agent.key, recent }, { status: 'pending', hands: new Map() })).toHaveLength(1);
   });
 });
 
 describe('openedFiles', () => {
-  it('lists a file once, as not committed when it is, and dates a read one by its newest step', () => {
+  it('lists a file once, as not committed when it is, and dates a read one by when its newest step ended', () => {
     const files = openedFiles(agent, activityOf([['a.ts', 1], ['b.ts', 5]], 9), trailOf({ pid, subagent: null, steps: [step(0, 1000, ['a.ts', 'c.ts']), step(1, 3000, ['c.ts'])] }));
     expect(files.uncommitted.map(file => file.path)).toEqual(['b.ts', 'a.ts']);
     expect(files.uncommittedCount).toBe(9);
-    expect(files.read).toEqual([{ key: `${home}:c.ts`, path: 'c.ts', uncommitted: false, atMs: 3000 }]);
+    expect(files.read).toEqual([{ key: `${home}:c.ts`, path: 'c.ts', uncommitted: false, atMs: 3001 }]);
   });
 
   it('shows five uncommitted and three read of many, and fills the room when one kind is short', () => {

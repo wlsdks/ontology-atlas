@@ -39,6 +39,8 @@ export interface FieldLegendProps {
   knownFrom: string | null;
   /** Lit files past those drawn. */
   more: number;
+  /** Worktrees not drawn in full. */
+  leftOut: number;
   twice: { count: number; open: boolean; onToggle: () => void; panelId: string };
   twiceDoor: Ref<HTMLDivElement>;
   pointing: FieldPointing;
@@ -47,7 +49,7 @@ export interface FieldLegendProps {
 
 /** What the field shows and what its marks mean, in one row that lets go of words as it narrows. */
 export function FieldLegend(props: FieldLegendProps) {
-  const { filesPerDot, sessions, only, hasSessions, steps, knownFrom, more, twice, twiceDoor, pointing, onPress } = props;
+  const { filesPerDot, sessions, only, hasSessions, steps, knownFrom, more, leftOut, twice, twiceDoor, pointing, onPress } = props;
   const t = useTranslations('workStatus');
   const row = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -59,7 +61,7 @@ export function FieldLegend(props: FieldLegendProps) {
     return () => resized.disconnect();
   }, []);
   const several = filesPerDot > 1;
-  const said = `${width}|${filesPerDot}|${sessions.map(session => session.number).join()}|${only?.number}|${knownFrom}|${more}|${twice.count}|${steps}|${hasSessions}`;
+  const said = `${width}|${filesPerDot}|${sessions.map(session => session.number).join()}|${only?.number}|${knownFrom}|${more}|${leftOut}|${twice.count}|${steps}|${hasSessions}`;
   const [fit, setFit] = useState({ said: '', level: FULL });
   const level = fit.said === said ? fit.level : FULL;
   useLayoutEffect(() => {
@@ -72,7 +74,8 @@ export function FieldLegend(props: FieldLegendProps) {
   const isWithoutHeading = level >= NO_HEADING;
   const heading = only ? t('field.headingOne', { number: only.number }) : t('field.heading');
   const span = knownFrom ? t('field.knownFrom', { time: knownFrom }) : t('field.window', { minutes: WINDOW_MINUTES });
-  const words = [
+  // What was left out takes the words' place, but never what a dot is while it is several files.
+  const words = leftOut > 0 ? [several ? unit : null].filter(Boolean) : [
     several || level < NO_UNIT || isWithoutHeading || !hasSessions ? unit : null,
     level < NO_WINDOW && hasSessions ? span : null,
     level < NO_WINDOW && more > 0 ? t('field.moreFiles', { count: more }) : null,
@@ -90,6 +93,7 @@ export function FieldLegend(props: FieldLegendProps) {
     <div ref={row} data-testid="field-legend" data-level={level} className={cn('flex h-7 items-center overflow-hidden px-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]', GAP_CLASS[level])}>
       {isWithoutHeading || !hasSessions ? null : <h2 className="flex-none whitespace-nowrap text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h2>}
       {words.length > 0 ? <span className="flex-none whitespace-nowrap text-body leading-body">{words.join(', ')}</span> : null}
+      {leftOut > 0 ? <span data-testid="field-left-out" title={t('field.leftOut', { count: leftOut })} className="min-w-24 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('field.leftOut', { count: leftOut })}</span> : null}
       <span className="min-w-0 flex-1" />
       {sessions.length > 0 ? (
         <span aria-hidden className="flex flex-none items-center gap-1.5 whitespace-nowrap">

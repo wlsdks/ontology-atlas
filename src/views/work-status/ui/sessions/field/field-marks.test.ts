@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
-import { sessionOf } from '../../../model/monitor-fixture';
-import { lightOf, openedBy } from './field-fixture';
+import { sessionOf } from '../../../model/monitor.fixture';
+import { lightOf, openedBy } from './field.fixture';
 import { lightAlike, litFiles, marksOf, onlyOf, ownersOf } from './field-marks';
 
 const session = (number: number, worktreeId: string, patch: Partial<RunningAgent> = {}) => sessionOf(number, { pid: 100 + number, worktreeId, ...patch });
@@ -33,6 +33,12 @@ describe('lightAlike', () => {
 describe('marksOf', () => {
   it('lights nothing for a program no session row stands for', () => {
     expect(marksOf([lightOf(4, { hands: [openedBy(999, 10)] })], both, true)).toEqual([]);
+  });
+
+  it('keeps the lights of a session whose program ended', () => {
+    const atWork = session(1, 'a');
+    const ended = { ...atWork, agent: { ...atWork.agent, pid: null }, endedAtMs: 60 };
+    expect(colours(marksOf([lightOf(4, { hands: [openedBy(101, 50)] })], [ended], true))).toEqual([[1]]);
   });
 
   it('colours a dot by its newest act and draws the newest dot last', () => {

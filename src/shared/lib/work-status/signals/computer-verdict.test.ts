@@ -1,23 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { LoadRead, MacLoad, MemoryPressure, WorktreeLoad } from '../tauri-work-status';
-import { FIRST_JUDGEMENT, FIT_SAMPLES, HOLD_SAMPLES, fitOf, nextJudgement, type ComputerJudgement, type ComputerVerdict } from './computer-verdict';
+import type { LoadRead, MacLoad, MemoryPressure } from '../tauri-work-status';
+import { FIRST_JUDGEMENT, HOLD_SAMPLES, nextJudgement, type ComputerJudgement, type ComputerVerdict } from './computer-verdict';
 
 const CORES = 12;
 const GB = 1024 ** 3;
 
-const worktree = (cpuCores: number): WorktreeLoad => ({ memoryBytes: GB, cpuCores, groups: [], agentsElsewhere: [] });
-const busyWorktrees = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, index) => [`w${index}`, worktree(0.5)]));
-
 /** One good sample at `times` the cores' work over the last minute (and five). */
-const at = (times: number, patch: Partial<MacLoad> = {}, worktrees: LoadRead['worktrees'] = {}): LoadRead => {
+const at = (times: number, patch: Partial<MacLoad> = {}): LoadRead => {
   const mac: MacLoad = {
     memoryUsedBytes: 30 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 4, coreCount: CORES, gpuPercent: null,
-    loadAverage1: times * CORES, loadAverage5: times * CORES, ...patch,
+    loadAverage1: times * CORES, ...patch,
   };
-  return { status: 'read', worktrees, outside: [], sessions: {}, mac };
+  return { status: 'read', sessions: {}, mac };
 };
 const withPressure = (times: number, pressure: MemoryPressure) => at(times, { pressure });
-const FAILED: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null };
 
 /** Every verdict along `reads`, the first judged from `from`. */
 function verdicts(reads: readonly LoadRead[], from: ComputerJudgement = FIRST_JUDGEMENT, gpuHeld = false): ComputerVerdict[] {
@@ -62,15 +59,15 @@ describe('nextJudgement, the first sample', () => {
   });
 
   it('judges from pressure alone when macOS gave no load average', () => {
-    expect(nextJudgement(FIRST_JUDGEMENT, at(0, { loadAverage1: null, loadAverage5: null }), false)).toMatchObject({ verdict: 'calm', queueTimes: null, fit: null });
+    expect(nextJudgement(FIRST_JUDGEMENT, at(0, { loadAverage1: null}), false)).toMatchObject({ verdict: 'calm', queueTimes: null });
   });
 });
 
 describe('nextJudgement, cores in use', () => {
-  const withCores = (cpuCores: number | null, times = 0.4) => at(times, { cpuCores }, busyWorktrees(2));
+  const withCores = (cpuCores: number | null, times = 0.4) => at(times, { cpuCores });
 
-  it('says busy at 90 % of the cores under a calm load average, names the cores and offers no fit', () => {
-    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.9), false)).toMatchObject({ verdict: 'busy', cause: 'cores', fit: null });
+  it('says busy at 90 % of the cores under a calm load average and names the cores', () => {
+    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.9), false)).toMatchObject({ verdict: 'busy', cause: 'cores' });
     expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.89), false)).toMatchObject({ verdict: 'calm', cause: null });
   });
 
@@ -89,12 +86,6 @@ describe('nextJudgement, cores in use', () => {
     const after = verdicts(repeat(HOLD_SAMPLES, withCores(CORES * 0.5)), full);
     expect(after.slice(0, -1)).not.toContain('calm');
     expect(after.at(-1)).toBe('calm');
-  });
-
-  it('offers no room for more on full cores whatever the cause, and still says how many are too many', () => {
-    expect(nextJudgement(FIRST_JUDGEMENT, withCores(CORES * 0.98, 1.1), false)).toMatchObject({ cause: 'queue', fit: null });
-    expect(nextJudgement(FIRST_JUDGEMENT, at(0.6, { cpuCores: CORES, pressure: 'warning' }, busyWorktrees(2)), false)).toMatchObject({ cause: 'pressureHigh', fit: null });
-    expect(nextJudgement(FIRST_JUDGEMENT, at(4, { cpuCores: CORES }, busyWorktrees(2)), false)).toMatchObject({ verdict: 'over', fit: 1 });
   });
 
   it('judges at once the cores figure that follows a gap, as when the page was hidden', () => {
@@ -173,7 +164,7 @@ describe('nextJudgement, after the first sample', () => {
   it('says not read after a failed sample, keeps the level, and restarts the run toward a change', () => {
     const over = startedAt(2.6);
     const afterFailure = nextJudgement(over, FAILED, false);
-    expect(afterFailure).toMatchObject({ verdict: 'unread', cause: null, queueTimes: null, fit: null });
+    expect(afterFailure).toMatchObject({ verdict: 'unread', cause: null, queueTimes: null });
     expect(verdicts([at(2.2)], afterFailure)).toEqual(['over']);
     const broken = verdicts([...repeat(HOLD_SAMPLES - 1, at(1.9)), FAILED, at(1.9)], over);
     expect(broken.at(-1)).toBe('over');
@@ -204,46 +195,5 @@ describe('nextJudgement, a load swinging around 2.5 for ten minutes', () => {
       const seen = verdicts(Array.from({ length: TEN_MINUTES }, (_, index) => at(swing(index))), startedAt(start));
       expect(rises(seen), `from ${start}`).toBeLessThanOrEqual(1);
     }
-  });
-});
-
-describe('the fit', () => {
-  it('says 8 worktrees at 34.3 on 12 cores fit about 6', () => {
-    const judgement = nextJudgement(FIRST_JUDGEMENT, at(34.3 / CORES, {}, busyWorktrees(8)), false);
-    expect(judgement).toMatchObject({ atWork: 8, fit: 6 });
-  });
-
-  it('counts a worktree at work from 0.1 core under an agent', () => {
-    const judgement = nextJudgement(FIRST_JUDGEMENT, at(1, {}, { a: worktree(0.1), b: worktree(0.09), c: worktree(2) }), false);
-    expect(judgement.atWork).toBe(2);
-  });
-
-  it('averages the worktrees at work over the last five minutes of samples', () => {
-    const reads = [...repeat(FIT_SAMPLES, at(1, {}, busyWorktrees(2))), ...repeat(FIT_SAMPLES / 2, at(1, {}, busyWorktrees(8)))];
-    // Half of the window at 2, half at 8: 5 worktrees, × 2.5 ÷ 1.0.
-    expect(judgedAfter(reads)).toMatchObject({ atWork: 8, fit: 12 });
-    expect(judgedAfter([...reads, ...repeat(FIT_SAMPLES / 2, at(1, {}, busyWorktrees(8)))]).fit).toBe(20);
-  });
-
-  it('uses the 5-minute load average, not the 1-minute one', () => {
-    const judgement = nextJudgement(FIRST_JUDGEMENT, at(1, { loadAverage1: 6 * CORES, loadAverage5: 0.5 * CORES }, busyWorktrees(2)), false);
-    expect(judgement.fit).toBe(10);
-  });
-
-  it('is at least 1, and absent without a 5-minute load average', () => {
-    expect(fitOf([0, 1], 3)).toBe(1);
-    expect(fitOf([1], 30)).toBe(1);
-    expect(fitOf([4], null)).toBeNull();
-    expect(fitOf([4], 0)).toBeNull();
-  });
-
-  it('makes no estimate when no worktree used CPU in the window', () => {
-    expect(fitOf([0, 0, 0], 1)).toBeNull();
-    expect(fitOf([2, 2], 1)).toBe(5);
-  });
-
-  it('keeps no failed sample in its average', () => {
-    const reads = [at(1, {}, busyWorktrees(4)), FAILED, FAILED, at(1, {}, busyWorktrees(4))];
-    expect(judgedAfter(reads).fit).toBe(10);
   });
 });

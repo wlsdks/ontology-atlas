@@ -9,7 +9,7 @@ const HUES: readonly SessionHue[] = [1, 2, 3, 4, 5];
 
 /** One working session by its number, started an hour ago in a worktree of its own. */
 export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, session: Partial<Omit<MonitorSession, 'agent'>> = {}): MonitorSession {
-  const pid = 300 + number;
+  const pid = agent.pid ?? 300 + number;
   const branch = `feat/sample-${number}`;
   const worktreeId = `feat-sample-${number}`;
   const startedAtMs = FIXTURE_NOW_MS - 3_600_000;

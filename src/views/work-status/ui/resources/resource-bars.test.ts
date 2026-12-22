@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import { coresBarOf, freeLabelFits, memoryBarOf, partLabelOf, rulerOf, underTileLefts, type ResourceBarRead } from './resource-bars';
-import { holds, sampleOf } from './resources-fixture';
+import { holds, sampleOf } from './resources.fixture';
 
 const [one, two] = [sessionOf(1), sessionOf(2)];
 const sumOf = (bar: ResourceBarRead | null) => bar!.parts.reduce((sum, part) => sum + part.amount, 0);

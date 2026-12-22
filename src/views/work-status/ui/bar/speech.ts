@@ -5,26 +5,28 @@ import type { Monitor, MonitorSession } from '../../model/monitor-view';
 export interface Speech {
   /** The open requests already said. */
   said: ReadonlySet<string>;
+  /** A load read failed and none has answered since. */
   loadFailed: boolean;
   /** What the live region holds now: it changes only when there is something new to say. */
-  now: { kind: 'waits'; sessions: readonly MonitorSession[] } | { kind: 'loadFailed' } | null;
+  now: { kind: 'waits'; sessions: readonly MonitorSession[] } | { kind: 'loadFailed' | 'loadBack' } | null;
 }
 
 export const SILENT: Speech = { said: new Set(), loadFailed: false, now: null };
 
 const requestKey = ({ key, agent }: MonitorSession) => `${key}@${agent.ask?.sinceMs ?? 'unknown'}`;
 
-/** What to say after one more read: each request once, and a load read that fails once until it is read again. */
+/** What to say after one more read: each request once, a load read that fails once until it is read again, and then that it is. */
 export function nextSpeech(speech: Speech, waits: readonly MonitorSession[], load: Monitor['load']['status']): Speech {
   const fresh = waits.filter(session => !speech.said.has(requestKey(session)));
-  const loadFailed = load === 'failed';
+  const loadFailed = load === 'failed' || (load === 'pending' && speech.loadFailed);
   const failedNow = loadFailed && !speech.loadFailed;
+  const back = load === 'read' && speech.loadFailed;
   if (fresh.length === 0 && loadFailed === speech.loadFailed && waits.length === speech.said.size) return speech;
   const still = speech.now?.kind === 'loadFailed' && !loadFailed ? null : speech.now;
   return {
     said: new Set(waits.map(requestKey)),
     loadFailed,
-    now: fresh.length > 0 ? { kind: 'waits', sessions: fresh } : failedNow ? { kind: 'loadFailed' } : still,
+    now: fresh.length > 0 ? { kind: 'waits', sessions: fresh } : failedNow ? { kind: 'loadFailed' } : back ? { kind: 'loadBack' } : still,
   };
 }
 

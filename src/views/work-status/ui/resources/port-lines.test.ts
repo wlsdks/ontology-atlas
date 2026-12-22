@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import { portLinesOf, withKeptLines } from './port-lines';
 
 const held = (port: number, pid: number, id: number | null = 1): PortRow => ({ port, holder: { kind: 'session', pid }, tool: 'node', name: null, memoryBytes: null, stop: id === null ? null : { id } });

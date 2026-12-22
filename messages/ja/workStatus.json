@@ -7,15 +7,7 @@
     "unknown": "エージェント"
   },
   "session": {
-    "name": "{tool} {number}",
-    "none": "セッションなし",
-    "ended": "セッション終了",
-    "started": "{time}開始",
-    "worktrees": "ワークツリー{count}個",
-    "waiting": "確認待ち{count}件",
-    "cleanup": "要整理{count}",
-    "onStage": "ステージ{count}",
-    "below": "下に{count}"
+    "name": "{tool} {number}"
   },
   "sessions": {
     "chip": {
@@ -74,15 +66,6 @@
     "off": "Atlasはセッション名を読み取りません。部屋では{example}のように、ツールと番号でセッションを呼びます。",
     "needsList": "セッション名はセッション一覧から読みますが、セッション一覧がオフです。"
   },
-  "bySession": {
-    "none": {
-      "title": "{repo}で作業中のエージェントセッションはありません",
-      "body": "Claude Code、Codex、Atlas内のClaude Agentがこのリポジトリのフォルダで作業すると、ここに表示されます。フォルダ別では、すべてのワークツリーが表示されます。"
-    }
-  },
-  "stage": {
-    "label": "作業中のワークツリー"
-  },
   "pulse": {
     "status": "作業状況画面を開いている間、このリポジトリのワークツリーでファイルが変わるたびにmacOSがAtlasに知らせ、Atlasは変更の回数を数えます。ファイルは開かず、ファイル名も残しません。.gitの中の変更と、Gitが無視するファイルの変更は数えません。数えた回数は1時間だけメモリに残ります。",
     "off": "Atlasはファイルの変更を見守りません。ワークツリーの変更は、Atlasが次にGitを読んだときに表示されます。"
@@ -95,7 +78,6 @@
       "node": "Node.js",
       "rust": "Rustビルド",
       "java": "Javaプログラム",
-      "gradleDaemon": "Gradleデーモン",
       "xcode": "Xcodeビルド",
       "python": "Pythonプログラム",
       "git": "Git",
@@ -109,12 +91,7 @@
     "action": "リポジトリフォルダを選ぶ"
   },
   "empty": {
-    "title": "今は<code>{branch}</code>だけです",
     "body": "{repo}のフォルダでClaude CodeかCodexを起動してください。していることがここに表示されます。"
-  },
-  "quiet": {
-    "title": "{repo}で作業中の場所はありません",
-    "body": "マージ済みのワークツリーや長くそのままのワークツリーは下の棚にあります。"
   },
   "notRepository": "{folder}フォルダはGitリポジトリではありません",
   "notRepositoryBody": "リポジトリの最上位フォルダを選んでください。",
@@ -127,55 +104,20 @@
   "panel": {
     "commitsTitle": "コミット"
   },
-  "about": {
-    "body": "部屋ひとつがワークツリーひとつです。ワークツリーは、このリポジトリでブランチをひとつ作業するための別フォルダです。部屋の画面には、ブランチ、最近のコミット、変更したがまだコミットしていないファイルが表示されます。エージェントのセッションが作業中の部屋は明かりがついています。部屋を押すと残りを確認できます。"
-  },
   "tower": {
-    "pressure": {
-      "normal": "通常",
-      "warning": "高い",
-      "critical": "危険"
-    },
-    "other": "その他のプログラム",
-    "failed": "いまこのコンピュータの負荷を読み取れませんでした。5秒後にもう一度読みます。",
-    "noLoadSource": "Atlasがこのコンピュータの負荷を読み取るのはmacOSだけなので、ここでは判定しません。ワークツリーとセッションは引き続き表示されます。",
-    "subagents": {
-      "title": "実行中のサブエージェント{count}個",
-      "row": "{type} · {model} · {where}",
-      "quiet": "{minutes}分間静か",
-      "unknown": "サブエージェント不明"
-    }
-  },
-  "waits": {
-    "none": "返答を待っているエージェントはいません。"
+    "failed": "いまこのコンピュータの負荷を読み取れませんでした。5秒後にもう一度読みます。"
   },
   "age": {
     "minutes": "{minutes}分",
-    "underMinute": "1分未満",
     "hours": "{minutes, plural, =0 {{hours}時間} other {{hours}時間{minutes}分}}",
-    "about": "約{age}",
     "ago": "{age}前",
     "for": "{age}",
     "seconds": "{seconds}秒"
-  },
-  "path": {
-    "computer": "このコンピュータ",
-    "worktrees": "ワークツリー",
-    "back": "管制塔"
-  },
-  "keys": {
-    "back": "管制塔に戻る"
-  },
-  "axis": {
-    "agents": "エージェント{running} / {limit}",
-    "now": "現在"
   },
   "computer": {
     "name": "このコンピュータ",
     "verdict": {
       "first": "読み取り中",
-      "calm": "余裕あり",
-      "busy": "混雑",
       "over": "過負荷",
       "unread": "読み取れず"
     },
@@ -186,30 +128,12 @@
       "pressureCritical": "メモリプレッシャーが危険な段階です",
       "gpu": "GPUが30秒間90%を超えています"
     },
-    "queue": "待ち行列 ×{times}",
     "gap": "画面を閉じていた間の記録はありません",
-    "title": "このコンピュータ",
-    "cores": "<figure>{used}</figure> / {total}コア",
-    "memory": "<figure>{used}</figure> / {total} GB",
     "rowCores": "<value>{cores}</value> <unit>コア</unit>",
-    "recorded": "{age}記録",
-    "holder": {
-      "none": "エージェントなし",
-      "unknown": "誰が起動したか不明"
-    },
-    "keep": {
-      "inUse": "エージェントが使用中",
-      "agent": "エージェント本体",
-      "notAgents": "エージェント外"
-    },
-    "worktrees": "ワークツリー{count}",
-    "worktreesSummary": "エージェントなし{free}、マージ済み{merged}",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
-    "recording": "今から記録しています"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
   },
   "group": {
     "working": "作業中",
-    "resting": "休止中",
     "needsYou": "確認待ち",
     "trouble": "失敗または停止",
     "finished": "完了、未確認",
@@ -217,56 +141,28 @@
   },
   "row": {
     "commits": "コミット{count}",
-    "live": {
-      "ask": "実行しますか？ {command}"
-    },
     "subagent": {
       "quiet": "{age}静か",
       "ended": "{age}前に終了"
     },
-    "noStep": "{age}、実行中のステップなし",
     "noCpu": "{age}、CPU未使用",
-    "still": "動きなし、CPU未使用",
-    "endedWithWork": "{age}前に終了、未コミットのファイル{files}個",
-    "moreFiles": "+{count}",
     "script": "スクリプト、{count}行",
     "programs": "{programs}を実行中",
     "stepFailed": "失敗",
-    "subagents": "最も長く動いているもの",
-    "foldClose": "サブエージェント{count}個を畳む",
     "waitsForSubagents": "サブエージェント{count}件を待っています",
-    "subagentWaits": "サブエージェントが待っています：{name}",
     "shares": "{who}とフォルダを共有",
-    "seen": "確認済み",
-    "sub": "サブ{number}",
-    "notCommitted": "未コミット{count}",
     "running": "実行{age}",
     "justStarted": "開始直後",
     "uncommitted": "未コミットのファイル{count}",
     "seeCommits": "コミット{count}件を見る",
-    "noFiles": "この時間のステップで、このリポジトリのファイルを開いたものはありません。",
     "finished": "{age}前に終了",
-    "ran": "{age}前に実行"
+    "ran": "{age}前に実行",
+    "failed": "{age}前に失敗"
   },
-  "noProcessSource": "WindowsではAtlasは実行中のプログラムを読み取りません。",
   "start": {
-    "line": "開始できる場所{count}",
-    "all": "すべて表示",
-    "ahead": "先行コミット{count}",
     "none": {
-      "title": "実行中のエージェントはいません",
-      "body": "ターミナルでこれらのワークツリーのどれかでClaude CodeかCodexを起動すると、ここに表示されます。"
+      "title": "実行中のエージェントはいません"
     }
-  },
-  "foot": {
-    "cadence": "5秒ごとに読み取り",
-    "ago": "{seconds}秒前",
-    "failed": "読み取り失敗",
-    "worktrees": "ワークツリー{count}",
-    "merged": "マージ済み{count}"
-  },
-  "roster": {
-    "title": "エージェント"
   },
   "act": {
     "leftover": {
@@ -277,7 +173,6 @@
     },
     "devServer": {
       "button": "サーバーを止める",
-      "what": "{agent}の開発サーバー",
       "ask": ":{port}のサーバーを止めますか？",
       "result": "ポート{port}が止まりました · {memory}が戻りました",
       "stopped": "ポート{port}が止まりました",
@@ -287,13 +182,9 @@
       "step": "セッション{number}がいま実行中：{command}",
       "stopping": "止めています…",
       "again": "セッション{number}がポート{port}を再び起動しました。",
-      "body": "localhost:{port}は閉じます。セッション{number}は作業を続け、再び起動することもあります。"
+      "body": "セッション{number}がlocalhost:{port}で起動したサーバーが止まります。セッションは作業を続け、再び起動することもあります。"
     },
-    "expected": "−{memory}見込み",
-    "returned": "−{memory}回収済み",
-    "confirm": "止める",
     "cancel": "キャンセル",
-    "stopping": "止めています…",
     "changed": "何も止めていません。その間にサーバーが変わった可能性があります。一覧を確認して、もう一度お試しください。"
   },
   "live": {
@@ -308,7 +199,7 @@
     "chooseOther": "別のリポジトリを選ぶ"
   },
   "cleanup": {
-    "button": "マージ済みを片付ける",
+    "button": "{count, plural, =0 {マージ済みを片付ける} other {マージ済み#件を片付ける}}",
     "buttonHint": "originを取得してから、作業がすでに{base}に入っているワークツリーとブランチを削除します",
     "first": {
       "title": "すでに{base}に入っているものを削除しますか？",
@@ -347,7 +238,7 @@
       "inOther": "{branch}に入っていますが、そのブランチはまだ{base}にありません",
       "uncommitted": "コミットしていない変更があります",
       "agent": "エージェントが作業中です",
-      "terminal": "このフォルダーでターミナルが開いています。閉じてから、もう一度「マージ済みを片付ける」を押してください。",
+      "terminal": "このフォルダーでターミナルが開いています。閉じてから、もう一度片付けてください。",
       "program": "このフォルダーでプログラムが動いています",
       "liveLock": "実行中のセッションがロックしています",
       "files": "メインのチェックアウトにない無視ファイルがあります： {paths}",
@@ -368,21 +259,10 @@
       "running": "片付け中 · {total}件中{done}件"
     },
     "cancel": "キャンセル",
-    "failed": "このリポジトリのワークツリーを読めませんでした。もう一度「マージ済みを片付ける」を押してください。"
+    "failed": "このリポジトリのワークツリーを読めませんでした。もう一度片付けてください。"
   },
   "head": {
-    "agents": "エージェント{count}",
-    "subagents": "サブエージェント{count}",
-    "worktrees": "ワークツリー{count}"
-  },
-  "clock": {
-    "start": "15分前",
-    "mark": "{minutes}分",
-    "now": "今",
-    "keyLabel": "時計が示すもの",
-    "keyHands": "同時に作業した数",
-    "keyNow": "今していること",
-    "keyDone": "終わったステップ"
+    "subagents": "サブエージェント{count}"
   },
   "ask": {
     "push": "コミット{count}個を{remote}にプッシュしますか？",
@@ -404,34 +284,16 @@
     "kitty": "kitty",
     "alacritty": "Alacritty"
   },
-  "kind": {
-    "test": "テスト",
-    "build": "ビルド",
-    "compiling": "コンパイル",
-    "typecheck": "型チェック",
-    "lint": "リント",
-    "install": "インストール"
-  },
   "side": {
     "steps": "最近のステップ",
     "files": "ファイル",
     "jobs": "バックグラウンド",
     "context": "コンテキスト{tokens, number}トークン"
   },
-  "onMap": {
-    "none": "開いているマップには、これらのファイルを引用する概念がありません。",
-    "noMap": "マップが開いていないので、ファイルだけを表示します。",
-    "otherRepository": "開いているマップは別のリポジトリのものなので、ファイルだけを表示します。"
-  },
   "worktree": {
-    "ahead": "{count}コミット先行",
-    "merged": "マージ済み",
-    "missing": "フォルダなし",
-    "noCommits": "コミットなし"
+    "missing": "フォルダなし"
   },
   "state": {
-    "waitingApproval": "承認待ち",
-    "waitingAnswer": "返答待ち",
     "failed": "失敗しました"
   },
   "tab": {
@@ -469,14 +331,16 @@
     "moreFiles": "ほか{count}件",
     "newFile": "新規、まだGitにありません",
     "reading": "ファイル名を読み取り中",
-    "failed": "Gitからファイル名を読み取れませんでした。ファイルが変わるともう一度読みます。",
+    "failed": "Gitからファイル名を読み取れませんでした。ファイルが変わるか1分たつと、もう一度読みます。",
     "heading": "セッションが作業しているファイル",
     "number": "セッション番号",
     "twice": "2つのワークツリーで変更",
     "seeTwice": "ファイル{count}件を見る",
     "stepsOff": "未コミットのファイルだけです。エージェントの作業は読み取りません。",
     "twiceShort": "2つのワークツリーのファイル{count}件",
-    "headingOne": "セッション{number}が作業しているファイル"
+    "headingOne": "セッション{number}が作業しているファイル",
+    "leftOut": "ワークツリー{count}件は、ファイル名か未コミットのファイルが多すぎて、すべては描けていません。",
+    "changedAgo": "{age}前に変更"
   },
   "timeline": {
     "cpu": "CPU",
@@ -534,6 +398,7 @@
     "linux": "Linuxでは、どのワークツリーでエージェントが動いているかだけを読み取り、ステップ、CPU、メモリ、ポートは読み取りません。"
   },
   "say": {
-    "waits": "{session}、確認待ち：{question}"
+    "waits": "{session}、確認待ち：{question}",
+    "loadBack": "このコンピュータの負荷を再び読み取っています。"
   }
 }

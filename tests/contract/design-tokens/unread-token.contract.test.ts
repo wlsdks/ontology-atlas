@@ -21,12 +21,6 @@ const READ_ELSEWHERE: Record<string, string> = {
   "--library-spine-collapse-height": "library-spine.spec.ts reads the width its container query repeats",
 };
 
-/**
- * Temporary, ends with slice Z of the Monitor build (`docs/specs/2026-12-22-work-monitor.md`): its
- * slices start and stop reading these tokens in parallel, so either way passes until the last one.
- */
-const READ_OR_NOT_WHILE_MONITOR_IS_BUILT = /^--work-(?:run-|field-dot|unheld-body$)/;
-
 /** Tailwind's utility stems per theme namespace; a token of one is read by `<stem>-<rest>`. */
 const UTILITY_STEMS: Record<string, readonly string[]> = {
   color: ["bg", "text", "border", "ring", "fill", "stroke", "outline", "divide", "from", "via", "to", "accent", "caret", "decoration", "placeholder"],
@@ -97,8 +91,7 @@ describe("a design token nothing reads", () => {
 
   it("every token in app/styles has a reader", () => {
     expect(names(css, DECLARED).length, "the scan read no tokens").toBeGreaterThan(800);
-    const settled = unreadTokens(css, modules, code).filter((token) => !READ_OR_NOT_WHILE_MONITOR_IS_BUILT.test(token));
-    expect(settled.sort()).toEqual(Object.keys(READ_ELSEWHERE).sort());
+    expect(unreadTokens(css, modules, code).sort()).toEqual(Object.keys(READ_ELSEWHERE).sort());
   });
 
   it("no block declares a token twice", () => {

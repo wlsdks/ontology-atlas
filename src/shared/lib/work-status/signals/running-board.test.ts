@@ -78,7 +78,7 @@ function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
 }
 
 const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
-const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', worktrees: {}, outside: [], sessions, mac: null });
+const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null });
 
 describe('the lead\u2019s line', () => {
   const tree = [worktree('a', { agentProcesses: [claude(10)] })];
@@ -130,6 +130,13 @@ describe('activity', () => {
     expect(quiet.activity).toBe('quiet');
     expect(quiet.group).toBe('trouble');
     expect(quiet.line).toMatchObject({ kind: 'quiet', sinceMs: NOW - 10 * MIN });
+  });
+
+  it('is never quiet on its long life alone while its steps are not read', () => {
+    const read = session(10, 'a', []);
+    expect(only({ worktrees: tree, sessions: [read] }).state).toBe('quiet');
+    expect(only({ worktrees: tree, sessions: [{ ...read, steps: undefined }] })).toMatchObject({ state: 'working', line: { kind: 'programs' } });
+    expect(only({ worktrees: tree, sessions: [] }).state).toBe('working');
   });
 
   it('says no CPU beside a running step with no new sign', () => {

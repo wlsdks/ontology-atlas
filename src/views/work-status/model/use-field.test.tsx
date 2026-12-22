@@ -27,6 +27,12 @@ describe('withLights', () => {
     expect([...next.byPath.values()].map(({ path, dot }) => `${path}:${dot}`)).toEqual(['b.ts:7', 'c.ts:1']);
     expect([...withLights(next, lights({ serial: 3, lights: [light('d.ts')] })).byPath.keys()]).toEqual(['d.ts']);
   });
+
+  it('takes a new count of what was left out when no light changed', () => {
+    const held = withLights(NO_LIGHTS, lights());
+    expect(withLights(held, lights({ whole: false, lights: [] }))).toBe(held);
+    expect(withLights(held, lights({ whole: false, lights: [], more: 3, leftOut: ['w1'] }))).toMatchObject({ more: 3, leftOut: ['w1'] });
+  });
 });
 
 describe('useField', () => {

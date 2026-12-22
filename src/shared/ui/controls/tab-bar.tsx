@@ -58,8 +58,8 @@ export function TabBar({
   idPrefix?: string;
   testId?: string;
   /**
-   * `toolbar` sets the strip in `PageHeaderBar`'s toolbar row: underline tabs the row's full
-   * `--page-toolbar-height` tall with `body-lg` labels, so a page's views are the largest control
+   * `toolbar` sets the strip in `PageHeaderBar`'s toolbar row: underline tabs as tall as the
+   * row above its rule, or the strip would clip the underline, with `body-lg` labels, so a page's views are the largest control
    * on that row, and the indicator runs under the label, not the tab's padding.
    */
   placement?: 'default' | 'header' | 'toolbar';
@@ -316,7 +316,7 @@ export function TabBar({
              */
             className={
               toolbar
-                ? "relative inline-flex min-h-[var(--page-toolbar-height)] shrink-0 items-stretch whitespace-nowrap bg-transparent px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
+                ? "relative inline-flex min-h-[calc(var(--page-toolbar-height)-1px)] shrink-0 items-stretch whitespace-nowrap bg-transparent px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (active
                     ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
                     : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")

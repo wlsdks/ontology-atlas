@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FIRST_JUDGEMENT } from '@/shared/lib/work-status/signals/computer-verdict';
 import type { LoadRead, MacLoad, PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
-import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor-fixture';
+import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
 import { LOAD_PENDING, type WorktreeLoadState } from '../../model/use-worktree-load';
 import { heldSamples, NO_SAMPLES, vitalsOf, type HeldSamples } from './computer-vitals';
 
@@ -12,7 +12,7 @@ const MAC: MacLoad = { memoryUsedBytes: 31.4 * GB, memoryTotalBytes: 64 * GB, pr
 const own = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
 const port = (number: number, pid: number | null): PortRow => ({ port: number, holder: pid === null ? { kind: 'outside' } : { kind: 'session', pid }, tool: 'node', name: null, memoryBytes: null, stop: null });
 const sampleOf = (mac: Partial<MacLoad> | null, over: Partial<LoadRead> = {}): LoadRead =>
-  ({ status: 'read', worktrees: {}, outside: [], sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], ...over });
+  ({ status: 'read', sessions: {}, mac: mac && { ...MAC, ...mac }, ports: [], ...over });
 
 const sessions = [sessionOf(1), sessionOf(2)];
 /** The toolbar on one sample `ageMs` old, unless `held` says what came before it. */
@@ -42,6 +42,13 @@ describe('vitalsOf', () => {
     const read = vitals(sampleOf({ cpuCores: null }));
     expect(kinds(read)).toEqual(['reading', 'figure', 'count']);
     expect(read.memory).toMatchObject({ used: '31', total: 64, cells: 16, staleSinceMs: null });
+  });
+
+  it('holds an older sample for its cores without its ports and outside names', () => {
+    const named = sampleOf({}, { ports: [port(3000, 301)], outsidePrograms: { programs: [], more: null, system: null } as unknown as LoadRead['outsidePrograms'] });
+    const { latest, withCores } = heldSamples(heldSamples(NO_SAMPLES, named, FIXTURE_NOW_MS), sampleOf({ cpuCores: null }), FIXTURE_NOW_MS);
+    expect(latest!.sample.ports).toEqual([]);
+    expect(withCores!.sample).toMatchObject({ mac: { cpuCores: 9 }, ports: null, outsidePrograms: null });
   });
 
   it('stands each session on the meter by number, then what no session holds', () => {

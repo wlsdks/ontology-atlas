@@ -17,7 +17,7 @@ const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 
-function CleanupButton({ root, baseBranch }: { root: string; baseBranch: string }) {
+function CleanupButton({ root, baseBranch, merged }: { root: string; baseBranch: string; merged: number }) {
   const t = useTranslations('workStatus.cleanup');
   const cleanup = useCleanup();
   const hidden = isCleanupBusy(cleanup) && !cleanup.open;
@@ -25,7 +25,7 @@ function CleanupButton({ root, baseBranch }: { root: string; baseBranch: string 
   return (
     <Button size="sm" variant="ghost" data-testid="work-status-cleanup" title={hint} aria-description={hint} className="bg-[color:var(--color-overlay-2)] tabular-nums" onClick={() => void pressCleanup(root)}>
       <BrushCleaning size={ICON_SIZE.md} aria-hidden />
-      {hidden && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length }) : t('button')}
+      {hidden && cleanup.phase === 'removing' ? t('header.running', { done: removedCount(cleanup), total: cleanup.rows.length }) : t('button', { count: merged })}
     </Button>
   );
 }
@@ -68,7 +68,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
                 {t('header.conflicts', { count: conflicts })}
               </Link>
             ) : null}
-            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} /> : null}
+            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} merged={lines.length} /> : null}
           </GroupHeading>
           <ul className="flex flex-col gap-1">
             {lines.map(line => (

@@ -5,7 +5,7 @@
 mod tests;
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -16,7 +16,7 @@ use crate::work_status::agent_sessions::plain_text::PlainText;
 use crate::work_status::command_line::NamedFile;
 use crate::work_status::tracked_files::TrackedFiles;
 
-/// Hands that left, remembered for a page that still draws them; a page older than the oldest
+/// Hands dropped, remembered for a page that still draws them; a page older than the oldest
 /// forgotten one is answered whole.
 const GONE_KEPT: usize = 256;
 
@@ -74,10 +74,10 @@ pub(crate) struct Held {
 
 struct Repository {
     root: PathBuf,
-    /// An answer older than this serial misses hands that left, or is of another repository.
+    /// An answer older than this serial misses dropped hands, or is of another repository.
     whole_before: u64,
     hands: Vec<Hand>,
-    /// Newest last, one a hand, with the serial it left at.
+    /// Newest last, one a hand, with the serial it was dropped at.
     gone: Vec<(HandKey, u64)>,
 }
 
@@ -86,8 +86,17 @@ struct Hand {
     /// When each step last changed, and its files as last answered.
     answered: BTreeMap<i64, Answered>,
     known_since_changed: u64,
-    /// No longer listed or running: its steps still light the files they opened.
-    left: bool,
+    standing: Standing,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// Among the sessions and running subagents of the last read.
+    AtWork,
+    /// No longer among them: its ended steps stay on the page until they are 15 minutes old.
+    Ended,
+    /// Another conversation took its place on the page; its steps still light the files they opened.
+    Replaced,
 }
 
 struct Answered {
@@ -155,7 +164,7 @@ impl Held {
             hands: repository
                 .hands
                 .iter()
-                .filter(|hand| !hand.left)
+                .filter(|hand| hand.standing != Standing::Replaced)
                 .filter_map(|hand| hand.answer(since))
                 .collect(),
             gone: repository
@@ -220,8 +229,8 @@ impl Repository {
                 .position(|hand| hand.known.hand == known.hand && hand.known.trail == known.trail);
             let held = at.map(|at| before.swap_remove(at));
             let kept = held.filter(|held| {
-                let kept = !held.left && !held.lost_a_running_step(&known);
-                if !held.left && !kept {
+                let kept = held.standing == Standing::AtWork && !held.lost_a_running_step(&known);
+                if held.standing != Standing::Replaced && !kept {
                     // The page takes it as gone and new again, since nothing else drops a step
                     // between others.
                     remember_gone(&mut self.gone, known.hand, serial);
@@ -233,15 +242,12 @@ impl Repository {
             changed |= hand.take(known, serial);
             self.hands.push(hand);
         }
+        let at_work: HashSet<HandKey> = self.hands.iter().map(|hand| hand.known.hand).collect();
         for mut hand in before {
-            if !hand.left {
-                hand.left = true;
+            if hand.leave(at_work.contains(&hand.known.hand), serial, now_ms) {
                 remember_gone(&mut self.gone, hand.known.hand, serial);
                 changed = true;
             }
-            hand.known
-                .steps
-                .retain(|_, step| step.ended_at_ms.is_some_and(|ms| ms >= now_ms - WINDOW_MS));
             if !hand.known.steps.is_empty() {
                 self.hands.push(hand);
             }
@@ -258,7 +264,11 @@ impl Repository {
     /// answer. Whether any step's files changed.
     fn find_files(&mut self, tracked: &TrackedFiles, serial: u64) -> bool {
         let mut changed = false;
-        for hand in self.hands.iter_mut().filter(|hand| !hand.left) {
+        for hand in self
+            .hands
+            .iter_mut()
+            .filter(|hand| hand.standing != Standing::Replaced)
+        {
             for (seq, step) in &hand.known.steps {
                 if step.named.is_empty() {
                     continue;
@@ -296,7 +306,7 @@ impl Hand {
             },
             answered: BTreeMap::new(),
             known_since_changed: serial,
-            left: false,
+            standing: Standing::AtWork,
         }
     }
 
@@ -307,6 +317,34 @@ impl Hand {
             .steps
             .range(now.first_seq..)
             .any(|(seq, step)| step.ended_at_ms.is_none() && !now.steps.contains_key(seq))
+    }
+
+    /// Takes a hand that is no longer at work, letting go of its steps past 15 minutes and of one
+    /// whose end can no longer be read. Whether the page must drop what it holds of the hand and
+    /// take anew what is left.
+    fn leave(&mut self, is_replaced: bool, serial: u64, now_ms: i64) -> bool {
+        let was_on_page = self.standing != Standing::Replaced;
+        let was_running = self
+            .known
+            .steps
+            .values()
+            .any(|step| step.ended_at_ms.is_none());
+        self.known
+            .steps
+            .retain(|_, step| step.ended_at_ms.is_some_and(|ms| ms >= now_ms - WINDOW_MS));
+        self.standing = if is_replaced || !was_on_page {
+            Standing::Replaced
+        } else {
+            Standing::Ended
+        };
+        let drops = was_on_page && (is_replaced || was_running || self.known.steps.is_empty());
+        if drops {
+            self.known_since_changed = serial;
+            for answered in self.answered.values_mut() {
+                answered.changed = serial;
+            }
+        }
+        drops
     }
 
     /// Whether a page must hear of it; steps that only aged out it drops itself.

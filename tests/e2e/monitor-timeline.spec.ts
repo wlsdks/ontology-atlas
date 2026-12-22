@@ -111,8 +111,10 @@ test.describe("Monitor's timeline", () => {
     await expect(crosshair(page)).toBeFocused();
   });
 
-  test("a press on a peak holds the crosshair there, and a session on it opens its own chart at that moment", async ({ page }) => {
+  test("a press on a peak holds the crosshair there, and a session on it opens its own chart at that moment and span", async ({ page }) => {
     await openTimeline(page);
+    await page.getByRole("radio", { name: "5 min", exact: true }).click();
+    const entries = await page.evaluate(() => window.history.length);
     const time = (await high(page).getByRole("button").first().getAttribute("aria-label"))!.split(" · ")[1]!;
     await high(page).getByRole("button").first().press("Enter");
     await expect(page.getByTestId("timeline-crosshair-time")).toHaveText(time);
@@ -122,9 +124,8 @@ test.describe("Monitor's timeline", () => {
     await high(page).getByRole("button", { name: "A long session name" }).click();
     await expect(page.getByTestId("timeline-chart").getByRole("heading", { level: 2 })).toContainText("A long session name");
     await expect(page.getByTestId("timeline-crosshair-time")).toHaveText(time);
-    await expect(page).toHaveURL(/view=timeline.*session=k2.*at=\d+/);
-    await page.goBack();
-    await expect(watch(page).first()).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveURL(/view=timeline&span=5&session=k2&at=\d+/);
+    expect(await page.evaluate(() => window.history.length), "choosing within a tab adds no step to Back").toBe(entries);
   });
 
   test("shows a session's own steps, failures and commands beside its chart", async ({ page }) => {

@@ -3,12 +3,12 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
-import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, EmptyState } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
+import { withoutNames } from '../../model/use-worktree-load';
 import { heldSamples, NO_SAMPLES } from '../bar/computer-vitals';
 import { portLinesOf } from './port-lines';
 import { PortList } from './PortList';
@@ -16,29 +16,22 @@ import { ProgramList } from './ProgramList';
 import { coresBarOf, memoryBarOf } from './resource-bars';
 import { ResourceBar } from './ResourceBar';
 import { gigabytes, type ResourceSize } from './resource-form';
-import { forgetPorts, leaveQuestion } from './stop-run';
-
-/** Hidden this long, the page keeps no port and no name of a program outside sessions, as Rust keeps none. */
-const FORGET_AFTER_MS = 10_000;
+import { leaveQuestion } from './stop-run';
 
 /**
  * The last samples that carried figures. Hiding the page ends every offer Rust made, so
- * `offersStand` is false from then until the next sample; `namesGone` is so from ten seconds hidden.
+ * `offersStand` is false from then until the next sample. What is held here past a failed sample loses its
+ * ports and names with the rest.
  */
-function useLastSamples({ load: { sample }, visible, nowMs }: Pick<Monitor, 'load' | 'visible' | 'nowMs'>) {
+function useLastSamples({ load: { sample, namesGone }, visible, nowMs }: Pick<Monitor, 'load' | 'visible' | 'nowMs'>) {
   const [samples, setSamples] = useState(NO_SAMPLES);
-  const held = sample === null ? samples : heldSamples(samples, sample, nowMs);
+  let held = sample === null ? samples : heldSamples(samples, sample, nowMs);
+  if (namesGone && held.latest?.sample.ports) held = { ...held, latest: { ...held.latest, sample: withoutNames(held.latest.sample) } };
   if (held !== samples) setSamples(held);
   const latest = held.latest?.sample ?? null;
   const [hiddenAfter, setHiddenAfter] = useState<LoadRead | null>(null);
   if (!visible && hiddenAfter !== latest) setHiddenAfter(latest);
-  const [forgotten, setForgotten] = useState<LoadRead | null>(null);
-  const namesGone = latest !== null && forgotten === latest;
-  useTimeout(() => {
-    setForgotten(latest);
-    forgetPorts();
-  }, visible || namesGone ? null : { after: FORGET_AFTER_MS });
-  return { latest, withCores: held.withCores?.sample ?? null, namesGone, offersStand: visible && hiddenAfter !== latest };
+  return { latest, withCores: held.withCores?.sample ?? null, offersStand: visible && hiddenAfter !== latest };
 }
 
 /** Why the computer is short of cores or of memory, beside the bar it concerns. */
@@ -56,10 +49,11 @@ function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load']
 export function ResourcesTab({ monitor }: { monitor: Monitor }) {
   const t = useTranslations('workStatus');
   const { load, root, selected, focusPort, nowMs, go } = monitor;
+  const { namesGone } = load;
   const small = useViewportBelow(1200);
   const wide = !useViewportBelow(1801);
   const size: ResourceSize = small ? 's' : wide ? 'w' : 'm';
-  const { latest, withCores, namesGone, offersStand } = useLastSamples(monitor);
+  const { latest, withCores, offersStand } = useLastSamples(monitor);
   const cause = useCause(load, latest);
   useEffect(() => leaveQuestion, []);
 

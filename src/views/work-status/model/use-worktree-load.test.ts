@@ -8,8 +8,8 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const mac = { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 10, coreCount: 10, gpuPercent: null };
-const SAMPLE = { status: 'read', worktrees: { a: { memoryBytes: 5, cpuCores: 1, groups: [], agentsElsewhere: [] } }, outside: [], sessions: {}, mac };
-const FAILED = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const SAMPLE = { status: 'read', sessions: {}, mac };
+const FAILED = { status: 'failed', sessions: {}, mac: null };
 
 let visibility: DocumentVisibilityState = 'visible';
 function setVisibility(next: DocumentVisibilityState) {

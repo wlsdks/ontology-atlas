@@ -40,7 +40,7 @@ export interface FieldRead {
   leaves: FieldLeaf[];
   /** Base64 of little-endian u16 pairs x, y in 1/16 px, by dot. 65535, 65535: a hole. */
   positions: string;
-  /** Worktrees whose names could not be read or passed 100,000. */
+  /** Worktrees whose names could not be read or passed 100,000, and those past the 64 read. */
   leftOut: string[];
 }
 
@@ -78,7 +78,7 @@ export interface FieldLightsRead {
   gone: string[];
   /** Lit files past 2,000. */
   more: number;
-  /** Worktrees with over 5,000 uncommitted files, left out of the rings. */
+  /** Worktrees with over 5,000 uncommitted files, and those past the 64 read, left out of the rings. */
   leftOut: string[];
 }
 

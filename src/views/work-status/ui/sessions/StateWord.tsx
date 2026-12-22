@@ -27,7 +27,7 @@ export function StateWord({ row, nowMs }: { row: ListRow; nowMs: number }) {
   const t = useTranslations('workStatus');
   const { agent, hue } = row;
   const newest = newestStepOf(agent)?.step ?? null;
-  const failed = ({ words }: Age) => `${t('row.stepFailed')} · ${t('age.ago', { age: words })}`;
+  const failed = ({ words }: Age) => t('row.failed', { age: words });
   const running = (sinceMs: number) => (
     <Since sinceMs={sinceMs} nowMs={nowMs}>
       {age => (

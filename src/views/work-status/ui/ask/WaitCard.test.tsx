@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
 
-import { monitorOf } from '../../model/monitor-fixture';
+import { monitorOf } from '../../model/monitor.fixture';
 import type { MonitorActions } from '../../model/monitor-view';
 import type { AtlasAsk } from './ask-words';
 import { ANSWER_GUARD_MS } from './use-answer-guard';

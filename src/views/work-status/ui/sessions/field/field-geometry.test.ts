@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dotUnder, homeOf, nearestDot, plateNames, pointOf } from './field-geometry';
-import { dotAt, twoFolders } from './field-fixture';
+import { dotAt, twoFolders } from './field.fixture';
 
 describe('openGeometry', () => {
   it('reads each dot in px and the folder it stands in', () => {

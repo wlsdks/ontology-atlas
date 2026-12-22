@@ -20,6 +20,8 @@ export interface WorktreeLoadState {
   status: LoadStatus;
   /** The last good sample; `null` unless `status` is `read`. */
   sample: LoadRead | null;
+  /** The page was hidden ten seconds, so no port and no outside name is held until the next sample. */
+  namesGone: boolean;
   pressure: LoadPressure;
   /** What the computer panel says; a new object only when a sample arrives. */
   judgement: ComputerJudgement;
@@ -34,13 +36,13 @@ export interface LoadSampleEvent {
   atMs: number;
 }
 
-export const LOAD_PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, history: EMPTY_LOAD_HISTORY };
+export const LOAD_PENDING: WorktreeLoadState = { status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT, history: EMPTY_LOAD_HISTORY };
 const OFF: WorktreeLoadState = { ...LOAD_PENDING, status: 'off' };
 type LastSample = Omit<WorktreeLoadState, 'history'> & { root: string | null };
-const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
+const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
-const FAILED_SAMPLE: LoadRead = { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null };
 
 /** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
 let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };
@@ -60,7 +62,7 @@ function subscribeHistory(listener: () => void) {
 }
 
 /** A sample without what the hidden page may no longer hold; the figures keep their `mac` object, and so their age. */
-const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports: null, outsidePrograms: null });
+export const withoutNames = (sample: LoadRead): LoadRead => ({ ...sample, ports: null, outsidePrograms: null });
 
 /**
  * Memory, CPU and GPU use for each worktree, each session in `sessionPids` and this Mac, sampled
@@ -129,7 +131,7 @@ export function useWorktreeLoad(
         return;
       }
       if ('kind' in answer) {
-        setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT });
+        setState({ root, status: 'unsupported', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT });
         return;
       }
       const read = answer;
@@ -141,8 +143,8 @@ export function useWorktreeLoad(
         const pressure = nextPressure(same ? current.pressure : NO_PRESSURE, read);
         const judgement = nextJudgement(same ? current.judgement : FIRST_JUDGEMENT, read, pressure.gpu.warning);
         return read.status === 'read'
-          ? { root, status: 'read', sample: read, pressure, judgement }
-          : { root, status: 'failed', sample: null, pressure, judgement };
+          ? { root, status: 'read', sample: read, namesGone: false, pressure, judgement }
+          : { root, status: 'failed', sample: null, namesGone: false, pressure, judgement };
       });
       timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
     };
@@ -158,7 +160,7 @@ export function useWorktreeLoad(
     };
 
     let hiddenAtMs: number | null = null;
-    const forgetNames = () => setState(current => (current.sample === null ? current : { ...current, sample: withoutNames(current.sample) }));
+    const forgetNames = () => setState(current => (current.namesGone ? current : { ...current, sample: current.sample && withoutNames(current.sample), namesGone: true }));
     const onVisibility = () => {
       if (!visible()) {
         timer?.();

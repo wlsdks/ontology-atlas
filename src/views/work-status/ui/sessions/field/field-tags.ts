@@ -1,4 +1,4 @@
-import type { MonitorSession, StepTrailState } from '../../../model/monitor-view';
+import type { MonitorSession } from '../../../model/monitor-view';
 import { cellsOf, homeOf, LIGHT_RADIUS, lightSize, pointOf, RING_RADIUS, type Box, type FieldGeometry, type Point } from './field-geometry';
 import { GLOW_MS } from './field-glow';
 import type { Mark } from './field-marks';
@@ -21,7 +21,7 @@ export interface TagTarget {
   path: string;
   dot: number;
   atMs: number;
-  /** Its step still runs or it was opened within the minute, so the file is named. */
+  /** Opened within the minute, so the file is named. A step's files are known once it ends. */
   isCurrent: boolean;
 }
 
@@ -68,23 +68,13 @@ export function cutName(name: string, cells: number): string {
   return cut;
 }
 
-/** The files `session`'s steps have open now, newest first. */
-function runningPaths(session: MonitorSession, trail: StepTrailState): string[] {
-  return [...trail.hands.values()]
-    .filter(hand => hand.pid === session.agent.pid)
-    .flatMap(hand => hand.steps.filter(step => step.endedAtMs === null))
-    .sort((a, b) => b.startedAtMs - a.startedAtMs)
-    .flatMap(step => step.files.map(file => file.path));
-}
-
 /** Each session still here with the newest file it opened. A session that ended keeps its lights and no tag. O(marks). */
-export function tagTargets(marks: readonly Mark[], sessions: readonly MonitorSession[], trail: StepTrailState, nowMs: number): TagTarget[] {
+export function tagTargets(marks: readonly Mark[], sessions: readonly MonitorSession[], nowMs: number): TagTarget[] {
   return sessions.flatMap(session => {
     if (session.endedAtMs !== null) return [];
     const opened = marks.flatMap(mark => mark.parts.filter(part => part.session?.key === session.key && part.openedAtMs !== null).map(part => ({ dot: mark.dot, path: part.path, atMs: part.openedAtMs! })));
-    const running = new Set(runningPaths(session, trail));
-    const newest = opened.toSorted((a, b) => Number(running.has(b.path)) - Number(running.has(a.path)) || b.atMs - a.atMs)[0];
-    return newest ? [{ session, ...newest, isCurrent: running.has(newest.path) || nowMs - newest.atMs < GLOW_MS }] : [];
+    const newest = opened.toSorted((a, b) => b.atMs - a.atMs)[0];
+    return newest ? [{ session, ...newest, isCurrent: nowMs - newest.atMs < GLOW_MS }] : [];
   });
 }
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { OutsideProgram } from '@/shared/lib/work-status/tauri-work-status';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import { outsideRowsOf, programKindsOf, sessionProgramsOf } from './program-rows';
-import { GB, group, holds, sampleOf } from './resources-fixture';
+import { GB, group, holds, sampleOf } from './resources.fixture';
 
 const [one, two, three] = [sessionOf(1), sessionOf(2), sessionOf(3)];
 const numbers = (sessions: { number: number }[]) => sessions.map(session => session.number);

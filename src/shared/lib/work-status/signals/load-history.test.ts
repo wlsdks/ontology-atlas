@@ -9,8 +9,6 @@ const MIN = 60 * S;
 
 const read = (cpuCores: number | null, sessions: LoadRead['sessions'] = {}): LoadRead => ({
   status: 'read',
-  worktrees: {},
-  outside: [],
   sessions,
   mac: { memoryUsedBytes: 32, memoryTotalBytes: 64, pressure: 'normal', cpuCores, coreCount: 18, gpuPercent: null },
 });

@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import type { Monitor } from '../../model/monitor-view';
+import { stepsKnownFromMs } from '../../model/steps-known';
 import { SessionTile } from '../SessionTile';
 import { PROBE, useCodeAdvance } from '../sessions/use-code-advance';
 import { useFrozen } from '../sessions/use-frozen';
@@ -18,7 +19,7 @@ import { SessionSteps } from './SessionSteps';
 import { LIST_WIDTH, STEPS_WIDTH, type TimelineSize } from './timeline-layout';
 import { minutesOf } from './timeline-minutes';
 import { momentAt, momentsIn, recordOf, windowOf } from './timeline-series';
-import { commitsOf, failuresOf, stepsKnownFromMs, stepsOf } from './timeline-work';
+import { commitsOf, failuresOf, stepsOf } from './timeline-work';
 import { WatchList } from './WatchList';
 
 const BYTES_PER_GB = 1024 ** 3;
@@ -127,11 +128,11 @@ function ChartPane({ monitor, size, box, off, codeAdvance }: { monitor: Monitor;
             single={single !== null}
             steps={steps}
             usesRead={monitor.switches.list}
-            stepsKnownFromMs={trail.status === 'read' ? stepsKnownFromMs(charted, trail.hands, window) : null}
+            stepsKnownFromMs={trail.status === 'read' ? stepsKnownFromMs(charted, trail.hands, window.fromMs) : null}
             failures={single ? failuresOf(steps, window) : []}
             commits={commitsOf({ sessions, activity }, single, window)}
             crosshair={{ pointedMs, heldMs, onPoint: setPointedMs, onHold: setHeldMs }}
-            onSession={(session, atMs) => go.openTab('timeline', { session: session.key, at: atMs })}
+            onSession={(session, atMs) => go.setTimeline({ session: session.key, at: atMs })}
             codeAdvance={codeAdvance}
           />
         </>

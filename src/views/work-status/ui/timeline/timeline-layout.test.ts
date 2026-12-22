@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionOf } from '../../model/monitor-fixture';
+import { sessionOf } from '../../model/monitor.fixture';
 import { frameOf, placeBands, placePlates, placeTiles, PLATE_HEIGHT, timeLabelsOf, xOf, yOf } from './timeline-layout';
 import type { Moment, Peak } from './timeline-series';
 import type { SessionStep } from './timeline-work';

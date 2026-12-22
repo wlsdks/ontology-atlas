@@ -45,7 +45,7 @@ export function FileCard({ mark, light, branchOf, nowMs }: { mark: Mark; light: 
             <Owner session={part.session} />
             {t(uncommitted ? 'field.changed' : 'field.read')}
             {part.session === null && part.worktreeId ? <BranchName branch={branchOf(part.worktreeId)} className="min-w-0 text-[color:var(--color-text-tertiary)]" /> : null}
-            {atMs === null ? null : <span className="ml-auto flex-none tabular-nums text-[color:var(--color-text-tertiary)]">{t('age.ago', { age: words(stepAgeOf(Math.min(atMs, nowMs), nowMs, 'active').text) })}</span>}
+            {atMs === null ? null : <span className="ml-auto flex-none tabular-nums text-[color:var(--color-text-tertiary)]">{t(uncommitted ? 'field.changedAgo' : 'age.ago', { age: words(stepAgeOf(Math.min(atMs, nowMs), nowMs, 'active').text) })}</span>}
           </li>
         ))}
       </ul>

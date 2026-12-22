@@ -178,7 +178,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     initial: rows,
     reads: activity,
     pulse: "pulse" in options ? options.pulse : { worktrees: {} },
-    load: "load" in options ? options.load : { status: "read", worktrees: {}, outside: [], sessions: {}, mac: null },
+    load: "load" in options ? options.load : { status: "read", sessions: {}, mac: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     sessions: options.sessions ?? [],
     root: options.root ?? REPO_ROOT,
@@ -381,7 +381,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }
       if (command === "work_status_cleanup_put_back" || command === "work_status_cleanup_close") return answer(null);
       if (command === "work_status_read") {
-        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, worktrees: structuredClone(state.rows) });
+        return answer({ status: "ready", root, repository: root.split("/").at(-1), host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: structuredClone(state.rows) });
       }
       return Promise.reject(new Error(`unstubbed native command: ${command}`));
     };
@@ -765,8 +765,6 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
   const sessionLoad = (memoryBytes: number, cpuCores: number, groups: ReturnType<typeof loadGroup>[], stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups, stepCpuCores });
   const load = {
     status: "read",
-    worktrees: {},
-    outside: [loadGroup("gradleDaemon", 1, 1.7 * GB, 0.1)],
     sessions: {
       [pids.asks]: sessionLoad(300 * MB, 0.02, [loadGroup("agent", 1, 300 * MB, 0.02)], null),
       [pids.quiet]: sessionLoad(500 * MB, 0.01, [loadGroup("agent", 1, 500 * MB, 0.01)], 0),
@@ -774,7 +772,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
       [pids.mcpCleanup]: sessionLoad(6.2 * GB, 3.4, [loadGroup("agent", 1, 700 * MB, 0.2), loadGroup("node", 6, 5.5 * GB, 3.2)], 3.2),
       [pids.finished]: sessionLoad(250 * MB, 0, [loadGroup("agent", 1, 250 * MB, 0)], null),
     },
-    mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1, loadAverage5: 4.8 },
+    mac: { memoryUsedBytes: 43 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 4.6, coreCount: 18, gpuPercent: 12, loadAverage1: 5.1},
   };
   const watched = (lastAgoS: number | null) => ({ watched: true, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
   const pulse = { worktrees: { "feat-rust-map-layout": watched(20), "feat-mcp-tool-cleanup": watched(40), "feat-obsidian-import": watched(null), [idOf(PUSH_BRANCH)]: watched(null) } };
