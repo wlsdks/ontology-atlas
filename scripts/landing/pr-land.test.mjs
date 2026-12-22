@@ -9,6 +9,7 @@ import '../lib/test-git/own-git-config.mjs';
 import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, lockTrains } from '../lib/landing/pr-land/landing-lock.mjs';
 import { REQUIRED_CONTEXTS, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-land/fake-github.mjs';
+import { fastGates, runFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landing/pr-land/shared-tests.mjs';
 import { runPrLand } from './pr-land.mjs';
@@ -1468,5 +1469,128 @@ describe('the tests a head behind main shares with main', () => {
         rmSync(root, { recursive: true, force: true });
       }
     });
+  });
+});
+
+describe('the fast checks before a landing spends CI', () => {
+  const FAILED = { state: 'failed', seconds: 21, commands: ['pnpm knip'], unfinished: [], onMain: [], failures: [{ name: 'pnpm knip', lines: ['[dead-code] ratchet addition: scripts/x.mjs:y'] }] };
+  const spent = (world) => ['markReady', 'addLabel', 'takeLock', 'createBranch', 'openPr', 'comment', 'removeLabel'].flatMap((name) => called(world, name));
+
+  for (const [title, argv, extra] of [
+    ['a draft about to run its own CI', ['11'], {}],
+    ['a pull request about to be queued', ['11', '--no-wait'], {}],
+    ['a pull request sent straight to the train', ['11', '--no-fast'], {}],
+    ['`pnpm pr:ci`', ['--ci', '11'], {}],
+    ['a draft that must take the train', ['11'], { mainMoves: () => ['src/change-11.ts'] }],
+  ]) {
+    it(`refuse ${title}, and touch neither GitHub nor the queue`, () => {
+      const world = fakeWorld({ prs: [component(11), component(12)], queued: argv.includes('--no-wait') ? [12] : [], fastChecks: () => FAILED, ...extra });
+      assert.equal(runPrLand(argv, world.io, () => world.deps), 1, world.out.join('\n'));
+      assert.deepEqual(spent(world), []);
+      assert.equal(world.pulls.get(12).state, 'OPEN');
+      const said = world.out.join('\n');
+      assert.match(said, /PR #11 fails a fast check that passes on main \(21 s\)/);
+      assert.match(said, /\$ pnpm knip\n.*\[dead-code\] ratchet addition/);
+    });
+  }
+
+  it('let the landing go on when they pass, give no verdict or break, saying so in one line', () => {
+    for (const [fastChecks, line] of [
+      [() => ({ state: 'passed', seconds: 20, commands: ['pnpm knip', 'pnpm test:x'], unfinished: [], onMain: [], failures: [] }), /fast checks: 2 run in 20 s, none refuses/],
+      [() => ({ state: 'skipped', seconds: 3, detail: 'pnpm install: exit 1' }), /gave no verdict \(pnpm install: exit 1\) after 3 s; going on/],
+      [() => { throw new Error('no such file'); }, /gave no verdict \(no such file\)/],
+    ]) {
+      const world = fakeWorld({ prs: [component(11)], fastChecks });
+      assert.equal(runPrLand(['11'], world.io, () => world.deps), 0, world.out.join('\n'));
+      assert.equal(world.pulls.get(11).state, 'MERGED');
+      assert.equal(world.out.filter((text) => line.test(text)).length, 1, world.out.join('\n'));
+    }
+  });
+
+  it('do not run for a green head that merges directly, nor for one already queued', () => {
+    const direct = fakeWorld({ prs: [component(11, { isDraft: false, statusCheckRollup: green() })], fastChecks: () => FAILED });
+    assert.equal(runPrLand(['11'], direct.io, () => direct.deps), 0);
+    const queued = fakeWorld({ prs: [component(11)], queued: [11], fastChecks: () => FAILED });
+    assert.equal(runPrLand(['11'], queued.io, () => queued.deps), 0);
+    assert.deepEqual([called(direct, 'fastChecks').length, called(queued, 'fastChecks').length], [0, 0]);
+  });
+
+  it("select only the plan's lanes that are Node's own tests", () => {
+    const scripts = {
+      'test:quick': 'node --test scripts/a.test.mjs', 'test:both': 'pnpm test:quick && node --test scripts/b.test.mjs',
+      'test:desktop:bridge': 'pnpm exec vitest run src/a && node scripts/ci/rust-test.mjs --workspace', 'rust:test': 'node scripts/ci/rust-test.mjs',
+      'test:desktop:check': 'node --test scripts/slow.test.mjs', 'test:vault:audit': 'node --test scripts/program.test.mjs', typecheck: 'tsc -b',
+    };
+    const kept = ['pnpm test:quick', 'pnpm test:both', 'pnpm exec node --test scripts/c.test.mjs', 'node --test scripts/d.test.mjs'];
+    assert.deepEqual(fastGates([
+      ...kept, 'pnpm typecheck', 'pnpm test:desktop:bridge', 'pnpm rust:test', 'pnpm test:quick && pnpm rust:test', 'pnpm test:desktop:check',
+      'pnpm test:vault:audit', 'pnpm unknown', 'cargo test -p x', 'pnpm exec playwright test tests/e2e/a.spec.ts',
+    ], scripts), kept);
+  });
+
+  describe('on a real trial merge', () => {
+    const KNIP = { name: 'pnpm knip', run: 'node knip.mjs', analyzerFailed: 2 };
+    const planted = (callback) => {
+      const root = mkdtempSync(join(tmpdir(), 'atlas-fast-'));
+      const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+      const commit = (branch, from, files) => {
+        git('switch', '-q', '-c', branch, ...(from ? [from] : []));
+        for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+        git('add', '.');
+        git('commit', '-qm', `chore: ${branch}`);
+        return git('rev-parse', 'HEAD');
+      };
+      try {
+        git('init', '-q', '-b', 'start');
+        git('config', 'user.name', 'Lander');
+        git('config', 'user.email', 'lander@example.com');
+        const main = commit('main', null, { 'knip.mjs': 'process.exit(0);\n', 'other.mjs': 'process.exit(0);\n' });
+        const check = (head, extra = {}) => runFastChecks({ repo: root, main, head, setup: [], plan: () => ['node other.mjs'], knip: KNIP, ...extra });
+        callback({ root, commit, main, check, runs: () => git('worktree', 'list').split('\n').length });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    };
+    const failing = 'console.error("ratchet addition: x"); process.exit(1);\n';
+
+    it('refuse a check the change breaks, with its last lines, and remove the worktree', () => planted(({ commit, main, check, runs }) => {
+      const head = commit('broken', main, { 'knip.mjs': failing });
+      const result = check(head);
+      assert.equal(result.state, 'failed', JSON.stringify(result));
+      assert.deepEqual(result.failures, [{ name: 'pnpm knip', lines: ['ratchet addition: x'] }]);
+      assert.equal(runs(), 1);
+      assert.equal(check(head, { accepted: ['pnpm knip'] }).state, 'passed', '--allow-failing leaves a named check out');
+    }));
+
+    it('hold nothing for a check main fails too', () => planted(({ commit, main, check }) => {
+      const redMain = commit('red-main', main, { 'knip.mjs': failing });
+      const result = check(commit('fine', redMain, { 'new.txt': 'new' }), { main: redMain });
+      assert.deepEqual([result.state, result.onMain], ['passed', ['pnpm knip']]);
+    }));
+
+    it('run a clean tree once, and never keep a pass that left a check out of time', () => planted(({ commit, main, check }) => {
+      const slow = commit('slow', main, { 'other.mjs': 'setTimeout(() => {}, 60_000);\n' });
+      for (let run = 0; run < 2; run += 1) {
+        const late = check(slow, { budgetMs: 1500 });
+        assert.deepEqual([late.state, late.unfinished], ['passed', ['node other.mjs']]);
+      }
+      const clean = commit('clean', main, { 'new.txt': 'new' });
+      assert.deepEqual([check(clean).state, check(clean).state], ['passed', 'reused']);
+    }));
+
+    it('give no verdict when packages, the analyzer or a program is missing, or the head conflicts', () => planted(({ commit, main, check }) => {
+      const fine = commit('fine', main, { 'new.txt': 'new' });
+      assert.match(check(fine, { setup: [['node', ['-e', 'process.exit(1)']]] }).detail, /^node -e: exit 1$/);
+      assert.deepEqual(check(fine, { plan: () => ['atlas-no-such-program'] }).unfinished, ['atlas-no-such-program']);
+      assert.deepEqual(check(commit('analyzer', main, { 'knip.mjs': 'process.exit(2);\n' })).unfinished, ['pnpm knip']);
+      const other = commit('other-side', main, { 'knip.mjs': 'process.exit(0); // one\n' });
+      const conflicting = commit('this-side', main, { 'knip.mjs': 'process.exit(0); // two\n' });
+      assert.deepEqual([check(conflicting, { main: other }).state], ['skipped']);
+    }));
+
+    it('cannot start a Rust build', () => planted(({ commit, main, check }) => {
+      const head = commit('builds', main, { 'other.mjs': "import { spawnSync } from 'node:child_process';\nconst run = spawnSync('cargo', ['--version'], { encoding: 'utf8' });\nprocess.exit(run.status === 1 && /build no Rust/.test(run.stderr) ? 0 : 1);\n" });
+      assert.deepEqual([check(head).state, check(head).state], ['passed', 'reused']);
+    }));
   });
 });

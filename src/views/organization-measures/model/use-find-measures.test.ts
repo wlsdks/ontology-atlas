@@ -5,6 +5,7 @@ const world = vi.hoisted(() => ({
   started: [] as Array<{ text: string; shown: string; kind: string }>,
   refreshes: [] as boolean[],
   route: 'agent' as string,
+  opening: null as { text: string; nonce: number } | null,
   marked: [] as string[],
 }));
 
@@ -38,13 +39,15 @@ vi.mock('@/widgets/acp-chat-panel', async () => ({
     route: world.route,
     runtime: { id: 'claude', label: 'Claude' },
     open: false,
-    openingRequest: null,
+    openingRequest: world.opening,
     setOpen: vi.fn(),
     withdraw: vi.fn(),
     start: (text: string, shown: string, kind: string) => world.started.push({ text, shown, kind }),
   }),
   useOrganizationRequestPress: (await vi.importActual<typeof import('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')>('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')).useOrganizationRequestPress,
 }));
+
+import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
 import { useFindMeasures } from './use-find-measures';
 
@@ -58,6 +61,23 @@ describe('useFindMeasures', () => {
     world.refreshes = [];
     world.route = 'agent';
     world.marked = [];
+    world.opening = null;
+  });
+
+  it('frees the screen when its panel throws before the request was sent', async () => {
+    const hook = render();
+    await act(async () => {
+      await hook.result.current.press();
+    });
+    world.opening = { text: world.started[0]!.text, nonce: 1 };
+    hook.rerender();
+    keptPanels.seat('measures', {
+      runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/acme', resumeLatest: false,
+      openingRequest: world.opening, onOpeningRequestUnsent: hook.result.current.dock.onOpeningRequestUnsent,
+    });
+    act(() => keptPanels.crashed('measures'));
+    expect(hook.result.current.finding).toBe(false);
+    keptPanels.reset();
   });
 
   it('sends one request for two presses in a row, at the find door, naming the shape file and the goal', async () => {

@@ -1,6 +1,6 @@
 /** The model download is a transfer off this computer: only a press inside the dialog starts one. */
 import { openLibrary, press, type LibraryOptions, type LibraryPage } from '@/tests/helpers/library-page-harness';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { FIRST_RUN_SEEN_ENTRIES, MEANING_GUIDE_SEEN_KEY } from '@/shared/lib/preferences/first-run-seen';
@@ -73,6 +73,23 @@ async function openFirstDesk(options: LibraryOptions = {}) {
 }
 
 describe('Library search by meaning guide', () => {
+  it('prepares nothing on Not now and stays away after a return, and Escape from its dialog gives focus back', async () => {
+    const page = await openFirstDesk();
+    // A click alone: WebKit does not focus a pressed button.
+    fireEvent.click(await screen.findByTestId('meaning-guide-start'));
+    await screen.findByTestId('meaning-wizard-intro');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('meaning-guide-start')).toHaveFocus());
+
+    press(screen.getByTestId('meaning-guide-later'));
+    await waitFor(() => expect(screen.queryByTestId('meaning-guide-card')).toBeNull());
+    page.leave();
+    await page.visit();
+    await waitFor(() => expect(line()).toHaveAttribute('data-state', 'words'));
+    expect(screen.queryByTestId('meaning-guide-card')).toBeNull();
+    expect(prepares(page)).toEqual([]);
+  });
+
   it('walks what happens, then the model, and only its primary press fetches', async () => {
     const page = await openFirstDesk();
     press(await screen.findByTestId('meaning-guide-start'));

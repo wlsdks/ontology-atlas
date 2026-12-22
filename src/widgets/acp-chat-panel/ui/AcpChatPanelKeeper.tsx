@@ -76,7 +76,7 @@ export function AcpChatPanelKeeper() {
         createPortal(
           <div className="contents" onKeyDown={(event) => passEscapeToSeat(event, panel.node)}>
             <ErrorBoundary
-              resetKey={panel.key}
+              resetKey={`${panel.key}:${panel.round}`}
               onError={() => keptPanels.crashed(panel.key)}
               fallback={({ error, reset }) => (
                 <WidgetErrorFallback
@@ -94,6 +94,7 @@ export function AcpChatPanelKeeper() {
                   load={load}
                   {...(panel.seated ? panel.props : awayProps(panel.props))}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
+                  onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
                 />
               )}
             </ErrorBoundary>

@@ -585,4 +585,15 @@ describe('a resumed conversation', () => {
     expect(heard.onTerminalToolObservation).toHaveBeenCalledTimes(1);
     expect(transcript().slice(0, 3)).toEqual(CLAUDE_TRANSCRIPT.slice(0, 3));
   });
+
+  it('keeps what came of a history cut short, and says it was cut short', async () => {
+    await loading();
+    await tell(CLAUDE_HISTORY.slice(0, 5));
+    const load = bridge.sent.findLast((message) => message.method === 'session/load');
+    await act(async () => { emit({ jsonrpc: '2.0', id: load?.id, error: { code: -32603, message: 'Session s-past is closing' } }); });
+    await waitFor(() => expect(bridge.sent.some((message) => message.method === 'session/new')).toBe(true));
+    replyTo('session/new', { sessionId: 's-new' });
+    await waitFor(() => expect(status()).toBe('ready'));
+    expect(transcript()).toEqual([...CLAUDE_TRANSCRIPT.slice(0, 3), 'notice: notice.replayCutShort']);
+  });
 });

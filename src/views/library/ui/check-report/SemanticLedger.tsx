@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/controls/button";
 import { Chip, Tooltip } from "@/shared/ui";
 
 import { findingKey, findingKindKey } from "../../model/check-report/check-report-outline";
-import { foldCandidates, groupFindings, lastCheckFoundSomething, logWhen, orderCandidates } from "../../model/check-report/semantic-ledger";
+import { emptyLedgerLede, foldCandidates, groupFindings, logWhen, orderCandidates } from "../../model/check-report/semantic-ledger";
 import { localizeWikiLogSummary } from "../../lib/wiki/wiki-log-summary";
 import { PageDoors } from "./PageDoors";
 import { WikiCheckStage } from "./WikiCheckStage";
@@ -91,11 +91,7 @@ export function SemanticLedger({
         <div className="mt-4 flex flex-col items-start gap-3">
           {/* The report's column sets the measure (`--measure-doc-column`): a `ch` cap resolves shorter and gives a second right edge. */}
           <p data-testid="library-check-lede" className="text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
-            {checkRun?.phase === "stopped"
-              ? t("check.stopped")
-              : checkRun?.phase === "clean"
-                ? t("report.clean")
-                : lastLint ? (lastCheckFoundSomething(lastLint) ? t("report.gone") : t("report.clean")) : t("report.emptyLede")}
+            {t(emptyLedgerLede(checkRun?.phase, lastLint))}
           </p>
         </div>
       ) : null}

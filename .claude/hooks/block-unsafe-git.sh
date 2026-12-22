@@ -90,7 +90,7 @@ if [[ -n "$REASON" ]]; then
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "git safety guard: ${REASON}\n\nBasis: .claude/rules/git.md, section \"Do not\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal, or disable ${ATLAS_HOOK_ENTRY:-.claude/hooks/block-unsafe-git.sh} for that one run."
+    "permissionDecisionReason": "git safety guard: ${REASON}\n\nBasis: AGENTS.md, \"Documentation, merging, and instruction integrity\", and .claude/rules/git.md, \"Do not\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal, or disable ${ATLAS_HOOK_ENTRY:-.claude/hooks/block-unsafe-git.sh} for that one run."
   }
 }
 JSON

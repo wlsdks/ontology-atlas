@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LintFinding, LintNodeCandidate } from "@/features/library";
 
-import { CANDIDATE_FOLD, foldCandidates, groupFindings, lastCheckFoundSomething, logWhen, orderCandidates } from "./semantic-ledger";
+import { CANDIDATE_FOLD, emptyLedgerLede, foldCandidates, groupFindings, lastCheckFoundSomething, logWhen, orderCandidates } from "./semantic-ledger";
 
 const finding = (code: LintFinding["code"]) => ({ code, pages: ["wiki/a"], summary: code }) as LintFinding;
 const candidate = (name: string, kind: string) => ({ name, kind, pages: [], why: "" }) as unknown as LintNodeCandidate;
@@ -42,6 +42,15 @@ describe("lastCheckFoundSomething", () => {
     expect(lastCheckFoundSomething({ summary: "0 findings, 0 names" })).toBe(false);
     expect(lastCheckFoundSomething({ summary: "10 findings" })).toBe(true);
     expect(lastCheckFoundSomething(null)).toBe(false);
+  });
+});
+
+describe("emptyLedgerLede", () => {
+  it("never calls the wiki clean when the last check's findings were lost on reopen", () => {
+    expect(emptyLedgerLede(undefined, { summary: "2 findings, 0 names" })).toBe("report.gone");
+    expect(emptyLedgerLede(undefined, { summary: "0 findings, 0 names" })).toBe("report.clean");
+    expect(emptyLedgerLede("stopped", { summary: "0 findings" })).toBe("check.stopped");
+    expect(emptyLedgerLede(undefined, null)).toBe("report.emptyLede");
   });
 });
 
