@@ -33,6 +33,8 @@ Commands and steps: `pnpm walk` alone prints them.
 - `trip:<menu entry>` scrolls the screen, leaves, comes back by Back and by the
   menu, and prints what was lost. Set the screen up first: a filter, a chosen
   row, half a sentence.
+- The computer has one clipboard, the person's: copy and paste keys are refused,
+  and what a copy button wrote is in `js:window.walkCopied`.
 - `outside` lists what the app would have shown outside its window.
 - A pressed button takes no focus on macOS, so closing a layer opened by pointer
   leaves the focus on the screen. Judge the return of focus only for a layer
