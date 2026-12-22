@@ -1,8 +1,10 @@
 # Review by places
 
 For every review that is due. Three `code-reviewer` contexts read the same
-change, each from one place; the lead joins their reports. A one-way change gets
-a fourth on top. Tried on one change none of them had seen, at `xhigh`, three runs a way, against a key fixed first:
+change, each from one place; the lead joins their reports. A one-way change, or
+one that decides what is read, sent or written without the person's consent, gets
+a fourth on top. Tried on one change none of them had seen, at `xhigh`, three runs
+a way, against a key fixed first:
 
 | Way | Points of 100 | Cost |
 |---|---|---|
@@ -53,7 +55,7 @@ workflow). Open the code yourself for a finding you doubt or two that contradict
 each other. How well a lead joins was not measured; the points above count
 everything that was found.
 
-## The fourth, for a one-way change
+## The fourth, for a one-way change or one about consent
 
 A new context, never one of the three and never the author, gets the same brief,
 the three reports as files, and:
@@ -68,3 +70,5 @@ that matters most."
 Send its report, and under it every finding of the three it left out. In two of
 three runs it named faults the three had missed, about 4 points; it also left out
 about 7 points of what they had. On the four older changes it added nothing.
+On one real change about consent it named a serious fault the three had missed and
+replaced five proposed fixes, for $3.45: one run, so a small sample.
