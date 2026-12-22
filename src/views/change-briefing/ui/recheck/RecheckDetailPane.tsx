@@ -56,7 +56,7 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
       <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)] [word-break:keep-all]">{t('stillTrueNote')}</p>
     </> : null}
     <CheckedPart row={row} board={board} />
-    {notice && notice.kind !== 'edited' ? <NoticeLine notice={notice} className="mt-2" /> : null}
+    {notice ? <NoticeLine notice={notice} className="mt-2" /> : null}
   </div>;
 }
 

@@ -68,6 +68,8 @@
     "heldGit": "표시하지 않았어요. {reason}",
     "headMoved": "표시하지 않았어요: 그 사이 저장소가 다른 커밋으로 옮겨졌어요. 다시 눌러 주세요.",
     "refused": "표시하지 않았어요: Git이 커밋을 거절했어요({detail}).",
+    "unread": "표시하지 않았어요: {names} 문서를 읽지 못했어요.",
+    "failed": "표시하지 않았어요({detail}).",
     "undoRefused": "되돌리지 못했어요({detail}). Git을 열어 기록에서 문서를 되살려 주세요.",
     "ledeGone": "코드 파일을 찾지 못한 개념이 {count, number}개예요",
     "lookedIn": "이 지도가 들어 있는 Git 저장소 {folder}에서 찾았어요.",

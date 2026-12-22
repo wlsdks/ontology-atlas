@@ -28,7 +28,8 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
   gitRecheckUndo: git.undo,
 }));
 
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: async () => '# note' }));
+const disk = vi.hoisted(() => ({ read: vi.fn(async (_root: string, _path: string) => '# note') }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ readTauriVaultText: disk.read }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-edit', () => ({ markEvidenceChecked: async (text: string) => `${text} marked` }));
 
 const ledger = { markSelfWrite: (slug: string) => void own.marked.add(slug), unmarkSelfWrite: (slug: string) => void own.marked.delete(slug) };
@@ -159,5 +160,22 @@ describe('useRecheckBoard', () => {
     act(() => result.current.settle('g', rows, place));
     await waitFor(() => expect(result.current.notices.g).toMatchObject({ kind: 'refused' }));
     expect([...own.marked]).toEqual([]);
+  });
+
+  it('keeps the name of a row whose document could not be read, while it marks the others', async () => {
+    git.causes.mockImplementation(named);
+    git.state.mockResolvedValue({ repository: true, head: 'd'.repeat(40), hold: null });
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], detail: null, hold: null });
+    disk.read.mockImplementation(async (_root, path) => {
+      if (path === 'capabilities/b.md') throw new Error('unreadable');
+      return '# note';
+    });
+    const list = listOf(SHA, B);
+    const { result } = renderHook(() => useRecheckBoard(list, reviews));
+    await waitFor(() => expect(result.current.steady).toBe(true));
+    act(() => result.current.settle('g', list.groups.flatMap((group) => group.rows), { groupKey: 'g', tier: 'first', title: '', meta: '' }));
+    await waitFor(() => expect(result.current.presses.g?.names).toEqual(['a']));
+    expect(result.current.notices.g).toEqual({ kind: 'edited', keys: [], unread: ['b'] });
+    disk.read.mockImplementation(async () => '# note');
   });
 });

@@ -40,7 +40,7 @@ describe('Still true on Recheck', () => {
     const original = text('pay');
     const { bridge, disk, calls } = folder({ 'capabilities/pay.md': original });
     const outcome = await settleStillTrue(bridge, [{ key: 'capability:pay', docSlug: 'capabilities/pay' }], 'press-1');
-    expect(outcome).toMatchObject({ kind: 'settled', edited: [], press: { commit: PRESS, rows: [{ key: 'capability:pay', path: 'capabilities/pay.md' }] } });
+    expect(outcome).toMatchObject({ kind: 'settled', edited: [], unread: [], press: { commit: PRESS, rows: [{ key: 'capability:pay', path: 'capabilities/pay.md' }] } });
     const written = disk.get('capabilities/pay.md')!;
     const added = written.split('\n').filter((line) => !original.split('\n').includes(line));
     expect(added).toEqual([`evidence_checked: ${HEAD}`]);
@@ -70,19 +70,37 @@ describe('Still true on Recheck', () => {
     expect(await settleStillTrue(held.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'held', reason: 'branch', detail: 'main' });
     expect(held.calls).toHaveLength(0);
     const outside = folder({}, { repository: false, head: null });
-    expect(await settleStillTrue(outside.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toMatchObject({ kind: 'refused' });
+    expect(await settleStillTrue(outside.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'failed', detail: 'no Git repository' });
   });
 
-  it('says the press was refused, writing nothing, when a document cannot be read', async () => {
+  it('marks the documents it can read and names the one it cannot', async () => {
+    const files = Object.fromEntries(['a', 'b', 'c'].map((name) => [`capabilities/${name}.md`, text(name)]));
+    const { bridge, disk, calls } = folder(files);
+    const read = bridge.read;
+    bridge.read = (path) => (path === 'capabilities/b.md' ? Promise.reject(new Error('read refused')) : read(path));
+    const outcome = await settleStillTrue(bridge, ['a', 'b', 'c'].map((name) => ({ key: name, docSlug: `capabilities/${name}` })), 'p');
+    expect(outcome).toMatchObject({ kind: 'settled', edited: [], unread: ['b'] });
+    expect(calls[0].paths).toEqual(['capabilities/a.md', 'capabilities/c.md']);
+    expect(disk.get('capabilities/b.md')).toBe(text('b'));
+  });
+
+  it('commits nothing when no document can be read, and does not call that a refusal', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': text('pay') });
     bridge.read = () => Promise.reject(new Error('read refused'));
-    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'refused', detail: 'read refused' });
+    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: [], unread: ['pay'] });
     expect(calls).toHaveLength(0);
+  });
+
+  it('calls a press that stopped before the commit a failure, not a refused commit', async () => {
+    const silent = folder({ 'capabilities/pay.md': text('pay') });
+    silent.bridge.state = () => Promise.reject(new Error('no answer'));
+    expect(await settleStillTrue(silent.bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'failed', detail: 'no answer' });
+    expect(silent.calls).toHaveLength(0);
   });
 
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
-    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: ['pay'] });
+    expect(await settleStillTrue(bridge, [{ key: 'pay', docSlug: 'capabilities/pay' }], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [] });
     expect(calls).toHaveLength(0);
   });
 });
