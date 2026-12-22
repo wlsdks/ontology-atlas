@@ -122,6 +122,7 @@ checks:
   test-vault-freshness: pnpm test:vault:freshness
   test-vault-migrate: pnpm test:vault:migrate
   test-vault-validate: pnpm test:vault:validate
+  test-walk: pnpm test:walk
   test-web-scripts: pnpm test:web-scripts
   typecheck: pnpm typecheck
   vault-audit: pnpm vault:audit
@@ -244,6 +245,7 @@ programs:
       - test-vault-freshness
       - test-vault-migrate
       - test-vault-validate
+      - test-walk
       - test-web-scripts
       - typecheck
       - vault-audit
