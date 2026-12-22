@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, CloseButton, controlClass } from '@/shared/ui';
+import { InlineEditable } from '@/shared/ui/fields/inline-editable';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
@@ -39,6 +40,8 @@ export function DocumentPanel({
   drawing,
   onFindWay,
   findingWay,
+  onDescribe,
+  describeBlocked = null,
   handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
@@ -58,6 +61,10 @@ export function DocumentPanel({
   onFindWay?: (via: 'keyboard' | 'pointer') => void;
   /** Picking the other end of a way from this document. */
   findingWay?: boolean;
+  /** Writes the document's description; absent outside the app. A failed write rejects, so the words stay. */
+  onDescribe?: (text: string) => Promise<void>;
+  /** Why the description cannot be written now, or `null`. */
+  describeBlocked?: string | null;
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
 }) {
@@ -95,8 +102,22 @@ export function DocumentPanel({
         <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
       </header>
       <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
-        {summary ? (
-          <p title={summary} className="line-clamp-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+        {onDescribe && document && !describeBlocked ? (
+          <InlineEditable
+            as="div"
+            multiline
+            editable
+            allowEmpty
+            value={summary ?? ''}
+            view={summary ? <span title={summary} className="line-clamp-3">{summary}</span> : undefined}
+            onSave={onDescribe}
+            ariaLabel={t('map.hand.description.label')}
+            placeholder={t('map.hand.description.placeholder')}
+            dataTestId="organization-map-panel-description"
+            className="text-body leading-body text-[color:var(--color-text-secondary)]"
+          />
+        ) : summary ? (
+          <p title={describeBlocked ?? summary} className="line-clamp-3 text-body leading-body text-[color:var(--color-text-secondary)]">
             {summary}
           </p>
         ) : null}

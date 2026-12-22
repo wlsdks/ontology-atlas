@@ -165,8 +165,8 @@ test.describe("organization map", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
       const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-      // Close, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
-      for (let press = 0; press < lines.length + 4; press += 1) {
+      // Close, the description, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
+      for (let press = 0; press < lines.length + 5; press += 1) {
         await page.keyboard.press("Tab");
         if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
       }

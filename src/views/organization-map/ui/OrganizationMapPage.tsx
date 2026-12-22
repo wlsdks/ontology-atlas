@@ -1,9 +1,10 @@
-import { notFound, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { notFound } from '@tanstack/react-router';
+import { PenLine, Plus } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
@@ -11,9 +12,12 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
-import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
+import { Button, controlClass, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
+
+import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
 
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
@@ -52,6 +56,8 @@ interface Adding {
   rootPath: string | null;
   at: { x: number; y: number } | null;
   world: { x: number; y: number };
+  /** The kind another screen asked for; the form otherwise opens on the kind made last. */
+  kind?: OrganizationMapDocumentType;
   returnFocus: HTMLElement | null;
 }
 
@@ -76,7 +82,6 @@ export function OrganizationMapPage() {
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const organizationFolder = isOrganizationFolder(vault.manifest);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const navigate = useNavigate({ from: '/$locale' });
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
   const [selected, setSelected] = useState<MapSelection | null>(null);
   const documents = read.value?.map.documents;
@@ -114,7 +119,8 @@ export function OrganizationMapPage() {
     select(null);
   }, [select, selectedSlug]);
 
-  const { addDocument, addRelation, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
+  const { addDocument, addRelation, describe, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
   const [table, setTable] = useState<RelationTable | null>(null);
   useEffect(() => {
@@ -139,8 +145,11 @@ export function OrganizationMapPage() {
   // A form belongs to the folder it opened in: another folder opening lets it go.
   const adding = ofOpenFolder(heldAdding, rootPath);
   if (heldAdding && !adding) setAdding(null);
-  const openAdd = useCallback((at: Adding['at'], world: Adding['world']) => {
-    setAdding({ rootPath, at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
+  const mainRef = useRef<HTMLElement | null>(null);
+  const openAdd = useCallback((at: Adding['at'], world: Adding['world'], kind?: Adding['kind']) => {
+    const focused = window.document.activeElement;
+    // Arriving from another screen nothing here has the focus: closing the form leaves it on the map.
+    setAdding({ rootPath, at, world, kind, returnFocus: focused instanceof HTMLElement && focused !== window.document.body ? focused : mainRef.current });
   }, [rootPath]);
   const returnFocus = adding?.returnFocus ?? null;
   const closeAdd = useCallback(() => {
@@ -148,6 +157,13 @@ export function OrganizationMapPage() {
     if (returnFocus?.isConnected) intent.focus(() => returnFocus, { preventScroll: true });
   }, [intent, returnFocus]);
   const addFromHeader = () => openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 });
+  // "Add by hand" on another screen lands here with the form open on the kind that screen lacks.
+  const formReady = state === 'empty' || state === 'ready';
+  useEffect(() => {
+    if (!rootPath || !formReady) return;
+    const kind = takeHandRequest(rootPath);
+    if (kind) openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 }, kind);
+  }, [formReady, openAdd, rootPath]);
   const submitNode = async (type: OrganizationMapDocumentType, title: string): Promise<HandRefusal | null> => {
     if (!adding) return null;
     const answer = await addDocument(type, title, adding.world);
@@ -319,7 +335,8 @@ export function OrganizationMapPage() {
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
 
   const letGoOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
+    // The description's field let its own edit go with this press.
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (picking || way.pickingFrom) {
       event.stopPropagation();
       leavePicking();
@@ -336,19 +353,19 @@ export function OrganizationMapPage() {
     endWay();
   };
   const basisWord = (basis: Basis) => t(basis);
-  const addButton = (testId: string, primary: boolean) => (
+  const addButton = (testId: string) => (
     <Button
       type="button"
-      size="sm"
-      variant={primary ? 'primary' : 'outline'}
+      size={state === 'empty' ? 'lg' : 'sm'}
+      variant="outline"
       disabled={!canWrite}
       aria-haspopup="dialog"
       data-testid={testId}
       onClick={addFromHeader}
       className="gap-2"
     >
-      <Plus size={ICON_SIZE.sm} aria-hidden />
-      {t('map.hand.add')}
+      {state === 'empty' ? <PenLine size={ICON_SIZE.sm} aria-hidden /> : <Plus size={ICON_SIZE.sm} aria-hidden />}
+      {state === 'empty' ? t('start.byHand') : t('map.hand.add')}
     </Button>
   );
   // The last hand write stays undoable from the panel of a document it touched.
@@ -356,6 +373,7 @@ export function OrganizationMapPage() {
 
   return (
     <main
+      ref={mainRef}
       id="main"
       tabIndex={-1}
       data-testid="organization-map-page"
@@ -413,7 +431,7 @@ export function OrganizationMapPage() {
             </div>
           ) : null}
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
-            <div className="pointer-events-auto">{addButton('organization-map-add', false)}</div>
+            <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
           {wayAnswer && wayCard ? (
             <div
@@ -494,6 +512,8 @@ export function OrganizationMapPage() {
               drawing={picking === selectedDocument.slug}
               onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
               findingWay={way.pickingFrom === selectedDocument.slug}
+              onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
+              describeBlocked={turnRunning ? t('turnRunning') : null}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}
@@ -512,31 +532,13 @@ export function OrganizationMapPage() {
         />
       ) : (
         <div className="flex flex-1 items-center justify-center">
-          <FeatureStage
-            data-testid="organization-map-empty"
-            art={() => <SevenTypes />}
-            title={t('map.emptyTitle')}
-            body={t('map.emptyBody')}
-            action={(
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                {addButton('organization-map-empty-add', true)}
-                <button
-                  type="button"
-                  data-testid="organization-map-go-to-organization"
-                  onClick={() => void navigate({ to: '/$locale/organization/' })}
-                  className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}
-                >
-                  {t('map.goToOrganization')}
-                </button>
-              </div>
-            )}
-          />
+          <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
       {adding ? (
         <AddNodePopover
           at={adding.at}
-          defaultType={typeToMake()}
+          defaultType={adding.kind ?? typeToMake()}
           onSubmit={submitNode}
           onClose={closeAdd}
           onShowTaken={showTaken}
@@ -559,6 +561,23 @@ export function OrganizationMapPage() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** The map of a folder with no document: its own component, so an agent is looked for only while it shows. */
+function EmptyMapStage({ rootPath, addButton }: { rootPath: string | null; addButton: ReactNode }) {
+  const t = useTranslations('organization');
+  const { route } = useOrganizationAgent(rootPath);
+  return (
+    <StartStage
+      testId="organization-map-empty"
+      art={() => <SevenTypes />}
+      title={t('map.emptyTitle')}
+      rootPath={rootPath}
+      agentMissing={route === 'unavailable'}
+      kind="unit"
+      byHand={addButton}
+    />
   );
 }
 

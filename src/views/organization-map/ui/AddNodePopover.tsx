@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -46,6 +46,7 @@ export function AddNodePopover({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const kindLineId = useId();
   const group = useRovingRadioGroup({ value: type, values: DOCUMENT_TYPES, onChange: setType });
 
   // Placed once its size is known: below the pressed place, above it when there is no room, and
@@ -130,7 +131,7 @@ export function AddNodePopover({
       data-testid="organization-map-add-node"
       className="flex flex-col gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-3 shadow-[var(--shadow-elevation-2)]"
     >
-      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} className="grid grid-cols-7 gap-1">
+      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} aria-describedby={kindLineId} className="grid grid-cols-4 gap-1">
         {DOCUMENT_TYPES.map((choice, index) => (
           <button
             key={choice}
@@ -145,6 +146,9 @@ export function AddNodePopover({
           </button>
         ))}
       </div>
+      <p id={kindLineId} data-testid="organization-map-add-node-kind" className="min-h-[2lh] px-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+        {t(`map.hand.kinds.${type}`)}
+      </p>
       <div className="flex items-start gap-2">
         <Input
           ref={inputRef}

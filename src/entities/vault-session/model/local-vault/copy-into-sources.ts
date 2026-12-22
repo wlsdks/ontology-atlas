@@ -26,11 +26,16 @@ async function placeOf(root: FileSystemDirectoryHandle, path: string, create: bo
   return { folder, name };
 }
 
+/** The file at a path of the folder; throws `NotFoundError` when it is not there. */
+export async function fileAt(root: FileSystemDirectoryHandle, path: string): Promise<FileSystemFileHandle> {
+  const { folder, name } = await placeOf(root, path, false);
+  return folder.getFileHandle(name);
+}
+
 /** What the file holds; `null` when it is no UTF-8 text or is not there. */
 async function textOf(root: FileSystemDirectoryHandle, path: string): Promise<string | null> {
   try {
-    const { folder, name } = await placeOf(root, path, false);
-    const seen = await versionOf(await (await folder.getFileHandle(name)).getFile());
+    const seen = await versionOf(await (await fileAt(root, path)).getFile());
     return 'text' in seen ? seen.text : null;
   } catch (error) {
     if (isNotFoundError(error)) return null;
@@ -65,6 +70,7 @@ export async function copyIntoSources(
       });
     }
   } catch (error) {
+    // eslint-disable-next-line no-restricted-syntax -- the copy that failed is the failure told; one more of the same disk adds nothing
     await takeBack(root, made).catch(() => undefined);
     throw error;
   }

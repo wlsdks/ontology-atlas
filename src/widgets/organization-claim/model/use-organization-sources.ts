@@ -19,14 +19,24 @@ import {
 import type { NoteVaultFile, NoteVaultPick, NoteVaultScan } from '@/shared/lib/vault-folder/native-vault/note-vault-protocol';
 import { useToast } from '@/shared/ui';
 
+interface OrganizationSourcesOptions {
+  /** Hears that files went in, from either way. */
+  onAdded?: () => void;
+  /** Offered in the toast when exactly one file went in: it opens to be read. */
+  openSource?: (path: string) => void;
+  /** Whether a drop anywhere on the window is taken here too. */
+  drops?: boolean;
+}
+
 /**
  * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
  * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
- * counts the sources waiting in place. `onAdded` hears that files went in, from either way.
+ * counts the sources waiting in place.
  * A dropped note vault opens the Library's note-vault confirm (`droppedNoteVault`): nothing is
  * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
-export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, onAdded?: () => void) {
+export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, openSource, drops = true }: OrganizationSourcesOptions = {}) {
+  const t = useTranslations('organization');
   const tLibrary = useTranslations('library');
   const toast = useToast();
   const scope = useVaultIdentityScope();
@@ -45,7 +55,10 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     void addSources({ vaultRootPath: rootPath, dialogTitle: tLibrary('sources.addTooltip'), onImportStart: progress.importing })
       .then(async (outcome) => {
         if (!outcome.cancelled) {
-          reportAddedSources(outcome, { t: tLibrary, toast });
+          const [only, ...others] = outcome.results.filter((row) => row.status === 'added' || row.status === 'renamed');
+          const path = others.length === 0 ? only?.relativePath : null;
+          const open = path && openSource ? { label: t('start.openSource'), onClick: () => openSource(path) } : undefined;
+          reportAddedSources(outcome, { t: tLibrary, toast: { ...toast, show: (message, tone, action) => toast.show(message, tone, action ?? (tone === 'success' ? open : undefined)) } });
           onAdded?.();
           await readNow();
         }
@@ -56,7 +69,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
         reportAddSourcesFailure(error, { t: tLibrary, toast });
       })
       .finally(() => setAdding(false));
-  }, [adding, begin, onAdded, readNow, rootPath, tLibrary, toast]);
+  }, [adding, begin, onAdded, openSource, readNow, rootPath, t, tLibrary, toast]);
 
   const startCopy = useCallback((request: CopyRequest) => {
     void startSourceCopy(scope, request.plan).then(async (job) => {
@@ -95,7 +108,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
     dismissSourceCopy(scope);
     startCopy(requestFromNoteVault(rootPath, scan, files));
   }, [rootPath, scope, startCopy]);
-  const { over } = useSourceDrop({ nativeRootPath: rootPath, onRequest: copyDropped, onNoteVault: noteVaultDropped });
+  const { over } = useSourceDrop({ nativeRootPath: drops ? rootPath : null, onRequest: copyDropped, onNoteVault: noteVaultDropped });
 
   const cancelCopy = useCallback(() => setConfirming(null), []);
   const confirmCopy = useCallback(() => {

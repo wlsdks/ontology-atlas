@@ -56,6 +56,25 @@ The folder's own files decide, never a setting (`VaultShape`, from
 and `g e` to Measures where the rail shows them. Flow has no place in the
 bottom bar: it is read at a desk.
 
+## The start stage
+
+A screen of an organization folder with nothing to show yet (Organization, its
+Map, Today, Flow, Measures, Deliverables) keeps its own drawing and title and
+says the same thing under it with the same two buttons, so none sends the
+person to another screen only to be told to connect an agent.
+
+| What the folder has | It says | First button |
+|---|---|---|
+| No unread source | A coding agent fills this in by reading sources, or you write it yourself | Add sources, in the dialog Organization uses |
+| Unread sources, no agent | The same | Connect an agent |
+| Unread sources and an agent | How many wait, and that reading fills this in | On Organization, Read the new sources; elsewhere Read them in Organization |
+| Its sources being read | Reading your sources | None |
+
+The second button is always **Add by hand**. It opens the Map with the form for
+a new document in the middle, on the kind that screen lacks: a goal from
+Measures, work from Flow, a commitment from Today, else a unit. Escape leaves
+the person on the Map and Back returns to the screen they came from.
+
 ## Today
 
 `/today` is the first screen of an organization folder each morning: what to
@@ -121,16 +140,18 @@ plan, the answer's shape and the hand test that set its order live in
   Organization's Before a meeting for that seat (its accessible name, such as
   "CEO 17: prepare the meeting", needs no particle after the seat's name).
   There is no headline number.
-- **Drafts waiting** open Deliverables and **sources not yet read** open
-  Organization, as short rows.
+- **Sources not yet read** come before the day's sections, under the field: the
+  headline says how many wait ("3 sources are waiting to be read"), each opens
+  in place to be read, and Read them in Organization goes where an agent reads
+  them. Five show, then Show all.
+- **Drafts waiting** open Deliverables, as short rows.
 - **A calm day**, with nothing new and nothing past due, is one column: one
-  sentence, today with the five days after it and each promise named under
+  sentence (left out while sources wait to be read), today with the five days after it and each promise named under
   its day, then one line for what to check first (it opens the
   first risk in place) and the to-ask line of seats. No empty section is
   drawn.
-- **A folder where nothing has been read** (only its template) shows a stage
-  that points to Organization, where sources are read; it reads nothing and
-  is never called a calm day.
+- **A folder where nothing has been read** (only its template) shows the start
+  stage (below); it reads nothing and is never called a calm day.
 - **The seat.** Until a seat is chosen one quiet line at the right of the
   page's title asks
   which seat is the person's, with the folder's roles in a list; after, the
@@ -290,7 +311,8 @@ sit in that ground: it pans first and zooms out only as far as they need,
 never in; a press on something already in view, closing the panel, or a hand
 already moving the camera moves nothing. The compact panel at the right inset is short and core
 first. Under the document's type, title and summary (at most three lines; a
-document made by hand, whose summary is its title, shows none) one table says
+document made by hand, whose summary is its title, shows the prompt to write
+one) one table says
 what it says, as a description list: each relation's name in a fixed quiet
 column, beside it each standing answer on a line of one height (a lone answer
 may take two lines, then is cut with the whole text in its title), with the
@@ -315,7 +337,7 @@ press does. A choice by keyboard (that list or a line in the panel) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
 or to the canvas once the document is gone. A folder with no documents shows a
-stage that offers Add and sends to Organization; a folder that cannot be read says so in one sentence with Read
+start stage; a folder that cannot be read says so in one sentence with Read
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
 a codebase folder moves to its own map.
@@ -381,14 +403,19 @@ Two forms on the map write by hand, through the commands below
 a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand").
 
-- **Add** at the stage's top right (primary on the empty stage), or
+- **Add** at the stage's top right (Add by hand on the empty stage), or
   a double press on empty ground, opens a compact form at the pressed place
   (centred from Add): the seven types as tiles with the list's glyphs
-  and names, starting on the last type made this session or a role, and a
-  name. Enter or Add writes it; Escape or a press outside closes it and the
+  and names, starting on the last type made this session or a role, one line
+  saying what the chosen type is, and a name. Enter or Add writes it; Escape or a press outside closes it and the
   focus goes back where it was. The node appears where the form opened (from
   Add, at the middle of the free ground), held there, selected, its
   panel open, and a toast says it was added with Undo.
+- **The description** stands under the name in the panel; a press edits it in
+  place, Enter or leaving the field writes it as the document's `summary`, and
+  an emptied one becomes the title again. A toast offers Undo, which puts the
+  file back unless it changed since. While an agent turn runs in the folder it
+  is read only and says why.
 - **Draw relation** in the panel, or a drag that starts on the selected
   node's ring (the disc still moves the node), picks a second node: a line
   at the stage's top names the starting node, a lit line follows the pointer
@@ -501,16 +528,13 @@ out.
   nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
-- **No documents and no sources:** a stage that asks for files to be dropped
-  there or added with its primary action, Add sources, which opens the Add
-  sources dialog. When something goes in the folder is read again and the
-  stage turns, in place, into the next one. **Sources waiting and no
-  documents:** the same stage, whose line counts the sources waiting and says
-  what reading them sorts out: who decides what, where accounts differ, and
-  what was promised by when, with Read the new sources; the
-  header holds Add sources. Both stages keep Open sources as a quiet link that
-  shows the folder's `sources/` in the file manager (Finder, File Explorer),
-  for looking at what the folder holds; the page stays where it is.
+- **No documents:** the start stage. Without a source its first action, Add
+  sources, opens the Add sources dialog; once something goes in the folder is
+  read again and the stage turns, in place, into the next one, whose header
+  holds Add sources. The sources waiting are listed under it and each opens in
+  place to be read, without the file manager. A quiet link says it opens the
+  folder's `sources/` in Finder (File Explorer on Windows); the page stays
+  where it is.
 - **The Add sources dialog** (from the header whenever sources wait or
   documents exist, or from the empty stage) holds two ways in. A note: a text
   area and a date that starts at today; Add note is unavailable while the text
@@ -518,10 +542,11 @@ out.
   free `sources/notes/<date>-<n>.md` (`n` from 1). Files: the Wiki's own picker
   and copy into `sources/`, under the Wiki's line that files are copied and the
   originals are not moved or deleted. The Wiki's toasts say how many were
-  added (a note: 1 source added), already there or not copied; the dialog then
+  added (a note: 1 source added), already there or not copied, and for a single
+  one offer Open, which shows its text inside the app; the dialog then
   closes, focus returns to the button that opened it, and the folder is read
-  again. Open sources stands in it as a quiet link. Escape and Close write
-  nothing.
+  again. Show sources in Finder stands in it as a quiet link. Escape and Close
+  write nothing.
 - **While a read of the sources runs** (from the press until the folder is
   read again after the turn): the stage of a folder with no documents is
   titled Reading your sources, and its line says how many documents the turn
@@ -540,9 +565,12 @@ out.
   of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with three
   positions, **List**, **Org chart** and **Before a meeting**, which stands in
-  the same place in every view. Add sources stands in the header; Read the new
-  sources beside it, and the sentence about what leaves the computer beside
-  the lede, only while sources wait. When a press sends fewer sources than
+  the same place in every view. Add sources and Add by hand stand in the
+  header; Read the new sources beside them (Connect an agent while none is set
+  up), and the sentence about what leaves the computer beside the lede, only
+  while sources wait. In a narrow page Add by hand and Copy what to ask keep
+  their marks only. The list view names the sources waiting, each opening in
+  place. When a press sends fewer sources than
   wait, a line under it says Reads up to 8 at a time. The 4 left can be read
   next; when it sends
   them all, the button's count says it and no line does. The address keeps the view the person chose
@@ -812,7 +840,7 @@ fails after a good one says so in one quiet line and keeps what was read.
   goal's row in Organization) selects that measure once the answer holds it,
   then drops both from the address; a name the answer does not hold leaves the
   first measure selected.
-- **States**: no goal in the folder (a stage pointing to Organization), goals
+- **States**: no goal in the folder (the start stage), goals
   without a measure (their titles and **Find measures in the sources**),
   reading, and a failed read with **Read again**.
 

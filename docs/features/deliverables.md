@@ -33,8 +33,9 @@ it; the screen draws it and decides no rule. Until the first read answers, the
 list shows the wait mark and offers no kind to write; a failed read says why,
 with Read again.
 
-- **No organization documents yet:** a stage that sends the person to
-  Organization: "Read your sources in Organization first."
+- **No organization documents yet:** the
+  [start stage](organization.md#the-start-stage), titled "Nothing to write from
+  yet".
 - **The list,** at the left: **Where things stand** first (the computed report,
   no agent), then the deliverables newest first, each with its title, kind,
   date and a strip of one small tick per line in document order, coloured by
