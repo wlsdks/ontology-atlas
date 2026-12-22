@@ -16,10 +16,10 @@
     "reliefKeywords": "relief height tilt tiles dependents hex 3d"
   },
   "workshop": {
-    "openLabel": "Open Running",
+    "openLabel": "Open Monitor",
     "openCaption": "Open it here or with g w.",
     "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
-    "readsGroup": "What Running reads",
+    "readsGroup": "What Monitor reads",
     "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
       "label": "Session status",
@@ -37,14 +37,14 @@
       "keywords": "file changes pulse activity light workshop read"
     },
     "load": {
-      "label": "Memory, CPU, GPU",
-      "caption": "Shows use per agent and for this whole computer.",
+      "label": "Memory, CPU, GPU, ports",
+      "caption": "Shows use per agent and for every other program on this computer.",
       "keywords": "memory cpu gpu load usage workshop read"
     },
     "steps": {
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now and how long it has run.",
-      "keywords": "steps subagents commands tools time running read"
+      "keywords": "steps subagents commands files tools time monitor read"
     }
   },
   "library": {
