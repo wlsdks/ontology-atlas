@@ -11,19 +11,31 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import type { RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
+import { toErrorMessage } from '@/shared/lib/failures/error-message';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { Button, Chip, CloseButton, Dialog, DialogBody, DialogFooter, RowButton } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { formatRecheckSize } from '../model/recheck-size';
 import { automationDate } from './automation-date';
 
 const WARNING = 'text-[color:var(--color-amber-source-a90)]';
 
-/** The run's own line: what it found, or why it held or failed. `warning` when it asks for action. */
-export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord) => { text: string; warning: boolean } {
+/** One line about a run: `warning` when it asks for action, `raw` the failure's own words for the Details under it. */
+interface RecheckLine {
+  text: string;
+  warning: boolean;
+  raw?: string | null;
+}
+
+/** The run's own line: what it found, or why it held or failed. */
+export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord) => RecheckLine {
   const t = useTranslations('automations.recheck');
+  const tRun = useTranslations('automations');
   const gitHold = useGitHoldSentence();
+  const failureSentence = useFailureSentence();
   return (entry, recheck) => {
     if (recheck.error === 'commit-held') {
       const hold = recheck.hold;
@@ -36,18 +48,19 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
     if (recheck.hold) {
       const detail = recheck.hold.detail;
       if (recheck.hold.reason === 'branch') return { text: t('heldBranch', { branch: detail }), warning: true };
-      if (recheck.hold.reason === 'refused') return { text: t('heldRefused', { detail }), warning: true };
+      if (recheck.hold.reason === 'refused') return { text: t('heldRefused'), warning: true, raw: detail };
       return { text: t('heldGit', { reason: gitHold(detail) }), warning: true };
     }
     if (recheck.error === 'reply-unreadable') return { text: t('replyUnreadable'), warning: true };
     if (recheck.error === 'head-moved') return { text: t('headMoved'), warning: true };
     if (recheck.error === 'commit-refused') {
-      return { text: t('commitRefused', { detail: recheck.detail ?? '', count: recheck.restored ?? 0, copy: recheck.copy ?? '' }), warning: true };
+      const own = recheck.restored && recheck.copy ? t('commitRefused', { count: recheck.restored, copy: recheck.copy }) : t('commitRefusedUnrestored');
+      return { text: failureSentence(recheck.detail, own, 'other-program').sentence, warning: true, raw: recheck.detail };
     }
     if (recheck.error === 'interrupted') return { text: t('interrupted', { count: recheck.restored ?? 0 }), warning: true };
     if (entry.note === 'stopped') return { text: t('stopped'), warning: false };
     if (entry.note === 'no-agent') return { text: t('noAgent'), warning: true };
-    if (entry.outcome === 'failed' && entry.summary) return { text: entry.summary, warning: true };
+    if (entry.outcome === 'failed' && entry.summary) return { text: failureSentence(entry.summary, tRun('failedError'), 'other-program').sentence, warning: true, raw: entry.summary };
     if (recheck.concepts.length === 0) return { text: t('none'), warning: false };
     const count = (outcome: RecheckConcept['outcome']) => recheck.concepts.filter((concept) => concept.outcome === outcome).length;
     return {
@@ -98,7 +111,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(recheck.concepts[0]?.path ?? null);
   const [pending, setPending] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<{ text: string; warning: boolean } | null>(null);
+  const [answer, setAnswer] = useState<RecheckLine | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   // The row focus returns to once an undo has answered, one object per answer. An undone row moves
   // to the Undone group, a new element; a frame can fire before the commit that moves it and focus
@@ -119,18 +132,18 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const undo = async (paths: readonly string[] | undefined, key: string, returnTo: string | null) => {
     setPending(key);
     setAnswer(null);
-    const result = await onUndo(entry.id, paths).catch((): RecheckUndoOutcome => ({ outcome: 'refused', undone: [], skipped: [], detail: null }));
+    const result = await onUndo(entry.id, paths).catch((error: unknown): RecheckUndoOutcome => ({ outcome: 'refused', undone: [], skipped: [], detail: toErrorMessage(error) }));
     setPending(null);
     setAnswer(undoAnswer(result));
     // The runner has read the new ledger before it answers, so this commits with the row's move.
     setReturnFocus(returnTo ? { path: returnTo } : null);
   };
 
-  const undoAnswer = (result: RecheckUndoOutcome | null): { text: string; warning: boolean } | null => {
+  const undoAnswer = (result: RecheckUndoOutcome | null): RecheckLine | null => {
     if (!result || result.outcome === 'nothing') return null;
     const skipped = result.skipped.map((path) => t('undo.skipped', { document: path })).join(' ');
     if (result.outcome === 'gone') return { text: t('undo.gone'), warning: true };
-    if (result.outcome === 'refused') return { text: [t('undo.failed', { detail: result.detail ?? '' }), skipped].filter(Boolean).join(' '), warning: true };
+    if (result.outcome === 'refused') return { text: [t('undo.failed'), skipped].filter(Boolean).join(' '), warning: true, raw: result.detail };
     const unrecorded = result.unrecorded ? t('undo.unrecorded') : '';
     return { text: [t('undo.done', { count: result.undone.length }), skipped, unrecorded].filter(Boolean).join(' '), warning: result.skipped.length > 0 || unrecorded !== '' };
   };
@@ -213,7 +226,10 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
         </section> : null}
       </DialogBody>
       {answer || undoable.length > 0 ? <DialogFooter>
-        {answer ? <p role="status" data-testid="recheck-undo-answer" className={cn('mr-auto min-w-0 break-words text-body', answer.warning ? WARNING : 'text-[color:var(--color-text-secondary)]')}>{answer.text}</p> : null}
+        {answer ? <div className="mr-auto min-w-0 space-y-1">
+          <p role="status" data-testid="recheck-undo-answer" className={cn('break-words text-body', answer.warning ? WARNING : 'text-[color:var(--color-text-secondary)]')}>{answer.text}</p>
+          <FailureDetails raw={answer.raw} />
+        </div> : null}
         {undoable.length > 0 ? (
           <Button variant="outline" disabled={pending !== null} data-testid="recheck-undo-run"
             onClick={() => void undo(undefined, 'run', selected?.path ?? null)}>
