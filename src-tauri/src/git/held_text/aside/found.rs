@@ -4,12 +4,14 @@
 
 use std::fs;
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use super::{Act, Aside, FILES, FOLDER, IN_USE};
 
 /// The longest `.git` file that is read.
 const LONGEST_POINTER: u64 = 4096;
+/// No system takes a longer path.
+const LONGEST_PLACE: u64 = 128 * 1024;
 
 /// The Git folder of the worktree at `repo_root`, which no clone brings and no `git add` looks
 /// into. A linked worktree and a submodule name theirs in a file.
@@ -18,10 +20,7 @@ pub(super) fn git_dir(repo_root: &Path) -> io::Result<PathBuf> {
     if fs::metadata(&place)?.is_dir() {
         return Ok(place);
     }
-    let mut pointer = String::new();
-    fs::File::open(&place)?
-        .take(LONGEST_POINTER)
-        .read_to_string(&mut pointer)?;
+    let pointer = pointer_in(&place)?;
     let named = pointer.trim().strip_prefix("gitdir:").map(str::trim);
     let git_dir = named.map(|named| repo_root.join(named));
     git_dir
@@ -29,10 +28,24 @@ pub(super) fn git_dir(repo_root: &Path) -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, ".git"))
 }
 
+/// Of a file alone: to open a pipe waits for whoever writes into it.
+fn pointer_in(place: &Path) -> io::Result<String> {
+    if !fs::metadata(place)?.is_file() {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    let mut pointer = String::new();
+    let file = fs::File::open(place)?;
+    file.take(LONGEST_POINTER).read_to_string(&mut pointer)?;
+    Ok(pointer)
+}
+
 /// The files that a run of Atlas left aside when it ended in the middle of an act. One that a
-/// running Atlas is at is none of them.
+/// running Atlas is at is none of them, nor is one of another worktree.
 pub(super) fn unfinished(repo_root: &Path) -> Vec<Aside> {
-    let entries = git_dir(repo_root).and_then(fs::read_dir);
+    let Ok(git_dir) = git_dir(repo_root) else {
+        return Vec::new();
+    };
+    let entries = fs::read_dir(&git_dir);
     let entries = entries.into_iter().flatten().flatten();
     entries
         .filter_map(|entry| {
@@ -48,9 +61,13 @@ pub(super) fn unfinished(repo_root: &Path) -> Vec<Aside> {
                 .ok()?
                 .is_file()
                 .then_some(())?;
-            let in_use = fs::File::open(in_use).ok()?;
+            let mut in_use = fs::File::open(in_use).ok()?;
             in_use.try_lock().ok()?;
             match files_in(&folder) {
+                Holds::One(_) if !is_of(&mut in_use, repo_root, &git_dir) => {
+                    log::warn!("git: a file of another worktree is aside in the Git folder");
+                    None
+                }
                 Holds::One(was_at) => {
                     Some(Aside::in_folder(repo_root, folder, was_at, act, in_use))
                 }
@@ -67,6 +84,61 @@ pub(super) fn unfinished(repo_root: &Path) -> Vec<Aside> {
             }
         })
         .collect()
+}
+
+/// Whether the file was taken out of the worktree at `repo_root`: it says so, or no worktree of this
+/// Git folder stands any more where it says, as after a move or in a copy.
+fn is_of(in_use: &mut fs::File, repo_root: &Path, git_dir: &Path) -> bool {
+    let mut noted = Vec::new();
+    if in_use.take(LONGEST_PLACE).read_to_end(&mut noted).is_err() {
+        return false;
+    }
+    if noted.is_empty() {
+        // A power cut took the words. The folder that holds the Git folder itself is no guess, nor
+        // is the one that Git's own record of a linked worktree names.
+        let place = repo_root.join(".git");
+        let linked = pointer_in(&git_dir.join("gitdir"));
+        let linked = linked.map(|linked| git_dir.join(linked.trim()));
+        return is_folder(&place)
+            || linked.is_ok_and(|it| is_on_a_disk_of_this_computer(&it) && is_same(&it, &place));
+    }
+    let noted = place_of(noted);
+    if noted == repo_root {
+        return true;
+    }
+    if !is_on_a_disk_of_this_computer(&noted) {
+        return false;
+    }
+    match self::git_dir(&noted) {
+        Ok(other) => is_same(&noted, repo_root) || !is_same(&other, git_dir),
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    }
+}
+
+fn is_same(one: &Path, other: &Path) -> bool {
+    let real = [one, other].map(crate::verbatim::canonicalize);
+    matches!(real, [Ok(one), Ok(other)] if one == other)
+}
+
+fn place_of(noted: Vec<u8>) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec(noted).into()
+    }
+    #[cfg(not(unix))]
+    String::from_utf8_lossy(&noted).into_owned().into()
+}
+
+/// Whoever planted the words could name a computer of theirs, and to look there signs in to it.
+fn is_on_a_disk_of_this_computer(place: &Path) -> bool {
+    match place.components().next() {
+        Some(Component::RootDir) => true,
+        Some(Component::Prefix(prefix)) => {
+            matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        }
+        _ => false,
+    }
 }
 
 /// The act that a folder's name says, when it is one that [`Aside::take`] gives.
@@ -153,6 +225,23 @@ mod tests {
         }
         for name in [".gitignore", ".github", "git", "a.git"] {
             assert!(!is_git_folder(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn no_other_computer_is_asked_whose_a_file_is() {
+        let here = std::env::temp_dir();
+        assert!(is_on_a_disk_of_this_computer(&here));
+        for place in ["", "somewhere", "../beside"] {
+            assert!(!is_on_a_disk_of_this_computer(Path::new(place)), "{place}");
+        }
+        #[cfg(windows)]
+        for place in [
+            r"\\other\share\work",
+            r"\\?\UNC\other\share\work",
+            r"\\.\pipe\x",
+        ] {
+            assert!(!is_on_a_disk_of_this_computer(Path::new(place)), "{place}");
         }
     }
 

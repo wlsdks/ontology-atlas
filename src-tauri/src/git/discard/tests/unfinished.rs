@@ -26,18 +26,26 @@ fn ends_in_the_middle() {
 }
 
 fn atlas_ends(planted: &Planted, path: &str, when: &str) {
-    let test = "git::discard::tests::unfinished::ends_in_the_middle";
-    let mut run = Command::new(std::env::current_exe().unwrap());
-    run.args([test, "--exact", "--nocapture"]);
-    run.env(PLANTED, format!("{}|{path}|{when}", planted.vault()));
-    assert!(run.output().unwrap().status.success());
+    ends_with_a_file_aside(&planted.work, path, when);
     let aside = asides(planted);
     assert_eq!(aside.len(), 1, "it ended with the file aside");
 }
 
+fn ends_with_a_file_aside(work: &Path, path: &str, when: &str) {
+    let test = "git::discard::tests::unfinished::ends_in_the_middle";
+    let mut run = Command::new(std::env::current_exe().unwrap());
+    run.args([test, "--exact", "--nocapture"]);
+    run.env(PLANTED, format!("{}|{path}|{when}", work.display()));
+    assert!(run.output().unwrap().status.success());
+}
+
 /// The folders of files aside.
 fn asides(planted: &Planted) -> Vec<PathBuf> {
-    let entries = fs::read_dir(planted.work.join(".git")).unwrap().flatten();
+    asides_in(&planted.work.join(".git"))
+}
+
+fn asides_in(git_dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(git_dir).unwrap().flatten();
     entries
         .filter(|entry| entry.file_name().to_string_lossy().starts_with("atlas-"))
         .map(|entry| entry.path())
@@ -160,6 +168,88 @@ fn a_linked_worktree_has_its_own_files_aside() {
     );
     aside.give_back().unwrap();
     assert_eq!(fs::read_to_string(linked.join("a.txt")).unwrap(), "one\n");
+}
+
+/// The files that `Aside::unfinished` hands to the folder at `place`, which go back there.
+fn taken_up(place: &Path) -> Vec<String> {
+    let found = Aside::unfinished(place).into_iter();
+    found.map(|aside| aside.was_at().to_string()).collect()
+}
+
+/// Another folder's `.git` file names the same Git folder, which no worktree of Git does.
+#[test]
+fn a_file_aside_goes_back_to_the_worktree_it_was_taken_from() {
+    for (label, has_words) in [
+        ("holds its Git folder", true),
+        ("holds its Git folder", false),
+        ("linked", true),
+        ("linked", false),
+        // Nothing but the words tells whose the file is.
+        ("beside its Git folder", true),
+    ] {
+        let planted = repository(&[("a.txt", "one\n")]);
+        let first = planted.beside("first");
+        let to = first.to_str().unwrap();
+        match label {
+            "linked" => planted.git(&["worktree", "add", "-q", to]),
+            "beside its Git folder" => {
+                let git_dir = planted.beside("git-folder");
+                planted.git(&[
+                    "init",
+                    "-q",
+                    "--separate-git-dir",
+                    git_dir.to_str().unwrap(),
+                ]);
+                fs::rename(&planted.work, &first).unwrap();
+                String::new()
+            }
+            _ => {
+                fs::rename(&planted.work, &first).unwrap();
+                String::new()
+            }
+        };
+        let git_dir = match label {
+            "linked" => planted.work.join(".git/worktrees/first"),
+            "beside its Git folder" => planted.beside("git-folder"),
+            _ => first.join(".git"),
+        };
+        let second = planted.beside("second");
+        fs::create_dir(&second).unwrap();
+        fs::write(
+            second.join(".git"),
+            format!("gitdir: {}\n", git_dir.display()),
+        )
+        .unwrap();
+
+        ends_with_a_file_aside(&first, "a.txt", "aside");
+        if !has_words {
+            fs::write(asides_in(&git_dir)[0].join("in-use"), "").unwrap();
+        }
+        let label = format!("{label}, with words: {has_words}");
+        assert_eq!(taken_up(&second), Vec::<String>::new(), "{label}");
+        assert!(!second.join("a.txt").exists(), "{label}");
+        assert_eq!(taken_up(&first), ["a.txt"], "{label}");
+        let text = fs::read_to_string(first.join("a.txt")).unwrap();
+        assert_eq!(text, "one\n", "{label}");
+    }
+}
+
+/// Whatever stands at the old place, it is no worktree of this Git folder.
+#[test]
+fn a_file_aside_goes_back_after_its_folder_was_moved() {
+    for old_place in ["nothing", "a folder", "another repository"] {
+        let planted = repository(&[("a.txt", "one\n")]);
+        atlas_ends(&planted, "a.txt", "aside");
+        let moved = planted.beside("moved");
+        fs::rename(&planted.work, &moved).unwrap();
+        match old_place {
+            "a folder" => fs::create_dir(&planted.work).unwrap(),
+            "another repository" => planted.start(&planted.work),
+            _ => {}
+        }
+        assert_eq!(taken_up(&moved), ["a.txt"], "{old_place}");
+        assert_eq!(fs::read_to_string(moved.join("a.txt")).unwrap(), "one\n");
+    }
 }
 
 /// As on a disk that the Git folder is not on.

@@ -11,6 +11,7 @@ use confined_files::next_unguessable_temporary_name;
 
 use super::{Act, Left, Standing};
 use crate::coded_error::coded;
+use crate::git::held_files::bytes_of;
 
 mod found;
 
@@ -33,7 +34,8 @@ pub(in super::super) fn is_free(repo_root: &Path, path: &str) -> bool {
 /// The start of a folder's name in the Git folder while a file is aside, and at no other time. The act
 /// and an id follow, so that a later run of Atlas knows what the file was taken for.
 const FOLDER: &str = "atlas-aside-";
-/// Locked for as long as the process that made the folder is at it.
+/// Locked for as long as the process that made the folder is at it. It holds the place of the
+/// worktree, since another folder can name the same Git folder.
 const IN_USE: &str = "in-use";
 /// Below it the file has its own path, so that a rule about names holds for it and a later run of
 /// Atlas knows where it was.
@@ -60,7 +62,7 @@ impl Aside {
         let id = uuid::Uuid::new_v4().simple();
         let folder = found::git_dir(repo_root)?.join(format!("{FOLDER}{}-{id}", act.mark()));
         fs::create_dir(&folder)?;
-        let moved = lock_folder(&folder).and_then(|in_use| {
+        let moved = lock_folder(&folder, repo_root).and_then(|in_use| {
             let file = folder.join(FILES).join(path);
             if let Some(parent) = file.parent() {
                 fs::create_dir_all(parent)?;
@@ -194,8 +196,9 @@ pub(in super::super) fn on_another_disk(error: &io::Error) -> Option<String> {
     (error.kind() == io::ErrorKind::CrossesDevices).then(|| coded("git-other-disk", ""))
 }
 
-fn lock_folder(folder: &Path) -> io::Result<fs::File> {
-    let in_use = fs::File::create_new(folder.join(IN_USE))?;
+fn lock_folder(folder: &Path, repo_root: &Path) -> io::Result<fs::File> {
+    let mut in_use = fs::File::create_new(folder.join(IN_USE))?;
+    in_use.write_all(&bytes_of(repo_root.as_os_str()))?;
     // On a disk without locks nobody can say later that this run has ended, and the file stays.
     let _ = in_use.try_lock();
     Ok(in_use)

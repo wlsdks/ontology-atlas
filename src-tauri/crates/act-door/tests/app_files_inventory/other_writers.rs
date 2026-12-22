@@ -133,7 +133,7 @@ pub const NO_APP_FILE: [(&str, &str); 38] = [
     ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",
-        "the lock beside a file aside, in the repository's Git folder, removed with the act",
+        "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
