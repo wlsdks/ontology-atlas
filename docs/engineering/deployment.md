@@ -7,7 +7,9 @@ area: release
 
 # Deployment
 
-> 2026-05 update — Round 10 removed all backend dependencies. The OSS now builds to a pure static site, deployable to any static host (GitHub Pages, Vercel, Netlify, S3 + CloudFront, …). The canonical host is GitHub Pages. The old Firebase-specific guide was deleted along with the dependency — this line used to link to an archived copy that no longer exists (2026-07-31: the link had been dead, promising a document nobody could open).
+The website is a folder of static files with no server runtime, so any static
+host can carry it. The live site is `https://ontologyatlas.com/`, on GitHub
+Pages.
 
 ## Build
 
@@ -18,19 +20,7 @@ pnpm build          # the site folder → out/, and the app folder for the deskt
 
 This produces an `out/` directory with HTML/JS/CSS only. No server runtime.
 
-## Deploy targets
-
-Any static host works. Pick one:
-
-> **Official host: GitHub Pages — the sole web host.** The canonical live site is
-> `https://ontologyatlas.com/`, deployed automatically
-> by `.github/workflows/deploy-pages.yml` on every `main` push and on GitHub
-> Release publication as a root-path static export.
-> Firebase Hosting was removed — Pages' 100 GB/month soft limit comfortably
-> covers a read-only demo, and keeping a single static host removes a whole
-> deploy toolchain and its credentials.
-
-### GitHub Pages (canonical)
+## Deploy
 
 `.github/workflows/deploy-pages.yml` is the only web-deploy workflow. It:
 
@@ -50,28 +40,9 @@ OIDC. The macOS tag release workflow (`.github/workflows/release-macos.yml`, wit
 intentionally app-only and separate: it publishes signed/notarized DMGs and does
 not deploy the website.
 
-Public URL after deploy: `https://ontologyatlas.com/`.
-
-### Vercel
-
-```bash
-vercel --prod
-```
-
-Point Vercel at the `out/` folder `pnpm build` writes; there is no server runtime to detect.
-
-### Netlify, S3, other static hosts
-
-Upload the contents of `out/` to your static host. The site has no
-server-side rendering, no API routes, no environment-variable-driven
-behavior — everything required is in the bundle.
-
-## i18n + routing
-
-The build emits both `/en/` and `/ko/` route trees. The root `/` redirects
-to the user's preferred locale (default `en`). Configure your host to
-serve `out/` with directory-style URLs (e.g. `out/en/topology/index.html`
-served at `/en/topology/`). Most hosts handle this out of the box.
+Another static host needs only the contents of `out/`, served with
+directory-style URLs (`out/en/topology/index.html` at `/en/topology/`). There is
+one route tree per locale, and `/` is the gateway.
 
 ## Verification
 
@@ -85,8 +56,8 @@ pnpm build
 Then preview locally:
 
 ```bash
-npx serve out
-# visit http://localhost:3000
+node scripts/web/serve-built-folder.mjs --port=4173
+# visit http://localhost:4173
 ```
 
 A browser shows the website's pages (the gateway, the guide, the changelog); every app address shows the page that says Atlas runs in the
@@ -150,12 +121,8 @@ Run the untagged rehearsal before creating every `v*` tag. It walks the
 `.github/workflows/release-macos.yml` and `build-release-files.yml` **in job order** on your machine, so a
 step that would stop the runner stops you first — for free.
 
-Why it exists: `v1.0.0-rc.2` was tagged four times and stopped at the build job
-four times. Each fix moved the failure exactly one square forward (readiness
-gate → bridge tests → sidecar tool → sidecar dependencies). All four passed
-locally, because a developer's machine already has everything the runner
-lacks — and **no other workflow runs these gates**, so the first time they are
-exercised is after a tag exists.
+No other workflow runs these gates, and a developer's machine has tools the
+runner lacks, so without it a missing step shows only after the tag exists.
 
 The rehearsal reads the workflow instead of copying its step list, so a new
 step is picked up automatically. Steps it cannot run are printed as `SKIP`
@@ -190,22 +157,3 @@ only the protected dispatched run can.
 - **A rerun needs a clean release slot.** `desktop:release-slot` fails closed if
   a release (including a draft) already exists for the tag, so delete the draft
   from a failed attempt before dispatching again.
-
-## What's NOT needed
-
-- No `.env` file
-- No Firebase project
-- No database
-- No auth provider
-- No server runtime
-- No emulators
-
-If you see references to these in older guides, they're from before
-Round 10 (May 2026) when the auth + cloud surface was permanently
-removed. Git history keeps the legacy cloud-mode setup.
-
-## Future cloud collab
-
-When sponsorship or collaboration features come back, the deployment story
-will need a re-design (auth provider + DB + sync server). That's a
-separate spec; this doc will be updated when it lands.
