@@ -4,6 +4,7 @@ import {
   EMPTY_RUNNING_MEMORY,
   RUNNING_GROUP_ORDER,
   boardAgents,
+  pidOfAgentKey,
   plainPushRemote,
   commandsToRead,
   newestStepOf,
@@ -92,6 +93,28 @@ describe('the lead\u2019s line', () => {
     const agent = only({ worktrees: tree, sessions: [session(10, 'a', [step('Agent', NOW - 4 * MIN, null, { tool: 'Agent' })], { subagents: { status: 'read', running: runs, unknown: 0 } })] });
     expect(agent.line).toMatchObject({ kind: 'waitsForSubagents', count: 5 });
     expect(agent.allSubagents.map(sub => sub.number)).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe('tool uses per 20 s', () => {
+  const tree = [worktree('a', { agentProcesses: [claude(10)] })];
+  const atMs = NOW - NOW % (20 * S);
+  const busy = session(10, 'a', [], {
+    toolUses: [{ atMs: atMs - 20 * S, count: 2 }, { atMs, count: 1 }],
+    subagents: { status: 'read', running: [subagent(1, [], { toolUses: [{ atMs, count: 4 }] }), subagent(2, [], { toolUses: [{ atMs: atMs - 40 * S, count: 3 }] })], unknown: 0 },
+  });
+  const counted = [{ atMs: atMs - 40 * S, count: 3 }, { atMs: atMs - 20 * S, count: 2 }, { atMs, count: 5 }];
+
+  it('adds a session and its running subagents, each use once, with no step read', () => {
+    expect(only({ worktrees: tree, sessions: [{ ...busy, steps: undefined }] }).toolUsesPer20s).toEqual(counted);
+  });
+
+  it('keeps them, and the pid in its key, for a session that ended with work left', () => {
+    const { memory } = boardOf({ worktrees: tree, sessions: [busy] });
+    const ended = only({ worktrees: [worktree('a')], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null }] })]]) }, memory);
+    expect(ended).toMatchObject({ state: 'endedWithWork', pid: null, toolUsesPer20s: counted });
+    expect(pidOfAgentKey(ended.key)).toBe(10);
+    expect(pidOfAgentKey('chat:10')).toBeNull();
   });
 });
 

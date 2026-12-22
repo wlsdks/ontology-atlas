@@ -56,7 +56,9 @@ export const NO_SAMPLES: HeldSamples = { latest: null, withCores: null };
 export function heldSamples(held: HeldSamples, sample: LoadRead | null, nowMs: number): HeldSamples {
   if (sample === null) return held.latest === null ? held : NO_SAMPLES;
   if (held.latest?.sample === sample) return held;
-  const latest = { sample, atMs: nowMs };
+  // Its ports taken away, a sample is still the reading it was.
+  const known = sample.mac !== null && held.latest?.sample.mac === sample.mac;
+  const latest = { sample, atMs: known ? held.latest!.atMs : nowMs };
   return { latest, withCores: (sample.mac?.cpuCores ?? null) === null ? held.withCores : latest };
 }
 

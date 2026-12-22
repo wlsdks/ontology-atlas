@@ -90,6 +90,13 @@ describe('vitalsOf', () => {
     expect(vitals(back, { held })).toMatchObject({ cpu: { used: '9.0', staleSinceMs: FIXTURE_NOW_MS - 60_000 }, memory: { staleSinceMs: null }, ports: { held: [3000] } });
   });
 
+  it('keeps the age of a sample whose ports were taken away while the page was hidden', () => {
+    const before = sampleOf({}, { ports: [port(3000, 301)] });
+    const held = heldSamples(NO_SAMPLES, before, FIXTURE_NOW_MS - 60_000);
+    const stripped = heldSamples(held, { ...before, ports: null }, FIXTURE_NOW_MS);
+    expect([stripped.latest!.atMs, stripped.withCores!.atMs]).toEqual([FIXTURE_NOW_MS - 60_000, FIXTURE_NOW_MS - 60_000]);
+  });
+
   it('forgets the figures once a sample fails or load is off', () => {
     const held = heldSamples(NO_SAMPLES, sampleOf({}), FIXTURE_NOW_MS);
     expect(heldSamples(held, null, FIXTURE_NOW_MS)).toBe(NO_SAMPLES);

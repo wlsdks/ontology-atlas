@@ -10,6 +10,7 @@ import type {
   StepLine,
   SubagentRun,
   TerminalProgram,
+  ToolUseStep,
   WorktreePulse,
   WorktreeActivity,
   WorktreeRow,
@@ -181,6 +182,8 @@ export interface RunningAgent {
   model: string | null;
   recent: AgentStep[];
   contextTokens: number | null;
+  /** Its own tool uses and its running subagents', each once, per 20 s in the last hour; oldest first. */
+  toolUsesPer20s: readonly ToolUseStep[];
   /** The key the seen set holds once this finish was looked at. */
   seenKey: string | null;
 }
@@ -230,6 +233,7 @@ interface KnownAgent {
   worktreeId: string | null;
   folder: string | null;
   lastSignAtMs: number | null;
+  toolUsesPer20s: readonly ToolUseStep[];
 }
 
 /** What Running remembers between reads, in page memory only. */
@@ -510,6 +514,18 @@ const GROUP_OF_STATE: Record<RunningAgentState, RunningGroupKey> = {
   idle: 'idle',
 };
 
+/** The program an agent's key was made from, also after it ended; `null` for a conversation known only by its request. */
+export function pidOfAgentKey(key: string): number | null {
+  const pid = /^(?:agent|acp):(\d+)$/.exec(key)?.[1];
+  return pid === undefined ? null : Number(pid);
+}
+
+function toolUsesOf(session: AgentSessionRow | null, runs: readonly SubagentRun[]): ToolUseStep[] {
+  const counts = new Map<number, number>();
+  for (const { atMs, count } of [...(session?.toolUses ?? []), ...runs.flatMap(run => run.toolUses)]) counts.set(atMs, (counts.get(atMs) ?? 0) + count);
+  return [...counts].map(([atMs, count]) => ({ atMs, count })).sort((a, b) => a.atMs - b.atMs);
+}
+
 function candidatesOf(input: RunningBoardInput): Candidate[] {
   const byKey = new Map<string, Candidate>();
   const sessionsByPid = new Map(input.sessions.map(session => [session.pid, session]));
@@ -665,11 +681,12 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     model: session?.model ?? null,
     recent: [...recent],
     contextTokens: steps?.contextTokens ?? null,
+    toolUsesPer20s: toolUsesOf(session, runs),
     seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, last?.endedAtMs ?? null) : null,
   };
   return {
     agent,
-    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs },
+    known: { key: agent.key, startedAtMs: agent.startedAtMs, tool: agent.tool, name, branch: home.branch, worktreeId: home.id, folder: home.path, lastSignAtMs, toolUsesPer20s: agent.toolUsesPer20s },
     startedAtMs: candidate.startedAtMs,
   };
 }
@@ -745,6 +762,7 @@ function departedAgent(entry: { agent: KnownAgent; endedAtMs: number }, files: C
     model: null,
     recent: [],
     contextTokens: null,
+    toolUsesPer20s: agent.toolUsesPer20s,
     seenKey: `${agent.key}@ended:${entry.endedAtMs}`,
   };
 }
