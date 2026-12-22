@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/features/agent-attention';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
@@ -84,7 +84,8 @@ import {
   turnClockPhaseOf,
   turnWorkPhaseOf,
 } from './chat-panel/turn/turn-state';
-import { troubleHintKeyOf } from './chat-panel/trouble-hint-key';
+import { useClaudeSignIn } from './chat-panel/use-claude-sign-in';
+import { useReturnedQuestion } from './chat-panel/composer/use-returned-question';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
 import { useTurnEnd } from './chat-panel/turn/use-turn-end';
 
@@ -225,6 +226,7 @@ export function AcpChatPanelBody({
     turnStopping,
     slashCommands,
     error,
+    failedAgain,
     diagnostics,
     download,
     pending,
@@ -242,6 +244,8 @@ export function AcpChatPanelBody({
     stopTurn: stopSessionTurn,
     stop,
     switchSession,
+    reopen,
+    retry,
     restOn,
   } = useAcpSession({
     runtimeId,
@@ -300,7 +304,7 @@ export function AcpChatPanelBody({
   const trouble = error ? readAcpTrouble(error, diagnostics) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const authRepair = authRepairOf(runtimeId);
-  const troubleHintKey = troubleHintKeyOf(trouble, canChooseAnotherTool, authRepair.tool);
+  const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
   const doctor = useAgentDoctor(runtimeId);
   const showDoctor = Boolean(runtimeId);
 
@@ -341,6 +345,8 @@ export function AcpChatPanelBody({
     draftStore,
     onDraftPresenceChange,
   });
+
+  useReturnedQuestion({ failed, draft, setDraft, setSeatedDetail, markTyped });
 
   const {
     pendingHeld,
@@ -409,6 +415,9 @@ export function AcpChatPanelBody({
     send,
     sendInvestigation,
     switchSession,
+    reopen,
+    sessionId,
+    appWritten: fixId !== null,
     connectStoppedRef,
     markConnectStopped,
     setHistoryOpen,
@@ -440,6 +449,17 @@ export function AcpChatPanelBody({
   };
   const startOverRef = useLatestRef(startOver);
   useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef, startOverRef, start, restOn });
+
+  const tryAgain = () => {
+    setHistoryOpen(false);
+    markConnectStopped(false);
+    void retry();
+  };
+  const claudeSignIn = useClaudeSignIn({
+    needed: trouble?.kind === 'auth' && authRepair.tool === 'claude',
+    doctor,
+    retry: tryAgain,
+  });
 
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 
@@ -850,13 +870,16 @@ export function AcpChatPanelBody({
           error={error}
           diagnostics={diagnostics}
           trouble={trouble}
-          troubleHintKey={troubleHintKey}
-          authRepairCommand={authRepair.command}
+          runtimeId={runtimeId}
+          authRepair={authRepair}
+          canChooseAnotherTool={canChooseAnotherTool}
+          failedAgain={failedAgain}
+          begun={failed?.begun === true}
+          claudeSignIn={claudeSignIn}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
-            setHistoryOpen(false);
-            markConnectStopped(false);
-            void switchSession(null);
+            tryAgain();
+            requestComposerFocus();
           }}
           showDoctor={showDoctor}
           doctor={doctor}

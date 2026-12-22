@@ -19,7 +19,8 @@ import { rememberModel } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
 import { openSession } from './connection/open-session';
-import { isDiagnosticStderr } from './trouble/acp-trouble';
+import { AGENT_EXITED, isDiagnosticStderr, isSameTrouble } from './trouble/acp-trouble';
+import { withoutErrorEcho } from './trouble/error-echo';
 import { useAdapterDiagnostics } from './trouble/use-adapter-diagnostics';
 import type { AcpSlashCommand } from './session-choices/slash-commands';
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME, vaultWriteConsentOn } from './runtime-wiring/vault-mcp-server';
@@ -46,7 +47,7 @@ import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
-import { sendTurn } from './turns/send-turn';
+import { sendTurn, type RequestAuthor } from './turns/send-turn';
 import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 import { deadline, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -177,6 +178,8 @@ export function useAcpSession({
   const turnReadOnlyRef = useRef<UseAcpSessionOptions['turnReadOnly']>(undefined);
   const turnOutlivesScreenRef = useRef<UseAcpSessionOptions['turnOutlivesScreen']>(undefined);
   const [error, setError] = useState<string | null>(null);
+  /** What the person's last Try again was meant to end, until a turn completes. */
+  const [retriedError, setRetriedError] = useState<string | null>(null);
   const [slashCommands, setSlashCommands] = useState<AcpSlashCommand[]>([]);
   const { diagnostics, gateOffRef, keepDiagnostic, resetDiagnostics } = useAdapterDiagnostics();
   const [pending, setPending] = useState<PendingPermission | null>(null);
@@ -200,7 +203,6 @@ export function useAcpSession({
 
   const clientRef = useRef<AcpClient | null>(null);
   const resumeIdRef = useRef<string | null>(null);
-  const idleStoppedSessionIdRef = useRef<string | null>(null);
   const shownSessionIdRef = useRef<string | null>(null);
   const replayRef = useRef<SessionReplay | null>(null);
   const openAsksRef = useRef(0);
@@ -224,6 +226,7 @@ export function useAcpSession({
   const onToolSettledRef = useRef<UseAcpSessionOptions['onToolSettled']>(undefined);
   const systemPromptAppendixRef = useRef<string | null>(systemPromptAppendix);
   const stopRef = useRef<(() => Promise<void>) | null>(null);
+  const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const acpSessionRef = useRef<string | null>(null);
   const unlistenRef = useRef<(() => void) | null>(null);
   const disposedRef = useRef(false);
@@ -273,6 +276,7 @@ export function useAcpSession({
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
+    if (outcome === 'completed') setRetriedError(null);
     finishTurnUndo(active.start.sessionId, active.undoTurnId, keepDiagnostic);
     // A card of the turn that just ended must not stay answerable: its write would be allowed after the turn is over.
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
@@ -454,12 +458,11 @@ export function useAcpSession({
           keepDiagnostic(line);
         },
         onExit: () => {
-          // A late callback from an old session must not clear the current ref. Dying mid-answer is
-          // `died-mid-turn`, so a truncated answer is not read as complete.
+          // A late callback from an old session must not clear the current ref.
           if (stale() || acpSessionRef.current !== acpSessionId) return;
-          if (statusRef.current === 'thinking') {
-            push({ kind: 'notice', id: nextEventId(), text: 'died-mid-turn' });
-          }
+          const midAnswer = statusRef.current === 'thinking';
+          const stopAsked = activeTurnRef.current?.cancelRequested === true;
+          if (midAnswer && !stopAsked) setError(AGENT_EXITED);
           finishTurn('failed', 'process_exited');
           setStatusTracked('exited');
           refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
@@ -468,6 +471,7 @@ export function useAcpSession({
           // Pending calls never finish otherwise, and `clientRef` would block `start()` from restarting.
           clientRef.current?.dispose();
           clientRef.current = null;
+          if (midAnswer && stopAsked) void reopenRef.current?.();
         },
       });
 
@@ -525,7 +529,6 @@ export function useAcpSession({
         resumeFirstRef,
         freshRequestedRef,
         disposedRef,
-        idleStoppedSessionIdRef,
         systemPromptAppendixRef,
         sessionIdRef,
         shownSessionIdRef,
@@ -618,10 +621,10 @@ export function useAcpSession({
       await stopRef.current?.();
       updateEvents(() => []);
       shownSessionIdRef.current = null;
-      idleStoppedSessionIdRef.current = null;
       latestUserRequestRef.current = null;
       setApprovedOntologyWriteTracked(null);
       setError(null);
+      setRetriedError(null);
       resumeIdRef.current = sessionId;
       // A person asked for a blank conversation, so the automatic resume stops; picking a past one restores it.
       freshRequestedRef.current = sessionId === null;
@@ -638,6 +641,25 @@ export function useAcpSession({
     },
     [leaveFor],
   );
+
+  /**
+   * Ends the process and starts it again on the conversation it holds, whose rows stay on screen.
+   * One that never opened, or in which nothing was said, starts as the first start would have.
+   */
+  const reopen = useCallback(async () => {
+    const said = eventsRef.current.some((event) => event.kind !== 'notice');
+    resumeIdRef.current = (said ? sessionIdRef.current : null) ?? resumeIdRef.current;
+    setStatusTracked('starting');
+    await stopRef.current?.();
+    await startRef.current?.();
+  }, [setStatusTracked]);
+
+  /** The person's Try again after a failure. It sends nothing. */
+  const retry = useCallback(async () => {
+    if (statusRef.current === 'starting') return;
+    setRetriedError(error);
+    await reopen();
+  }, [error, reopen]);
 
   /**
    * Has the next start open `sessionId`, for a panel at rest on another conversation. Null when it
@@ -678,8 +700,14 @@ export function useAcpSession({
     } finally { changingModeRef.current -= 1; }
   }, [setChoices]);
 
+  /** The agent often says the failure in its own words too; the error says it once, also after a retry clears it. */
+  const failTurn = useCallback((message: string) => {
+    updateEvents((previous) => [...withoutErrorEcho(previous, message)]);
+    setError(message);
+  }, [updateEvents]);
+
   const sendInternal = useCallback(
-    (text: string, guard?: InvestigationSendGuard, shown?: string): Promise<boolean> => sendTurn(text, guard, {
+    (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor): Promise<boolean> => sendTurn(text, guard, {
       runtimeId,
       vaultRoot,
       onTurnStarted,
@@ -704,17 +732,20 @@ export function useAcpSession({
       setActiveTurnOutlivesScreen,
       setReportedPlan,
       setLastTurnUpdateAt,
-      setError,
+      failTurn,
       keepDiagnostic,
       push,
       finishTurn,
       setStatusTracked,
       setApprovedOntologyWriteTracked,
-    }, shown),
-    [captureTaskBaseline, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
+    }, shown, author),
+    [captureTaskBaseline, failTurn, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
   /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
-  const send = useCallback((text: string, shown?: string): Promise<boolean> => sendInternal(text, undefined, shown), [sendInternal]);
+  const send = useCallback(
+    (text: string, shown?: string, author?: RequestAuthor): Promise<boolean> => sendInternal(text, undefined, shown, author),
+    [sendInternal],
+  );
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard) => sendInternal(text, guard), [sendInternal]);
 
   /** Asks the agent to cancel and answers every request still waiting with `cancelled`, as the protocol requires. */
@@ -739,10 +770,7 @@ export function useAcpSession({
     turnStopTimerRef.current = deadline(() => {
       turnStopTimerRef.current = null;
       if (activeTurnRef.current !== active) return;
-      resumeIdRef.current = sessionIdRef.current;
-      void stopRef.current?.().then(() => {
-        if (!disposedRef.current) void startRef.current?.();
-      });
+      void reopenRef.current?.();
     }, TURN_STOP_GRACE_MS);
   }, [cancel]);
 
@@ -781,7 +809,6 @@ export function useAcpSession({
   const stopIdleChain = useCallback(async () => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
     if (!settled || !acpSessionRef.current || activeTurnRef.current || openAsksRef.current > 0) return;
-    idleStoppedSessionIdRef.current = sessionIdRef.current;
     resumeIdRef.current = sessionIdRef.current;
     await stop();
   }, [stop]);
@@ -802,7 +829,8 @@ export function useAcpSession({
     onToolSettledRef.current = onToolSettled;
     systemPromptAppendixRef.current = systemPromptAppendix;
     stopRef.current = stop;
-  }, [start, stop, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix]);
+    reopenRef.current = reopen;
+  }, [start, stop, reopen, setStatusTracked, autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix]);
 
   useEffect(() => {
     disposedRef.current = false;
@@ -822,6 +850,8 @@ export function useAcpSession({
     activeTurnOutlivesScreen,
     turnStopping,
     error,
+    /** The last Try again ended in the trouble it was meant to end. */
+    failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     slashCommands,
     diagnostics,
     download,
@@ -842,6 +872,8 @@ export function useAcpSession({
     stopTurn,
     stop,
     switchSession,
+    reopen,
+    retry,
     restOn,
   };
 }

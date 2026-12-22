@@ -36,6 +36,11 @@ const bridge = vi.hoisted(() => ({
   holdPrompt: false,
   pendingPrompt: null as number | null,
   failLoad: false,
+  /** The conversations `session/list` answers with. */
+  listed: [] as Array<{ sessionId: string; cwd: string; updatedAt: string }>,
+  /** What `session/new` and `session/prompt` fail with; null answers them. */
+  failNew: null as string | null,
+  failPrompt: null as string | null,
   /** The JSON-RPC code `session/list` fails with; null answers an empty list. */
   failList: null as number | null,
   newSessionId: 's-1',
@@ -107,7 +112,15 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
       );
       return;
     }
+    const refusal = message.method === 'session/new' ? bridge.failNew : message.method === 'session/prompt' ? bridge.failPrompt : null;
+    if (refusal !== null) {
+      queueMicrotask(() =>
+        bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: refusal } })),
+      );
+      return;
+    }
     const result =
+      message.method === 'session/list' && bridge.listed.length > 0 ? { sessions: bridge.listed } :
       message.method === 'session/new' || message.method === 'session/load'
         ? {
             sessionId: message.method === 'session/new' ? bridge.newSessionId : 's-1',
@@ -216,6 +229,9 @@ afterEach(() => {
   bridge.holdPrompt = false;
   bridge.pendingPrompt = null;
   bridge.failLoad = false;
+  bridge.listed = [];
+  bridge.failNew = null;
+  bridge.failPrompt = null;
   bridge.failList = null;
   bridge.newSessionId = 's-1';
   bridge.prepare = null;
@@ -2349,7 +2365,7 @@ describe('a conversation put away with nothing to do', () => {
     await act(async () => { await view.result.current.stop(); });
   });
 
-  it('clears the transcript when the put-away conversation cannot be resumed', async () => {
+  it('keeps the transcript and says so when the put-away conversation cannot be reopened', async () => {
     const view = await ready();
     await act(async () => { say('Four sources are waiting.'); });
     vi.useFakeTimers();
@@ -2360,11 +2376,120 @@ describe('a conversation put away with nothing to do', () => {
     await startAgain(view);
     expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true);
     expect(view.result.current.status).toBe('ready');
-    expect(view.result.current.events).toEqual([]);
+    expect(view.result.current.events).toEqual([
+      expect.objectContaining({ kind: 'agent', text: 'Four sources are waiting.' }),
+      expect.objectContaining({ kind: 'notice', text: 'not-reopened' }),
+    ]);
     await act(async () => { await view.result.current.stop(); });
   });
 });
 
+describe('trying again after a failure', () => {
+  const loaded = () => bridge.sent.filter((m) => m.method === 'session/load').map((m) => (m.params as { sessionId: string }).sessionId);
+  const count = (method: string) => bridge.sent.filter((m) => m.method === method).length;
+  const reported = (update: Record<string, unknown>) =>
+    bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update } }));
+
+  async function begin(act_: () => Promise<unknown>, at: number) {
+    let going!: Promise<unknown>;
+    act(() => { going = act_(); });
+    await waitFor(() => expect(bridge.starts).toBe(at));
+    await act(async () => { bridge.release?.(); await going; });
+  }
+  async function opened(options: { resumeLatest?: boolean } = {}) {
+    const view = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', ...options }));
+    await begin(() => view.result.current.start(), 1);
+    return view.result;
+  }
+
+  it('reopens the same session with its transcript, sends nothing, and drops the failure the agent also said', async () => {
+    const result = await opened();
+    await act(async () => { await result.current.send('What is a refund?'); });
+    bridge.failPrompt = 'Internal error: Failed to authenticate: OAuth session expired';
+    bridge.holdPrompt = true;
+    let sent!: Promise<unknown>;
+    act(() => { sent = result.current.send('And a chargeback?'); });
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    await act(async () => {
+      reported({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Failed to authenticate: OAuth session expired' } });
+      bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, error: { code: -32603, message: bridge.failPrompt } }));
+      await sent;
+    });
+    expect(result.current.status).toBe('error');
+    const prompts = count('session/prompt');
+
+    await begin(() => result.current.retry(), 2);
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.sessionId).toBe('s-1');
+    expect(loaded()).toEqual(['s-1']);
+    expect(count('session/new')).toBe(1);
+    expect(count('session/prompt')).toBe(prompts);
+    expect(result.current.events.map((event) => 'text' in event && event.text)).toEqual(['What is a refund?', 'And a chargeback?']);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('asks for the same session again when neither it nor a new one opened, and calls that the same failure', async () => {
+    const result = await opened();
+    bridge.failPrompt = 'fetch failed';
+    await act(async () => { await result.current.send('What is a refund?'); });
+    expect(result.current.failedAgain).toBe(false);
+    bridge.failLoad = true;
+    bridge.failNew = 'fetch failed';
+    await begin(() => result.current.retry(), 2);
+    expect(result.current).toMatchObject({ status: 'error', failedAgain: true });
+    expect(result.current.events.some((event) => event.kind === 'notice')).toBe(false);
+
+    bridge.failLoad = false;
+    bridge.failNew = null;
+    bridge.failPrompt = null;
+    await begin(() => result.current.retry(), 3);
+    expect(loaded()).toEqual(['s-1', 's-1']);
+    expect(result.current).toMatchObject({ status: 'ready', failedAgain: false, sessionId: 's-1' });
+    await act(async () => { await result.current.send('What is a refund?'); });
+    bridge.failPrompt = 'fetch failed';
+    await act(async () => { await result.current.send('And a chargeback?'); });
+    expect(result.current.failedAgain, 'a completed turn ended the first failure').toBe(false);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('starts as the first start would have when nothing had opened, the latest conversation included', async () => {
+    bridge.listed = [{ sessionId: 's-1', cwd: '/vault', updatedAt: '2026-12-20T00:00:00Z' }];
+    bridge.failLoad = true;
+    bridge.failNew = 'fetch failed';
+    const result = await opened({ resumeLatest: true });
+    expect(result.current.status).toBe('error');
+    bridge.failLoad = false;
+    await begin(() => result.current.retry(), 2);
+    expect(result.current.status).toBe('ready');
+    expect(loaded()).toEqual(['s-1', 's-1']);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('is an error of its own when the process ends in the middle of an answer, and not when the person had pressed Stop', async () => {
+    const result = await opened();
+    bridge.holdPrompt = true;
+    act(() => { void result.current.send('What is a refund?'); });
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    await act(async () => { bridge.exits.get('acp-1')?.(); });
+    expect(result.current).toMatchObject({ status: 'exited', error: 'agent-exited' });
+    expect(result.current.events.map((event) => event.kind)).toEqual(['user']);
+
+    await begin(() => result.current.retry(), 2);
+    expect(result.current).toMatchObject({ status: 'ready', error: null });
+    bridge.pendingPrompt = null;
+    act(() => { void result.current.send('What is a refund?'); });
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    act(() => result.current.stopTurn());
+    await act(async () => { bridge.exits.get('acp-2')?.(); });
+    expect(result.current.error).toBeNull();
+    await waitFor(() => expect(bridge.starts).toBe(3));
+    await act(async () => { bridge.release?.(); });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(loaded()).toEqual(['s-1', 's-1']);
+    await act(async () => { await result.current.stop(); });
+  });
+});
 describe('explicit investigation prompt guard', () => {
   const servers=[{name:'atlas-vault',command:'/verified/mcp',args:[],env:[{name:'OATLAS_WRITE_CONSENT',value:'on'}]}];
   async function ready() {

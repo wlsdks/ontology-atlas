@@ -83,10 +83,13 @@ export function useAgentDoctor(
       setBusy(busyKey);
       setFailed(false);
       try {
-        setChecks(await change());
+        const after = await change();
+        setChecks(after);
         onChanged?.();
+        return after;
       } catch {
         setFailed(true);
+        return null;
       } finally {
         setBusy(null);
       }
@@ -102,6 +105,11 @@ export function useAgentDoctor(
     () => applyChange('reset', () => resetAgentConnection(runtimeId)),
     [applyChange, runtimeId],
   );
+
+  const signIn = useCallback(async () => {
+    const login = (await fix('login'))?.find((check) => check.id === 'login');
+    return login !== undefined && login.state !== 'problem';
+  }, [fix]);
 
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */
   const [installPlan, setInstallPlan] = useState<string | null>(null);
@@ -487,8 +495,8 @@ export function useAgentDoctor(
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. */
-    signIn: () => fix('login'),
+    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers whether it worked. */
+    signIn,
     signingIn: busy === 'login',
   };
 }

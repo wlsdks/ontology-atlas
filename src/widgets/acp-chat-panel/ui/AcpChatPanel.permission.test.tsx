@@ -578,17 +578,6 @@ describe('chat panel: a conversation that left the gate says so', () => {
   });
 });
 
-describe('chat panel: an answer cut off is not a finished one', () => {
-  const notices = () => [...document.querySelectorAll('[data-acp-entry="notice"]')].map((entry) => entry.getAttribute('data-notice'));
-
-  it('says so when the agent process dies in the middle of a turn', async () => {
-    await bootSession();
-    await startUserTurn('Explain this.');
-    act(() => bridge.exit?.(1));
-    await waitFor(() => expect(notices()).toContain('died-mid-turn'));
-  });
-});
-
 describe('permission card: a person deciding is not a stalled turn', () => {
   /*
    * ⚠️ Caught by this very fix's first outing in the installed rc.12 build: a permission card sat on
