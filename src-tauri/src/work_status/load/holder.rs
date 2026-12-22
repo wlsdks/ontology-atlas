@@ -48,3 +48,17 @@ pub(crate) fn holder_of(
         Holder::Outside
     }
 }
+
+/// The agent `process` runs for, as `holder_of` finds it: the Atlas conversation it lies in, else
+/// the nearest agent program at or above it. O(ancestor chain).
+pub(super) fn agent_of(
+    process: &ProcessFacts,
+    by_pid: &HashMap<u32, &ProcessFacts>,
+    acp_pids: &[u32],
+) -> Option<u32> {
+    acp_session_of(process, by_pid, acp_pids).or_else(|| {
+        self_and_ancestors(process, by_pid)
+            .find(|above| above.tool.is_some())
+            .map(|agent| agent.pid)
+    })
+}
