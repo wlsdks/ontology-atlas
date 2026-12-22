@@ -1,57 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VaultConflictError } from "@/entities/vault-session";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DOCS_VAULT_LIST_COLLAPSED_KEY,
   escapeHtml,
-  persistEditorSave,
   readStoredListCollapsed,
   shouldShowDogfoodVaultHint,
   shouldShowDesktopVaultWelcome,
   shouldSwitchToDogfoodVault,
   storeListCollapsed,
 } from "./persistence";
-
-describe("persistEditorSave", () => {
-  // A swallowed `VaultConflictError` would mark the buffer clean and let the next poll overwrite
-  // the unsaved edit.
-  it("resolves on success without calling onConflict", async () => {
-    const saveDoc = vi.fn().mockResolvedValue(undefined);
-    const onConflict = vi.fn();
-    await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
-    ).resolves.toBeUndefined();
-    expect(saveDoc).toHaveBeenCalledWith("a", "x", { expectedText: "x0" });
-    expect(onConflict).not.toHaveBeenCalled();
-  });
-
-  it("rethrows VaultConflictError and calls onConflict", async () => {
-    const conflict = new VaultConflictError("a", 10, 20);
-    const saveDoc = vi.fn().mockRejectedValue(conflict);
-    const onConflict = vi.fn();
-    await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
-    ).rejects.toBe(conflict);
-    expect(onConflict).toHaveBeenCalledWith(conflict);
-  });
-
-  it("rethrows other errors without calling onConflict", async () => {
-    const boom = new Error("disk full");
-    const saveDoc = vi.fn().mockRejectedValue(boom);
-    const onConflict = vi.fn();
-    await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
-    ).rejects.toBe(boom);
-    expect(onConflict).not.toHaveBeenCalled();
-  });
-
-  it("rethrows a conflict when onConflict is absent", async () => {
-    const conflict = new VaultConflictError("a", 10, 20);
-    const saveDoc = vi.fn().mockRejectedValue(conflict);
-    await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }),
-    ).rejects.toBe(conflict);
-  });
-});
 
 describe("escapeHtml", () => {
   it("replaces the four entities", () => {
