@@ -1,6 +1,8 @@
 /** The macOS app: readiness, ACP registry, performance budgets, runtime split, and the native vault bridge. */
 import { readFileSync } from 'node:fs';
 
+import { docTestRules } from './rust-doc-tests.mjs';
+
 /**
  * A panic in a Tauri sync command runs on the main thread and aborts the app, so `unwrap`, slice
  * indexing and `panic!` in non-test Rust are findings (`[workspace.lints.clippy]` in
@@ -83,9 +85,9 @@ export function rustCrateTestRow(
   };
 }
 
-/** Whether `command` is a row of `rustCrateTestRow`, which needs a native toolchain. */
+/** Whether `command` runs a crate's own tests, a row of `rustCrateTestRow` or its doc-tests: each needs a native toolchain. */
 export function isRustCrateTestCommand(command) {
-  return new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST}(?: -p [a-z0-9_-]+)+$`).test(command);
+  return docTestRules.some((rule) => rule.command === command) || new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST}(?: -p [a-z0-9_-]+)+$`).test(command);
 }
 
 export const rules = [
@@ -179,6 +181,7 @@ export const rules = [
     reason: 'Rust or its workflow changed — every file a crate reads must start the Rust workflow on a pull request',
     matches: [...RUST_LINT_INPUTS, /^\.github\/workflows\/windows-beta-check\.yml$/, /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/],
   },
+  ...docTestRules,
   {
     order: 380,
     command: 'pnpm desktop:check',
