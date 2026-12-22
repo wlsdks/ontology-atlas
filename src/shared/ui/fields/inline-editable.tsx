@@ -50,9 +50,11 @@ export function InlineEditable({
   const [editing, setEditing] = useState(false);
   // Null until something is typed: an untouched field follows a change from outside instead of writing the old words back.
   const [typed, setDraft] = useState<string | null>(null);
+  const [startedFrom, setStartedFrom] = useState(value);
   const draft = typed ?? value;
+  const nothingTyped = typed === null || typed === startedFrom;
   const [saving, setSaving] = useState(false);
-  useTypedWords(editing && draft.trim() !== "" && draft !== value);
+  useTypedWords(editing && !nothingTyped && draft.trim() !== "" && draft !== value);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -74,6 +76,12 @@ export function InlineEditable({
     setEditing(true);
   };
 
+  const type = (next: string) => {
+    const from = typed === null ? value : startedFrom;
+    setStartedFrom(from);
+    setDraft(next === from && next === value ? null : next);
+  };
+
   const cancel = () => {
     setDraft(null);
     setEditing(false);
@@ -82,7 +90,7 @@ export function InlineEditable({
   const commit = async () => {
     if (saving) return;
     const next = draft.trim();
-    if (next === value) {
+    if (nothingTyped || next === value) {
       setEditing(false);
       return;
     }
@@ -145,7 +153,7 @@ export function InlineEditable({
     const sharedProps = {
       value: draft,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        setDraft(e.target.value),
+        type(e.target.value),
       onBlur: () => void commit(),
       onKeyDown: handleKeyDownEdit,
       "aria-label": ariaLabel,
