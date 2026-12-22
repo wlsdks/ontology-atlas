@@ -1990,7 +1990,8 @@ add('writes', 'patch-concept-frontmatter-and-body', { vault: 'storefront' }, [
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { kind: 'element' } }),
   call('patch_concept', { slug: 'capabilities/cart' }),
   call('patch_concept', { slug: 'capabilities/nonexistent', body: 'x' }),
-  call('patch_concept', { slug: 'capabilities/cart', frontmatter: { weight: 0.125, tie: 2.5, big: 1e21, small: 5e-7, neg: -0, long: 0.1234567890123456789, whole: 3.0 } }),
+  call('patch_concept', { slug: 'capabilities/cart', frontmatter: { weight: 0.125, tie: 2.5, small: 5e-7, neg: -0, long: 0.1234567890123456789, whole: 3.0 } }),
+  call('patch_concept', { slug: 'capabilities/cart', frontmatter: { big: 1e21 } }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { __proto__x: 'y', constructor: 'c', 10: 'ten', 2: 'two', b: 'letter' } }),
   call('get_concepts', { slugs: ['capabilities/cart'], body: 'full' }),
 ]);
