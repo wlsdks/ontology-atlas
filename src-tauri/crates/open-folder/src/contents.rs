@@ -29,7 +29,7 @@ pub(crate) fn contents_of(
         }
         shape.wiki |= is_wiki;
         if is_under(&note.slug, ORGANIZATION_DIR) {
-            shape.organization = true;
+            shape.organization |= is_organization_note(note);
             organization_documents += u32::from(is_drawn_organization_document(note));
         }
         shape.map |=
@@ -55,6 +55,17 @@ pub(crate) fn contents_of(
 fn is_under(slug: &str, folder: &str) -> bool {
     slug.strip_prefix(folder)
         .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The folder's furniture (`_template.md`) or a note that says what it is: prose about a company in a
+/// folder called `organization` makes no organization folder.
+fn is_organization_note(note: &DocumentRow) -> bool {
+    tail(&note.slug).starts_with('_')
+        || ["type", "kind"].iter().any(|key| {
+            note.frontmatter
+                .text(key)
+                .is_some_and(|name| !name.trim().is_empty())
+        })
 }
 
 /// One of the seven types, and not the folder's furniture: `_template.md`, `_log.md`.
@@ -97,7 +108,7 @@ mod tests {
             organization_documents: true,
             ..organization
         };
-        let cases: [(&str, &str, FolderShape); 13] = [
+        let cases: [(&str, &str, FolderShape); 14] = [
             ("project.md", "kind: project", map),
             ("notes/a.md", "kind: invented", map),
             ("notes/a.md", "title: A", none),
@@ -111,6 +122,7 @@ mod tests {
             ("organization/roles/lead.md", "type: Role", organization),
             ("organization/roles/lead.md", "type: role", drawn),
             ("organization/roles/lead.md", "kind: domain", organization),
+            ("organization/team.md", "title: Our team", none),
         ];
         for (path, frontmatter, shape) in cases {
             let held = contents(&[(path, frontmatter)]);
