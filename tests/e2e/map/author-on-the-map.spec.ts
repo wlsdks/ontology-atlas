@@ -93,6 +93,14 @@ test('adding inside a capability, searching from the relation editor, and leavin
     await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo' }).first().click();
     await expect.poll(() => readDesktopFile(page, 'capabilities/refunds.md'), { timeout: 15_000 }).toBe(before);
 
+    await editor.getByTestId('meaning-editor-relation-row').first().focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    const search = page.getByRole('dialog').getByRole('combobox');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveCount(0);
+    await expect(editor).toHaveAttribute('data-meaning-editor-step', 'list');
+
     await editor.getByTestId('meaning-editor-add').click();
     await expect(editor.getByTestId('meaning-editor-target-matches')).toBeVisible();
     await page.keyboard.press('Escape');
