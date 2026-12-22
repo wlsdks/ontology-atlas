@@ -356,14 +356,16 @@ fn press_abort(repo_root: &Path, question: &str) -> Result<GitAbortAnswer, Strin
     if !plan.waits.is_empty() || plan.question(repo_root, &stopped, merged) != question {
         return Ok(GitAbortAnswer::Changed);
     }
-    Ok(match abort::abort(repo_root, &stopped, merged, &plan)? {
-        Aborted::Done { put_back } => GitAbortAnswer::Aborted {
-            put_back,
-            kept: plan.kept(),
+    Ok(
+        match abort::abort(repo_root, &stopped, merged, &plan, question)? {
+            Aborted::Done { put_back } => GitAbortAnswer::Aborted {
+                put_back,
+                kept: plan.kept(),
+            },
+            Aborted::Changed => GitAbortAnswer::Changed,
+            Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
         },
-        Aborted::Changed => GitAbortAnswer::Changed,
-        Aborted::Refused(reason) => GitAbortAnswer::Refused { reason },
-    })
+    )
 }
 
 /// `answer`, or the lock of the index that kept Git from it. It is never deleted.

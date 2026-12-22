@@ -12,10 +12,10 @@ use crate::git::classify::first_nonempty_line;
 use crate::git::document::withheld::GuardedChange;
 use crate::git::held_text::{Act, Left, Standing, Taking};
 use crate::git::merge_stop::conflicts::is_withheld;
-use crate::git::merge_stop::entries::{Entries, Index, put, tree};
+use crate::git::merge_stop::entries::{Entries, Index, tree};
 use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
-use crate::git::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
+use crate::git::merge_stop::way_back::{IndexBefore, SetAside};
 use crate::git::runner::{git_command, hardened_repository, run_git};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
@@ -36,42 +36,42 @@ pub(in super::super) fn abort(
     stopped: &Stopped,
     merged: &Merged,
     plan: &Plan,
+    question: &str,
 ) -> Result<Aborted, String> {
     // Refuses a repository with a filter that Atlas does not start, before anything changes.
     git_command(repo_root, &ABORT)?;
     let withheld = withheld(repo_root, &plan.kept)?;
+    let known = &stopped.index;
+    let Some(index) = IndexBefore::read(repo_root, &stopped.git_dir, known)? else {
+        return Ok(Aborted::Changed);
+    };
     let mut press = Press {
         repo_root,
         stopped,
         merged,
         plan,
-        index: IndexBefore::read(repo_root, &stopped.git_dir)?,
+        question,
+        index,
         aside: SetAside::of(Act::Abort),
         seen: BTreeMap::new(),
     };
     let mut taking = Taking::begin(Act::Abort, repo_root);
     let ended = press.run(&mut taking, &withheld);
     if ended != Ok(Ended::Aborted) {
-        let index = press.index.put_back();
+        let index = press.index.put_back(known);
         press.aside.give_back(repo_root)?;
-        if !index? {
-            // Another program staged something meanwhile, and the person's own files are on disk.
-            return Ok(Aborted::Changed);
-        }
+        index?;
         return ended.map(|ended| match ended {
             Ended::Refused(reason) => Aborted::Refused(reason),
             Ended::Aborted | Ended::Changed => Aborted::Changed,
         });
     }
-    let after = After::read(repo_root, &stopped.head);
+    let after = After::read(repo_root, &stopped.head, &plan.kept);
     let put_back = taking.finish(|path| {
         let after = after.as_ref();
         after.map_or(Left::Unknown, |after| after.left(repo_root, path))
     });
     press.aside.throw_away();
-    for path in plan.named() {
-        clear_folders(repo_root, path);
-    }
     Ok(Aborted::Done { put_back })
 }
 
@@ -87,6 +87,7 @@ struct Press<'a> {
     stopped: &'a Stopped,
     merged: &'a Merged,
     plan: &'a Plan,
+    question: &'a str,
     index: IndexBefore<'a>,
     aside: SetAside,
     /// What stands at each named place until Git takes it.
@@ -103,8 +104,7 @@ impl Press<'_> {
             .map(|(path, entry)| (path.as_str(), entry.as_ref()))
             .collect();
         if !unstaged.is_empty() {
-            put(self.repo_root, &unstaged)?;
-            self.index.note()?;
+            self.index.change(&unstaged)?;
         }
         if !self.is_as_planned()? {
             return Ok(Ended::Changed);
@@ -132,7 +132,11 @@ impl Press<'_> {
                 return false;
             }
         }
-        true
+        // What is seen from now on is what the question was about.
+        let asked = self
+            .plan
+            .question(self.repo_root, self.stopped, self.merged);
+        asked == self.question
     }
 
     /// Puts each edit that Git would refuse to abort over aside, and the staged text in its place.
@@ -176,8 +180,11 @@ impl Press<'_> {
         let plan = Plan::read(self.repo_root, &now, self.merged)?;
         let is_nothing_new = plan.unstaged.is_empty() && plan.waits.is_empty();
         let mut named = plan.named();
+        let is_staged_as_before =
+            |path: &str| now.index.entries.get(path) == self.stopped.index.entries.get(path);
         Ok(is_nothing_new
             && named.all(|path| self.plan.named().any(|planned| planned == path))
+            && self.plan.named().all(is_staged_as_before)
             && self
                 .seen
                 .iter()
@@ -201,11 +208,17 @@ struct After {
     committed: Entries,
     staged: Entries,
     edited: BTreeSet<String>,
+    /// Read before all of that, so that a write since is told.
+    lefts: BTreeMap<String, Left>,
 }
 
 impl After {
-    fn read(repo_root: &Path, head: &str) -> Result<Self, String> {
+    fn read(repo_root: &Path, head: &str, kept: &[Kept]) -> Result<Self, String> {
+        let lefts = kept
+            .iter()
+            .map(|kept| (kept.path.clone(), Left::read(repo_root, &kept.path)));
         Ok(Self {
+            lefts: lefts.collect(),
             committed: tree(repo_root, head)?,
             staged: Index::read(repo_root)?.entries,
             edited: edited(repo_root)?,
@@ -219,6 +232,10 @@ impl After {
             Some(_) => self.staged.get(path) == committed && !self.edited.contains(path),
             None => left == Left::Nothing,
         };
-        if is_as_committed { left } else { Left::Unknown }
+        if is_as_committed && self.lefts.get(path) == Some(&left) {
+            left
+        } else {
+            Left::Unknown
+        }
     }
 }

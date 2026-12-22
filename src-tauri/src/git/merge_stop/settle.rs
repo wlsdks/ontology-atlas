@@ -11,6 +11,7 @@ use super::conflicts::{GitConflict, Shape, conflicts};
 use super::entries::{Entry, put, when_free};
 use super::stopped::{Conflict, Stopped};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
+use crate::git::discard::left;
 use crate::git::document::withheld::is_reached_without_links;
 use crate::git::held_files::{bytes_of, readable};
 use crate::git::held_text::{Act, Left, Standing, Taking, is_free};
@@ -121,20 +122,24 @@ impl Press<'_> {
                 return Ok(GitSettleAnswer::Asks);
             }
         }
+        let known = &self.stopped.index;
+        let index = IndexBefore::read(repo_root, &self.stopped.git_dir, known)?;
+        let Some(mut index) = index else {
+            return Ok(GitSettleAnswer::Changed);
+        };
         let mut aside = SetAside::of(Act::Side);
         if stands && !aside.take(repo_root, path, &self.as_seen)? {
             aside.give_back(repo_root)?;
             return Ok(GitSettleAnswer::Changed);
         }
-        let mut index = IndexBefore::read(repo_root, &self.stopped.git_dir)?;
         if let Err(error) = write(repo_root, path, entry, &mut index) {
             aside.note(repo_root);
-            let index = index.put_back();
+            let index = index.put_back(known);
             aside.give_back(repo_root)?;
             index?;
             return Err(error);
         }
-        let put_back = taking.finish(|path| Left::read(repo_root, path));
+        let put_back = taking.finish(|path| written(repo_root, path, entry));
         aside.throw_away();
         if entry.is_none() {
             clear_folders(repo_root, path);
@@ -224,6 +229,20 @@ fn can_run(_found: &std::fs::Metadata) -> bool {
     false
 }
 
+/// What stands at `path` when it is `entry`, or nothing where there is none. Any other text there is of
+/// somebody who wrote it since.
+fn written(repo_root: &Path, path: &str, entry: Option<&Entry>) -> Left {
+    if entry.is_some() {
+        return left(repo_root, ":0", path);
+    }
+    let left = Left::read(repo_root, path);
+    if left == Left::Nothing {
+        left
+    } else {
+        Left::Unknown
+    }
+}
+
 /// `entry` in the index and, where nothing stands, on disk.
 fn write(
     repo_root: &Path,
@@ -231,8 +250,7 @@ fn write(
     entry: Option<&Entry>,
     index: &mut IndexBefore<'_>,
 ) -> Result<(), String> {
-    put(repo_root, &[(path, entry)])?;
-    index.note()?;
+    index.change(&[(path, entry)])?;
     if entry.is_some() {
         write_staged(repo_root, &[path])?;
     }

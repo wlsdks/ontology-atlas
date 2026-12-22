@@ -1,12 +1,13 @@
 //! What a press can take back while Git has not done its part: the files it set aside, and the
 //! person's index as it was.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::entries::{Index, when_free};
+use super::entries::{Entry, Index, put, put_as_in, when_free};
 use crate::coded_error::coded;
 use crate::git::held_text::{Act, Aside, Left};
 
@@ -18,41 +19,88 @@ pub(super) struct IndexBefore<'a> {
     bytes: Vec<u8>,
     /// Git compares it with the times of the files to tell which it has to read again.
     written: SystemTime,
-    /// The entries as the press left them, once it has changed some.
-    after: Option<Index>,
+    /// The entries as the press makes them.
+    after: Index,
 }
 
+/// Git may write the same entries again at any moment, as `git status` does with their times.
+const READS_OF_AN_INDEX: usize = 3;
+
 impl<'a> IndexBefore<'a> {
-    pub(super) fn read(repo_root: &'a Path, git_dir: &Path) -> Result<Self, String> {
+    /// `None` when its entries are no longer the `known` ones.
+    pub(super) fn read(
+        repo_root: &'a Path,
+        git_dir: &Path,
+        known: &Index,
+    ) -> Result<Option<Self>, String> {
         let file = git_dir.join("index");
-        let read = || {
+        let read = || -> std::io::Result<_> {
             let written = fs::metadata(&file)?.modified()?;
             Ok((fs::read(&file)?, written))
         };
-        let (bytes, written) = read().map_err(|error| not_kept(&error))?;
-        Ok(Self {
-            repo_root,
-            file,
-            bytes,
-            written,
-            after: None,
-        })
+        let read = || read().map_err(|error| not_kept(&error));
+        for _ in 0..READS_OF_AN_INDEX {
+            let (bytes, written) = read()?;
+            if Index::read(repo_root)? != *known {
+                return Ok(None);
+            }
+            if read()? == (bytes.clone(), written) {
+                return Ok(Some(Self {
+                    repo_root,
+                    file,
+                    bytes,
+                    written,
+                    after: known.clone(),
+                }));
+            }
+        }
+        Ok(None)
     }
 
-    /// Notes what the press made of it: any other entries later are another program's.
-    pub(super) fn note(&mut self) -> Result<(), String> {
-        self.after = Some(Index::read(self.repo_root)?);
-        Ok(())
+    /// Gives the index `entries` as [`put`] does. Any other entries later are another program's.
+    pub(super) fn change(&mut self, entries: &[(&str, Option<&Entry>)]) -> Result<(), String> {
+        for (path, entry) in entries {
+            self.after.unmerged.remove(*path);
+            match entry {
+                Some(entry) => self
+                    .after
+                    .entries
+                    .insert((*path).to_string(), (*entry).clone()),
+                None => self.after.entries.remove(*path),
+            };
+        }
+        put(self.repo_root, entries)
     }
 
-    /// `false` when another program has changed it since; its entries then stand.
-    pub(super) fn put_back(&self) -> Result<bool, String> {
-        let Some(after) = &self.after else {
-            return Ok(true);
-        };
+    /// An entry that another program made since stands.
+    pub(super) fn put_back(&self, known: &Index) -> Result<(), String> {
+        if self.after == *known || self.put_whole_back(known)? {
+            return Ok(());
+        }
+        let now = Index::read(self.repo_root)?;
+        let names = self.after.entries.keys().chain(known.entries.keys());
+        let names: BTreeSet<&str> = names
+            .chain(known.unmerged.keys())
+            .map(String::as_str)
+            .filter(|name| !self.after.is_same_at(name, known))
+            .filter(|name| self.after.is_same_at(name, &now))
+            .collect();
+        put_as_in(
+            self.repo_root,
+            &names.into_iter().collect::<Vec<_>>(),
+            known,
+        )
+    }
+
+    /// `false` when it is no longer as the press made it.
+    fn put_whole_back(&self, known: &Index) -> Result<bool, String> {
         when_free(|| {
             let lock = Lock::take(self.file.with_extension("lock")).map_err(|it| not_kept(&it))?;
-            if Index::read(self.repo_root)? != *after {
+            let now = Index::read(self.repo_root)?;
+            if now == *known {
+                return Ok(true);
+            }
+            if now != self.after {
                 return Ok(false);
             }
             self.write(lock).map_err(|error| not_kept(&error))?;
