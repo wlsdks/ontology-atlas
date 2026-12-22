@@ -601,7 +601,7 @@ pub async fn git_briefing_public_inventory(
     let transfer_deadline = deadline
         .checked_sub(Duration::from_secs(5))
         .unwrap_or(deadline);
-    let mut owned = crate::llm::requests::registry().claim(window.label(), &request_id)?;
+    let mut claimed = crate::llm::requests::registry().claim(window.label(), &request_id)?;
     let owner = window.label().to_string();
     let cancelled = Arc::new(AtomicBool::new(false));
     let worker_cancelled = cancelled.clone();
@@ -680,7 +680,7 @@ pub async fn git_briefing_public_inventory(
         }
         Ok(out)
     });
-    match futures_util::future::select(Box::pin(worker), Box::pin(&mut owned.receiver)).await {
+    match futures_util::future::select(Box::pin(worker), Box::pin(&mut claimed.receiver)).await {
         futures_util::future::Either::Left((result, _)) => {
             result.map_err(|_| "unavailable".to_string())?
         }

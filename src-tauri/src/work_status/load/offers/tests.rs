@@ -65,7 +65,8 @@ fn a_full_table_drops_the_offer_made_longest_ago() {
     let mut offers = Offers::default();
     let root = Path::new(ROOT);
     let now = Instant::now();
-    let ids: Vec<u64> = (0..MAX_OFFERS as u32)
+    let ids: Vec<u64> = (0..)
+        .take(MAX_OFFERS)
         .map(|pid| offers.offer(root, target(100 + pid), now).id)
         .collect();
     offers.offer(root, target(100), now);

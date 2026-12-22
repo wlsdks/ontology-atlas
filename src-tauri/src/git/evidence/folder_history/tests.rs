@@ -126,13 +126,13 @@ fn a_shallow_clone_dates_what_its_history_holds() {
     scratch.commit("docs/late.md", "late");
     let clones = crate::test_folder::TestFolder::new("folder-history-clone");
     let clone = clones.join("clone");
-    let cloned = std::process::Command::new("git")
+    let output = std::process::Command::new("git")
         .args(["clone", "-q", "--depth", "2"])
         .arg(format!("file://{}", scratch.work.display()))
         .arg(&clone)
         .output()
         .unwrap();
-    assert!(cloned.status.success());
+    assert!(output.status.success());
     let history = read(
         &KeptDates::default(),
         &clone.join("docs"),

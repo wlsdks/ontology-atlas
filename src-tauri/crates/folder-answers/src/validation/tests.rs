@@ -161,7 +161,10 @@ fn every_finding_counted_is_listed_on_its_document() {
         .map(|problems| problems.issues.len() + problems.dangling.len())
         .sum();
     let counts = folder.counts();
-    assert_eq!(listed as u32, counts.errors + counts.warnings);
+    assert_eq!(
+        u32::try_from(listed).unwrap(),
+        counts.errors + counts.warnings
+    );
     assert_eq!(folder.codes("capabilities/contained", None), [""; 0]);
     let twin = folder.codes("capabilities/twin", None);
     assert_eq!(

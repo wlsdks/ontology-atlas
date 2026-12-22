@@ -11,8 +11,8 @@ use std::fs;
 use std::path::Path;
 
 /// Whole milliseconds since 1970 as the reading a conflict names and a page gets.
-pub(super) fn reading(milliseconds: i128) -> ::confined_files::ModifiedTime {
-    ::confined_files::ModifiedTime::from_nanoseconds(milliseconds * 1_000_000)
+pub(super) fn reading(milliseconds: i64) -> ::confined_files::ModifiedTime {
+    ::confined_files::ModifiedTime::from_nanoseconds(i128::from(milliseconds) * 1_000_000)
 }
 
 /// The answer a save gets when the file is no longer the version it was made from: the crate's
@@ -20,7 +20,7 @@ pub(super) fn reading(milliseconds: i128) -> ::confined_files::ModifiedTime {
 fn changed_on_disk(
     relative_path: &str,
     expected: Option<f64>,
-    current: Option<i128>,
+    current: Option<i64>,
 ) -> ::confined_files::VaultConflict {
     ::confined_files::VaultConflict {
         slug: relative_path.to_string(),
@@ -61,9 +61,9 @@ fn checked(
 
 /// Whether the file now there is the version read: its modification time in whole milliseconds,
 /// as the read returned it. A file gone since is a change too.
-pub(super) fn is_the_version_read(expected: f64, current: Option<i128>) -> bool {
+pub(super) fn is_the_version_read(expected: f64, current: Option<i64>) -> bool {
     let read = ::confined_files::ModifiedTime::from_milliseconds(expected.floor());
-    current == Some(read.whole_milliseconds().into())
+    current == Some(read.whole_milliseconds())
 }
 
 /// A file a person or a tool marked read-only is refused, not replaced: the rename would put a
@@ -99,9 +99,11 @@ mod unix_checks {
     }
 
     /// The modification time in whole milliseconds.
-    pub(super) fn whole_milliseconds(facts: &EntryFacts) -> i128 {
-        i128::from(facts.modified_seconds) * 1000
-            + i128::from(facts.modified_nanoseconds).div_euclid(1_000_000)
+    pub(super) fn whole_milliseconds(facts: &EntryFacts) -> i64 {
+        facts
+            .modified_seconds
+            .saturating_mul(1000)
+            .saturating_add(facts.modified_nanoseconds.div_euclid(1_000_000))
     }
 
     /// The facts of the file at the name, taken from the open file after it was read, when it is
@@ -171,12 +173,12 @@ mod windows_checks {
         }
     }
 
-    pub(super) fn modified_whole_milliseconds(path: &Path) -> io::Result<Option<i128>> {
+    pub(super) fn modified_whole_milliseconds(path: &Path) -> io::Result<Option<i64>> {
         match std::fs::symlink_metadata(path) {
             Ok(metadata) => {
                 let modified =
                     crate::vault::read::whole_milliseconds_since_epoch(metadata.modified()?);
-                Ok(Some(modified.into()))
+                Ok(Some(modified))
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),

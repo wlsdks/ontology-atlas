@@ -81,7 +81,7 @@ fn one_name_sums_its_processes_and_a_sessions_tree_is_not_outside() {
 #[test]
 fn programs_past_forty_are_one_rest() {
     let mut mac = FakeMac::with_cpu();
-    for number in 0..=MAX_PROGRAMS as u32 + 1 {
+    for number in (0_u32..).take(MAX_PROGRAMS + 2) {
         let name = format!("program-{number}");
         mac.add(100 + number, 1, &name, None, "/", u64::from(number) + 1);
     }

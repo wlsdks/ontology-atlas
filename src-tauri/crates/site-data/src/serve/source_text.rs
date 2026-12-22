@@ -33,7 +33,7 @@ pub(super) fn answer_read<T: Serialize>(
         bytes: &bytes,
         byte_length: bytes.len() as u64,
         sha256: sha256_hex(&bytes),
-        mtime_ms: i128::from(file.mtime_ms),
+        mtime_ms: file.mtime_ms,
     };
     serde_json::to_vec(&match reply_for(sent, read) {
         Ok(reply) => Answer::Ok(reply),

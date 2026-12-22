@@ -12,12 +12,12 @@ use std::path::Path;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TauriTextFile {
     text: String,
-    last_modified: i128,
+    last_modified: i64,
 }
 
 #[cfg(test)]
 impl TauriTextFile {
-    pub(crate) fn last_modified(&self) -> i128 {
+    pub(crate) fn last_modified(&self) -> i64 {
         self.last_modified
     }
 
@@ -85,7 +85,7 @@ fn read_text_snapshot(
     vault: &::confined_files::VaultRoot,
     path: &Path,
     after_read: &dyn Fn(usize),
-) -> Result<(String, i128), String> {
+) -> Result<(String, i64), String> {
     let file = path
         .strip_prefix(vault.path())
         .ok()
@@ -360,7 +360,7 @@ mod tests {
 
         let single = super::read_vault_text_file(root.clone(), "old.md".into()).unwrap();
         assert_eq!(single.text, "# 1960");
-        assert_eq!(single.last_modified, expected.into());
+        assert_eq!(single.last_modified, expected);
         let stamped = super::read_stamped_bytes(&note).unwrap();
         assert_eq!(
             i64::from_le_bytes(stamped[..8].try_into().unwrap()),
@@ -372,7 +372,7 @@ mod tests {
             "old.md".into(),
             "# saved".into(),
             crate::vault::save_over::SaveOver::ReadAt(
-                crate::vault::write::reading(expected.into()).milliseconds(),
+                crate::vault::write::reading(expected).milliseconds(),
             ),
         ))
         .unwrap();

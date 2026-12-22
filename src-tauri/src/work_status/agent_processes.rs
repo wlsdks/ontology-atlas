@@ -554,9 +554,9 @@ fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<(ProcessFacts, 
         || name == "codex"
         || (!name.is_empty() && name.chars().all(|c| c.is_ascii_digit() || c == '.'));
     let facts = ProcessFacts {
-        pid: pid as u32,
+        pid: pid.cast_unsigned(),
         parent: info.pbi_ppid,
-        started_at: Some(info.pbi_start_tvsec as i64),
+        started_at: Some(info.pbi_start_tvsec.cast_signed()),
         tool: looks_like_agent
             .then(|| agent_tool(&name, mac_executable(pid).as_deref()))
             .flatten(),
@@ -575,7 +575,7 @@ fn c_text(bytes: &[libc::c_char]) -> String {
     let bytes: Vec<u8> = bytes
         .iter()
         .take_while(|byte| **byte != 0)
-        .map(|byte| *byte as u8)
+        .map(|byte| byte.cast_unsigned())
         .collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }

@@ -220,7 +220,8 @@ fn cores_since(
     cpu_ns: u64,
 ) -> Option<f64> {
     let earlier = previous?;
-    let wall_ns = now.saturating_duration_since(earlier.at).as_nanos() as f64;
+    let wall_ns = now.saturating_duration_since(earlier.at).as_nanos();
+    let wall_ns = answer_format::number::nearest(u64::try_from(wall_ns).unwrap_or(u64::MAX));
     let before = earlier
         .cpu_ns
         .get(&(fact.pid, fact.started_at))
@@ -232,7 +233,7 @@ fn cores_since(
                 .then_some(0)
         });
     Some(before.map_or(0.0, |before| {
-        cpu_ns.saturating_sub(before) as f64 / wall_ns.max(1.0)
+        answer_format::number::nearest(cpu_ns.saturating_sub(before)) / wall_ns.max(1.0)
     }))
 }
 
@@ -553,9 +554,8 @@ fn leased_read(
     asked: Asked<'_>,
 ) -> Option<LoadAnswer> {
     lease.renew();
-    let epoch_seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs() as i64);
+    let epoch_seconds =
+        ::confined_files::epoch_milliseconds(std::time::SystemTime::now()).max(0) / 1000;
     let read = SAMPLER
         .try_lock()
         .ok()?
