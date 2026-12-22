@@ -868,18 +868,86 @@ fn a_hook_that_rewrites_a_document_is_named_and_its_commit_left_to_undo() {
         "printf 'formatted\\n' >> docs/capabilities/pay.md && git add docs/capabilities/pay.md",
     );
     let head = scratch.git(&["rev-parse", "HEAD"]);
-    let result = commit(
-        &journaled(&scratch, &vault),
-        "pass-11",
-        &head,
+    let opened = journaled(&scratch, &vault);
+    let documents = || {
         vec![
             document("capabilities/pay.md", "pay"),
             document("capabilities/refund.md", "refund"),
-        ],
-    );
+        ]
+    };
+    let result = commit(&opened, "pass-11", &head, documents());
     assert_eq!(result.outcome, "committed");
     assert_eq!(result.rewritten, vec!["capabilities/pay.md".to_string()]);
+    assert!(result.disk_differs.is_empty() && result.also_committed.is_empty());
     assert_eq!(scratch.git(&["rev-parse", "HEAD~1"]), head);
+    assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
+    let undo = undo_run(
+        &opened,
+        &result.commit.unwrap(),
+        result.written,
+        "docs: undo",
+        || {},
+    )
+    .unwrap();
+    assert_eq!(undo.outcome, "undone");
+    assert_eq!(undo.undone.len(), 2);
+    assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
+    let [mut pay, _] = <[RecheckDocument; 2]>::try_from(documents()).ok().unwrap();
+    pay.before = read(&scratch, "docs/capabilities/pay.md");
+    pay.after = format!("{}again\n", pay.before);
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        commit(&opened, "pass-12", &head, vec![pay]).outcome,
+        "committed"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_document_that_differs_from_what_was_committed_is_named_and_keeps_what_is_staged() {
+    let (scratch, vault) = vault_in_repository("recheck-hook-disk-differs");
+    hook(
+        &scratch,
+        "printf 'staged\n' >> docs/capabilities/pay.md && git add docs/capabilities/pay.md && printf 'later\n' >> docs/capabilities/pay.md",
+    );
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let result = commit(
+        &journaled(&scratch, &vault),
+        "pass-13",
+        &head,
+        vec![document("capabilities/pay.md", "pay")],
+    );
+    assert_eq!(result.rewritten, ["capabilities/pay.md"]);
+    assert_eq!(result.disk_differs, ["capabilities/pay.md"]);
+    assert!(read(&scratch, "docs/capabilities/pay.md").ends_with("staged\nlater\n"));
+    assert!(
+        scratch
+            .git(&["diff", "--cached", "--name-only"])
+            .contains("pay.md"),
+        "the index is left as it was"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn files_a_hook_adds_to_the_commit_are_named_and_no_document_is_blamed() {
+    let (scratch, vault) = vault_in_repository("recheck-hook-adds-files");
+    fs::write(scratch.work.join("pay.ts"), "pay(1);\n").unwrap();
+    scratch.git(&["add", "pay.ts"]);
+    scratch.git(&["commit", "-qm", "code"]);
+    fs::write(scratch.work.join("pay.ts"), "unfinished\n").unwrap();
+    hook(&scratch, "git add -u");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let result = commit(
+        &journaled(&scratch, &vault),
+        "pass-14",
+        &head,
+        vec![document("capabilities/pay.md", "pay")],
+    );
+    assert_eq!(result.outcome, "committed");
+    assert!(result.rewritten.is_empty());
+    assert_eq!(result.also_committed, ["pay.ts"]);
+    assert_eq!(read(&scratch, "pay.ts"), "unfinished\n");
 }
 
 /// Runs `during` once the documents are written and before they are committed.

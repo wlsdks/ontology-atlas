@@ -611,6 +611,13 @@ pub struct RecheckCommit {
     /// Documents of a page's press whose code is no longer what the person saw, left as they are.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     code_moved: Vec<String>,
+    /// Of `rewritten`, the documents whose text on disk is not the committed one, so no undo can
+    /// take them back.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    disk_differs: Vec<String>,
+    /// Files a hook put in the commit beside the documents, by their path in the repository.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    also_committed: Vec<String>,
 }
 
 struct Vault {
@@ -792,6 +799,47 @@ impl Vault {
         self.journal
             .as_deref()
             .unwrap_or_else(|| Path::new(&self.root))
+    }
+
+    /// Whether the document on disk is the committed one, its line endings aside.
+    fn is_as_committed(&self, relative: &str, repo_path: &str) -> bool {
+        let (Some(on_disk), Some(committed)) =
+            (self.read(relative), self.committed("HEAD", repo_path))
+        else {
+            return false;
+        };
+        with_line_endings_of(&committed, &on_disk) == on_disk
+    }
+
+    /// Whether the document stands on disk as committed. `git commit --only` leaves the index with
+    /// the text from before a hook altered it, which no run or undo would touch again, so the index
+    /// follows the commit; it is left alone when the document differs, as it may hold a person's work.
+    fn settle_index(&self, relative: &str, repo_path: &str) -> bool {
+        if !self.is_as_committed(relative, repo_path) {
+            return false;
+        }
+        if !self.clean_at_head(repo_path) {
+            let args = ["reset", "-q", "--", repo_path];
+            if let Err(error) = run_git_with_deadline(&self.repo_root, &args, self.commit_deadline)
+            {
+                log::warn!("a committed document's index entry could not be renewed: {error}");
+            }
+        }
+        true
+    }
+
+    /// The files other than `repo_paths` that differ between `from` and `HEAD`.
+    fn also_committed(&self, from: &str, repo_paths: &[String]) -> Vec<String> {
+        let Some(changed) = listed::changed_files(&self.repo_root, from, "HEAD") else {
+            log::warn!("the files of a recheck's commit could not be read");
+            return Vec::new();
+        };
+        let mut others: Vec<String> = changed
+            .into_iter()
+            .filter(|file| !repo_paths.contains(file))
+            .collect();
+        others.sort_unstable();
+        others
     }
 
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
@@ -1037,7 +1085,11 @@ fn commit_in_turn(
             vault.remove_pending();
             result.outcome = "committed";
             result.commit = vault.head();
+            result.also_committed = vault.also_committed(expected_head, &repo_paths);
             for (document, repo_path) in taken {
+                if !vault.settle_index(&document.path, &repo_path) {
+                    result.disk_differs.push(document.path.clone());
+                }
                 let as_written = vault.read(&document.path).as_deref()
                     == Some(document.after.as_str())
                     && vault.clean_at_head(&repo_path);
@@ -1278,7 +1330,10 @@ fn undo_run(
         Ok(()) => {
             result.outcome = "undone";
             result.commit = vault.head();
-            result.undone = written.into_iter().map(|(path, ..)| path).collect();
+            for (path, repo_path, ..) in written {
+                vault.settle_index(&path, &repo_path);
+                result.undone.push(path);
+            }
         }
         Err(stop) => {
             restore_undo(vault, &written, &mut result);

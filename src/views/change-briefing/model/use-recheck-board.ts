@@ -247,7 +247,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const named = (keys: readonly string[]) => rowsBy(keys).map((row) => row.name);
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
-        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), listed, scope, place };
+        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), alsoCommitted: outcome.alsoCommitted, listed, scope, place };
         desk.change((now) => ({ presses: { ...now.presses, [id]: press } }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
@@ -276,7 +276,8 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const left = press.rows.filter((row) => !undone.has(row.key));
       const listed = press.listed.filter((row) => !undone.has(rowKey(row)));
       const names = listed.map((row) => row.name);
-      const rest = { ...press, rows: left, listed, names, rewritten: press.rewritten.filter((name) => names.includes(name)) };
+      const stillMarked = (name: string) => names.includes(name);
+      const rest = { ...press, rows: left, listed, names, rewritten: press.rewritten.filter(stillMarked), diskDiffers: press.diskDiffers.filter(stillMarked) };
       desk.change((now) => ({
         returned: [...now.returned.filter((row) => !undone.has(rowKey(row))), ...press.listed.filter((row) => undone.has(rowKey(row)))],
         presses: left.length > 0 ? { ...now.presses, [id]: rest } : without(now.presses, id),

@@ -76,9 +76,10 @@ function DoneLines({ presses, board, under }: { presses: Presses; board: Recheck
 
 function PressNotices({ presses, board, also }: { presses: Presses; board: RecheckBoard; also?: string }) {
   const scopes = new Set([...presses.flatMap(([id, press]) => [id, press.scope]), ...(also === undefined ? [] : [also])]);
-  const rewritten = presses.flatMap(([, press]) => press.rewritten);
+  const allOf = (field: 'rewritten' | 'diskDiffers' | 'alsoCommitted') => [...new Set(presses.flatMap(([, press]) => press[field]))];
+  const byHook = [{ kind: 'rewritten', names: allOf('rewritten') }, { kind: 'disk-differs', names: allOf('diskDiffers') }, { kind: 'also-committed', names: allOf('alsoCommitted') }] as const;
   return <>
-    {rewritten.length > 0 ? <NoticeLine notice={{ kind: 'rewritten', names: rewritten }} className={NOTICE} /> : null}
+    {byHook.map((notice) => (notice.names.length > 0 ? <NoticeLine key={notice.kind} notice={notice} className={NOTICE} /> : null))}
     {[...scopes].map((scope) => <NoticeFor key={scope} notice={board.notices[scope]} />)}
   </>;
 }

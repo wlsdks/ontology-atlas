@@ -87,6 +87,10 @@ export interface RecheckCommitResult {
   rewritten: string[];
   /** Documents left as they are because their code is no longer what `seen` holds. */
   codeMoved?: string[];
+  /** Of `rewritten`, those whose text on disk is not the committed one, so no undo takes them back. */
+  diskDiffers?: string[];
+  /** Files a hook put in the commit beside the documents, by their path in the repository. */
+  alsoCommitted?: string[];
 }
 
 export interface RecheckUndoResult {

@@ -393,7 +393,7 @@ impl ChangedSince {
     }
 }
 
-fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
+pub(super) fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
     let args = [
         "diff-tree",
         "-r",
@@ -404,8 +404,10 @@ fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
         to,
     ];
     let out = run_git(root, &args).ok()?;
-    out.success
-        .then(|| out.stdout.split('\0').map(str::to_string).collect())
+    out.success.then(|| {
+        let files = out.stdout.split('\0').filter(|file| !file.is_empty());
+        files.map(str::to_string).collect()
+    })
 }
 
 fn only_marked(root: &Path, from: &str, to: &str, file: &str) -> bool {

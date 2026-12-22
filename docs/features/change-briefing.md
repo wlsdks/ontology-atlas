@@ -98,7 +98,9 @@ raised on it, lists the part again. A mark names the
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
 part cites changed since, nothing is marked, the row says so and the list is read again. A line that only
 marks another document is no such change. When a Git hook altered a marked document in the commit, the
-press says so beside its Undo. A group beyond the seven named
+press says so beside its Undo, names files the hook committed too, which Undo leaves in, and offers no
+Undo for a document whose text on disk is not the committed one. One run at a time writes a folder's
+documents, the scheduled check's included. A group beyond the seven named
 ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 

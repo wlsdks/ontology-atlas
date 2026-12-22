@@ -3,7 +3,7 @@ import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/r
 import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
-import type { SettledPress } from './recheck-settle';
+import type { HookEffects, SettledPress } from './recheck-settle';
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
 export interface PressPlace {
@@ -15,12 +15,11 @@ export interface PressPlace {
 }
 
 /** A press that committed, kept under the row or group it was made from so its Undo stays there. */
-export interface ScopedPress extends SettledPress {
+export interface ScopedPress extends SettledPress, HookEffects {
   /** The row or group it was pressed on; one may be pressed more than once. */
   scope: string;
+  /** The parts it marked; `rewritten` and `diskDiffers` are names of these. */
   names: string[];
-  /** Of those, the ones whose document a Git hook altered in the commit. */
-  rewritten: string[];
   /** The rows it settled, so its Undo lists them at once. */
   listed: readonly RecheckRow[];
   place: PressPlace;

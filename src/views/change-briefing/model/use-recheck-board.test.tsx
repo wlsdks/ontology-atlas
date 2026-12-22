@@ -294,6 +294,15 @@ describe('what a mark covers', () => {
     expect(silent.current.triage.first.count).toBe(1);
   });
 
+  it('keeps what a hook did to the commit with the press, telling a document Undo cannot take back from one it can', async () => {
+    const list = partsAt({ a: ONE, b: ONE });
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input), { rewritten: pathsOf(input), diskDiffers: ['capabilities/b.md'], alsoCommitted: ['src/pay.ts'] }));
+    const { result } = board(list);
+    await steadied(result);
+    press(result, ONE, staleRows(list));
+    await waitFor(() => expect(Object.values(result.current.presses)).toMatchObject([{ rewritten: ['a'], diskDiffers: ['b'], alsoCommitted: ['src/pay.ts'] }]));
+  });
+
   it('keeps the first press on a group, its count and its Undo, when the group is pressed again', async () => {
     const list = partsAt({ a: ONE, b: ONE });
     const [a, b] = staleRows(list);

@@ -3,8 +3,11 @@ import { cn } from '@/shared/lib/cn';
 import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import type { BoardNotice } from '../../model/recheck-desk';
 
+/** Files a hook's sentence names before it counts the rest. */
+const FILES_NAMED = 3;
+
 /** What a press of Still true, or its Undo, did not do as asked, in the words the recheck's runs use. */
-export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind: 'rewritten'; names: readonly string[] }; className?: string }) {
+export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind: 'rewritten' | 'disk-differs' | 'also-committed'; names: readonly string[] }; className?: string }) {
   const t = useTranslations('changeBriefing.recheck');
   const gitHold = useGitHoldSentence();
   const words = (): string => {
@@ -16,6 +19,10 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
         return t('codeMoved', { names: notice.name });
       case 'rewritten':
         return t('rewritten', { names: notice.names.join(', ') });
+      case 'disk-differs':
+        return t('diskDiffers', { names: notice.names.join(', ') });
+      case 'also-committed':
+        return t('alsoCommitted', { files: notice.names.slice(0, FILES_NAMED).join(', '), more: Math.max(0, notice.names.length - FILES_NAMED) });
       case 'held':
         return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice.detail) });
       case 'head-moved':

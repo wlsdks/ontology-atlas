@@ -24,10 +24,29 @@ export interface SettledPress {
   rows: { key: string; path: string }[];
 }
 
+/** The rows a press left as they were, by why; each is a row's key. */
+interface LeftRows {
+  edited: string[];
+  unread: string[];
+  /** Their code changed after they were listed. */
+  moved: string[];
+  /** They were listed at a commit this branch does not hold. */
+  offBranch: string[];
+}
+
+/** What a Git hook did to the commit of a press. */
+export interface HookEffects {
+  /** Documents it altered. */
+  rewritten: string[];
+  /** Documents whose text on disk is not the committed one, which no Undo takes back. */
+  diskDiffers: string[];
+  /** Files it added beside the documents, by their path in the repository. */
+  alsoCommitted: string[];
+}
+
 export type SettleOutcome =
-  /** `moved`: rows whose code changed after they were listed; `rewritten`: marked rows whose document a Git hook altered. */
-  | { kind: 'settled'; press: SettledPress; edited: string[]; unread: string[]; moved: string[]; rewritten: string[] }
-  | { kind: 'edited'; edited: string[]; unread: string[]; moved: string[] }
+  | ({ kind: 'settled'; press: SettledPress } & HookEffects & LeftRows)
+  | ({ kind: 'edited' } & LeftRows)
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
@@ -101,7 +120,8 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
       keyByPath.set(path, target.key);
     }
   }
-  if (documents.length === 0) return { kind: 'edited', edited, unread, moved };
+  const left: LeftRows = { edited, unread, moved, offBranch: [] };
+  if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
     .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents, seen })
     .catch((error: unknown) => ({ outcome: 'refused', detail: detailOf(error) }) as RecheckCommitResult);
@@ -109,10 +129,14 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   for (const path of result.codeMoved ?? []) moved.push(keyByPath.get(path)!);
   switch (result.outcome) {
-    case 'committed':
-      return { kind: 'settled', edited, unread, moved, rewritten: result.rewritten.map((path) => keyByPath.get(path)!), press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+    case 'committed': {
+      const differs = new Set(result.diskDiffers);
+      const keysOf = (paths: readonly string[]) => paths.map((path) => keyByPath.get(path)!);
+      const hook = { rewritten: keysOf(result.rewritten.filter((path) => !differs.has(path))), diskDiffers: keysOf([...differs]), alsoCommitted: result.alsoCommitted ?? [] };
+      return { kind: 'settled', ...left, ...hook, press: { commit: result.commit ?? head, rows: result.written.map((path) => ({ key: keyByPath.get(path)!, path })) } };
+    }
     case 'nothing':
-      return { kind: 'edited', edited, unread, moved };
+      return { kind: 'edited', ...left };
     case 'held':
       return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
     case 'head-moved':
