@@ -13,6 +13,8 @@
     "deleteReferrers": "{count, plural, other {まだ#件の文書がここを指しています。その行は残り、関係として書かれた行なら、マップに文書のない名前として表示され続けます。}}",
     "deleteNoReferrers": "ここを指す文書はほかにありません。",
     "deleteMore": "ほか{count}件",
-    "deleteConfirm": "削除"
+    "deleteConfirm": "削除",
+    "undocumented": "このコンセプトにはまだ文書がありません。別の文書に名前だけ書かれています。",
+    "writeDocument": "説明を書いて文書を作成"
   }
 }
