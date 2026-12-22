@@ -449,7 +449,6 @@ test.describe("an Atlas agent's command answered on its card", () => {
     await openStoppedAgent(page, 'en', true, false);
     await expect(page.getByTestId('for-you-detail')).toContainText('The agent did not say which folder this runs in.');
     await expect(page.getByTestId('for-you-deny')).toBeVisible();
-    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-folder.png` });
   });
 
   test('a command Rust cut offers no Allow, only its conversation', async ({ page }) => {

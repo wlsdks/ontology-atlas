@@ -396,7 +396,6 @@ test.describe('a question answered where it is read', () => {
     await expect(stageOf(page)).toContainText('This question is no longer open here, so your answer cannot be sent.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(harness, page)).toBe(0);
-    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-gone.png` });
 
     // Left and come back to, the words are still there.
     await leave(page);
@@ -419,7 +418,6 @@ test.describe('a question answered where it is read', () => {
     const undo = stageOf(page).getByTestId('for-you-undo');
     await expect(undo).toBeDisabled();
     await expect(stageOf(page)).toContainText('You can undo when the agent finishes.');
-    if (process.env.WORDS_SHOT) await page.screenshot({ path: `${process.env.WORDS_SHOT}-undo.png` });
     await opened.harness.answer(page, 'Done.');
     await expect(undo).toBeEnabled();
     await expect(stageOf(page)).not.toContainText('You can undo when the agent finishes.');
