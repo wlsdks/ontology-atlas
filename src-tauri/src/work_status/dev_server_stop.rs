@@ -41,15 +41,15 @@ const LOOKS_FOR_ANOTHER: usize = 10;
     rename_all_fields = "camelCase"
 )]
 pub(crate) enum ServerStop {
-    /// The server ended and nothing of this account listens on its port.
+    /// The server ended and nothing of this account listens on a port it held.
     Stopped {
         /// What the process held just before the signal.
         memory_bytes: Option<u64>,
     },
-    /// The port still listens: the server did not end in time, or a process outside its session
-    /// keeps the port, such as a child the server left behind.
+    /// A port still listens: the server did not end in time, or a process outside its session
+    /// keeps one, such as a child the server left behind.
     StillRunning,
-    /// Another process under the same session listens on the port.
+    /// Another process under the same session listens on a port it held.
     Again,
     /// The offer is gone or its process is not the same any more, so nothing was sent.
     Changed,
@@ -103,7 +103,7 @@ fn stop_offered(
     wait: impl FnMut(),
 ) -> Option<ServerStop> {
     let memory_bytes = source.usage(offered.pid).map(|usage| usage.memory_bytes);
-    let line = log.begin(offered.port, offered.kind).ok()?;
+    let line = log.begin(&offered.ports, offered.kind).ok()?;
     let answer = if terminate_if_unchanged(source, sender, offered, worktrees, acp_pids) {
         after_the_signal(source, offered, acp_pids, memory_bytes, wait)
     } else {
@@ -136,14 +136,14 @@ fn after_the_signal(
     });
     if started_again {
         ServerStop::Again
-    } else if any_process_listens(source, offered.port) {
+    } else if any_process_listens(source, &offered.ports) {
         ServerStop::StillRunning
     } else {
         ServerStop::Stopped { memory_bytes }
     }
 }
 
-/// Whether a process of the offer's session listens on its port. O(processes × ancestor chain).
+/// Whether a process of the offer's session listens on a port the server held. O(processes × ancestor chain).
 fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids: &[u32]) -> bool {
     let Some(listing) = source.processes() else {
         return false;
@@ -157,16 +157,16 @@ fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids:
         holder_of(process, &by_pid, acp_pids, &session) == Holder::Session(offered.session_pid)
             && source
                 .listening_ports(process.pid)
-                .is_some_and(|ports| ports.contains(&offered.port))
+                .is_some_and(|ports| ports.iter().any(|port| offered.ports.contains(port)))
     })
 }
 
-fn any_process_listens(source: &mut impl LoadSource, port: u16) -> bool {
+fn any_process_listens(source: &mut impl LoadSource, held: &[u16]) -> bool {
     source.processes().is_some_and(|listing| {
         listing.processes.iter().any(|process| {
             source
                 .listening_ports(process.pid)
-                .is_some_and(|ports| ports.contains(&port))
+                .is_some_and(|ports| ports.iter().any(|port| held.contains(port)))
         })
     })
 }

@@ -7,6 +7,7 @@
 pub(crate) mod accelerator;
 pub(crate) mod host;
 pub(crate) mod processes;
+pub(crate) mod program_arguments;
 pub(crate) mod title_bar;
 pub(crate) mod unseen_window;
 pub(crate) mod webview;

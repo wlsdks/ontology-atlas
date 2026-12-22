@@ -4130,6 +4130,7 @@ dependencies = [
  "workaround-count",
  "worktree-conflicts",
  "zbus-secret-service-keyring-store",
+ "zeroize",
  "zip",
 ]
 

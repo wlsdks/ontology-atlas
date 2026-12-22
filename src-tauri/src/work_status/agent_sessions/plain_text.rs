@@ -74,7 +74,6 @@ impl PlainText {
             .then(|| Self(text.to_string()))
     }
 
-    #[cfg(test)]
     pub(crate) fn text(&self) -> &str {
         &self.0
     }

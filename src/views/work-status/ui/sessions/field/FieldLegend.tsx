@@ -52,6 +52,7 @@ export function FieldLegend(props: FieldLegendProps) {
   const { filesPerDot, sessions, only, hasSessions, steps, knownFrom, more, leftOut, twice, twiceDoor, pointing, onPress } = props;
   const t = useTranslations('workStatus');
   const row = useRef<HTMLDivElement>(null);
+  const leftOutWords = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const element = row.current;
@@ -65,8 +66,9 @@ export function FieldLegend(props: FieldLegendProps) {
   const [fit, setFit] = useState({ said: '', level: FULL });
   const level = fit.said === said ? fit.level : FULL;
   useLayoutEffect(() => {
-    const element = row.current;
-    if (element && element.scrollWidth > element.clientWidth && level < SHORT_NUMBER) setFit({ said, level: level + 1 });
+    // Words cut short leave the row itself no wider than its place.
+    const isTight = [row.current, leftOutWords.current].some(part => part !== null && part.scrollWidth > part.clientWidth);
+    if (isTight && level < SHORT_NUMBER) setFit({ said, level: level + 1 });
   }, [said, level]);
 
   const unit = several ? t('field.manyFiles', { count: filesPerDot }) : t('field.oneFile');
@@ -93,7 +95,7 @@ export function FieldLegend(props: FieldLegendProps) {
     <div ref={row} data-testid="field-legend" data-level={level} className={cn('flex h-7 items-center overflow-hidden px-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]', GAP_CLASS[level])}>
       {isWithoutHeading || !hasSessions ? null : <h2 className="flex-none whitespace-nowrap text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h2>}
       {words.length > 0 ? <span className="flex-none whitespace-nowrap text-body leading-body">{words.join(', ')}</span> : null}
-      {leftOut > 0 ? <span data-testid="field-left-out" title={t('field.leftOut', { count: leftOut })} className="min-w-24 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('field.leftOut', { count: leftOut })}</span> : null}
+      {leftOut > 0 ? <span ref={leftOutWords} data-testid="field-left-out" title={t('field.leftOut', { count: leftOut })} className="min-w-24 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('field.leftOutShort', { count: leftOut })}</span> : null}
       <span className="min-w-0 flex-1" />
       {sessions.length > 0 ? (
         <span aria-hidden className="flex flex-none items-center gap-1.5 whitespace-nowrap">
