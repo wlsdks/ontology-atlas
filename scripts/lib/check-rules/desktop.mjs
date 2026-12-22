@@ -6,13 +6,13 @@ import { docTestRules } from './rust-doc-tests.mjs';
 /**
  * A panic in a Tauri sync command runs on the main thread and aborts the app, so `unwrap`, slice
  * indexing and `panic!` in non-test Rust are findings (`[workspace.lints.clippy]` in
- * `src-tauri/Cargo.toml`). The sidecar is built first for the same reason as `test:desktop:bridge`.
+ * `src-tauri/Cargo.toml`).
  * `windows-beta-check.yml` runs rustfmt once on Linux, clippy on macOS, and clippy over the crates
  * that branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
  * gates runner cannot compile the crate, so the CI planner keeps this command out of its lanes.
  */
 export const RUST_LINT_COMMAND =
-  'pnpm mcp:build-binary && cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
+  'cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
 
 /**
  * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the
@@ -79,7 +79,7 @@ export function rustCrateTestRow(
   if (packages.size === 0) return null;
   const selection = [...packages].sort().map((name) => `-p ${name}`).join(' ');
   return {
-    command: `${packages.has(APP_PACKAGE) ? 'pnpm mcp:build-binary && ' : ''}${RUST_TEST} ${selection}`,
+    command: `${RUST_TEST} ${selection}`,
     reason: 'Rust crate or a file its Rust names changed — run the tests of each workspace package it reaches',
     paths: selecting,
   };
@@ -87,7 +87,7 @@ export function rustCrateTestRow(
 
 /** Whether `command` runs a crate's own tests, a row of `rustCrateTestRow` or its doc-tests: each needs a native toolchain. */
 export function isRustCrateTestCommand(command) {
-  return docTestRules.some((rule) => rule.command === command) || new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST}(?: -p [a-z0-9_-]+)+$`).test(command);
+  return docTestRules.some((rule) => rule.command === command) || new RegExp(`^${RUST_TEST}(?: -p [a-z0-9_-]+)+$`).test(command);
 }
 
 export const rules = [

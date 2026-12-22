@@ -25,8 +25,6 @@ import { hashFolder } from './snapshot.mjs';
 const WORKSPACE = 'src-tauri';
 const MANIFEST = `${WORKSPACE}/Cargo.toml`;
 const CRATES = `${WORKSPACE}/crates`;
-const MCP_BUILD = 'pnpm mcp:build-binary';
-const MCP_BUILD_SCRIPT = 'scripts/packaging/build-mcp-binary.mjs';
 const RUST_TEST_SCRIPT = 'scripts/ci/rust-test.mjs';
 const WINDOWS_LINT_SCRIPT = 'scripts/ci/lint-rust-windows.mjs';
 const INSTALLED_LOCK = 'node_modules/.pnpm/lock.yaml';
@@ -204,7 +202,6 @@ export function rustContext(step, {
     const scripts = boundedClosure([
       ...(step.kind === 'rust-test' ? [RUST_TEST_SCRIPT] : []),
       ...(step.kind === 'rust-clippy-windows' ? [WINDOWS_LINT_SCRIPT] : []),
-      ...(prepare.includes(MCP_BUILD) ? [MCP_BUILD_SCRIPT] : []),
     ], { root, checkEscapes: false });
     if (!scripts.bounded) return null;
     const manifests = snapshot.paths.filter((path) => path.startsWith(`${CRATES}/`) && /\/(?:Cargo|clippy)\.toml$/.test(path));

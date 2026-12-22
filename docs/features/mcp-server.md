@@ -15,7 +15,7 @@ AI agents read/write the same vault as humans. Two ways to get the server runnin
 | Channel | How the agent starts it | What the user does |
 |---|---|---|
 | **Installed desktop app** (primary; macOS 2026-07-27, Windows beta 2026-08-01) | The app ships a compiled MCP server inside its own bundle (`Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp` on macOS, `ontology-atlas-mcp.exe` beside the Windows executable). The agent client spawns that binary directly, so it keeps serving while the app is closed. | Open the vault folder in the app and press **Connect agent**. The app writes `.mcp.json` / `.codex/config.toml` with the bundled binary's absolute path and the vault's real path already filled in — no terminal, no Node, no install step. A map inside its project (`<project>/atlas`) is connected by a command the app gives to copy ([Agents](./agents.md)). |
-| **Source checkout** (fallback) | `node <checkout>/mcp/src/index.js` with `OATLAS_VAULT` set; the launcher starts the Rust program that `pnpm mcp:build-binary` builds into `src-tauri/binaries/`. | Clone the repo, run `pnpm mcp:build-binary`, then paste the config. |
+| **Source checkout** (fallback) | `node <checkout>/mcp/src/index.js` with `OATLAS_VAULT` set; the launcher starts the Rust program that `pnpm mcp:build-local` builds into `src-tauri/binaries/local/`. | Clone the repo, run `pnpm mcp:build-local`, then paste the config. |
 
 npm publishing is retired (`docs/DECISIONS.md`, 2026-07-27) — there is no `npx` channel.
 

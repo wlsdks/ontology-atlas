@@ -119,7 +119,7 @@ publishing plan is retired (`docs/DECISIONS.md`, 2026-07-27), so there is no
 | Channel | Who it is for | What it needs |
 |---|---|---|
 | **App-bundled** (primary) | anyone on macOS (Apple Silicon), Linux x64 or Windows x64 (beta) | nothing — the download carries a compiled copy of this server |
-| **Source checkout** | a machine the app does not support, contributors | Node 24 to run `mcp/src/index.js`, which starts the compiled program; the Rust toolchain in `rust-toolchain.toml` builds it (`pnpm mcp:build-binary`, or the Git hooks do it after a pull) |
+| **Source checkout** | a machine the app does not support, contributors | Node 24 to run `mcp/src/index.js`, which starts the compiled program; the Rust toolchain in `rust-toolchain.toml` builds it (`pnpm mcp:build-local`, or the Git hooks do it after a pull) |
 | **MCPB bundle** | a host that installs `.mcpb` files in one click | the bundle from the [latest release](https://github.com/wlsdks/ontology-atlas/releases); it asks for your vault folder |
 | **Container image** | a client that would rather run a container | `docker run --rm -i --user "$(id -u):$(id -g)" -v /path/to/atlas:/vault ghcr.io/wlsdks/ontology-atlas-mcp` |
 
@@ -200,8 +200,8 @@ agent client spawns it once per session.
 
 **Source checkout (fallback).** Where the app is not installed — an Intel Mac, a
 CI runner, or a clone you are developing in — point `node` at the checkout.
-`mcp/src/index.js` starts the program `pnpm mcp:build-binary` placed in
-`src-tauri/binaries/`; the first build after a pull happens on its own (the
+`mcp/src/index.js` starts the program `pnpm mcp:build-local` placed in
+`src-tauri/binaries/local/`; the first build after a pull happens on its own (the
 `post-merge` and `post-checkout` Git hooks start it in the background), and until
 it finishes the launcher says so on standard error instead of starting a stale
 program:
@@ -1530,7 +1530,7 @@ its checks, so a push right after a merge is not refused by the launcher.
 
 | Where | What lives there |
 |---|---|
-| `mcp/src/index.js` | The source launcher: starts `src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment and the standard streams through, and refuses with the reason when the program is missing, older than the checkout, or being built. It holds no server logic, so every config that names `node <checkout>/mcp/src/index.js` keeps working |
+| `mcp/src/index.js` | The source launcher: starts `src-tauri/binaries/local/ontology-atlas-mcp-<triple>`, or the program the app is packaged from when that is newer, passes arguments, environment and the standard streams through, and refuses with the reason when the program is missing, older than the checkout, or being built. It holds no server logic, so every config that names `node <checkout>/mcp/src/index.js` keeps working |
 | `mcp/scripts/` | The stdio clients: `call-tool.mjs` makes one tool call from a script, `json-rpc-lines.mjs` reads the lines |
 | `src-tauri/crates/mcp-server/` | The program. `src/protocol/` is one session, `src/dispatch.rs` the checks every call passes, `src/tools/` the handlers, `src/tools/writes/` the writers; its own README maps the rest |
 | `src-tauri/crates/mcp-server/surface/` | The tool surface the program advertises: `tools.json` (every name, description, schema and annotation), `registry.json` (which tools each mode shows, and the retired names), `instructions.txt`, `guides.json`. These files are the authored source and are edited by hand; `pnpm docs:surface:check` is red when the documents stop matching what the program lists |
@@ -1538,7 +1538,7 @@ its checks, so a push right after a merge is not refused by the launcher.
 | `scripts/mcp/server-build/` | The after-pull build hook and the build it starts |
 | `scripts/mcp/differential/`, `tests/differential/` | The harness, the corpus and the goldens: answers the deleted JavaScript server gave, which the program must still equal |
 | `scripts/mcp/program-size/` | The 20 MiB ceiling on the release program |
-| `scripts/packaging/` | `mcp:build-binary`, the `.mcpb` bundle, the registry entry |
+| `scripts/packaging/` | `mcp:build-local`, the shipping `mcp:build-binary`, the `.mcpb` bundle, the registry entry |
 
 Adding a file to the launcher or the clients means adding it to `files` in
 `mcp/package.json`.

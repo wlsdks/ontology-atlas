@@ -135,7 +135,7 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['docs/ontology/capabilities/mcp-server.md']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm mcp:build-binary && pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
+      'pnpm rust:test -p mcp-server -p ontology-atlas -p open-folder -p vault-document',
       'pnpm docs-vault:build',
       'pnpm docs:language',
       'pnpm docs:links',
@@ -321,7 +321,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
+      'pnpm rust:test -p ontology-atlas',
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/heading-anchor.ts',
       'pnpm typecheck',
     ]);
@@ -617,8 +617,8 @@ describe('focused check suggestions', () => {
       'pnpm rust:test -p answer-format -p vault-index',
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
-      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
-    ], 'the app builds the MCP sidecar first');
+      'pnpm rust:test -p ontology-atlas',
+    ]);
     for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
       assert.deepEqual(crateTests([path]), [], path);
     }
@@ -665,7 +665,7 @@ describe('focused check suggestions', () => {
     const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
     // The app's own tests name the whole `tests/fixtures/` folder.
     assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
-      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas -p project-source',
+      'pnpm rust:test -p ontology-atlas -p project-source',
     ]);
     assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
     assert.deepEqual(
@@ -1045,7 +1045,7 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       // The title bar's Rust test reads `--app-title-bar-height` from tokens.css.
-      'pnpm mcp:build-binary && pnpm rust:test -p ontology-atlas',
+      'pnpm rust:test -p ontology-atlas',
       'pnpm check:tokens',
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
       'pnpm exec playwright test tests/e2e/site/website-page-fit.spec.ts',

@@ -35,7 +35,7 @@ describe("audit-vault-paths script arguments", () => {
       capability("kept", "kept.ts");
 
       const result = audit();
-      // The script's stderr names the fix when it cannot run (for example `pnpm mcp:build-binary`).
+      // The script's stderr names the fix when it cannot run (for example `pnpm mcp:build-local`).
       assert.equal(result.status, 0, result.stderr);
       assert.match(result.stdout, /1 nodes · 1 paths checked · .*drift 0/);
       assert.equal(result.stderr, "");

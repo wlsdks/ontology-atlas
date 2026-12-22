@@ -442,7 +442,7 @@ describe('inject-ontology-summary health awareness', () => {
     }
     for (const { hook, result } of await runInjectHooks(t, { answer: overview({ nodes: 2 }) })) {
       assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-binary`).
+      // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-local`).
       assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present\n${result.stdout}`);
       assert.ok(result.stdout.length < 500, `${hook}: session context stays compact`);
       assert.doesNotMatch(
@@ -992,7 +992,7 @@ describe('inject-ontology-summary executable recovery', () => {
           assert.equal(result.status, 0, result.stderr);
           if (scenario === 'unsupported') {
             assert.match(result.stdout, /not supported on this platform yet/u);
-            assert.doesNotMatch(result.stdout, /`|Vault will not compile|mcp:build-binary/u);
+            assert.doesNotMatch(result.stdout, /`|Vault will not compile|mcp:build-local/u);
             await assert.rejects(access(installLog));
             continue;
           }
@@ -1005,11 +1005,11 @@ describe('inject-ontology-summary executable recovery', () => {
           assert.deepEqual(JSON.parse(repair.stdout), [vault, 'query_ontology', '{"operation":"health"}']);
           if (scenario === 'building') {
             assert.match(result.stdout, /Wait for the build to finish/u);
-            assert.doesNotMatch(result.stdout, /Vault will not compile|pnpm mcp:build-binary/u);
+            assert.doesNotMatch(result.stdout, /Vault will not compile|pnpm mcp:build-local/u);
           }
           if (scenario.startsWith('missing')) {
             assert.deepEqual(JSON.parse(await readFile(installLog, 'utf8')),
-              ['mcp:build-binary']);
+              ['mcp:build-local']);
           } else {
             await assert.rejects(access(installLog));
           }

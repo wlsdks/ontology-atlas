@@ -231,7 +231,7 @@ jobs:
         if: env.USED == 'true' || env.SAVE == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: src-tauri/target/release/site-data
+          path: src-tauri/target/local/site-data
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
           lookup-only: ${{ env.USED != 'true' }}
 
@@ -248,7 +248,7 @@ jobs:
         if: env.SAVE == 'true' && steps.program.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: src-tauri/target/release/site-data
+          path: src-tauri/target/local/site-data
           key: ${{ steps.program.outputs.cache-primary-key }}
 
       - name: Hand the layout program to the lanes
@@ -256,7 +256,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: layout-program
-          path: src-tauri/target/release/site-data
+          path: src-tauri/target/local/site-data
           if-no-files-found: error
           retention-days: 1
 
@@ -453,12 +453,12 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: layout-program
-          path: src-tauri/target/release
+          path: src-tauri/target/local
 
       # An artifact keeps no file mode, and the client refuses a program older than its sources.
       - name: Make the layout program runnable after the checkout
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
-        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
 
       - name: Run planned type, lint, and documentation gates
         if: env.ACTIVE == 'true'
@@ -588,12 +588,12 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: layout-program
-          path: src-tauri/target/release
+          path: src-tauri/target/local
 
       # An artifact keeps no file mode, and the client refuses a program older than its sources.
       - name: Make the layout program runnable after the checkout
         if: env.ACTIVE == 'true'
-        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
@@ -701,12 +701,12 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: layout-program
-          path: src-tauri/target/release
+          path: src-tauri/target/local
 
       # An artifact keeps no file mode, and the client refuses a program older than its sources.
       - name: Make the layout program runnable after the checkout
         if: env.ACTIVE == 'true' && env.NEED_LAYOUT == 'true'
-        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
+        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
 
       - name: Run the performance ratios on their own runner
         if: env.ACTIVE == 'true'

@@ -37,6 +37,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Every screen answers the same question about a folder alike](checks/every-surface-answers-one-folder-alike.md): stopped 1 of 7 past defects it was tried on; found one live defect on its first run (2026-12-19)
 - [The browser tests before a merge were cut and spread evenly](checks/fewer-and-better-balanced-browser-tests.md): a full run went from 19.5 to about 10.5 minutes (2026-09-27)
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
+- [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of twelve specs fell from 737 s to 142 s, and more planted faults are caught (2026-12-19)
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
