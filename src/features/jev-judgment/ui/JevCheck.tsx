@@ -10,6 +10,7 @@ import {
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { nativeErrorMessage } from '@/shared/lib/desktop-shell/native-error';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { Chip } from '@/shared/ui/controls/controls';
 import { Textarea } from '@/shared/ui/fields/input';
 
@@ -29,8 +30,8 @@ export function JevCheck({
   const t = useTranslations('agents.models.jev');
   const failureLookup = useFailureLookup();
   const previewId = useId();
-  const [claim, setClaim] = useState('');
-  const [evidence, setEvidence] = useState('');
+  const [claim, setClaim] = useArrivalMemory(vaultPath && `${vaultPath}:jev-claim`, '');
+  const [evidence, setEvidence] = useArrivalMemory(vaultPath && `${vaultPath}:jev-evidence`, '');
   const [result, setResult] = useState<JevJudgment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);

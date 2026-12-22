@@ -2,6 +2,7 @@ import { CornerDownLeft, PencilLine } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { noteIsSavable } from '@/shared/lib/organization/note-source';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -12,14 +13,16 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
  * candidate) keeps nothing. While the note is written the field holds still; once kept it empties.
  * Under it one line says what Enter does and when the note becomes records.
  */
-export function TodayField({ label, what, disabled, onKeep }: {
+export function TodayField({ folder, label, what, disabled, onKeep }: {
+  /** The open folder's path: a half-written note waits there for the person's return. */
+  folder: string | null;
   label: string;
   /** What Enter does with the text, and what takes the note in. */
   what: string;
   disabled: boolean;
   onKeep: (text: string) => Promise<boolean>;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useArrivalMemory(folder && `${folder}:today-note`, '');
   const [keeping, setKeeping] = useState(false);
   const keepOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' || isImeComposing(event) || event.shiftKey) return;

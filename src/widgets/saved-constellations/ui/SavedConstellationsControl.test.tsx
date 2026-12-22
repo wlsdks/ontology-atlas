@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import { LibraryCollectionsConflictError, type LibraryCollectionItem } from '@/entities/library-collection';
 import type { ConstellationCandidate, SavedConstellation } from '@/features/saved-constellations';
+import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
 import { SavedConstellationsControl } from './SavedConstellationsControl';
 
 const mocks = vi.hoisted(() => ({
@@ -263,5 +264,17 @@ describe('SavedConstellationsControl conflict recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.saveDraftAsNew }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
     expect(mocks.save.mock.calls[1]?.[0]).not.toHaveProperty('id');
+  });
+
+  it('asks before Cancel drops a changed draft', async () => {
+    renderControl();
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    fireEvent.click(await screen.findByRole('button', { name: '편집' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: '내 초안' } });
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.cancel }));
+    expect(askedClose()).not.toBeNull();
+    act(() => answerAskedClose(false));
+    expect(screen.getByTestId('saved-constellation-editor')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('내 초안')).toBeInTheDocument();
   });
 });

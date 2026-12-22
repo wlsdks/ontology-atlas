@@ -140,7 +140,7 @@ export function TodayPage() {
         <div className={cn(PAGE_FRAME, '@container/today flex flex-col gap-6', shown ? 'pb-16' : PAGE_STAGE_FILL)}>
           {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
           {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
-          {shown ? <TodayField label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
+          {shown ? <TodayField folder={rootPath} label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
           ) : state === 'failed' ? (

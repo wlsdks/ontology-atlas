@@ -696,7 +696,7 @@
       "undone": "已撤回笔记",
       "undoRefused": "笔记之后有改动，已保留",
       "failed": "未能保存笔记：{reason}",
-      "what": "按 Enter 存为笔记，下次点“{read}”时会读入记录。"
+      "what": "按 Enter 存为笔记，在组织页点“{read}”后会读入记录。"
     },
     "risks": {
       "title": "先要处理的事",
