@@ -5,7 +5,7 @@ import { candidates, degreeOf, type Candidate } from "./candidates";
 import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./lit-lines";
 import { chooseSide, elementDotRadius, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
-import { blockAbove, domainBlock, domainReachLine, hubCaptionBox, orphanCaption, projectName, titleMayRise } from "./titles";
+import { blockAbove, domainBlock, domainReachLine, hubBlockOf, hubCaptionBox, orphanCaption, projectName, titleMayRise } from "./titles";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 
 
@@ -210,7 +210,7 @@ export function admit(
     words.add(hubAt, hubRow);
     titles.add(hubAt, hubRow);
   }
-  const polylines = input.lit !== null && input.lines.length > 0 ? linePolylines(input.lines, layout, tokens, scale, input.growth, input.discRadius) : [];
+  const polylines = input.lit !== null && input.lines.length > 0 ? linePolylines(input.lines, layout, tokens, scale, input.discRadius, hubBlockOf(input)) : [];
   const crossed = (at: Point, group: readonly PlacedName[]) => group.some((n) => linesCross(polylines, span(at, n.box)));
   // An open domain star draws a line from its disc to each member, lit or not: a member's name keeps off it as off a lit line.
   const spokes: [number, number, number, number][] = [];

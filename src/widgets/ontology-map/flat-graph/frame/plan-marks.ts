@@ -1,6 +1,7 @@
 import type { DialChordLight, Point } from "../../dial/dial-shapes";
 import { FLAT_LINE_BITS } from "../attention";
 import { directItemId, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
+import { bowPastHub } from "../line-bow";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
 import { endAtFar } from "./exit-tags";
@@ -358,7 +359,7 @@ export function focusLinks(motion: GraphMotion): void {
     const tapered = line.kind === "needs" || line.kind === "neededBy";
     const betweenDomains = F.model.domainById.has(line.from) && F.model.domainById.has(line.to);
     const lift = line.lift;
-    litLineTrimsInto(LINE_TRIMS, F.layout, line, Math.hypot(b.x - a.x, b.y - a.y), F.scale, F.growth, discRadius(line.from), discRadius(line.to), P);
+    litLineTrimsInto(LINE_TRIMS, line.kind, discRadius(line.from), discRadius(line.to), P);
     // A line to a fanned element is a fan's length long: a taper that short reads as a blot, so it draws
     // at the taper's base width along that spoke, wider than the fan's member spokes, so a fanned
     // element the selection needs or is needed by reads apart from one it only holds.
@@ -370,7 +371,7 @@ export function focusLinks(motion: GraphMotion): void {
     const spoke = alongSpoke(line.from, line.to);
     const ring = spoke ? P.selectedRingGapPx + P.selectedRingPx : 0;
     const ownsFrom = spoke && F.model.capabilityById.has(line.from) && fanShare(line.to) > 0;
-    const mark = arcMark(a, b, spoke ? 0 : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
+    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? bowPastHub(a, b, 1, F.hub, P.lineBow) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
     if (!mark) continue;
     const { a: start, b: end } = mark.path;
     if (reach * Math.hypot(end.x - start.x, end.y - start.y) * devicePxPerCss < 1) continue;
@@ -378,12 +379,6 @@ export function focusLinks(motion: GraphMotion): void {
     if (mark.reach !== reach) mark.reach = reach;
     const turned = leavingAt.get(line.key);
     if (turned !== undefined) leaveAt(mark, line.from === F.attention.focusId ? a : b, turned, line.from === F.attention.focusId);
-    if (betweenDomains) {
-      // The end outside the member star fades in, so the line emerges from the cluster's light.
-      const fade = Math.min(0.5, P.lineFadePx / (Math.hypot(end.x - start.x, end.y - start.y) || 1));
-      if (line.kind === "needs") mark.fadeStart = fade;
-      else mark.fadeEnd = fade;
-    }
     // A line that runs under a panel or off the canvas ends at the edge it leaves by, at a tag that names where it goes.
     const focusId = F.attention.focusId;
     const fromFocus = line.from === focusId;
@@ -398,30 +393,21 @@ export function focusLinks(motion: GraphMotion): void {
   }
 }
 
-/** The one resting line whose trims are being read, reused so a frame allocates nothing. */
-const restTrimLine: { from: string; to: string; kind: "needs" } = { from: "", to: "", kind: "needs" };
-
 /**
  * A resting domain line: the taper a pointed domain draws toward a domain it needs, wide at the
  * domain that depends and pointed at the one it depends on, wider for more relations, in the
- * neutral resting ink at `share` of its strength. Its end outside the depending domain's member
- * star fades in. Null where the discs leave no room for it. O(1).
+ * neutral resting ink at `share` of its strength. Null where the discs leave no room for it. O(1).
  */
 export function restLine(arc: RestArc, share: number): Arc | null {
   const P = F.P;
   const a = screenAt(arc.from);
   const b = screenAt(arc.to);
   if (!a || !b) return null;
-  restTrimLine.from = arc.from;
-  restTrimLine.to = arc.to;
-  litLineTrimsInto(LINE_TRIMS, F.layout, restTrimLine, Math.hypot(b.x - a.x, b.y - a.y), F.scale, F.growth, discRadius(arc.from), discRadius(arc.to), P);
+  litLineTrimsInto(LINE_TRIMS, "needs", discRadius(arc.from), discRadius(arc.to), P);
   const width = Math.min(P.lineTaperMaxPx, P.lineTaperPx + P.lineTaperGainPx * (arc.count - 1));
-  const mark = arcMark(a, b, P.lineBow, LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
+  const mark = arcMark(a, b, bowPastHub(a, b, 1, F.hub, P.lineBow), LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
   if (!mark) return null;
   mark.key = arc.lineKey;
-  const { a: start, b: end } = mark.path;
-  const fade = Math.min(0.5, P.lineFadePx / (Math.hypot(end.x - start.x, end.y - start.y) || 1));
-  if (mark.fadeStart !== fade) mark.fadeStart = fade;
   return mark;
 }
 

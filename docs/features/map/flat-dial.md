@@ -176,8 +176,7 @@ A line between two domains counts the `depends_on` relations (a concept's `depen
 At rest the `--map-graph-rest-budget` (8) directed domain pairs with the most
 relations draw, ties in key order, so no pair left out has more relations than
 one drawn. Each is the taper a pointed domain draws toward a domain it needs:
-wide at the domain that depends, leaving just outside its member star and
-fading in, pointed at the disc of the domain it depends on, widening with the
+wide at the disc of the domain that depends, pointed at the disc of the domain it depends on, widening with the
 count on the `--map-graph-line-taper-*` widths. They paint in the neutral ink
 `--map-graph-name` at `--map-graph-rest-line-alpha`, which clears 3:1 on the
 canvas, so the resting map stays achromatic. A folder with no dependency between
@@ -283,12 +282,12 @@ two inks, so a pair that depends both ways draws two tapers bowed apart. A
 domain taper stands for every `depends_on` relation between the two domains in
 that direction and widens with their count, from `--map-graph-line-taper-px` by
 `--map-graph-line-taper-gain-px` per relation to `--map-graph-line-taper-max-px`,
-the same screen width at every zoom. It leaves or lands just outside the
-domain's own member star (a trim capped at 0.8 of the distance to the curve's
-control point, so a large star beside a near partner can still hold the start),
-fading in
-from transparent over `--map-graph-line-fade-px` behind a round cap so it
-emerges from the cluster's light, and reaches the partner's disc. A partner the camera cannot pan into view keeps its taper,
+the same screen width at every zoom. It runs from one domain's disc to the
+other's, through its own member star, and ends nowhere else. It passes beside
+the project's name and disc: where the usual bow would run through them it
+bends just enough to clear them, on the side it already ran
+(`flat-graph/line-bow.ts`), and every other name is cut out of the lines it
+meets. A partner the camera cannot pan into view keeps its taper,
 which runs off the edge toward it. The key names the two kinds as domains it
 needs and domains that need it.
 

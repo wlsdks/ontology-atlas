@@ -15,15 +15,15 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { readDomainUsage } from "../model/domain-usage";
 import type { DialLabels, DialModel, DialScene } from "../dial/dial-shapes";
 import { cachedGraphAttention, inkUnder, resolveGraphAttention } from "./attention";
-import { arcPathInto, capabilityDiscRadiusPx, crowdShare, emptyArcPath, graphDiscRadiusPx, litLineTrimsInto, ORPHAN_ROOM, zoomGrowth } from "./marks";
+import { capabilityDiscRadiusPx, crowdShare, graphDiscRadiusPx, ORPHAN_ROOM, zoomGrowth } from "./marks";
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
-import { leaderSegment, linePolylines, segmentCrossesBox } from "./names/lit-lines";
+import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./names/lit-lines";
 import { admit } from "./names/admit";
 import { candidates, degreeOf } from "./names/candidates";
 import { type NameInput, type PlacedName } from "./names/placed-name";
 import { chooseSide, ROW_SIDES } from "./names/sides";
-import { domainTitleBlocks, hubBlockReachPx, reachText } from "./names/titles";
+import { domainTitleBlocks, hubBlockOf, hubBlockReachPx, reachText } from "./names/titles";
 import { stepScale, worldBox, zoomStep } from "./names/zoom-step";
 import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
@@ -1023,29 +1023,52 @@ describe("domain line curve", () => {
   const views = [fit, fit * 3].flatMap((scale) => [1, P.growthMax].map((growth) => ({ scale, growth })));
   const lines = resolveGraphAttention(model, "d0", true).lines;
 
-  it("trims each end of a large star's lines short of the bow's control point, so no curve doubles back", () => {
+  it("runs every line from one domain's disc to the other's, inside a large star too", () => {
     expect(lines.length).toBe(DEPENDS.length);
-    const trims = new Float64Array(2);
-    const path = emptyArcPath();
     for (const { scale, growth } of views) {
       const disc = graphDiscRadiusPx("domain", 0, P, growth);
-      for (const line of lines) {
-        const from = { x: layout.positions.get(line.from)!.x * scale, y: layout.positions.get(line.from)!.y * scale };
-        const to = { x: layout.positions.get(line.to)!.x * scale, y: layout.positions.get(line.to)!.y * scale };
-        litLineTrimsInto(trims, layout, line, Math.hypot(to.x - from.x, to.y - from.y), scale, growth, disc, disc, P);
-        if (!arcPathInto(path, from, to, P.lineBow, trims[0]!, trims[1]!)) continue;
-        const { a, c, b } = path;
-        const at = `${line.key} at ${(scale / fit).toFixed(0)}x, growth ${growth}`;
-        expect(Math.hypot(a.x - from.x, a.y - from.y), `start before the control: ${at}`).toBeLessThan(Math.hypot(c.x - from.x, c.y - from.y));
-        expect(Math.hypot(b.x - to.x, b.y - to.y), `end before the control: ${at}`).toBeLessThan(Math.hypot(c.x - to.x, c.y - to.y));
+      const drawn = linePolylines(lines, layout, P, scale, () => disc, null);
+      const ends = drawn.map((pts, i) => {
+        const [from, to] = [lines[i]!.from, lines[i]!.to].map((id) => layout.positions.get(id)!);
+        return [Math.hypot(pts[0]! - from!.x, pts[1]! - from!.y), Math.hypot(pts.at(-2)! - to!.x, pts.at(-1)! - to!.y)].map((d) => d * scale);
+      });
+      expect(ends.length).toBe(lines.length);
+      for (const [start, end] of ends) {
+        expect(start).toBeCloseTo(disc, 6);
+        expect(end).toBeCloseTo(disc + P.arcTrimPx / 2, 6);
       }
     }
+  });
+
+  it("passes beside the project's name and disc at every zoom, on every bundled vault", () => {
+    const through: string[] = [];
+    let bent = 0;
+    for (const [name, vault] of VAULTS) {
+      const layout = layoutOf(vault);
+      const discRadius = (id: string) => (id === vault.projectId ? P.projectDiscPx : P.domainDiscPx);
+      const hub = hubBlockOf({ model: vault, layout, tokens: P, measureText: measure, fontFamily: "sans-serif", discRadius });
+      if (!hub) continue;
+      const overview = Math.min(1100 / (layout.extent.maxX - layout.extent.minX), 880 / (layout.extent.maxY - layout.extent.minY));
+      for (const focus of vault.domainById.keys()) {
+        const lines = resolveGraphAttention(vault, focus, true).lines.filter((l) => vault.domainById.has(l.from) && vault.domainById.has(l.to));
+        for (const scale of [1, 1.4, 2, 4].map((k) => overview * k)) {
+          const box = { minX: hub.at.x - hub.halfWidthPx / scale, maxX: hub.at.x + hub.halfWidthPx / scale, minY: hub.at.y - hub.upPx / scale, maxY: hub.at.y + hub.downPx / scale };
+          const crosses = (pts: Float64Array) => linesCross([pts], box);
+          bent += linePolylines(lines, layout, P, scale, discRadius, null).filter(crosses).length;
+          linePolylines(lines, layout, P, scale, discRadius, hub).forEach((pts, i) => {
+            if (crosses(pts)) through.push(`${name} ${lines[i]!.key} at ${(scale / overview).toFixed(1)}x`);
+          });
+        }
+      }
+    }
+    expect(bent, "some line would run through the project's name").toBeGreaterThan(0);
+    expect(through).toEqual([]);
   });
 
   it("gives names each line as one forward run from its trimmed start to its trimmed end", () => {
     for (const { scale, growth } of views) {
       const disc = () => graphDiscRadiusPx("domain", 0, P, growth);
-      for (const pts of linePolylines(lines, layout, P, scale, growth, disc)) {
+      for (const pts of linePolylines(lines, layout, P, scale, disc, null)) {
         const chord = { x: pts[pts.length - 2]! - pts[0]!, y: pts[pts.length - 1]! - pts[1]! };
         for (let k = 0; k + 3 < pts.length; k += 2) {
           expect((pts[k + 2]! - pts[k]!) * chord.x + (pts[k + 3]! - pts[k + 1]!) * chord.y, `segment ${k / 2} at ${(scale / fit).toFixed(0)}x`).toBeGreaterThan(0);
