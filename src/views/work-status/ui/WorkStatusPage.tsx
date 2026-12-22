@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
@@ -20,10 +21,13 @@ import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame'
 
 import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
-import type { MonitorTab } from '../model/monitor-view';
+import type { Monitor, MonitorTab } from '../model/monitor-view';
 import { sessionListLine } from '../model/session-list-line';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
+import { MonitorSpeech } from './bar/MonitorSpeech';
+import { Vitals } from './bar/Vitals';
+import { WaitingPill } from './bar/WaitingPill';
 import { CleanupDialog, type CleanupDialogActions } from './CleanupDialog';
 import { ResourcesTab } from './resources/ResourcesTab';
 import { SessionsTab } from './sessions/SessionsTab';
@@ -132,20 +136,28 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   );
 }
 
+/** The system whose missing reads leave this tab with nothing to draw but that fact. */
+function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux' | null {
+  if (platform === 'windows') return tab === 'worktrees' ? null : 'windows';
+  return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
+}
+
 /** The four tabs of one repository under one toolbar. */
 function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
+  useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
   const { address: { tab }, sessions, switches } = monitor;
   const running = sessions.filter(session => session.endedAtMs === null).length;
+  const unread = unreadHere(monitor);
   return (
     <main
       key="monitor"
       id="main"
       data-work-status-surface
       aria-busy={monitor.reading}
-      className="flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
+      className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-panel)] [&>[data-page-toolbar]]:pr-5 text-[color:var(--color-text-primary)]"
     >
       <PageHeaderBar
         frame="page"
@@ -153,24 +165,32 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
         meta={chooseButton}
         tabsTestId="monitor-tabs"
         tabs={(
-          <TabBar
-            ariaLabel={t('tab.label')}
-            placement="toolbar"
-            idPrefix="monitor"
-            activeKey={tab}
-            onSelect={key => {
-              const next = TABS.find(candidate => candidate === key);
-              if (next) monitor.go.openTab(next);
-            }}
-            items={TABS.map(key => ({
-              key,
-              label: t(`tab.${key}`),
-              testId: `monitor-tab-${key}`,
-              count: key === 'sessions' && !monitor.reading ? running : undefined,
-            }))}
-          />
+          <>
+            <TabBar
+              ariaLabel={t('tab.label')}
+              placement="toolbar"
+              idPrefix="monitor"
+              activeKey={tab}
+              onSelect={key => {
+                const next = TABS.find(candidate => candidate === key);
+                if (next) monitor.go.openTab(next);
+              }}
+              items={TABS.map(key => ({
+                key,
+                label: t(`tab.${key}`),
+                testId: `monitor-tab-${key}`,
+                count: key === 'sessions' && !monitor.reading ? running : undefined,
+              }))}
+            />
+            {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
+          </>
         )}
-        actions={<WorkStatusReads line={sessionListLine(monitor.sessionList)} choices={switches} />}
+        actions={(
+          <>
+            <Vitals monitor={monitor} />
+            <WorkStatusReads line={sessionListLine(monitor.sessionList)} choices={switches} />
+          </>
+        )}
       />
       <div
         role="tabpanel"
@@ -179,11 +199,18 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
         data-testid="agents-working"
         className="flex min-h-0 flex-1 flex-col"
       >
-        {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
-        {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
-        {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}
-        {tab === 'worktrees' ? <WorktreesTab monitor={monitor} conflicts={conflicts} /> : null}
+        {unread ? (
+          <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
+        ) : (
+          <>
+            {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
+            {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
+            {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}
+            {tab === 'worktrees' ? <WorktreesTab monitor={monitor} conflicts={conflicts} /> : null}
+          </>
+        )}
       </div>
+      <MonitorSpeech monitor={monitor} />
       {cleanup.phase !== 'idle' ? <CleanupDialog state={cleanup} actions={CLEANUP_ACTIONS} /> : null}
     </main>
   );
