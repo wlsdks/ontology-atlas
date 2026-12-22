@@ -363,6 +363,18 @@ describe("AtlasGitPanel desktop", () => {
     expect(button).toHaveAccessibleDescription(/고친 문서가 없어요/);
   });
 
+  it("names the documents it cannot compare instead of leaving them out in silence", async () => {
+    const uncompared = ["a.secret.md", "b.secret.md", "c.secret.md", "d.secret.md"];
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, changedCount: 0, uncompared },
+      diff: { ...DIFF_WITH_CHANGES, count: 0, files: [], diff: "" },
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    expect(await screen.findByTestId("atlas-git-uncompared")).toHaveTextContent(
+      "a.secret.md, b.secret.md, c.secret.md, +1: 바뀌었는지 Atlas가 알 수 없어서, 여기서는 커밋하지 않아요.",
+    );
+  });
+
   it("offers a working start button — not a dead end — when the vault is outside a git repo", async () => {
     installDesktopGit({
       status: {
@@ -1056,6 +1068,23 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     );
     // Counted files in the reader's language, never a line of git's own output.
     expect(await screen.findByTestId("atlas-git-remote-notice")).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요");
+  });
+
+  it("names the files a pull would replace and never reads as pulled", async () => {
+    installDesktopGit({ pull: { ok: false, inWay: [".env", "build/", "메모 1.md"] } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-pull"));
+    const error = await screen.findByTestId("atlas-git-remote-error");
+    expect(error).toHaveTextContent("풀하지 않았어요");
+    expect(error).toHaveTextContent(".env, build/, 메모 1.md");
+    expect(screen.queryByTestId("atlas-git-remote-notice")).toBeNull();
+  });
+
+  it("names five of many files in the way of a pull and counts the rest", async () => {
+    installDesktopGit({ pull: { ok: false, inWay: ["a", "b", "c", "d", "e", "f", "g"] } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-pull"));
+    expect(await screen.findByTestId("atlas-git-remote-error")).toHaveTextContent(/: a, b, c, d, e, \+2$/);
   });
 
   it("keeps Push enabled without pending changes to send existing commits", async () => {
@@ -2101,6 +2130,20 @@ describe("AtlasGitPanel reader states what it renders", () => {
     });
     expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("바뀐 내용이 너무 커서");
     expect(screen.getByTestId("atlas-git-diff-pre")).not.toHaveTextContent("새로 만든 문서라");
+  });
+
+  it.each([
+    ["secretName", "비밀 값 의심"],
+    ["notAFile", "텍스트가 아니어서"],
+  ])("says why an edited file's text is not sent, %s, and never calls it new", async (withheld, words) => {
+    installDesktopGit({
+      diff: { ...DIFF_WITH_CHANGES, diff: "", withheld: ["docs/elements/bar.md"] },
+      documentDiff: (args: Record<string, unknown>) => ({ path: args.relativePath, diff: "", untracked: false, tooLarge: false, withheld }),
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    const reader = await screen.findByTestId("atlas-git-diff-pre");
+    await waitFor(() => expect(reader).toHaveTextContent(words));
+    expect(reader).not.toHaveTextContent("새로 만든 문서라");
   });
 
   it("says a step's change is too large when that step's diff was dropped", async () => {

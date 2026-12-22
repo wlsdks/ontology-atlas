@@ -10,11 +10,16 @@ pub(crate) mod commits;
 pub(crate) mod document;
 pub(crate) mod enclosing;
 pub(crate) mod evidence;
+mod held_files;
 pub(crate) mod history;
+pub(crate) mod incoming;
 pub(crate) mod kept_dates;
+pub(crate) mod passages;
 pub(crate) mod recheck;
 pub(crate) mod releases;
 pub(crate) mod remote;
+#[cfg(test)]
+mod replaced_filter_tests;
 mod repo;
 mod runner;
 pub(crate) mod setup;
@@ -23,11 +28,16 @@ pub(crate) mod status;
 pub(crate) mod summary_freshness;
 #[cfg(test)]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod tests;
+mod unseen_edits;
 
 pub(crate) use repo::{find_repo_root, trusted_root};
+#[cfg(unix)]
+pub(crate) use runner::CONDITIONAL_SETTINGS;
 #[cfg(test)]
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
-    LocalReadFailure, git_command, hardened_repository, local_git_read, refusal_status,
-    validate_vault_dir,
+    LocalReadFailure, checked_output, filtered_files, git_command, hardened_repository,
+    is_refused_by_settings, local_git_read, refusal_status, validate_vault_dir,
 };

@@ -1,6 +1,8 @@
 use super::*;
 use crate::git::test_support::Scratch;
 
+mod in_way;
+
 /// Someone else's clone commits `body` as `file` and pushes it to the same `main`.
 fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
     let origin = scratch.git(&["remote", "get-url", "origin"]);
@@ -93,6 +95,108 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     assert!(scratch.work.join("three.md").exists());
 }
 
+/// Everything the bare remote holds outside its objects, byte for byte: refs, `HEAD`, config.
+fn remote_state(scratch: &Scratch) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
+    fn read(
+        folder: &std::path::Path,
+        into: &mut std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>,
+    ) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.file_name().is_some_and(|name| name == "objects") {
+                continue;
+            }
+            if path.is_dir() {
+                read(&path, into);
+            } else {
+                into.insert(path.clone(), std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut state = std::collections::BTreeMap::new();
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    read(std::path::Path::new(&origin), &mut state);
+    state
+}
+
+/// Three commits there, two here, one document in both. Reading, Fetch and Pull leave the remote as
+/// it was, and one Push moves the branch of the same name alone.
+#[test]
+fn only_a_push_moves_the_remote_and_only_its_own_branch() {
+    let scratch = Scratch::new("remote-untouched");
+    scratch.commit("shared.md", "top\n\nmiddle\n\nend\n");
+    scratch.git(&["branch", "other"]);
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main", "other"]);
+    let base = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.commit("shared.md", "top\n\nmiddle\n\nend of theirs\n");
+    scratch.commit("theirs.md", "theirs");
+    scratch.commit("theirs-2.md", "theirs too");
+    let theirs = scratch.git(&["rev-parse", "HEAD"]);
+    scratch.git(&["push", "-q", "origin", "main"]);
+    scratch.git(&["reset", "-q", "--hard", &base]);
+    scratch.git(&["update-ref", "refs/remotes/origin/main", &base]);
+    scratch.commit("shared.md", "top of ours\n\nmiddle\n\nend\n");
+    scratch.commit("ours.md", "ours");
+    // A second local branch that is ahead of its remote one, which no Push of `main` may move.
+    scratch.git(&["branch", "-f", "other", "main"]);
+    let before = remote_state(&scratch);
+
+    let open_page = || {
+        let vault = || scratch.vault();
+        crate::git::status::git_status(vault()).unwrap();
+        crate::git::commits::git_diff(vault(), Some(false)).unwrap();
+        crate::git::passages::git_passages(vault(), None).unwrap();
+        crate::git::commits::git_history(vault(), Some(60), None).unwrap();
+        crate::git::passages::git_passages(vault(), Some(base.clone())).unwrap();
+        serde_json::to_value(crate::git::incoming::git_incoming(vault()).unwrap()).unwrap()
+    };
+    assert_eq!(open_page()["total"], 0);
+    git_fetch(scratch.vault()).unwrap();
+    let incoming = open_page();
+    assert_eq!(
+        (&incoming["total"], &incoming["inFolder"]),
+        (&3.into(), &3.into())
+    );
+    assert_eq!(
+        incoming["shared"],
+        serde_json::json!([
+            { "path": "shared.md", "committedHere": true, "uncommittedHere": false }
+        ])
+    );
+    git_pull(scratch.vault()).unwrap();
+    assert_eq!(
+        remote_state(&scratch),
+        before,
+        "no read, Fetch or Pull writes there"
+    );
+
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    crate::git::snapshot::git_push_only(
+        scratch.vault(),
+        "main".into(),
+        head.clone(),
+        Some("origin/main".into()),
+        false,
+    )
+    .unwrap();
+    let remote = |name: &str| {
+        let refs = scratch.git(&["ls-remote", "origin"]);
+        let line = refs.lines().find(|line| line.ends_with(name)).unwrap();
+        line.split('\t').next().unwrap().to_string()
+    };
+    assert_eq!(
+        (remote("refs/heads/main"), remote("refs/heads/other")),
+        (head, base.clone())
+    );
+    assert_eq!(
+        scratch.git(&["ls-remote", "origin"]).lines().count(),
+        3,
+        "HEAD, main and other"
+    );
+    assert_eq!(scratch.git(&["merge-base", "HEAD", &theirs]), theirs);
+}
+
 /// A new file makes git end its output with that file's mode, so the count comes from the commits.
 #[test]
 fn a_pull_says_how_many_files_it_changed() {
@@ -102,14 +206,12 @@ fn a_pull_says_how_many_files_it_changed() {
     push_from_another_computer(&scratch, "new.md", "new");
     scratch.commit("mine.md", "mine");
 
-    let brought = git_pull(scratch.vault()).expect("the pull merges");
-    assert_eq!(
-        brought.changed_files,
-        Some(1),
-        "the other side's file, not mine"
-    );
-    let again = git_pull(scratch.vault()).expect("a pull with nothing to bring");
-    assert_eq!(again.changed_files, Some(0));
+    let changed = || match git_pull(scratch.vault()).expect("the pull merges") {
+        GitPullResult::Pulled { changed_files, .. } => changed_files,
+        GitPullResult::InWay { in_way, .. } => panic!("in the way: {in_way:?}"),
+    };
+    assert_eq!(changed(), Some(1), "the other side's file, not mine");
+    assert_eq!(changed(), Some(0), "nothing left to bring");
 }
 
 /// A folder received with its `.git` brings the config that names a merge driver and the attribute
@@ -386,4 +488,44 @@ fn a_pull_keeps_this_side_where_the_repository_asks_for_that() {
         std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
         "1\n2\n3\n4\n5 ours\n"
     );
+}
+
+/// `ssh` refuses the key, and Git adds that it could not read from the remote. The remote was
+/// reached, so the person is sent to their credentials and not to the address.
+#[cfg(unix)]
+#[test]
+fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
+    let scratch = Scratch::new("ssh-key-refused");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let address = "git@git.example.invalid:me/notes.git";
+    scratch.git(&["remote", "set-url", "origin", address]);
+    let folder = scratch.work.with_file_name("programs");
+    std::fs::create_dir(&folder).unwrap();
+    let _programs = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60));
+    let ssh_says = |line: &str| {
+        crate::test_program::write_stand_in(
+            &folder.join("ssh"),
+            &format!("echo '{line}' >&2\nexit 255"),
+        );
+        [
+            git_fetch(scratch.vault()).map(|_| ()).unwrap_err(),
+            git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+        ]
+    };
+
+    let refused = "git@git.example.invalid: Permission denied (publickey).";
+    for error in ssh_says(refused) {
+        assert_eq!(error, format!("remote-auth: {refused}"));
+    }
+    // Not a sign-in: nothing answered at that address, or nothing is kept there.
+    for line in [
+        "ssh: connect to host git.example.invalid port 22: Permission denied",
+        "ssh: Could not resolve hostname git.example.invalid",
+        "ERROR: Repository not found.",
+    ] {
+        for error in ssh_says(line) {
+            assert_eq!(error, format!("remote-unreachable: {line}"));
+        }
+    }
 }

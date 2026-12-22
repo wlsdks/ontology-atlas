@@ -15,6 +15,7 @@ use vault_document::{Document, body_findings, first_heading, lead_paragraph, rec
 use crate::rows::DocumentRow;
 
 pub use excerpt::excerpt;
+pub use prose::DefinitionPlace;
 
 /// The last part of a slug or a path.
 pub(crate) fn tail(slug: &str) -> &str {

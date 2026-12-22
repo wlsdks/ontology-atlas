@@ -1,0 +1,28 @@
+[
+  {
+    "answer": {
+      "ahead": 2,
+      "aheadHashes": [
+        "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
+        "ff737f984eb91f6c1e1de3d859202c09d6ec62d9"
+      ],
+      "aheadIdsCut": false,
+      "aheadInFolder": 2,
+      "aheadWithoutMerges": 2,
+      "behind": 3,
+      "branch": "main",
+      "changedCount": 4,
+      "detached": false,
+      "hasOrigin": true,
+      "headHash": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
+      "headShortHash": "2b82a16",
+      "initialized": true,
+      "operation": null,
+      "repoRoot": "/planted",
+      "stagedOutsideVault": [],
+      "uncompared": [],
+      "upstream": "origin/main"
+    },
+    "args": {}
+  }
+]
