@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolStarted } from './undo-turns';
+import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolStarted, subscribeToOpenUndoTurns, undoTurnOpenIn } from './undo-turns';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -51,5 +51,34 @@ describe('undo turns', () => {
     const closes = tauri.invoke.mock.calls.filter(([command]) => command === 'agent_undo_close_group');
     expect(closes.map(([, args]) => (args as { joinLatest: boolean }).joinLatest)).toEqual([false, true]);
     expect(tauri.invoke.mock.calls.at(-1)?.[0]).toBe('agent_undo_end_turn');
+  });
+
+  it('says a folder has an open turn from the ask for its snapshot until its record closed, and tells both', async () => {
+    const told = vi.fn();
+    const stop = subscribeToOpenUndoTurns(told);
+    const snapshot = Promise.withResolvers<typeof begun>();
+    tauri.invoke.mockReturnValueOnce(snapshot.promise);
+    const beginning = beginUndoTurn('/vault', 'chat-d');
+    expect(undoTurnOpenIn('/vault')).toBe(true);
+    expect(undoTurnOpenIn('/other')).toBe(false);
+    snapshot.resolve(begun);
+    await beginning;
+
+    const record = deferred();
+    tauri.invoke.mockReturnValueOnce(record.promise);
+    const ending = endUndoTurn('chat-d');
+    expect(isUndoReady('chat-d')).toBe(false);
+    expect(undoTurnOpenIn('/vault')).toBe(true);
+    record.resolve(0);
+    await ending;
+    expect(undoTurnOpenIn('/vault')).toBe(false);
+    expect(told).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('says a folder has no open turn once its snapshot was refused', async () => {
+    tauri.invoke.mockRejectedValueOnce('vault-too-large');
+    await beginUndoTurn('/vault', 'chat-e');
+    expect(undoTurnOpenIn('/vault')).toBe(false);
   });
 });
