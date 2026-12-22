@@ -1,3 +1,4 @@
+/** A `.tsx` file so that it runs in a window: the undo store answers only inside the app's. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The app's undo store as its commands answer: every conversation's write groups, oldest first. */
@@ -11,6 +12,8 @@ const native = vi.hoisted(() => {
     unrecorded: new Set<string>(),
     refuse: new Set<string>(),
     undoCalls: [] as Array<string | null>,
+    /** The store scans the folder before it closes a turn's record; a case can hold that scan. */
+    scanned: Promise.resolve(),
   };
   const changes = (id: string) => ({
     conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null,
@@ -23,8 +26,7 @@ const native = vi.hoisted(() => {
       return { turnId: String(store.turn.get(id)) };
     }
     if (command === 'agent_undo_end_turn') {
-      // The store scans the folder first, so its record closes well after the turn's end was told.
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await store.scanned;
       const wrote = (store.unscanned.get(id) ?? []).map((group) => ({ id: group, turn: store.turn.get(id)!, undone: false, undoUnfinished: false, files: [] as [] }));
       store.unscanned.delete(id);
       store.groups.set(id, [...groups, ...wrote]);
@@ -122,8 +124,6 @@ async function agentStarts(text = heldText()) {
 const agentWrites = (...groups: string[]) => native.store.unscanned.set(SESSION, groups);
 
 beforeEach(() => {
-  // The undo store answers only inside the app's window.
-  vi.stubGlobal('window', globalThis);
   disk = new Map([['capabilities/refund', { questions: [question('Who approves?')], passages: [] }]]);
   held = new Map();
   panel = null;
@@ -132,6 +132,7 @@ beforeEach(() => {
   native.store.unrecorded.clear();
   native.store.refuse.clear();
   native.store.undoCalls.length = 0;
+  native.store.scanned = Promise.resolve();
   workRuns.enterFolderRoot(ROOT);
   workRuns.leaveFolder('folder-a', 0);
   turns = createAnswerTurns({ read, buildRequest, outcome: answerOutcome }, keeper);
@@ -140,7 +141,6 @@ beforeEach(() => {
 afterEach(async () => {
   // A case that failed midway must not leave its undo turn open for the next.
   for (const id of [SESSION, 'api-key-chat']) await endUndoTurn(id);
-  vi.unstubAllGlobals();
   turns.reset();
   conversationRequests.reset();
   chatWaits.reset();
@@ -305,6 +305,24 @@ describe('undo', () => {
     agentWrites(...groups);
     await ends([tool(`t-${statement}`, 'capabilities/refund.md')]);
   }
+
+  it('waits for the record of what the turn wrote, which closes after the turn ends', async () => {
+    let scan = () => {};
+    native.store.scanned = new Promise((resolve) => {
+      scan = resolve;
+    });
+    await turns.send(answer());
+    const ends = await agentStarts();
+    agentWrites('mine');
+    const ended = ends([tool('t', 'capabilities/refund.md')]);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(turnNow()!.phase).not.toBe('settled');
+    scan();
+    await ended;
+    expect(turnNow()!.phase).toBe('settled');
+    await turns.undo(KEY);
+    expect(native.store.undoCalls).toEqual(['mine']);
+  });
 
   it("puts back this turn's writes alone, newest first and each by its id", async () => {
     disk.get('capabilities/refund')!.questions.push(question('How long?'));
