@@ -211,3 +211,25 @@ fn a_commit_that_cannot_be_compared_is_said_to_be_made() {
     assert!(said.starts_with("commit-made-not-compared: "), "{said}");
     assert_eq!(planted.git(&["rev-list", "--count", "HEAD"]), "2");
 }
+
+/// The expected ids are of this write as well, so the comparison after the commit would not find it.
+#[test]
+fn a_write_while_the_ids_are_taken_is_refused() {
+    let planted = three_edits("commit-write-before-ids", "true");
+    let shown = planted.shown(&["a.txt"]);
+    let folder = crate::test_folder::TestFolder::new("commit-write-before-ids-git");
+    let path = std::env::var("PATH").unwrap();
+    let written = planted.work.join("a.txt");
+    let git = format!(
+        "case \"$*\" in *--info-only*) echo meanwhile > '{}';; esac\nPATH='{path}' exec git \"$@\"",
+        written.display()
+    );
+    crate::test_program::write_stand_in(&folder.join("git"), &git);
+    let refused = json!({ "state": "changed", "paths": ["a.txt"] });
+    planted.refuses(refused, || {
+        let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+        let answer = planted.press(shown);
+        drop(own_git);
+        answer
+    });
+}

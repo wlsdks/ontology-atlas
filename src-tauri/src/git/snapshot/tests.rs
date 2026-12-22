@@ -693,8 +693,10 @@ fn the_recorded_pushes_are_what_rust_answers() {
             Ok(answer) => serde_json::json!({ "state": state, "args": args, "answer": answer }),
             Err(error) => serde_json::json!({ "state": state, "args": args, "error": error }),
         };
-        let base = scratch.work.parent().unwrap().to_string_lossy();
-        let call = call.to_string().replace(&*base, "/work");
+        let origin = scratch.work.with_file_name("origin.git");
+        let call = call
+            .to_string()
+            .replace(&*origin.to_string_lossy(), "/work/origin.git");
         calls.push(serde_json::from_str::<serde_json::Value>(&call).unwrap());
     };
     let scratch = Scratch::new("recorded-push");

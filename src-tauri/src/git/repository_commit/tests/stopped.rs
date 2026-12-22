@@ -152,6 +152,25 @@ fn a_second_press_while_one_runs_makes_no_second_commit() {
     assert_eq!(planted.git(&["rev-list", "--count", "HEAD"]), "2");
 }
 
+/// Git itself holds a second one back by now, but Stop has to reach the first all the same.
+#[test]
+fn stop_still_ends_the_first_commit_after_a_second_press() {
+    let planted = an_edit_and_a_new_file("commit-twice-stopped");
+    let shown = planted.shown(&["a.txt"]);
+    planted.hook("pre-commit", "touch .git/hook-runs; exec sleep 20");
+    let (work, vault) = (planted.work.as_path(), planted.vault());
+    let first = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            wait_for(&work.join(".git/hook-runs"));
+            let second = press_in(vault.clone(), Some("main"), "again", shown.clone());
+            assert_eq!(second["state"], "locked");
+            assert_eq!(git_commit_stop(vault.clone()), Ok(true));
+        });
+        planted.press(shown.clone())
+    });
+    assert_eq!(first, json!({ "state": "stopped", "stillStaged": [] }));
+}
+
 /// The first of two names is known by the time Git fails at the second.
 #[test]
 fn an_add_that_fails_for_one_of_two_names_leaves_neither() {

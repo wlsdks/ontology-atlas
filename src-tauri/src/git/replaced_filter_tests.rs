@@ -149,6 +149,7 @@ fn assert_made(answer: &Result<Value, String>) {
 
 #[test]
 fn a_commit_never_stores_the_plain_text_of_a_document_the_repository_filters() {
+    type Plant = fn(&Encrypted);
     let edited = |planted: &Encrypted| planted.write("plan.secret.md", "a new secret\n");
     let added = |planted: &Encrypted| planted.write("other.secret.md", "a new secret\n");
     // `git status` says nothing of this one, and a commit stores it all the same.
@@ -162,7 +163,7 @@ fn a_commit_never_stores_the_plain_text_of_a_document_the_repository_filters() {
         planted.write("plan.secret.md", "a new secret\n");
         planted.scratch.git(&["add", "plan.secret.md"]);
     };
-    let cases: [(&str, fn(&Encrypted), &str); 4] = [
+    let cases: [(&str, Plant, &str); 4] = [
         ("edited", edited, "plan.secret.md"),
         ("new", added, "other.secret.md"),
         ("assumed", assumed, "plan.secret.md"),
