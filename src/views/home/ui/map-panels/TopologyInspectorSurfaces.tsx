@@ -329,6 +329,7 @@ export function TopologyInspectorSurfaces({
       open={canCreateNode && createNodeOpen}
       motion="overlay"
       data-testid="topology-create-node-panel"
+      data-toast-wall={createNodeOpen ? "right" : undefined}
       data-placement-contract="selected-inspector-aligns-to-right-inset"
       data-topology-camera-obstacle="side-panel"
       className="topology-ui-scale pointer-events-auto fixed z-30 justify-center inset-x-auto bottom-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] block"
@@ -357,6 +358,7 @@ export function TopologyInspectorSurfaces({
       <div
         ref={nodePopoverPositionerRef}
         data-testid="topology-node-popover-positioner"
+        data-toast-wall={panelOpen || meaningEditorOpen ? "right" : undefined}
         data-topology-camera-obstacle={panelOpen ? "side-panel" : "none"}
         data-position-contract="selected-inspector-aligns-to-right-inset"
         data-fixed-surface-role="selected-node-inspector"
@@ -594,6 +596,7 @@ export function TopologyInspectorSurfaces({
       <Surface
         open={edgePanelOpen}
         data-testid="topology-edge-popover-positioner"
+        data-toast-wall={edgePanelOpen ? "right" : undefined}
         // With the dock open, globals.css moves this card left by the dock width, like the node
         // inspector.
         data-fixed-surface-role="selected-node-inspector"

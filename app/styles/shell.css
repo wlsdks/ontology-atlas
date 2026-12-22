@@ -202,6 +202,11 @@ html [data-sonner-toaster][data-x-position='center'] {
   transform: translateX(-50%);
 }
 
+/* A toast that would lie over a control stands aside or above it (`toast-clearance.ts`). */
+html [data-sonner-toaster] {
+  translate: var(--app-toast-shift, 0px) calc(-1 * var(--app-toast-lift, 0px));
+}
+
 /* The close button sits visibly at the right end of the box, with hover and keyboard
    focus feedback. Its reserved seat keeps it available on touch screens without
    covering the message or action. Written here, not as utilities, for the same reason as the rule

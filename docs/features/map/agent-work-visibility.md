@@ -28,9 +28,13 @@ routes: [/topology]
   or a recent write still shows. The node it names moved into the status view it opens.
 - **Toasts stand at the bottom of the free lane (2026-09-24).** The toaster is centred
   between the innermost walls a screen declares with `data-toast-wall` — the nav rail, the
-  map's INDEX stack, the map's docked panel — 16px above the floor (the bottom tab bar's
-  top below `lg`, or the map's corner readout and first-visit hint when they stand), and
-  each box hugs its sentence up to `--dialog-w-md`. One neutral box
+  map's INDEX stack, the map's docked panel, and the concept panel, relation form or create
+  card at its right — 16px above the floor (the bottom tab bar's top below `lg`, or the map's
+  corner readout and legend when they stand), and each box hugs its sentence up to
+  `--dialog-w-md`. **It never lies over a control that stays put** (2026-12-22,
+  `toast-clearance.ts`): where a window leaves no lane, or a dialog's button is under the box,
+  it moves aside, then up, to the nearest clear place. Only a row that a scroll moves away may
+  be under it, and only when no place near the floor is clear. One neutral box
   (`--color-elevated`, `--radius-card`, `--shadow-elevation-1`) serves four tones —
   neutral, success, warning, error — told apart by a small glyph in the tone's ink, never a
   coloured fill. The Library keeps its pane-corner claim. An outcome the pressed control
