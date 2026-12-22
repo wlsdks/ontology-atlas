@@ -6,13 +6,15 @@ import { join, sep } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 // The CI job that runs this file carries its own impact plan, which would load the config as a
-// journeys-only run; these tests read the config every project is declared in.
+// journeys-only run; these tests read the config every project is declared in, served from source.
 vi.hoisted(() => {
   delete process.env.CI_IMPACT_PLAN;
+  delete process.env.PLAYWRIGHT_STATIC;
   delete process.env.PLAYWRIGHT_MEASUREMENTS;
 });
 
 import playwrightConfig, { resolvePlaywrightWorkers } from '../../../playwright.config';
+import viteConfig from '../../../vite.config';
 import { importCheckRules } from '../../../scripts/lib/ci/focused-check-suggestions.mjs';
 import { MERGE_SMOKE_SPECS } from '../../../scripts/ci/merge-smoke-specs.mjs';
 import { POST_MERGE_SPECS, TIMED_SPECS, UNTIMED_SPECS } from '../../e2e/post-merge-specs';
@@ -243,6 +245,26 @@ describe('only the static export runs browser tests in parallel', () => {
 
   it('the loaded config resolves workers from the actual environment', () => {
     expect(playwrightConfig.workers).toBe(resolvePlaywrightWorkers(process.env));
+  });
+});
+
+describe('a save in the source leaves a running browser test alone', () => {
+  // A hot update that lands while a folder opens drops the open, and the page waits on an empty map.
+  const watched = () => viteConfig({ command: 'serve', mode: 'test' }).server?.watch;
+
+  it('the dev server the config starts watches no file', () => {
+    const [server] = [playwrightConfig.webServer].flat();
+    expect(server?.command).toContain('exec vite');
+    for (const [name, value] of Object.entries(server?.env ?? {})) vi.stubEnv(name, value);
+    try {
+      expect(watched()).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('`pnpm dev` still follows every save', () => {
+    expect(watched()).toBeUndefined();
   });
 });
 
