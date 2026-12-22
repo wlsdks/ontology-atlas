@@ -49,7 +49,7 @@ export const isQuestionClosed = (row: Partial<Pick<ForYouQuestionRow, 'gone'>>, 
 /** Whether the item holds a result only the person can clear: the pair, or a question its document no longer asks. */
 export function isResultHeld(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone'>>, turn: AnswerTurn | null): boolean {
   const stage = answerStageOf(turn);
-  return isPaired(stage) || (row.left === true && turn?.phase === 'settled') || (row.gone === 'empty' && stage === 'undone');
+  return isPaired(stage) || (row.left === true && turn?.phase === 'settled') || (row.gone === 'empty' && (turn === null || stage === 'undone'));
 }
 
 /**

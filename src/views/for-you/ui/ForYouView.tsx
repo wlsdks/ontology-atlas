@@ -470,7 +470,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
   };
   const lastTurn = selectedRow?.kind === 'question' && selectedIndex === keys.length - 1 ? answers.turnOf(selectedRow) : null;
   /** Done, by its button or J: the last row's result goes at once, and the row above it opens. */
-  const finishLast = selectedRow?.kind === 'question' && lastTurn !== null && isResultHeld(selectedRow, lastTurn) && canLetGo(lastTurn) ? () => {
+  const finishLast = selectedRow?.kind === 'question' && selectedIndex === keys.length - 1 && isResultHeld(selectedRow, lastTurn) && (lastTurn === null || canLetGo(lastTurn)) ? () => {
     // The row above may hold a result too, with its Done under the same press.
     if (!guard.ready()) return;
     guard.settle();

@@ -122,7 +122,11 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
   const stage = answerStageOf(turn);
   const underWay = isUnderWay(turn);
   const draft = useAsItStood(leaving, answers.draftOf(row));
-  const sheet = opensAsSheet(row);
+  // Once the cursor has been in the field the form stays: another one would draw a new field, and the
+  // next keys would fall on the page, which reads them as its own.
+  const [entered, setEntered] = useState(false);
+  const [sheet, setSheet] = useState(() => opensAsSheet(row));
+  if (!entered && sheet !== opensAsSheet(row)) setSheet(opensAsSheet(row));
   const beside = sheet && wide;
   const paired = turn !== null && isPaired(stage);
   const bodyKey = stage === 'asking' ? 'writing' : stage;
@@ -180,7 +184,10 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
       onSend={() => answers.onSend(row)}
       onLeave={onLeaveField}
       canSend={canSend}
-      onEnter={() => answers.onEnterField(row)}
+      onEnter={() => {
+        setEntered(true);
+        answers.onEnterField(row);
+      }}
       disabled={underWay || (gone && !takesWords)}
       label={tAnswer('answerLabel')}
       placeholder={stage === 'keptOpen' ? t('answer.again') : tAnswer('answerPlaceholder')}
@@ -199,7 +206,7 @@ export function QuestionStage({ row, answers, wide, onLeaveField, onNext, onDone
       <KeyMark>J</KeyMark>
     </Button>
   );
-  const done = last && turn !== null && isResultHeld(row, turn) ? goOn('done', onDone, !canLetGo(turn)) : null;
+  const done = last && isResultHeld(row, turn) ? goOn('done', onDone, turn !== null && !canLetGo(turn)) : null;
   let personActs: ReactNode;
   if (paired) {
     personActs = (

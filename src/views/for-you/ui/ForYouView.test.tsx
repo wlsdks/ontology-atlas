@@ -1328,6 +1328,26 @@ describe('Answering a question', () => {
     expect(onDraft).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement, gone: 'empty' }), 'Yes');
   });
 
+  it('keeps the field under the cursor when its document grows past a card or goes', () => {
+    const answers = answersOf();
+    const { update } = renderView(reads(asked), { answers });
+    const typedIn = field();
+    act(() => typedIn.focus());
+    for (const now of [{ ...asked, document: { ...cacheDocument, readingChars: 9_000 } }, { ...asked, line: null, document: null, left: true, gone: 'words' as const }]) {
+      update(reads(now), answers);
+      expect(field()).toBe(typedIn);
+      expect(typedIn).toHaveFocus();
+    }
+  });
+
+  it('lets an empty question that is gone, the only row there is, go with Done', () => {
+    const onDone = vi.fn();
+    const row: ForYouQuestionRow = { ...asked, line: null, document: cacheDocument, left: true, gone: 'empty' };
+    renderView(reads(row), { answers: answersOf({ onDone }) });
+    fireEvent.click(within(stage()).getByTestId('for-you-done'));
+    expect(onDone).toHaveBeenCalledExactlyOnceWith(row);
+  });
+
   it('opens the answer with Enter after a click that left the focus on the page, as WebKit does', () => {
     renderView(reads(asked), { answers: answersOf() });
     const main = screen.getByTestId('for-you');

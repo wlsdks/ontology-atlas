@@ -11,7 +11,7 @@ import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifie
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
-import type { DraftedQuestion } from './answered-rows';
+import type { InHand } from './answered-rows';
 import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
@@ -30,7 +30,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
   selectedKey: string | null;
   open: (address: AppAddress) => void;
   onGone: () => void;
-  onInHand: (question: DraftedQuestion | null) => void;
+  onInHand: (inHand: InHand | null) => void;
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
@@ -90,7 +90,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
       setRefused(null);
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
-    onEnterField: ({ slug, statement }) => onInHand({ slug, statement }),
+    onEnterField: ({ slug, statement }) => onInHand({ rootPath, question: { slug, statement } }),
     onDiscard: (row) => {
       onInHand(null);
       changeDrafts((held) => ({ ...held, [keyOf(row)]: '' }));

@@ -13,7 +13,7 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
-import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion } from './answered-rows';
+import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useWholeCommands, withCommandReads } from './use-whole-commands';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -293,14 +293,14 @@ export function useHarnessRows(folderStamp: unknown): { read: SourceRead<Harness
 }
 
 /** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0, inHand: DraftedQuestion | null = null): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
+export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; harnessActions: ForYouHarnessActions; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
   const answers = useFolderAnswers(rootPath);
   const { manifest } = useLocalVaultState('manifest');
   const waiting = useAskRows(rootPath);
   const whole = useWholeCommands(waiting);
   const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
-  const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand);
+  const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const sessions = useSessionRows(rootPath);
   const harness = useHarnessRows(manifest);
   const documents = manifest?.contents?.conceptCount ?? null;

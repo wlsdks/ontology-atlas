@@ -10,7 +10,7 @@ import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for
 import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
-import type { DraftedQuestion } from '../model/answered-rows';
+import type { InHand } from '../model/answered-rows';
 import { asksQuestion, forYouRowKey, type ForYouRow } from '../model/for-you-row';
 import { useAnswers } from '../model/use-answers';
 import { useShownWork } from '../model/use-shown-work';
@@ -69,7 +69,7 @@ export function ForYouPage() {
   const vault = useLocalVaultState('handle', 'status');
   const [settledAt, setSettledAt] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [inHand, setInHand] = useState<DraftedQuestion | null>(null);
+  const [inHand, setInHand] = useState<InHand | null>(null);
   const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt, inHand);
   const nowMs = useNow();
 
@@ -113,7 +113,7 @@ export function ForYouPage() {
     (row: { key: string; index: number }) => {
       lastSelection = { rootPath, ...row };
       setSelectedKey(row.key);
-      setInHand((was) => (was && asksQuestion(row.key, was) ? was : null));
+      setInHand((was) => (was && asksQuestion(row.key, was.question) ? was : null));
     },
     [rootPath],
   );

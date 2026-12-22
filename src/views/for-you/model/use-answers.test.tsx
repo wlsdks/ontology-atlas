@@ -97,7 +97,7 @@ describe('words typed for a question that is gone', () => {
   it('are let go of with the hold on their item, which the field takes', () => {
     const { result: page, onInHand } = answers();
     act(() => page.current.onEnterField(row));
-    expect(onInHand).toHaveBeenLastCalledWith({ slug: row.slug, statement: row.statement });
+    expect(onInHand).toHaveBeenLastCalledWith({ rootPath: '/v', question: { slug: row.slug, statement: row.statement } });
     for (const step of [() => page.current.onDiscard(goneRow), () => page.current.onMove(goneRow, other), () => page.current.onSend(row), () => page.current.onDone(row)]) {
       onInHand.mockClear();
       act(step);

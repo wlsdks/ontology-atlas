@@ -46,6 +46,12 @@ export function questionsToMoveTo(
 /** A question as its half-written answer remembers it: by its document and its own words. */
 export type DraftedQuestion = Pick<ForYouQuestionRow, 'slug' | 'statement'>;
 
+/** A question of one folder: the page stays while another folder opens under it. */
+export interface InHand {
+  rootPath: string | null;
+  question: DraftedQuestion;
+}
+
 /** What a concept is called, by its slug. */
 export type ConceptLabels = ReadonlyMap<string, Pick<ForYouQuestionRow, 'name' | 'domain'>>;
 
