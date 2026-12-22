@@ -72,6 +72,9 @@ pub(crate) enum KeptReason {
         paths: Vec<String>,
         more: usize,
     },
+    /// Some settings of the repository's own hold only under a condition, so neither removing the
+    /// worktree nor putting it back is a run whose programs were all looked at.
+    Settings,
     OriginAhead,
     Outside,
     Changed,
@@ -564,6 +567,7 @@ impl Census {
                 },
                 paths,
             )),
+            Err(error) if error == crate::git::CONDITIONAL_SETTINGS => Some(KeptReason::Settings),
             Err(_) => Some(KeptReason::GitStopped),
         }
     }

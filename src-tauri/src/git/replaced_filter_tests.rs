@@ -48,7 +48,8 @@ impl Encrypted {
     /// made older than an index the person's own Git then writes.
     fn settle(&self) {
         let earlier = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
-        for name in self.scratch.git(&["ls-files"]).lines() {
+        let list = ["-c", "core.quotePath=false", "ls-files"];
+        for name in self.scratch.git(&list).lines() {
             self.set_time(name, earlier);
         }
         self.scratch.git(&["update-index", "-q", "--refresh"]);
@@ -130,6 +131,48 @@ fn a_commit_never_stores_the_plain_text_of_a_document_the_repository_filters() {
         Some(planted.scratch.git(&["rev-parse", "HEAD"])),
         "nothing was sent"
     );
+}
+
+/// A document taken out of Git and kept on disk, as `git rm --cached` leaves it, is stored again by
+/// a commit of its folder, whose name macOS may spell letter by letter.
+#[test]
+fn a_document_taken_out_of_git_and_kept_on_disk_refuses_the_commit_of_its_folder() {
+    let planted = Encrypted::new("filter-commit-kept");
+    let decomposed = "\u{1106}\u{116e}\u{11ab}\u{1109}\u{1165}";
+    let folder = if cfg!(target_os = "macos") {
+        decomposed
+    } else {
+        "docs"
+    };
+    fs::create_dir(planted.scratch.work.join(folder)).unwrap();
+    let kept = format!("{folder}/plan.secret.md");
+    planted.scratch.commit(&kept, PLAIN);
+    planted.settle();
+    let recorded = planted
+        .scratch
+        .git(&["-c", "core.quotePath=false", "ls-files", folder]);
+    planted.scratch.git(&["rm", "-q", "--cached", &kept]);
+    planted.write(".gitignore", "*.secret.md\n");
+    planted.write("a-new.md", "new\n");
+    let vault = planted.scratch.work.join(folder);
+
+    planted.refuses(&recorded, || planted.snapshot(false));
+    planted.write(&format!("{folder}/open.md"), "beside it\n");
+    planted.refuses(&recorded, || {
+        git_snapshot(vault.to_string_lossy().into_owned(), None, None, None)
+    });
+}
+
+/// `git status` says nothing of this one, and a commit stores it all the same.
+#[test]
+fn an_edited_document_git_is_told_to_assume_unchanged_refuses_the_commit() {
+    let planted = Encrypted::new("filter-commit-assumed");
+    let assume = ["update-index", "--assume-unchanged", "plan.secret.md"];
+    planted.scratch.git(&assume);
+    planted.write("plan.secret.md", "a new secret\n");
+    planted.write("open.md", "open again\n");
+
+    planted.refuses("plan.secret.md", || planted.snapshot(false));
 }
 
 /// The untracked document beside it is not added either, which a check at the commit alone would
@@ -402,6 +445,47 @@ fn a_pull_that_would_keep_an_unsaved_edit_unfiltered_is_refused_and_stores_nothi
     assert!(!objects.contains(&plain), "the edit is in no object");
 }
 
+/// Git merges no two histories without a common commit, so it cannot say what the merge would write.
+#[test]
+fn a_pull_git_cannot_foresee_says_so_and_changes_nothing() {
+    let planted = Encrypted::new("filter-pull-unforeseen");
+    planted.scratch.add_origin();
+    planted.scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let tree = planted.scratch.git(&["rev-parse", "HEAD^{tree}"]);
+    let other = planted.scratch.git(&["commit-tree", &tree, "-m", "other"]);
+    let there = format!("+{other}:refs/heads/main");
+    planted.scratch.git(&["push", "-q", "origin", &there]);
+    let before = planted.records();
+    let refusal = git_pull(planted.scratch.vault()).err();
+    assert_eq!(refusal.as_deref(), Some("git-filters-unread"));
+    assert_eq!(planted.records(), before);
+}
+
+/// Their names are longer together than one run may be given on Windows.
+#[test]
+fn a_patch_beside_a_filtered_document_holds_every_other_document_once() {
+    let planted = Encrypted::new("filter-patch-many");
+    let long = "n".repeat(180);
+    let names: Vec<String> = (0..200).map(|at| format!("{long}-{at:03}.md")).collect();
+    for name in &names {
+        planted.write(name, "one\n");
+    }
+    planted.scratch.git(&["add", "."]);
+    planted.scratch.git(&["commit", "-qm", "many"]);
+    planted.settle();
+    for name in &names {
+        planted.write(name, "two words\n");
+    }
+    planted.write("plan.secret.md", "an edit that is longer\n");
+    let diff = super::commits::git_diff(planted.scratch.vault(), None).unwrap();
+    let diff = serde_json::to_value(diff).unwrap();
+    let patch = diff["diff"].as_str().unwrap();
+    for name in &names {
+        assert_eq!(patch.matches(&format!("+++ b/{name}\n")).count(), 1);
+    }
+    assert!(!patch.contains("plan.secret.md"));
+}
+
 /// Only what is committed is sent, so a document Atlas cannot compare holds no push.
 #[test]
 fn a_push_of_recorded_steps_goes_beside_an_uncompared_document() {
@@ -427,4 +511,93 @@ fn a_long_list_of_refused_documents_is_counted_past_the_first() {
     let first = (1..=5).map(|at| format!("{at}.secret.md"));
     let named = first.chain(["+2".to_string()]).collect::<Vec<_>>();
     planted.refuses(&named.join(", "), || planted.snapshot(false));
+}
+
+/// A tool that takes the output out of a notebook as it is stored: `nbstripout` leaves such a
+/// filter, whose other end is `cat`.
+fn strips_notebooks(scratch: &Scratch) {
+    scratch.git(&["config", "filter.strip.clean", "sed /output/d"]);
+    scratch.git(&["config", "filter.strip.smudge", "cat"]);
+}
+
+/// Git reads a file again on every run when it is not older than the index, as the files a pull
+/// just wrote are. A time ahead of any index holds that state for every run of a press.
+fn keep_as_new_as_the_index(scratch: &Scratch, name: &str) {
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    let file = fs::File::options()
+        .append(true)
+        .open(scratch.work.join(name))
+        .unwrap();
+    file.set_modified(ahead).unwrap();
+    scratch.git(&["update-index", "-q", "--refresh"]);
+}
+
+/// The notebook came with Atlas's own Pull and nobody touched it.
+#[test]
+fn a_commit_goes_past_an_unedited_notebook_a_pull_just_brought() {
+    let scratch = Scratch::new("filter-notebook");
+    scratch.commit(".gitattributes", "*.ipynb filter=strip\n");
+    scratch.commit("a.md", "one\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("brought.ipynb", "code\n");
+    scratch.git(&["push", "-q"]);
+    scratch.git(&["reset", "-q", "--keep", "HEAD~1"]);
+    strips_notebooks(&scratch);
+    git_pull(scratch.vault()).expect("the pull brings the notebook");
+    for step in ["two", "three", "four"] {
+        keep_as_new_as_the_index(&scratch, "brought.ipynb");
+        fs::write(scratch.work.join("a.md"), step).unwrap();
+        fs::write(scratch.work.join(format!("{step}.md")), step).unwrap();
+        let answer = git_snapshot(scratch.vault(), None, None, None).expect("the commit goes on");
+        assert_eq!(serde_json::to_value(answer).unwrap()["committed"], true);
+        assert_eq!(scratch.git(&["show", "HEAD:a.md"]), step);
+        assert_eq!(scratch.git(&["show", "HEAD:brought.ipynb"]), "code");
+    }
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+}
+
+/// The encrypted document lies outside the folder Atlas opened. It was just checked out, so Git
+/// reads it again on the way, and only its filter could say that nobody touched it.
+#[test]
+fn a_commit_of_a_folder_goes_past_a_filtered_document_outside_it() {
+    let planted = Encrypted::new("filter-outside-new");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/a.md", "one\n");
+    let vault = planted.scratch.work.join("docs");
+    let vault = vault.to_string_lossy();
+    let stored = planted.stored("HEAD:plan.secret.md");
+    for step in ["two", "three", "four"] {
+        keep_as_new_as_the_index(&planted.scratch, "plan.secret.md");
+        planted.forget_runs();
+        planted.write("docs/a.md", step);
+        planted.write(&format!("docs/{step}.md"), step);
+        git_snapshot(vault.to_string(), None, None, None).expect("the commit goes on");
+        assert!(!planted.ran.exists(), "the repository's program ran");
+        assert_eq!(planted.scratch.git(&["show", "HEAD:docs/a.md"]), step);
+        assert_eq!(planted.stored("HEAD:plan.secret.md"), stored);
+        assert_eq!(planted.stored(":plan.secret.md"), stored);
+    }
+    assert_eq!(planted.scratch.git(&["status", "--porcelain"]), "");
+}
+
+/// A hook of the person's runs in a commit and stages everything again, an edited document outside
+/// the folder too. Git gives a hook the index it works on, and this one drops that first.
+#[cfg(unix)]
+#[test]
+fn a_hook_of_a_commit_stores_no_plain_text_either() {
+    let planted = Encrypted::new("filter-hook");
+    fs::create_dir(planted.scratch.work.join("docs")).unwrap();
+    planted.scratch.commit("docs/a.md", "one\n");
+    planted
+        .scratch
+        .hook("post-commit", "unset GIT_INDEX_FILE\ngit add -A");
+    planted.settle();
+    planted.write("plan.secret.md", "a new secret\n");
+    planted.write("docs/a.md", "two\n");
+    let vault = planted.scratch.work.join("docs");
+    git_snapshot(vault.to_string_lossy().into_owned(), None, None, None).expect("the commit");
+    assert_eq!(planted.scratch.git(&["show", "HEAD:docs/a.md"]), "two");
+    assert_eq!(planted.stored(":plan.secret.md"), STORED.trim());
+    assert_eq!(planted.text("plan.secret.md"), "a new secret\n");
 }

@@ -1,7 +1,8 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
+import { nativeErrorMessage, parseNativeError } from '@/shared/lib/desktop-shell/native-error';
+import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundFinding, WorkaroundPlace, WorkaroundShape } from '@/shared/lib/workarounds';
 import { Button, controlClass } from '@/shared/ui';
 
@@ -106,8 +107,8 @@ export function FixArea({
       return (
         <Block testId="workarounds-run-start-failed">
           <Line>
-            {refusal.code === 'git-repository-filter'
-              ? `${tFailure(refusal.code)} (${refusal.detail})`
+            {isSettingsRefusal(refusal.code)
+              ? nativeErrorMessage(run.reason, tFailure)
               : t('result.startFailed', { agent: run.agent, reason: run.reason ?? '' })}
           </Line>
           <Actions>

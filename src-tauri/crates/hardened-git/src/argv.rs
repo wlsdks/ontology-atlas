@@ -146,13 +146,15 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
 /// arguments, without a leading `-C`; `environment` is the one the run starts from, so the config
 /// pre-read finds the same `git` and the same global config. Fails when the repository's config
 /// cannot be read in time or cannot be read at all, and when the run would store or write a file
-/// whose filter only that config names (`crate::replaced_filters`).
-pub fn hardened_git_argv<S: AsRef<str>>(
+/// whose filter only that config names (`crate::replaced_filters`). Beside it, whether the run has
+/// to say how deep each `git` is nested (`crate::environment::show_nesting`): without that, `git`
+/// stops at a file it could pass over.
+pub(crate) fn hardened_git_argv<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     network: bool,
     environment: &[(OsString, OsString)],
-) -> Result<Vec<OsString>, HardeningError> {
+) -> Result<(Vec<OsString>, bool), HardeningError> {
     let subcommand = subcommand_of(args);
     let is_network = network || subcommand.is_some_and(|name| NETWORK_SUBCOMMANDS.contains(&name));
     let mut argv: Vec<OsString> = Vec::with_capacity(args.len() + 16);
@@ -178,7 +180,7 @@ pub fn hardened_git_argv<S: AsRef<str>>(
             .to_os_string(),
     );
     argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
-    Ok(argv)
+    Ok((argv, overrides.asks_who_looks))
 }
 
 #[cfg(test)]
@@ -191,7 +193,7 @@ mod tests {
         network: bool,
     ) -> Result<Vec<OsString>, HardeningError> {
         let environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
-        hardened_git_argv(cwd, args, network, &environment)
+        hardened_git_argv(cwd, args, network, &environment).map(|(argv, _)| argv)
     }
 
     fn strings(argv: &[OsString]) -> Vec<String> {

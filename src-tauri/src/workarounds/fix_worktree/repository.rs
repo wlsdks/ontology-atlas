@@ -104,11 +104,11 @@ pub(super) struct Run {
 }
 
 /// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails. One
-/// refused over files the repository's own filters cover keeps its code and their names.
+/// refused over the repository's own settings keeps its code, and the names of the files if any.
 pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
     let output = crate::git::git_command(cwd, args)
         .map_err(|error| {
-            if error.starts_with(crate::git::REPOSITORY_FILTER) {
+            if crate::git::is_refused_by_settings(&error) {
                 error
             } else {
                 failed("git-refused")

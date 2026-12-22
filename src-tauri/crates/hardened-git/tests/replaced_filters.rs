@@ -333,6 +333,407 @@ fn a_file_that_changes_after_the_check_is_stopped_by_git_itself() {
     assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
 }
 
+/// Hangul in the form macOS programs save a folder's name in, letter by letter. `git` composes it
+/// for the index and for `%f`, so the name a run is given is not the name a filter is told.
+#[cfg(target_os = "macos")]
+const DECOMPOSED: &str = "\u{1106}\u{116e}\u{11ab}\u{1109}\u{1165}";
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_late_edit_below_a_folder_with_a_decomposed_name_is_stopped_too() {
+    let base = TempDir::new("filter-late-decomposed");
+    let repo = repository(&base, &ENCRYPTS);
+    let secret = format!("{DECOMPOSED}/plan.secret");
+    let open = format!("{DECOMPOSED}/open.md");
+    commit(&repo, &[(&secret, PLAIN), (&open, "open\n")]);
+    let tracked = plain_git(&repo, &["ls-files", "-z"]);
+    assert!(!tracked.contains(DECOMPOSED), "git composes it: {tracked}");
+    for pressed in [DECOMPOSED, secret.as_str()] {
+        write(&repo, &open, &format!("before {pressed}\n"));
+        let args = ["commit", "-m", "x", "--", pressed, open.as_str()];
+        let mut command =
+            hardened_git::hardened_command(&repo, &args, false, Some(isolated_environment()))
+                .expect("nothing filtered has changed yet");
+        write(&repo, &secret, "edited\n");
+        let head = plain_git(&repo, &["rev-parse", "HEAD"]);
+        let output = command.output().expect("git starts");
+        assert!(!output.status.success(), "{pressed}");
+        assert_eq!(plain_git(&repo, &["rev-parse", "HEAD"]), head);
+        write(&repo, &secret, PLAIN);
+        settle(&repo);
+    }
+}
+
+/// `git commit -- <folder>` stores a file again that was taken out of the index and is still on
+/// disk, ignored or not.
+#[test]
+fn a_file_taken_out_of_the_index_and_kept_on_disk_counts_as_stored() {
+    let base = TempDir::new("filter-kept");
+    let repo = repository(&base, &ENCRYPTS);
+    commit(
+        &repo,
+        &[("docs/kept.secret", PLAIN), ("docs/gone.secret", PLAIN)],
+    );
+    plain_git(&repo, &["rm", "-q", "--cached", "docs/kept.secret"]);
+    write(&repo, ".gitignore", "*.secret\n");
+    for pressed in ["docs", "."] {
+        refused(
+            &repo,
+            &["commit", "-m", "x", "--", pressed],
+            &["docs/kept.secret"],
+        );
+    }
+    // One that is gone from the disk as well stores nothing.
+    std::fs::remove_file(repo.join("docs/kept.secret")).expect("remove");
+    plain_git(&repo, &["rm", "-q", "docs/gone.secret"]);
+    succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+    assert_eq!(
+        plain_git(&repo, &["ls-tree", "-r", "--name-only", "HEAD", "docs"]),
+        ""
+    );
+}
+
+/// `git status` says nothing of a file marked as assumed unchanged, and a commit of its folder
+/// stores an edit in it all the same.
+#[test]
+fn an_edited_file_that_git_is_told_to_assume_unchanged_counts_as_stored() {
+    let base = TempDir::new("filter-assumed");
+    let repo = repository(&base, &ENCRYPTS);
+    commit(
+        &repo,
+        &[("docs/plan.secret", PLAIN), ("docs/open.md", "open\n")],
+    );
+    plain_git(
+        &repo,
+        &["update-index", "--assume-unchanged", "docs/plan.secret"],
+    );
+    write(&repo, "docs/open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "unedited", "--", "docs"]);
+    write(&repo, "docs/plan.secret", "edited\n");
+    write(&repo, "docs/open.md", "open three\n");
+    assert_eq!(
+        plain_git(&repo, &["status", "--porcelain"]),
+        " M docs/open.md\n"
+    );
+    refused(
+        &repo,
+        &["commit", "-m", "x", "--", "docs"],
+        &["docs/plan.secret"],
+    );
+}
+
+/// The other mark, for a file left out of the checkout, keeps `git` from storing it at all.
+#[test]
+fn an_edited_file_marked_as_left_out_of_the_checkout_is_neither_stored_nor_refused() {
+    let base = TempDir::new("filter-skipped");
+    let repo = repository(&base, &ENCRYPTS);
+    plain_git(&repo, &["update-index", "--skip-worktree", "plan.secret"]);
+    write(&repo, "plan.secret", "edited\n");
+    write(&repo, "open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "x", "--", "."]);
+    assert_eq!(
+        plain_git(&repo, &["show", "HEAD:plan.secret"]).trim(),
+        STORED
+    );
+}
+
+/// `git` reads a file again on every run when it is not older than the index, as a pull or a
+/// checkout leaves the files it wrote in that same second. A time ahead of any index holds that
+/// state for good, so no test meets it by luck.
+fn keep_as_new_as_the_index(repo: &Path) {
+    let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    for name in plain_git(repo, &["ls-files", "-z"]).split_terminator('\0') {
+        set_time(repo, name, ahead);
+    }
+    plain_git(repo, &["update-index", "-q", "--refresh"]);
+}
+
+/// A tool that takes the output out of a notebook before it is stored.
+const STRIPS: &str = "sed /output/d";
+
+/// The keys of a filter and their values.
+type Settings = Vec<(&'static str, &'static str)>;
+
+/// Each kind of filter a tool leaves behind, and whether `git` can store an unedited file without
+/// it as it is stored already.
+fn kinds() -> Vec<(&'static str, Settings, bool)> {
+    vec![
+        ("strips", vec![("clean", STRIPS)], true),
+        (
+            "strips, writes as it is",
+            vec![("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+            true,
+        ),
+        ("encrypts", ENCRYPTS.to_vec(), false),
+        (
+            "encrypts, long running",
+            [&ENCRYPTS[..], &[("process", "a-program")]].concat(),
+            false,
+        ),
+    ]
+}
+
+/// A repository whose `plan.secret` was stored through a filter of this kind, with `docs` beside it.
+fn repository_of(base: &TempDir, settings: &[(&str, &str)]) -> PathBuf {
+    let at_first: Vec<_> = settings
+        .iter()
+        .filter(|(key, _)| *key != "process")
+        .copied()
+        .collect();
+    let repo = repository(base, &at_first);
+    commit(&repo, &[("docs/open.md", "open\n")]);
+    keep_as_new_as_the_index(&repo);
+    for (key, value) in settings {
+        plain_git(&repo, &["config", &format!("filter.shift.{key}"), value]);
+    }
+    repo
+}
+
+#[test]
+fn a_file_as_new_as_the_index_stops_no_run_beside_it() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-new-beside");
+        let repo = repository_of(&base, &settings);
+        let stored = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);
+        for step in ["one", "two", "three"] {
+            let new = format!("docs/{step}.md");
+            write(&repo, &new, step);
+            succeeds(&repo, &["add", "--", &new]);
+            write(&repo, "docs/open.md", step);
+            succeeds(&repo, &["commit", "-qm", step, "--", "docs"]);
+            // As a fix is committed: its bytes go into the index, and the commit takes the index.
+            let id = plain_git(&repo, &["hash-object", "-w", &new]);
+            let entry = format!("100644,{},open.md", id.trim());
+            succeeds(&repo, &["update-index", "--cacheinfo", &entry]);
+            let commit = ["commit", "--quiet", "--no-verify", "--message", step];
+            succeeds(&repo, &commit);
+            assert_eq!(plain_git(&repo, &["show", "HEAD:open.md"]), step, "{kind}");
+        }
+        let after = plain_git(&repo, &["rev-parse", "HEAD:plan.secret"]);
+        assert_eq!(after, stored, "{kind}");
+        assert_eq!(text(&repo, "plan.secret"), PLAIN, "{kind}");
+    }
+}
+
+/// The folder itself holds the file: one the filter leaves as it is commits, and one that cannot be
+/// compared is named.
+#[test]
+fn a_file_as_new_as_the_index_stops_a_commit_of_its_folder_only_when_it_cannot_be_compared() {
+    for (kind, settings, is_stored_as_it_is) in kinds() {
+        let base = TempDir::new("filter-new-inside");
+        let repo = repository_of(&base, &settings);
+        write(&repo, "docs/open.md", "open two\n");
+        let press = ["commit", "-qm", "x", "--", "."];
+        if is_stored_as_it_is {
+            succeeds(&repo, &press);
+            assert_eq!(
+                plain_git(&repo, &["show", "HEAD:docs/open.md"]),
+                "open two\n",
+                "{kind}"
+            );
+        } else {
+            refused(&repo, &press, &["plan.secret"]);
+        }
+    }
+}
+
+/// Line ends and an encoding are not the filter's: they change what is on disk, not what is stored.
+#[test]
+fn a_file_written_with_other_line_ends_or_another_encoding_is_as_unedited_as_it_was() {
+    let base = TempDir::new("filter-line-ends");
+    let repo = repository(&base, &[("clean", STRIPS), ("required", "true")]);
+    plain_git(&repo, &["config", "core.autocrlf", "true"]);
+    let attributes = "*.secret filter=shift\nwide.secret working-tree-encoding=UTF-16LE\n";
+    let wide: String = "wide\r\n".chars().flat_map(|sign| [sign, '\0']).collect();
+    commit(
+        &repo,
+        &[
+            (".gitattributes", attributes),
+            ("written.secret", "one\r\ntwo\r\n"),
+            ("kept.secret", "one\ntwo\n"),
+            ("wide.secret", &wide),
+        ],
+    );
+    keep_as_new_as_the_index(&repo);
+    write(&repo, "open.md", "open two\n");
+    succeeds(&repo, &["commit", "-qm", "x", "--", "."]);
+    assert_eq!(plain_git(&repo, &["show", "HEAD:open.md"]), "open two\n");
+    assert_eq!(plain_git(&repo, &["status", "--porcelain"]), "");
+}
+
+/// `git` keeps what it was told of a file it looked at. An edit must not end up as "unchanged".
+#[test]
+fn an_edit_beside_the_run_is_still_one_to_the_persons_own_git() {
+    for (kind, settings, _) in kinds() {
+        let base = TempDir::new("filter-edit-beside");
+        let repo = repository_of(&base, &settings);
+        // The size stays, or `git` would not read it.
+        write(&repo, "plan.secret", "terces\n");
+        write(&repo, "docs/open.md", "open two\n");
+        succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+        if settings.iter().any(|(key, _)| *key == "process") {
+            plain_git(&repo, &["config", "--unset", "filter.shift.process"]);
+        }
+        let status = plain_git(&repo, &["status", "--porcelain"]);
+        assert_eq!(status, " M plan.secret\n", "{kind}");
+    }
+}
+
+/// A merge with an unsaved edit elsewhere has another `git` look at every file, and one that brings
+/// a new version of the file first asks whether this one is unedited.
+#[test]
+fn a_file_as_new_as_the_index_stops_no_pull() {
+    for (_, settings, _) in kinds().into_iter().filter(|(_, _, as_it_is)| *as_it_is) {
+        let base = TempDir::new("filter-new-pull");
+        let repo = repository_of(&base, &settings);
+        plain_git(&repo, &["switch", "-qc", "theirs"]);
+        commit(&repo, &[("plan.secret", "theirs\n")]);
+        plain_git(&repo, &["switch", "-q", "-"]);
+        plain_git(&repo, &["commit", "-qm", "ours", "--allow-empty"]);
+        write(&repo, "docs/open.md", "unsaved\n");
+        keep_as_new_as_the_index(&repo);
+        write(&repo, "docs/open.md", "unsaved\n");
+        let pull = ["pull", "-q", "--no-rebase", ".", "refs/heads/theirs"];
+        succeeds(&repo, &pull);
+        assert_eq!(text(&repo, "plan.secret"), "theirs\n");
+        assert_eq!(text(&repo, "docs/open.md"), "unsaved\n");
+    }
+}
+
+/// The person's own `git-lfs` stops at an extension it cannot start, so with one that only the
+/// repository names it is not asked at all. The stand-in runs what the setting holds.
+#[test]
+fn a_large_file_as_new_as_the_index_stops_no_run_beside_it() {
+    let base = TempDir::new("filter-new-extension");
+    let own = "[filter \"lfs\"]\n\tclean = sh -c \\\"$(git config lfs.extension.x.clean)\\\"\n\
+               \tsmudge = sh -c \\\"$(git config lfs.extension.x.smudge)\\\"\n\trequired = true\n";
+    let environment = with_global_config(&base, own);
+    let repo = new_repository(&base, "repo");
+    commit(
+        &repo,
+        &[("large.bin", "large\n"), ("docs/open.md", "open\n")],
+    );
+    commit(&repo, &[(".gitattributes", "*.bin filter=lfs\n")]);
+    keep_as_new_as_the_index(&repo);
+    plain_git(&repo, &["config", "lfs.extension.x.clean", CLEAN]);
+    plain_git(&repo, &["config", "lfs.extension.x.smudge", SMUDGE]);
+    let run = |args: &[&str]| run_in(&repo, args, environment.clone());
+    write(&repo, "large.bin", "egral\n");
+    write(&repo, "docs/open.md", "open two\n");
+    let output = run(&["commit", "-qm", "x", "--", "docs"]).expect("git starts");
+    assert!(output.success(), "{}", output.stderr_text());
+    let answer = run(&["commit", "-qm", "x", "--", "."]);
+    assert!(
+        matches!(&answer, Err(GitRunError::Hardening(HardeningError::FilterReplaced(names))) if names == &["large.bin"]),
+        "{answer:?}"
+    );
+}
+
+/// A hook of the person's runs in a commit, and the `git` it starts is given the filters of the run
+/// around it. What that one would store is no look, whichever setting the hook drops first.
+#[cfg(unix)]
+#[test]
+fn a_hook_stores_nothing_a_filter_did_not_see() {
+    for (kind, settings, _) in kinds() {
+        for start in ["", "unset GIT_INDEX_FILE"] {
+            let base = TempDir::new("filter-hook");
+            let repo = repository_of(&base, &settings);
+            let tried = repo.join(".git/tried");
+            let hook = repo.join(".git/hooks/post-commit");
+            std::fs::create_dir_all(hook.parent().expect("folder")).expect("folder");
+            let tries = format!("#!/bin/sh\n{start}\ngit add -A || touch .git/tried\n");
+            std::fs::write(&hook, tries).expect("hook");
+            std::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .expect("a program");
+            let stored = plain_git(&repo, &["rev-parse", ":plan.secret"]);
+            write(&repo, "plan.secret", "output\n");
+            write(&repo, "docs/open.md", "open two\n");
+            succeeds(&repo, &["commit", "-qm", "x", "--", "docs"]);
+            assert_eq!(
+                plain_git(&repo, &["show", "HEAD:docs/open.md"]),
+                "open two\n"
+            );
+            assert!(
+                tried.exists(),
+                "{kind}, {start}: the hook's git was stopped"
+            );
+            let after = plain_git(&repo, &["rev-parse", ":plan.secret"]);
+            assert_eq!(after, stored, "{kind}, {start}");
+        }
+    }
+}
+
+/// Two versions of `plan.secret` that conflict, the person's own answer to it known to `git`, and
+/// their version checked out again.
+fn a_conflict_answered_before(base: &TempDir, answer: &str) -> PathBuf {
+    let repo = repository(
+        base,
+        &[("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+    );
+    plain_git(&repo, &["config", "rerere.enabled", "true"]);
+    commit(&repo, &[("plan.secret", "a\nb\nc\n")]);
+    plain_git(&repo, &["switch", "-qc", "theirs"]);
+    commit(&repo, &[("plan.secret", "a\ntheirs\nc\n")]);
+    plain_git(&repo, &["switch", "-q", "-"]);
+    commit(&repo, &[("plan.secret", "a\nours\nc\n")]);
+    let merge = std::process::Command::new("git")
+        .args(["merge", "-q", "theirs"])
+        .current_dir(&repo)
+        .env_clear()
+        .envs(isolated_environment())
+        .output()
+        .expect("git");
+    assert!(!merge.status.success(), "a conflict");
+    write(&repo, "plan.secret", answer);
+    plain_git(&repo, &["commit", "-qam", "answered"]);
+    plain_git(&repo, &["switch", "-q", "--detach", "HEAD~1"]);
+    settle(&repo);
+    repo
+}
+
+/// `git` can answer a conflict as the person did before, and with `rerere.autoUpdate` it stores the
+/// file it wrote, which holds what the filter takes out.
+#[test]
+fn a_pull_stores_no_answer_a_filter_did_not_see() {
+    let base = TempDir::new("filter-rerere");
+    let repo = a_conflict_answered_before(&base, "a\nboth\noutput\nc\n");
+    plain_git(&repo, &["config", "rerere.autoUpdate", "true"]);
+    let pull = ["pull", "--no-rebase", ".", "refs/heads/theirs"];
+    let output = run(&repo, &pull).expect("git starts");
+    assert!(!output.success(), "a conflict: {}", output.stdout_text());
+    assert_eq!(text(&repo, "plan.secret"), "a\nboth\noutput\nc\n");
+    let staged = plain_git(&repo, &["ls-files", "--stage", "plan.secret"]);
+    let stages: Vec<&str> = staged
+        .lines()
+        .filter_map(|line| line.split('\t').next()?.rsplit(' ').next())
+        .collect();
+    assert_eq!(stages, ["1", "2", "3"], "left for the person to store");
+}
+
+/// With `merge.renormalize` a merge passes each stored version through the filters, so the answer
+/// for a file `git` only looks at would become the document.
+#[test]
+fn a_pull_merges_a_filtered_file_as_it_is_stored() {
+    let base = TempDir::new("filter-renormalize");
+    let repo = repository(
+        &base,
+        &[("clean", STRIPS), ("smudge", "cat"), ("required", "true")],
+    );
+    plain_git(&repo, &["config", "merge.renormalize", "true"]);
+    commit(&repo, &[("plan.secret", "1\n2\n3\n4\n5\n6\n7\n")]);
+    plain_git(&repo, &["switch", "-qc", "theirs"]);
+    commit(&repo, &[("plan.secret", "1\n2\n3\n4\n5\n6\ntheirs\n")]);
+    plain_git(&repo, &["switch", "-q", "-"]);
+    commit(&repo, &[("plan.secret", "ours\n2\n3\n4\n5\n6\n7\n")]);
+    succeeds(
+        &repo,
+        &["pull", "-q", "--no-rebase", ".", "refs/heads/theirs"],
+    );
+    let merged = "ours\n2\n3\n4\n5\n6\ntheirs\n";
+    assert_eq!(plain_git(&repo, &["show", "HEAD:plan.secret"]), merged);
+    assert_eq!(text(&repo, "plan.secret"), merged);
+}
+
 /// The merge itself stores an unsaved edit, as a stash commit it can go back to.
 #[test]
 fn a_merge_that_would_stash_an_edited_filtered_file_does_not_start() {
@@ -406,4 +807,180 @@ fn names_come_back_as_git_spells_them_from_the_top_of_the_repository() {
     let all = filtered_files(&repo, &[], Filtered::CheckedOut("HEAD"), environment());
     assert_eq!(all, Ok(vec![name.to_string(), "plan.secret".to_string()]));
     assert_eq!(replaces_a_filter(&repo, environment()), Ok(true));
+}
+
+/// A repository, the file in it that names its filter, which no setting includes yet, and the mark
+/// the filter leaves when it runs.
+#[cfg(unix)]
+fn named_in_another_file(base: &TempDir, file: &str) -> (PathBuf, PathBuf) {
+    let repo = new_repository(base, "repo");
+    commit(
+        &repo,
+        &[
+            (".gitattributes", "*.md filter=mark\n"),
+            ("open.md", "open\n"),
+        ],
+    );
+    let mark = base.join("ran");
+    let program = format!("touch '{}'; cat", mark.display());
+    let named = format!("[filter \"mark\"]\n\tclean = {program:?}\n\tsmudge = {program:?}\n");
+    let file = repo.join(file);
+    std::fs::create_dir_all(file.parent().expect("folder")).expect("folder");
+    std::fs::write(file, named).expect("the included file");
+    (repo, mark)
+}
+
+#[cfg(unix)]
+fn is_unread_setting(answer: &Result<GitOutput, GitRunError>) -> bool {
+    matches!(
+        answer,
+        Err(GitRunError::Hardening(HardeningError::ConditionalSettings))
+    )
+}
+
+/// A setting of the repository that holds in the new checkout, and not where it was looked for.
+#[cfg(unix)]
+#[test]
+fn no_worktree_is_made_or_looked_through_under_settings_nobody_read() {
+    for (condition, behind) in [
+        ("gitdir:**/worktrees/**", false),
+        ("gitdir:**/worktrees/**", true),
+        ("onbranch:new", false),
+    ] {
+        let base = TempDir::new("setting-condition");
+        let setting = format!("includeIf.{condition}.path");
+        let (repo, mark) = named_in_another_file(&base, ".git/named.cfg");
+        if behind {
+            // The condition stands in a file that another one includes without any.
+            let between = [
+                "config",
+                "--file",
+                ".git/between.cfg",
+                &setting,
+                "named.cfg",
+            ];
+            plain_git(&repo, &between);
+            plain_git(&repo, &["config", "include.path", "between.cfg"]);
+        } else {
+            plain_git(&repo, &["config", &setting, "named.cfg"]);
+        }
+        let new = base.join("new");
+        let new = new.to_str().expect("text");
+        let add = ["worktree", "add", "-q", "-b", "new", new, "HEAD"];
+        let answer = run(&repo, &add);
+        assert!(is_unread_setting(&answer), "{condition}: {answer:?}");
+        assert!(!mark.exists(), "{condition}: the program ran");
+        assert!(!Path::new(new).exists());
+        assert_eq!(plain_git(&repo, &["branch", "--list", "new"]), "");
+        let question = Filtered::CheckedOut("HEAD");
+        let asked = filtered_files(&repo, &[], question, Some(isolated_environment()));
+        assert_eq!(asked, Err(HardeningError::ConditionalSettings));
+
+        // `git` looks for changes in a worktree it is to remove, unless it is told not to.
+        plain_git(&repo, &add);
+        let _ = std::fs::remove_file(&mark);
+        write(Path::new(new), "open.md", "open\n");
+        let answer = run(&repo, &["worktree", "remove", new]);
+        assert!(is_unread_setting(&answer), "{condition}: {answer:?}");
+        succeeds(&repo, &["worktree", "list"]);
+        succeeds(&repo, &["status"]);
+        succeeds(&repo, &["worktree", "remove", "--force", new]);
+        assert!(!mark.exists(), "{condition}: the program ran");
+    }
+}
+
+/// `git worktree add` copies the settings of this one checkout, and a file they include is then
+/// looked for beside the copy.
+#[cfg(unix)]
+#[test]
+fn no_worktree_is_made_when_its_own_settings_would_lead_elsewhere() {
+    let base = TempDir::new("setting-copied");
+    let (repo, mark) = named_in_another_file(&base, ".git/worktrees/named.cfg");
+    plain_git(&repo, &["config", "extensions.worktreeConfig", "true"]);
+    let include = ["config", "--worktree", "include.path", "../named.cfg"];
+    plain_git(&repo, &include);
+    let new = base.join("new");
+    let new = new.to_str().expect("text");
+    let answer = run(&repo, &["worktree", "add", "-q", "--detach", new, "HEAD"]);
+    assert!(is_unread_setting(&answer), "{answer:?}");
+    assert!(!mark.exists(), "the program ran");
+}
+
+/// A run told which worktree it is about reads that one's settings, so they are the ones looked
+/// through, and the run goes on.
+#[cfg(unix)]
+#[test]
+fn a_run_pinned_to_a_worktree_replaces_what_only_its_own_settings_name() {
+    let base = TempDir::new("setting-pinned");
+    let setting = "includeIf.gitdir:**/worktrees/**.path";
+    let (repo, mark) = named_in_another_file(&base, ".git/named.cfg");
+    let new = base.join("new");
+    plain_git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            new.to_str().expect("text"),
+        ],
+    );
+    plain_git(&repo, &["config", setting, "named.cfg"]);
+    write(&new, "open.md", "open two\n");
+    let options = [
+        format!("--git-dir={}", repo.join(".git/worktrees/new").display()),
+        format!("--work-tree={}", new.display()),
+    ];
+    let pinned = |rest: &[&str]| {
+        let mut args: Vec<&str> = options.iter().map(String::as_str).collect();
+        args.extend(rest);
+        run(&repo, &args)
+    };
+    let status = pinned(&["status", "--porcelain"]).expect("git starts");
+    assert_eq!(status.stdout_text(), " M open.md\n");
+    assert!(pinned(&["diff"]).expect("git starts").success());
+    let answer = pinned(&["add", "-A"]);
+    assert!(
+        matches!(&answer, Err(GitRunError::Hardening(HardeningError::FilterReplaced(names))) if names == &["open.md"]),
+        "{answer:?}"
+    );
+    let names = ["open.md".to_string()];
+    for question in [Filtered::Stored(&names), Filtered::StoredByAny(&names)] {
+        let asked = filtered_files(&repo, &options, question, Some(isolated_environment()));
+        assert_eq!(asked, Ok(names.to_vec()));
+    }
+    assert!(!mark.exists(), "the program ran");
+}
+
+/// The person's own settings are theirs, under a condition too.
+#[cfg(unix)]
+#[test]
+fn a_condition_in_the_persons_own_settings_refuses_nothing() {
+    let base = TempDir::new("setting-own-condition");
+    let own = base.join("own.cfg");
+    std::fs::write(
+        &own,
+        format!("[filter \"shift\"]\n\tclean = {CLEAN}\n\tsmudge = {SMUDGE}\n"),
+    )
+    .expect("own settings");
+    let text = format!(
+        "[includeIf \"gitdir:**/worktrees/**\"]\n\tpath = {}\n[includeIf \"gitdir:**/repo/.git\"]\n\tpath = {}\n",
+        own.display(),
+        own.display()
+    );
+    let environment = with_global_config(&base, &text);
+    let repo = repository(&base, &[("clean", CLEAN), ("smudge", SMUDGE)]);
+    plain_git(&repo, &["config", "--remove-section", "filter.shift"]);
+    let new = base.join("new");
+    let add = [
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        new.to_str().expect("text"),
+        "HEAD",
+    ];
+    let output = run_in(&repo, &add, environment).expect("git starts");
+    assert!(output.success(), "{}", output.stderr_text());
+    assert_eq!(self::text(&new, "plan.secret"), PLAIN);
 }

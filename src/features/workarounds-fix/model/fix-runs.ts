@@ -1,5 +1,6 @@
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+import { isSettingsRefusal } from '@/shared/lib/git/settings-refusal';
 import {
   discardWorkaroundFix,
   judgeWorkaroundFix,
@@ -46,7 +47,9 @@ export interface FixRun {
 /** A refused preparation: a gone worktree; a fix Atlas would not commit (`fix-not-committed:<why>:<path>`); or anything else. */
 function preparationFailed(error: unknown): FixVerdict {
   if (failureCodeOf(error) === 'worktree-gone') return { kind: 'worktreeGone' };
-  if (typeof error === 'string' && error.startsWith('fix-not-committed:')) return { kind: 'notRun', reason: 'notCommitted' };
+  if (typeof error === 'string' && error.startsWith('fix-not-committed:')) {
+    return { kind: 'notRun', reason: error.startsWith('fix-not-committed:filtered:') ? 'notCommittedFiltered' : 'notCommitted' };
+  }
   return { kind: 'notRun', reason: 'failedToRun' };
 }
 
@@ -175,9 +178,9 @@ export function createFixRunsStore({
       } catch (error) {
         // Another fix of this place already runs: Git lists it, and the lens says so.
         const code = failureCodeOf(error);
-        // This one names the files, which the lens says with its sentence.
+        // These have a sentence of their own, and one names the files, which the lens says with it.
         const refused = parseNativeError(error);
-        const reason = refused.code === 'git-repository-filter' ? refused.raw : (code ?? 'worktree-failed');
+        const reason = isSettingsRefusal(refused.code) ? refused.raw : (code ?? 'worktree-failed');
         const failed: FixRun[] =
           code === 'already-running' ? [] : [{ placeId, shape, phase: 'startFailed', agent, branch: '', startedAt: now(), reason, conversations: {} }];
         publish({ ...state, runs: [...others, ...failed] });

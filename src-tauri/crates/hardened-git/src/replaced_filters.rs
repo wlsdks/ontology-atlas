@@ -1,25 +1,27 @@
 //! Files whose filter does not run here, and the runs that must leave them alone.
 //!
 //! A filter that only the repository's own config names never runs (`crate::config_overrides`). A
-//! run that compares can take the content as it is. One that stores or writes files cannot: a tool
-//! that encrypts files in `git` registers its filter in just that place, so `git` would store plain
-//! text, or write the encrypted form over the document. Two guards keep such a run away from them:
+//! run that stores or writes files cannot do without it: a tool that encrypts files in `git`
+//! registers its filter in just that place, so `git` would store plain text, or write the encrypted
+//! form over the document. Two guards keep such a run away from them:
 //!
 //! - before it starts, `git` says which of the files it would store or write carry such a filter
 //!   (`git check-attr`), and with any the run is refused with their names ([`refuse_filtered_files`]);
-//! - its filter value makes `git` stop ([`ContentUse`]), for a file that changed since that answer
-//!   and for a `git` that a hook starts, which inherits the value.
+//! - what stands in for the filter makes `git` stop (`crate::filter_values`), for a file that
+//!   changed since that answer and for a `git` that a hook starts, which inherits it.
 //!
 //! A verb this module does not know gets both, so a command added later is covered as it is.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::path::{Component, Path, PathBuf};
+use std::fs::Metadata;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::HardeningError;
-use crate::argv::{subcommand_at, subcommand_of};
-use crate::config_overrides::config_overrides_for;
+use crate::argv::subcommand_at;
+use crate::config_overrides::{config_overrides_for, refuse_unread_settings};
+use crate::filter_values::{paths_of, takes_the_index};
 use crate::named_programs::{CONFIG_OUTPUT_LIMIT, ClaimedNames, End};
 use crate::pre_read::{Environment, Place, printed_path};
 use crate::runner::{GitInvocation, GitOutput, run_git};
@@ -39,93 +41,13 @@ impl ReplacedFilters {
         }
     }
 
+    pub(crate) fn is_at_both_ends(&self, filter: &str) -> bool {
+        self.clean.contains(filter) && self.smudge.contains(filter)
+    }
+
     fn is_empty(&self) -> bool {
         self.clean.is_empty() && self.smudge.is_empty()
     }
-}
-
-/// These only look at files, so a filter that does not run passes the content on.
-const COMPARING: [&str; 2] = ["diff", "status"];
-
-/// These store no file of the working tree themselves, but compare them, and a merge first has
-/// another `git` store the person's unsaved edits.
-const LOOKING: [&str; 5] = ["checkout", "merge", "pull", "restore", "worktree"];
-
-/// A clean filter for `git`'s own look at a file it does not store. A `git` started by a hook or by
-/// a merge is given `GIT_INDEX_FILE`, which this crate takes from every run it starts, so what that
-/// one would store is refused.
-const OWN_LOOK: &str = "test -z \"$GIT_INDEX_FILE\" && cat";
-
-/// A filter value is one argument, and Linux allows one 128 KiB.
-const VALUE_LIMIT: usize = 64 * 1024;
-
-/// What a run does with the content of files whose filter does not run.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ContentUse {
-    Compares,
-    /// Stores or writes. The value is what a replaced clean filter is given; an empty one starts
-    /// nothing, at which `git` stops when the filter is required.
-    Changes {
-        clean: String,
-    },
-}
-
-impl ContentUse {
-    pub(crate) fn of<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Self {
-        let clean = match subcommand_of(args) {
-            Some(verb) if COMPARING.contains(&verb) => return Self::Compares,
-            Some(verb) if LOOKING.contains(&verb) => OWN_LOOK.to_string(),
-            Some("commit") => clean_outside(cwd, &paths_of(args)).unwrap_or_default(),
-            _ => String::new(),
-        };
-        Self::Changes { clean }
-    }
-
-    /// The value at which `git` stops instead of passing content through `end` of a filter that
-    /// does not run; `None` where it may pass.
-    pub(crate) fn stops(&self, end: End) -> Option<&str> {
-        match (self, end) {
-            (Self::Compares, _) => None,
-            (Self::Changes { clean }, End::Clean) => Some(clean),
-            (Self::Changes { .. }, End::Smudge) => Some(""),
-        }
-    }
-}
-
-/// The clean filter of a commit of `paths`: `git` compares every file of the repository on the way,
-/// so [`OWN_LOOK`] for one outside them, and a failure for one the commit would store. `None` when
-/// the paths cannot be told apart from what `git` calls the files (`%f`, from the top).
-fn clean_outside(cwd: &Path, paths: &[&str]) -> Option<String> {
-    let is_plain = |path: &&str| {
-        let mut parts = Path::new(path).components();
-        !path.is_empty() && parts.all(|part| matches!(part, Component::Normal(_)))
-    };
-    if paths.is_empty() || !paths.iter().all(is_plain) || !cwd.join(".git").exists() {
-        return None;
-    }
-    let patterns: Vec<String> = paths
-        .iter()
-        .map(|path| {
-            let path = path.trim_end_matches('/');
-            // In quotes the shell takes every other sign as it is; `git` reads `%%` as `%`.
-            let quoted = path.replace('\'', "'\\''").replace('%', "%%");
-            format!("'{quoted}'|'{quoted}'/*")
-        })
-        .collect();
-    let value = format!(
-        "case %f in {}) exit 1;; esac; {OWN_LOOK}",
-        patterns.join("|")
-    );
-    (value.len() <= VALUE_LIMIT).then_some(value)
-}
-
-/// What follows `--`.
-fn paths_of<S: AsRef<str>>(args: &[S]) -> Vec<&str> {
-    args.iter()
-        .map(AsRef::as_ref)
-        .skip_while(|arg| *arg != "--")
-        .skip(1)
-        .collect()
 }
 
 /// These write no file of the working tree, and store one only through a filter that stops them.
@@ -191,7 +113,7 @@ impl<'a> Touched<'a> {
         let paths = paths_of(args);
         let last = rest.last().copied().unwrap_or_default();
         match *verb {
-            verb if WRITES_NO_FILE.contains(&verb) => Self::None,
+            verb if WRITES_NO_FILE.contains(&verb) || takes_the_index(args) => Self::None,
             "add" => Self::Stored { paths, new: true },
             "commit" => Self::Stored { paths, new: false },
             "restore" | "checkout" if !paths.is_empty() => {
@@ -237,7 +159,7 @@ pub(crate) fn refuse_filtered_files<S: AsRef<str>>(
     let carrying = match Touched::by(args) {
         Touched::None => return Ok(()),
         Touched::Stored { paths, new } => {
-            git.carrying(&git.changed(&paths, new)?, &replaced.clean, None)?
+            git.carrying(&git.stored(&paths, new)?, &replaced.clean, None)?
         }
         Touched::Written { source, paths } => {
             git.carrying(&git.held(source, &paths)?, &replaced.smudge, None)?
@@ -272,9 +194,12 @@ pub enum Filtered<'a> {
     /// Which of these are stored through a filter that does not run here, so that their content
     /// can be neither compared nor stored.
     Stored(&'a [String]),
+    /// Which files a commit of these paths would store through one, new ones too.
+    Committed(&'a [&'a str]),
     /// Which of these are written through one.
     Written(&'a [String]),
-    /// Which files of this commit are.
+    /// Which files of this commit are, once `git worktree add` checks it out. Refused where the new
+    /// checkout could be read under other settings.
     CheckedOut(&'a str),
     /// Which of these are stored through any program, the person's own included: a caller that
     /// stores bytes without a filter must not store them.
@@ -296,22 +221,54 @@ pub fn filtered_files(
         options: options.to_vec(),
         environment: &environment,
     };
+    let mut about = options.to_vec();
+    about.push("status".to_string());
     let replaced =
-        || config_overrides_for(cwd, &["status"], &environment).map(|overrides| overrides.replaced);
+        || config_overrides_for(cwd, &about, &environment).map(|overrides| overrides.replaced);
     let named = |names: &[String]| names.iter().map(|name| name.clone().into_bytes()).collect();
     let carrying = match question {
         Filtered::Stored(names) => git.carrying(&named(names), &replaced()?.clean, None)?,
+        Filtered::Committed(paths) => {
+            let clean = replaced()?.clean;
+            if clean.is_empty() {
+                return Ok(Vec::new());
+            }
+            git.carrying(&git.stored(paths, true)?, &clean, None)?
+        }
         Filtered::Written(names) => git.carrying(&named(names), &replaced()?.smudge, None)?,
-        Filtered::CheckedOut(commit) => git.carried_by(commit, &replaced()?.smudge)?,
+        Filtered::CheckedOut(commit) => {
+            refuse_unread_settings(cwd, &environment)?;
+            git.carried_by(commit, &replaced()?.smudge)?
+        }
         Filtered::StoredByAny(names) => {
-            let place = Place::Around(cwd.to_path_buf());
-            let claimed = ClaimedNames::read(&place, &environment, CONFIG_OUTPUT_LIMIT)?;
+            let claimed =
+                ClaimedNames::read(&Place::of(cwd, &about), &environment, CONFIG_OUTPUT_LIMIT)?;
             let mut filters = claimed.filters_through_a_program(End::Clean);
             filters.extend(replaced()?.clean);
             git.carrying(&named(names), &filters, None)?
         }
     };
     Ok(readable(&carrying))
+}
+
+/// What is at `name` below `top`: a link itself, not where it leads.
+fn on_disk(top: &Path, name: &[u8]) -> Option<Metadata> {
+    std::fs::symlink_metadata(top.join(printed_path(name)?)).ok()
+}
+
+/// Whether `file` has the time and the size that `git ls-files --debug` prints of its record.
+fn is_as_recorded(file: &Metadata, recorded: &[u8]) -> bool {
+    let recorded = String::from_utf8_lossy(recorded);
+    let after = |label: &str| {
+        let value = recorded.split_once(label)?.1;
+        let digits = value.split(|sign: char| !sign.is_ascii_digit()).next()?;
+        digits.parse::<u64>().ok()
+    };
+    let modified = file.modified().ok().and_then(|time| {
+        let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(since.as_secs())
+    });
+    modified.is_some() && modified == after("mtime: ") && Some(file.len()) == after("size: ")
 }
 
 fn readable(names: &Names) -> Vec<String> {
@@ -371,8 +328,8 @@ impl Asked<'_> {
             .ok_or(HardeningError::FilteredFilesUnread)
     }
 
-    /// Files below `paths` (all when empty) that differ from the last commit and are still there: a
-    /// commit reads each again, a staged one too.
+    /// Files below `paths` (all when empty) that differ from the last commit and are on disk: a
+    /// commit reads each again, a staged one too, and one taken out of the index.
     fn changed(&self, paths: &[&str], new: bool) -> Result<Names, HardeningError> {
         let mut args = vec![
             "status",
@@ -389,11 +346,75 @@ impl Asked<'_> {
         ];
         args.extend(paths);
         let rows = self.names(self.cwd, &args)?;
+        if rows.is_empty() {
+            return Ok(rows);
+        }
+        let top = self.top()?;
         Ok(rows
             .iter()
-            .filter(|row| !matches!(row.get(..2), Some([_, b'D'] | b"D ")))
-            .filter_map(|row| row.get(3..).map(<[u8]>::to_vec))
+            .filter_map(|row| row.get(3..))
+            .filter(|name| on_disk(&top, name).is_some())
+            .map(<[u8]>::to_vec)
             .collect())
+    }
+
+    /// Files below `paths` (all when empty) that a commit of them stores, new ones too when they are
+    /// added first.
+    fn stored(&self, paths: &[&str], new: bool) -> Result<Names, HardeningError> {
+        let mut stored = self.changed(paths, new)?;
+        stored.extend(self.edited_unseen(paths)?);
+        Ok(stored)
+    }
+
+    /// Files below `paths` that `git` is told to assume unchanged and that differ from what it
+    /// recorded of them. `git status` leaves them out, and a commit stores them.
+    ///
+    /// No command compares them, so the recorded time and size do, as `git` itself does first.
+    /// `git ls-files --debug` promises no format: a record not understood here counts as edited.
+    /// A file marked as left out of the checkout (`S`) is one a commit does not store.
+    fn edited_unseen(&self, paths: &[&str]) -> Result<Names, HardeningError> {
+        let mut args = vec!["ls-files", "-z", "-v", "--full-name", "--"];
+        args.extend(paths);
+        let is_assumed = |record: &[u8]| {
+            let tag = record.first();
+            tag.is_some_and(|tag| tag.is_ascii_lowercase() && *tag != b's')
+        };
+        if !self
+            .names(self.cwd, &args)?
+            .iter()
+            .any(|row| is_assumed(row))
+        {
+            return Ok(Names::new());
+        }
+        args.insert(1, "--debug");
+        let output = self.run(self.cwd, &args, None)?;
+        if !output.success() {
+            return Err(HardeningError::FilteredFilesUnread);
+        }
+        let top = self.top()?;
+        // `<tag> <name> NUL`, then what `git` recorded, up to the line that ends with its flags.
+        let mut found = Names::new();
+        let mut rest = output.stdout.as_slice();
+        while let Some(end) = rest.iter().position(|byte| *byte == 0) {
+            let (record, after) = rest.split_at(end);
+            let after = after.get(1..).unwrap_or_default();
+            let flags = after.windows(7).position(|window| window == b"\tflags:");
+            let line_end = flags.and_then(|at| {
+                let line = after.get(at..)?.iter().position(|byte| *byte == b'\n')?;
+                Some(at + line + 1)
+            });
+            let (recorded, next) = after.split_at(line_end.unwrap_or(after.len()));
+            rest = next;
+            let Some(name) = record.get(2..).filter(|_| is_assumed(record)) else {
+                continue;
+            };
+            if let Some(file) = on_disk(&top, name)
+                && !is_as_recorded(&file, recorded)
+            {
+                found.insert(name.to_vec());
+            }
+        }
+        Ok(found)
     }
 
     /// Files below `paths` (all when empty) that `source` holds, or the index.
@@ -543,7 +564,8 @@ mod tests {
                 vec!["commit", "-m", "x", "--", "."],
                 stored(vec!["."], false),
             ),
-            (vec!["commit", "-m", "x"], stored(vec![], false)),
+            (vec!["commit", "-am", "x"], stored(vec![], false)),
+            (vec!["commit", "-m", "x"], Touched::None),
             (
                 vec!["restore", "--source=HEAD", "--staged", "--", "a"],
                 written(Some("HEAD"), vec!["a"]),
@@ -567,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn a_verb_nobody_listed_may_touch_any_file_and_store_none() {
+    fn a_verb_nobody_listed_may_touch_any_file() {
         for args in [
             vec!["pull", "--no-rebase"],
             vec!["checkout", "main"],
@@ -580,27 +602,5 @@ mod tests {
         ] {
             assert_eq!(Touched::by(&args), Touched::Any, "{args:?}");
         }
-        let later = ContentUse::of(Path::new("."), &["a-later-verb"]);
-        assert_eq!(later.stops(End::Clean), Some(""));
-        assert_eq!(later.stops(End::Smudge), Some(""));
-    }
-
-    #[test]
-    fn a_commit_passes_only_files_outside_its_paths_to_gits_own_look() {
-        let folder = tempfile::tempdir().expect("folder");
-        std::fs::create_dir(folder.path().join(".git")).expect("git folder");
-        let clean = |paths: &[&str]| clean_outside(folder.path(), paths);
-        assert_eq!(
-            clean(&["docs/", "it's 100%"]).expect("a filter"),
-            format!(
-                "case %f in 'docs'|'docs'/*|'it'\\''s 100%%'|'it'\\''s 100%%'/*) exit 1;; esac; \
-                 {OWN_LOOK}"
-            )
-        );
-        let long = "x".repeat(VALUE_LIMIT);
-        for paths in [&[][..], &["."], &["../a"], &["/a"], &["a", ""], &[&long]] {
-            assert_eq!(clean(paths), None, "{paths:?}");
-        }
-        assert_eq!(clean_outside(&folder.path().join("below"), &["a"]), None);
     }
 }

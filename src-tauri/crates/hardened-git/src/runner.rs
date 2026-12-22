@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, subcommand_of};
-use crate::environment::git_env;
+use crate::environment::{git_env, show_nesting};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 
@@ -234,14 +234,15 @@ pub fn hardened_command<S: AsRef<str>>(
     environment: Option<Vec<(OsString, OsString)>>,
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    let argv = hardened_git_argv(cwd, args, network, &base)?;
+    let (argv, shows_nesting) = hardened_git_argv(cwd, args, network, &base)?;
     let keeps_transports = network || subcommand_of(args) == Some("commit");
+    let mut environment = git_env(base, keeps_transports);
+    if shows_nesting {
+        show_nesting(&mut environment);
+    }
     let mut command = Command::new("git");
     hide_console(&mut command);
-    command
-        .args(&argv)
-        .env_clear()
-        .envs(git_env(base, keeps_transports));
+    command.args(&argv).env_clear().envs(environment);
     Ok(command)
 }
 

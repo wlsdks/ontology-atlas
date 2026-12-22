@@ -35,8 +35,18 @@ pub(crate) struct NamedPrograms {
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
     /// Files `git` reads whole that the config names.
     named_texts: NamedTexts,
-    /// Another file has a say, so the answer holds for one run only.
-    includes: bool,
+    pub(crate) included: Included,
+}
+
+/// Whether the config includes other files, which then have a say as well.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Included {
+    #[default]
+    Nothing,
+    /// It does, so an answer holds for one run only.
+    Files,
+    /// It does, and what another checkout of the repository includes may differ.
+    FilesOfThisCheckout,
 }
 
 /// The config scopes the repository controls. `local` covers a name pulled in with
@@ -88,7 +98,12 @@ impl NamedPrograms {
         // These name no program to turn off, so any name they hold is fine.
         match section {
             b"include" | b"includeif" => {
-                self.includes = true;
+                let found = if section == b"includeif" || entry.scope == b"worktree" {
+                    Included::FilesOfThisCheckout
+                } else {
+                    Included::Files
+                };
+                self.included = self.included.max(found);
                 return Ok(());
             }
             b"submodule" => {
@@ -187,7 +202,7 @@ impl NamedPrograms {
     }
 
     pub(crate) fn include_other_files(&self) -> bool {
-        self.includes
+        self.included > Included::Nothing
     }
 
     /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay
@@ -273,7 +288,7 @@ impl ReadRepository {
             Some(files) => Some(files),
             None => RepositoryFiles::locate(place, environment)?.map(Arc::new),
         };
-        if files.is_none() && !matches!(place, Place::Around(_)) {
+        if files.is_none() && !matches!(place, Place::Around(_) | Place::Named(..)) {
             return Ok(Self {
                 files,
                 programs: Arc::default(),
@@ -294,7 +309,7 @@ impl ReadRepository {
             NamedPrograms::read(place, environment, CONFIG_OUTPUT_LIMIT)?
         });
         if let (Some(files), Some(watched), Ok(mut all)) = (&files, watched, kept().lock()) {
-            let keep = !programs.includes && watched.is_settled();
+            let keep = !programs.include_other_files() && watched.is_settled();
             all.insert(
                 place.clone(),
                 Kept {
@@ -315,7 +330,7 @@ impl ReadRepository {
     pub(crate) fn lasting_files(&self) -> Option<&RepositoryFiles> {
         self.files
             .as_deref()
-            .filter(|files| files.may_be_kept() && !self.programs.includes)
+            .filter(|files| files.may_be_kept() && !self.programs.include_other_files())
     }
 }
 

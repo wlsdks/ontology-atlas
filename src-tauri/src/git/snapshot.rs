@@ -7,8 +7,8 @@ use std::path::Path;
 
 use super::changes::{
     ChangeEntry, SnapshotCounts, build_change_summary, build_commit_message, count_by_status,
-    find_staged_outside_vault, format_snapshot_summary, get_folder_changes,
-    get_full_porcelain_status, get_porcelain_status,
+    find_staged_outside_vault, format_snapshot_summary, get_full_porcelain_status,
+    get_porcelain_status,
 };
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::held_files::{HeldFiles, readable};
@@ -17,8 +17,8 @@ use super::repo::{
     require_repo_root, vault_pathspec,
 };
 use super::runner::{
-    GitRun, file_names, named_in_refusal, refuse_filtered, run_git, run_git_with_deadline,
-    run_network_git, validate_vault_dir,
+    GitRun, file_names, filtered_files, named_in_refusal, refuse_filtered, run_git,
+    run_git_with_deadline, run_network_git, validate_vault_dir,
 };
 use super::unseen_edits::unseen_edits;
 use crate::coded_error::coded;
@@ -292,12 +292,12 @@ pub fn git_snapshot(
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let set_upstream = set_upstream.unwrap_or(false);
 
-        let read = get_folder_changes(&repo_root, &pathspec)?;
         // The whole folder or nothing: leaving these out would record a step the person did not ask
         // for. Before the `add` below, so a refused press leaves the index as it was.
-        refuse_filtered(&read.unstorable())?;
+        let stored = hardened_git::Filtered::Committed(&[&pathspec]);
+        refuse_filtered(&filtered_files(&repo_root, &[], stored)?)?;
         refuse_removed_but_kept(&repo_root, &pathspec)?;
-        let rows = read.rows;
+        let rows = get_porcelain_status(&repo_root, &pathspec)?;
         if rows.is_empty() {
             // A requested push still sends already recorded steps when nothing is new.
             let push_outcome = if push.unwrap_or(false) {

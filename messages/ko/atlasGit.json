@@ -31,7 +31,7 @@
   "pushDone": "{count}개 커밋하고 {upstream}에 푸시했어요",
   "pushFailed": "{remote}에 연결하지 못했어요. 커밋은 이 컴퓨터에 그대로 있어요.",
   "stagedOutsideNotice": "이 폴더 밖에서 준비된 변경 {count}건은 건드리지 않아요.",
-  "uncomparedNotice": "{paths}: 바뀌었는지 Atlas가 알 수 없어요. 이 저장소의 Git 설정이 거치게 하는 프로그램을 Atlas는 실행하지 않아요. 터미널에서 Git으로 확인해 주세요.",
+  "uncomparedNotice": "{paths}: 바뀌었는지 Atlas가 알 수 없어서, 여기서는 커밋하지 않아요. 이 저장소의 Git 설정은 이 문서가 프로그램을 거치게 하는데, Atlas는 그 프로그램을 실행하지 않아요. 터미널에서 Git으로 확인하고 커밋해 주세요.",
   "historyEmpty": "이 폴더를 담은 커밋이 아직 없어요",
   "hashCopy": "커밋 해시 복사 ({hash})",
   "diffEmpty": "새로 만든 문서라 비교할 예전 내용이 없어요.",

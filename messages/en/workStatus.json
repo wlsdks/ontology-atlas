@@ -333,6 +333,7 @@
       "files": "Holds ignored files your main checkout does not have: {paths}",
       "secret": "Holds {paths}, which Atlas never deletes",
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
+      "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what removing it would start. If you know these settings, remove it in a terminal with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
       "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
       "changed": "Changed after Atlas checked it",
