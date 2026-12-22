@@ -19,7 +19,9 @@ export function RouteAnnouncer() {
     };
     const observer = new MutationObserver(take);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    const stopBefore = router.subscribe('onBeforeNavigate', () => {
+    const stopBefore = router.subscribe('onBeforeNavigate', ({ pathChanged }) => {
+      // The new screen may rewrite its own query before its title stands; that is still the same arrival.
+      if (!pathChanged && pending) return;
       leaving = document.title;
       pending = false;
     });
