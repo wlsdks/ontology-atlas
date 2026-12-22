@@ -579,17 +579,25 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
     };
     let flag = name.starts_with('-');
     let mut at = name_end;
-    // `"api_key": "x"`: a quote closing the name.
-    if at < bytes.len() && matches!(byte_at(bytes, at), b'"' | b'\'') {
-        at += 1;
+    // `"api_key": "x"`: a quote closing the name, and `{\"api_key\": \"x\"}` inside a string.
+    at += opened_quote(bytes, at).map_or(0, |(length, _)| length);
+    // `password = "x"`: a name written as in a program or a settings file.
+    if !flag {
+        let past_blanks = skip_blanks(bytes, at);
+        if matches!(bytes.get(past_blanks), Some(b'=' | b':')) {
+            at = past_blanks;
+        }
     }
     let separator = bytes.get(at).copied();
+    let spaced = matches!(bytes.get(at + 1), Some(b' ' | b'\t'));
     match separator {
         Some(b'=' | b':') => {
             at += 1;
-            while at < bytes.len() && (byte_at(bytes, at) == b' ' || byte_at(bytes, at) == b'\t') {
+            // `password == "x"`: a comparison names the value too.
+            if separator == Some(b'=') && byte_at(bytes, at) == b'=' {
                 at += 1;
             }
+            at = skip_blanks(bytes, at);
         }
         // `--token value`, `"--token", "value"`
         Some(b' ' | b'\t' | b',') if flag => {
@@ -602,15 +610,21 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
         _ => return None,
     }
     // In JSON, YAML and prose a `,` ends a value; in a shell word it does not.
-    if separator != Some(b':') && !is_header_name(name) {
+    let is_program_text = opened_quote(bytes, at).is_some_and(|(length, _)| length == 2 || spaced);
+    if separator != Some(b':') && !is_header_name(name) && !is_program_text {
         let around = quotes.around(bytes, at);
         return secret_part(bytes, at, around, Part::Whole);
     }
-    if is_quote(byte_at(bytes, at)) {
-        let quote = byte_at(bytes, at);
-        let start = at + 1;
+    if let Some((length, quote)) = opened_quote(bytes, at) {
+        let start = at + length;
         let mut end = start;
-        while end < bytes.len() && byte_at(bytes, end) != quote && byte_at(bytes, end) != b'\n' {
+        while end < bytes.len() && byte_at(bytes, end) != b'\n' {
+            if length == 2 && opened_quote(bytes, end) == Some((2, quote)) {
+                break;
+            }
+            if length == 1 && byte_at(bytes, end) == quote {
+                break;
+            }
             end += if byte_at(bytes, end) == b'\\' { 2 } else { 1 };
         }
         return span(start, end.min(bytes.len()));
@@ -627,6 +641,20 @@ fn secret_value(bytes: &[u8], name_end: usize, name: &str, quotes: &mut Quotes) 
         }
     }
     span(start, end)
+}
+
+/// The quote at `at`, plain or behind a backslash: its length in bytes and its character.
+fn opened_quote(bytes: &[u8], at: usize) -> Option<(usize, u8)> {
+    let length = if bytes.get(at) == Some(&b'\\') { 2 } else { 1 };
+    let quote = *bytes.get(at + length - 1)?;
+    is_quote(quote).then_some((length, quote))
+}
+
+fn skip_blanks(bytes: &[u8], from: usize) -> usize {
+    let blanks = bytes.iter().skip(from);
+    from + blanks
+        .take_while(|byte| matches!(byte, b' ' | b'\t'))
+        .count()
 }
 
 fn is_quote(byte: u8) -> bool {

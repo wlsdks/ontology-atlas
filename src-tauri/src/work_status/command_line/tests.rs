@@ -553,6 +553,40 @@ fn masking_a_long_text_of_open_words_ends_soon() {
 }
 
 #[test]
+fn a_secret_written_as_a_program_or_a_nested_string_writes_it_is_masked() {
+    for (command, expected) in [
+        (
+            r#"curl -d "{\"email\":\"me@x.io\",\"password\":\"marker 1\"}""#,
+            r#"curl -d "{\"email\":\"me@x.io\",\"password\":\"••••\"}""#,
+        ),
+        (
+            r#"curl -d "{\"api_key\": \"marker\", \"n\": 1}""#,
+            r#"curl -d "{\"api_key\": \"••••\", \"n\": 1}""#,
+        ),
+        (
+            r#"python3 -c 'password = "marker"; run(1)'"#,
+            r#"python3 -c 'password = "••••"; run(1)'"#,
+        ),
+        (
+            "node -e \"const client_secret = 'marker'; run()\"",
+            "node -e \"const client_secret = '••••'; run()\"",
+        ),
+        (
+            "cat > a.toml <<E\ndb_password = marker\nport = 1\nE",
+            "cat > a.toml <<E\ndb_password = ••••\nport = 1\nE",
+        ),
+        (
+            r#"test "$API_TOKEN" == "marker" && run"#,
+            r#"test "$API_TOKEN" == "••••" && run"#,
+        ),
+        (r"echo password \", r"echo password \"),
+        ("sort by token then name", "sort by token then name"),
+    ] {
+        assert_eq!(mask_secrets(command), expected);
+    }
+}
+
+#[test]
 fn a_bare_json_token_is_masked_whole_wherever_it_stands() {
     let token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9P";
     for (command, expected) in [
